@@ -48,6 +48,7 @@ launchpads = [
     LaunchpadModel("Launchpad X", "launchpad X", 1, launchpad.LaunchpadLPX()),
     LaunchpadModel("Launchpad X", "LPX", 1, launchpad.LaunchpadLPX()),
     LaunchpadModel("Launchpad S", "Launchpad S", 0, launchpad.LaunchpadS()),
+    LaunchpadModel("Launchpad Mini Mk1", "Launchpad Mini", 0, launchpad.LaunchpadS()),
 ]
 
 
