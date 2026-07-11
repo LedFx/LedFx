@@ -350,6 +350,12 @@ class Virtual:
         # Replaced whole, never changed, so it needs no lock.
         self._dmx_wash: np.ndarray | None = None
 
+        # DMX pause (device-level mute): when True, the DMX input integration
+        # must not apply any mapping (wash, color, or venue-trigger override)
+        # to this virtual. Persisted so it survives restarts, mirroring the
+        # "active" key stored in virtual_cfg.
+        self._dmx_paused: bool = False
+
         self._debug_flush_total = 0.0
         self._debug_last_report = time.perf_counter()
         self._debug_flush_frames = 0
@@ -1029,6 +1035,23 @@ class Virtual:
     def clear_dmx_wash(self) -> None:
         """Release the DMX wash takeover; the running effect is visible again."""
         self._dmx_wash = None
+
+    def set_dmx_paused(self, paused: bool) -> None:
+        """Mute (or unmute) DMX Input takeover for this virtual.
+
+        While paused, the DMX Input integration must not apply any mapping
+        (fixture wash, color tint, or venue-trigger override) to this
+        virtual. Pausing releases any currently owned wash/color override
+        immediately so the running effect is visible again right away,
+        instead of waiting for the next stale-stream timeout.
+        """
+        self._dmx_paused = bool(paused)
+        if self._dmx_paused:
+            self.clear_dmx_wash()
+            self.clear_color_override()
+
+    def is_dmx_paused(self) -> bool:
+        return self._dmx_paused
 
     def _fire_update_event(self, frame=None):
         if frame is None:
@@ -2088,6 +2111,10 @@ class VirtualManager:
             # via the active key if it exists. Let the setter deal with it
             if entry.active is False:
                 new_virtual.active = False
+
+            # Restore persisted DMX Input device-level pause flag.
+            if entry.dmx_paused:
+                new_virtual.set_dmx_paused(True)
 
             # global pause is handled differently to virtual pause
             if pause_all:

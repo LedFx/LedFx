@@ -11,6 +11,7 @@ by venue ID.  Each value has the shape:
     {
         "name": str,
         "virtual_ids": [str, ...],          # virtuals belonging to this venue
+        "paused": bool,                     # mute DMX Input takeover for this venue
         "color_pads": {
             "rows": int,                    # grid height
             "cols": int,                    # grid width
@@ -238,6 +239,29 @@ class VenueManager:
         owner_id = self._find_venue_for_virtual(virtual_id)
         if owner_id is not None:
             self.remove_virtual(owner_id, virtual_id)
+
+    def set_paused(self, venue_id: str, paused: bool) -> Venue:
+        """Mute (or unmute) DMX Input takeover for all virtuals in a venue.
+
+        Pausing also clears any active color-pad override on the venue,
+        since both represent "this venue's manual takeover" from the
+        operator's perspective.
+        """
+        ensure_writable(self._ledfx)
+        venue = self.get_or_raise(venue_id)
+        if venue.paused == paused:
+            return venue
+        updated = replace_model(venue, paused=paused)
+        self._venues[venue_id] = updated
+        if paused:
+            self.clear_override(venue_id)
+        self._ledfx.config_store.request_save()
+        self._changed(venue_id)
+        return updated
+
+    def is_paused(self, venue_id: str) -> bool:
+        venue = self._venues.get(venue_id)
+        return venue is not None and venue.paused
 
     # Nothing about an override is saved, so it works in safe mode too.
 

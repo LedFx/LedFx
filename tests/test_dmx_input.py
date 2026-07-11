@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx.configuration.models import Venue
 from ledfx.integrations.dmx_input import DMXInput, _channel, parse_artdmx
 
 DESK = "10.0.0.2"  # the address of the one that sends DMX
@@ -89,6 +90,10 @@ def _make_dmx_input(
     """
     ledfx = MagicMock()
     ledfx.virtuals.get.return_value = virtual
+    # MagicMock()'s default attributes are truthy, so an un-configured
+    # `is_dmx_paused()` would look "paused" to `_targets` and silently
+    # filter the virtual out. Default every fake virtual to unpaused.
+    virtual.is_dmx_paused.return_value = False
     config = {
         "name": "test",
         "description": "test",
@@ -262,6 +267,207 @@ def test_mapping_type_changed_fixture_to_color_releases_wash(
     # actually becomes visible instead of being silently masked by it.
     virtual.clear_dmx_wash.assert_called_once()
     virtual.follow_color.assert_called_with("#0a141e")
+
+
+def _base_config(stale_timeout: float = 2.0) -> DMXInput.Config:
+    return DMXInput.Config(
+        name="test",
+        description="test",
+        bind_address="127.0.0.1",
+        port=6454,
+        update_fps=60,
+        stale_timeout=stale_timeout,
+        hold_last_look=False,
+    )
+
+
+def _make_venue_mapped_dmx_input(
+    virtuals_by_id: dict[str, MagicMock], venue_id: str = "venue-1"
+) -> tuple[DMXInput, Venue]:
+    """Build a DMXInput whose single fixture mapping targets a venue (rather
+    than a single virtual_id), with a mocked VenueManager, so venue/device
+    pause precedence can be exercised without real venue persistence."""
+    ledfx = MagicMock()
+    ledfx.virtuals.get.side_effect = virtuals_by_id.get
+
+    venue = Venue(name="venue", virtual_ids=list(virtuals_by_id.keys()))
+    ledfx.venues.list_venues.return_value = {venue_id: venue}
+
+    for v in virtuals_by_id.values():
+        v.is_dmx_paused.return_value = False
+
+    integration = DMXInput(ledfx, _base_config(), False, [])
+    mapping: dict[str, object] = {
+        "name": "venue-fixture",
+        "type": "fixture",
+        "universe": 0,
+        "venue_id": venue_id,
+        "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4},
+    }
+    integration.add_mapping(mapping)
+    return integration, venue
+
+
+def test_global_pause_releases_wash_immediately_and_resumes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Global pause instantly releases an engaged wash (no waiting for the
+    next stale-stream tick), and stops any further reapplication while
+    paused. Unpausing needs no special action — the next `_process()` with
+    live DMX still flowing simply re-engages."""
+    virtual = MagicMock()
+    integration = _make_dmx_input(monkeypatch, virtual)
+
+    fake_time = [1000.0]
+    monkeypatch.setattr(
+        "ledfx.integrations.dmx_input.time.monotonic", lambda: fake_time[0]
+    )
+
+    integration._on_dmx(DESK, 0, bytes([0, 0, 0, 0]))
+    integration._process()  # primes
+
+    fake_time[0] += 0.05
+    integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))
+    integration._process()
+    assert virtual.set_dmx_wash.called
+    assert integration.paused is False
+
+    # Pausing releases the wash immediately.
+    integration.set_paused(True)
+    virtual.clear_dmx_wash.assert_called_once()
+    assert integration.paused is True
+
+    # Live DMX keeps flowing (the listener/loop are unaffected by pause),
+    # but nothing gets applied while paused.
+    virtual.set_dmx_wash.reset_mock()
+    fake_time[0] += 0.05
+    integration._on_dmx(DESK, 0, bytes([128, 100, 100, 100]))
+    integration._process()
+    virtual.set_dmx_wash.assert_not_called()
+
+    # Unpausing needs no special action: the very next tick re-engages.
+    integration.set_paused(False)
+    fake_time[0] += 0.05
+    integration._on_dmx(DESK, 0, bytes([255, 10, 20, 30]))
+    integration._process()
+    virtual.set_dmx_wash.assert_called_with((10, 20, 30), 1.0)
+
+
+def test_venue_pause_stops_mapped_virtuals_from_receiving_washes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A paused venue must stop a venue-targeted mapping from reapplying to
+    any of its member virtuals."""
+    v1, v2 = MagicMock(), MagicMock()
+    integration, venue = _make_venue_mapped_dmx_input({"v1": v1, "v2": v2})
+
+    fake_time = [1000.0]
+    monkeypatch.setattr(
+        "ledfx.integrations.dmx_input.time.monotonic", lambda: fake_time[0]
+    )
+
+    integration._on_dmx(DESK, 0, bytes([0, 0, 0, 0]))
+    integration._process()  # primes
+
+    fake_time[0] += 0.05
+    integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))
+    integration._process()
+    assert v1.set_dmx_wash.called
+    assert v2.set_dmx_wash.called
+
+    # Simulate the venue becoming paused (VenueManager.set_paused itself
+    # clears the color-pad override — see test_venues.py).
+    venue.paused = True
+    v1.set_dmx_wash.reset_mock()
+    v2.set_dmx_wash.reset_mock()
+
+    fake_time[0] += 0.05
+    integration._on_dmx(DESK, 0, bytes([128, 10, 10, 10]))
+    integration._process()
+    v1.set_dmx_wash.assert_not_called()
+    v2.set_dmx_wash.assert_not_called()
+
+
+def test_device_pause_releases_only_that_virtual(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pausing one virtual (of two sharing a venue-targeted mapping) must
+    only stop that one from receiving washes, leaving the other engaged."""
+    v1, v2 = MagicMock(), MagicMock()
+    integration, _venue = _make_venue_mapped_dmx_input({"v1": v1, "v2": v2})
+
+    fake_time = [1000.0]
+    monkeypatch.setattr(
+        "ledfx.integrations.dmx_input.time.monotonic", lambda: fake_time[0]
+    )
+
+    integration._on_dmx(DESK, 0, bytes([0, 0, 0, 0]))
+    integration._process()  # primes
+
+    fake_time[0] += 0.05
+    integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))
+    integration._process()
+    assert v1.set_dmx_wash.called
+    assert v2.set_dmx_wash.called
+
+    # Pause v1 at the device level only.
+    v1.is_dmx_paused.return_value = True
+    v1.set_dmx_wash.reset_mock()
+    v2.set_dmx_wash.reset_mock()
+
+    fake_time[0] += 0.05
+    integration._on_dmx(DESK, 0, bytes([200, 5, 6, 7]))
+    integration._process()
+    v1.set_dmx_wash.assert_not_called()
+    v2.set_dmx_wash.assert_called_with((5, 6, 7), 200 / 255.0)
+
+
+def test_pause_precedence_global_wins_over_unpaused_venue_and_device(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Global pause must block dispatch even when the venue and device are
+    both unpaused."""
+    v1 = MagicMock()
+    integration, venue = _make_venue_mapped_dmx_input({"v1": v1})
+    assert not venue.paused
+    v1.is_dmx_paused.return_value = False  # device unpaused
+
+    integration.set_paused(True)  # global pause engaged
+
+    fake_time = [1000.0]
+    monkeypatch.setattr(
+        "ledfx.integrations.dmx_input.time.monotonic", lambda: fake_time[0]
+    )
+    integration._on_dmx(DESK, 0, bytes([0, 0, 0, 0]))
+    integration._process()
+
+    fake_time[0] += 0.05
+    integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))
+    integration._process()
+    v1.set_dmx_wash.assert_not_called()
+
+
+def test_pause_precedence_venue_wins_over_unpaused_device(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A paused venue must block dispatch to a member virtual even when
+    that virtual's own device-level pause flag is False."""
+    v1 = MagicMock()
+    integration, venue = _make_venue_mapped_dmx_input({"v1": v1})
+    venue.paused = True  # venue paused
+    v1.is_dmx_paused.return_value = False  # device unpaused
+
+    fake_time = [1000.0]
+    monkeypatch.setattr(
+        "ledfx.integrations.dmx_input.time.monotonic", lambda: fake_time[0]
+    )
+    integration._on_dmx(DESK, 0, bytes([0, 0, 0, 0]))
+    integration._process()
+
+    fake_time[0] += 0.05
+    integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))
+    integration._process()
+    v1.set_dmx_wash.assert_not_called()
 
 
 def test_fixture_wash_default_strobe_probability_renders_every_pulse(

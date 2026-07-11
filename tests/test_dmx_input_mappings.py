@@ -231,7 +231,7 @@ def test_a_stored_mapping_that_is_not_valid_stays_and_does_nothing(
     integration = listening(core, broken, WASH)
     send(integration, RED)
     assert wash_of(bird(core)) == [255, 0, 0]
-    assert integration.stored_data == [broken, WASH]
+    assert integration.stored_data == {"mappings": [broken, WASH], "paused": False}
     warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
     assert len(warnings) == 1
     assert "Broken" in warnings[0]
@@ -301,7 +301,7 @@ def answer(response: web.Response) -> dict[str, object]:
 
 
 def stored(core: MagicMock) -> object:
-    return core.config.integrations[0].data
+    return core.config.integrations[0].data["mappings"]
 
 
 async def test_the_api_adds_changes_and_deletes_a_mapping(
@@ -327,7 +327,7 @@ async def test_the_api_says_what_is_wrong_with_a_mapping(
     )
     assert refused["status"] == "failed"
     assert "fixture.universe" in str(refused["payload"])
-    assert stored(core) == [BUTTON]
+    assert core.integrations.get("dmx").get_mappings() == [BUTTON]
 
 
 async def test_safe_mode_refuses_a_change_before_it_is_made(
