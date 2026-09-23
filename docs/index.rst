@@ -65,6 +65,7 @@
    /apis/websocket_client
    /apis/scenes
    /apis/sendspin_servers
+   /apis/snapcast_servers
    /apis/now_playing
    /apis/playlists
    /apis/venues

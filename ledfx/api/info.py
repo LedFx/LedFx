@@ -47,6 +47,7 @@ class InfoEndpoint(RestEndpoint):
             "migration_report": _about(self._ledfx.migration_reports.newest()),
             "features": {
                 "sendspin": SENDSPIN_AVAILABLE,
+                "snapcast": True,
             },
             "silence_scene": silence_scene.status()
             if silence_scene is not None

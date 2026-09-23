@@ -242,6 +242,25 @@ class LedFxCore:
         # available now.
         self.audio_service.reconcile_sendspin_always_on()
 
+    def load_snapcast_servers(self):
+        """Load Snapcast server configurations from config into the audio system."""
+        from ledfx.effects.audio import SNAPCAST_SERVERS, AudioInputSource
+
+        previous_valid = AudioInputSource.valid_device_indexes()
+
+        snapcast_config = self.config.snapcast_servers
+        SNAPCAST_SERVERS.clear()
+        for name, config in snapcast_config.items():
+            SNAPCAST_SERVERS[name] = config.model_dump()
+        if snapcast_config:
+            _LOGGER.info("Loaded %d Snapcast server(s)", len(snapcast_config))
+
+        try:
+            if AudioInputSource.valid_device_indexes() != previous_valid:
+                self.events.fire_event(AudioDeviceListChangedEvent())
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.debug("load_snapcast_servers: could not query devices: %s", exc)
+
     def loop_exception_handler(self, loop, context):
         kwargs = {}
         exception = context.get("exception")
@@ -537,6 +556,7 @@ class LedFxCore:
         # virtuals, since virtuals with active effects trigger audio
         # initialization which validates the audio_device index.
         self.load_sendspin_servers()
+        self.load_snapcast_servers()
 
         self.zeroconf = ZeroConfRunner(ledfx=self)
         self.virtuals.create_from_config(self.config.virtuals, pause_all=pause_all)
