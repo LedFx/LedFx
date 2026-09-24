@@ -74,6 +74,7 @@ from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
 from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
 from ledfx.snapcast.config import is_always_on as is_snapcast_always_on
+from ledfx.snapcast.stream import SnapcastAudioStream
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -1235,8 +1236,6 @@ class AudioInputSource:
                     silence_observer=self._silence_observer,
                 )
             elif hostapis[device["hostapi"]]["name"] == SNAPCAST_HOSTAPI:
-                from ledfx.snapcast.stream import SnapcastAudioStream
-
                 stream = SnapcastAudioStream(
                     device["snapcast_config"],
                     self._audio_sample_callback,
@@ -1384,7 +1383,9 @@ class AudioInputSource:
         )
         network_source = network_audio_source(configured_name)
         if network_source and network_source[0] == "Snapcast":
-            return True
+            # Only while the selected server is still configured; otherwise
+            # activating would fall back to a local device.
+            return network_source[1] in SNAPCAST_SERVERS
         return is_snapcast_always_on(
             self._config.audio_device if hasattr(self, "_config") else None,
             self.query_devices,

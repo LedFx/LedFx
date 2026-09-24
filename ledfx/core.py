@@ -23,7 +23,7 @@ from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.effects import EffectRegistry
-from ledfx.effects.audio import SENDSPIN_ONLY
+from ledfx.effects.audio import SENDSPIN_ONLY, SNAPCAST_SERVERS, AudioInputSource
 from ledfx.errors import SafeMode
 from ledfx.events import (
     AudioDeviceListChangedEvent,
@@ -244,8 +244,6 @@ class LedFxCore:
 
     def load_snapcast_servers(self):
         """Load Snapcast server configurations from config into the audio system."""
-        from ledfx.effects.audio import SNAPCAST_SERVERS, AudioInputSource
-
         previous_valid = AudioInputSource.valid_device_indexes()
 
         snapcast_config = self.config.snapcast_servers
