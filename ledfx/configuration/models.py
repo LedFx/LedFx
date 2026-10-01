@@ -654,7 +654,7 @@ class IntegrationEntry(HoldsSecrets):
     id: str
     type: str
     active: bool = False
-    # qlc/mqtt/mqtt_hass keep a list here; other integrations a dict.
+    # qlc/mqtt/mqtt_hass/dmx_input keep a list here; other integrations a dict.
     data: list[object] | dict[str, object] = {}
     # Not in the entry's text, which goes to the log.
     config: Annotated[dict[str, object], Field(repr=False)] = {}
