@@ -49,6 +49,7 @@ from ledfx.utils import (
     get_sorted_physical_ips,
     init_image_cache,
 )
+from ledfx.venues import VenueManager
 from ledfx.virtuals import VirtualManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -68,6 +69,8 @@ class LedFxCore:
     }
     # Set once async_stop starts, so a second stop request is ignored.
     _stopping = False
+    # Set on first use by the venue API endpoints (ledfx/api/venue*.py).
+    venues: VenueManager
 
     def __init__(
         self,
