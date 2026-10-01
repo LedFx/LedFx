@@ -232,6 +232,10 @@ class ConfigEndpoint(RestEndpoint):
                 self._ledfx.audio_service.apply_audio_config(candidate.audio)
             if melbanks:
                 self._ledfx.audio_service.apply_melbanks_config(candidate.melbanks)
+            if "now_playing_enabled" in patch and hasattr(
+                self._ledfx, "reconcile_now_playing_runtime"
+            ):
+                self._ledfx.reconcile_now_playing_runtime("config_updated")
             self._ledfx.events.fire_event(
                 BaseConfigUpdateEvent(
                     {
