@@ -1,13 +1,16 @@
-"""transmission_mode can be changed without a restart."""
+"""transmission_mode: changeable without a restart, and the binary_rgb frame."""
 
 import json
+import struct
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import numpy as np
+import pytest
 
 from ledfx.api.config import ConfigEndpoint
-from ledfx.configuration.models import RESTART_FIELDS
+from ledfx.api.websocket import binary_vis_frame
+from ledfx.configuration.models import RESTART_FIELDS, LedFxConfig
 from ledfx.events import Event, Events, VisualisationUpdateEvent
 from ledfx.preview import PreviewSampler
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
@@ -45,3 +48,25 @@ async def test_a_running_preview_switches_at_its_next_frame(tmp_path: Path) -> N
     assert store.save_now()
     saved = json.loads((tmp_path / "config.json").read_text())
     assert saved["transmission_mode"] == "uncompressed"
+
+
+def test_compressed_stays_the_default():
+    assert LedFxConfig().transmission_mode == "compressed"
+
+
+def test_binary_rgb_is_accepted():
+    assert LedFxConfig(transmission_mode="binary_rgb").transmission_mode == "binary_rgb"
+
+
+def test_binary_frame_layout():
+    pixels = bytes(range(12))
+    frame = binary_vis_frame(
+        {"id": 7, "pixels": pixels, "shape": (2, 2), "is_device": True}
+    )
+    assert struct.unpack("<BBBBIHH", frame[:12]) == (0x4C, 1, 1, 3, 7, 2, 2)
+    assert frame[12:] == pixels
+
+
+def test_oversized_dimension_raises_struct_error():
+    with pytest.raises(struct.error):
+        binary_vis_frame({"id": 1, "pixels": b"\0" * 3, "shape": (1, 70000)})

@@ -853,7 +853,9 @@ class LedFxConfig(HoldsSecrets):
     )
     # No restart: PreviewSampler._encode (ledfx/preview.py) reads it for every
     # visualisation frame.
-    transmission_mode: Literal["compressed", "uncompressed"] = "compressed"
+    transmission_mode: Literal["compressed", "uncompressed", "binary_rgb"] = (
+        "compressed"
+    )
     visualisation_fps: int = Field(30, ge=1, le=60)
     visualisation_maxlen: int = Field(81, ge=5, le=65536)
     global_transitions: bool = Field(

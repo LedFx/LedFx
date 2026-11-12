@@ -369,7 +369,8 @@ class VisualisationUpdateEvent(Event):
         self,
         is_device: bool,  # true if device, false if virtual
         vis_id: str,  # id of device/virtual
-        pixels: str | list[list[int]],  # base64 RGB bytes or per-channel lists
+        # base64 RGB bytes, raw RGB bytes or per-channel lists
+        pixels: str | bytes | list[list[int]],
         shape: tuple,
     ):
         super().__init__(Event.VISUALISATION_UPDATE)

@@ -173,8 +173,11 @@ class PreviewSampler:
         if config.ui_brightness_boost != 0:
             pixels = pixels_boost(pixels, config.ui_brightness_boost, 100)
 
-        encoded: str | list[list[int]]
-        if config.transmission_mode == Transmission.BASE64_COMPRESSED:
+        encoded: str | bytes | list[list[int]]
+        if config.transmission_mode == Transmission.BINARY_RGB:
+            # Sent as a binary websocket frame (api/websocket.py).
+            encoded = pixels.astype(np.uint8, copy=False).tobytes()
+        elif config.transmission_mode == Transmission.BASE64_COMPRESSED:
             b_arr = pixels.astype(np.uint8, copy=False).tobytes()
             encoded = pybase64.b64encode(b_arr).decode("ASCII")
         else:
