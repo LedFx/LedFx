@@ -30,6 +30,39 @@ class QLC(Integration):
     beta = False
 
     _widget_types: ClassVar[list[str]] = ["Button", "Slider", "Audio Triggers"]
+    # getWidgetType answers in the QLC+ UI language; these are the VCWidget
+    # translations shipped in QLC+ 4's qlcplus_*.qm files.
+    _widget_type_names: ClassVar[dict[str, str]] = {
+        "Botó": "Button",
+        "Botón": "Button",
+        "Bouton": "Button",
+        "Knop": "Button",
+        "Knopf": "Button",
+        "Przycisk": "Button",
+        "Pulsante": "Button",
+        "Кнопка": "Button",
+        "ボタン": "Button",
+        "Fader": "Slider",
+        "Schieberegler": "Slider",
+        "Suwak": "Slider",
+        "Слайдер": "Slider",
+        "フェダー": "Slider",
+        "Audio-Trigger": "Audio Triggers",
+        "Disparadors d'audio": "Audio Triggers",
+        "Disparos de Audio": "Audio Triggers",
+        "Déclencheur audio": "Audio Triggers",
+        "Trigger audio": "Audio Triggers",
+        "Wzywalacze audio": "Audio Triggers",
+        "Аудио Триггеры": "Audio Triggers",
+        "Аудіо Тригери": "Audio Triggers",
+        "オーディオトリガー": "Audio Triggers",
+    }
+    # VCWidget::WidgetType values, as /vc.json reports them in "typeId"
+    _widget_type_ids: ClassVar[dict[int, str]] = {
+        1: "Button",
+        2: "Slider",
+        9: "Audio Triggers",
+    }
     NAME = "QLC+"
     DESCRIPTION = "Web Api Integration for Q Light Controller Plus"
 
@@ -216,11 +249,43 @@ class QLC(Integration):
 
     async def get_widgets(self):
         """Returns a list of widgets as tuples: [(ID, Type, Name),...]"""
-        # First get list of widgets (ID, Name)
-        widgets: list[tuple[str, str, str]] = []
         client = self._client
         if client is None:
+            return []
+        # QLC+ 5 serves /vc.json with language-neutral type ids; the websocket
+        # API only gives type names translated to the QLC+ UI language.
+        vc = await client.get_vc_json()
+        if self._client is not client:  # disconnected meanwhile
+            return []
+        widgets = self._widgets_from_vc_json(vc)
+        if widgets is not None:
             return widgets
+        return await self._query_widgets(client)
+
+    def _widgets_from_vc_json(self, vc):
+        """Widgets from a /vc.json tree, or None if it is not one"""
+        if not isinstance(vc, dict) or not isinstance(vc.get("pages"), list):
+            return None
+        widgets: list[tuple[str, str, str]] = []
+        pending = list(vc["pages"])
+        try:
+            while pending:
+                widget = pending.pop(0)
+                pending.extend(widget.get("children", []))
+                widget_type = self._widget_type_ids.get(widget.get("typeId"))
+                if widget_type is not None:
+                    widgets.append(
+                        (str(widget["id"]), widget_type, str(widget.get("caption", "")))
+                    )
+        except (AttributeError, KeyError, TypeError):
+            _LOGGER.warning("QLC+ %s: unexpected /vc.json layout", self.name)
+            return None
+        return widgets
+
+    async def _query_widgets(self, client):
+        """Widgets via the websocket API (QLC+ 4)"""
+        # First get list of widgets (ID, Name)
+        widgets: list[tuple[str, str, str]] = []
         # query() already strips the "QLC+API|" prefix from responses.
         response = await client.query("QLC+API|getWidgetsList")
         widgets_list = response.removeprefix("getWidgetsList|").split("|")
@@ -230,7 +295,11 @@ class QLC(Integration):
                 widgets.clear()
                 break
             response = await client.query(f"QLC+API|getWidgetType|{widget_id}")
-            widget_type = response.removeprefix("getWidgetType|")
+            # QLC+ echoes the id: "getWidgetType|<id>|<type>"
+            widget_type = response.removeprefix("getWidgetType|").removeprefix(
+                f"{widget_id}|"
+            )
+            widget_type = self._widget_type_names.get(widget_type, widget_type)
             if widget_type in self._widget_types:
                 widgets.append((widget_id, widget_type, widget_name))
         return widgets
@@ -348,6 +417,20 @@ class QLCWebsocketClient:
         if result is None:
             return ""
         return result.removeprefix("QLC+API|")
+
+    async def get_vc_json(self):
+        """The Virtual Console as served by QLC+ 5, or None (QLC+ 4 has none)"""
+        try:
+            async with self.session.get(
+                f"http://{self.domain}/vc.json",
+                timeout=aiohttp.ClientTimeout(total=3),
+            ) as response:
+                if response.status != 200:
+                    return None
+                return await response.json(content_type=None)
+        except (aiohttp.ClientError, TimeoutError, RuntimeError, ValueError) as e:
+            _LOGGER.debug("No /vc.json from %s: %s", self.domain, e)
+            return None
 
     async def send(self, message):
         """Send a message to the WebSocket."""
