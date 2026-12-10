@@ -9716,6 +9716,12 @@
     "title": "Port",
     "type": "integer",
     "x-ledfx-required": true
+   },
+   "create_segments": {
+    "default": false,
+    "description": "Create a virtual for each OpenRGB zone",
+    "title": "Create Segments",
+    "type": "boolean"
    }
   },
   "required": [
