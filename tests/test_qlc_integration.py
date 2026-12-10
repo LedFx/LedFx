@@ -145,7 +145,9 @@ async def test_translated_widget_types_are_recognised() -> None:
     ]
 
 
-def vc_widget(wid: int, type_id: int, type_name: str, caption: str, **extra):
+def vc_widget(
+    wid: int, type_id: int, type_name: str, caption: str, **extra: object
+) -> dict[str, object]:
     return {
         "id": wid,
         "typeId": type_id,

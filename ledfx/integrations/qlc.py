@@ -8,7 +8,7 @@ from collections.abc import Callable
 from typing import ClassVar
 
 import aiohttp
-from pydantic import Field
+from pydantic import Field, JsonValue
 
 from ledfx.configuration.fields import X_REQUIRED, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
@@ -247,7 +247,7 @@ class QLC(Integration):
         # store "listener", a function to remove the listener later if needed
         self._listeners.append((event_type, event_filter, listener))
 
-    async def get_widgets(self):
+    async def get_widgets(self) -> list[tuple[str, str, str]]:
         """Returns a list of widgets as tuples: [(ID, Type, Name),...]"""
         client = self._client
         if client is None:
@@ -262,27 +262,38 @@ class QLC(Integration):
             return widgets
         return await self._query_widgets(client)
 
-    def _widgets_from_vc_json(self, vc):
+    def _widgets_from_vc_json(self, vc: JsonValue) -> list[tuple[str, str, str]] | None:
         """Widgets from a /vc.json tree, or None if it is not one"""
-        if not isinstance(vc, dict) or not isinstance(vc.get("pages"), list):
+        pages = vc.get("pages") if isinstance(vc, dict) else None
+        if not isinstance(pages, list):
             return None
         widgets: list[tuple[str, str, str]] = []
-        pending = list(vc["pages"])
-        try:
-            while pending:
-                widget = pending.pop(0)
-                pending.extend(widget.get("children", []))
-                widget_type = self._widget_type_ids.get(widget.get("typeId"))
-                if widget_type is not None:
-                    widgets.append(
-                        (str(widget["id"]), widget_type, str(widget.get("caption", "")))
+        pending: list[JsonValue] = list(pages)
+        while pending:
+            widget = pending.pop(0)
+            children = widget.get("children", []) if isinstance(widget, dict) else None
+            if not isinstance(widget, dict) or not isinstance(children, list):
+                _LOGGER.warning("QLC+ %s: unexpected /vc.json layout", self.name)
+                return None
+            pending.extend(children)
+            type_id = widget.get("typeId")
+            widget_id = widget.get("id")
+            if isinstance(type_id, int) and type_id in self._widget_type_ids:
+                if widget_id is None:
+                    _LOGGER.warning("QLC+ %s: unexpected /vc.json layout", self.name)
+                    return None
+                widgets.append(
+                    (
+                        str(widget_id),
+                        self._widget_type_ids[type_id],
+                        str(widget.get("caption", "")),
                     )
-        except (AttributeError, KeyError, TypeError):
-            _LOGGER.warning("QLC+ %s: unexpected /vc.json layout", self.name)
-            return None
+                )
         return widgets
 
-    async def _query_widgets(self, client):
+    async def _query_widgets(
+        self, client: "QLCWebsocketClient"
+    ) -> list[tuple[str, str, str]]:
         """Widgets via the websocket API (QLC+ 4)"""
         # First get list of widgets (ID, Name)
         widgets: list[tuple[str, str, str]] = []
@@ -418,7 +429,7 @@ class QLCWebsocketClient:
             return ""
         return result.removeprefix("QLC+API|")
 
-    async def get_vc_json(self):
+    async def get_vc_json(self) -> JsonValue:
         """The Virtual Console as served by QLC+ 5, or None (QLC+ 4 has none)"""
         try:
             async with self.session.get(
