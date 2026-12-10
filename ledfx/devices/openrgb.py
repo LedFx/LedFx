@@ -1,9 +1,11 @@
+import asyncio
 import logging
 import socket
 
 import numpy as np
 from ledfx_senders.encoders import encode_openrgb
 from openrgb import OpenRGBClient
+from openrgb.utils import ControllerParsingError, SDKVersionError
 from pydantic import Field
 
 from ledfx.configuration.fields import X_REQUIRED
@@ -40,6 +42,9 @@ class OpenRGB(NetworkedDevice):
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
+        create_segments: bool = Field(
+            False, description="Create a virtual for each OpenRGB zone"
+        )
 
     config = TypedConfig(Config)
 
@@ -63,6 +68,53 @@ class OpenRGB(NetworkedDevice):
         self.ip_address = self.config.ip_address
         self.port = self.config.port
         self.openrgb_device_id = self.config.openrgb_id
+        self._zones: list[tuple[str, int, int]] = []
+
+    def _read_layout(self) -> tuple[int, list[tuple[str, int, int]]]:
+        """Read the LED count and the (name, start, length) of each zone. Blocking."""
+        client = OpenRGBClient(self.ip_address, self.port, self.name, 3)
+        try:
+            device = client.devices[self.openrgb_device_id]
+            return len(device.leds), self._zone_layout(device)
+        finally:
+            client.disconnect()
+
+    @staticmethod
+    def _zone_layout(device) -> list[tuple[str, int, int]]:
+        """(name, start, length) of each zone; a zone starts at its first LED's id."""
+        return [(z.name, z.leds[0].id, len(z.leds)) for z in device.zones if z.leds]
+
+    async def async_initialize(self):
+        await super().async_initialize()
+        try:
+            led_count, self._zones = await asyncio.to_thread(self._read_layout)
+        except (
+            OSError,
+            IndexError,
+            SDKVersionError,
+            ControllerParsingError,
+        ) as e:
+            _LOGGER.warning(
+                "OpenRGB %s: could not read device layout from %s:%s: %s",
+                self.name,
+                self.ip_address,
+                self.port,
+                e,
+            )
+            return
+        if led_count > 0:
+            self._set_config_values(pixel_count=led_count)
+
+    async def add_postamble(self):
+        if not (
+            self.config.create_segments or self._ledfx.config.openrgb_create_segments
+        ):
+            return
+        zones = [z for z in self._zones if z[2] > 0]
+        if len(zones) < 2:
+            return
+        for name, start, length in zones:
+            self.sub_v(name, self.config.icon_name, [[start, start + length - 1]], 1)
 
     def activate(self):
         """
