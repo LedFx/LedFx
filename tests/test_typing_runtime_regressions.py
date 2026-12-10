@@ -390,7 +390,7 @@ async def test_qlc_widgets_without_connection_and_prefix_parsing() -> None:
     offline.websocket = None
     assert await offline.query("QLC+API|getWidgetsList") == ""
 
-    integration._client = MagicMock()
+    integration._client = MagicMock(get_vc_json=AsyncMock(return_value=None))
     integration._client.query = AsyncMock(
         side_effect=["getWidgetsList|1|Trig", "getWidgetType|Audio Triggers"]
     )
