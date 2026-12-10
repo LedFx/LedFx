@@ -154,11 +154,12 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             client.disconnect()
 
     @staticmethod
-    def _zone_layout(device) -> list[tuple[str, int, int]]:
+    def _zone_layout(device: OpenRGBServerDevice) -> list[tuple[str, int, int]]:
         """(name, start, length) of each zone; a zone starts at its first LED's id."""
         return [(z.name, z.leds[0].id, len(z.leds)) for z in device.zones if z.leds]
 
-    async def async_initialize(self):
+    @override
+    async def async_initialize(self) -> None:
         await super().async_initialize()
         try:
             led_count, self._zones = await asyncio.to_thread(self._read_layout)
@@ -179,7 +180,8 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
         if led_count > 0:
             self._set_config_values(pixel_count=led_count)
 
-    async def add_postamble(self):
+    @override
+    async def add_postamble(self) -> None:
         if not (
             self.config.create_segments or self._ledfx.config.openrgb_create_segments
         ):
