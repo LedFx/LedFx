@@ -57,7 +57,7 @@ class Twod(AudioReactiveEffect):
     def set_init(self):
         """
         Kick the init flag to True so that an effect can reconfigure itself
-        when running in its own context if it has a dependancy on the virtual
+        when running in its own context if it has a dependency on the virtual
         setting this flag keeps things atomic and ensures that the effect is not
         reconfigured while it is being rendered or otherwise in use
         """
