@@ -285,6 +285,8 @@ class NowPlayingService:
         data: bytes,
         content_type: str,
         artwork_hash: str | None = None,
+        *,
+        url: str | None = None,
     ) -> bool:
         """Set artwork from raw image bytes.
 
@@ -296,6 +298,7 @@ class NowPlayingService:
             data: Raw image bytes.
             content_type: MIME type of the image.
             artwork_hash: Hash for change detection. If None, computed from data.
+            url: Original URL when downloaded asynchronously by a provider.
 
         Returns:
             True if artwork changed, False otherwise.
@@ -316,7 +319,7 @@ class NowPlayingService:
 
         self._state.artwork = ArtworkReference(
             source_id=source_id,
-            url=None,
+            url=url,
             cache_key=artwork_path,
             content_type=content_type,
             hash=artwork_hash,
@@ -407,6 +410,7 @@ class NowPlayingService:
         self._art_resolver.cancel_pending()
         self._state.artwork = None
         self._state.updated_at = time.time()
+        self._update_current_gradient()
         _LOGGER.info("Artwork cleared by %s", source_id)
         self._fire_event(NowPlayingArtworkChangedEvent(source_id, {}))
 
@@ -514,6 +518,17 @@ class NowPlayingService:
         self._ledfx.config.now_playing = NowPlayingConfig.model_validate(self._config)
         self._ledfx.config_store.request_save()
 
+    def follows_gradient(self, virtual) -> bool:
+        """Resolve the global choice even when an effect starts mid-track."""
+        return (
+            self._gradient_enabled
+            and virtual is not None
+            and (
+                not self._gradient_virtual_ids
+                or virtual.id in self._gradient_virtual_ids
+            )
+        )
+
     def apply_gradient_to_virtuals(self) -> int:
         """Apply the current gradient to the target virtuals' running effects.
 
@@ -532,16 +547,21 @@ class NowPlayingService:
 
         virtuals = self._ledfx.virtuals
 
+        # Explicit picker choices override global automation. Album effects
+        # sample current_gradient directly, preserving the manual fallback.
         ids = [
-            VirtualIdStr(vid)
-            for vid in self._gradient_virtual_ids
-            if virtuals.get(vid) is not None
+            VirtualIdStr(v.id)
+            for v in virtuals.values()
+            if (not self._gradient_virtual_ids or v.id in self._gradient_virtual_ids)
+            and getattr(
+                getattr(v.active_effect, "config", None), "gradient_source", "auto"
+            )
+            == "auto"
         ]
         try:
             with self._ledfx.events.automated():
                 result = virtuals.apply_global_config(
-                    GlobalEffectUpdate(gradient=gradient_str),
-                    ids if self._gradient_virtual_ids else None,
+                    GlobalEffectUpdate(gradient=gradient_str), ids
                 )
         except SafeMode:
             _LOGGER.debug("Now Playing gradient not applied: safe mode")

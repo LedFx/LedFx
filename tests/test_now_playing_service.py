@@ -799,6 +799,23 @@ class TestApplyGradientToVirtuals:
 class TestGradientAutoApplication:
     """Tests verifying gradient is auto-applied when artwork changes."""
 
+    def test_picker_preserves_manual_gradient(self, service_v, ledfx_with_virtuals):
+        ledfx_with_virtuals.now_playing = service_v
+        eff = _start(ledfx_with_virtuals, BIRD, "gradient")
+        eff.update_config({"gradient_source": "album"})
+        manual = eff.get_gradient().copy()
+        service_v.gradient_enabled = True
+        _png_with_gradient(service_v)
+        assert not (eff.get_gradient() == manual).all()
+        service_v.clear_artwork("sendspin")
+        assert (eff.get_gradient() == manual).all()
+        service_v.gradient_enabled = False
+        _png_with_gradient(service_v)
+        assert not (eff.get_gradient() == manual).all()
+        eff.update_config({"gradient_source": "manual"})
+        assert service_v.apply_gradient_to_virtuals() == 0
+        assert (eff.get_gradient() == manual).all()
+
     def test_gradient_applied_on_artwork_bytes(self, service_v, ledfx_with_virtuals):
         eff = _start(ledfx_with_virtuals, BIRD, "gradient")
         before = eff.config.as_dict()["gradient"]

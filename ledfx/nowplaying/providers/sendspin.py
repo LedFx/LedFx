@@ -8,10 +8,15 @@ Sendspin sends incremental state updates — fields set to UndefinedField mean
 means "cleared". The provider accumulates state across messages.
 """
 
+import asyncio
+import io
 import logging
 from typing import TYPE_CHECKING, Protocol
 
+from PIL import Image
+
 from ledfx.nowplaying.models import TrackMetadata
+from ledfx.utilities.security_utils import MAX_IMAGE_SIZE_BYTES
 
 if TYPE_CHECKING:
     from ledfx.nowplaying.service import NowPlayingService
@@ -52,6 +57,8 @@ class SendspinNowPlayingProvider:
     def __init__(self, ledfx: LedFxNowPlaying) -> None:
         self._ledfx = ledfx
         self._last_artwork_url: str | None = None
+        self._fallback: asyncio.Task[None] | None = None
+        self._has_stream_art = False
         # Accumulated track state (survives across incremental updates)
         self._title: str | None = None
         self._artist: str | None = None
@@ -103,22 +110,74 @@ class SendspinNowPlayingProvider:
         now_playing = getattr(self._ledfx, "now_playing", None)
         if now_playing is None:
             return
+        previous = now_playing.get_current().metadata
+        if (
+            previous
+            and any(previous.track_identity())
+            and previous.track_identity() != track_metadata.track_identity()
+        ):
+            self._has_stream_art = False
         now_playing.set_metadata(SOURCE_ID, track_metadata)
 
-        # Handle artwork URL changes
-        if (
-            self._artwork_url is not None
-            and self._artwork_url != self._last_artwork_url
-        ):
-            self._last_artwork_url = self._artwork_url
-            now_playing.set_artwork_url(SOURCE_ID, self._artwork_url)
-        elif self._artwork_url is None and self._last_artwork_url is not None:
-            # Artwork cleared by server
-            self._last_artwork_url = None
+        if self._artwork_url == self._last_artwork_url:
+            return
+        self._last_artwork_url = self._artwork_url
+        self.cancel_fallback()
+        if self._has_stream_art:
+            return
+        if self._artwork_url is None:
             now_playing.clear_artwork(SOURCE_ID)
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            now_playing.set_artwork_url(SOURCE_ID, self._artwork_url)
+        else:
+            self._fallback = loop.create_task(
+                self._fetch_fallback(now_playing, self._artwork_url)
+            )
+
+    async def _fetch_fallback(self, service: "NowPlayingService", url: str) -> None:
+        """Give the binary channel first chance; never block audio on HTTP."""
+        await asyncio.sleep(0.5)
+        data, mime = await asyncio.to_thread(service._download_image, url)
+        if data:
+            service.set_artwork_bytes(SOURCE_ID, data, mime, url=url)
+
+    def cancel_fallback(self) -> None:
+        if self._fallback is not None:
+            self._fallback.cancel()
+            self._fallback = None
+
+    def on_artwork(self, channel: int, payload: bytes) -> None:
+        """Receive the negotiated album channel. Empty frames clear artwork."""
+        service = getattr(self._ledfx, "now_playing", None)
+        if service is None or channel != 0 or len(payload) > MAX_IMAGE_SIZE_BYTES:
+            return
+        if not payload:
+            self._has_stream_art = False
+            service.clear_artwork(SOURCE_ID)
+            return
+        try:
+            with Image.open(io.BytesIO(payload), formats=["JPEG", "PNG"]) as image:
+                if max(image.size) > 512:
+                    return
+                image.load()
+                mime = "image/png" if image.format == "PNG" else "image/jpeg"
+        except (OSError, ValueError, Image.DecompressionBombError):
+            _LOGGER.warning("Ignoring invalid Sendspin album artwork")
+            return
+        self.cancel_fallback()
+        self._has_stream_art = True
+        # The artwork stream can start before the first metadata update.
+        if service.get_current().active_source_id != SOURCE_ID:
+            service.set_metadata(SOURCE_ID, TrackMetadata(source_id=SOURCE_ID))
+        service.set_artwork_bytes(SOURCE_ID, payload, mime)
 
     def clear(self) -> None:
         """Clear Now Playing state and reset accumulated state."""
+        self.cancel_fallback()
+        self._has_stream_art = False
         now_playing = getattr(self._ledfx, "now_playing", None)
         if now_playing is not None:
             now_playing.clear(SOURCE_ID)

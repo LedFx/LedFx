@@ -355,6 +355,51 @@ class TestSendspinProviderMetadata:
         assert state.artwork.url == "https://example.com/art2.jpg"
 
 
+def test_streamed_album_gradient(provider, ledfx, tmp_path):
+    ledfx.config_dir = str(tmp_path)
+    service = ledfx.now_playing
+    service.gradient_enabled = True
+    image = Image.new("RGB", (64, 64), "red")
+    image.paste("blue", (0, 0, 32, 64))
+    buf = io.BytesIO()
+    image.save(buf, format="JPEG")
+    frame = buf.getvalue()
+    with patch.object(service, "apply_gradient_to_virtuals") as apply:
+        provider.on_artwork(1, frame)
+        assert service.get_current().artwork is None
+        provider.on_artwork(0, frame)
+        provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="A")))
+        provider.on_artwork(0, frame)
+        provider.on_artwork(0, b"broken")
+        state = service.get_current()
+        assert state.artwork.width == 64
+        assert state.current_gradient
+        apply.assert_called_once()
+        provider.on_artwork(0, b"")
+        assert state.artwork is None
+        assert state.current_gradient is None
+        assert state.metadata.title == "A"
+        provider.on_artwork(0, frame)
+        assert apply.call_count == 2
+
+
+async def test_streamed_art_supersedes_pending_url(provider, ledfx):
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), "green").save(buf, format="JPEG")
+    with patch.object(ledfx.now_playing, "_download_image") as download:
+        provider.on_metadata(
+            _ServerStatePayload(
+                _SessionUpdateMetadata(
+                    title="A", artwork_url="https://example.com/a.jpg"
+                )
+            )
+        )
+        provider.on_artwork(0, buf.getvalue())
+        assert provider._fallback is None
+        assert ledfx.now_playing.get_current().artwork.url is None
+        download.assert_not_called()
+
+
 class TestSendspinProviderClear:
     def test_clear_resets_state(
         self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
