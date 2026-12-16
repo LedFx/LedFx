@@ -17,7 +17,8 @@ from ledfx.integrations.mqtt_hass import MQTT_HASS
 def _integration(effects: dict[str, object]) -> MQTT_HASS:
     integration = MQTT_HASS.__new__(MQTT_HASS)
     integration._active = False  # Integration.__del__ reads it
-    integration._pending_republish = []
+    integration._pending_republish = None
+    integration._pending_state = None
     integration._deleted = False
     integration._config = SimpleNamespace(topic="ledfx")
     integration._ledfx = MagicMock()
@@ -133,6 +134,7 @@ def birth_integration(monkeypatch: pytest.MonkeyPatch) -> MQTT_HASS:
         staticmethod(lambda: {0: "Mic"}),
     )
     integration = _integration({})
+    integration._active = True
     integration._ledfx.config.audio.audio_device = 0
     integration._ledfx.scenes._scenes = {"party": SimpleNamespace()}
     integration._ledfx.scenes.is_active.return_value = True
@@ -175,7 +177,7 @@ def test_an_online_birth_message_republishes_discovery_and_state(
         birth_integration._ledfx.loop.call_later.call_args.args
     )
     assert delay == 5
-    assert callback == birth_integration.publish_state
+    assert callback == birth_integration._publish_state_after_republish
     callback(scheduled_client)
 
     published = [(call.args[0], call.args[1]) for call in client.publish.call_args_list]
@@ -240,10 +242,10 @@ def test_on_delete_cancels_a_pending_republish(
         birth_integration._handle_message(
             SimpleNamespace(topic="ledfx/status", payload=b"online")
         )
-        assert len(birth_integration._pending_republish) == 1
+        assert birth_integration._pending_republish is not None
 
         loop.run_until_complete(birth_integration.on_delete())
-        assert birth_integration._pending_republish == []
+        assert birth_integration._pending_republish is None
 
         client.reset_mock()
         loop.run_until_complete(asyncio.sleep(0.2))
@@ -280,6 +282,116 @@ def test_a_birth_message_after_on_delete_republishes_nothing(
     # And a republish timer that somehow survived the delete must not
     # publish either: the entities are gone for good.
     birth_integration._republish_for_home_assistant(client)
+    client.publish.assert_not_called()
+
+
+def test_a_birth_message_while_deactivated_republishes_nothing(
+    birth_integration: MQTT_HASS,
+) -> None:
+    client = MagicMock()
+    birth_integration._client = client
+    # The user turned the integration off. It has no disconnect(), so
+    # the client stays connected and a later birth message still
+    # arrives here; it must not schedule a republish, or Home
+    # Assistant would show the entities again.
+    birth_integration._active = False
+
+    birth_integration._handle_message(
+        SimpleNamespace(topic="ledfx/status", payload=b"online")
+    )
+    birth_integration._ledfx.loop.call_later.assert_not_called()
+    client.publish.assert_not_called()
+
+    # And a republish scheduled before the integration was turned off
+    # must not publish when it fires either.
+    birth_integration._republish_for_home_assistant(client)
+    client.publish.assert_not_called()
+
+
+def test_a_second_birth_message_replaces_the_pending_republish(
+    birth_integration: MQTT_HASS, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def uniform(_low: float, _high: float) -> float:
+        return 0.05
+
+    monkeypatch.setattr(hass_module, "random", SimpleNamespace(uniform=uniform))
+    loop = asyncio.new_event_loop()
+    birth_integration._ledfx.loop = loop
+    no_virtuals: list[object] = []
+    birth_integration._ledfx.virtuals.values.return_value = no_virtuals
+    client = MagicMock()
+    birth_integration._client = client
+    try:
+        birth_integration._handle_message(
+            SimpleNamespace(topic="ledfx/status", payload=b"online")
+        )
+        first = birth_integration._pending_republish
+        assert first is not None
+
+        birth_integration._handle_message(
+            SimpleNamespace(topic="ledfx/status", payload=b"online")
+        )
+        # Only the newest schedule survives: two quick Home Assistant
+        # restarts become one republish, not two.
+        assert first.cancelled()
+        assert birth_integration._pending_republish is not first
+
+        loop.run_until_complete(asyncio.sleep(0.2))
+        published = [call.args[0] for call in client.publish.call_args_list]
+        assert published.count("ledfx/select/ledfxsceneselect/config") == 1
+    finally:
+        loop.close()
+
+
+def test_on_delete_cancels_the_pending_state_followup(
+    birth_integration: MQTT_HASS,
+) -> None:
+    loop = asyncio.new_event_loop()
+    birth_integration._ledfx.loop = loop
+    no_virtuals: list[object] = []
+    birth_integration._ledfx.virtuals.values.return_value = no_virtuals
+    client = MagicMock()
+    birth_integration._client = client
+    try:
+        # A republish that already ran leaves the delayed second state
+        # publish pending; on_delete must cancel that too.
+        birth_integration._republish_for_home_assistant(client)
+        assert birth_integration._pending_state is not None
+
+        loop.run_until_complete(birth_integration.on_delete())
+        assert birth_integration._pending_state is None
+
+        client.reset_mock()
+        loop.run_until_complete(asyncio.sleep(0.2))
+        # The follow-up was cancelled, so nothing is published after
+        # the delete. (Its 5 s delay outlasts this window either way;
+        # the cancelled handle above is the real assertion.)
+        client.publish.assert_not_called()
+    finally:
+        loop.close()
+
+
+def test_the_state_followup_does_not_publish_after_deactivation(
+    birth_integration: MQTT_HASS,
+) -> None:
+    client = MagicMock()
+    birth_integration._client = client
+
+    # A republish runs while the integration is on, and schedules the
+    # delayed second state publish a few seconds later.
+    birth_integration._republish_for_home_assistant(client)
+    delay, callback, scheduled_client = (
+        birth_integration._ledfx.loop.call_later.call_args.args
+    )
+    assert delay == 5
+
+    # The user turns the integration off inside that window. Nothing
+    # cancels the timer on deactivate, so when it fires it must check
+    # again and publish nothing.
+    birth_integration._active = False
+    client.reset_mock()
+    callback(scheduled_client)
+
     client.publish.assert_not_called()
 
 
