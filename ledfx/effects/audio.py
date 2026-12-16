@@ -734,6 +734,13 @@ class AudioInputSource:
         )
 
         configured_name = self._config.audio_device_name
+        if (
+            SENDSPIN_ONLY
+            and configured_name
+            and not configured_name.startswith("SENDSPIN:")
+        ):
+            _LOGGER.warning("Select a Sendspin input to replace %r", configured_name)
+            return
         if configured_name.startswith("SENDSPIN:"):
             sendspin_idx = self.get_device_index_by_name(configured_name)
             device_idx = sendspin_idx if sendspin_idx != -1 else None
@@ -1008,8 +1015,8 @@ class AudioInputSource:
         configured_name = (
             self._config.audio_device_name if hasattr(self, "_config") else ""
         )
-        if isinstance(configured_name, str) and configured_name.startswith("SENDSPIN:"):
-            return True
+        if configured_name:
+            return configured_name.startswith("SENDSPIN:")
 
         device_idx = self._config.audio_device if hasattr(self, "_config") else None
         result = is_sendspin_always_on(

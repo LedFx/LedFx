@@ -1,8 +1,10 @@
+import asyncio
 import logging
 import os
 import ssl
 import sys
 import time
+from pathlib import Path
 
 from aiohttp import web
 
@@ -114,6 +116,11 @@ class HttpServer:
         port = self.port_s if ssl_context else self.port
         site = web.TCPSite(self.runner, self.host, port, ssl_context=ssl_context)
         await site.start()
+        # Report the bound listener after both config and CLI overrides.
+        if not ssl_context and (port_file := os.getenv("LEDFX_HTTP_PORT_FILE")):
+            await asyncio.to_thread(
+                Path(port_file).write_text, str(port), encoding="ascii"
+            )
         self.base_url = ("http{}://{}:{}").format(
             "s" if ssl_context else "", self.host, port
         )

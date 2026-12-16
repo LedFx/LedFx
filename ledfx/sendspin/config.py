@@ -152,7 +152,7 @@ def eager_start(ledfx: _LedFx) -> None:
     # number of sounddevice devices changes between sessions).  Fall back to
     # the index-based check for configs that pre-date name persistence.
     name_is_sendspin = device_name.startswith("SENDSPIN:")
-    idx_is_sendspin = is_always_on(
+    idx_is_sendspin = not device_name and is_always_on(
         device_idx,
         AudioInputSource.query_devices,
         AudioInputSource.query_hostapis,
