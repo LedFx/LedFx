@@ -123,13 +123,19 @@ class HttpServer:
         await site.start()
         # Report the bound listener after both config and CLI overrides.
         if not ssl_context and (address_file := os.getenv("LEDFX_HTTP_ADDRESS_FILE")):
-            host, port = runner.addresses[0][:2]
+            address = runner.addresses[0]
+            host, port = address[:2]
             host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
             if ":" in host:
+                if len(address) == 4 and address[3] and "%" not in host:
+                    host = f"{host}%25{address[3]}"
                 host = f"[{host}]"
-            await asyncio.to_thread(
-                Path(address_file).write_text, f"{host}:{port}", encoding="ascii"
-            )
+            try:
+                await asyncio.to_thread(
+                    Path(address_file).write_text, f"{host}:{port}", encoding="ascii"
+                )
+            except OSError as exc:
+                _LOGGER.warning("Cannot publish HTTP health check address: %s", exc)
         self.base_url = ("http{}://{}:{}").format(
             "s" if ssl_context else "", self.host, port
         )

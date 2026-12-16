@@ -23,7 +23,7 @@ RUN --mount=type=cache,id=uv-cache-${TARGETARCH},target=/root/.cache/uv \
 FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
 
 FROM runtime AS sendspin
-ENV LEDFX_HTTP_ADDRESS_FILE=/home/ledfx/http-address
+ENV LEDFX_HTTP_ADDRESS_FILE=/home/ledfx/ledfx-config/.http-address
 ENV HOME=/home/ledfx PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 LEDFX_SENDSPIN_ONLY=1
 # The Launchpad plugin imports RtMidi at startup, even without audio devices.
 RUN apt-get update && apt-get install -y --no-install-recommends libasound2 libjack-jackd2-0 \
