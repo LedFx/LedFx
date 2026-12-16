@@ -679,10 +679,14 @@ class AudioInputSource:
 
     def _activate_inner(self):
 
+        portaudio_was_down = sd is None
         if self._audio is None:
             # None while PortAudio cannot start: only web audio and Sendspin
             # devices are listed then, so no PortAudio stream is opened.
             self._audio = _load_sounddevice()
+        # PortAudio's devices are listed first, so if it has just started,
+        # every saved index may now point at a different device.
+        portaudio_started = portaudio_was_down and sd is not None
 
         # Enumerate all of the input devices and find the one matching the
         # configured host api and device name
@@ -726,12 +730,15 @@ class AudioInputSource:
         if configured_name.startswith("SENDSPIN:"):
             sendspin_idx = self.get_device_index_by_name(configured_name)
             device_idx = sendspin_idx if sendspin_idx != -1 else None
-        elif configured_name.startswith("WEB AUDIO:"):
-            # Web audio devices follow PortAudio's in the list, so a saved
-            # index moves when PortAudio starts after LedFx: go by the name.
-            web_audio_idx = self.get_device_index_by_name(configured_name)
-            if web_audio_idx != -1:
-                device_idx = web_audio_idx
+        elif configured_name and (
+            portaudio_started or configured_name.startswith("WEB AUDIO:")
+        ):
+            # Web audio devices follow PortAudio's in the list, and any saved
+            # index moves when PortAudio starts after LedFx: go by the name,
+            # keeping the saved index when the name is not listed.
+            named_idx = self.get_device_index_by_name(configured_name)
+            if named_idx != -1:
+                device_idx = named_idx
 
         if device_idx not in valid_device_indexes:
             # For Sendspin virtual devices, never fall back to a real audio
