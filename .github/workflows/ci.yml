@@ -739,7 +739,7 @@ jobs:
         id: prepare
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@12ea4ced7288cb6b0f3a8aafbac3e825969c17ca # v0.4.2
+        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
         with:
           phase: prepare
           project: release-tools
@@ -761,7 +761,7 @@ jobs:
         id: upload
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@12ea4ced7288cb6b0f3a8aafbac3e825969c17ca # v0.4.2
+        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
         with:
           phase: check-upload
           project: release-tools
@@ -794,7 +794,7 @@ jobs:
         id: promote
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@12ea4ced7288cb6b0f3a8aafbac3e825969c17ca # v0.4.2
+        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
         with:
           phase: promote
           project: release-tools
@@ -835,7 +835,7 @@ jobs:
       - name: Verify provenance and publish the GitHub draft
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@12ea4ced7288cb6b0f3a8aafbac3e825969c17ca # v0.4.2
+        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
         with:
           phase: finalize
           project: release-tools
