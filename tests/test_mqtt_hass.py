@@ -20,7 +20,6 @@ def _integration(effects: dict[str, object]) -> MQTT_HASS:
     integration._pending_republish = None
     integration._pending_state = None
     integration._deleted = False
-    integration._command_subscriptions = set()
     integration._config = SimpleNamespace(topic="ledfx")
     integration._ledfx = MagicMock()
     integration._ledfx.effects = effects
@@ -86,7 +85,6 @@ def test_the_pause_listener_ignores_a_virtual_deleted_since() -> None:
     integration._ledfx.virtuals.get.return_value = None
     integration._listeners = []
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
     integration._handle_connect(client, 0)
     listener = next(
         call.args[0]
@@ -121,7 +119,6 @@ def test_connect_subscribes_to_the_home_assistant_status_topic() -> None:
     integration = _integration({})
     integration._listeners = []
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
 
     integration._handle_connect(client, 0)
 
@@ -148,7 +145,6 @@ def test_an_online_birth_message_republishes_discovery_and_state(
     birth_integration: MQTT_HASS,
 ) -> None:
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
     birth_integration._client = client
 
     birth_integration._handle_message(
@@ -212,7 +208,6 @@ def test_a_republish_does_not_subscribe_again(
 ) -> None:
     birth_integration._listeners = []
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
     birth_integration._client = client
 
     # The connection subscribes to every command topic once.
@@ -236,44 +231,6 @@ def test_a_republish_does_not_subscribe_again(
     client.subscribe.assert_not_called()
 
 
-def test_a_republish_subscribes_only_to_virtuals_created_since_connect(
-    birth_integration: MQTT_HASS,
-) -> None:
-    birth_integration._listeners = []
-    strip = SimpleNamespace(
-        id="strip",
-        active=False,
-        config=SimpleNamespace(name="Strip", icon_name="mdi:led-strip"),
-    )
-    birth_integration._ledfx.virtuals.values.return_value = [strip]
-    birth_integration._ledfx.effects = MagicMock()
-    birth_integration._ledfx.effects.classes.return_value.keys.return_value = [
-        "rainbow"
-    ]
-    client = MagicMock()
-    client.subscribe.return_value = (0, 1)
-    birth_integration._client = client
-
-    birth_integration._handle_connect(client, 0)
-    client.reset_mock()
-
-    # A virtual created while the connection stays up: the next
-    # republish publishes its config, and it must subscribe to just
-    # that virtual's command topic, or the light shows up in Home
-    # Assistant but ignores commands until the next reconnect.
-    desk = SimpleNamespace(
-        id="desk",
-        active=False,
-        config=SimpleNamespace(name="Desk", icon_name="mdi:led-strip"),
-    )
-    birth_integration._ledfx.virtuals.values.return_value = [strip, desk]
-
-    birth_integration.publish_discovery(client)
-
-    subscribed = [call.args[0] for call in client.subscribe.call_args_list]
-    assert subscribed == ["ledfx/light/desk/set"]
-
-
 def test_connect_subscribes_to_the_command_topics() -> None:
     integration = _integration({})
     integration._listeners = []
@@ -287,11 +244,15 @@ def test_connect_subscribes_to_the_command_topics() -> None:
         active=False,
         config=SimpleNamespace(name="gap-1", icon_name="mdi:led-strip"),
     )
-    integration._ledfx.virtuals.values.return_value = [strip, gap]
+    background = SimpleNamespace(
+        id="bg1",
+        active=False,
+        config=SimpleNamespace(name="Wall-background", icon_name="mdi:led-strip"),
+    )
+    integration._ledfx.virtuals.values.return_value = [strip, gap, background]
     integration._ledfx.effects = MagicMock()
     integration._ledfx.effects.classes.return_value.keys.return_value = ["rainbow"]
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
 
     integration._handle_connect(client, 0)
 
@@ -303,8 +264,10 @@ def test_connect_subscribes_to_the_command_topics() -> None:
     assert "ledfx/number/ledfxtransitiontime/set" in subscribed
     assert "ledfx/switch/ledfxplay/set" in subscribed
     assert "ledfx/light/strip/set" in subscribed
-    # Gap virtuals get no Home Assistant light, so no subscription either.
+    # Gap and layered helper virtuals get no Home Assistant light, so
+    # no subscription either.
     assert "ledfx/light/gap1/set" not in subscribed
+    assert "ledfx/light/bg1/set" not in subscribed
 
 
 def test_on_delete_cancels_a_pending_republish(
@@ -319,7 +282,6 @@ def test_on_delete_cancels_a_pending_republish(
     no_virtuals: list[object] = []
     birth_integration._ledfx.virtuals.values.return_value = no_virtuals
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
     birth_integration._client = client
     try:
         birth_integration._handle_message(
@@ -343,7 +305,6 @@ def test_a_birth_message_after_on_delete_republishes_nothing(
     birth_integration: MQTT_HASS,
 ) -> None:
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
     birth_integration._client = client
     no_virtuals: list[object] = []
     birth_integration._ledfx.virtuals.values.return_value = no_virtuals
@@ -373,7 +334,6 @@ def test_a_birth_message_while_deactivated_republishes_nothing(
     birth_integration: MQTT_HASS,
 ) -> None:
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
     birth_integration._client = client
     # The user turned the integration off. It has no disconnect(), so
     # the client stays connected and a later birth message still
@@ -405,7 +365,6 @@ def test_a_second_birth_message_replaces_the_pending_republish(
     no_virtuals: list[object] = []
     birth_integration._ledfx.virtuals.values.return_value = no_virtuals
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
     birth_integration._client = client
     try:
         birth_integration._handle_message(
@@ -437,7 +396,6 @@ def test_on_delete_cancels_the_pending_state_followup(
     no_virtuals: list[object] = []
     birth_integration._ledfx.virtuals.values.return_value = no_virtuals
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
     birth_integration._client = client
     try:
         # A republish that already ran leaves the delayed second state
@@ -462,7 +420,6 @@ def test_the_state_followup_does_not_publish_after_deactivation(
     birth_integration: MQTT_HASS,
 ) -> None:
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
     birth_integration._client = client
 
     # A republish runs while the integration is on, and schedules the
@@ -487,7 +444,6 @@ def test_an_offline_birth_message_republishes_nothing(
     birth_integration: MQTT_HASS,
 ) -> None:
     client = MagicMock()
-    client.subscribe.return_value = (0, 1)
     birth_integration._client = client
 
     birth_integration._handle_message(

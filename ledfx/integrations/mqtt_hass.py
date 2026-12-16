@@ -100,7 +100,6 @@ class MQTT_HASS(Integration):
         self._pending_republish: asyncio.TimerHandle | None = None
         self._pending_state: asyncio.TimerHandle | None = None
         self._deleted = False
-        self._command_subscriptions: set[str] = set()
         self._data = []
         self._listeners = []
 
@@ -177,11 +176,6 @@ class MQTT_HASS(Integration):
         # schedule another republish and loop.
         client.subscribe(f"{self.config.topic}/status")
 
-        # A fresh connection has no subscriptions yet: forget the ones
-        # recorded for the previous connection, so publish_discovery
-        # subscribes to every command topic again below.
-        self._command_subscriptions.clear()
-
         # Events
         def publish_scene_actived(event):
             client.publish(
@@ -245,57 +239,39 @@ class MQTT_HASS(Integration):
         self.publish_discovery(client)
         client.publish("ledfx/state", "HomeAssistant initialized")
 
-    def _discovery_virtuals(self):
-        """Virtuals that get a Home Assistant light.
-
-        Gaps and layered helper virtuals are skipped.
-        """
+        # Command topics, subscribed once per connection, at the end of
+        # connect handling: publish_discovery only publishes, so a birth
+        # republish cannot re-subscribe and make the broker resend a
+        # retained command on these topics, which the dispatcher would
+        # execute again as a fresh command. Subscribing last also keeps
+        # the pairing: a failure above cannot leave subscriptions live
+        # for entities whose configs were never published, and a failure
+        # here cannot suppress the listeners or the discovery publish.
+        # Like upstream, a virtual created while the connection stays
+        # up gets its subscription on the next reconnect.
+        client.subscribe(f"{self.config.topic}/sensor/ledfxpixelsensor/set")
+        client.subscribe(f"{self.config.topic}/select/ledfxsceneselect/set")
+        client.subscribe(f"{self.config.topic}/select/ledfxaudio/set")
+        client.subscribe(f"{self.config.topic}/select/ledfxtransitiontype/set")
+        client.subscribe(f"{self.config.topic}/number/ledfxtransitiontime/set")
+        client.subscribe(f"{self.config.topic}/switch/ledfxplay/set")
         for virtual in self._ledfx.virtuals.values():
             name = virtual.config.name
             if name.startswith("gap-") or name.endswith(
                 ("-background", "-mask", "-foreground")
             ):
                 continue
-            yield virtual
-
-    def subscribe_command_topics(self, client: mqtt.Client) -> None:
-        """Subscribe to the command (/set) topics not yet subscribed.
-
-        publish_discovery ends with this, so it runs on connect and on
-        every birth republish. A topic is only ever subscribed once per
-        connection: re-subscribing would make the broker resend any
-        retained command on it, which the dispatcher would execute
-        again as a fresh command. What a republish adds is the topics
-        of virtuals created since the connection was made (and retries
-        of subscribes the broker did not accept the first time).
-        """
-        topics = [
-            f"{self.config.topic}/sensor/ledfxpixelsensor/set",
-            f"{self.config.topic}/select/ledfxsceneselect/set",
-            f"{self.config.topic}/select/ledfxaudio/set",
-            f"{self.config.topic}/select/ledfxtransitiontype/set",
-            f"{self.config.topic}/number/ledfxtransitiontime/set",
-            f"{self.config.topic}/switch/ledfxplay/set",
-        ]
-        topics += [
-            f"{self.config.topic}/light/{virtual.id}/set"
-            for virtual in self._discovery_virtuals()
-        ]
-        for topic in topics:
-            if topic in self._command_subscriptions:
-                continue
-            result, _mid = client.subscribe(topic)
-            if result == mqtt.MQTT_ERR_SUCCESS:
-                self._command_subscriptions.add(topic)
+            client.subscribe(f"{self.config.topic}/light/{virtual.id}/set")
 
     def publish_discovery(self, client: mqtt.Client) -> None:
         """Publish every discovery config.
 
         The configs are not retained, so Home Assistant loses them when
         it restarts. This runs on connect and again when Home Assistant
-        announces itself on its status topic after a restart. It ends
-        by subscribing to any command topics this connection is not
-        subscribed to yet (see subscribe_command_topics).
+        announces itself on its status topic after a restart. It only
+        publishes: the command subscriptions are made once per
+        connection in _handle_connect, so a republish cannot make the
+        broker resend a retained command.
         """
         # HomeAssistant Device Entity
         hass_device = {
@@ -425,8 +401,12 @@ class MQTT_HASS(Integration):
         )
 
         # Create Virtuals as Light in HomeAssistant
-        for virtual in self._discovery_virtuals():
+        for virtual in self._ledfx.virtuals.values():
             name = virtual.config.name
+            if name.startswith("gap-") or name.endswith(
+                ("-background", "-mask", "-foreground")
+            ):
+                continue
 
             if virtual.config.icon_name.startswith("mdi:"):
                 icon = virtual.config.icon_name
@@ -461,12 +441,6 @@ class MQTT_HASS(Integration):
                     }
                 ),
             )
-
-        # Subscribing is part of discovery, but only for topics this
-        # connection is not subscribed to yet (see
-        # subscribe_command_topics): on a birth republish that is just
-        # the virtuals created since the connection was made.
-        self.subscribe_command_topics(client)
 
     def publish_state(self, client: mqtt.Client) -> None:
         """Publish the current state of every Home Assistant entity.
