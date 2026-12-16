@@ -146,16 +146,20 @@ def eager_start(ledfx: _LedFx) -> None:
 
     # Lazy import to break circular dependency:
     # audio.py → sendspin/config.py → audio.py
-    from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+    from ledfx.effects.audio import SENDSPIN_ONLY, AudioAnalysisSource, AudioInputSource
 
     # Check by name first (more reliable than index which can shift when the
     # number of sounddevice devices changes between sessions).  Fall back to
     # the index-based check for configs that pre-date name persistence.
     name_is_sendspin = device_name.startswith("SENDSPIN:")
-    idx_is_sendspin = not device_name and is_always_on(
-        device_idx,
-        AudioInputSource.query_devices,
-        AudioInputSource.query_hostapis,
+    idx_is_sendspin = (
+        not SENDSPIN_ONLY
+        and not device_name
+        and is_always_on(
+            device_idx,
+            AudioInputSource.query_devices,
+            AudioInputSource.query_hostapis,
+        )
     )
     _LOGGER.debug(
         "eager_start: name_is_sendspin=%s idx_is_sendspin=%s",

@@ -35,6 +35,13 @@ def test_saved_local_input_is_not_a_sendspin_selection(monkeypatch):
         source._config = core.config.audio
         assert not source._should_always_keep_active()
         core.config.audio = AudioConfig(audio_device=0, audio_device_name="")
+        source._config = core.config.audio
+        assert not source._should_always_keep_active()
+        eager_start(core)
+        create.assert_not_called()
+        core.config.audio = AudioConfig(
+            audio_device=0, audio_device_name="SENDSPIN: test"
+        )
         eager_start(core)
         create.assert_called_once()
 

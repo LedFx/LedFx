@@ -51,7 +51,9 @@ Instead of capturing audio from a local sound device, LedFx connects to a Sendsp
 
 Set `LEDFX_SENDSPIN_ONLY=1` before starting LedFx to use only Sendspin
 inputs. This skips PortAudio initialization, local audio device monitoring
-and desktop media providers, and excludes browser audio inputs.
+and desktop media providers, and excludes browser audio inputs. If the saved
+input is local or identified only by index, select a Sendspin server in the
+audio settings before playback. Device indices can change in this mode.
 
 The `sendspin` Docker target sets this flag and runs without PulseAudio.
 Build it from the repository root:

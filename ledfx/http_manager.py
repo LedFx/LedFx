@@ -117,9 +117,13 @@ class HttpServer:
         site = web.TCPSite(self.runner, self.host, port, ssl_context=ssl_context)
         await site.start()
         # Report the bound listener after both config and CLI overrides.
-        if not ssl_context and (port_file := os.getenv("LEDFX_HTTP_PORT_FILE")):
+        if not ssl_context and (address_file := os.getenv("LEDFX_HTTP_ADDRESS_FILE")):
+            host, port = self.runner.addresses[0][:2]
+            host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
+            if ":" in host:
+                host = f"[{host}]"
             await asyncio.to_thread(
-                Path(port_file).write_text, str(port), encoding="ascii"
+                Path(address_file).write_text, f"{host}:{port}", encoding="ascii"
             )
         self.base_url = ("http{}://{}:{}").format(
             "s" if ssl_context else "", self.host, port
