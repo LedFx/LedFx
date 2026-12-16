@@ -209,9 +209,11 @@ class AudioService:
     @staticmethod
     def _sendspin_device_chosen(audio: AudioConfig) -> bool:
         """Whether the chosen input device is a Sendspin server: by name,
-        or by index for configs from before the name was stored. The name
-        goes first, as indexes move when the device list changes."""
-        return audio.audio_device_name.startswith("SENDSPIN:") or is_sendspin_device(
+        or by index for configs from before the name was stored. A stored
+        name decides alone, as indexes move when the device list changes."""
+        if audio.audio_device_name:
+            return audio.audio_device_name.startswith("SENDSPIN:")
+        return is_sendspin_device(
             audio.audio_device,
             AudioInputSource.query_devices,
             AudioInputSource.query_hostapis,

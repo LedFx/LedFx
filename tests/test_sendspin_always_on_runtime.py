@@ -21,6 +21,25 @@ def test_sendspin_always_on_default_true():
     assert LedFxConfig().sendspin_always_on is True
 
 
+def test_saved_local_input_is_not_a_sendspin_selection(monkeypatch):
+    monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_ONLY", True)
+    monkeypatch.setattr("ledfx.effects.audio.sd", None)
+    monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_AVAILABLE", True)
+    monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {"test": {}})
+    core = fake_ledfx({"audio": {"audio_device": 0, "audio_device_name": "ALSA: Mic"}})
+    assert AudioInputSource.input_devices() == {0: "SENDSPIN: test"}
+    with patch("ledfx.audio_service.AudioAnalysisSource") as create:
+        core.audio_service.reconcile_sendspin_always_on()
+        create.assert_not_called()
+        source = object.__new__(AudioInputSource)
+        source._ledfx = core
+        source._config = core.config.audio
+        assert not source._should_always_keep_active()
+        core.config.audio = AudioConfig(audio_device=0, audio_device_name="")
+        core.audio_service.reconcile_sendspin_always_on()
+        create.assert_called_once()
+
+
 def test_audio_should_keep_active_for_sendspin_name_even_if_index_invalid():
     ais = object.__new__(AudioInputSource)
     ais._ledfx = SimpleNamespace(config=fake_ledfx({"sendspin_always_on": True}).config)
