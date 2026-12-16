@@ -1,5 +1,6 @@
 import itertools
 import logging
+from typing import Literal
 
 import numpy as np
 from pydantic import Field
@@ -23,6 +24,10 @@ class GradientEffect(Effect):
     """
 
     class Config(Effect.Config):
+        gradient_source: Literal["auto", "manual", "album"] = Field(
+            "auto",
+            description="Follow global Now Playing settings, use the saved gradient, or follow album art",
+        )
         gradient: Gradient = Field(
             "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
             description="Color gradient to display",
@@ -34,6 +39,7 @@ class GradientEffect(Effect):
     config = TypedConfig(Config)
 
     _gradient_curve = None
+    _curve_source: str | None = None
     _gradient_roll_counter: float = 0
     _gradient_override: str | None = None  # venue colour override
 
@@ -120,20 +126,26 @@ class GradientEffect(Effect):
         return max(self.pixel_count, 256)
 
     def _assert_gradient(self):
-        gradient_src = (
-            self._gradient_override
-            if self._gradient_override is not None
-            else self.config.gradient
-        )
+        # Album mode is a live overlay. Never write the cover into the saved
+        # gradient: it doubles as the fallback while artwork is unavailable.
+        source = self.config.gradient
+        if self.config.gradient_source != "manual":
+            service = getattr(self._ledfx, "now_playing", None)
+            if service is not None and (
+                self.config.gradient_source == "album"
+                or service.follows_gradient(getattr(self, "_virtual", None)) is True
+            ):
+                source = service.get_current().current_gradient or source
+        if self._gradient_override is not None:  # a venue's pad beats all
+            source = self._gradient_override
         if (
             self._gradient_curve is None  # Uninitialized gradient
+            or self._curve_source != source
             or len(self._gradient_curve[0])
             != self.gradient_pixel_count  # Incorrect size
         ):
-            self._generate_gradient_curve(
-                gradient_src,
-                self.gradient_pixel_count,
-            )
+            self._generate_gradient_curve(source, self.gradient_pixel_count)
+            self._curve_source = source
 
     def set_gradient_override(self, gradient_str: str):
         """Inject a temporary gradient override; the effect continues animating."""
