@@ -1,4 +1,5 @@
 import logging
+import os
 import queue
 import threading
 import time
@@ -11,9 +12,13 @@ import aubio
 import numpy as np
 import samplerate
 
+SENDSPIN_ONLY = os.getenv("LEDFX_SENDSPIN_ONLY") == "1"
 _sounddevice_error: Exception | None = None
 try:
-    import sounddevice as sd
+    if SENDSPIN_ONLY:
+        sd = None
+    else:
+        import sounddevice as sd
 except Exception as err:  # noqa: BLE001
     # sounddevice starts PortAudio when it is imported. Without a PortAudio
     # library, or with one that cannot start (Ubuntu 26.04's fails when no
@@ -57,6 +62,8 @@ def _load_sounddevice():
     cannot start.
     """
     global sd
+    if SENDSPIN_ONLY:
+        return None
     if sd is None:
         try:
             import sounddevice
@@ -457,7 +464,7 @@ class AudioInputSource:
                 "max_input_channels": 1,
                 "client": client,
             }
-            for client in WEB_AUDIO_CLIENTS
+            for client in (() if SENDSPIN_ONLY else WEB_AUDIO_CLIENTS)
         )
         if SENDSPIN_AVAILABLE:
             sendspin_idx = next(
