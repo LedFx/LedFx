@@ -504,7 +504,20 @@ class MQTT_HASS(Integration):
         # cancel it like the republish itself.
         if self._pending_state is not None:
             self._pending_state.cancel()
-        self._pending_state = self._ledfx.loop.call_later(5, self.publish_state, client)
+        self._pending_state = self._ledfx.loop.call_later(
+            5, self._publish_state_after_republish, client
+        )
+
+    def _publish_state_after_republish(self, client: mqtt.Client) -> None:
+        """Send the delayed second state copy of a birth republish.
+
+        Deactivating the integration does not cancel this timer, so
+        check again when it fires: never publish for an integration
+        that was deleted or turned off in the meantime.
+        """
+        if self._deleted or not self._active:
+            return
+        self.publish_state(client)
 
     def on_message(self, client, userdata, msg):
         """paho network thread: hand the message to the event loop."""

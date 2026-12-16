@@ -177,7 +177,7 @@ def test_an_online_birth_message_republishes_discovery_and_state(
         birth_integration._ledfx.loop.call_later.call_args.args
     )
     assert delay == 5
-    assert callback == birth_integration.publish_state
+    assert callback == birth_integration._publish_state_after_republish
     callback(scheduled_client)
 
     published = [(call.args[0], call.args[1]) for call in client.publish.call_args_list]
@@ -369,6 +369,30 @@ def test_on_delete_cancels_the_pending_state_followup(
         client.publish.assert_not_called()
     finally:
         loop.close()
+
+
+def test_the_state_followup_does_not_publish_after_deactivation(
+    birth_integration: MQTT_HASS,
+) -> None:
+    client = MagicMock()
+    birth_integration._client = client
+
+    # A republish runs while the integration is on, and schedules the
+    # delayed second state publish a few seconds later.
+    birth_integration._republish_for_home_assistant(client)
+    delay, callback, scheduled_client = (
+        birth_integration._ledfx.loop.call_later.call_args.args
+    )
+    assert delay == 5
+
+    # The user turns the integration off inside that window. Nothing
+    # cancels the timer on deactivate, so when it fires it must check
+    # again and publish nothing.
+    birth_integration._active = False
+    client.reset_mock()
+    callback(scheduled_client)
+
+    client.publish.assert_not_called()
 
 
 def test_an_offline_birth_message_republishes_nothing(
