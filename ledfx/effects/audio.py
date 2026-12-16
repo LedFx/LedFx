@@ -1044,6 +1044,16 @@ class AudioInputSource:
             self._timer = threading.Timer(5.0, self.check_and_deactivate)
             self._timer.start()
 
+    def activate_if_needed(self):
+        """Recheck demand after closing a stream, even if its idle timer fired."""
+        if not AudioInputSource._audio_stream_active and (
+            len(self._callbacks) > self._subscriber_threshold
+            or self._should_always_keep_active()
+        ):
+            self.activate()
+            # The last subscriber can leave while the replacement is opening.
+            self.check_and_deactivate()
+
     def check_and_deactivate(self):
         if self._timer is not None:
             self._timer.cancel()

@@ -18,7 +18,7 @@ _LOGGER = logging.getLogger(__name__)
 class _AudioController(Protocol):
     """Audio source operations used to restart an active Sendspin stream."""
 
-    def activate(self) -> None: ...
+    def activate_if_needed(self) -> None: ...
 
     def deactivate(self) -> None: ...
 
@@ -65,13 +65,8 @@ def _sync_active_stream(
     _LOGGER.info("Sendspin server '%s' changed; stopping active stream.", server_id)
     audio.deactivate()
 
-    # Always-on clients stay connected even with no subscribed effects.
     if restart:
-        _LOGGER.info(
-            "Restarting audio stream with updated Sendspin server '%s'.",
-            server_id,
-        )
-        audio.activate()
+        audio.activate_if_needed()
 
 
 class SendspinServerEndpoint(RestEndpoint):
