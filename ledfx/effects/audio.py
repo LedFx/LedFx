@@ -372,11 +372,14 @@ class AudioInputSource:
             integer: the sounddevice device index to use for audio input
         """
         if sd is None:
-            _LOGGER.warning("No local audio input: PortAudio is not running.")
-            return None
-        device_list = sd.query_devices()
-        default_output_device_idx = sd.default.device["output"]
-        default_input_device_idx = sd.default.device["input"]
+            # No PortAudio: no loopback or system default to prefer, so the
+            # first valid (web audio or Sendspin) device below is the default
+            device_list = AudioInputSource.query_devices()
+            default_output_device_idx = default_input_device_idx = -1
+        else:
+            device_list = sd.query_devices()
+            default_output_device_idx = sd.default.device["output"]
+            default_input_device_idx = sd.default.device["input"]
         if len(device_list) == 0 or default_output_device_idx == -1:
             _LOGGER.warning("No audio output devices found.")
         else:
@@ -723,6 +726,12 @@ class AudioInputSource:
         if configured_name.startswith("SENDSPIN:"):
             sendspin_idx = self.get_device_index_by_name(configured_name)
             device_idx = sendspin_idx if sendspin_idx != -1 else None
+        elif configured_name.startswith("WEB AUDIO:"):
+            # Web audio devices follow PortAudio's in the list, so a saved
+            # index moves when PortAudio starts after LedFx: go by the name.
+            web_audio_idx = self.get_device_index_by_name(configured_name)
+            if web_audio_idx != -1:
+                device_idx = web_audio_idx
 
         if device_idx not in valid_device_indexes:
             # For Sendspin virtual devices, never fall back to a real audio

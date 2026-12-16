@@ -72,6 +72,24 @@ def test_imports_and_lists_only_non_portaudio_sources(tmp_path: Path) -> None:
     assert out.strip().endswith("ok")
 
 
+def test_default_device_is_first_valid_source(tmp_path: Path) -> None:
+    out = run_with_stub(
+        tmp_path,
+        """
+        from ledfx.api.websocket import WEB_AUDIO_CLIENTS
+        from ledfx.effects.audio import AudioInputSource
+
+        WEB_AUDIO_CLIENTS.add("browser-tab")
+        devices = AudioInputSource.query_devices()
+        index = AudioInputSource.default_device_index()
+        assert index is not None, devices
+        assert devices[index]["name"] == "browser-tab", devices
+        print("ok")
+        """,
+    )
+    assert out.strip().endswith("ok")
+
+
 def test_portaudio_is_tried_again_once_it_can_start(tmp_path: Path) -> None:
     out = run_with_stub(
         tmp_path,
