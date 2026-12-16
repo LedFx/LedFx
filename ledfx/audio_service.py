@@ -26,6 +26,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ledfx.effects.audio import (
+    SENDSPIN_ONLY,
     AudioAnalysisSource,
     AudioInputSource,
     SilenceObserver,
@@ -213,6 +214,9 @@ class AudioService:
         name decides alone, as indexes move when the device list changes."""
         if audio.audio_device_name:
             return audio.audio_device_name.startswith("SENDSPIN:")
+        if SENDSPIN_ONLY:
+            # Indexes move with the servers listed: only a name selects one.
+            return False
         return is_sendspin_device(
             audio.audio_device,
             AudioInputSource.query_devices,

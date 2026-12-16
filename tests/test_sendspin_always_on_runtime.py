@@ -23,6 +23,7 @@ def test_sendspin_always_on_default_true():
 
 def test_saved_local_input_is_not_a_sendspin_selection(monkeypatch):
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_ONLY", True)
+    monkeypatch.setattr("ledfx.audio_service.SENDSPIN_ONLY", True)
     monkeypatch.setattr("ledfx.effects.audio.sd", None)
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_AVAILABLE", True)
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {"test": {}})
@@ -36,6 +37,13 @@ def test_saved_local_input_is_not_a_sendspin_selection(monkeypatch):
         source._config = core.config.audio
         assert not source._should_always_keep_active()
         core.config.audio = AudioConfig(audio_device=0, audio_device_name="")
+        source._config = core.config.audio
+        assert not source._should_always_keep_active()
+        core.audio_service.reconcile_sendspin_always_on()
+        create.assert_not_called()
+        core.config.audio = AudioConfig(
+            audio_device=0, audio_device_name="SENDSPIN: test"
+        )
         core.audio_service.reconcile_sendspin_always_on()
         create.assert_called_once()
 
