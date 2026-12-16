@@ -4,17 +4,20 @@
 # cannot parse leaves the change out of the release notes.
 #
 # On failure, ledfx-automation[bot] posts one comment with a suggested title,
-# edits it on later failures, and deletes it once the title passes.
+# edits it on later failures, and deletes it once the title passes. Fork and
+# Dependabot PRs get no Actions secrets, so on those the check runs without
+# the comment.
 #
-# pull_request_target, so the bot can comment on fork PRs. Safe shape (see
-# zizmor.yml): this file and pr_title.py always run from the default branch;
-# PR code is never checked out or run, and the title reaches the script only
-# through an environment variable.
+# pull_request, not pull_request_target: since 2026-12-02 GitHub blocks
+# pull_request_target in public repositories unless an Actions event policy
+# allows it, and a blocked run never reports, so this required check could
+# never pass. The title reaches the script only through an environment
+# variable.
 
 name: PR title
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions: {}
@@ -47,7 +50,10 @@ jobs:
 
       - name: Mint the ledfx-automation token
         id: bot-token
-        if: github.repository == 'LedFx/LedFx'
+        # Only a same-repo PR gets the app's secrets; elsewhere (forks, Dependabot)
+        # minting fails, the comment step is skipped and the check still runs.
+        if: github.repository == 'LedFx/LedFx' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
           client-id: ${{ secrets.AUTOMATION_APP_CLIENT_ID }} # org secret; see zizmor.yml
