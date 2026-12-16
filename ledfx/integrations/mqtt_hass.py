@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import random
@@ -96,7 +97,8 @@ class MQTT_HASS(Integration):
         self._ledfx = ledfx
         self._config = config
         self._client = None
-        self._pending_republish = []
+        self._pending_republish: asyncio.TimerHandle | None = None
+        self._pending_state: asyncio.TimerHandle | None = None
         self._deleted = False
         self._data = []
         self._listeners = []
@@ -487,16 +489,22 @@ class MQTT_HASS(Integration):
         unavailable while it was down.
         """
         # A timer can outlive the integration (on_delete cancels the
-        # ones it knows about): never recreate deleted entities.
-        if self._deleted:
+        # ones it knows about): never recreate the entities of a
+        # deleted integration, and never publish for one the user has
+        # turned off. The client stays connected in both cases, so
+        # messages keep arriving here.
+        if self._deleted or not self._active:
             return
         self.publish_discovery(client)
         self.publish_state(client)
         # Home Assistant may still be creating the entities and
         # subscribing to their state topics when the state arrives, and
         # the messages are not retained, so send the state once more a
-        # few seconds later.
-        self._ledfx.loop.call_later(5, self.publish_state, client)
+        # few seconds later. The handle is tracked so on_delete can
+        # cancel it like the republish itself.
+        if self._pending_state is not None:
+            self._pending_state.cancel()
+        self._pending_state = self._ledfx.loop.call_later(5, self.publish_state, client)
 
     def on_message(self, client, userdata, msg):
         """paho network thread: hand the message to the event loop."""
@@ -546,17 +554,20 @@ class MQTT_HASS(Integration):
         # configs and the current state again. Other payloads on this
         # topic (such as "offline") need no action.
         if msg.topic == f"{self.config.topic}/status":
-            if payload == "online" and not self._deleted:
+            if payload == "online" and not self._deleted and self._active:
                 # Home Assistant's MQTT guide asks publishers to spread
                 # their answers to a birth message over a short random
                 # delay, so the broker is not hit by every device at once.
                 try:
-                    self._pending_republish.append(
-                        self._ledfx.loop.call_later(
-                            random.uniform(0, 10),
-                            self._republish_for_home_assistant,
-                            client,
-                        )
+                    # A second birth message replaces the pending
+                    # republish rather than adding another one: two
+                    # quick Home Assistant restarts become one republish.
+                    if self._pending_republish is not None:
+                        self._pending_republish.cancel()
+                    self._pending_republish = self._ledfx.loop.call_later(
+                        random.uniform(0, 10),
+                        self._republish_for_home_assistant,
+                        client,
                     )
                 except RuntimeError:  # the loop closed during shutdown
                     _LOGGER.debug("Event loop closed; skipped MQTT republish")
@@ -798,10 +809,14 @@ class MQTT_HASS(Integration):
         # A birth republish may still be scheduled: cancel it, or it
         # would publish the full discovery configs again right after
         # this cleanup removed them, recreating the entities in Home
-        # Assistant until they are removed again.
-        for handle in self._pending_republish:
-            handle.cancel()
-        self._pending_republish.clear()
+        # Assistant until they are removed again. The same goes for
+        # the delayed second state publish a republish scheduled.
+        if self._pending_republish is not None:
+            self._pending_republish.cancel()
+            self._pending_republish = None
+        if self._pending_state is not None:
+            self._pending_state.cancel()
+            self._pending_state = None
         self._client.publish(
             f"{self.config.topic}/light/ledfxscene/config", json.dumps({})
         )
