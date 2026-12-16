@@ -8,13 +8,16 @@ source of truth for the rest of LedFx.
 import hashlib
 import io
 import logging
+import os
+import tempfile
 import time
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from PIL import Image
 from pydantic import ValidationError
 
 from ledfx.assets import (
+    resolve_safe_asset_path,
     save_asset,
 )
 from ledfx.configuration.fields import VirtualIdStr
@@ -85,6 +88,19 @@ _EXTENSION_MAP = {
 _NOW_PLAYING_ASSET_DIR = "now_playing"
 # Fixed base filename for the single artwork file
 _ARTWORK_FILENAME = "now_playing"
+
+
+@dataclass
+class PreparedArtwork:
+    """Keep staged bytes private until the provider accepts this result."""
+
+    reference: ArtworkReference
+    staging: tempfile.TemporaryDirectory | None = None
+    staged_path: str | None = None
+
+    def discard(self) -> None:
+        if self.staging:
+            self.staging.cleanup()
 
 
 class NowPlayingService:
@@ -303,7 +319,7 @@ class NowPlayingService:
         content_type: str,
         url: str | None = None,
         artwork_hash: str | None = None,
-    ) -> ArtworkReference | None:
+    ) -> PreparedArtwork | None:
         """Do image and file work without mutating playback state."""
         if artwork_hash is None:
             artwork_hash = hashlib.sha256(data).hexdigest()[:16]
@@ -314,11 +330,24 @@ class NowPlayingService:
             and current.cache_key
             and current.hash == artwork_hash
         ):
-            return replace(current, url=url)
-        artwork_path, gradients, width, height = self._store_artwork(data, content_type)
-        if not artwork_path:
+            return PreparedArtwork(replace(current, url=url))
+        config_dir = getattr(self._ledfx, "config_dir", None)
+        if not config_dir:
             return None
-        return ArtworkReference(
+        valid, artwork_path, error = resolve_safe_asset_path(
+            config_dir, self._get_artwork_relative_path(content_type), create_dirs=True
+        )
+        if not valid or not artwork_path:
+            _LOGGER.warning("Invalid artwork path: %s", error)
+            return None
+        staging = tempfile.TemporaryDirectory(dir=os.path.dirname(artwork_path))
+        staged_path, gradients, width, height = self._store_artwork(
+            data, content_type, config_dir=staging.name
+        )
+        if not staged_path:
+            staging.cleanup()
+            return None
+        reference = ArtworkReference(
             source_id=source_id,
             url=url,
             cache_key=artwork_path,
@@ -328,12 +357,27 @@ class NowPlayingService:
             height=height,
             gradients=gradients,
         )
+        return PreparedArtwork(reference, staging, staged_path)
 
-    def publish_artwork(self, artwork: ArtworkReference) -> bool:
+    def publish_artwork(self, prepared: PreparedArtwork) -> bool:
         """Commit a prepared cover and notify consumers on the owning loop."""
+        artwork = prepared.reference
         source_id = artwork.source_id
-        if source_id != self._state.active_source_id or artwork == self._state.artwork:
+        try:
+            if (
+                source_id != self._state.active_source_id
+                or artwork == self._state.artwork
+            ):
+                return False
+            if prepared.staged_path and artwork.cache_key:
+                os.replace(prepared.staged_path, artwork.cache_key)
+            elif not self._state.artwork or self._state.artwork.hash != artwork.hash:
+                return False
+        except OSError as exc:
+            _LOGGER.warning("Failed to publish artwork: %s", exc)
             return False
+        finally:
+            prepared.discard()
         self._state.artwork = artwork
         self._state.updated_at = time.time()
         self._update_current_gradient()
@@ -529,11 +573,14 @@ class NowPlayingService:
         self._ledfx.config.now_playing = NowPlayingConfig.model_validate(self._config)
         self._ledfx.config_store.request_save()
 
-    def follows_gradient(self, virtual) -> bool:
+    def follows_gradient(self, virtual, *, album: bool = False) -> bool:
         """Resolve the global choice even when an effect starts mid-track."""
+        if self._ledfx.config_store.read_only:
+            return False
+        if album:
+            return True
         return (
             self._gradient_enabled
-            and not self._ledfx.config_store.read_only
             and virtual is not None
             and (
                 not self._gradient_virtual_ids
@@ -816,7 +863,9 @@ class NowPlayingService:
         extension = _EXTENSION_MAP.get(content_type, ".jpg")
         return f"{_NOW_PLAYING_ASSET_DIR}/{_ARTWORK_FILENAME}{extension}"
 
-    def _store_artwork(self, data: bytes, content_type: str) -> tuple:
+    def _store_artwork(
+        self, data: bytes, content_type: str, *, config_dir: str | None = None
+    ) -> tuple:
         """Save artwork bytes via the asset management system.
 
         Uses save_asset() with allow_overwrite=True for secure, validated,
@@ -830,7 +879,7 @@ class NowPlayingService:
             Tuple of (artwork_path, gradients_dict, width, height).
             artwork_path is ``None`` when config_dir is unavailable.
         """
-        config_dir = getattr(self._ledfx, "config_dir", None)
+        config_dir = config_dir or getattr(self._ledfx, "config_dir", None)
         if not config_dir:
             return None, None, None, None
 

@@ -131,9 +131,13 @@ class GradientEffect(Effect):
         source = self.config.gradient
         if self.config.gradient_source != "manual":
             service = getattr(self._ledfx, "now_playing", None)
-            if service is not None and (
-                self.config.gradient_source == "album"
-                or service.follows_gradient(getattr(self, "_virtual", None)) is True
+            if (
+                service is not None
+                and service.follows_gradient(
+                    getattr(self, "_virtual", None),
+                    album=self.config.gradient_source == "album",
+                )
+                is True
             ):
                 source = service.get_current().current_gradient or source
         if self._gradient_override is not None:  # a venue's pad beats all
