@@ -12,6 +12,7 @@ from ledfx.api.sendspin_discover import SendspinDiscoverEndpoint
 from ledfx.api.sendspin_server import SendspinServerEndpoint
 from ledfx.api.sendspin_servers import SendspinServersEndpoint
 from ledfx.configuration.models import SendspinServerConfig
+from ledfx.effects.audio import AudioInputSource
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -261,6 +262,23 @@ class TestPutSendspinServer:
         await self.client.start_server()
         yield
         await self.client.close()
+
+    @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
+    async def test_edit_always_on_without_effects(self, _):
+        audio = self.mock_ledfx.audio = MagicMock()
+        path = "/api/sendspin/servers/living-room"
+        with patch.multiple(
+            AudioInputSource,
+            _last_device_name="SENDSPIN: living-room",
+            _audio_stream_active=True,
+            _callbacks=[],
+        ):
+            await self.client.put(path, json={"client_name": "LedFx"})
+            audio.deactivate.assert_not_called()
+            await self.client.put(path, json={"client_name": "New name"})
+            await self.client.put(path, json={"server_url": "ws://ma:8927/sendspin"})
+            assert audio.deactivate.call_count == 2
+            assert audio.activate.call_count == 2
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
     async def test_update_url(self, _):

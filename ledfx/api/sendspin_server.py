@@ -49,7 +49,7 @@ def _sync_active_stream(
         ledfx: The LedFx core instance.
         server_id: The sendspin server key that was changed/removed.
         restart: If True, re-activate the stream after stopping it (used for
-                 PUT when server_url changed); if False just stop it (DELETE).
+                  PUT when URL or client name changed); otherwise stop it (DELETE).
     """
     audio = ledfx.audio
     if audio is None:
@@ -57,14 +57,16 @@ def _sync_active_stream(
 
     with AudioInputSource._class_lock:
         active_name = AudioInputSource._last_device_name
+        was_active = AudioInputSource._audio_stream_active
 
-    if active_name != f"SENDSPIN: {server_id}":
+    if not was_active or active_name != f"SENDSPIN: {server_id}":
         return
 
     _LOGGER.info("Sendspin server '%s' changed; stopping active stream.", server_id)
     audio.deactivate()
 
-    if restart and AudioInputSource._callbacks:
+    # Always-on clients stay connected even with no subscribed effects.
+    if restart:
         _LOGGER.info(
             "Restarting audio stream with updated Sendspin server '%s'.",
             server_id,
@@ -118,11 +120,11 @@ class SendspinServerEndpoint(RestEndpoint):
         except ValidationError as err:
             return await self.validation_error(err)
         servers[server_id] = new
-        url_changed = new.server_url != old.server_url
 
         self._ledfx.config_store.request_save()
         self._ledfx._load_sendspin_servers()
-        _sync_active_stream(self._ledfx, server_id, restart=url_changed)
+        if new != old:
+            _sync_active_stream(self._ledfx, server_id, restart=True)
 
         return await self.request_success(
             type="success",
