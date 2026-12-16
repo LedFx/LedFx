@@ -10,11 +10,15 @@
 #   never checks out or executes PR code, and PR-controlled values only ever
 #   reach `gh` as API arguments. See the comment block at the top of the
 #   workflow for the full argument.
+# - dangerous-triggers/runner-retry.yml: workflow_run that checks out nothing
+#   and sends only run and job ids to the API; it re-runs CI jobs no hosted
+#   runner picked up.
 rules:
   superfluous-actions:
     disable: true
   dangerous-triggers:
     ignore:
+      - runner-retry.yml
       - lint-notify.yml
   secrets-outside-env:
     # Deliberate, not an oversight:
