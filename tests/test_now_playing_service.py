@@ -779,8 +779,12 @@ class TestApplyGradientToVirtuals:
         service_v.apply_gradient_to_virtuals()
         ledfx_with_virtuals.config_store.request_save.assert_not_called()
 
-    def test_safe_mode_changes_and_saves_nothing(self, service_v, ledfx_with_virtuals):
+    @pytest.mark.parametrize("mode", ["auto", "album"])
+    def test_safe_mode_changes_and_saves_nothing(
+        self, service_v, ledfx_with_virtuals, mode
+    ):
         eff = _start(ledfx_with_virtuals, BIRD, "gradient")
+        eff.update_config({"gradient_source": mode})
         ledfx_with_virtuals.now_playing = service_v
         service_v.gradient_enabled = True
         pixels = eff.get_gradient().copy()

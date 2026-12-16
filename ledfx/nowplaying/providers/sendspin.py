@@ -58,6 +58,7 @@ class SendspinNowPlayingProvider:
         self._ledfx = ledfx
         self._last_artwork_url: str | None = None
         self._fallback: asyncio.Task[None] | None = None
+        self._download: asyncio.Task[tuple] | None = None
         self._worker: asyncio.Task[None] | None = None
         self._pending: bytes | None = None
         self._generation = 0
@@ -115,11 +116,16 @@ class SendspinNowPlayingProvider:
             return
         previous = now_playing.get_current().metadata
         if (
-            previous
+            self._has_stream_art
+            and self._artwork_url
+            and previous
             and any(previous.track_identity())
             and previous.track_identity() != track_metadata.track_identity()
         ):
-            self._reset_artwork(now_playing)
+            # Metadata and channel artwork are independently retained. A new
+            # track may need URL fallback, but does not revoke a valid cover.
+            self._has_stream_art = False
+            self._last_artwork_url = None
         now_playing.set_metadata(SOURCE_ID, track_metadata)
         self._schedule_fallback(now_playing)
 
@@ -132,12 +138,20 @@ class SendspinNowPlayingProvider:
         service.clear_artwork(SOURCE_ID)
 
     def _schedule_fallback(self, now_playing: "NowPlayingService") -> None:
-        if self._has_stream_art or self._artwork_url == self._last_artwork_url:
+        if self._has_stream_art:
+            return
+        current = now_playing.get_current().artwork
+        if self._artwork_url == self._last_artwork_url and (
+            self._artwork_url is None
+            or (current and current.url == self._artwork_url)
+            or (self._fallback and not self._fallback.done())
+        ):
             return
         self._last_artwork_url = self._artwork_url
         self.cancel_fallback()
         if self._artwork_url is None:
-            now_playing.clear_artwork(SOURCE_ID)
+            if current and current.url:
+                now_playing.clear_artwork(SOURCE_ID)
             return
         try:
             loop = asyncio.get_running_loop()
@@ -151,7 +165,14 @@ class SendspinNowPlayingProvider:
     async def _fetch_fallback(self, service: "NowPlayingService", url: str) -> None:
         """Give the binary channel first chance; never block audio on HTTP."""
         await asyncio.sleep(0.5)
-        data, mime = await asyncio.to_thread(service._download_image, url)
+        # Cancelling a waiter cannot stop urllib in a thread. Keep that task
+        # alive and wait for its slot before starting the latest request.
+        if self._download and not self._download.done():
+            await asyncio.shield(self._download)
+        self._download = asyncio.create_task(
+            asyncio.to_thread(service._download_image, url)
+        )
+        data, mime = await asyncio.shield(self._download)
         if data:
             while self._worker and not self._worker.done():
                 await asyncio.shield(self._worker)
@@ -230,9 +251,11 @@ class SendspinNowPlayingProvider:
                             SOURCE_ID, TrackMetadata(source_id=SOURCE_ID)
                         )
                     service.publish_artwork(cover)
-                    if url is None and service.get_current().artwork == cover:
+                    if url is None and service.get_current().artwork == cover.reference:
                         self._has_stream_art = True
                         self.cancel_fallback()
+                elif cover:
+                    cover.discard()
             except Exception:
                 _LOGGER.exception("Failed to process Sendspin artwork")
             finally:
