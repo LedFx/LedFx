@@ -3,6 +3,7 @@
 import io
 import os
 import time
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -310,6 +311,23 @@ class TestNowPlayingServiceSetArtworkUrl:
 
 
 class TestNowPlayingServiceSetArtworkBytes:
+    def test_only_published_art_is_visible_and_invalidates_thumbnails(
+        self, service, ledfx
+    ):
+        from ledfx.assets import list_assets
+
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="A"))
+        data = _make_test_png()
+        with patch("ledfx.assets.get_image_cache") as cache:
+            prepared = service.prepare_artwork("sendspin", data, "image/png")
+            assert list_assets(ledfx.config_dir) == []
+            cache.return_value.delete_all_for_url.assert_not_called()
+            assert service.publish_artwork(prepared)
+            assert Path(prepared.reference.cache_key).read_bytes() == data
+            cache.return_value.delete_all_for_url.assert_called_once_with(
+                "asset://now_playing/now_playing.png"
+            )
+
     def test_same_bytes_changed_url(self, service, ledfx):
         service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="A"))
         data = _make_test_png()
@@ -833,21 +851,25 @@ class TestGradientAutoApplication:
         original = _start(core, BIRD, "gradient")
         apply = core.virtuals.apply_global_config
         service_v._state.current_gradient = GRADIENT
+        observed = []
 
         def intervene(*args, **kwargs):
             if change == "replace":
                 effect = _start(core, BIRD, "gradient")
-                assert effect is not original
             else:
                 effect = original
                 effect.update_config({"gradient_source": change})
             before = effect.config.gradient
             result = apply(*args, **kwargs)
-            assert effect.config.gradient == before
+            observed.append((effect, before, result))
             return result
 
         with patch.object(core.virtuals, "apply_global_config", intervene):
             assert service_v.apply_gradient_to_virtuals() == 0
+        ((effect, before, result),) = observed
+        assert (effect is not original) == (change == "replace")
+        assert result.updated == 0
+        assert effect.config.gradient == before
 
     def test_picker_preserves_manual_gradient(self, service_v, ledfx_with_virtuals):
         ledfx_with_virtuals.now_playing = service_v

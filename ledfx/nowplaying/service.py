@@ -19,6 +19,7 @@ from PIL import Image
 from pydantic import ValidationError
 
 from ledfx.assets import (
+    invalidate_asset_thumbnails,
     resolve_safe_asset_path,
     save_asset,
 )
@@ -354,7 +355,8 @@ class NowPlayingService:
         if not valid or not artwork_path:
             _LOGGER.warning("Invalid artwork path: %s", error)
             return None
-        staging = tempfile.TemporaryDirectory(dir=os.path.dirname(artwork_path))
+        # The assets API lists and accepts writes anywhere under assets/.
+        staging = tempfile.TemporaryDirectory(dir=config_dir)
         staged_path, gradients, width, height = self._store_artwork(
             data, content_type, config_dir=staging.name
         )
@@ -385,6 +387,11 @@ class NowPlayingService:
                 return False
             if prepared.staged_path and artwork.cache_key:
                 os.replace(prepared.staged_path, artwork.cache_key)
+                invalidate_asset_thumbnails(
+                    self._get_artwork_relative_path(
+                        artwork.content_type or "image/jpeg"
+                    )
+                )
             elif not self._state.artwork or self._state.artwork.hash != artwork.hash:
                 return False
         except OSError as exc:
@@ -890,6 +897,7 @@ class NowPlayingService:
             Tuple of (artwork_path, gradients_dict, width, height).
             artwork_path is ``None`` when config_dir is unavailable.
         """
+        staged = config_dir is not None
         config_dir = config_dir or getattr(self._ledfx, "config_dir", None)
         if not config_dir:
             return None, None, None, None
@@ -898,7 +906,7 @@ class NowPlayingService:
 
         # Use the asset system for validated, atomic write (overwrites in place)
         success, absolute_path, error = save_asset(
-            config_dir, relative_path, data, allow_overwrite=True
+            config_dir, relative_path, data, allow_overwrite=True, staged=staged
         )
         if not success:
             _LOGGER.error("Failed to save artwork via asset system: %s", error)
