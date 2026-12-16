@@ -5,12 +5,22 @@ import time
 from collections import deque
 from collections.abc import Callable
 from functools import cache, cached_property, lru_cache
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import aubio
 import numpy as np
 import samplerate
-import sounddevice as sd
+
+_sounddevice_error: Exception | None = None
+try:
+    import sounddevice as sd
+except Exception as err:  # noqa: BLE001
+    # sounddevice starts PortAudio when it is imported. Without a PortAudio
+    # library, or with one that cannot start (Ubuntu 26.04's fails when no
+    # PulseAudio server is running), LedFx runs without local audio input
+    # rather than not at all; _load_sounddevice() tries again later.
+    sd = None
+    _sounddevice_error = err
 
 import ledfx.api.websocket
 from ledfx.api.websocket import WEB_AUDIO_CLIENTS, WebAudioStream
@@ -31,6 +41,32 @@ from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
 SENDSPIN_SERVERS = {}
 
 _LOGGER = logging.getLogger(__name__)
+
+if _sounddevice_error is not None:
+    _LOGGER.warning(
+        "Local audio input is unavailable: PortAudio did not start (%s). "
+        "Web audio and Sendspin sources still work.",
+        _sounddevice_error,
+    )
+
+
+def _load_sounddevice():
+    """
+    Return the sounddevice module, importing it again if PortAudio failed to
+    start before (a sound server may have come up since). None while it still
+    cannot start.
+    """
+    global sd
+    if sd is None:
+        try:
+            import sounddevice
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Local audio input is still unavailable: %s", err)
+            return None
+        sd = sounddevice
+        _LOGGER.info("PortAudio started: local audio input is available")
+    return sd
+
 
 MIN_MIDI = 21
 MAX_MIDI = 108
@@ -109,9 +145,13 @@ class AudioInputSource:
                     _LOGGER.warning("Error closing stream during refresh: %s", e)
 
             try:
-                # Force PortAudio to rescan devices by terminating and reinitializing
-                sd._terminate()
-                sd._initialize()
+                if sd is None:
+                    # Importing sounddevice starts PortAudio, if it can start now
+                    _load_sounddevice()
+                else:
+                    # Force PortAudio to rescan devices by terminating and reinitializing
+                    sd._terminate()
+                    sd._initialize()
                 # Clear the device list cache
                 AudioInputSource._device_list_cache = None
                 _LOGGER.info("Audio device list refreshed")
@@ -331,6 +371,9 @@ class AudioInputSource:
         Returns:
             integer: the sounddevice device index to use for audio input
         """
+        if sd is None:
+            _LOGGER.warning("No local audio input: PortAudio is not running.")
+            return None
         device_list = sd.query_devices()
         default_output_device_idx = sd.default.device["output"]
         default_input_device_idx = sd.default.device["input"]
@@ -387,7 +430,10 @@ class AudioInputSource:
 
     @staticmethod
     def query_hostapis():
-        apis = sd.query_hostapis() + ({"name": "WEB AUDIO"},)
+        # sounddevice is untyped: keep its results as loosely typed as before
+        # pyrefly: ignore[explicit-any]
+        portaudio_apis: Any = sd.query_hostapis() if sd is not None else ()
+        apis = portaudio_apis + ({"name": "WEB AUDIO"},)
         if SENDSPIN_AVAILABLE:
             apis = apis + ({"name": "SENDSPIN"},)
         return apis
@@ -398,7 +444,10 @@ class AudioInputSource:
         web_audio_idx = next(
             i for i, h in enumerate(hostapis) if h["name"] == "WEB AUDIO"
         )
-        devices = sd.query_devices() + tuple(
+        # sounddevice is untyped: keep its results as loosely typed as before
+        # pyrefly: ignore[explicit-any]
+        portaudio_devices: Any = sd.query_devices() if sd is not None else ()
+        devices = portaudio_devices + tuple(
             {
                 "hostapi": web_audio_idx,
                 "name": f"{client}",
@@ -628,11 +677,9 @@ class AudioInputSource:
     def _activate_inner(self):
 
         if self._audio is None:
-            try:
-                self._audio = sd
-            except OSError as Error:
-                _LOGGER.critical("Sounddevice error: %s. Shutting down.", Error)
-                self._ledfx.stop()
+            # None while PortAudio cannot start: only web audio and Sendspin
+            # devices are listed then, so no PortAudio stream is opened.
+            self._audio = _load_sounddevice()
 
         # Enumerate all of the input devices and find the one matching the
         # configured host api and device name
@@ -866,6 +913,8 @@ class AudioInputSource:
             """
             if reinit:
                 self.deactivate()
+                if sd is None:
+                    return False
                 try:
                     sd._terminate()
                     sd._initialize()
@@ -876,7 +925,7 @@ class AudioInputSource:
                 open_audio_stream(dev_idx)
                 update_device_tracking(dev_idx)
                 return True
-            except (sd.PortAudioError, OSError) as err:
+            except (getattr(sd, "PortAudioError", OSError), OSError) as err:
                 _LOGGER.warning("Audio device [%s] failed: %s", dev_idx, err)
                 return False
 
