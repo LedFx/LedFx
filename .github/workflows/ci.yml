@@ -178,6 +178,9 @@ jobs:
         env:
           CFLAGS: -Wno-incompatible-function-pointer-types
         run: uv sync --all-extras --dev
+      # Ubuntu 26.04's PortAudio fails Pa_Initialize, and so `import sounddevice`,
+      # when no PulseAudio server is running: start one, as the test job does.
+      - uses: LABSN/sound-ci-helpers@d08c889a7bba7d9b1b059f8f76dac4672ea3a9cf # v1.0.4
       # --noconftest: these tests need no running LedFx or LIFX emulator.
       - name: Committed spec is current and passes the lint
         run: |
@@ -529,6 +532,9 @@ jobs:
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           enable-cache: false
+      # Ubuntu 26.04's PortAudio fails Pa_Initialize, and so `import sounddevice`,
+      # when no PulseAudio server is running: start one, as the test job does.
+      - uses: LABSN/sound-ci-helpers@d08c889a7bba7d9b1b059f8f76dac4672ea3a9cf # v1.0.4
       - name: Install and run LedFx
         run: |
           uv venv
