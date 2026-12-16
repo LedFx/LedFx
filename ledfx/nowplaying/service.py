@@ -9,6 +9,7 @@ import hashlib
 import io
 import logging
 import time
+from dataclasses import replace
 
 from PIL import Image
 from pydantic import ValidationError
@@ -292,18 +293,32 @@ class NowPlayingService:
         if source_id != self._state.active_source_id:
             return False
 
+        artwork = self.prepare_artwork(source_id, data, content_type, url, artwork_hash)
+        return artwork is not None and self.publish_artwork(artwork)
+
+    def prepare_artwork(
+        self,
+        source_id: str,
+        data: bytes,
+        content_type: str,
+        url: str | None = None,
+        artwork_hash: str | None = None,
+    ) -> ArtworkReference | None:
+        """Do image and file work without mutating playback state."""
         if artwork_hash is None:
             artwork_hash = hashlib.sha256(data).hexdigest()[:16]
-
-        # Detect artwork change
         current = self._state.artwork
-        if current and current.hash == artwork_hash:
-            return False
-
-        # Save to disk and extract gradients
+        if (
+            current
+            and current.source_id == source_id
+            and current.cache_key
+            and current.hash == artwork_hash
+        ):
+            return replace(current, url=url)
         artwork_path, gradients, width, height = self._store_artwork(data, content_type)
-
-        self._state.artwork = ArtworkReference(
+        if not artwork_path:
+            return None
+        return ArtworkReference(
             source_id=source_id,
             url=url,
             cache_key=artwork_path,
@@ -313,12 +328,19 @@ class NowPlayingService:
             height=height,
             gradients=gradients,
         )
+
+    def publish_artwork(self, artwork: ArtworkReference) -> bool:
+        """Commit a prepared cover and notify consumers on the owning loop."""
+        source_id = artwork.source_id
+        if source_id != self._state.active_source_id or artwork == self._state.artwork:
+            return False
+        self._state.artwork = artwork
         self._state.updated_at = time.time()
         self._update_current_gradient()
         self._apply_album_art_to_virtuals()
 
         _LOGGER.info(
-            "Artwork bytes updated from %s (hash: %s)", source_id, artwork_hash
+            "Artwork bytes updated from %s (hash: %s)", source_id, artwork.hash
         )
         self._fire_event(
             NowPlayingArtworkChangedEvent(source_id, self._state.artwork.to_dict())
@@ -511,6 +533,7 @@ class NowPlayingService:
         """Resolve the global choice even when an effect starts mid-track."""
         return (
             self._gradient_enabled
+            and not self._ledfx.config_store.read_only
             and virtual is not None
             and (
                 not self._gradient_virtual_ids
@@ -538,19 +561,17 @@ class NowPlayingService:
 
         # Explicit picker choices override global automation. Album effects
         # sample current_gradient directly, preserving the manual fallback.
-        ids = [
-            VirtualIdStr(v.id)
+        targets = {
+            VirtualIdStr(v.id): v.active_effect
             for v in virtuals.values()
             if (not self._gradient_virtual_ids or v.id in self._gradient_virtual_ids)
-            and getattr(
-                getattr(v.active_effect, "config", None), "gradient_source", "auto"
-            )
-            == "auto"
-        ]
+        }
         try:
             with self._ledfx.events.automated():
                 result = virtuals.apply_global_config(
-                    GlobalEffectUpdate(gradient=gradient_str), ids
+                    GlobalEffectUpdate(gradient=gradient_str),
+                    list(targets),
+                    auto_targets=targets,
                 )
         except SafeMode:
             _LOGGER.debug("Now Playing gradient not applied: safe mode")

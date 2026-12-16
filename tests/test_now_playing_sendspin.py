@@ -1,6 +1,8 @@
 """Unit tests for the Sendspin Now Playing provider."""
 
+import asyncio
 import io
+import threading
 from dataclasses import dataclass, field
 from typing import cast
 from unittest.mock import patch
@@ -384,7 +386,9 @@ def test_streamed_album_gradient(provider, ledfx, tmp_path):
         assert apply.call_count == 2
 
 
-async def test_streamed_art_supersedes_pending_url(provider, ledfx):
+@pytest.mark.parametrize("reset", ["empty", "track"])
+async def test_streamed_art_supersedes_pending_url(provider, ledfx, tmp_path, reset):
+    ledfx.config_dir = str(tmp_path)
     buf = io.BytesIO()
     Image.new("RGB", (8, 8), "green").save(buf, format="JPEG")
     with patch.object(ledfx.now_playing, "_download_image") as download:
@@ -396,9 +400,85 @@ async def test_streamed_art_supersedes_pending_url(provider, ledfx):
             )
         )
         provider.on_artwork(0, buf.getvalue())
+        await provider._worker
         assert provider._fallback is None
         assert ledfx.now_playing.get_current().artwork.url is None
         download.assert_not_called()
+        if reset == "empty":
+            provider.on_artwork(0, b"")
+        else:
+            provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="B")))
+        assert ledfx.now_playing.get_current().artwork is None
+        download.return_value = (buf.getvalue(), "image/jpeg")
+        await provider._fallback
+        assert (
+            ledfx.now_playing.get_current().artwork.url == "https://example.com/a.jpg"
+        )
+
+
+async def test_failed_storage_keeps_fallback_and_allows_retry(
+    provider, ledfx, tmp_path
+):
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), "green").save(buf, format="JPEG")
+    provider.on_metadata(
+        _ServerStatePayload(
+            _SessionUpdateMetadata(title="A", artwork_url="https://example.com/a.jpg")
+        )
+    )
+    provider.on_artwork(0, buf.getvalue())
+    await provider._worker
+    assert ledfx.now_playing.get_current().artwork is None
+    assert provider._fallback is not None
+    ledfx.config_dir = str(tmp_path)
+    provider.on_artwork(0, buf.getvalue())
+    await provider._worker
+    assert ledfx.now_playing.get_current().artwork.cache_key
+    assert provider._fallback is None
+
+
+async def test_artwork_worker_drops_stale_and_intermediate_frames(
+    provider, ledfx, tmp_path
+):
+    ledfx.config_dir = str(tmp_path)
+    service = ledfx.now_playing
+    loop = asyncio.get_running_loop()
+    started = asyncio.Event()
+    release = threading.Event()
+    prepare = service.prepare_artwork
+    processed = []
+
+    def blocked(source, data, mime):
+        processed.append(data)
+        loop.call_soon_threadsafe(started.set)
+        assert release.wait(3)
+        return prepare(source, data, mime)
+
+    def frame(color):
+        buf = io.BytesIO()
+        Image.new("RGB", (8, 8), color).save(buf, format="PNG")
+        return buf.getvalue()
+
+    first, last = frame("red"), frame("blue")
+    with (
+        patch.object(service, "prepare_artwork", blocked),
+        patch.object(
+            service, "publish_artwork", wraps=service.publish_artwork
+        ) as publish,
+    ):
+        provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="A")))
+        provider.on_artwork(0, first)
+        try:
+            await asyncio.wait_for(started.wait(), 2)
+            provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="B")))
+            provider.on_artwork(0, frame("green"))
+            provider.on_artwork(0, last)
+        finally:
+            release.set()
+        await provider._worker
+        assert processed == [first, last]
+        publish.assert_called_once()
+        assert service.get_current().metadata.title == "B"
 
 
 class TestSendspinProviderClear:

@@ -313,6 +313,24 @@ class TestNowPlayingServiceSetArtworkUrl:
 
 
 class TestNowPlayingServiceSetArtworkBytes:
+    def test_same_bytes_changed_url(self, service, ledfx):
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="A"))
+        data = _make_test_png()
+        service.set_artwork_bytes(
+            "sendspin", data, "image/png", url="https://example.com/a.png"
+        )
+        ledfx.events.fired.clear()
+        with patch.object(service, "_store_artwork") as store:
+            assert service.set_artwork_bytes(
+                "sendspin", data, "image/png", url="https://example.com/b.png"
+            )
+            store.assert_not_called()
+        assert service.get_current().artwork.url == "https://example.com/b.png"
+        assert any(
+            e.event_type == Event.NOW_PLAYING_ARTWORK_CHANGED
+            for e in ledfx.events.fired
+        )
+
     def test_artwork_bytes_stored(self, service):
         meta = TrackMetadata(source_id="sendspin", title="Song")
         service.set_metadata("sendspin", meta)
@@ -766,12 +784,16 @@ class TestApplyGradientToVirtuals:
 
     def test_safe_mode_changes_and_saves_nothing(self, service_v, ledfx_with_virtuals):
         eff = _start(ledfx_with_virtuals, BIRD, "gradient")
+        ledfx_with_virtuals.now_playing = service_v
+        service_v.gradient_enabled = True
+        pixels = eff.get_gradient().copy()
         before = eff.config.as_dict()["gradient"]
         enter_safe_mode(ledfx_with_virtuals)
         ledfx_with_virtuals.config_store.request_save.reset_mock()
         service_v._state.current_gradient = GRADIENT
 
         assert service_v.apply_gradient_to_virtuals() == 0
+        assert (pixels == eff.get_gradient()).all()
         assert eff.config.as_dict()["gradient"] == before
         ledfx_with_virtuals.config_store.request_save.assert_not_called()
 
@@ -801,6 +823,30 @@ class TestApplyGradientToVirtuals:
 
 class TestGradientAutoApplication:
     """Tests verifying gradient is auto-applied when artwork changes."""
+
+    @pytest.mark.parametrize("change", ["replace", "manual", "album"])
+    def test_pending_gradient_rechecks_effect(
+        self, service_v, ledfx_with_virtuals, change
+    ):
+        core = ledfx_with_virtuals
+        original = _start(core, BIRD, "gradient")
+        apply = core.virtuals.apply_global_config
+        service_v._state.current_gradient = GRADIENT
+
+        def intervene(*args, **kwargs):
+            if change == "replace":
+                effect = _start(core, BIRD, "gradient")
+                assert effect is not original
+            else:
+                effect = original
+                effect.update_config({"gradient_source": change})
+            before = effect.config.gradient
+            result = apply(*args, **kwargs)
+            assert effect.config.gradient == before
+            return result
+
+        with patch.object(core.virtuals, "apply_global_config", intervene):
+            assert service_v.apply_gradient_to_virtuals() == 0
 
     def test_picker_preserves_manual_gradient(self, service_v, ledfx_with_virtuals):
         ledfx_with_virtuals.now_playing = service_v

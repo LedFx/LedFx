@@ -393,7 +393,8 @@ class Effect(BaseRegistry):
         self.instance_number = next(_instance_numbers)
         self._ledfx = ledfx
         self._config = None
-        self.lock = threading.Lock()
+        # Conditional updates hold this lock across the check and update_config.
+        self.lock = threading.RLock()
         self.logsec = LogSecHelper(self)
         self.passed = 0.0
         self._last_frame_time = timeit.default_timer()
