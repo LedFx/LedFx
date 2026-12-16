@@ -1,0 +1,94 @@
+# Re-runs a CI run's jobs that GitHub cancelled because no hosted runner took
+# them ("The job was not acquired by Runner of type hosted even after multiple
+# attempts"). macOS arm64 runners have been short since November 2026, and a
+# cancelled job fails the required "CI passed" gate, so a PR cannot merge and
+# a tag run would stop before publishing.
+#
+# It re-runs only when every failed job is such a cancellation, apart from
+# the "CI passed" gate that fails because of them, so a real failure is never
+# retried; at most twice for one run (run_attempt 1 and 2); and only the
+# newest CI run of its branch or tag. A re-run joins CI's concurrency group
+# again, so re-running an older run would cancel a newer one waiting there
+# (2026-12-16: a re-run of an old weekly run cancelled main's pending run).
+#
+# workflow_run, so the default-branch version of this file runs. It checks
+# out nothing and sends only run and job ids to the API. workflow_dispatch
+# retries a given run by hand, under the same rule.
+
+name: Runner retry
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: CI run id to check and re-run
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: runner-retry-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Re-run jobs no runner picked up
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.run_attempt < 3)
+    permissions:
+      actions: write # re-runs the failed jobs
+      checks: read # reads the cancelled jobs' annotations
+    steps:
+      - name: Re-run when every failure is a runner that never came
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+        run: |
+          set -euo pipefail
+          run="$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '{attempt: .run_attempt, branch: .head_branch, workflow: .workflow_id}')"
+          attempt="$(jq -r .attempt <<< "$run")"
+          branch="$(jq -r .branch <<< "$run")"
+          workflow="$(jq -r .workflow <<< "$run")"
+          newest="$(gh api -X GET "repos/$REPO/actions/workflows/$workflow/runs" \
+            -f branch="$branch" -F per_page=1 --jq '.workflow_runs[0].id')"
+          if [ "$newest" != "$RUN_ID" ]; then
+            echo "Run $RUN_ID is not the newest CI run of $branch ($newest is); not re-running it."
+            exit 0
+          fi
+          jobs="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "\(.id)\t\(.conclusion)\t\(.name)"')"
+          if [ -z "$jobs" ]; then
+            echo "Run $RUN_ID attempt $attempt has no failed jobs."
+            exit 0
+          fi
+          missed=0
+          while IFS=$'\t' read -r id conclusion name; do
+            if [ "$name" = "CI passed" ]; then
+              continue # the gate fails whenever another job did
+            fi
+            notes=""
+            if [ "$conclusion" = cancelled ]; then
+              notes="$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')"
+            fi
+            if grep -q 'was not acquired by Runner' <<< "$notes"; then
+              echo "no runner: $name"
+              missed=$((missed + 1))
+            else
+              echo "Not retrying: $name ended $conclusion for another reason."
+              exit 0
+            fi
+          done <<< "$jobs"
+          if [ "$missed" -eq 0 ]; then
+            echo "Only the gate failed; nothing to re-run."
+            exit 0
+          fi
+          echo "Re-running the failed jobs of run $RUN_ID (attempt $attempt)."
+          gh run rerun "$RUN_ID" --failed --repo "$REPO"
