@@ -1193,6 +1193,57 @@ class AudioInputSource:
         return self._volume
 
 
+# aubio-ledfx 0.5.0 added the superflux onset method and the low-latency peak
+# picker together, so one check covers both.
+def onset_low_latency_supported() -> bool:
+    """Whether the installed aubio has superflux and set_low_latency."""
+    # pyrefly: ignore[missing-attribute]
+    return hasattr(aubio.onset, "set_low_latency")
+
+
+# Each fallback warning is logged once per process, not on every audio restart.
+_onset_warnings: set[str] = set()
+
+
+def _warn_once(key: str, message: str, *args: object) -> None:
+    if key not in _onset_warnings:
+        _onset_warnings.add(key)
+        _LOGGER.warning(message, *args)
+
+
+def create_onset(method: str, low_latency: str, *fft_params: int):
+    """aubio's onset detector for method, with the low-latency peak picker set
+    when low_latency is "on" or "off" ("auto" keeps the method's default).
+
+    Without superflux support (aubio-ledfx before 0.5.0), superflux falls back
+    to hfc and low_latency is ignored, each with a warning.
+    """
+    supported = onset_low_latency_supported()
+    if method == "superflux" and not supported:
+        _warn_once(
+            "superflux",
+            "Onset method 'superflux' needs aubio-ledfx 0.5.0 or later "
+            "(installed: %s); using 'hfc'.",
+            getattr(aubio, "version", "unknown"),
+        )
+        method = "hfc"
+    # pyrefly: ignore[missing-attribute]
+    onset = aubio.onset(method, *fft_params)
+    if low_latency != "auto":
+        if supported:
+            # This resets the threshold and delay to the mode's defaults, so
+            # any threshold LedFx sets must come after it.
+            onset.set_low_latency(int(low_latency == "on"))
+        else:
+            _warn_once(
+                "low_latency",
+                "onset_low_latency needs aubio-ledfx 0.5.0 or later "
+                "(installed: %s); ignoring it.",
+                getattr(aubio, "version", "unknown"),
+            )
+    return onset
+
+
 class AudioAnalysisSource(AudioInputSource):
     # some frequency constants
     # beat, bass, mids, high
@@ -1233,7 +1284,9 @@ class AudioAnalysisSource(AudioInputSource):
 
         # pitch, tempo, onset
         self._tempo = aubio.tempo(self._config.tempo_method, *fft_params)
-        self._onset = aubio.onset(self._config.onset_method, *fft_params)
+        self._onset = create_onset(
+            self._config.onset_method, self._config.onset_low_latency, *fft_params
+        )
         self._pitch = aubio.pitch(self._config.pitch_method, *fft_params)
         self._pitch.set_unit("midi")
         self._pitch.set_tolerance(self._config.pitch_tolerance)
