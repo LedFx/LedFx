@@ -10,16 +10,18 @@ Caution: The defaults are default for a reason!
 
 The `superflux` onset method needs aubio-ledfx 0.5.0 or later and is not in
 aubio's own documentation. It is log-mel spectral flux with a maximum filter
-(SuperFlux, Böck and Widmer 2013), computed causally. It reports drum hits
-sooner than `hfc`, but it also reports many onsets on sustained pads and
-strings, where there are none. For faster onsets on most music, use `hfc`
-with `onset_low_latency` set to `on`. With an older aubio-ledfx, LedFx logs
-a warning and uses `hfc`.
+(SuperFlux, Böck and Widmer 2013), computed causally, and always runs with a
+4096-sample window. It reports onsets sooner than `hfc` but misses more of
+them in full mixes. For faster onsets on most music, use `hfc` with
+`onset_low_latency` set to `on`. With an older aubio-ledfx, LedFx logs a
+warning and uses `hfc`.
 
 `onset_low_latency` picks how onsets are confirmed: `on` reports each onset
 on the frame of its peak, 40-60 ms sooner, and `off` waits a few frames to
 confirm it. `auto` (the default) is on for `superflux` and off for the
-other methods, which detect fewer onsets correctly with it on.
+other methods, which detect fewer onsets correctly with it on. With it on,
+LedFx raises the detection threshold for each method and window, so that
+sustained pads and strings do not set off onsets.
 
 ## Firmware Specific
 
