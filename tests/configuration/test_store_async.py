@@ -10,6 +10,7 @@ import pytest
 from ledfx.configuration import store as store_module
 from ledfx.configuration.models import DeviceEntry, LedFxConfig
 from ledfx.configuration.store import ConfigStore
+from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
 
 async def _until(check: Callable[[], bool], timeout: float = 5.0) -> None:
@@ -179,6 +180,18 @@ async def test_mutate_requests_a_save(tmp_path: Path) -> None:
     assert store._save_handle is not None
     store.flush_sync()
     assert _disk(tmp_path)["port"] == 1234
+
+
+async def test_mutate_off_the_stores_loop_raises(tmp_path: Path) -> None:
+    # Loop only: this test's loop is not the one the store is attached to.
+    store = ConfigStore.load(str(tmp_path))
+    with loop_running_in_another_thread() as running:
+        store.attach_loop(running.loop)
+        with pytest.raises(RuntimeError, match="event loop thread"):
+            async with store.mutate() as cfg:
+                cfg.port = 1234
+    assert store.data.port != 1234
+    assert not store._lock.locked()
 
 
 async def test_mutate_serialises_concurrent_changes(tmp_path: Path) -> None:

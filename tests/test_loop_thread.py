@@ -1,35 +1,10 @@
 import asyncio
 import threading
-from collections.abc import Iterator
-from contextlib import contextmanager
 
 import pytest
 
 from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
-
-
-class LoopInThread:
-    """An event loop running on a thread of its own."""
-
-    def __init__(self) -> None:
-        self.loop = asyncio.new_event_loop()
-        self.thread = threading.Thread(target=self.loop.run_forever, name="test loop")
-
-
-@contextmanager
-def loop_running_in_another_thread() -> Iterator[LoopInThread]:
-    """Run a new event loop on its own thread until the block ends."""
-    running = LoopInThread()
-    started = threading.Event()
-    running.loop.call_soon(started.set)
-    running.thread.start()
-    assert started.wait(timeout=5)
-    try:
-        yield running
-    finally:
-        running.loop.call_soon_threadsafe(running.loop.stop)
-        running.thread.join(timeout=5)
-        running.loop.close()
+from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
 
 def test_assert_loop_thread_raises_off_the_running_loop() -> None:
