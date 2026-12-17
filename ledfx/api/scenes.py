@@ -214,6 +214,7 @@ class ScenesEndpoint(RestEndpoint):
                 error_message = f"Scene with id '{scene_id}' does not exist. To create a new scene, omit the 'id' field."
                 _LOGGER.warning(error_message)
                 return await self.invalid_request(error_message)
+            scene_id = sanitized_id
             is_update = True
         else:
             # No ID - create operation, name is required
@@ -224,8 +225,7 @@ class ScenesEndpoint(RestEndpoint):
             is_update = False
 
         if is_update:
-            # Update existing scene - sanitize scene_id and preserve existing config
-            scene_id = generate_id(scene_id)
+            # Update existing scene - preserve existing config
             scene_config = self._ledfx.scenes.get(scene_id).model_dump()
 
             # Only update fields that were explicitly provided
