@@ -1,4 +1,4 @@
-"""The v1 virtual presets endpoint changes effects only through the Virtuals
+"""The v1 virtual presets endpoint changes effects only through the VirtualManager
 manager."""
 
 import inspect

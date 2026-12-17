@@ -1,6 +1,7 @@
-"""Blender and Radial read their source virtuals through the Virtuals
-manager's public lookup, Virtuals.get, which is safe from a render thread."""
+"""Blender and Radial read their source virtuals through the VirtualManager's
+public lookup, VirtualManager.get, which is safe from a render thread."""
 
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from unittest.mock import MagicMock
@@ -11,7 +12,7 @@ import pytest
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.effects.blender import Blender
 from ledfx.effects.radial import Radial2d
-from ledfx.virtuals import Virtual, Virtuals
+from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.virtuals_core import cfg, running_core
 
 RED = (255, 0, 0)
@@ -30,11 +31,11 @@ def show(virtual: Virtual, color: tuple[int, int, int]) -> None:
 
 @contextmanager
 def only_the_public_lookup(ledfx: MagicMock) -> Iterator[None]:
-    """Replace the manager with a stand-in that has only the Virtuals class's
+    """Replace the manager with a stand-in that has only the VirtualManager class's
     surface: the registry, _virtuals, is set per instance, so reading it
     fails. Lookups through get still reach the real virtuals."""
     manager = ledfx.virtuals
-    public_lookup = MagicMock(spec=Virtuals)
+    public_lookup = MagicMock(spec=VirtualManager)
     public_lookup.get.side_effect = manager.get
     ledfx.virtuals = public_lookup
     try:
@@ -61,6 +62,42 @@ def test_blender_composites_its_sources_through_the_public_lookup(
 
     # A white mask shows the foreground everywhere.
     assert np.all(blender.pixels == RED)
+
+
+def test_blender_skips_a_frame_whose_source_virtual_is_gone(
+    ledfx: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    ledfx.virtuals.set_effect(
+        VirtualIdStr("matrix"),
+        "blender",
+        cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
+    )
+    blender = ledfx.virtuals.get("matrix").active_effect
+    assert isinstance(blender, Blender)
+    blender.mask = VirtualIdStr("gone")  # the mask's virtual was removed
+
+    with caplog.at_level(logging.WARNING):
+        blender.render()
+
+    assert "Virtual 'gone' not found" in caplog.text
+
+
+def test_blender_skips_a_frame_when_a_source_rendered_nothing(
+    ledfx: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    ledfx.virtuals.set_effect(
+        VirtualIdStr("matrix"),
+        "blender",
+        cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
+    )
+    blender = ledfx.virtuals.get("matrix").active_effect
+    assert isinstance(blender, Blender)
+    ledfx.virtuals.get("mirror").assembled_frame = None  # it rendered nothing
+
+    with caplog.at_level(logging.WARNING):
+        blender.render()
+
+    assert "A frame of virtual 'mirror' is not available" in caplog.text
 
 
 def test_radial_finds_its_source_through_the_public_lookup(

@@ -24,7 +24,7 @@ from ledfx.configuration.models import Scene, Segment
 from ledfx.effects import DummyEffect, Effect
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.events import EffectClearedEvent
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _call, _reason
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -142,7 +142,7 @@ def test_a_virtual_deleted_before_a_failure_is_still_announced(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """dj bird is deleted, then clearing mirror raises: dj bird is gone
-    from the registry all the same, so Scenes must hear of it."""
+    from the registry all the same, so the SceneManager must hear of it."""
     mirror = ledfx.virtuals.get_or_raise(VirtualIdStr("mirror"))
 
     def clear_frame_fails() -> None:
@@ -163,9 +163,9 @@ async def test_scenes_forget_the_removed_virtuals(
     ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
 ) -> None:
     deliver_events(ledfx)
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     await remove_strip(ledfx)
-    await asyncio.sleep(0)  # each VirtualRemovedEvent reaches Scenes
+    await asyncio.sleep(0)  # each VirtualRemovedEvent reaches the SceneManager
     assert list(ledfx.config.scenes["show"].virtuals) == ["span", "matrix"]
 
 
@@ -207,10 +207,10 @@ async def test_an_emptied_device_virtual_takes_its_device_too(
     strip goes, so the matrix device goes too, and with it what only it
     held up (span)."""
     deliver_events(ledfx)
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     ledfx.virtuals.set_segments(VirtualIdStr("matrix"), [Segment("strip", 0, 9, False)])
     await delete_through_v1_route(ledfx)
-    await asyncio.sleep(0)  # each VirtualRemovedEvent reaches Scenes
+    await asyncio.sleep(0)  # each VirtualRemovedEvent reaches the SceneManager
     assert ledfx.devices.get("matrix") is None
     assert device_ids(ledfx) == []
     assert entry_ids(ledfx) == ["empty"]

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ledfx.devices import Device, Devices
+from ledfx.devices import Device, DeviceManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
@@ -25,7 +25,7 @@ SOLID: Mapping[str, object] = {"type": "singleColor", "config": {}}
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     monkeypatch.setattr(Virtual, "thread_function", no_render)
     core = install_virtuals(fake_ledfx({"flush_on_deactivate": True}))
-    core.devices = Devices(core)
+    core.devices = DeviceManager(core)
     yield core
     stop_virtuals(core)
 

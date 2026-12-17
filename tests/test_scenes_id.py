@@ -6,7 +6,7 @@ from ledfx.api.scenes_id import SceneEndpoint
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
-class _DummyScenes:
+class _DummySceneManager:
     def is_active(self, scene_id):
         return scene_id == "active-scene"
 
@@ -17,7 +17,7 @@ class _DummyEffectClass:
         return {}
 
 
-class _DummyEffects:
+class _DummyEffectRegistry:
     def get_class(self, _effect_id):
         return _DummyEffectClass
 
@@ -32,8 +32,8 @@ class _DummyLedFx:
         )
         self.config = fake.config
         self.config_store = fake.config_store
-        self.scenes = _DummyScenes()
-        self.effects = _DummyEffects()
+        self.scenes = _DummySceneManager()
+        self.effects = _DummyEffectRegistry()
 
 
 @pytest.mark.asyncio

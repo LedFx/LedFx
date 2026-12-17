@@ -1,8 +1,8 @@
 """Scene action dispatch (ignore, stop, forceblack, activate) against stand-ins.
 
-The core here is a stand-in: ``_DummyVirtuals`` takes every effect type, has no
+The core here is a stand-in: ``_DummyVirtualManager`` takes every effect type, has no
 safe-mode check and no stored entries. It tests which action does what, not the
-Virtuals manager; the real manager's behaviour is covered in
+VirtualManager; the real manager's behaviour is covered in
 test_scenes_manager.py.
 """
 
@@ -16,7 +16,7 @@ import pytest
 import ledfx.scenes as scenes_module
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.events import VirtualRemovedEvent
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -34,7 +34,7 @@ class _DummyEvents:
     def add_listener(
         self, callback: Callable[[VirtualRemovedEvent], None], event_type: str
     ) -> None:
-        """Scenes listen for removed virtuals; these tests remove none."""
+        """The SceneManager listens for removed virtuals; these tests remove none."""
 
 
 class _DummyVirtual:
@@ -59,7 +59,7 @@ class _DummyEffect:
         self.config = config
 
 
-class _DummyEffects:
+class _DummyEffectRegistry:
     def __init__(self):
         self._created_effects = []
 
@@ -94,11 +94,11 @@ class _DummyEffects:
         return MockEffectClass
 
 
-class _DummyVirtuals:
-    """The Virtuals manager's set_effect and clear_effect over dummy virtuals."""
+class _DummyVirtualManager:
+    """The VirtualManager's set_effect and clear_effect over dummy virtuals."""
 
     def __init__(
-        self, virtuals: dict[str, _DummyVirtual], effects: _DummyEffects
+        self, virtuals: dict[str, _DummyVirtual], effects: _DummyEffectRegistry
     ) -> None:
         self._virtuals = virtuals
         self._effects = effects
@@ -130,13 +130,13 @@ class _DummyLedFx:
         self.config_store = fake.config_store
         scenes_module.ledfx_presets.update(presets or {})
         self.events = _DummyEvents()
-        self.effects = _DummyEffects()
-        self.virtuals = _DummyVirtuals(virtuals or {}, self.effects)
+        self.effects = _DummyEffectRegistry()
+        self.virtuals = _DummyVirtualManager(virtuals or {}, self.effects)
 
 
 def _build_scenes_manager(scene_config, virtuals, presets=None):
     dummy_ledfx = _DummyLedFx(scenes=scene_config, virtuals=virtuals, presets=presets)
-    return Scenes(dummy_ledfx), dummy_ledfx
+    return SceneManager(dummy_ledfx), dummy_ledfx
 
 
 # Test action: ignore
@@ -476,7 +476,7 @@ def test_preset_resolution_from_user_presets():
             }
         }
     }
-    manager = Scenes(dummy_ledfx)
+    manager = SceneManager(dummy_ledfx)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -672,7 +672,7 @@ def test_action_activate_with_user_preset():
             }
         }
     }
-    manager = Scenes(dummy_ledfx)
+    manager = SceneManager(dummy_ledfx)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -723,7 +723,7 @@ def test_action_activate_ledfx_presets_priority():
             }
         }
     }
-    manager = Scenes(dummy_ledfx)
+    manager = SceneManager(dummy_ledfx)
     result = manager.activate(scene_id)
 
     assert result is True

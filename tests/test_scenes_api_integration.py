@@ -11,7 +11,7 @@ from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.configuration.models import Scene
 from ledfx.events import SceneDeletedEvent
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from tests.test_api_validation_responses import _call
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode
@@ -43,7 +43,7 @@ class MockLedFx:
         self.virtuals = {}
         self.effects = MagicMock()
         self.events = MagicMock()
-        self.scenes = Scenes(self)
+        self.scenes = SceneManager(self)
 
 
 @pytest.mark.asyncio
@@ -410,9 +410,9 @@ async def delete_scene_through_v1(
 
 
 def core_with_doomed_scene() -> MagicMock:
-    """A fake core holding scene "doomed", with the real Scenes manager."""
+    """A fake core holding scene "doomed", with the real SceneManager."""
     ledfx = fake_ledfx({"scenes": {"doomed": {"name": "Doomed"}}})
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     return ledfx
 
 
@@ -424,7 +424,7 @@ def deleted_scene_ids(ledfx: MagicMock) -> list[str]:
 
 @pytest.mark.parametrize("route", V1_DELETE_ROUTES)
 async def test_v1_delete_tells_listeners_the_scene_is_gone(route: str) -> None:
-    """The v1 routes delete through the Scenes manager, which fires
+    """The v1 routes delete through the SceneManager, which fires
     SceneDeletedEvent: the silence scene controller listens for it."""
     ledfx = core_with_doomed_scene()
     reply = await delete_scene_through_v1(ledfx, route, "doomed")
@@ -465,7 +465,7 @@ V1_SCENE_WRITES: dict[str, tuple[str, Mapping[str, object]]] = {
 async def test_v1_scene_writes_are_refused_in_safe_mode(
     method: str, body: Mapping[str, object]
 ) -> None:
-    """They went through the Scenes manager's safe-mode check: a change that
+    """They went through the SceneManager's safe-mode check: a change that
     could never be saved is refused, not made in memory only."""
     ledfx = core_with_doomed_scene()
     enter_safe_mode(ledfx)

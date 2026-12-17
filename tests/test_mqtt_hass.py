@@ -10,7 +10,7 @@ import pytest
 from ledfx.errors import SafeMode
 from ledfx.events import EffectSetEvent, Event, GlobalPauseEvent
 from ledfx.integrations.mqtt_hass import MQTT_HASS
-from ledfx.virtuals import Virtuals
+from ledfx.virtuals import VirtualManager
 
 
 def _integration(effects: dict[str, object]) -> MQTT_HASS:
@@ -114,11 +114,11 @@ def test_scene_select_in_safe_mode_is_logged_at_debug(
 
 def _playing_integration() -> tuple[MQTT_HASS, MagicMock]:
     """An integration whose virtuals are not paused. The manager is a stand-in
-    with the Virtuals class's surface: only its public paused property gives
+    with the VirtualManager class's surface: only its public paused property gives
     the answer; its private _paused reads as a Mock, which is truthy."""
     integration = _integration({})
     integration._config = SimpleNamespace(topic="ha")
-    integration._ledfx.virtuals = MagicMock(spec=Virtuals)
+    integration._ledfx.virtuals = MagicMock(spec=VirtualManager)
     integration._ledfx.virtuals.paused = False
     client = MagicMock()
     integration._client = client

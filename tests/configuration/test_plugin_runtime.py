@@ -60,12 +60,12 @@ def test_effect_key_lists_name_real_fields(
 
 
 def test_lenient_create_quarantines_bad_value_and_builds() -> None:
-    from ledfx.effects import Effects
+    from ledfx.effects import EffectRegistry
 
     ledfx = fake_ledfx()
     ledfx.dev_enabled.return_value = False
     records, quarantine = _collect()
-    effect = Effects(ledfx).create(
+    effect = EffectRegistry(ledfx).create(
         ledfx=ledfx,
         type="rainbow",
         config={"brightness": 7, "gradient_name": "UI only"},
@@ -78,11 +78,13 @@ def test_lenient_create_quarantines_bad_value_and_builds() -> None:
 
 
 def test_strict_create_raises() -> None:
-    from ledfx.effects import Effects
+    from ledfx.effects import EffectRegistry
 
     ledfx = fake_ledfx()
     with pytest.raises(ValidationError):
-        Effects(ledfx).create(ledfx=ledfx, type="rainbow", config={"brightness": 7})
+        EffectRegistry(ledfx).create(
+            ledfx=ledfx, type="rainbow", config={"brightness": 7}
+        )
 
 
 def test_unavailable_serial_port_still_loads_and_keeps_stored_value() -> None:
@@ -240,10 +242,10 @@ def test_configs_match_accepts_a_running_effect_config() -> None:
     # A running effect's config is a PluginConfig; preset and scene "active"
     # checks compare it with stored dicts.
     from ledfx.configuration.presets import configs_match
-    from ledfx.effects import Effects
+    from ledfx.effects import EffectRegistry
 
     ledfx = fake_ledfx()
-    effect = Effects(ledfx).create(ledfx=ledfx, type="rainbow", config={})
+    effect = EffectRegistry(ledfx).create(ledfx=ledfx, type="rainbow", config={})
     assert effect is not None
     assert configs_match(effect.config, effect.config.as_dict())
     assert not configs_match(effect.config, {**effect.config.as_dict(), "speed": 9})
@@ -253,14 +255,14 @@ def test_integration_data_changes_reach_the_entry_only_through_its_api() -> None
     import copy
 
     from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
-    from ledfx.integrations import Integrations
+    from ledfx.integrations import IntegrationManager
     from ledfx.integrations.spotify import Spotify
 
     stored = {"scene": {"a-0": ["a", "Song A", 0]}}
     ledfx = fake_ledfx(
         {"integrations": [{"id": "sp", "type": "spotify", "data": stored}]}
     )
-    ledfx.integrations = Integrations(ledfx)
+    ledfx.integrations = IntegrationManager(ledfx)
     ledfx.integrations.create_from_config(ledfx.config.integrations)
     spotify = ledfx.integrations.get("sp")
     assert isinstance(spotify, Spotify)
@@ -339,12 +341,14 @@ async def test_setting_an_invalid_effect_config_is_a_400() -> None:
 
 
 def test_apply_config_sets_flags_on_a_real_effect() -> None:
-    from ledfx.effects import Effects
+    from ledfx.effects import EffectRegistry
     from ledfx.virtuals import _apply_to_running_effects
 
     ledfx = fake_ledfx()
     ledfx.dev_enabled.return_value = False
-    effect = Effects(ledfx).create(ledfx=ledfx, type="rainbow", config={"flip": True})
+    effect = EffectRegistry(ledfx).create(
+        ledfx=ledfx, type="rainbow", config={"flip": True}
+    )
     assert effect is not None
     virtual = MagicMock(id="v", active_effect=effect)
     updates: dict[str, object] = {"flip": False, "mirror": True}

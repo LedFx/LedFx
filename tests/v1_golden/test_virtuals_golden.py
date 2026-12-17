@@ -1,6 +1,6 @@
 """v1 goldens for the virtuals family.
 
-Recorded before the family's logic moved into the Virtuals manager; every
+Recorded before the family's logic moved into the VirtualManager; every
 later change must keep these bytes, except where a commit re-records a
 golden on purpose and says so. Regenerate with:
 

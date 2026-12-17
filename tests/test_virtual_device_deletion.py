@@ -3,7 +3,7 @@ Regression tests for the virtual zero-segments startup crash bug.
 
 Root cause: when a device is deleted, non-auto-generated virtuals that
 lose all segments survived in config.  On restart,
-Virtuals.create_from_config() tried to restore their effect via
+VirtualManager.create_from_config() tried to restore their effect via
 set_effect(), which raised ValueError.  The except clauses only caught
 RuntimeError and the schema library's MultipleInvalid.
 
@@ -30,8 +30,8 @@ import pytest
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.configuration.models import VirtualEntry
 from ledfx.configuration.store import ConfigStore
-from ledfx.scenes import Scenes
-from ledfx.virtuals import Virtuals
+from ledfx.scenes import SceneManager
+from ledfx.virtuals import VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import deliver_events
 
@@ -129,7 +129,7 @@ class _DummyDevice:
         pass
 
 
-class _DummyDevices:
+class _DummyDeviceManager:
     """Dict-like device registry."""
 
     def __init__(self, devices=None):
@@ -138,8 +138,8 @@ class _DummyDevices:
             for d in devices:
                 self._objects[d.id] = d
 
-    def get(self, device_id, default=None):
-        return self._objects.get(device_id, default)
+    def get(self, device_id: str) -> _DummyDevice | None:
+        return self._objects.get(device_id)
 
     def values(self):
         return self._objects.values()
@@ -151,7 +151,7 @@ class _DummyDevices:
         pass
 
 
-class _DummyEffects:
+class _DummyEffectRegistry:
     """Minimal effects registry that can create mock effects."""
 
     def __init__(self):
@@ -177,8 +177,8 @@ class _DummyEffects:
     def destroy(self, effect_id):
         self._objects.pop(effect_id, None)
 
-    def get(self, *args):
-        return self._objects.get(*args)
+    def get(self, effect_id: str) -> MagicMock | None:
+        return self._objects.get(effect_id)
 
 
 def _entries(config: Sequence[Mapping[str, object]]) -> list[VirtualEntry]:
@@ -199,12 +199,12 @@ def _make_ledfx(devices=None, scenes=None):
     )
     ledfx.config_dir = ""
     ledfx.events = _DummyEvents()
-    ledfx.devices = _DummyDevices(devices or [])
-    ledfx.effects = _DummyEffects()
+    ledfx.devices = _DummyDeviceManager(devices or [])
+    ledfx.effects = _DummyEffectRegistry()
 
-    # Create a fresh Virtuals instance bound to this ledfx
-    Virtuals._instance = None
-    virtuals = Virtuals(ledfx)
+    # Create a fresh VirtualManager instance bound to this ledfx
+    VirtualManager._instance = None
+    virtuals = VirtualManager(ledfx)
     ledfx.virtuals = virtuals
 
     return ledfx
@@ -213,7 +213,7 @@ def _make_ledfx(devices=None, scenes=None):
 def _make_virtual(
     ledfx, virtual_id, name, segments, is_device=False, auto_generated=False
 ):
-    """Create a Virtual through the Virtuals manager and wire segments."""
+    """Create a Virtual through the VirtualManager and wire segments."""
     virtual = ledfx.virtuals.create(
         id=virtual_id,
         config={"name": name},
@@ -246,12 +246,12 @@ def _make_virtual(
 
 @pytest.fixture(autouse=True)
 def _reset_virtuals_singleton():
-    """Ensure each test gets a fresh Virtuals singleton and properly
+    """Ensure each test gets a fresh VirtualManager singleton and properly
     tears down any resources (threads, timers, scheduled handles) that
     living Virtual instances may have started."""
-    Virtuals._instance = None
+    VirtualManager._instance = None
     yield
-    instance = Virtuals._instance
+    instance = VirtualManager._instance
     if instance is not None:
         for virtual in list(instance.values()):
             # Stop the render thread if it was started
@@ -263,7 +263,7 @@ def _reset_virtuals_singleton():
             if getattr(virtual, "clear_handle", None) is not None:
                 virtual.clear_handle.cancel()
                 virtual.clear_handle = None
-    Virtuals._instance = None
+    VirtualManager._instance = None
 
 
 @pytest.fixture(autouse=True)
@@ -546,7 +546,7 @@ class TestSceneCleanupOnVirtualRemoval:
         )
         device._ledfx = ledfx
         deliver_events(ledfx)
-        ledfx.scenes = Scenes(ledfx)
+        ledfx.scenes = SceneManager(ledfx)
 
         _make_virtual(
             ledfx,
@@ -557,7 +557,7 @@ class TestSceneCleanupOnVirtualRemoval:
         )
 
         ledfx.virtuals.remove_device(DeviceIdStr("dev-1"))
-        await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
+        await asyncio.sleep(0)  # the VirtualRemovedEvent reaches the SceneManager
 
         # v-del should be removed from the scene
         scene_virtuals = ledfx.config.scenes["scene-1"].virtuals
@@ -583,7 +583,7 @@ class TestSceneCleanupOnVirtualRemoval:
         )
         device._ledfx = ledfx
         deliver_events(ledfx)
-        ledfx.scenes = Scenes(ledfx)
+        ledfx.scenes = SceneManager(ledfx)
 
         _make_virtual(
             ledfx,
@@ -593,7 +593,7 @@ class TestSceneCleanupOnVirtualRemoval:
         )
 
         ledfx.virtuals.remove_device(DeviceIdStr("dev-1"))
-        await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
+        await asyncio.sleep(0)  # the VirtualRemovedEvent reaches the SceneManager
 
         assert "v1" not in ledfx.config.scenes["s1"].virtuals
         assert "v1" not in ledfx.config.scenes["s2"].virtuals
@@ -768,10 +768,10 @@ class TestRestoreRepairsEffectHistory:
         from unittest.mock import AsyncMock
 
         from ledfx.api.virtual_effects import EffectsEndpoint
-        from ledfx.effects import Effects
+        from ledfx.effects import EffectRegistry
 
         ledfx = _make_ledfx(devices=[_DummyDevice("dev-1", pixel_count=50)])
-        ledfx.effects = Effects(ledfx)
+        ledfx.effects = EffectRegistry(ledfx)
         bad = {"type": "singleColor", "config": {"brightness": 7}}
         ledfx.config.virtuals.append(
             VirtualEntry.model_validate(
@@ -805,10 +805,10 @@ class TestRestoreRepairsEffectHistory:
         from unittest.mock import AsyncMock
 
         from ledfx.api.virtual_effects import EffectsEndpoint
-        from ledfx.effects import Effects
+        from ledfx.effects import EffectRegistry
 
         ledfx = _make_ledfx(devices=[_DummyDevice("dev-1", pixel_count=50)])
-        ledfx.effects = Effects(ledfx)
+        ledfx.effects = EffectRegistry(ledfx)
         unknown = {"type": "gone", "config": {"brightness": 7}}
         ledfx.config.virtuals.append(
             VirtualEntry.model_validate(

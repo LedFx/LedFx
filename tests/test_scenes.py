@@ -5,7 +5,7 @@ import pytest
 
 import ledfx.scenes as scenes_module
 from ledfx.events import VirtualRemovedEvent
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -30,7 +30,7 @@ class _DummyEvents:
     def add_listener(
         self, callback: Callable[[VirtualRemovedEvent], None], event_type: str
     ) -> None:
-        """Scenes listen for removed virtuals; these tests remove none."""
+        """The SceneManager listens for removed virtuals; these tests remove none."""
 
 
 class _DummyVirtual:
@@ -45,7 +45,7 @@ class _DummyEffect:
         self.config = config
 
 
-class _DummyEffects:
+class _DummyEffectRegistry:
     """Dummy effects registry for testing."""
 
 
@@ -63,7 +63,7 @@ class _DummyLedFx:
         scenes_module.ledfx_presets.update(presets or {})
         self.virtuals = virtuals or {}
         self.events = _DummyEvents()
-        self.effects = _DummyEffects()
+        self.effects = _DummyEffectRegistry()
 
 
 def _build_scenes_manager(scene_config, virtuals, presets=None, user_presets=None):
@@ -73,7 +73,7 @@ def _build_scenes_manager(scene_config, virtuals, presets=None, user_presets=Non
         presets=presets,
         user_presets=user_presets,
     )
-    return Scenes(dummy_ledfx)
+    return SceneManager(dummy_ledfx)
 
 
 def test_scene_is_active_when_effects_match():

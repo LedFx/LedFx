@@ -1,6 +1,6 @@
 """v1 goldens for the scenes family.
 
-Recorded before Scenes moved onto the Virtuals manager; every later change
+Recorded before the SceneManager moved onto the VirtualManager; every later change
 must keep these bytes, except where a commit re-records a golden on purpose
 and says so. Regenerate with:
 
@@ -18,7 +18,7 @@ from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.api.virtual import VirtualEndpoint
 from ledfx.configuration.models import Scene
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 from tests.v1_golden.harness import (
     Raw,
@@ -276,7 +276,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 async def test_v1_scenes_family_is_unchanged(
     name: str, ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     for scene_id, config in SCENE_CONFIGS.items():
         ledfx.config.scenes[scene_id] = Scene.model_validate(config)
     if name == "bad_entries":

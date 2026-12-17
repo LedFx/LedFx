@@ -462,7 +462,7 @@ class VirtualEntry(LedFxModel):
     last_effect: str | None = Field(None, json_schema_extra=_UNSET)
 
 
-# ---- manager arguments (plain data; ledfx.virtuals.Virtuals takes them) ----
+# ---- manager arguments (plain data; ledfx.virtuals.VirtualManager takes them) ----
 
 
 class Segment(NamedTuple):
@@ -475,7 +475,7 @@ class Segment(NamedTuple):
 
 
 class SetEffectAllResult(NamedTuple):
-    """How Virtuals.set_effect_all went, per virtual."""
+    """How VirtualManager.set_effect_all went, per virtual."""
 
     applied: int
     blocked: int
@@ -483,7 +483,7 @@ class SetEffectAllResult(NamedTuple):
 
 
 class ApplyConfigResult(NamedTuple):
-    """How Virtuals.apply_global_config went, per running effect: updated,
+    """How VirtualManager.apply_global_config went, per running effect: updated,
     skipped (it has none of the settings) or failed (it refused them)."""
 
     updated: int
@@ -493,7 +493,7 @@ class ApplyConfigResult(NamedTuple):
 
 @dataclass(frozen=True)
 class GlobalEffectUpdate:
-    """Settings Virtuals.apply_global_config writes into running effects
+    """Settings VirtualManager.apply_global_config writes into running effects
     (None: leave as is). The fractions are 0..1 and background_color a colour
     string (Invalid at body.<field> otherwise); a gradient is resolved when
     it is applied."""

@@ -406,7 +406,7 @@ class PlaylistManager:
         # with all current scene IDs. This happens at start time so the playlist
         # always includes the latest scenes.
         if not items:
-            # Access scenes from config since Scenes class stores them there
+            # Access scenes from config since the SceneManager stores them there
             if hasattr(self._core, "config"):
                 all_scene_ids = list(self._core.config.scenes.keys())
                 if not all_scene_ids:

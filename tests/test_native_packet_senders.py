@@ -442,9 +442,9 @@ def test_osc_output_paths_and_refresh_rate_reconfigure_native() -> None:
     "change", [{"port": 9001}, {"path": "/other/{address}"}, {"starting_addr": 1}]
 )
 def test_actual_osc_coexistence_rules(change: dict[str, object]) -> None:
-    from ledfx.devices import Devices
+    from ledfx.devices import DeviceManager
 
-    registry = object.__new__(Devices)
+    registry = object.__new__(DeviceManager)
     existing = device(OSCServerDevice)
     vars(existing)["_type"] = "osc"  # RegistryLoader sets this creation metadata.
     config = existing.config.model_dump()

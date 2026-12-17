@@ -116,7 +116,7 @@ class Integration(BaseRegistry):
         return self._data
 
 
-class Integrations(RegistryLoader):
+class IntegrationManager(RegistryLoader[Integration]):
     """Thin wrapper around the integration registry that manages integrations"""
 
     PACKAGE_NAME = "ledfx.integrations"

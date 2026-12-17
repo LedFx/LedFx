@@ -1,6 +1,6 @@
 """Shutdown blanks the LEDs before it deactivates the devices (#2117).
 
-Runs the real event bus and the real Devices and Virtuals registries: the
+Runs the real event bus and the real DeviceManager and VirtualManager: the
 device registry is created first, as in LedFxCore.async_start, so a device
 shutdown listener of its own would run before the virtuals' black frame.
 """
@@ -14,12 +14,12 @@ import pytest
 from numpy.typing import NDArray
 
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.devices import Device, Devices
-from ledfx.effects import Effects
+from ledfx.devices import Device, DeviceManager
+from ledfx.effects import EffectRegistry
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.utils import build_user_collections
-from ledfx.virtuals import Virtual, Virtuals
+from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -37,11 +37,11 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     ledfx.preview_sampler.wants.return_value = False
     ledfx.events = Events(ledfx)
     # The order LedFxCore.async_start builds them in.
-    ledfx.devices = Devices(ledfx)
-    ledfx.effects = Effects(ledfx)
+    ledfx.devices = DeviceManager(ledfx)
+    ledfx.effects = EffectRegistry(ledfx)
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
-    Virtuals._instance = None
-    ledfx.virtuals = Virtuals(ledfx)
+    VirtualManager._instance = None
+    ledfx.virtuals = VirtualManager(ledfx)
     ledfx.virtuals.reset_for_core(ledfx)
     yield ledfx
     stop_virtuals(ledfx)
@@ -112,7 +112,7 @@ async def test_shutdown_deactivates_unused_devices(
 
 
 def test_one_shutdown_listener_per_core(core: MagicMock) -> None:
-    # Virtuals.__init__ and reset_for_core both run for the first core.
+    # VirtualManager.__init__ and reset_for_core both run for the first core.
     assert len(core.events._listeners[Event.LEDFX_SHUTDOWN]) == 1
 
 

@@ -6,7 +6,7 @@ from ledfx.playlists import PlaylistManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
-class DummyScenes:
+class DummySceneManager:
     def __init__(self):
         self.activated = []
 
@@ -29,7 +29,7 @@ class DummyCore:
                 "activate": lambda self, s: self.activated.append(s),
             },
         )()
-        self.scenes = DummyScenes()
+        self.scenes = DummySceneManager()
 
 
 @pytest.mark.asyncio

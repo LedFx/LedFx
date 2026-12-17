@@ -16,8 +16,8 @@ from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
-from ledfx.devices import Devices
-from ledfx.effects import Effects
+from ledfx.devices import DeviceManager
+from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.errors import SafeMode
 from ledfx.events import (
@@ -27,14 +27,14 @@ from ledfx.events import (
     LedFxShutdownEvent,
 )
 from ledfx.http_manager import HttpServer
-from ledfx.integrations import Integrations
+from ledfx.integrations import IntegrationManager
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
 from ledfx.nowplaying.providers.smtc import SMTCNowPlayingProvider
 from ledfx.playlists import PlaylistManager
 from ledfx.preview import PreviewSampler
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from ledfx.sendspin.config import eager_start as sendspin_eager_start
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.utils import (
@@ -46,7 +46,7 @@ from ledfx.utils import (
     get_sorted_physical_ips,
     init_image_cache,
 )
-from ledfx.virtuals import Virtuals
+from ledfx.virtuals import VirtualManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -476,14 +476,14 @@ class LedFxCore:
             max_items=cache_config.max_items,
         )
 
-        self.devices = Devices(self)
-        self.effects = Effects(self)
-        self.virtuals = Virtuals(self)
+        self.devices = DeviceManager(self)
+        self.effects = EffectRegistry(self)
+        self.virtuals = VirtualManager(self)
         # Ensure we start with a fresh virtual registry when reusing the
-        # Virtuals singleton across LedFxCore lifecycles.
+        # VirtualManager singleton across LedFxCore lifecycles.
         self.virtuals.reset_for_core(self)
-        self.integrations = Integrations(self)
-        self.scenes = Scenes(self)
+        self.integrations = IntegrationManager(self)
+        self.scenes = SceneManager(self)
         self.playlists = PlaylistManager(self)
         self.silence_scene = SilenceSceneController(self)
         self.colors, self.gradients = build_user_collections(self)

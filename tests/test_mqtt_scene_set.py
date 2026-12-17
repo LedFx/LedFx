@@ -1,4 +1,4 @@
-"""The MQTT scene set activates through Scenes, not its own copy of the logic."""
+"""The MQTT scene set activates through the SceneManager, not its own copy of the logic."""
 
 import logging
 from types import SimpleNamespace

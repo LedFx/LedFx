@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from ledfx.core import LedFxCore
-from ledfx.devices import Device, Devices
+from ledfx.devices import Device, DeviceManager
 from ledfx.events import (
     BaseConfigUpdateEvent,
     Event,
@@ -17,7 +17,7 @@ from ledfx.events import (
     VisualisationUpdateEvent,
 )
 from ledfx.preview import PreviewSampler
-from ledfx.virtuals import Virtual, Virtuals
+from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
 
@@ -29,10 +29,10 @@ def ledfx() -> Iterator[MagicMock]:
     core.events = Events(core)
     core.devices.get.return_value = None
     LedFxCore.setup_visualisation_events(cast(LedFxCore, core))
-    Virtuals._instance = None
-    core.virtuals = Virtuals(core)
+    VirtualManager._instance = None
+    core.virtuals = VirtualManager(core)
     yield core
-    Virtuals._instance = None
+    VirtualManager._instance = None
 
 
 def watch(ledfx: MagicMock) -> list[VisualisationUpdateEvent]:
@@ -47,8 +47,8 @@ def make_virtual(ledfx: MagicMock, pixel_count: int = 10) -> Virtual:
     return virtual
 
 
-def make_device(ledfx: MagicMock) -> tuple[Devices, Device]:
-    devices = Devices(ledfx)
+def make_device(ledfx: MagicMock) -> tuple[DeviceManager, Device]:
+    devices = DeviceManager(ledfx)
     device = devices.create(
         id="lamp", type="dummy", config={"name": "lamp", "pixel_count": 4}, ledfx=ledfx
     )

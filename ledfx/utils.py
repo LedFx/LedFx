@@ -35,7 +35,7 @@ from platform import (
 )
 
 # from asyncio import coroutines, ensure_future
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
 
 import netifaces
 import numpy as np
@@ -897,7 +897,11 @@ class BaseRegistry(ABC):
         return getattr(self, "_type", None)
 
 
-class RegistryLoader:
+# The kind of object a RegistryLoader holds: a Device, an Effect and so on.
+RegistryObject = TypeVar("RegistryObject", bound=BaseRegistry)
+
+
+class RegistryLoader(Generic[RegistryObject]):
     """Manages loading of components for a given registry"""
 
     def __init__(self, ledfx, cls, package):
@@ -1060,8 +1064,9 @@ class RegistryLoader:
             raise AttributeError(f"Object with id '{id}' does not exist.")
         del self._objects[id]
 
-    def get(self, *args):
-        return self._objects.get(*args)
+    def get(self, object_id: str) -> RegistryObject | None:
+        """The object with this id, or None."""
+        return self._objects.get(object_id)
 
 
 class Plot_range:

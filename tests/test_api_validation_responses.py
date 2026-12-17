@@ -39,13 +39,13 @@ from ledfx.api.virtual_presets import VirtualPresetsEndpoint
 from ledfx.api.virtuals import VirtualsEndpoint
 from ledfx.configuration.models import Preset, Segment, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.devices import Device, Devices, SerialDevice
+from ledfx.devices import Device, DeviceManager, SerialDevice
 from ledfx.devices.dummy import DummyDevice
 from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from ledfx.utils import BaseRegistry, UserDefaultCollection
-from ledfx.virtuals import Virtual, Virtuals
+from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -80,8 +80,8 @@ def _reason(body: dict[str, dict[str, str]]) -> str:
     return body["payload"]["reason"]
 
 
-def _devices(ledfx: MagicMock) -> Devices:
-    devices = object.__new__(Devices)
+def _devices(ledfx: MagicMock) -> DeviceManager:
+    devices = object.__new__(DeviceManager)
     devices._ledfx = ledfx
     devices._cls = Device
     ledfx.devices = devices
@@ -130,15 +130,15 @@ def _entry() -> VirtualEntry:
 @pytest.fixture(autouse=True)
 def _restore_virtuals_singleton(monkeypatch: pytest.MonkeyPatch) -> None:
     # _with_virtual replaces the singleton; this restores it at teardown.
-    monkeypatch.setattr(Virtuals, "_instance", Virtuals._instance)
+    monkeypatch.setattr(VirtualManager, "_instance", VirtualManager._instance)
 
 
 def _with_virtual(virtual: _Virtual | None = None) -> tuple[MagicMock, _Virtual]:
-    """A fake core whose real Virtuals manager holds one fake virtual, "v1"."""
+    """A fake core whose real VirtualManager holds one fake virtual, "v1"."""
     ledfx = fake_ledfx()
     virtual = virtual or _Virtual()
-    Virtuals._instance = None
-    ledfx.virtuals = Virtuals(ledfx)
+    VirtualManager._instance = None
+    ledfx.virtuals = VirtualManager(ledfx)
     ledfx.virtuals._virtuals["v1"] = virtual
     ledfx.effects.types.return_value = ["singleColor"]
     return ledfx, virtual
@@ -707,7 +707,7 @@ async def test_scene_requests_without_an_id_are_named(method: str) -> None:
 
 async def test_deleting_a_missing_scene_names_it() -> None:
     ledfx = fake_ledfx()
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     _, response = await _call(ScenesEndpoint(ledfx), "DELETE", {"id": "nope"})
     assert _reason(response) == "Scene nope does not exist"
 
@@ -729,7 +729,7 @@ async def test_bad_scene_posts_are_named(body: object, reason: str) -> None:
 
 async def test_scene_delay_is_in_seconds() -> None:
     ledfx = fake_ledfx({"scenes": {"s1": {"name": "S1"}}})
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     body = {"id": "s1", "action": "activate_in", "ms": 5}
     _, response = await _call(ScenesEndpoint(ledfx), "PUT", body)
     assert _reason(response) == "Scene S1 will activate in 5s"

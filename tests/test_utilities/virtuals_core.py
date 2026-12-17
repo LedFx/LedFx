@@ -1,4 +1,4 @@
-"""A fake core running the real Virtuals and Effects managers.
+"""A fake core running the real VirtualManager and EffectRegistry.
 
 Devices are small fakes. Tests that activate a virtual disable its render
 thread (``no_render``) so nothing races the responses they record, and call
@@ -15,13 +15,13 @@ import pytest
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.effects import Effects
+from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, VirtualRemovedEvent
 from ledfx.temporary_effects import TemporaryEffects
 from ledfx.utils import build_user_collections
-from ledfx.virtuals import Virtual, Virtuals
+from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -68,14 +68,14 @@ class FakeDevice:
         self.frames += 1
 
 
-class FakeDevices:
-    """The device registry's lookups over FakeDevices."""
+class FakeDeviceManager:
+    """The device registry's lookups over FakeDevice objects."""
 
     def __init__(self, *devices: FakeDevice) -> None:
         self._objects = {device.id: device for device in devices}
 
-    def get(self, device_id: str, default: object = None) -> object:
-        return self._objects.get(device_id, default)
+    def get(self, device_id: str) -> FakeDevice | None:
+        return self._objects.get(device_id)
 
     def values(self) -> list[FakeDevice]:
         return list(self._objects.values())
@@ -86,26 +86,26 @@ class FakeDevices:
 
 def install_virtuals(ledfx: MagicMock) -> MagicMock:
     """Give a fake_ledfx() core devices "strip" (50 px) and "matrix" (64 px),
-    colors, gradients and the real Effects and Virtuals managers (the
-    Virtuals manager builds its own TemporaryEffects).
+    colors, gradients, the real EffectRegistry and the real VirtualManager
+    (which builds its own TemporaryEffects).
 
     Its audio source is a stub of the class audio effects expect, or the
     first one started would replace it with a real source that opens a
     PortAudio stream: one stream for the whole run, which saves the config
     whenever it opens and closes 5 s after its last effect ends."""
-    ledfx.devices = FakeDevices(
+    ledfx.devices = FakeDeviceManager(
         FakeDevice(ledfx, "strip", 50), FakeDevice(ledfx, "matrix", 64)
     )
-    ledfx.effects = Effects(ledfx)  # sets ledfx.audio to None
+    ledfx.effects = EffectRegistry(ledfx)  # sets ledfx.audio to None
     ledfx.audio = MagicMock(spec=AudioAnalysisSource)
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
-    Virtuals._instance = None
-    ledfx.virtuals = Virtuals(ledfx)
+    VirtualManager._instance = None
+    ledfx.virtuals = VirtualManager(ledfx)
     return ledfx
 
 
 def temporary_effects_of(ledfx: MagicMock) -> TemporaryEffects:
-    """The TemporaryEffects the core's Virtuals manager owns, for tests to
+    """The TemporaryEffects the core's VirtualManager owns, for tests to
     look inside."""
     return ledfx.virtuals._temporary_effects
 
@@ -211,7 +211,7 @@ def stop_virtuals(ledfx: MagicMock) -> None:
     for effect in list(ledfx.effects.values()):
         if effect.is_active:
             effect._deactivate()
-    Virtuals._instance = None
+    VirtualManager._instance = None
 
 
 def running_core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:

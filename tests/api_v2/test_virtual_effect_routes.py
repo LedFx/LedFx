@@ -1,4 +1,4 @@
-"""/api/v2/virtuals/{virtual_id}/effect(s) over a real Virtuals manager,
+"""/api/v2/virtuals/{virtual_id}/effect(s) over a real VirtualManager,
 including stored effects whose type is no longer registered."""
 
 from collections.abc import Iterator, Mapping
