@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import DummyEffect, Effect
+from ledfx.effects.audio import AudioInputSource
 from ledfx.events import EffectSetEvent, EffectUpdatedEvent, Event, Events
 from ledfx.nowplaying.models import (
     ArtworkReference,
@@ -1276,9 +1277,20 @@ def test_a_track_effect_is_not_stored(
     ledfx_with_virtuals: MagicMock,
     section: str,
     duration: float,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Track effects are temporary: none is stored or saved, so a restart
     brings back the virtual's own effect, not the last song's."""
+
+    # The first audio effect in the process starts the audio input, which
+    # saves the device it picked. That save is not the track effect's: without
+    # this, the test failed whenever it ran first.
+    def no_device_save(_source: AudioInputSource) -> None:
+        return None
+
+    monkeypatch.setattr(
+        AudioInputSource, "_persist_active_device_config", no_device_save
+    )
     _start(ledfx_with_virtuals, BIRD, "rainbow")
     entry = ledfx_with_virtuals.virtuals.get_or_raise(BIRD).entry
     assert entry is not None
