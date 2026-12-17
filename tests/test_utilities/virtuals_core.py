@@ -7,7 +7,7 @@ thread (``no_render``) so nothing races the responses they record, and call
 
 import asyncio
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from unittest.mock import MagicMock
 
 import pytest
@@ -56,8 +56,21 @@ class FakeDevice:
     def deactivate(self) -> None:
         self._active = False
 
+    def overlapping_virtuals(
+        self, virtual_id: str, pixel_ranges: Sequence[tuple[int, int]]
+    ) -> set[str]:
+        """The other registered virtuals sharing a pixel with pixel_ranges."""
+        overlapping: set[str] = set()
+        for other_id, segment_start, segment_end in self.segments:
+            if other_id == virtual_id:
+                continue
+            for start_pixel, end_pixel in pixel_ranges:
+                if segment_start <= end_pixel and start_pixel <= segment_end:
+                    overlapping.add(other_id)
+        return overlapping
+
     def add_segments_batch(
-        self, virtual_id: str, segments: list[tuple[int, int]], force: bool = False
+        self, virtual_id: str, segments: Sequence[tuple[int, int]]
     ) -> None:
         self.segments += [(virtual_id, start, end) for start, end in segments]
 

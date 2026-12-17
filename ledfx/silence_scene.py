@@ -358,6 +358,8 @@ class SilenceSceneController:
                         # active; deactivation first would suppress its update.
                         virtual.flush_pending_clear_frame()
                         virtual.clear_frame()
+                    # Then turn off the devices the paused virtuals left unused.
+                    self._ledfx.virtuals.check_and_deactivate_devices()
             await asyncio.sleep(0)
             snapshot["phase"] = "active"
             self._write_journal(snapshot)

@@ -15,11 +15,6 @@ reads them from the Protocols and counts every use outside them.
 The plugins' ``ledfx`` argument is not typed with these Protocols yet.
 Typing it would make pyrefly reject code that still does what a host must
 not allow, so it waits until these sites move to their owners:
-- step 3 (#2198, devices report geometry): ``Device`` uses the result of
-  ``virtuals.get`` without a None check (``update_config``,
-  ``priority_virtual``, ``add_segments_batch``); ``Device.sub_v`` creates
-  virtuals with ``virtuals.create`` and appends their entries to
-  ``config.virtuals``; Twinkly Squares saves through ``config_store``;
 - step 5 (#2200, one owner for the audio source):
   ``AudioReactiveEffect.activate`` assigns ``core.audio``.
 The tests that set attributes through ``device._ledfx`` then build their

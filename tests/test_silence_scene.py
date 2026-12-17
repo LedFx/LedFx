@@ -114,6 +114,9 @@ class _VirtualManager:
     def clear_effect(self, virtual_id: str, *, store: bool = True) -> None:
         self._virtuals[virtual_id].active_effect = None
 
+    def check_and_deactivate_devices(self) -> None:
+        pass
+
     def set_runtime_active(self, virtual_id: str, active: bool) -> None:
         self._virtuals[virtual_id].active = active
 

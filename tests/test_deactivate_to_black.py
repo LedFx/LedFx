@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.devices import Device, DeviceManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -63,7 +64,7 @@ def test_pausing_the_last_virtual_sends_black(
     strip.flush(lit(4))
     assert len(frames) == 1 and frames[0].any()
 
-    strip.deactivate()
+    ledfx.virtuals.set_active(VirtualIdStr("strip"), False)
 
     assert not ledfx.devices.get("lamp").is_active()
     assert len(frames) == 2 and is_black(frames[1])
@@ -77,7 +78,7 @@ def test_pausing_keeps_the_last_frame_when_deactivate_to_black_is_off(
     strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
     strip.flush(lit(4))
 
-    strip.deactivate()
+    ledfx.virtuals.set_active(VirtualIdStr("strip"), False)
 
     assert not ledfx.devices.get("lamp").is_active()
     assert len(frames) == 1
@@ -91,7 +92,7 @@ def test_clearing_the_effect_sends_black_once(
     strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
     strip.flush(lit(4))
 
-    strip.clear_frame()
+    ledfx.virtuals.clear_all_effects([VirtualIdStr("strip")])
 
     assert not ledfx.devices.get("lamp").is_active()
     assert len(frames) == 2 and is_black(frames[1])
@@ -107,14 +108,16 @@ def test_a_virtual_still_running_keeps_the_device_and_its_frames(
     right.flush(lit(2))
     sent = len(frames)
 
-    left.deactivate()  # right still runs and flushes the cleared half
+    # right still runs and flushes the cleared half
+    ledfx.virtuals.set_active(VirtualIdStr("left"), False)
     assert ledfx.devices.get("lamp").is_active()
     assert len(frames) == sent
 
     right.flush(lit(2))
     assert not frames[-1][:2].any() and frames[-1][2:].all()
 
-    right.clear_frame()  # one black frame, none left over from left's pause
+    # one black frame, none left over from left's pause
+    ledfx.virtuals.clear_all_effects([VirtualIdStr("right")])
     assert not ledfx.devices.get("lamp").is_active()
     assert len(frames) == sent + 2 and is_black(frames[-1])
 

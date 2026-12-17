@@ -319,6 +319,7 @@ def test_attached_virtual_render_and_config_callbacks_do_not_invert_locks():
     from types import TracebackType
 
     from ledfx.configuration.models import VirtualConfig
+    from ledfx.events import Event
     from ledfx.virtuals import Virtual
 
     d = device()
@@ -350,11 +351,12 @@ def test_attached_virtual_render_and_config_callbacks_do_not_invert_locks():
             self.lock.release()
 
     lock = BoundedLock()
-    original_update = virtual.update_segments
 
-    def update(segments: list[list[object]]) -> None:
+    def report_geometry(event: Event) -> None:
+        # The device's callback into the virtuals is now this event.
         callback.set()
-        original_update(segments)
+
+    d._ledfx.events.fire_event.side_effect = report_geometry
 
     def render() -> None:
         with lock:
@@ -364,7 +366,6 @@ def test_attached_virtual_render_and_config_callbacks_do_not_invert_locks():
 
     with (
         patch.object(virtual, "lock", lock),
-        patch.object(virtual, "update_segments", side_effect=update),
         patch("ledfx.devices.e131.E131Sender", side_effect=capture),
         ThreadPoolExecutor(max_workers=2) as executor,
     ):
@@ -374,7 +375,7 @@ def test_attached_virtual_render_and_config_callbacks_do_not_invert_locks():
         configured = executor.submit(d.update_config, {"pixel_count": 2})
         configured.result(timeout=4)
         rendered.result(timeout=4)
-        assert virtual.segments == [[d.id, 0, 1, False]]
+        assert callback.is_set() and d.pixel_count == 2
         d.deactivate()
 
 

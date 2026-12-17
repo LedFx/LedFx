@@ -9,6 +9,7 @@ from pydantic import Field
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
+from ledfx.events import DeviceGeometryChangedEvent
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -90,30 +91,15 @@ class TwinklySquaresDevice(NetworkedDevice):
 
         self._gather = RGBGather(tuple(int(index) for index in self.perm))
 
-        config_changed = False
-
-        # Update pixel count if different
+        # Update pixel count if different (this saves the device's config)
         if getattr(self.config, "pixel_count") != self.leds:  # noqa: B009 - stored extra, not a declared field
             self._set_config_values(pixel_count=self.leds)
-            config_changed = True
 
-        # Update associated virtuals with the detected matrix height
-        for virtual in self._ledfx.virtuals.values():
-            if virtual.is_device == self.id:
-                if virtual.config.rows != self.matrix_height:
-                    _LOGGER.info(
-                        "Updating virtual %s rows from %s to %s",
-                        virtual.id,
-                        virtual.config.rows,
-                        self.matrix_height,
-                    )
-                    virtual.update_config({"rows": self.matrix_height})
-                    config_changed = True
-                break  # Only one virtual can be is_device for this device
-
-        # Save config only once if anything changed
-        if config_changed:
-            self._ledfx.config_store.request_save()
+        # The VirtualManager gives the grid's rows to the device's own
+        # virtual and saves them.
+        self._ledfx.events.fire_event(
+            DeviceGeometryChangedEvent(self.id, rows=self.matrix_height)
+        )
 
         super().activate()
 

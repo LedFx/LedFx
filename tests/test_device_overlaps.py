@@ -1,0 +1,282 @@
+"""Which virtuals run on a device: the device reports, the VirtualManager
+decides (#2198).
+
+Device.overlapping_virtuals names the other virtuals registered on the
+device whose pixels overlap a virtual's, and changes nothing. When a
+virtual starts running, or changes its segments while running, the
+VirtualManager pauses the virtuals in its way: those overlapping its pixels
+and, on each device, the device's own virtual when another virtual streams
+to it, or every other virtual when the own virtual runs.
+"""
+
+from collections.abc import Iterator, Sequence
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.models import Segment
+from ledfx.devices import Device
+from ledfx.devices.dummy import DummyDevice
+from ledfx.errors import Conflict, Invalid
+from ledfx.virtuals import Virtual
+from tests.test_api_validation_responses import _devices
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    cfg,
+    install_virtuals,
+    no_render,
+    stop_virtuals,
+)
+
+KITCHEN = DeviceIdStr("kitchen")
+PORCH = DeviceIdStr("porch")
+
+
+@pytest.fixture
+def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    """Dummy devices "kitchen" (50 px) and "porch" (30 px).
+
+    On kitchen: its own virtual "kitchen-1", "left" (0..24), "right"
+    (25..49) and "middle" (20..29). On porch: a virtual "kitchen", which a
+    user named before the device, so it took the id first and the device's
+    own virtual became "kitchen-1"."""
+    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    core = install_virtuals(fake_ledfx())
+    devices = _devices(core)
+    devices._objects = {}
+    for device_id, pixel_count in ((KITCHEN, 50), (PORCH, 30)):
+        devices.create(
+            id=device_id,
+            type="dummy",
+            config={"name": device_id, "pixel_count": pixel_count},
+            ledfx=core,
+        )
+    add_virtual(
+        core, "kitchen-1", "Kitchen", [["kitchen", 0, 49, False]], is_device="kitchen"
+    )
+    add_virtual(core, "left", "left", [["kitchen", 0, 24, False]])
+    add_virtual(core, "right", "right", [["kitchen", 25, 49, False]])
+    add_virtual(core, "middle", "middle", [["kitchen", 20, 29, False]])
+    add_virtual(core, "kitchen", "kitchen", [["porch", 0, 29, False]])
+    yield core
+    stop_virtuals(core)
+
+
+def kitchen(core: MagicMock) -> Device:
+    device = core.devices.get(KITCHEN)
+    assert isinstance(device, DummyDevice)
+    return device
+
+
+def start(core: MagicMock, virtual_id: str) -> None:
+    core.virtuals.set_effect(VirtualIdStr(virtual_id), "rainbow", cfg({}))
+
+
+def running(core: MagicMock) -> set[str]:
+    return {virtual.id for virtual in core.virtuals.values() if virtual.active}
+
+
+def test_overlapping_virtuals_reports_and_changes_nothing(ledfx: MagicMock) -> None:
+    start(ledfx, "left")
+    start(ledfx, "right")
+    registered_before = list(kitchen(ledfx)._segments)
+    assert kitchen(ledfx).overlapping_virtuals("middle", [(20, 29)]) == {
+        "left",
+        "right",
+    }
+    assert kitchen(ledfx).overlapping_virtuals("middle", [(10, 10)]) == {"left"}
+    assert kitchen(ledfx).overlapping_virtuals("left", [(0, 24)]) == set()
+    assert running(ledfx) == {"left", "right"}
+    assert kitchen(ledfx)._segments == registered_before
+
+
+def test_virtuals_side_by_side_run_together(ledfx: MagicMock) -> None:
+    start(ledfx, "left")
+    start(ledfx, "right")
+    assert running(ledfx) == {"left", "right"}
+
+
+def test_a_virtual_pauses_the_virtuals_whose_pixels_it_takes(
+    ledfx: MagicMock,
+) -> None:
+    start(ledfx, "left")
+    start(ledfx, "right")
+    start(ledfx, "middle")
+    assert running(ledfx) == {"middle"}
+    assert kitchen(ledfx).virtuals == ["middle"]
+
+
+def test_new_segments_pause_the_virtuals_they_overlap(ledfx: MagicMock) -> None:
+    start(ledfx, "left")
+    start(ledfx, "right")
+    ledfx.virtuals.set_segments(
+        VirtualIdStr("left"), [Segment("kitchen", 0, 30, False)]
+    )
+    assert running(ledfx) == {"left"}
+
+
+def test_the_own_virtual_pauses_the_virtuals_streaming_to_its_device(
+    ledfx: MagicMock,
+) -> None:
+    start(ledfx, "left")
+    start(ledfx, "kitchen-1")
+    assert running(ledfx) == {"kitchen-1"}
+
+
+def test_a_virtual_streaming_to_a_device_pauses_its_own_virtual(
+    ledfx: MagicMock,
+) -> None:
+    start(ledfx, "kitchen-1")
+    start(ledfx, "left")
+    assert running(ledfx) == {"left"}
+
+
+def test_a_virtual_named_like_a_device_is_not_its_own_virtual(
+    ledfx: MagicMock,
+) -> None:
+    """Bug fix: the device took the virtual whose id equals its own for its
+    own virtual, so a virtual streaming to kitchen paused "kitchen", a
+    virtual on another device. The own virtual is the one whose is_device
+    names the device."""
+    start(ledfx, "kitchen")
+    start(ledfx, "left")
+    assert running(ledfx) == {"kitchen", "left"}
+
+
+def test_a_device_skips_a_virtual_the_manager_no_longer_has(
+    ledfx: MagicMock,
+) -> None:
+    """Bug fix: priority_virtual and active_virtuals read every virtual the
+    device lists, and one the VirtualManager no longer has raised
+    AttributeError on None."""
+    start(ledfx, "left")
+    device = kitchen(ledfx)
+    device.add_segments_batch("ghost", [(40, 49)])
+    assert device.active_virtuals == ["left"]
+    priority_virtual = device.priority_virtual
+    assert priority_virtual is not None and priority_virtual.id == "left"
+
+
+class RunningOnceRegistered:
+    """Records which other virtuals run each time a given virtual has just
+    registered its segments on its devices: from then on, its frames reach
+    those pixels."""
+
+    def __init__(
+        self, ledfx: MagicMock, virtual_id: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self.others_running: list[set[str]] = []
+        register = Virtual.activate_segments
+
+        def register_then_record(virtual: Virtual, segments: Sequence[Segment]) -> None:
+            register(virtual, segments)
+            if virtual.id == virtual_id:
+                self.others_running.append(running(ledfx) - {virtual_id})
+
+        monkeypatch.setattr(Virtual, "activate_segments", register_then_record)
+
+
+def test_the_virtuals_in_the_way_pause_before_a_new_one_starts(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No frame mixes two virtuals: left, whose pixels middle takes, has
+    stopped by the time middle's frames can reach them, as when the device
+    paused it while registering middle's segments."""
+    start(ledfx, "left")
+    start(ledfx, "kitchen")
+    recorded = RunningOnceRegistered(ledfx, "middle", monkeypatch)
+    start(ledfx, "middle")
+    assert recorded.others_running == [{"kitchen"}]
+
+
+def test_the_own_virtual_pauses_before_a_streaming_virtual_starts(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    start(ledfx, "kitchen-1")
+    recorded = RunningOnceRegistered(ledfx, "left", monkeypatch)
+    start(ledfx, "left")
+    assert recorded.others_running == [set()]
+
+
+def test_the_virtuals_in_the_way_pause_before_new_segments_register(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    start(ledfx, "left")
+    start(ledfx, "right")
+    recorded = RunningOnceRegistered(ledfx, "left", monkeypatch)
+    ledfx.virtuals.set_segments(
+        VirtualIdStr("left"), [Segment("kitchen", 0, 30, False)]
+    )
+    assert recorded.others_running == [set()]
+
+
+def test_resuming_a_virtual_pauses_the_ones_in_its_way_first(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    start(ledfx, "left")
+    ledfx.virtuals.set_active(VirtualIdStr("left"), False)
+    start(ledfx, "middle")
+    recorded = RunningOnceRegistered(ledfx, "left", monkeypatch)
+    ledfx.virtuals.set_active(VirtualIdStr("left"), True)
+    assert recorded.others_running == [set()]
+    assert running(ledfx) == {"left"}
+
+
+def test_a_virtual_that_cannot_start_leaves_the_others_running(
+    ledfx: MagicMock,
+) -> None:
+    """middle has no effect to resume, so it cannot start: left, paused
+    to make way for it, runs again."""
+    start(ledfx, "left")
+    with pytest.raises(Conflict):
+        ledfx.virtuals.set_active(VirtualIdStr("middle"), True)
+    assert running(ledfx) == {"left"}
+    assert kitchen(ledfx).is_active()
+
+
+def refuse_to_activate(core: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    """porch refuses to start, as a Twinkly with a layout collision does."""
+    porch = core.devices.get(PORCH)
+    assert isinstance(porch, DummyDevice)
+
+    def layout_collision() -> None:
+        raise ValueError("porch: layout collision")
+
+    monkeypatch.setattr(porch, "activate", layout_collision)
+
+
+def test_a_start_that_never_reaches_a_device_leaves_its_virtuals_running(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ "both" starts on porch first, which refuses, so it never registers
+    on kitchen: left, which it would have displaced there, keeps running."""
+    add_virtual(
+        ledfx, "both", "both", [["porch", 0, 9, False], ["kitchen", 20, 29, False]]
+    )
+    start(ledfx, "left")
+    refuse_to_activate(ledfx, monkeypatch)
+    start(ledfx, "both")
+    assert "left" in running(ledfx)
+    assert kitchen(ledfx).virtuals == ["left"]
+
+
+def test_a_refused_segment_change_leaves_its_virtuals_running(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """left's new segments start on porch, which refuses, so left keeps
+    its old ones: right, which the new ones would have displaced, keeps
+    running."""
+    start(ledfx, "left")
+    start(ledfx, "right")
+    refuse_to_activate(ledfx, monkeypatch)
+    with pytest.raises(Invalid, match="layout collision"):
+        ledfx.virtuals.set_segments(
+            VirtualIdStr("left"),
+            [Segment("porch", 0, 9, False), Segment("kitchen", 0, 30, False)],
+        )
+    assert ledfx.virtuals.get_or_raise(VirtualIdStr("left")).segments == [
+        ["kitchen", 0, 24, False]
+    ]
+    assert running(ledfx) == {"left", "right"}

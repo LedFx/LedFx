@@ -104,6 +104,7 @@ class _Virtual:
         self.entry: object = None
         self.update_segments = MagicMock()
         self.segments: list[object] = []
+        self.is_device = False
         self.streaming = False
         self.set_effect = MagicMock()
         self.update_effect_config = MagicMock()

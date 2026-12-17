@@ -8,6 +8,7 @@ import numpy as np
 from ledfx_senders import ArtNetSender
 
 from ledfx.devices.artnet import ArtNetDevice
+from ledfx.events import Event
 from tests.native_sender_helpers import capture_packets, make_device
 
 
@@ -51,12 +52,10 @@ def test_artnet_callback_can_take_ownership_after_config_publication() -> None:
             {"name": "test", "ip_address": "127.0.0.1", "pixel_count": 4}
         ),
     )
-    virtual = MagicMock()
-    virtual.is_device = device.id
-    ledfx.virtuals = {"test": virtual}
     done = threading.Event()
 
-    def callback(*args: object) -> None:
+    def report_geometry(event: Event) -> None:
+        # The device's callback into the virtuals is now this event.
         def owner() -> None:
             with device.lock, device.device_lock:
                 done.set()
@@ -66,9 +65,8 @@ def test_artnet_callback_can_take_ownership_after_config_publication() -> None:
         assert done.wait(2)
         worker.join(2)
 
-    virtual.update_segments.side_effect = callback
-    with patch.object(device, "_virtuals_objs", list[object]()):
-        device.update_config({"name": "new name"})
+    ledfx.events.fire_event.side_effect = report_geometry
+    device.update_config({"name": "new name"})
     assert done.is_set()
 
 

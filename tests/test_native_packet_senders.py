@@ -24,6 +24,7 @@ from ledfx.devices.open_pixel_control import OpenPixelControl
 from ledfx.devices.osc import OSCServerDevice
 from ledfx.devices.udp import UDPRealtimeDevice
 from ledfx.devices.wled import WLEDDevice
+from ledfx.events import Event
 
 TDevice = TypeVar(
     "TDevice", bound=DDPDevice | OpenPixelControl | OSCServerDevice | UDPRealtimeDevice
@@ -177,19 +178,17 @@ def test_virtual_callbacks_run_outside_ownership(
     | type[UDPRealtimeDevice],
 ) -> None:
     d = device(cls)
-    callback = MagicMock()
-    callback.is_device = d.id
-    d._ledfx.virtuals = {"v": callback}
 
-    def check(*args: object) -> None:
+    def check(event: Event) -> None:
+        # The device's callback into the virtuals is now the geometry event.
         with ThreadPoolExecutor(max_workers=1) as pool:
             acquired = pool.submit(d.device_lock.acquire, True, 1).result(timeout=2)
             assert acquired
             pool.submit(d.device_lock.release).result(timeout=2)
 
-    callback.update_segments.side_effect = check
+    d._ledfx.events.fire_event.side_effect = check
     d.update_config({"name": "changed"})
-    callback.update_segments.assert_called_once()
+    d._ledfx.events.fire_event.assert_called_once()
 
 
 def test_ddp_offline_and_recovery_events():

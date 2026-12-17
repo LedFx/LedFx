@@ -10,6 +10,7 @@ import numpy as np
 
 from ledfx.configuration.models import VirtualConfig
 from ledfx.devices.artnet import ArtNetDevice
+from ledfx.events import Event
 from ledfx.virtuals import Virtual
 
 
@@ -58,12 +59,13 @@ def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
         core.config_store.virtual_entry.return_value = None
         core.virtuals.__iter__.return_value = (virtual.id,)
         core.virtuals.get.return_value = virtual
-        original_update = virtual.update_segments
         lock = BoundedLock()
 
-        def update(segments: list[list[object]]) -> None:
+        def report_geometry(event: Event) -> None:
+            # The device's callback into the virtuals is now this event.
             callback.set()
-            original_update(segments)
+
+        core.events.fire_event.side_effect = report_geometry
 
         def render() -> None:
             with lock:
@@ -77,7 +79,6 @@ def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
         try:
             with (
                 patch.object(virtual, "lock", lock),
-                patch.object(virtual, "update_segments", side_effect=update),
                 ThreadPoolExecutor(max_workers=2) as executor,
             ):
                 rendered = executor.submit(render)
@@ -85,7 +86,7 @@ def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
                 configured = executor.submit(device.update_config, {"pixel_count": 2})
                 configured.result(timeout=4)
                 rendered.result(timeout=4)
-            assert virtual.segments == [[device.id, 0, 1, False]]
+            assert callback.is_set() and device.pixel_count == 2
             # Replacing Art-Net emits a blackout first. Require the rendered frame,
             # not just that the workers completed without deadlocking.
             while True:

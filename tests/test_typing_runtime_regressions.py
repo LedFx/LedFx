@@ -310,7 +310,7 @@ async def test_launchpad_segments_skipped_without_device() -> None:
     )
     device.lp = None
     with patch.object(LaunchpadDevice, "set_class"):
-        await device.add_postamble()
+        assert await device.find_sub_virtuals() == []
 
 
 def test_serial_device_reopens_after_deactivate() -> None:

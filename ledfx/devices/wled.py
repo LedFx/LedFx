@@ -9,7 +9,7 @@ from typing_extensions import override
 
 import ledfx.devices as device_api
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import NetworkedDevice, SubVirtual
 from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.e131 import E131Device
 from ledfx.devices.native_packet import NativePacketDevice
@@ -187,8 +187,12 @@ class WLEDDevice(NetworkedDevice):
             if self.subdevice is not None:
                 self.subdevice.flush(data)
 
-    async def add_postamble(self):
+    @override
+    async def find_sub_virtuals(self) -> list[SubVirtual]:
+        """A virtual for each WLED segment (create_segments), when the
+        device has more than one segment or is a matrix."""
         _LOGGER.debug("Doing post creation things for WLED...")
+        sub_virtuals: list[SubVirtual] = []
         if self.config.create_segments or self._ledfx.config.create_segments:
             segments = await self.wled.get_segments()
             isMatrix = segments[0].get("stopY", 0) > 0
@@ -198,12 +202,17 @@ class WLEDDevice(NetworkedDevice):
                         name = seg.get("n", f"Seg-{seg['id']}")
                         rows = seg.get("stopY", 1)
                         if not rows > 1:
-                            self.sub_v(
-                                name,
-                                None,
-                                [[seg["start"], rows * (seg["stop"] - 1)]],
-                                rows,
+                            sub_virtuals.append(
+                                SubVirtual(
+                                    name=name,
+                                    icon_name=None,
+                                    pixel_ranges=[
+                                        (seg["start"], rows * (seg["stop"] - 1))
+                                    ],
+                                    rows=rows,
+                                )
                             )
+        return sub_virtuals
 
     async def async_initialize(self):
         await super().async_initialize()

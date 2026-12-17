@@ -2,8 +2,9 @@ import asyncio
 import logging
 import threading
 from abc import abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
+from dataclasses import dataclass
 from functools import cached_property, partial
 from typing import Annotated, ClassVar
 
@@ -17,6 +18,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_REQUIRED,
+    DeviceIdStr,
     EnumSource,
     Fps,
     FromSource,
@@ -26,6 +28,7 @@ from ledfx.configuration.models import DeviceEntry, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.events import (
     DeviceCreatedEvent,
+    DeviceGeometryChangedEvent,
     DevicesUpdatedEvent,
     DeviceUpdateEvent,
     Event,
@@ -46,6 +49,21 @@ from ledfx.utils import (
 
 _LOGGER = logging.getLogger(__name__)
 _MISSING = object()  # a key absent from the stored config
+
+
+@dataclass
+class SubVirtual:
+    """A part of a new device that gets a virtual of its own: a WLED
+    segment, a LIFX Mirror ring, a Launchpad pad group. The device finds
+    its parts (Device.find_sub_virtuals); the VirtualManager names and
+    creates their virtuals (VirtualManager.add_sub_virtuals)."""
+
+    name: str
+    # Used when the virtual's name suggests no icon of its own.
+    icon_name: str | None
+    # (first pixel, last pixel) on the device, one virtual segment each.
+    pixel_ranges: list[tuple[int, int]]
+    rows: int
 
 
 @BaseRegistry.no_registration
@@ -155,16 +173,10 @@ class Device(BaseRegistry):
             "Device %s config updated (changed keys: %s).", self.name, sorted(changed)
         )
 
-        for virtual_id in self._ledfx.virtuals:
-            virtual = self._ledfx.virtuals.get(virtual_id)
-            if virtual.is_device == self.id:
-                segments = [[self.id, 0, self.pixel_count - 1, False]]
-                virtual.update_segments(segments)
-                virtual.invalidate_cached_props()
-
-        for virtual in self._virtuals_objs:
-            virtual.deactivate_segments()
-            virtual.activate_segments(virtual._segments)
+        # Fired outside the device locks. The VirtualManager fits the
+        # virtuals on this device to its new config (VirtualManager.
+        # fit_to_device): segments, refresh rate, a rebuilt output.
+        self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
 
     def _config_update_context(
         self, config: dict[str, object]
@@ -330,7 +342,14 @@ class Device(BaseRegistry):
 
     @cached_property
     def _virtuals_objs(self):
-        return [self._ledfx.virtuals.get(virtual_id) for virtual_id in self.virtuals]
+        """The virtuals registered here, skipping any the VirtualManager no
+        longer has."""
+        registered = []
+        for virtual_id in self.virtuals:
+            virtual = self._ledfx.virtuals.get(virtual_id)
+            if virtual is not None:
+                registered.append(virtual)
+        return registered
 
     @property
     def active_virtuals(self):
@@ -352,135 +371,42 @@ class Device(BaseRegistry):
     def virtuals(self):
         return [segment[0] for segment in self._segments]
 
-    def add_segments_batch(self, virtual_id, segments, force=False):
-        """Add multiple segments efficiently with single overlap check.
-
-        Args:
-            virtual_id: Virtual ID owning these segments
-            segments: List of (start_pixel, end_pixel) tuples
-            force: If True, deactivate overlapping virtuals
-        """
-        # Streaming mode only applies to device's own virtual vs external virtuals
-        # Multiple external virtuals can coexist if they don't overlap (checked later)
-
-        # If the device's own virtual is activating, deactivate all external virtuals
-        # streaming to this device (exit streaming mode)
-        if virtual_id == self.id:
-            external_virtuals = set()
-            for _virtual_id, _, _ in self._segments:
-                if _virtual_id != self.id:
-                    external_virtuals.add(_virtual_id)
-
-            if external_virtuals:
-                _LOGGER.info(
-                    "Device %s: Device virtual '%s' activating - deactivating external virtuals: %s",
-                    self.id,
-                    self.id,
-                    external_virtuals,
-                )
-                for _virtual_id in external_virtuals:
-                    external_virtual = self._ledfx.virtuals.get(_virtual_id)
-                    if external_virtual and external_virtual.active:
-                        external_virtual.deactivate()
-
-        # If a non-device virtual is adding segments to this device,
-        # deactivate the device's own virtual to enter streaming mode
-        # (but allow multiple external virtuals - overlap check below will handle conflicts)
-        elif virtual_id != self.id:
-            device_virtual = self._ledfx.virtuals.get(self.id)
-            if device_virtual and device_virtual.active:
-                _LOGGER.info(
-                    "Device %s: Deactivating device virtual '%s' as external virtual '%s' is streaming",
-                    self.id,
-                    self.id,
-                    virtual_id,
-                )
-                device_virtual.deactivate()
-
-        # Efficient overlap detection using sorted intervals
-        overlapping_virtuals = set()
-
-        # Skip overlap checking for gap devices (they are placeholders, not real hardware)
+    def overlapping_virtuals(
+        self, virtual_id: str, pixel_ranges: Sequence[tuple[int, int]]
+    ) -> set[str]:
+        """The ids of the other virtuals registered here whose pixels overlap
+        pixel_ranges (inclusive start and end pixels). Changes nothing: the
+        VirtualManager decides what runs. A gap device is a placeholder, not
+        hardware, so nothing overlaps on it."""
         if is_gap_device(self):
-            overlapping_virtuals = set()
-        else:
-            # Group existing segments by virtual_id and sort by start position
-            existing_by_virtual = {}
-            for _virtual_id, segment_start, segment_end in self._segments:
-                if _virtual_id == virtual_id:
+            return set()
+
+        # Each other virtual's registered segments, sorted for a binary search
+        segments_by_virtual: dict[str, list[tuple[int, int]]] = {}
+        for other_id, segment_start, segment_end in self._segments:
+            if other_id == virtual_id:
+                continue
+            segments_by_virtual.setdefault(other_id, []).append(
+                (segment_start, segment_end)
+            )
+        for sorted_segments in segments_by_virtual.values():
+            sorted_segments.sort()
+
+        overlapping: set[str] = set()
+        for start_pixel, end_pixel in pixel_ranges:
+            for other_id, sorted_segments in segments_by_virtual.items():
+                if other_id in overlapping:
                     continue
-                if _virtual_id not in existing_by_virtual:
-                    existing_by_virtual[_virtual_id] = []
-                existing_by_virtual[_virtual_id].append((segment_start, segment_end))
+                if _any_segment_overlaps(sorted_segments, start_pixel, end_pixel):
+                    overlapping.add(other_id)
+        return overlapping
 
-            # Sort each virtual's segments for binary search
-            for existing_segments in existing_by_virtual.values():
-                existing_segments.sort()
-
-            # Check each new segment against sorted existing segments
-            for start_pixel, end_pixel in segments:
-                for (
-                    _virtual_id,
-                    sorted_segments,
-                ) in existing_by_virtual.items():
-                    # Binary search to find first segment that could overlap
-                    # A segment at position i overlaps if: segment[i].end >= start_pixel AND segment[i].start <= end_pixel
-                    left, right = 0, len(sorted_segments)
-                    found_overlap = False
-
-                    # Find first segment where segment_end >= start_pixel
-                    while left < right:
-                        mid = (left + right) // 2
-                        if (
-                            sorted_segments[mid][1] < start_pixel
-                        ):  # segment_end < start_pixel
-                            left = mid + 1
-                        else:
-                            right = mid
-
-                    # Check segments starting from 'left' until we're past end_pixel
-                    for i in range(left, len(sorted_segments)):
-                        segment_start, segment_end = sorted_segments[i]
-                        if segment_start > end_pixel:
-                            # All remaining segments are beyond our range
-                            break
-                        # Check for actual overlap
-                        overlap = (
-                            min(segment_end, end_pixel)
-                            - max(segment_start, start_pixel)
-                            + 1
-                        )
-                        if overlap > 0:
-                            overlapping_virtuals.add(_virtual_id)
-                            found_overlap = True
-                            break
-
-                    if found_overlap and not force:
-                        # Early exit if not forcing - we just need one overlap to fail
-                        break
-
-                if overlapping_virtuals and not force:
-                    break
-
-        if overlapping_virtuals:
-            virtual = self._ledfx.virtuals.get(virtual_id)
-            virtual_name = virtual.name if virtual else virtual_id
-            if force:
-                for _virtual_id in overlapping_virtuals:
-                    blocking_virtual = self._ledfx.virtuals.get(_virtual_id)
-                    if blocking_virtual:
-                        blocking_virtual.deactivate()
-            else:
-                blocking_names = [
-                    self._ledfx.virtuals.get(v).name
-                    for v in overlapping_virtuals
-                    if self._ledfx.virtuals.get(v) is not None
-                ]
-                msg = f"Failed to activate effect! '{virtual_name}' overlaps with active virtual(s): {', '.join(blocking_names)}"
-                _LOGGER.warning(msg)
-                raise ValueError(msg)
-
-        # Add all segments
+    def add_segments_batch(
+        self, virtual_id: str, segments: Sequence[tuple[int, int]]
+    ) -> None:
+        """Register a virtual's segments (inclusive start and end pixels) on
+        this device. It does not check for overlaps: the VirtualManager
+        pauses the virtuals in the way (see overlapping_virtuals)."""
         needs_cache_invalidation = virtual_id not in (
             segment[0] for segment in self._segments
         )
@@ -542,51 +468,14 @@ class Device(BaseRegistry):
             if hasattr(self, prop):
                 delattr(self, prop)
 
-    async def add_postamble(self):
-        # over ride in child classes for device specific behaviours
-        pass
+    async def find_sub_virtuals(self) -> list[SubVirtual]:
+        """The parts of this new device that get a virtual of their own.
 
-    def sub_v(self, name, icon, segs, rows):
-        compound_name = f"{self.name}-{name}"
-        _LOGGER.info("Creating a virtual for device %s", compound_name)
-        virtual_id = generate_id(compound_name)
-        icon_name = get_icon_name(compound_name)
-        if icon_name == "wled" and icon is not None:
-            icon_name = icon
-        virtual_config = {
-            "name": compound_name,
-            "icon_name": icon_name,
-            "transition_time": 0,
-            "rows": rows,
-        }
-
-        segments = []
-        for seg in segs:
-            segments.append([self.id, seg[0], seg[1], False])
-
-        # Create the virtual
-        virtual = self._ledfx.virtuals.create(
-            id=virtual_id,
-            config=virtual_config,
-            ledfx=self._ledfx,
-            auto_generated=True,
-        )
-
-        # Create segment on the virtual
-        virtual.update_segments(segments)
-
-        # Update the configuration
-        self._ledfx.config.virtuals.append(
-            VirtualEntry.model_validate(
-                {
-                    "id": virtual.id,
-                    "config": virtual.config,
-                    "segments": virtual.segments,
-                    "is_device": False,
-                    "auto_generated": True,
-                }
-            )
-        )
+        DeviceManager.add_new_device asks once, after the device's own
+        virtual exists, and hands them to VirtualManager.add_sub_virtuals.
+        A device with parts (WLED segments, LIFX Mirror rings) overrides
+        this; most have none."""
+        return []
 
 
 @BaseRegistry.no_registration
@@ -670,6 +559,29 @@ class NetworkedDevice(Device):
             return
         else:
             return self._destination
+
+
+def _any_segment_overlaps(
+    sorted_segments: Sequence[tuple[int, int]], start_pixel: int, end_pixel: int
+) -> bool:
+    """Whether any of one virtual's segments (start, end), sorted, shares a
+    pixel with start_pixel..end_pixel."""
+    # Binary search for the first segment that ends at or after start_pixel
+    left, right = 0, len(sorted_segments)
+    while left < right:
+        middle = (left + right) // 2
+        _, segment_end = sorted_segments[middle]
+        if segment_end < start_pixel:
+            left = middle + 1
+        else:
+            right = middle
+    # From there, until the segments start past end_pixel
+    for segment_start, segment_end in sorted_segments[left:]:
+        if segment_start > end_pixel:
+            return False
+        if min(segment_end, end_pixel) >= max(segment_start, start_pixel):
+            return True
+    return False
 
 
 def available_com_ports() -> list[str]:
@@ -976,7 +888,8 @@ class DeviceManager(RegistryLoader[Device]):
         )
 
         self._ledfx.events.fire_event(DeviceCreatedEvent(device.name))
-        await device.add_postamble()
+        sub_virtuals = await device.find_sub_virtuals()
+        self._ledfx.virtuals.add_sub_virtuals(DeviceIdStr(device.id), sub_virtuals)
 
         # Finally, save the config to file!
         self._ledfx.config_store.request_save()

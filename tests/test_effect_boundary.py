@@ -48,15 +48,10 @@ lifecycle code (ledfx/devices/*) is not an owner.
 
 tests/effect_boundary_allowlist.txt holds today's counts as ``path:rule:count``.
 It may only shrink, and never names a file under ledfx/api/v2/. What it holds:
-- ledfx/devices/__init__.py: a device change reactivates or deactivates the
-  virtuals it feeds and sets their segments (``update_segments``,
-  ``deactivate_segments``, ``activate_segments``), and a new device sets the
-  segments of the virtuals it creates. That runs in safe mode and is
-  runtime-only device lifecycle; they leave when device lifecycle goes through
-  the manager, as removal already does (``VirtualManager.remove_device``).
-- ledfx/devices/lifx.py, ledfx/devices/twinkly_squares.py: a matrix device sets
-  its virtual's ``rows``; they leave when device code changes rows through
-  ``VirtualManager.set_config``.
+- ledfx/devices/__init__.py: DeviceManager.add_new_device sets the segments
+  of the device's own virtual, which it creates. It leaves when the
+  VirtualManager creates that virtual, as it creates the device's
+  sub-virtuals (``VirtualManager.add_sub_virtuals``).
 - ledfx/api/integrations.py: ``integration.active`` is an integration's flag,
   not a virtual's.
 After removing a violation, regenerate it:

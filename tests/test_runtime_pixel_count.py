@@ -8,6 +8,7 @@ from ledfx_senders.e131 import ChannelLayout
 from ledfx.configuration.models import VirtualConfig
 from ledfx.devices import Device
 from ledfx.devices.e131 import E131Device
+from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.transitions import Transitions
 from ledfx.virtuals import Virtual
 
@@ -178,13 +179,10 @@ def test_networked_device_virtual_callbacks_run_after_publication_unlocks() -> N
     )
     d.__dict__["_id"] = "ddp"
     d._destination = "127.0.0.1"
-    attached, segmented = MagicMock(), MagicMock()
-    attached.is_device = d.id
-    core.virtuals = {"attached": attached}
-    d._virtuals_objs = [segmented]
     Device.activate(d)
 
-    def assert_published_and_unlocked(*args: object) -> None:
+    def assert_published_and_unlocked(event: Event) -> None:
+        assert isinstance(event, DeviceGeometryChangedEvent)
         assert d.lock.acquire(blocking=False), "base lock leaked into virtual callbacks"
         try:
             assert d.pixel_count == 2
@@ -193,13 +191,10 @@ def test_networked_device_virtual_callbacks_run_after_publication_unlocks() -> N
         finally:
             d.lock.release()
 
-    attached.update_segments.side_effect = assert_published_and_unlocked
-    segmented.deactivate_segments.side_effect = assert_published_and_unlocked
-    segmented.activate_segments.side_effect = assert_published_and_unlocked
+    # The device's callback into the virtuals is now the geometry event.
+    core.events.fire_event.side_effect = assert_published_and_unlocked
     d.update_config({"pixel_count": 2, "ip_address": "127.0.0.2"})
-    attached.update_segments.assert_called_once_with([[d.id, 0, 1, False]])
-    segmented.deactivate_segments.assert_called_once()
-    segmented.activate_segments.assert_called_once()
+    core.events.fire_event.assert_called_once()
     Device.deactivate(d)
 
 

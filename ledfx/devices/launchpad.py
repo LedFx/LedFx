@@ -2,11 +2,12 @@ import logging
 
 from numpy import zeros
 from pydantic import Field
+from typing_extensions import override
 
 import ledfx.devices.launchpad_lib as launchpad
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import MidiDevice
+from ledfx.devices import MidiDevice, SubVirtual
 
 # import timeit
 
@@ -172,8 +173,11 @@ class LaunchpadDevice(MidiDevice):
             self.lp = None
         super().deactivate()
 
-    async def add_postamble(self):
+    @override
+    async def find_sub_virtuals(self) -> list[SubVirtual]:
+        """A virtual for each pad group of the Launchpad (create_segments)."""
         _LOGGER.info("Doing post creation things")
+        sub_virtuals: list[SubVirtual] = []
         if self.config.create_segments:
             if self.lp is None:
                 self.set_class()
@@ -182,8 +186,16 @@ class LaunchpadDevice(MidiDevice):
             elif len(self.lp.segments) == 0:
                 _LOGGER.warning("No segments defined in %s", self.lp.__class__.__name__)
             else:
-                for segment in self.lp.segments:
-                    self.sub_v(segment[0], segment[1], segment[2], segment[3])
+                for name, icon_name, pixel_ranges, rows in self.lp.segments:
+                    sub_virtuals.append(
+                        SubVirtual(
+                            name=name,
+                            icon_name=icon_name,
+                            pixel_ranges=[(start, end) for start, end in pixel_ranges],
+                            rows=rows,
+                        )
+                    )
+        return sub_virtuals
 
     def validate_launchpad(self) -> str:
         for pad in launchpads:

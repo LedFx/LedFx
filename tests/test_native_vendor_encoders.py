@@ -12,6 +12,7 @@ from ledfx.devices.govee import Govee
 from ledfx.devices.hue import HueDevice
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.zengee import ZenggeDevice
+from ledfx.events import DeviceGeometryChangedEvent
 
 
 def govee_device(sock: MagicMock) -> Govee:
@@ -352,6 +353,13 @@ def test_twinkly_activation_caches_gather_and_preserves_xled_owner() -> None:
         patch.object(NetworkedDevice, "activate"),
     ):
         device.activate()
+    # The 2x2 grid's rows go to the VirtualManager, which saves them.
+    reports = [
+        call.args[0]
+        for call in core.events.fire_event.call_args_list
+        if isinstance(call.args[0], DeviceGeometryChangedEvent)
+    ]
+    assert [(event.device_id, event.rows) for event in reports] == [(device.id, 2)]
     gather = device._gather
     frame = np.array([[1, 2, 3], [4, 5, 6], [257, -1, 17], [10, 11, 12]])
     device.flush(frame)

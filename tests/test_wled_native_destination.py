@@ -13,6 +13,7 @@ from ledfx_senders import E131Sender
 from ledfx_senders.e131 import ChannelLayout
 
 from ledfx.devices.wled import WLEDDevice
+from ledfx.events import Event
 
 
 def parent(mode: str) -> WLEDDevice:
@@ -174,18 +175,16 @@ def test_parent_failed_reconfiguration_keeps_live_child(mode: str) -> None:
 def test_parent_virtual_callbacks_run_outside_publication_lock() -> None:
     device = parent("UDP")
     device.activate()
-    callback = MagicMock()
-    callback.is_device = device.id
-    device._ledfx.virtuals = {"v": callback}
 
-    def check(*args: object) -> None:
+    def check(event: Event) -> None:
+        # The device's callback into the virtuals is now the geometry event.
         with ThreadPoolExecutor(max_workers=1) as pool:
             assert pool.submit(device.device_lock.acquire, True, 1).result(timeout=2)
             pool.submit(device.device_lock.release).result(timeout=2)
 
-    callback.update_segments.side_effect = check
+    device._ledfx.events.fire_event.side_effect = check
     device.update_config({"name": "renamed"})
-    callback.update_segments.assert_called_once()
+    device._ledfx.events.fire_event.assert_called_once()
     device.deactivate()
 
 
