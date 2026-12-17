@@ -12,6 +12,7 @@ import pytest
 from ledfx_senders import HueSender
 from ledfx_senders.frames import Frame
 
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.core import LedFxCore
 from ledfx.devices import DeviceManager
 from ledfx.devices.hue import (
@@ -937,17 +938,15 @@ def owned_virtual(device: HueFixture, monkeypatch: pytest.MonkeyPatch) -> Virtua
 async def test_last_virtual_cancels_pending_connect(
     hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch, remove: bool
 ) -> None:
-    from ledfx.configuration.fields import VirtualIdStr
-
     sender = ControlledSender(blocked=True)
     hue_device.senders.append(sender)
-    virtual = owned_virtual(hue_device, monkeypatch)
+    owned_virtual(hue_device, monkeypatch)
     assert await asyncio.to_thread(sender.entered.wait, 1)
     assert not hue_device.is_active()
     if remove:
         hue_device._ledfx.virtuals.remove(VirtualIdStr("owner"))
     else:
-        virtual.deactivate()
+        hue_device._ledfx.virtuals.set_runtime_active(VirtualIdStr("owner"), False)
     try:
         assert not hue_device._requested
     finally:
@@ -965,7 +964,7 @@ async def test_last_virtual_cancels_delayed_recovery(
 ) -> None:
     sender = ControlledSender()
     hue_device.senders.extend([sender, ControlledSender()])
-    virtual = owned_virtual(hue_device, monkeypatch)
+    owned_virtual(hue_device, monkeypatch)
     await idle(hue_device)
     delayed = asyncio.Event()
     release = asyncio.Event()
@@ -983,7 +982,7 @@ async def test_last_virtual_cancels_delayed_recovery(
     hue_device.flush(np.zeros((2, 3)))
     await asyncio.wait_for(delayed.wait(), 1)
     assert not hue_device.is_active()
-    virtual.deactivate()
+    hue_device._ledfx.virtuals.set_runtime_active(VirtualIdStr("owner"), False)
     try:
         assert not hue_device._requested
     finally:

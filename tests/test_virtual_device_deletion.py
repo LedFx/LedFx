@@ -27,9 +27,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import numpy as np
 import pytest
 
-from ledfx.configuration.fields import DeviceIdStr
-from ledfx.configuration.models import VirtualEntry
+from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.models import Segment, VirtualEntry
 from ledfx.configuration.store import ConfigStore
+from ledfx.errors import Invalid
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -920,8 +921,11 @@ class TestSegmentUpdateRollback:
         effect.activate.side_effect = [ValueError("too many pixels"), None]
         virtual._active_effect = effect
 
-        with pytest.raises(ValueError, match="too many pixels"):
-            virtual.update_segments([["dev-b", 0, 99, False]])
+        # Through the manager, which turns off the devices left unused.
+        with pytest.raises(Invalid, match="too many pixels"):
+            ledfx.virtuals.set_segments(
+                VirtualIdStr("v-1"), [Segment("dev-b", 0, 99, False)]
+            )
 
         assert virtual.segments == old
         assert dev_a.is_active() and dev_a._segments == [("v-1", 0, 49)]
@@ -941,8 +945,11 @@ class TestSegmentUpdateRollback:
         effect.activate.side_effect = [ValueError("too many pixels"), OSError("x")]
         virtual._active_effect = effect
 
-        with pytest.raises(ValueError, match="too many pixels"):
-            virtual.update_segments([["dev-b", 0, 99, False]])
+        # Through the manager, which turns off the devices left unused.
+        with pytest.raises(Invalid, match="too many pixels"):
+            ledfx.virtuals.set_segments(
+                VirtualIdStr("v-1"), [Segment("dev-b", 0, 99, False)]
+            )
 
         assert virtual.segments == old
         assert not dev_b.is_active() and dev_b._segments == []

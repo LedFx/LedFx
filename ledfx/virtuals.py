@@ -413,8 +413,8 @@ class Virtual:
                                 "segment rollback",
                                 self.id,
                             )
-                        # Turn off devices only the new segments activated.
-                        self._ledfx.virtuals.check_and_deactivate_devices()
+                        # The VirtualManager turns off devices only the new
+                        # segments activated (check_and_deactivate_devices).
                         raise
 
                 mode = self._config.transition_mode
@@ -430,7 +430,6 @@ class Virtual:
                 len(self._segments),
                 self.pixel_count,
             )
-            self._ledfx.virtuals.check_and_deactivate_devices()
 
     def _compile_device_remap(self):
         """
@@ -599,7 +598,8 @@ class Virtual:
 
     def clear_effect(self, *, transition: bool = True):
         """Stop the running effect: fade it out (unless transition is
-        False), then blank the virtual and pause it.
+        False). The VirtualManager then blanks and pauses the virtual once
+        the fade is over (clear_frame, armed in clear_handle).
 
         A primitive: only the VirtualManager calls it (TemporaryEffects
         changes effects through the manager), and the manager decides the
@@ -625,9 +625,6 @@ class Virtual:
                 self.clear_active_effect()
 
             self.flush_pending_clear_frame()
-
-            delay = self._config.transition_time if transition else 0
-            self.clear_handle = self._ledfx.loop.call_later(delay, self.clear_frame)
 
     def flush_pending_clear_frame(self):
         if self.clear_handle is not None:
@@ -898,7 +895,6 @@ class Virtual:
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
         # self._task = self._ledfx.loop.create_task(self.thread_function())
         # self._task.add_done_callback(lambda task: task.result())
-        self._ledfx.virtuals.check_and_deactivate_devices()
 
     def deactivate(self):
         self._active = False
@@ -907,7 +903,6 @@ class Virtual:
             self._thread.join()
         self.deactivate_segments()
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
-        self._ledfx.virtuals.check_and_deactivate_devices()
 
     # @lru_cache(maxsize=32)
     # def _normalized_linspace(self, size):
@@ -1323,8 +1318,6 @@ class Virtual:
             or new.transition_time != old.transition_time
         ):
             self.frame_transitions = self.transitions[new.transition_mode]
-            if self._ledfx.config.global_transitions:
-                self._share_transition(new)
 
         if (new.frequency_min, new.frequency_max) != (
             old.frequency_min,
@@ -1368,24 +1361,17 @@ class Virtual:
             with self.lock:
                 self._reactivate_effect()
 
-    def _share_transition(self, config: VirtualConfig) -> None:
-        """global_transitions: every other virtual takes this transition."""
-        for virtual in self._ledfx.virtuals.values():
-            if virtual is self:
-                continue
-            if not hasattr(virtual, "frame_transitions"):
-                _LOGGER.info("virtual of %s has no transitions", virtual.id)
-                continue
-            virtual.frame_transitions = virtual.transitions[config.transition_mode]
-            virtual._config = replace_model(
-                virtual._config,
-                transition_time=config.transition_time,
-                transition_mode=config.transition_mode,
-            )
-            # Persist it too.
-            entry = virtual.entry
-            if entry is not None:
-                entry.config = virtual._config
+    def take_transition(self, transition_mode: str, transition_time: float) -> None:
+        """Run this transition, at runtime and in the stored entry; nothing
+        else in the config changes. The VirtualManager shares one virtual's
+        transition this way (global_transitions), and puts one back."""
+        self.frame_transitions = self.transitions[transition_mode]
+        self._config = replace_model(
+            self._config,
+            transition_mode=transition_mode,
+            transition_time=transition_time,
+        )
+        self._sync_entry()
 
     @cached_property
     def effective_pixel_count(self):
@@ -1502,7 +1488,7 @@ class _DeviceRemoval:
 @dataclass(frozen=True)
 class _TransitionSnapshot:
     """A virtual's own transition before a change that global_transitions
-    may share another to (see Virtual._share_transition). Only these two
+    may share another to (see VirtualManager._share_transition). Only these two
     fields are kept: the share overwrites nothing else."""
 
     virtual: Virtual
@@ -1583,6 +1569,8 @@ class VirtualManager:
             self.fire_all_fallbacks()
             for virtual in list(self.values()):
                 self._blank_for_shutdown(virtual)
+            # Devices whose cleared segments were not flushed send black.
+            self.check_and_deactivate_devices()
         finally:
             devices = getattr(self._ledfx, "devices", None)
             if devices is not None:
@@ -1676,6 +1664,9 @@ class VirtualManager:
             self._ledfx.events.fire_event(
                 VirtualConfigUpdateEvent(entry.id, new_virtual.config)
             )
+        # Each virtual started (or paused) above, and a later one may have
+        # taken an earlier one's pixels: turn off the devices left unused.
+        self.check_and_deactivate_devices()
 
     def _repair_effect_history(self, entry: VirtualEntry) -> None:
         """Startup: validate each stored effect config leniently, as the active
@@ -1914,6 +1905,7 @@ class VirtualManager:
         """Set a virtual's runtime active flag without changing its stored entry."""
         virtual = self.get_or_raise(virtual_id)
         virtual.active = active
+        self.check_and_deactivate_devices()
         return virtual
 
     def patch(self, virtual_id: VirtualIdStr, changes: VirtualChanges) -> Virtual:
@@ -1976,7 +1968,7 @@ class VirtualManager:
 
     def _snapshot_transitions(self, changed: Virtual) -> list[_TransitionSnapshot]:
         """The transitions a change to changed's can overwrite: every other
-        virtual that runs transitions (see Virtual._share_transition)."""
+        virtual that runs transitions (see _share_transition)."""
         snapshots: list[_TransitionSnapshot] = []
         for virtual in self.values():
             if virtual is changed or not hasattr(virtual, "frame_transitions"):
@@ -1996,18 +1988,12 @@ class VirtualManager:
         for snapshot in snapshots:
             virtual = snapshot.virtual
             try:
-                virtual.frame_transitions = virtual.transitions[
-                    snapshot.transition_mode
-                ]
-                virtual._config = replace_model(
-                    virtual._config,
-                    transition_mode=snapshot.transition_mode,
-                    transition_time=snapshot.transition_time,
-                )
                 # patch's transaction covers only the changed virtual, and its
                 # config undo shared that virtual's old transition into this
-                # entry: store this virtual's own transition again.
-                virtual._sync_entry()
+                # entry: this stores this virtual's own transition again.
+                virtual.take_transition(
+                    snapshot.transition_mode, snapshot.transition_time
+                )
             except Exception:
                 _LOGGER.exception(
                     "Could not undo the transition of virtual %s", virtual.id
@@ -2088,9 +2074,8 @@ class VirtualManager:
         own config change it runs in safe mode, where the save is not
         written. Does nothing for a device removed meanwhile.
 
-        It reads the device's pixel count now, not the event's: a later
-        change may have fired after it, and clamping to an earlier, smaller
-        count would cut segments the device has room for again.
+        It reads the device's pixel count when it runs: the event that asked
+        for it was fired earlier, and the device may have changed again since.
         """
         device = self._ledfx.devices.get(device_id)
         if device is None:
@@ -2109,6 +2094,7 @@ class VirtualManager:
             if virtual.active and self._uses_device(virtual, device.id):
                 virtual.deactivate_segments()
                 virtual.activate_segments(virtual.segments)
+        self.check_and_deactivate_devices()
         if segments_changed:
             self._ledfx.config_store.request_save()
 
@@ -2195,22 +2181,26 @@ class VirtualManager:
         self, device_id: DeviceIdStr, virtuals_to_shrink: list[_ShrinkingVirtual]
     ) -> None:
         """Shrink each virtual to its kept segments, all or nothing: when one
-        refuses, those shrunk before it get their segments back."""
+        refuses, those shrunk before it get their segments back. Then the
+        devices no active virtual uses any more turn off."""
         shrunk: list[_ShrinkingVirtual] = []
-        for virtual_to_shrink in virtuals_to_shrink:
-            try:
-                virtual_to_shrink.shrink()
-            except ValueError as err:
-                self._put_segments_back(shrunk)
-                raise Conflict(
-                    f"Device {device_id} cannot be removed: virtual "
-                    f"{virtual_to_shrink.virtual.id} refused its remaining "
-                    f"segments: {err}"
-                ) from err
-            except Exception:
-                self._put_segments_back(shrunk)
-                raise
-            shrunk.append(virtual_to_shrink)
+        try:
+            for virtual_to_shrink in virtuals_to_shrink:
+                try:
+                    virtual_to_shrink.shrink()
+                except ValueError as err:
+                    self._put_segments_back(shrunk)
+                    raise Conflict(
+                        f"Device {device_id} cannot be removed: virtual "
+                        f"{virtual_to_shrink.virtual.id} refused its remaining "
+                        f"segments: {err}"
+                    ) from err
+                except Exception:
+                    self._put_segments_back(shrunk)
+                    raise
+                shrunk.append(virtual_to_shrink)
+        finally:
+            self.check_and_deactivate_devices()
 
     def _put_segments_back(self, shrunk: list[_ShrinkingVirtual]) -> None:
         """Undo shrinking; a virtual that cannot be restored is logged, so
@@ -2235,6 +2225,9 @@ class VirtualManager:
         virtual.flush_pending_clear_frame()
         virtual.set_calibration(False)
         virtual.clear_frame()
+        # While the devices still exist: those it leaves unused send their
+        # last black frame and turn off.
+        self.check_and_deactivate_devices()
         self.destroy(virtual.id)
         config = self._ledfx.config
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
@@ -2279,8 +2272,27 @@ class VirtualManager:
             )
 
     def _apply_config(self, virtual: Virtual, config: VirtualConfig) -> None:
-        """Apply config as it is; callers check request input first."""
+        """Apply config as it is; callers check request input first. With
+        global_transitions, a new transition is shared to every other
+        virtual."""
+        old = virtual.config
+        transition_changed = (config.transition_mode, config.transition_time) != (
+            old.transition_mode,
+            old.transition_time,
+        )
+        if transition_changed and self._ledfx.config.global_transitions:
+            self._share_transition(virtual, config)
         virtual.replace_config(config)
+
+    def _share_transition(self, changed: Virtual, config: VirtualConfig) -> None:
+        """global_transitions: every other virtual takes config's transition."""
+        for virtual in self.values():
+            if virtual is changed:
+                continue
+            if not hasattr(virtual, "frame_transitions"):
+                _LOGGER.info("virtual of %s has no transitions", virtual.id)
+                continue
+            virtual.take_transition(config.transition_mode, config.transition_time)
 
     def _check_segments(self, segments: list[Segment]) -> None:
         """Invalid for a segment on an unknown device or outside its pixels
@@ -2300,6 +2312,10 @@ class VirtualManager:
             virtual.update_segments(segments)
         except ValueError as err:
             raise Invalid(str(err), loc=("body", "segments")) from err
+        finally:
+            # Also after a failure: the refused segments may have turned on
+            # devices the restored ones do not use.
+            self.check_and_deactivate_devices()
         entry = virtual.entry
         if entry is not None:
             entry.segments = virtual.segments
@@ -2331,6 +2347,8 @@ class VirtualManager:
                 except Exception:
                     _LOGGER.exception("Could not undo the activation of %s", virtual.id)
                 raise
+            finally:
+                self.check_and_deactivate_devices()
 
     def _set_active(self, virtual: Virtual, active: bool) -> None:
         effect = None
@@ -2568,21 +2586,41 @@ class VirtualManager:
         in. A temporary effect cuts in with no transition, as does any
         effect while a temporary one runs; otherwise the virtual's
         transition settings apply. Raises what Virtual.set_effect raises."""
-        if temporary or self._temporary_effects.is_running(virtual):
-            virtual.set_effect(effect, transition=False)
-        else:
-            virtual.set_effect(effect)
+        try:
+            if temporary or self._temporary_effects.is_running(virtual):
+                virtual.set_effect(effect, transition=False)
+            else:
+                virtual.set_effect(effect)
+        finally:
+            # Starting an effect activates the virtual and its devices.
+            self.check_and_deactivate_devices()
 
     def _stop_effect(self, virtual: Virtual) -> None:
         """Stop virtual's running effect: the one place the manager clears
         effects. A temporary effect running there stops with no transition,
         as _swap_effect, and nothing comes back after it. Stores nothing."""
         if self._temporary_effects.is_running(virtual):
-            virtual.clear_effect(transition=False)
+            self._fade_out_then_pause(virtual, transition=False)
             # A clear drops the temporary effect: nothing comes back.
             self._temporary_effects.drop(virtual)
         else:
-            virtual.clear_effect()
+            self._fade_out_then_pause(virtual, transition=True)
+
+    def _fade_out_then_pause(self, virtual: Virtual, *, transition: bool) -> None:
+        """Clear virtual's effect, fading it out unless transition is False;
+        once the fade is over, blank and pause the virtual
+        (_pause_after_fade). A new effect before then cancels the pause
+        (Virtual.flush_pending_clear_frame)."""
+        virtual.clear_effect(transition=transition)
+        fade_seconds = virtual.config.transition_time if transition else 0
+        virtual.clear_handle = self._ledfx.loop.call_later(
+            fade_seconds, self._pause_after_fade, virtual
+        )
+
+    def _pause_after_fade(self, virtual: Virtual) -> None:
+        """Blank and pause virtual, then turn off the devices it leaves unused."""
+        virtual.clear_frame()
+        self.check_and_deactivate_devices()
 
     def restore_after_temporary(
         self, virtual: Virtual, previous: PreviousEffect | None, resume_active: bool
@@ -2596,7 +2634,7 @@ class VirtualManager:
         and pause state."""
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             if previous is None:
-                virtual.clear_effect(transition=False)
+                self._fade_out_then_pause(virtual, transition=False)
                 entry = virtual.entry
                 if entry is not None:
                     entry.effect = None
@@ -2616,10 +2654,13 @@ class VirtualManager:
                     err,
                 )
                 return
+            finally:
+                self.check_and_deactivate_devices()
             virtual.update_effect_config(effect)
             if not resume_active:
                 # Bringing the effect back ran the virtual; it was paused.
                 virtual.active = False
+                self.check_and_deactivate_devices()
             entry = virtual.entry
             if entry is not None:
                 entry.active = virtual.active
@@ -2666,6 +2707,7 @@ class VirtualManager:
         if keep_active:
             if virtual.active != was_active:
                 virtual.active = was_active
+                self.check_and_deactivate_devices()
         elif store and fallback is None and virtual.entry is not None:
             virtual.entry.active = virtual.active
 
@@ -2696,9 +2738,13 @@ class VirtualManager:
         the stored effects come back on restart). Raises NotFound for an
         unknown id, before anything is cleared."""
         self.ensure_known(virtual_ids)
-        for virtual in self.values():
-            if virtual_ids is None or virtual.id in virtual_ids:
-                virtual.clear_frame()
+        try:
+            for virtual in self.values():
+                if virtual_ids is None or virtual.id in virtual_ids:
+                    virtual.clear_frame()
+        finally:
+            # Also when one clear raises: those cleared before it are paused.
+            self.check_and_deactivate_devices()
 
     def apply_global_config(
         self,
@@ -2970,14 +3016,12 @@ class VirtualManager:
             "-------------------------------------------------------------------------------"
         )
 
-        for virtual_id in self._ledfx.virtuals:
-            virtual = self._ledfx.virtuals.get(virtual_id)
-
-            virtual._streaming = virtual_id in active_devices and not virtual.active
+        for virtual in self.values():
+            virtual._streaming = virtual.id in active_devices and not virtual.active
 
             _LOGGER.info(
                 "%-29s %-29s%-10s%-10s",
-                virtual_id,
+                virtual.id,
                 virtual.is_device,
                 virtual.active,
                 virtual.streaming,

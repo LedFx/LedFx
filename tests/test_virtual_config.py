@@ -6,7 +6,8 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import ValidationError
 
-from ledfx.configuration.models import VirtualConfig
+from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import VirtualConfig, replace_model
 from ledfx.effects.melbank import FrequencyRange
 from ledfx.virtuals import Virtual
 from tests.test_utilities.virtuals_core import running_core
@@ -72,7 +73,10 @@ def test_rows_setter_keeps_at_least_one_row(ledfx: MagicMock) -> None:
 
 def test_global_transitions_are_shared_and_stored(ledfx: MagicMock) -> None:
     ledfx.config.global_transitions = True
-    _bird(ledfx).update_config({"transition_time": 1.5})
+    bird = _bird(ledfx)
+    ledfx.virtuals.set_config(
+        VirtualIdStr(bird.id), replace_model(bird.config, transition_time=1.5)
+    )
     mirror = ledfx.virtuals.get("mirror")
     assert mirror.config.transition_time == 1.5
     assert mirror.entry.config is mirror.config

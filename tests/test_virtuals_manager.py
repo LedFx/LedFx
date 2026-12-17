@@ -1,5 +1,6 @@
 """The VirtualManager: CRUD, safe mode and mutators that never await."""
 
+import functools
 import inspect
 from collections.abc import Callable, Iterator
 from unittest.mock import MagicMock
@@ -1379,3 +1380,60 @@ def test_stored_segments_out_of_range_load_clamped(ledfx: MagicMock) -> None:
     virtual = ledfx.virtuals.get_or_raise(BIRD)
     virtual.update_segments([["strip", 0, 99, False], ["strip", 30, 10, False]])
     assert virtual.segments == [["strip", 0, 49, False], ["strip", 10, 10, False]]
+
+
+def test_a_virtual_does_not_call_its_manager_through_the_core() -> None:
+    """The VirtualManager turns devices off and shares transitions; a
+    Virtual does not reach back to it through self._ledfx.virtuals (#2198)."""
+    source = inspect.getsource(Virtual)
+    assert "_ledfx.virtuals" not in source
+
+
+def test_a_cleared_effect_turns_its_device_off_once_the_fade_ends(
+    ledfx: MagicMock,
+) -> None:
+    strip = ledfx.devices.get("strip")
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    assert strip.is_active()
+    ledfx.loop.call_later.reset_mock()
+    ledfx.virtuals.clear_effect(BIRD)
+    assert strip.is_active()  # still fading out
+    scheduled = ledfx.loop.call_later.call_args.args
+    fade_seconds = scheduled[0]
+    pause_after_fade = functools.partial(*scheduled[1:])
+    assert fade_seconds == ledfx.virtuals.get_or_raise(BIRD).config.transition_time
+    pause_after_fade()
+    assert not ledfx.virtuals.get_or_raise(BIRD).active
+    assert not strip.is_active()
+
+
+def test_pausing_a_virtual_turns_off_the_devices_it_alone_used(
+    ledfx: MagicMock,
+) -> None:
+    strip = ledfx.devices.get("strip")
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    ledfx.virtuals.set_active(BIRD, False)
+    assert not strip.is_active()
+    ledfx.virtuals.set_active(BIRD, True)
+    assert strip.is_active()
+
+
+def test_a_failed_bulk_clear_still_turns_off_the_devices_it_cleared(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """dj bird (strip) clears, then the matrix virtual's clear raises: the
+    error reaches the caller, and strip, which nothing runs on now, still
+    turns off."""
+    strip = ledfx.devices.get("strip")
+    matrix_virtual = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    ledfx.virtuals.set_effect(matrix_virtual.id, "rainbow", cfg({}))
+
+    def cannot_send() -> None:
+        raise OSError("the matrix did not take the frame")
+
+    monkeypatch.setattr(matrix_virtual, "clear_frame", cannot_send)
+    with pytest.raises(OSError, match="did not take"):
+        ledfx.virtuals.clear_all_effects()
+    assert not ledfx.virtuals.get_or_raise(BIRD).active
+    assert not strip.is_active()
