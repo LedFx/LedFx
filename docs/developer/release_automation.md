@@ -7,6 +7,21 @@ Python distributions and versioned Docker manifests, verifies signed provenance,
 then uploads missing verified archives and makes GitHub public last. `release: published` starts a separate
 Discord workflow; notification failures cannot rerun publication.
 
+## Before merging the release PR
+
+Pull requests run the macOS jobs only when they change macOS packaging,
+macOS-only code, `ci.yml` or a dependency with a macOS wheel, because GitHub's
+macOS runners are scarce. The release PR changes only version files, so it
+runs none. Before merging it, run the full CI on main, which runs every
+platform, and merge only once it passes:
+
+```bash
+gh workflow run ci.yml --repo LedFx/LedFx --ref main
+```
+
+The tag run then builds every platform again, and nothing is published unless
+all of them pass.
+
 ## Credentials and approvals
 
 `ledfx-automation` needs repository **Contents: read/write** to publish the
