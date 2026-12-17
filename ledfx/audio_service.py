@@ -2,7 +2,8 @@
 
 The core owns one AudioService. Effects read the audio state through its
 accessors (EffectHost.audio_service in ledfx/plugin_host.py) instead of
-the source's private attributes.
+the source's private attributes, and the audio callback reports each
+sample's volume to the silence observer the core attached here.
 
 It does not own the source's lifecycle yet. Four places still create the
 source and assign ``core.audio``: EffectRegistry.__init__,
@@ -40,12 +41,34 @@ class Spectrum(Protocol):
         ...
 
 
+class SilenceObserver(Protocol):
+    """Told every sample's volume, to notice silence: the core's
+    SilenceSceneController."""
+
+    def report_volume(self, volume: float | None) -> None:
+        """Safe from any thread: the audio callback calls it."""
+        ...
+
+
 class AudioService:
     """The audio source's public face. Its accessors are safe from any
     thread: they read values the audio thread replaces whole."""
 
     def __init__(self, core: LedFxCore) -> None:
         self._core = core
+        self._silence_observer: SilenceObserver | None = None
+
+    def attach_silence_observer(self, observer: SilenceObserver) -> None:
+        """Tell observer every sample's volume from now on. Loop only: the
+        core attaches its silence scene controller when it creates it."""
+        self._silence_observer = observer
+
+    def report_volume(self, volume: float | None) -> None:
+        """Pass a sample's filtered volume to the silence observer, if one
+        is attached. Called by the audio callback; safe from any thread."""
+        observer = self._silence_observer
+        if observer is not None:
+            observer.report_volume(volume)
 
     @property
     def source(self) -> AudioAnalysisSource | None:

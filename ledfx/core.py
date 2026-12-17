@@ -488,6 +488,7 @@ class LedFxCore:
         self.scenes = SceneManager(self)
         self.playlists = PlaylistManager(self)
         self.silence_scene = SilenceSceneController(self)
+        self.audio_service.attach_silence_observer(self.silence_scene)
         self.colors, self.gradients = build_user_collections(self)
 
         # Now Playing drives virtuals through the manager, so it starts once

@@ -1207,9 +1207,7 @@ class AudioInputSource:
         # Calculate the frequency domain from the filtered data and
         # force all zeros when below the volume threshold
         volume = self._volume_filter.value
-        silence_controller = getattr(self._ledfx, "silence_scene", None)
-        if silence_controller is not None:
-            silence_controller.report_volume(volume)
+        self._ledfx.audio_service.report_volume(volume)
         if volume is not None and volume > self._config.min_volume:
             self._processed_audio_sample = self._raw_audio_sample
 
