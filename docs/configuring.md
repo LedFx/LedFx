@@ -8,6 +8,16 @@ Caution: The defaults are default for a reason!
 - [Onset method](https://aubio.org/doc/latest/specdesc_8h.html)
 - [Pitch method](https://aubio.org/doc/latest/pitch_8h.html)
 
+The `superflux` onset method needs aubio-ledfx 0.5.0 or later and is not in
+aubio's own documentation. It is log-mel spectral flux with a maximum filter
+(SuperFlux, Böck and Widmer 2013), computed causally. With an older
+aubio-ledfx, LedFx logs a warning and uses `hfc`.
+
+`onset_low_latency` picks how onsets are confirmed: `on` reports each onset
+on the frame of its peak, 40-60 ms sooner, and `off` waits a few frames to
+confirm it. `auto` (the default) is on for `superflux` and off for the
+other methods, which detect fewer onsets correctly with it on.
+
 ## Firmware Specific
 
 Once you have LedFx installed, it's time to add some devices! Make sure
