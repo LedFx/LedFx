@@ -473,6 +473,12 @@ class SilenceSceneController:
             )
             return StartupRecoveryOutcome.RECOVERY_FAILED
 
+        if getattr(self._ledfx, "stopping", False):
+            # A stop began during the read, and its shutdown has blanked the
+            # LEDs. Keep the journal: the next start recovers from it.
+            _LOGGER.info("LedFx is stopping: leaving silence recovery for next start")
+            return StartupRecoveryOutcome.RECOVERY_PENDING
+
         if not self._valid_snapshot(snapshot):
             self._recovery_failed = True
             self._set_state("recovery_failed")

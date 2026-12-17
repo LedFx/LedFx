@@ -27,6 +27,14 @@ jobs:
   # workflow skipped by paths-ignore never reports, so the required "CI passed"
   # check would wait forever. Skipped jobs count as passed. Pushes (main,
   # tags) and manual runs always run everything.
+  #
+  # A PR runs the macOS jobs only when it changes something macOS-specific
+  # (see the case below) or a dependency with a macOS wheel or build
+  # (.github/scripts/macos_deps.py). GitHub's macOS arm64 runners are scarce:
+  # in December 2026 PRs waited one to two hours for one and were cancelled
+  # before any ran, and no macOS job failed on code. Pushes to main run them,
+  # and before merging a release PR, run this workflow on main by hand
+  # (workflow_dispatch) so macOS is proven on the release tree.
   plan:
     name: Plan
     runs-on: ubuntu-latest
@@ -39,6 +47,7 @@ jobs:
       tests: ${{ steps.plan.outputs.tests }} # Linux tests
       platform: ${{ steps.plan.outputs.platform }} # Windows tests, macOS smoke
       build: ${{ steps.plan.outputs.build }} # package, frozen builds, Docker
+      macos: ${{ steps.plan.outputs.macos }} # macOS smoke and frozen builds too
       pythons: ${{ steps.plan.outputs.pythons }} # Linux test matrix
       version: ${{ steps.plan.outputs.version }}
       release: ${{ steps.plan.outputs.release }}
@@ -46,7 +55,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          sparse-checkout: pyproject.toml
+          sparse-checkout: |
+            pyproject.toml
+            uv.lock
+            .github/scripts/macos_deps.py
           sparse-checkout-cone-mode: false
       - id: plan
         env:
@@ -55,6 +67,8 @@ jobs:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           HEAD_REF: ${{ github.head_ref }}
           BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
           REF: ${{ github.ref }}
           EVENT: ${{ github.event_name }}
@@ -77,11 +91,12 @@ jobs:
           else
             echo "release=false" >> "$GITHUB_OUTPUT"
           fi
-          code=true tests=true platform=true build=true
+          code=true tests=true platform=true build=true macos=true
           pythons='["3.11", "3.12", "3.13", "3.14"]'
-          if [ -n "$PR" ]; then
-            # previous_filename: moving code out of ledfx/ into docs/ is still a code change
-            files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
+          # previous_filename: moving code out of ledfx/ into docs/ is still a code change
+          if [ -n "$PR" ] && ! files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)'); then
+            echo "::warning::Could not read the pull request's changed files: running every job"
+          elif [ -n "$PR" ]; then
             # here-string, not a pipe: grep -q exiting early + pipefail would read as "no match"
             # docs/**/*.py is type-checked by the Pyrefly lint hook, so it counts as code.
             grep -qvE '^(frontend|docs|ledfx_frontend)/' <<< "$files" \
@@ -111,6 +126,47 @@ jobs:
                 code=true tests=true platform=true build=true
               fi
             fi
+
+            # macOS: see the comment above this job. A maintenance branch's
+            # PRs are release candidates and run it. The top of a stack plans
+            # from everything the stack changes against main, since the
+            # layers below it ran no macOS jobs.
+            macos=false
+            mac_files=$files base=$BASE_SHA
+            if [[ "$BASE_REF" == release/* ]]; then
+              macos=true
+            elif [ "$BASE_REF" != main ]; then
+              if stack=$(gh api "repos/$REPO/compare/main...$HEAD_SHA" \
+                    --jq '.merge_base_commit.sha, (.files | length), (.files[] | .filename, (.previous_filename // empty))') &&
+                  [ "$(sed -n 2p <<< "$stack")" -lt 300 ]; then
+                base=$(head -n 1 <<< "$stack")
+                mac_files=$(tail -n +3 <<< "$stack")
+              else
+                macos=true # unreadable, or at compare's 300-file limit
+              fi
+            fi
+            deps=false
+            while IFS= read -r f; do
+              case "$f" in
+                # this workflow and its macOS planner; the macOS PyInstaller
+                # spec and the hidden imports it reads; app bundle resources;
+                # macOS-only code (the tray's AppKit shim, the launcher's
+                # darwin branch)
+                .github/workflows/ci.yml|.github/scripts/macos_deps.py \
+                  |osx-binary.spec|hiddenimports.py|*.icns|*.plist|*.entitlements \
+                  |ledfx/mac_tray.py|ledfx/__main__.py) macos=true ;;
+                pyproject.toml|uv.lock) deps=true ;;
+              esac
+            done <<< "$mac_files"
+            if [ "$macos" = false ] && [ "$deps" = true ]; then
+              # The base's copies; a missing one makes the script answer true.
+              for f in pyproject.toml uv.lock; do
+                gh api -H "Accept: application/vnd.github.raw" "repos/$REPO/contents/$f?ref=$base" \
+                  > "$RUNNER_TEMP/base-$f" || rm -f "$RUNNER_TEMP/base-$f"
+              done
+              macos=$(python3 .github/scripts/macos_deps.py "$RUNNER_TEMP/base-pyproject.toml" "$RUNNER_TEMP/base-uv.lock") || macos=true
+              [ "$macos" = false ] || macos=true
+            fi
           fi
           [ "$code" = true ] || tests=false
           [ "$tests" = true ] || platform=false
@@ -120,6 +176,7 @@ jobs:
             echo "tests=$tests"
             echo "platform=$platform"
             echo "build=$build"
+            echo "macos=$macos"
             echo "pythons=$pythons"
           } >> "$GITHUB_OUTPUT"
 
@@ -303,7 +360,7 @@ jobs:
   test-macos:
     name: Smoke test (macOS arm64, py${{ matrix.python }})
     needs: [plan, lint]
-    if: needs.plan.outputs.platform == 'true'
+    if: needs.plan.outputs.platform == 'true' && needs.plan.outputs.macos == 'true'
     runs-on: macos-latest
     timeout-minutes: 20
     strategy:
@@ -383,7 +440,8 @@ jobs:
   frozen-macos:
     name: Frozen build (macOS ${{ matrix.suffix }})
     needs: [plan, lint]
-    if: needs.plan.outputs.build == 'true'
+    # smoke-macos follows: it is skipped when this is.
+    if: needs.plan.outputs.build == 'true' && needs.plan.outputs.macos == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:

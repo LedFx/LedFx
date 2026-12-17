@@ -19,6 +19,7 @@ from ledfx.configuration.models import (
     replace_model,
 )
 from ledfx.effects import DummyEffect, Effect
+from ledfx.effects.audio import AudioInputSource
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import GlobalPauseEvent, VirtualConfigUpdateEvent
 from ledfx.virtuals import (
@@ -74,6 +75,27 @@ MUTATORS: tuple[str, ...] = (
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     yield from running_core(monkeypatch)
+
+
+def test_an_audio_effect_opens_no_audio_device(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fake core's audio source is a stub. A real one opens a PortAudio
+    stream shared by every test and closed 5 s after its last effect ends,
+    and reopening it saves the config: a later test's result would hang on
+    how long ago an audio effect last ran."""
+    opened: list[AudioInputSource] = []
+
+    def activate(source: AudioInputSource) -> None:
+        opened.append(source)
+
+    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
+    monkeypatch.setattr(AudioInputSource, "activate", activate)
+
+    ledfx.virtuals.set_effect(BIRD, "scroll", None)
+
+    assert ledfx.virtuals.get_or_raise(BIRD).active_effect.type == "scroll"
+    assert opened == []
 
 
 @pytest.mark.parametrize("name", MUTATORS)
@@ -729,6 +751,36 @@ def test_apply_global_config_lets_a_real_error_through(
     monkeypatch.setattr(effect, "update_config", bug)
     with pytest.raises(TypeError):
         ledfx.virtuals.apply_global_config(GlobalEffectUpdate(brightness=0.5))
+
+
+def test_a_bulk_change_stopped_by_a_bug_saves_what_it_applied(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A bug in one effect's code stops a bulk change part-way. The effects
+    # already changed keep their new config, stored and saved, so the file
+    # on disk matches what runs; the effect that raised keeps its old one.
+    for virtual_id in (BIRD, MIRROR):
+        ledfx.virtuals.set_effect(virtual_id, "rainbow", cfg({"brightness": 1.0}))
+    assert [virtual.id for virtual in ledfx.virtuals.values()][:2] == [BIRD, MIRROR]
+    broken = ledfx.virtuals.get_or_raise(MIRROR).active_effect
+    assert broken is not None
+
+    def bug(config: object) -> None:
+        raise TypeError("bug")
+
+    monkeypatch.setattr(broken, "update_config", bug)
+    ledfx.config_store.request_save.reset_mock()
+
+    with pytest.raises(TypeError, match="bug"):
+        ledfx.virtuals.apply_global_config(GlobalEffectUpdate(brightness=0.5))
+
+    changed = ledfx.virtuals.get_or_raise(BIRD)
+    assert changed.active_effect is not None and changed.entry is not None
+    assert changed.entry.effect is not None
+    assert changed.active_effect.config.brightness == 0.5
+    assert changed.entry.effect.config["brightness"] == 0.5
+    assert broken.config.brightness == 1.0
+    ledfx.config_store.request_save.assert_called()
 
 
 def test_set_effect_all_counts_each_outcome(ledfx: MagicMock) -> None:
