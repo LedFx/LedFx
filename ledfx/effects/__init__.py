@@ -148,7 +148,7 @@ def _gaussian_kernel1d(sigma: float, order: int, array_len: int) -> NDArray:
     # the order of 1e-5 or smaller. For very small sigma values, just use a minimal radius.
     # trapping very small values of sigma to arbitarily 0.00001 to preven div zero crash
     sigma = max(0.00001, sigma)
-    radius = max(1, int(round(4.0 * sigma)))  # noqa: RUF046
+    radius = max(1, round(4.0 * sigma))
     radius = min(int((array_len - 1) / 2), radius)
     radius = max(radius, 1)
 
@@ -236,7 +236,7 @@ def smooth(x, sigma):
     # Choose a radius for the filter kernel large enough to include all significant elements. Using
     # a radius of 4 standard deviations (rounded to int) will only truncate tail values that are of
     # the order of 1e-5 or smaller. For very small sigma values, just use a minimal radius.
-    kernel_radius = max(1, int(round(4.0 * sigma)))  # noqa: RUF046
+    kernel_radius = max(1, round(4.0 * sigma))
     filter_kernel = _gaussian_kernel1d(sigma, 0, kernel_radius)
 
     # The filter kernel will be applied by convolution in 'valid' mode, which includes only the
