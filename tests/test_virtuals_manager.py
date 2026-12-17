@@ -1149,6 +1149,39 @@ def test_refused_activations_leave_the_registry_alone(ledfx: MagicMock) -> None:
     assert set(ledfx.effects) == before
 
 
+def test_a_failed_activation_restores_the_stored_entry_when_its_runtime_undo_fails(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Storing the restored effect changes the entry and then raises a bug,
+    and stopping that effect again fails too: the stored entry still comes
+    back, and nothing is saved."""
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 2.0}))
+    ledfx.virtuals.clear_effect(BIRD)
+    ledfx.virtuals.set_active(BIRD, False)
+    virtual = ledfx.virtuals.get_or_raise(BIRD)
+    entry = virtual.entry
+    assert entry is not None
+    stored_before = entry.model_dump()
+
+    def store_then_fail(effect: Effect) -> None:
+        entry.last_effect = "singleColor"
+        entry.effects.pop("rainbow")
+        raise TypeError("bug while storing")
+
+    def cannot_stop() -> None:
+        raise RuntimeError("the effect cannot be stopped")
+
+    monkeypatch.setattr(virtual, "update_effect_config", store_then_fail)
+    monkeypatch.setattr(virtual, "clear_active_effect", cannot_stop)
+    ledfx.config_store.request_save.reset_mock()
+    with pytest.raises(TypeError, match="bug while storing"):
+        ledfx.virtuals.set_active(BIRD, True)
+    entry_after = virtual.entry
+    assert entry_after is not None
+    assert entry_after.model_dump() == stored_before
+    ledfx.config_store.request_save.assert_not_called()
+
+
 def test_v2_highlight_off_is_idempotent(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_highlight(BIRD, None)  # not calibrating: still fine
 

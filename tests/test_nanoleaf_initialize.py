@@ -3,12 +3,12 @@
 Each call has a timeout, so an unreachable panel can't hang startup (#1952).
 """
 
+import json
 import threading
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from requests import ConnectTimeout
+from requests import ConnectTimeout, Response
 
 from ledfx.devices import NetworkedDevice
 from ledfx.devices import nanoleaf as nanoleaf_module
@@ -24,28 +24,33 @@ def _device(auth_token: str) -> NanoleafDevice:
     return NanoleafDevice(MagicMock(), config)
 
 
+def _response(body: dict[str, object]) -> Response:
+    response = Response()
+    response.status_code = 200
+    response._content = json.dumps(body).encode()
+    return response
+
+
 class _Http:
     """Fake requests.get/post that records the thread and timeout of each call."""
 
     def __init__(self, info: dict[str, object]) -> None:
         self.info = info
-        self.calls: list[tuple[str, int, object]] = []
+        self.calls: list[tuple[str, int, float | None]] = []
 
-    def _answer(self, method: str, url: str, **kwargs: object) -> SimpleNamespace:
-        self.calls.append((method, threading.get_ident(), kwargs.get("timeout")))
+    def _answer(self, method: str, url: str, timeout: float | None) -> Response:
+        self.calls.append((method, threading.get_ident(), timeout))
         if url.endswith("/new"):
-            body: dict[str, object] = {"auth_token": "tok"}
-        elif url.endswith("/length"):
-            body = {"numLEDs": 3}
-        else:
-            body = self.info
-        return SimpleNamespace(status_code=200, json=lambda: body)
+            return _response({"auth_token": "tok"})
+        if url.endswith("/length"):
+            return _response({"numLEDs": 3})
+        return _response(self.info)
 
-    def get(self, url: str, **kwargs: object) -> SimpleNamespace:
-        return self._answer("get", url, **kwargs)
+    def get(self, url: str, timeout: float | None = None) -> Response:
+        return self._answer("get", url, timeout)
 
-    def post(self, url: str, **kwargs: object) -> SimpleNamespace:
-        return self._answer("post", url, **kwargs)
+    def post(self, url: str, timeout: float | None = None) -> Response:
+        return self._answer("post", url, timeout)
 
 
 @pytest.mark.parametrize(
@@ -80,7 +85,7 @@ async def test_http_calls_run_off_the_loop_with_a_timeout(
 async def test_an_info_timeout_is_a_value_error() -> None:
     device = _device(auth_token="tok")
 
-    def timeout(url: str, **kwargs: object) -> SimpleNamespace:
+    def timeout(url: str, timeout: float | None = None) -> Response:
         raise ConnectTimeout("no answer")
 
     with (
@@ -102,10 +107,10 @@ async def test_a_result_from_a_changed_address_is_refused(
     device = _device(auth_token="tok")
     http = _Http(info)
 
-    def moving_get(url: str, **kwargs: object) -> SimpleNamespace:
+    def moving_get(url: str, timeout: float | None = None) -> Response:
         # The device is edited while the request is in flight.
         device._config = device._config.with_values(ip_address="192.0.2.99")
-        return http.get(url, **kwargs)
+        return http.get(url, timeout)
 
     with (
         patch.object(NetworkedDevice, "async_initialize", AsyncMock()),
