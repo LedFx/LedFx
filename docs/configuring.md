@@ -37,8 +37,10 @@ beat effects (Bar, Multicolor Bar, Strobe, Keybeat and others) follow:
 - `phase`: aubio's beat phase, updated every audio frame. It follows the
   music more closely between beats, but a beat no longer starts on exactly
   the frame the tracker reports it, which effects that also react to that
-  report (Multicolor Bar's wipe mode) can show. Until a tempo is found, and
-  in silence, `beats` takes over.
+  report (Multicolor Bar's wipe mode) can show. After a dense drum fill the
+  phase can turn half a beat and sit off the beat for 4-5 beats (about
+  2.5 s) before it comes back. Until a tempo is found, and in silence,
+  `beats` takes over.
 
 ## Firmware Specific
 

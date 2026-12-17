@@ -186,7 +186,8 @@ class AudioAnalysisConfig(LedFxModel):
             "the last tempo between them. phase: aubio's beat phase, updated "
             "every audio frame, which follows the music more closely between "
             "beats, but no longer starts each beat exactly when the tracker "
-            "reports it. Needs aubio-ledfx 0.5.0 or later; with an older one "
+            "reports it, and after a drum fill can sit half a beat off for a "
+            "few beats. Needs aubio-ledfx 0.5.0 or later; with an older one "
             "beats is used."
         ),
     )
