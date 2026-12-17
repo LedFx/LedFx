@@ -89,3 +89,29 @@ async def test_an_info_timeout_is_a_value_error() -> None:
         pytest.raises(ValueError, match="could not fetch Nanoleaf info"),
     ):
         await device.async_initialize()
+
+
+@pytest.mark.parametrize(
+    "info",
+    [{"model": "NL22", "panelLayout": PANELS}, {"model": "NL67"}],
+    ids=["panel-layout", "length-fallback"],
+)
+async def test_a_result_from_a_changed_address_is_refused(
+    info: dict[str, object],
+) -> None:
+    device = _device(auth_token="tok")
+    http = _Http(info)
+
+    def moving_get(url: str, **kwargs: object) -> SimpleNamespace:
+        # The device is edited while the request is in flight.
+        device._config = device._config.with_values(ip_address="192.0.2.99")
+        return http.get(url, **kwargs)
+
+    with (
+        patch.object(NetworkedDevice, "async_initialize", AsyncMock()),
+        patch.object(NanoleafDevice, "update_config") as update_config,
+        patch.object(nanoleaf_module.requests, "get", moving_get),
+        pytest.raises(ValueError, match="address changed"),
+    ):
+        await device.async_initialize()
+    update_config.assert_not_called()
