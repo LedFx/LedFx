@@ -216,8 +216,10 @@ class LedFxCore:
 
         _LOGGER.info("Audio device list updated in response to system change")
 
-    def _load_sendspin_servers(self):
-        """Load Sendspin server configurations from config into the audio system."""
+    def load_sendspin_servers(self):
+        """Load Sendspin server configurations from config into the audio system.
+
+        Loop only: startup and the Sendspin server API call it."""
         from ledfx.sendspin import SENDSPIN_AVAILABLE
 
         if not SENDSPIN_AVAILABLE:
@@ -240,14 +242,14 @@ class LedFxCore:
         try:
             valid = AudioInputSource.valid_device_indexes()
             _LOGGER.debug(
-                "_load_sendspin_servers: valid_device_indexes after load = %s",
+                "load_sendspin_servers: valid_device_indexes after load = %s",
                 valid,
             )
 
             if valid != previous_valid:
                 self.events.fire_event(AudioDeviceListChangedEvent())
         except Exception as exc:  # noqa: BLE001
-            _LOGGER.debug("_load_sendspin_servers: could not query devices: %s", exc)
+            _LOGGER.debug("load_sendspin_servers: could not query devices: %s", exc)
 
         # Runtime path: server changes can alter whether the configured
         # Sendspin source is currently available.
@@ -506,7 +508,7 @@ class LedFxCore:
         # Load Sendspin server configurations into audio system BEFORE
         # virtuals, since virtuals with active effects trigger audio
         # initialization which validates the audio_device index.
-        self._load_sendspin_servers()
+        self.load_sendspin_servers()
 
         self.zeroconf = ZeroConfRunner(ledfx=self)
         self.virtuals.create_from_config(self.config.virtuals, pause_all=pause_all)

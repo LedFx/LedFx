@@ -8,8 +8,9 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.errors import SafeMode
-from ledfx.events import EffectSetEvent
+from ledfx.events import EffectSetEvent, Event, GlobalPauseEvent
 from ledfx.integrations.mqtt_hass import MQTT_HASS
+from ledfx.virtuals import Virtuals
 
 
 def _integration(effects: dict[str, object]) -> MQTT_HASS:
@@ -108,3 +109,43 @@ def test_scene_select_in_safe_mode_is_logged_at_debug(
     integration._ledfx.scenes.activate.assert_called_once_with("party")
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
     assert any("safe mode" in r.getMessage() for r in caplog.records)
+
+
+def _playing_integration() -> tuple[MQTT_HASS, MagicMock]:
+    """An integration whose virtuals are not paused. The manager is a stand-in
+    with the Virtuals class's surface: only its public paused property gives
+    the answer; its private _paused reads as a Mock, which is truthy."""
+    integration = _integration({})
+    integration._config = SimpleNamespace(topic="ha")
+    integration._ledfx.virtuals = MagicMock(spec=Virtuals)
+    integration._ledfx.virtuals.paused = False
+    client = MagicMock()
+    integration._client = client
+    return integration, client
+
+
+def test_the_play_switch_reports_the_global_pause() -> None:
+    integration, client = _playing_integration()
+
+    integration._handle_message(
+        SimpleNamespace(topic="ha/switch/ledfxplay/set", payload=b'"OFF"')
+    )
+
+    integration._ledfx.virtuals.pause_all.assert_called_once_with()
+    client.publish.assert_called_once_with("ha/switch/ledfxplay/state", "ON")
+
+
+def test_the_global_pause_listener_reports_the_pause() -> None:
+    integration, client = _playing_integration()
+    integration._listeners = []
+    integration._handle_connect(client, 0)
+    listener = next(
+        call.args[0]
+        for call in integration._ledfx.events.add_listener.call_args_list
+        if call.args[1] == Event.GLOBAL_PAUSE
+    )
+    client.reset_mock()
+
+    listener(GlobalPauseEvent(paused=False))
+
+    client.publish.assert_called_once_with("ha/switch/ledfxplay/state", "ON")

@@ -154,10 +154,10 @@ class Integrations(RegistryLoader):
 
     async def close_all_connections(self):
         for integration in self.values():
-            if integration._active:
+            if integration.active:
                 await integration.deactivate()
 
     async def activate_integrations(self):
         for integration in self.values():
-            if integration._active:
+            if integration.active:
                 await integration.activate()

@@ -1,5 +1,5 @@
 import logging
-from typing import Annotated, ClassVar
+from typing import TYPE_CHECKING, Annotated, ClassVar
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -9,18 +9,26 @@ from ledfx.configuration.fields import CoercedFloat, OneOf, VirtualId, VirtualId
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 
+if TYPE_CHECKING:
+    from ledfx.virtuals import Virtuals
+
 _LOGGER = logging.getLogger(__name__)
 
 # 1d horizontal stetch
 
 
 class BlendVirtual:
-    def __init__(self, virtual_id, _virtuals, fallback_shape):
+    def __init__(
+        self,
+        virtual_id: VirtualIdStr,
+        virtuals: "Virtuals",
+        fallback_shape: tuple[int, int],
+    ):
         self.target_rows = fallback_shape[0]
         self.target_columns = fallback_shape[1]
         # Try protection against virtual not being found is left to the caller
 
-        virtual = _virtuals.get(virtual_id)
+        virtual = virtuals.get(virtual_id)
         self.rows = virtual.config.rows
         self.columns = int(virtual.pixel_count / self.rows)
         self.matching = (
@@ -168,17 +176,17 @@ class Blender(AudioReactiveEffect):
             # don't try to fake it, just skip this render frame until things settle down
             blend_mask = BlendVirtual(
                 self.mask,
-                self._ledfx.virtuals._virtuals,
+                self._ledfx.virtuals,
                 (self.rows, self.columns),
             )
             blend_fore = BlendVirtual(
                 self.foreground,
-                self._ledfx.virtuals._virtuals,
+                self._ledfx.virtuals,
                 (self.rows, self.columns),
             )
             blend_back = BlendVirtual(
                 self.background,
-                self._ledfx.virtuals._virtuals,
+                self._ledfx.virtuals,
                 (self.rows, self.columns),
             )
         except Exception as e:  # noqa: BLE001

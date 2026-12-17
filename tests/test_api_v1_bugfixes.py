@@ -38,7 +38,7 @@ from ledfx.integrations.spotify import Spotify
 from ledfx.presets import ledfx_presets
 from ledfx.scenes import Scenes
 from ledfx.utils import build_user_collections
-from ledfx.virtuals import Virtuals
+from ledfx.virtuals import Virtual, Virtuals
 from tests.test_api_validation_responses import _call, _reason, _request
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -50,6 +50,21 @@ async def test_unknown_device_is_named_in_the_reason() -> None:
     assert status == 200
     assert body["status"] == "failed"
     assert _reason(body) == "Device nope was not found"
+
+
+async def test_device_post_reports_the_global_pause() -> None:
+    ledfx = fake_ledfx()
+    ledfx.devices.get.return_value = MagicMock(type="dummy")
+    # A stand-in with the Virtuals class's surface: only its public paused
+    # property gives the answer; its private _paused reads as a Mock.
+    ledfx.virtuals = MagicMock(spec=Virtuals)
+    ledfx.virtuals.paused = True
+    ledfx.virtuals.values.return_value = list[Virtual]()
+
+    status, body = await _call(DeviceEndpoint(ledfx), "POST", {}, device_id="strip")
+
+    assert status == 200
+    assert body["paused"] is True
 
 
 PRESET_CALLS: list[

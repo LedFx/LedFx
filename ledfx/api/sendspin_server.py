@@ -121,7 +121,7 @@ class SendspinServerEndpoint(RestEndpoint):
         url_changed = new.server_url != old.server_url
 
         self._ledfx.config_store.request_save()
-        self._ledfx._load_sendspin_servers()
+        self._ledfx.load_sendspin_servers()
         _sync_active_stream(self._ledfx, server_id, restart=url_changed)
 
         return await self.request_success(
@@ -143,7 +143,7 @@ class SendspinServerEndpoint(RestEndpoint):
         del servers[server_id]
 
         self._ledfx.config_store.request_save()
-        self._ledfx._load_sendspin_servers()
+        self._ledfx.load_sendspin_servers()
         _sync_active_stream(self._ledfx, server_id, restart=False)
 
         return await self.request_success(
