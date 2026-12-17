@@ -1,4 +1,3 @@
-import copy
 import logging
 from json import JSONDecodeError
 
@@ -6,10 +5,6 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
-from ledfx.configuration.models import IntegrationEntry
-
-# from ledfx.api.websocket import WebsocketConnection
-from ledfx.utils import generate_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -82,20 +77,9 @@ class IntegrationsEndpoint(RestEndpoint):
                 f"Integration with id {integration_id} not found"
             )
 
-        # Toggle the integration
-        active = integration.active
-
-        if not active:
-            await integration.activate()
-        else:
-            await integration.deactivate()
-
-        # Update and save the configuration
-        for _integration in self._ledfx.config.integrations:
-            if _integration.id == integration.id:
-                _integration.active = not active
-                break
-        self._ledfx.config_store.request_save()
+        await self._ledfx.integrations.set_active(
+            integration_id, not integration.active
+        )
         return await self.request_success()
 
     async def delete(self, request: web.Request) -> web.Response:
@@ -126,19 +110,7 @@ class IntegrationsEndpoint(RestEndpoint):
                 f"Integration with id {integration_id} not found"
             )
 
-        if hasattr(integration, "on_delete"):
-            await integration.on_delete()
-
-        self._ledfx.integrations.destroy(integration_id)
-
-        self._ledfx.config.integrations = [
-            integration
-            for integration in self._ledfx.config.integrations
-            if integration.id != integration_id
-        ]
-
-        # Save the config
-        self._ledfx.config_store.request_save()
+        await self._ledfx.integrations.remove(integration_id)
         return await self.request_success()
 
     async def post(self, request: web.Request) -> web.Response:
@@ -181,77 +153,31 @@ class IntegrationsEndpoint(RestEndpoint):
         if integration_id is not None and not isinstance(integration_id, str):
             return await self.invalid_request("'id' must be a string")
 
-        new = not bool(integration_id)
-        was_active = False
         if integration_id is None:
             # Create new integration if no id is given
-            integration_id = generate_id(integration_config.get("name"))
             _LOGGER.info(
                 "Creating %s integration",
                 integration_type,
             )
-        else:
-            # Update existing integration if valid id is given
-            existing_integration = self._ledfx.integrations.get(integration_id)
+            self._ledfx.integrations.add(integration_type, integration_config)
+            return await self.request_success()
 
-            if existing_integration is None:
-                return await self.invalid_request(
-                    f"Integration with id {integration_id} not found"
-                )
-            if existing_integration.type != integration_type:
-                return await self.invalid_request(
-                    f"Integration {integration_id} is a {existing_integration.type} "
-                    f"integration, not {integration_type}"
-                )
-
-            _LOGGER.info(
-                "Updating %s integration '%s'",
-                integration_type,
-                integration_id,
+        # Update existing integration if valid id is given
+        existing_integration = self._ledfx.integrations.get(integration_id)
+        if existing_integration is None:
+            return await self.invalid_request(
+                f"Integration with id {integration_id} not found"
+            )
+        if existing_integration.type != integration_type:
+            return await self.invalid_request(
+                f"Integration {integration_id} is a {existing_integration.type} "
+                f"integration, not {integration_type}"
             )
 
-            # Stop the old instance now rather than whenever it is collected.
-            was_active = existing_integration.active
-            if was_active:
-                await existing_integration.deactivate()
-            self._ledfx.integrations.destroy(integration_id)
-
-        # An update keeps the stored data (QLC events, Spotify triggers).
-        stored = next(
-            (e for e in self._ledfx.config.integrations if e.id == integration_id),
-            None,
+        _LOGGER.info(
+            "Updating %s integration '%s'",
+            integration_type,
+            integration_id,
         )
-        integration = self._ledfx.integrations.create(
-            id=integration_id,
-            type=integration_type,
-            active=False,
-            config=integration_config,
-            data=None if new or stored is None else copy.deepcopy(stored.data),
-            ledfx=self._ledfx,
-        )
-        # The stored entry keeps its "active"; keep the runtime state with it.
-        if was_active:
-            await integration.activate()
-
-        # Update and save the configuration
-        if new:
-            entry = {
-                "id": integration.id,
-                "type": integration.type,
-                "active": integration.active,
-                "config": integration.config.as_dict(),
-            }
-            if integration.stored_data is not None:
-                entry["data"] = integration.stored_data
-            self._ledfx.config.integrations.append(
-                IntegrationEntry.model_validate(entry)
-            )
-        else:
-            for integration in self._ledfx.config.integrations:
-                if integration.id == integration_id:
-                    integration.config = integration_config
-                    break
-                    # Update and save the configuration
-
-        self._ledfx.config_store.request_save()
+        await self._ledfx.integrations.update(integration_id, integration_config)
         return await self.request_success()

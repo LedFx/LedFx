@@ -10,6 +10,7 @@ from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.api.scenes import ScenesEndpoint
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
+from ledfx.integrations import IntegrationManager
 from ledfx.integrations.spotify import Spotify
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -173,9 +174,10 @@ def _spotify_endpoint() -> tuple[SpotifyEndpoint, Spotify, MagicMock]:
             "integrations": [{"id": "sp", "type": "spotify", "data": {}}],
         }
     )
-    spotify = Spotify(ledfx, {"name": "Spotify"}, False, {})
-    vars(spotify).update(_id="sp", _type="spotify")  # set by the registry
-    ledfx.integrations.get.return_value = spotify
+    ledfx.integrations = IntegrationManager(ledfx)
+    ledfx.integrations.create_from_config(ledfx.config.integrations)
+    spotify = ledfx.integrations.get("sp")
+    assert isinstance(spotify, Spotify)
     return SpotifyEndpoint(ledfx), spotify, ledfx
 
 
@@ -203,12 +205,12 @@ async def test_integration_update_keeps_stored_data() -> None:
     ledfx = fake_ledfx(
         {"integrations": [{"id": "sp", "type": "spotify", "data": {"s1": {}}}]}
     )
-    ledfx.integrations.get_class.return_value = Spotify
-    ledfx.integrations.get.return_value.type = "spotify"
-    ledfx.integrations.get.return_value.active = False
+    ledfx.integrations = IntegrationManager(ledfx)
+    ledfx.integrations.create_from_config(ledfx.config.integrations)
     body = {"id": "sp", "type": "spotify", "config": {"name": "Renamed"}}
     await IntegrationsEndpoint(ledfx).post(_request("POST", body))
-    assert ledfx.integrations.create.call_args.kwargs["data"] == {"s1": {}}
+    rebuilt = ledfx.integrations.get("sp")
+    assert rebuilt is not None and rebuilt.stored_data == {"s1": {}}
     assert ledfx.config.integrations[0].config["name"] == "Renamed"
 
 
@@ -234,14 +236,17 @@ async def test_non_object_integration_config_is_a_validation_error(
     ledfx.integrations.create.assert_not_called()
 
 
-async def test_new_integration_stores_raw_data_not_display_data() -> None:
+async def test_new_integration_stores_raw_data_not_display_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     ledfx = fake_ledfx({"scenes": {"s1": {"name": "S1"}}})
     config = Spotify.config_model().model_validate({"name": "Spotify"})
     spotify = Spotify(ledfx, config, False, None)
     vars(spotify).update(_id="sp", _type="spotify")  # set by the registry
     spotify.add_trigger("s1", "abc", "Song", 1000)
-    ledfx.integrations.get_class.return_value = Spotify
-    ledfx.integrations.create.return_value = spotify
+    ledfx.integrations = IntegrationManager(ledfx)
+    # The new integration has a trigger, so its data adds the scene names.
+    monkeypatch.setattr(ledfx.integrations, "create", MagicMock(return_value=spotify))
     body = {"type": "spotify", "config": {"name": "Spotify"}}
     await IntegrationsEndpoint(ledfx).post(_request("POST", body))
     assert ledfx.config.integrations[0].data == {

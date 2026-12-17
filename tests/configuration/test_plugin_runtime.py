@@ -254,7 +254,6 @@ def test_configs_match_accepts_a_running_effect_config() -> None:
 def test_integration_data_changes_reach_the_entry_only_through_its_api() -> None:
     import copy
 
-    from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
     from ledfx.integrations import IntegrationManager
     from ledfx.integrations.spotify import Spotify
 
@@ -272,7 +271,7 @@ def test_integration_data_changes_reach_the_entry_only_through_its_api() -> None
     spotify.add_trigger("scene", "b", "Song B", 5)
     assert entry.data == before  # the plugin's copy changed, not the entry
 
-    SpotifyEndpoint(ledfx)._save_triggers(spotify)
+    ledfx.integrations.store_data("sp")
     data = entry.data
     assert isinstance(data, dict) and set(data["scene"]) == {"a-0", "b-5"}
 

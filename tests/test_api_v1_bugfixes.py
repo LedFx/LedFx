@@ -34,6 +34,7 @@ from ledfx.api.virtuals_tools import VirtualsToolsEndpoint
 from ledfx.color import (
     LEDFX_COLORS,
 )
+from ledfx.integrations import IntegrationManager
 from ledfx.integrations.spotify import Spotify
 from ledfx.presets import ledfx_presets
 from ledfx.scenes import SceneManager
@@ -600,15 +601,18 @@ async def test_openrgb_disconnects_after_listing() -> None:
 
 
 def _spotify() -> tuple[MagicMock, Spotify]:
+    """A fake core whose real IntegrationManager runs one Spotify
+    integration, "sp", with one trigger in scene s1."""
     ledfx = fake_ledfx(
         {
             "scenes": {"s1": {"name": "S1"}, "s2": {"name": "S2"}},
             "integrations": [{"id": "sp", "type": "spotify", "data": {}}],
         }
     )
-    spotify = Spotify(ledfx, {"name": "Spotify"}, False, {})
-    vars(spotify).update(_id="sp", _type="spotify")  # set by the registry
-    ledfx.integrations.get.return_value = spotify
+    ledfx.integrations = IntegrationManager(ledfx)
+    ledfx.integrations.create_from_config(ledfx.config.integrations)
+    spotify = ledfx.integrations.get("sp")
+    assert isinstance(spotify, Spotify)
     spotify.add_trigger("s1", "abc", "Song", 1000)
     return ledfx, spotify
 
@@ -702,15 +706,22 @@ async def test_integration_update_keeps_it_as_active_as_it_was(
     ledfx = fake_ledfx(
         {"integrations": [{"id": "sp", "type": "spotify", "active": was_active}]}
     )
-    ledfx.integrations.get_class.return_value = Spotify
-    old = MagicMock(type="spotify", active=was_active, deactivate=AsyncMock())
-    ledfx.integrations.get.return_value = old
-    new = ledfx.integrations.create.return_value
-    new.activate = AsyncMock()
+    # Spotify connects to nothing: let it switch on and off for real.
+    ledfx.loop = asyncio.get_running_loop()
+    ledfx.integrations = IntegrationManager(ledfx)
+    ledfx.integrations.create_from_config(ledfx.config.integrations)
+    old = ledfx.integrations.get("sp")
+    assert old is not None
     body = {"id": "sp", "type": "spotify", "config": {"name": "Renamed"}}
 
     _, reply = await _call(IntegrationsEndpoint(ledfx), "POST", body)
 
     assert reply == {"status": "success"}
-    assert old.deactivate.await_count == new.activate.await_count == int(was_active)
+    new = ledfx.integrations.get("sp")
+    assert new is not None and new is not old
+    # The old instance is stopped, not left running beside its replacement.
+    assert not old.active
+    assert new.active is was_active
     assert ledfx.config.integrations[0].active is was_active
+    # Switched off before the loop closes, or collecting it would need one.
+    await ledfx.integrations.close_all_connections()

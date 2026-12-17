@@ -1,11 +1,24 @@
-"""The IntegrationManager reads each integration's public active flag."""
+"""The IntegrationManager reads each integration's public active flag,
+and owns the integrations' config."""
 
+import asyncio
+import copy
+from collections.abc import AsyncIterator
 from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx.api import RestEndpoint
+from ledfx.api.integration_qlc import QLCEndpoint
+from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
+from ledfx.api.integrations import IntegrationsEndpoint
+from ledfx.configuration.models import IntegrationEntry
+from ledfx.errors import NotFound, SafeMode
 from ledfx.integrations import Integration, IntegrationManager
+from ledfx.integrations.spotify import Spotify
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import enter_safe_mode
+from tests.v1_golden.harness import Step, build_app, replay
 
 
 def integration(active: bool) -> MagicMock:
@@ -51,3 +64,229 @@ async def test_close_all_connections_stops_only_the_active_ones(
 
     running.deactivate.assert_awaited_once()
     stopped.deactivate.assert_not_awaited()
+
+
+# The v1 writes go through the IntegrationManager's commands: each is
+# refused in safe mode, and saves the config when made.
+
+CONFIG: dict[str, object] = {
+    "scenes": {"party": {"name": "Party", "virtuals": {}}},
+    "integrations": [
+        {
+            "id": "spotify",
+            "type": "spotify",
+            "config": {"name": "Spotify"},
+            "data": {"party": {"song1-0": ["song1", "Song One", 0]}},
+        },
+        {
+            "id": "qlc",
+            "type": "qlc",
+            "config": {"name": "QLC+"},
+            "data": [["effect_set", {"effect_name": "Rainbow"}, True, {"1": 255}]],
+        },
+    ],
+}
+
+
+@pytest.fixture
+async def core() -> AsyncIterator[MagicMock]:
+    """A fake core whose real IntegrationManager holds a Spotify and a QLC+
+    integration, both switched off. Spotify is the one switched on: it
+    connects to nothing."""
+    core = fake_ledfx(CONFIG)
+    core.loop = asyncio.get_running_loop()
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config(core.config.integrations)
+    yield core
+    await core.integrations.close_all_connections()
+
+
+def stored(core: MagicMock, integration_id: str) -> IntegrationEntry:
+    return next(
+        entry for entry in core.config.integrations if entry.id == integration_id
+    )
+
+
+def integration_named(core: MagicMock, integration_id: str) -> Integration:
+    integration = core.integrations.get(integration_id)
+    assert integration is not None
+    return integration
+
+
+async def test_set_active_switches_an_integration_on_and_stores_it(
+    core: MagicMock,
+) -> None:
+    await core.integrations.set_active("spotify", True)
+
+    assert integration_named(core, "spotify").active
+    assert stored(core, "spotify").active
+    core.config_store.request_save.assert_called_once()
+
+
+async def test_add_stores_a_new_integration_switched_off(core: MagicMock) -> None:
+    added = core.integrations.add("spotify", {"name": "My Spotify"})
+
+    assert added.id == "my-spotify"
+    assert not added.active
+    assert stored(core, "my-spotify").config == {
+        "name": "My Spotify",
+        "description": "Activate scenes with Spotify",
+    }
+    core.config_store.request_save.assert_called_once()
+
+
+async def test_update_keeps_the_stored_data_and_restarts_a_running_one(
+    core: MagicMock,
+) -> None:
+    await core.integrations.set_active("spotify", True)
+
+    updated = await core.integrations.update("spotify", {"name": "Renamed"})
+
+    assert updated is integration_named(core, "spotify")
+    assert updated.active
+    assert updated.data == {
+        "party": {"name": "Party", "song1-0": ["song1", "Song One", 0]}
+    }
+    assert stored(core, "spotify").config == {"name": "Renamed"}
+
+
+async def test_remove_deletes_the_integration_and_its_entry(core: MagicMock) -> None:
+    await core.integrations.remove("qlc")
+
+    assert core.integrations.get("qlc") is None
+    assert [entry.id for entry in core.config.integrations] == ["spotify"]
+    core.config_store.request_save.assert_called_once()
+
+
+async def test_store_data_keeps_a_copy_of_the_integrations_data(
+    core: MagicMock,
+) -> None:
+    spotify = integration_named(core, "spotify")
+    assert isinstance(spotify, Spotify)
+    spotify.delete_trigger("song1-0")
+
+    core.integrations.store_data("spotify")
+
+    assert stored(core, "spotify").data == {"party": {}}
+    spotify.add_trigger("party", "song2", "Song Two", 5)
+    assert stored(core, "spotify").data == {"party": {}}
+    core.config_store.request_save.assert_called_once()
+
+
+async def test_the_commands_raise_not_found_for_a_missing_integration(
+    core: MagicMock,
+) -> None:
+    with pytest.raises(NotFound):
+        await core.integrations.set_active("ghost", True)
+    with pytest.raises(NotFound):
+        await core.integrations.update("ghost", {})
+    with pytest.raises(NotFound):
+        await core.integrations.remove("ghost")
+    with pytest.raises(NotFound):
+        core.integrations.store_data("ghost")
+    core.config_store.request_save.assert_not_called()
+
+
+async def test_safe_mode_refuses_every_command_and_changes_nothing(
+    core: MagicMock,
+) -> None:
+    before = core.config.model_copy(deep=True).integrations
+    enter_safe_mode(core)
+
+    with pytest.raises(SafeMode):
+        await core.integrations.set_active("spotify", True)
+    with pytest.raises(SafeMode):
+        core.integrations.add("spotify", {"name": "New"})
+    with pytest.raises(SafeMode):
+        await core.integrations.update("qlc", {"name": "Desk"})
+    with pytest.raises(SafeMode):
+        await core.integrations.remove("qlc")
+    with pytest.raises(SafeMode):
+        core.integrations.store_data("qlc")
+
+    assert core.config.integrations == before
+    assert [integration.id for integration in core.integrations.values()] == [
+        "spotify",
+        "qlc",
+    ]
+    assert not integration_named(core, "spotify").active
+    core.config_store.request_save.assert_not_called()
+
+
+ENDPOINTS: tuple[type[RestEndpoint], ...] = (
+    IntegrationsEndpoint,
+    QLCEndpoint,
+    SpotifyEndpoint,
+)
+RAINBOW_SET = {"event_type": "effect_set", "event_filter": {"effect_name": "Rainbow"}}
+SONG_TWO = {
+    "scene_id": "party",
+    "song_id": "song2",
+    "song_name": "Song Two",
+    "song_position": 0,
+}
+
+# Each v1 request that changes an integration or what it stores.
+V1_INTEGRATION_WRITES: dict[str, Step] = {
+    "switch on": ("PUT", "/api/integrations", {"id": "spotify"}),
+    "create": ("POST", "/api/integrations", {"type": "spotify", "config": {}}),
+    "update": (
+        "POST",
+        "/api/integrations",
+        {"id": "qlc", "type": "qlc", "config": {"name": "Desk"}},
+    ),
+    "delete": ("DELETE", "/api/integrations", {"id": "qlc"}),
+    "qlc listener off": ("PUT", "/api/integrations/qlc/qlc", RAINBOW_SET),
+    "qlc listener added": (
+        "POST",
+        "/api/integrations/qlc/qlc",
+        {**RAINBOW_SET, "qlc_payload": {"2": 0}},
+    ),
+    "qlc listener deleted": ("DELETE", "/api/integrations/qlc/qlc", RAINBOW_SET),
+    "spotify trigger added": ("POST", "/api/integrations/spotify/spotify", SONG_TWO),
+    "spotify trigger moved": (
+        "PUT",
+        "/api/integrations/spotify/spotify",
+        {**SONG_TWO, "song_id": "song1", "song_name": "Song 1"},
+    ),
+    "spotify trigger deleted": (
+        "DELETE",
+        "/api/integrations/spotify/spotify",
+        {"trigger_id": "song1-0"},
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "step", list(V1_INTEGRATION_WRITES.values()), ids=list(V1_INTEGRATION_WRITES)
+)
+async def test_v1_integration_writes_are_refused_in_safe_mode(
+    core: MagicMock, step: Step
+) -> None:
+    """A change that could never be saved is refused, not made to the
+    running integration only."""
+    before = core.config.model_copy(deep=True).integrations
+    running_data = {
+        integration.id: copy.deepcopy(integration.stored_data)
+        for integration in core.integrations.values()
+    }
+    enter_safe_mode(core)
+
+    records = await replay(build_app(core, ENDPOINTS), [step])
+
+    assert records == [
+        {
+            "request": list(step),
+            "status": 200,
+            "body": '{"status": "failed", "payload": {"type": "error", "reason": '
+            '"Config changes are disabled in safe mode: config.json is not '
+            'valid JSON"}}',
+        }
+    ]
+    assert core.config.integrations == before
+    assert {
+        integration.id: integration.stored_data
+        for integration in core.integrations.values()
+    } == running_data
+    assert not integration_named(core, "spotify").active
+    core.config_store.request_save.assert_not_called()

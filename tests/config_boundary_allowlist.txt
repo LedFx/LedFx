@@ -5,15 +5,8 @@ ledfx/api/device.py:config-store:2
 ledfx/api/find_lifx.py:core-config:2
 ledfx/api/info.py:config-store:1
 ledfx/api/info.py:core-config:1
-ledfx/api/integration_qlc.py:config-store:3
-ledfx/api/integration_qlc.py:config-write:3
-ledfx/api/integration_qlc.py:core-config:4
-ledfx/api/integration_spotify.py:config-store:1
-ledfx/api/integration_spotify.py:config-write:1
-ledfx/api/integration_spotify.py:core-config:2
-ledfx/api/integrations.py:config-store:3
-ledfx/api/integrations.py:config-write:4
-ledfx/api/integrations.py:core-config:6
+ledfx/api/integration_qlc.py:core-config:1
+ledfx/api/integration_spotify.py:core-config:1
 ledfx/api/origin_policy.py:core-config:1
 ledfx/api/preset_delete.py:core-config:1
 ledfx/api/presets.py:core-config:3

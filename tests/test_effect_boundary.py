@@ -52,8 +52,8 @@ It may only shrink, and never names a file under ledfx/api/v2/. What it holds:
   of the device's own virtual, which it creates. It leaves when the
   VirtualManager creates that virtual, as it creates the device's
   sub-virtuals (``VirtualManager.add_sub_virtuals``).
-- ledfx/api/integrations.py: ``integration.active`` is an integration's flag,
-  not a virtual's.
+- ledfx/integrations/__init__.py: ``entry.active`` is an integration entry's
+  flag, not a virtual's (IntegrationManager.set_active).
 After removing a violation, regenerate it:
     uv run python -m tests.test_effect_boundary > tests/effect_boundary_allowlist.txt
 """

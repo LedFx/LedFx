@@ -4,6 +4,7 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
+from ledfx.errors import ensure_writable
 from ledfx.events import Event
 
 _LOGGER = logging.getLogger(__name__)
@@ -106,18 +107,15 @@ class QLCEndpoint(RestEndpoint):
                 f'Invalid filter "{event_filter}", should be dictionary eg. {{ "scene_id" : "my scene" }} '
             )
 
+        # Refused in safe mode before the listener changes.
+        ensure_writable(self._ledfx)
         # toggle the event listener
         if not integration.toggle_event(event_type, event_filter):
             return await self.invalid_request(
                 f"Could not find event with type {event_type} and filter {event_filter}"
             )
 
-        # Save the configuration (integration will handle modifying "data")
-        for _integration in self._ledfx.config.integrations:
-            if _integration.id == integration_id:
-                _integration.data = integration.data
-                break
-        self._ledfx.config_store.request_save()
+        self._ledfx.integrations.store_data(integration_id)
         return await self.request_success()
 
     async def post(self, integration_id, request) -> web.Response:
@@ -161,15 +159,11 @@ class QLCEndpoint(RestEndpoint):
                 f'Invalid filter "{event_filter}", should be dictionary eg. {{ "scene_id" : "my scene" }} '
             )
 
+        # Refused in safe mode before the listener changes.
+        ensure_writable(self._ledfx)
         # Create a link between ledfx event and sending the payload
         integration.create_event(event_type, event_filter, True, qlc_payload)
-
-        # Update and save the configuration
-        for _integration in self._ledfx.config.integrations:
-            if _integration.id == integration_id:
-                _integration.data = integration.data
-                break
-        self._ledfx.config_store.request_save()
+        self._ledfx.integrations.store_data(integration_id)
         return await self.request_success()
 
     async def delete(self, integration_id, request) -> web.Response:
@@ -214,13 +208,10 @@ class QLCEndpoint(RestEndpoint):
             return await self.invalid_request(
                 f"Could not find event with type {event_type} and filter {event_filter}"
             )
+        # Refused in safe mode before the listener changes.
+        ensure_writable(self._ledfx)
         # Delete the listener and event from data
         integration.delete_event(event_type, event_filter)
 
-        # Save the configuration (integration will handle modifying "data")
-        for _integration in self._ledfx.config.integrations:
-            if _integration.id == integration_id:
-                _integration.data = integration.data
-                break
-        self._ledfx.config_store.request_save()
+        self._ledfx.integrations.store_data(integration_id)
         return await self.request_success()
