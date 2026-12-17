@@ -10,7 +10,7 @@ import shutil
 import stat
 import tempfile
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable, Iterator
 
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migrations import (
@@ -80,6 +80,46 @@ def _on_loop_thread(loop: asyncio.AbstractEventLoop) -> bool:
         return False
 
 
+class _OpenTransaction:
+    """The transaction in progress (see ConfigStore.transaction): the
+    virtual entries it covers, each with a deep copy of its contents as
+    they were when the transaction first named it."""
+
+    def __init__(self) -> None:
+        # The thread that opened it: only its save requests wait for the end.
+        self.thread_id = threading.get_ident()
+        self._entries: list[VirtualEntry] = []
+        self._copies: list[VirtualEntry] = []
+
+    def remember(self, entry: VirtualEntry) -> None:
+        """Copy entry's contents, unless it is already remembered."""
+        if any(remembered is entry for remembered in self._entries):
+            return
+        self._entries.append(entry)
+        self._copies.append(entry.model_copy(deep=True))
+
+    def put_back(self) -> None:
+        """Give every remembered entry its copied contents, in place."""
+        for entry, copy in zip(self._entries, self._copies, strict=True):
+            _put_back_fields(entry, copy)
+
+
+def _put_back_fields(entry: VirtualEntry, copy: VirtualEntry) -> None:
+    """Give entry the contents of copy, keeping entry the same object.
+
+    Each field that differs gets its old value back; the others keep their
+    objects (a Virtual shares its config object with its entry). Values
+    are written past validate_assignment: they were valid when copied, and
+    validation could refuse or rebuild what an older LedFx stored.
+    """
+    for name in type(entry).model_fields:
+        old_value = copy.__dict__[name]
+        if entry.__dict__[name] != old_value:
+            entry.__dict__[name] = old_value
+    object.__setattr__(entry, "__pydantic_extra__", copy.__pydantic_extra__)
+    object.__setattr__(entry, "__pydantic_fields_set__", copy.__pydantic_fields_set__)
+
+
 class ConfigStore:
     """Owns config.json: load -> migrate -> validate, and atomic saves."""
 
@@ -99,6 +139,7 @@ class ConfigStore:
         self._written_seq = 0
         self._loop: asyncio.AbstractEventLoop | None = None
         self._save_handle: asyncio.TimerHandle | None = None
+        self._open_transaction: _OpenTransaction | None = None
 
     @property
     def path(self) -> str:
@@ -287,7 +328,17 @@ class ConfigStore:
         self._loop = loop
 
     def request_save(self) -> None:
-        """Schedule a debounced save. Safe to call from any thread."""
+        """Schedule a debounced save. Safe to call from any thread.
+
+        Inside a transaction, a request from its own thread waits for the
+        transaction's end, which saves once (or, on a failure, not at all).
+        """
+        open_transaction = self._open_transaction
+        if (
+            open_transaction is not None
+            and open_transaction.thread_id == threading.get_ident()
+        ):
+            return
         if self._blocked():
             return
         loop = self._loop
@@ -363,6 +414,63 @@ class ConfigStore:
         """For changes that await between read and write; saves on clean exit."""
         async with self._lock:
             yield self.data
+        self.request_save()
+
+    @contextlib.contextmanager
+    def transaction(self, *, virtuals: Iterable[str]) -> Iterator[None]:
+        """For changes to the named virtuals' stored entries that must land
+        together: all of them or none.
+
+        On entry, each named virtual entry that exists is deep-copied. If
+        the block raises (any BaseException), each of those entries gets
+        its fields back from the copy, in place (the same VirtualEntry
+        object), and the error propagates; nothing is saved. When the
+        block ends normally, one save is requested; request_save() calls
+        made inside the block on this thread wait for it, so nothing half
+        done is written.
+
+        Only the named entries are undone. Everything else in the config,
+        other virtuals' entries and device entries included, is left as it
+        is, so a save another thread makes meanwhile (a device storing
+        values it discovered) is never rolled back. Adding or removing
+        entries is not undone either; nor is runtime state (running
+        effects, Virtual objects), which the caller undoes itself.
+
+        A transaction opened inside another joins it: only the outermost
+        one restores and saves. Entries the inner one names that the outer
+        one does not are copied when the inner one opens, and restored only
+        if the outer block fails, as are the inner block's other changes.
+
+        The block must not await and must run on the event loop thread
+        (with no loop running, the thread that owns the store). It takes no
+        lock: unlike mutate(), it does not keep other writers out. A
+        transaction opened on another thread while one is open raises
+        RuntimeError.
+        """
+        named_entries: list[VirtualEntry] = []
+        for virtual_id in virtuals:
+            entry = self.virtual_entry(virtual_id)
+            if entry is not None:
+                named_entries.append(entry)
+        open_transaction = self._open_transaction
+        if open_transaction is not None:
+            if open_transaction.thread_id != threading.get_ident():
+                raise RuntimeError("A config transaction is open on another thread")
+            for entry in named_entries:
+                open_transaction.remember(entry)
+            yield
+            return
+        transaction = _OpenTransaction()
+        for entry in named_entries:
+            transaction.remember(entry)
+        self._open_transaction = transaction
+        try:
+            yield
+        except BaseException:
+            transaction.put_back()
+            raise
+        finally:
+            self._open_transaction = None
         self.request_save()
 
     # ---- lookups ---------------------------------------------------------
