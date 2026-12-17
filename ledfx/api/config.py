@@ -24,7 +24,6 @@ from ledfx.configuration.models import (
     validate_dict,
 )
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
-from ledfx.effects.audio import AudioInputSource
 from ledfx.events import BaseConfigUpdateEvent
 from ledfx.presets import ledfx_presets
 
@@ -187,9 +186,10 @@ class ConfigEndpoint(RestEndpoint):
         if audio:
             if "audio_device" in audio:
                 device = audio["audio_device"]
-                names = AudioInputSource.input_devices()
                 audio["audio_device_name"] = (
-                    names.get(device, "") if isinstance(device, int) else ""
+                    self._ledfx.audio_service.device_name(device)
+                    if isinstance(device, int)
+                    else ""
                 )
             candidate.audio = AudioConfig.model_validate(
                 {**cfg.audio.model_dump(), **audio}
