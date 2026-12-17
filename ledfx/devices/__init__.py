@@ -85,6 +85,8 @@ class Device(BaseRegistry):
         self._pixels = None
         self._silence_start = None
         self._device_type = ""
+        # clear_virtual_segments blacked out lit pixels no flush has sent.
+        self._cleared_unsent = False
         self._online = True
         self.lock = threading.Lock()
         self._built_settings = self._output_settings()
@@ -242,6 +244,7 @@ class Device(BaseRegistry):
                     rows = virtual.rows if virtual else 1
                     sampler.submit(True, self.id, frame.copy(), rows)
                 self.flush(frame)
+                self._cleared_unsent = False
 
                 if self._ledfx.events.has_listeners(Event.DEVICE_UPDATE):
                     self._ledfx.events.fire_event(DeviceUpdateEvent(self.id, frame))
@@ -489,6 +492,8 @@ class Device(BaseRegistry):
                 new_segments.append(segment)
             else:
                 if self._pixels is not None and self._ledfx.config.flush_on_deactivate:
+                    if self._pixels[segment[1] : segment[2] + 1].any():
+                        self._cleared_unsent = True
                     # A scalar fill: the buffer may already be resized to a
                     # pixel count the old segment no longer fits.
                     self._pixels[segment[1] : segment[2] + 1] = 0
@@ -496,6 +501,28 @@ class Device(BaseRegistry):
 
         if self.priority_virtual and virtual_id == self.priority_virtual.id:
             self.invalidate_cached_props()
+
+    def flush_cleared_frame(self) -> None:
+        """Send one black frame for segments cleared since the last flush.
+
+        Call before deactivating a device no active virtual uses: with
+        flush_on_deactivate, clear_virtual_segments only zeroes the buffer,
+        and no renderer is left to send it. A virtual whose clear_frame
+        already flushed black leaves nothing unsent.
+        """
+        if not self._cleared_unsent:
+            return
+        self._cleared_unsent = False
+        if not self.is_active():
+            return
+        try:
+            self.flush(np.zeros((self.pixel_count, 3)))
+        except Exception:
+            _LOGGER.warning(
+                "Device %s: could not send black before deactivating",
+                self.name,
+                exc_info=True,
+            )
 
     def clear_segments(self):
         self._segments = []

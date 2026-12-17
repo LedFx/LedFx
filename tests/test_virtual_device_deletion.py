@@ -102,6 +102,9 @@ class _DummyDevice:
         self._active = True
         self._pixels = np.zeros((self.pixel_count, 3))
 
+    def flush_cleared_frame(self) -> None:
+        """Segment clears here never zero the buffer: nothing to send."""
+
     def deactivate(self):
         self._active = False
         self._pixels = None

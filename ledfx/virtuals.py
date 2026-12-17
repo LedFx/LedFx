@@ -2520,6 +2520,7 @@ class Virtuals:
                     "Deactivating device %s as it is not in use by any active virtuals",
                     device.id,
                 )
+                device.flush_cleared_frame()
                 device.deactivate()
 
         # go through each device in the registry and work out its streaming state
