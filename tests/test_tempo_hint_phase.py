@@ -419,6 +419,28 @@ def test_after_a_hold_across_the_beat_the_fallback_continues_from_it(
     assert values[3] == pytest.approx(1.12)
 
 
+@pytest.mark.parametrize("then", ["dropout", "beats"])
+def test_the_fallback_does_not_count_the_time_a_value_was_held(
+    monkeypatch: pytest.MonkeyPatch, then: str
+) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(audio_module, "time", SimpleNamespace(time=lambda: clock[0]))
+    # 0.25 after 0.30 is held at 0.30 for 0.05 s.
+    source = _phase_source(monkeypatch, [0.30, 0.25, 0.0])
+
+    values = _run(source, 1)
+    clock[0] += 0.05
+    values += _run(source, 1)
+    if then == "beats":
+        source._phase_oscillator = False
+    clock[0] += 0.05
+    values += _run(source, 1)
+
+    assert values[:2] == pytest.approx([0.30, 0.30])
+    # From the held 0.30, 0.05 s at a 0.5 s beat is 0.1 on.
+    assert values[2] == pytest.approx(0.40)
+
+
 def test_a_large_step_back_across_the_beat_takes_the_count_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

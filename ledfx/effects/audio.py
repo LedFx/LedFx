@@ -1849,6 +1849,8 @@ class AudioAnalysisSource(AudioInputSource):
         if shown is not None:
             step = (position - shown + 2.0) % 4.0 - 2.0
             if -self._PHASE_HOLD < step < 0.0:
+                # The counting fallback goes on from the held value, now.
+                self.beat_timestamp = time.time() - (shown % 1.0) * self.beat_period
                 return shown
         self._phase_shown = position
         self.beat_counter = self._phase_count
