@@ -1,9 +1,10 @@
 import logging
+import math
 import queue
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import cache, cached_property, lru_cache
 from typing import Any, ClassVar
 
@@ -1237,6 +1238,135 @@ class AudioInputSource:
         return self._volume
 
 
+# aubio-ledfx 0.5.0 added the superflux onset method and the low-latency peak
+# picker together, so one check covers both.
+def onset_low_latency_supported() -> bool:
+    """Whether the installed aubio has superflux and set_low_latency."""
+    # pyrefly: ignore[missing-attribute]
+    return hasattr(aubio.onset, "set_low_latency")
+
+
+# Each fallback warning is logged once per process, not on every audio restart.
+_onset_warnings: set[str] = set()
+
+
+def _warn_once(key: str, message: str, *args: object) -> None:
+    if key not in _onset_warnings:
+        _onset_warnings.add(key)
+        _LOGGER.warning(message, *args)
+
+
+# superflux is never run with a shorter window: at 1024 samples no threshold
+# kept it quiet on sustained pads without losing most drum onsets (2026-12-17).
+SUPERFLUX_MIN_WINDOW = 4096
+
+# Thresholds for the low-latency peak picker, by onset window and method. Its
+# own defaults report up to 600 onsets a minute on sustained pads (detuned
+# chords, no drums) at the shorter windows. Each value is the one with the best
+# F (reports within -10/+100 ms) on five MDB Drums full mixes among those that
+# report at most 5 a minute on the pads; hfc 0.15 and specflux 0.3 at 1024 were
+# also checked on an LED matrix with a camera. A method missing for a window
+# keeps aubio's own threshold, which already meets that. Offline at 30 kHz,
+# hop 500, aubio-ledfx 0.5.0 (2026-12-17).
+LOW_LATENCY_THRESHOLDS: dict[int, dict[str, float]] = {
+    1024: {
+        "hfc": 0.15,
+        "specflux": 0.3,
+        "energy": 0.6,
+        "complex": 0.12,
+        "kl": 0.2,
+        "mkl": 0.12,
+        "phase": 0.25,
+        "wphase": 0.6,
+        "specdiff": 0.4,
+    },
+    2048: {
+        "hfc": 0.1,
+        "specflux": 0.2,
+        "energy": 0.6,
+        "complex": 0.08,
+        "kl": 0.1,
+        "mkl": 0.08,
+        "phase": 0.25,
+        "wphase": 0.6,
+        "specdiff": 0.25,
+    },
+    4096: {
+        "hfc": 0.12,
+        "specflux": 0.15,
+        "superflux": 0.2,
+        "energy": 0.6,
+        "complex": 0.05,
+        "kl": 0.08,
+        "phase": 0.1,
+        "wphase": 0.6,
+        "specdiff": 0.3,
+    },
+}
+
+
+def low_latency_threshold(method: str, window: int) -> float | None:
+    """The low-latency picker's threshold for method at window, or None for
+    aubio's own. A window not in the table uses the nearest one that is."""
+    nearest = min(LOW_LATENCY_THRESHOLDS, key=lambda w: abs(math.log2(w / window)))
+    return LOW_LATENCY_THRESHOLDS[nearest].get(method)
+
+
+def create_onset(
+    method: str,
+    low_latency: str,
+    window: int,
+    hop: int,
+    samplerate: int,
+    thresholds: Mapping[str, float] | None = None,
+):
+    """aubio's onset detector for method, with the low-latency peak picker set
+    when low_latency is "on" or "off" ("auto" keeps the method's default).
+
+    With the low-latency picker on, the threshold comes from
+    LOW_LATENCY_THRESHOLDS for the method actually built and its window. With
+    aubio's default picker, it comes from thresholds (by method) when given,
+    else aubio's own. The threshold is set last, since set_low_latency resets it.
+
+    Without superflux support (aubio-ledfx before 0.5.0), superflux falls back
+    to hfc and low_latency is ignored, each with a warning.
+    """
+    supported = onset_low_latency_supported()
+    if method == "superflux":
+        if supported:
+            window = max(window, SUPERFLUX_MIN_WINDOW)
+        else:
+            _warn_once(
+                "superflux",
+                "Onset method 'superflux' needs aubio-ledfx 0.5.0 or later "
+                "(installed: %s); using 'hfc'.",
+                getattr(aubio, "version", "unknown"),
+            )
+            method = "hfc"
+    # pyrefly: ignore[missing-attribute]
+    onset = aubio.onset(method, window, hop, samplerate)
+    if low_latency != "auto" and not supported:
+        _warn_once(
+            "low_latency",
+            "onset_low_latency needs aubio-ledfx 0.5.0 or later "
+            "(installed: %s); ignoring it.",
+            getattr(aubio, "version", "unknown"),
+        )
+    picker_on = False
+    if supported:
+        if low_latency != "auto":
+            # Resets the threshold and delay to the mode's defaults.
+            onset.set_low_latency(int(low_latency == "on"))
+        picker_on = bool(onset.get_low_latency())
+    if picker_on:
+        threshold = low_latency_threshold(method, window)
+    else:
+        threshold = (thresholds or {}).get(method)
+    if threshold is not None:
+        onset.set_threshold(threshold)
+    return onset
+
+
 class AudioAnalysisSource(AudioInputSource):
     # some frequency constants
     # beat, bass, mids, high
@@ -1277,7 +1407,9 @@ class AudioAnalysisSource(AudioInputSource):
 
         # pitch, tempo, onset
         self._tempo = aubio.tempo(self._config.tempo_method, *fft_params)
-        self._onset = aubio.onset(self._config.onset_method, *fft_params)
+        self._onset = create_onset(
+            self._config.onset_method, self._config.onset_low_latency, *fft_params
+        )
         self._pitch = create_pitch(
             self._config.pitch_method, self._config.pitch_tolerance, *fft_params
         )

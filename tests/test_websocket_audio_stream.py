@@ -46,3 +46,12 @@ def test_audio_stream_data_rejects_malformed_payload(payload: object) -> None:
         websocket_handlers["audio_stream_data"](MagicMock(), message)
 
     callback.assert_not_called()
+
+
+def test_audio_stream_data_reads_back_what_was_set() -> None:
+    stream = WebAudioStream("client-1", MagicMock())
+    samples = np.array([0.5, -0.25], dtype=np.float32)
+
+    stream.data = samples
+
+    assert stream.data is samples

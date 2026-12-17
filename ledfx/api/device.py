@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
 from ledfx.api.virtual import make_virtual_response
+from ledfx.configuration.fields import DeviceIdStr
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -130,15 +131,7 @@ class DeviceEndpoint(RestEndpoint):
             _LOGGER.info(error_message)
             return await self.invalid_request(error_message)
 
-        # TODO: this function does not exist, no one calls this API!
-        # TODO: see https://github.com/LedFx/LedFx/issues/1226
-        # device.clear_effect()
-        device.remove_from_virtuals()
-        self._ledfx.devices.destroy(device_id)
-
-        # Update and save the configuration
-        self._ledfx.config.devices = [
-            device for device in self._ledfx.config.devices if device.id != device_id
-        ]
-        self._ledfx.config_store.request_save()
+        # The manager refuses in safe mode; the handler answers its error with
+        # the usual v1 failure.
+        self._ledfx.virtuals.remove_device(DeviceIdStr(device_id))
         return await self.request_success()

@@ -9,6 +9,7 @@ from enum import IntEnum
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.events import Event
+from ledfx.loop_thread import call_on_loop
 from ledfx.utils import BaseRegistry, RegistryLoader, async_fire_and_forget
 
 # import asyncio
@@ -36,11 +37,9 @@ class Integration(BaseRegistry):
         self._status = Status.DISCONNECTED
 
     def _call_on_loop(self, callback: Callable[..., object], *args: object) -> None:
-        """Hand a callback from a foreign thread (e.g. paho) to the event loop."""
-        try:
-            self._ledfx.loop.call_soon_threadsafe(callback, *args)
-        except RuntimeError:  # the loop closed during shutdown
-            _LOGGER.debug("Event loop closed; dropped %r", callback)
+        """Hand a callback from a foreign thread (e.g. paho) to the event loop;
+        dropped once the loop has closed. Safe from any thread."""
+        call_on_loop(self._ledfx.loop, callback, *args)
 
     def __del__(self):
         if self._active:

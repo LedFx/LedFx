@@ -997,7 +997,7 @@ class RegistryLoader:
                 )
                 if _config is None:
                     return None
-            obj = _cls(config=_config, *args, **kwargs)  # noqa: B026
+            obj = _cls(*args, config=_config, **kwargs)
         else:
             obj = _cls(*args, **kwargs)
 
@@ -2006,8 +2006,6 @@ def is_package_installed(package_name: str, import_name: str | None = None) -> b
         version = metadata.version(package_name)
     except metadata.PackageNotFoundError:
         version = "unknown"
-
-    path = spec.origin or "unknown"  # noqa: F841
 
     _LOGGER.debug(
         "Optional dependency '%s' is installed (version: %s)",

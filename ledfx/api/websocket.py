@@ -1232,7 +1232,7 @@ class WebAudioStream:
         self._active = False
 
     @property
-    def data(self, x):  # noqa: PLR0206
+    def data(self):
         return self._data
 
     @data.setter

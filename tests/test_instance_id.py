@@ -42,10 +42,7 @@ class TestSendspinIdentity:
     @pytest.fixture()
     def _skip_if_no_aiosendspin(self):
         """Skip tests if aiosendspin is not available."""
-        try:
-            from aiosendspin.client import SendspinClient  # noqa: F401
-        except ImportError:
-            pytest.skip("aiosendspin not available")
+        pytest.importorskip("aiosendspin.client", exc_type=ImportError)
 
     def _run_connect_and_capture(self, instance_id: str, config_dir: Path) -> MagicMock:
         """Run _connect_and_receive with a mocked SendspinClient, return the mock class."""

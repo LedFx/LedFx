@@ -67,7 +67,7 @@ class Number(Texter2d):
 
     class Config(Texter2d.Config):
         value_source: Annotated[str, OneOf(list(NUMBER_VALUE_SOURCES.keys()))] = Field(
-            list(NUMBER_VALUE_SOURCES.keys())[0],  # noqa: RUF015
+            next(iter(NUMBER_VALUE_SOURCES)),
             description="Source of the value to display",
         )
         whole_digits: CoercedInt = Field(

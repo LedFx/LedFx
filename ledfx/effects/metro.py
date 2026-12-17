@@ -1,3 +1,4 @@
+import importlib
 import timeit
 from typing import ClassVar
 
@@ -11,7 +12,8 @@ from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.utils import Graph
 
 try:
-    import bokeh  # noqa: F401
+    # Availability probe: Graph imports bokeh's submodules when it draws.
+    importlib.import_module("bokeh")
 
     bokeh_available = True
 except ImportError:
@@ -98,12 +100,14 @@ class MetroEffect(AudioReactiveEffect):
             )
         elif not self.config.capture and self.graph_callbacks is not None:
             self.graph_callbacks.dump_graph(only_jitter=True)
-            with self.lock:
-                if self.graph_cpu:
-                    self.graph_cpu.dump_graph(
-                        jitter=True,
-                        sub_title=f"{self.config.cpu_secs} secs",
-                    )
+            # Effect.update_config already holds self.lock while it calls this
+            # hook, so render cannot touch graph_cpu here. Taking the lock again
+            # would deadlock: it is a threading.Lock, not reentrant.
+            if self.graph_cpu:
+                self.graph_cpu.dump_graph(
+                    jitter=True,
+                    sub_title=f"{self.config.cpu_secs} secs",
+                )
             self.graph_callbacks = None
             self.graph_cpu = None
 

@@ -85,6 +85,10 @@ class Device(BaseRegistry):
         self._pixels = None
         self._silence_start = None
         self._device_type = ""
+        # How many times clear_virtual_segments blacked out lit pixels, and
+        # how many of those the last frame sent by update_pixels included.
+        self._blackouts = 0
+        self._blackouts_sent = 0
         self._online = True
         self.lock = threading.Lock()
         self._built_settings = self._output_settings()
@@ -232,6 +236,9 @@ class Device(BaseRegistry):
         if self.priority_virtual:
             if virtual_id == self.priority_virtual.id:
                 # Priority virtual flushes after all virtuals have updated their pixels
+                # Read before the frame: a clear after this point may be
+                # missing from it, so it isn't counted as sent.
+                blackouts_in_frame = self._blackouts
                 frame = self.assemble_frame()
                 if frame is None:  # deactivated by another thread meanwhile
                     return
@@ -242,6 +249,7 @@ class Device(BaseRegistry):
                     rows = virtual.rows if virtual else 1
                     sampler.submit(True, self.id, frame.copy(), rows)
                 self.flush(frame)
+                self._blackouts_sent = blackouts_in_frame
 
                 if self._ledfx.events.has_listeners(Event.DEVICE_UPDATE):
                     self._ledfx.events.fire_event(DeviceUpdateEvent(self.id, frame))
@@ -489,13 +497,40 @@ class Device(BaseRegistry):
                 new_segments.append(segment)
             else:
                 if self._pixels is not None and self._ledfx.config.flush_on_deactivate:
+                    was_lit = self._pixels[segment[1] : segment[2] + 1].any()
                     # A scalar fill: the buffer may already be resized to a
                     # pixel count the old segment no longer fits.
                     self._pixels[segment[1] : segment[2] + 1] = 0
+                    if was_lit:
+                        # Counted after the zero fill, so a frame that reads
+                        # this count already holds the black pixels.
+                        self._blackouts += 1
         self._segments = new_segments
 
         if self.priority_virtual and virtual_id == self.priority_virtual.id:
             self.invalidate_cached_props()
+
+    def flush_cleared_frame(self) -> None:
+        """Send one black frame for segments cleared since the last flush.
+
+        Call before deactivating a device no active virtual uses: with
+        flush_on_deactivate, clear_virtual_segments only zeroes the buffer,
+        and no renderer is left to send it. A virtual whose clear_frame
+        already flushed black leaves nothing unsent.
+        """
+        if self._blackouts_sent == self._blackouts:
+            return
+        self._blackouts_sent = self._blackouts
+        if not self.is_active():
+            return
+        try:
+            self.flush(np.zeros((self.pixel_count, 3)))
+        except Exception:
+            _LOGGER.warning(
+                "Device %s: could not send black before deactivating",
+                self.name,
+                exc_info=True,
+            )
 
     def clear_segments(self):
         self._segments = []
@@ -506,93 +541,6 @@ class Device(BaseRegistry):
         for prop in ["priority_virtual", "_virtuals_objs", "virtuals"]:
             if hasattr(self, prop):
                 delattr(self, prop)
-
-    def _cleanup_virtual_from_scenes(self, virtual_id):
-        """Remove a virtual from all scene configurations."""
-        for scene in self._ledfx.config.scenes.values():
-            scene.virtuals.pop(virtual_id, None)
-
-    def remove_from_virtuals(self) -> None:
-        """Remove segments referencing this device from all virtuals.
-
-        Any virtual (auto-generated or user-created) that loses all of
-        its segments as a result is destroyed along with its scene
-        references and config entries.  This prevents persisting
-        "poisoned" zero-segment virtuals that would crash startup when
-        their effect is restored.
-        """
-
-        # Collect ids of virtuals to destroy after the iteration
-        virtuals_to_destroy = []
-        for virtual in self._ledfx.virtuals.values():
-            if not any(segment[0] == self.id for segment in virtual._segments):
-                continue
-
-            active = virtual.active
-            if active:
-                virtual.deactivate()
-            virtual._segments = [
-                segment for segment in virtual._segments if segment[0] != self.id
-            ]
-            # Invalidate cached properties that depend on _segments
-            virtual.invalidate_cached_props()
-
-            # If the virtual has no segments left, it cannot host an
-            # effect.  Destroy it regardless of auto_generated status to
-            # avoid persisting an invalid state that crashes on restart.
-            if len(virtual._segments) == 0:
-                virtual.clear_effect()
-                self._cleanup_virtual_from_scenes(virtual.id)
-                virtuals_to_destroy.append(virtual.id)
-                _LOGGER.info(
-                    "Virtual %s lost all segments after device %s removal; "
-                    "scheduled for destruction",
-                    virtual.id,
-                    self.id,
-                )
-                continue
-
-            entry = virtual.entry
-            if entry is not None:
-                entry.segments = virtual.segments
-
-            if active:
-                virtual.activate()
-
-        for id in virtuals_to_destroy:
-            virtual = self._ledfx.virtuals.get(id)
-            if virtual is None:
-                continue
-            virtual.clear_effect()
-            device_id = virtual.is_device
-            device = self._ledfx.devices.get(device_id)
-            # Skip destroying the device we are currently processing;
-            # the caller is responsible for that.
-            if device is not None and device_id != self.id:
-                device.remove_from_virtuals()
-                self._ledfx.devices.destroy(device_id)
-
-                # Update the configuration
-                self._ledfx.config.devices = [
-                    _device
-                    for _device in self._ledfx.config.devices
-                    if _device.id != device_id
-                ]
-
-            # cleanup this virtual from any scenes (may already be done,
-            # but idempotent)
-            self._cleanup_virtual_from_scenes(id)
-
-            self._ledfx.virtuals.destroy(id)
-
-            # Update the configuration
-            self._ledfx.config.virtuals = [
-                virtual for virtual in self._ledfx.config.virtuals if virtual.id != id
-            ]
-
-        # Save the configuration once after all deletions
-        if virtuals_to_destroy:
-            self._ledfx.config_store.request_save()
 
     async def add_postamble(self):
         # over ride in child classes for device specific behaviours
