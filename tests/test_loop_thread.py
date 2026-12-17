@@ -1,9 +1,17 @@
 import asyncio
 import threading
+from collections.abc import Awaitable
 
 import pytest
 
-from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
+from ledfx.loop_thread import (
+    Generation,
+    GenerationTicket,
+    apply_if_current,
+    assert_loop_thread,
+    call_on_loop,
+    on_loop_thread,
+)
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
 
@@ -78,3 +86,177 @@ def test_call_on_loop_drops_the_call_when_the_loop_is_closed(
         call_on_loop(closed_loop, calls.append, "ran")
     assert calls == []
     assert any("Event loop closed" in record.getMessage() for record in caplog.records)
+
+
+def test_a_new_generation_makes_earlier_tickets_stale() -> None:
+    sessions = Generation()
+    first = sessions.next()
+    assert first.is_current()
+    second = sessions.next()
+    assert second.is_current()
+    assert not first.is_current()
+
+
+def test_current_reads_the_latest_ticket_without_advancing() -> None:
+    sessions = Generation()
+    ticket = sessions.current()
+    assert ticket.is_current()
+    assert sessions.current() is ticket
+    assert sessions.next() is not ticket
+    assert not ticket.is_current()
+
+
+class GenerationWithASecondCaller(Generation):
+    """A Generation where, once armed, another caller's next() runs right
+    after the next ticket is installed: what a second thread could do
+    between next()'s assignment and its return."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.second_callers_ticket: GenerationTicket | None = None
+        self._second_caller_waiting = False
+
+    def let_a_second_caller_interleave(self) -> None:
+        self._second_caller_waiting = True
+
+    def __setattr__(self, name: str, value: object) -> None:
+        super().__setattr__(name, value)
+        if name == "_latest" and getattr(self, "_second_caller_waiting", False):
+            self._second_caller_waiting = False
+            self.second_callers_ticket = self.next()
+
+
+def test_next_returns_its_own_ticket_when_another_caller_interleaves() -> None:
+    sessions = GenerationWithASecondCaller()
+    sessions.let_a_second_caller_interleave()
+    mine = sessions.next()
+    theirs = sessions.second_callers_ticket
+    assert theirs is not None
+    assert mine is not theirs
+    assert theirs.is_current()
+    assert not mine.is_current(), "superseded work must not pass is_current()"
+
+
+def test_generations_are_independent() -> None:
+    sessions, lookups = Generation(), Generation()
+    lookup = lookups.current()
+    sessions.next()
+    assert lookup.is_current()
+
+
+class SupersedableState:
+    """A minimal owner of state that background work updates, kept as the
+    devices keep theirs: a Generation and a lock over the state."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.generation = Generation()
+        self.applied: list[str] = []
+        self.reported_failures: list[ValueError] = []
+
+    def supersede(self) -> None:
+        """A change (a new config, a deactivation) that makes earlier work stale."""
+        with self.lock:
+            self.generation.next()
+
+    def record(self, result: str) -> None:
+        assert self.lock.locked(), "a result is applied under the owner's lock"
+        self.applied.append(result)
+
+    def report_failure(self, error: ValueError) -> None:
+        assert self.lock.locked(), "a failure is reported under the owner's lock"
+        self.reported_failures.append(error)
+
+    async def apply_when_done(self, work: Awaitable[str]) -> bool:
+        started_in = self.generation.current()
+        return await apply_if_current(
+            work,
+            lock=self.lock,
+            is_current=started_in.is_current,
+            apply=self.record,
+            failure=ValueError,
+            on_failure=self.report_failure,
+        )
+
+
+async def test_apply_if_current_applies_a_result_still_current() -> None:
+    state = SupersedableState()
+    loop_thread = threading.current_thread()
+
+    def blocking_lookup() -> str:
+        assert threading.current_thread() is not loop_thread
+        assert not state.lock.locked(), "the work runs without the owner's lock"
+        return "10.0.0.1"
+
+    work = asyncio.get_running_loop().run_in_executor(None, blocking_lookup)
+    assert await state.apply_when_done(work) is True
+    assert state.applied == ["10.0.0.1"]
+    assert state.reported_failures == []
+
+
+async def test_apply_if_current_drops_a_result_superseded_meanwhile() -> None:
+    state = SupersedableState()
+
+    async def lookup_overtaken_by_a_config_change() -> str:
+        state.supersede()
+        return "10.0.0.1"
+
+    assert await state.apply_when_done(lookup_overtaken_by_a_config_change()) is False
+    assert state.applied == []
+
+
+async def test_apply_if_current_reports_a_current_failure() -> None:
+    state = SupersedableState()
+    failure = ValueError("DNS failed")
+
+    async def failing_lookup() -> str:
+        raise failure
+
+    assert await state.apply_when_done(failing_lookup()) is False
+    assert state.reported_failures == [failure]
+    assert state.applied == []
+
+
+async def test_apply_if_current_drops_a_failure_superseded_meanwhile() -> None:
+    state = SupersedableState()
+
+    async def lookup_failing_after_a_config_change() -> str:
+        state.supersede()
+        raise ValueError("DNS failed")
+
+    assert await state.apply_when_done(lookup_failing_after_a_config_change()) is False
+    assert state.reported_failures == []
+
+
+async def test_apply_if_current_raises_an_unexpected_work_error() -> None:
+    state = SupersedableState()
+
+    async def broken_lookup() -> str:
+        raise OSError("network unreachable")
+
+    with pytest.raises(OSError, match="network unreachable"):
+        await state.apply_when_done(broken_lookup())
+    assert state.applied == []
+    assert state.reported_failures == []
+
+
+async def test_apply_if_current_raises_an_apply_error_without_reporting_it() -> None:
+    # A ValueError from apply is a bug in applying, not a failed lookup.
+    state = SupersedableState()
+
+    def apply_that_fails(result: str) -> None:
+        raise ValueError(f"cannot use {result}")
+
+    async def lookup() -> str:
+        return "10.0.0.1"
+
+    with pytest.raises(ValueError, match="cannot use 10.0.0.1"):
+        await apply_if_current(
+            lookup(),
+            lock=state.lock,
+            is_current=lambda: True,
+            apply=apply_that_fails,
+            failure=ValueError,
+            on_failure=state.report_failure,
+        )
+    assert state.reported_failures == []

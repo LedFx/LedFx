@@ -13,7 +13,7 @@ it names are in `ledfx/loop_thread.py`.
 | Render threads | One per active virtual: `Virtual.thread_function` in `ledfx/virtuals.py`, started by `Virtual.activate` as thread `Virtual: <id>` | Produce frames only: assemble the effect, flush it to the devices, submit previews. |
 | Audio producers | The PortAudio callback, `AudioInputSource._audio_sample_callback` in `ledfx/effects/audio.py`; or the Sendspin stream's own thread and loop in `ledfx/sendspin/stream.py` | Analyse audio and notify subscribers (`_invoke_callbacks`). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
 | Foreign library threads | paho (`client.loop_start()` in `ledfx/integrations/mqtt.py` and `mqtt_hass.py`), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`), `threading.Timer` (`ledfx/virtuals.py`, `ledfx/effects/audio.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
-| Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, DNS, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check). |
+| Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, DNS, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
 
 ## Crossing to the loop
 
@@ -53,6 +53,64 @@ can use it:
   `fn` always runs after the caller returns to the loop, so a caller
   holding a lock or iterating a list is never re-entered, and calls run
   in the order they were made. `Integration._call_on_loop` uses it.
+- `Generation`: `next()` starts a new generation and returns its
+  `GenerationTicket`; `current()` reads the ticket in progress without
+  advancing; `ticket.is_current()` says whether no newer generation has
+  started. See the next section.
+- `apply_if_current(work, lock=, is_current=, apply=, failure=,
+  on_failure=)`: awaits blocking work handed to the executor, then
+  applies its outcome under the owner's lock only if it is still current.
+  See the next section.
+
+## Blocking I/O off the loop
+
+Blocking work (DNS, HTTP, a socket handshake, a file) runs in the
+executor, and its result is applied on the loop. Between the two, the
+state the work was for can change: the user edits the device's address,
+deactivates it, or a newer lookup starts. A result for a superseded state
+must be dropped, not applied over the newer one.
+
+The owner keeps a `Generation` (`ledfx/loop_thread.py`), named for
+what it guards (`_sender_generation`, `_session_generation`), and calls
+its `next()`, under its lock, whenever it changes in a way that makes
+earlier work stale: a new sender, a deactivation, a new session. Work
+keeps the `GenerationTicket` of the generation it started in
+(`current()`), and its outcome is applied only while
+`ticket.is_current()`. `apply_if_current` is the way to do it:
+
+```python
+async def _resolve(self, address: str, ticket: GenerationTicket) -> None:
+    resolved = await apply_if_current(
+        resolve_destination(self._ledfx.loop, self._ledfx.thread_executor, address),
+        lock=self.device_lock,
+        is_current=lambda: self._lookup_is_current(address, ticket),
+        apply=self._use_destination,  # runs under device_lock
+        failure=ValueError,
+        on_failure=self._mark_unresolved,  # runs under device_lock
+    )
+
+
+def _lookup_is_current(self, address: str, ticket: GenerationTicket) -> bool:
+    return ticket.is_current() and address == self.config.ip_address
+```
+
+Where the ticket is the only check, pass `is_current=ticket.is_current`.
+
+- **The work** is an awaitable already off the loop: a
+  `loop.run_in_executor(executor, blocking_call)` future, or a coroutine
+  that awaits one. It runs without the lock, so a render thread is never
+  kept waiting on the network.
+- **The check and the change** happen together under the owner's lock:
+  `is_current()` and then `apply(result)`, or `on_failure(error)` when
+  the work raised `failure`. Nothing can supersede the outcome between
+  them. A stale outcome, result or failure, is dropped.
+- **Errors surface.** Any other exception from the work, and any exception
+  from `apply` or `on_failure`, propagates to the caller.
+- It returns whether the result was applied, so a caller runs its
+  follow-up (a success callback) only then, outside the lock.
+- To start the work from another thread, hand it to the loop first (see
+  [Crossing to the loop](#crossing-to-the-loop)), with the ticket read
+  under the lock at that moment.
 
 ## Lock order
 

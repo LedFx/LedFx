@@ -8,12 +8,15 @@ library, so any LedFx module can use it without an import cycle.
 import asyncio
 import logging
 import threading
-from collections.abc import Callable
-from typing import TypeVarTuple
+from collections.abc import Awaitable, Callable
+from contextlib import AbstractContextManager
+from typing import TypeVar, TypeVarTuple
 
 _LOGGER = logging.getLogger(__name__)
 
 _Args = TypeVarTuple("_Args")
+_Result = TypeVar("_Result")
+_Failure = TypeVar("_Failure", bound=Exception)
 
 
 def on_loop_thread(loop: asyncio.AbstractEventLoop) -> bool:
@@ -64,3 +67,88 @@ def call_on_loop(
         loop.call_soon_threadsafe(callback, *args)
     except RuntimeError:  # the loop closed during shutdown
         _LOGGER.debug("Event loop closed; dropped %r", callback)
+
+
+class Generation:
+    """Tells work started earlier that it has been superseded.
+
+    The owner calls next() whenever it changes in a way that makes earlier
+    work stale (a new sender, a deactivation, a new address). Work keeps the
+    ticket of the generation it started in, and applies its result only
+    while that ticket is_current(). Reading and advancing are each a single
+    assignment, so both are safe from any thread; when the check must agree
+    with other state, make both under the owner's lock.
+    """
+
+    def __init__(self) -> None:
+        self._latest = GenerationTicket(self)
+
+    def next(self) -> "GenerationTicket":
+        """Start a new generation: every earlier ticket stops being current.
+        Returns the ticket this call created, even if another caller has
+        started a newer generation since."""
+        new_ticket = GenerationTicket(self)
+        self._latest = new_ticket
+        return new_ticket
+
+    def current(self) -> "GenerationTicket":
+        """The ticket of the generation in progress, without advancing it."""
+        return self._latest
+
+
+class GenerationTicket:
+    """One generation of a Generation, held by work started in it."""
+
+    def __init__(self, generation: Generation) -> None:
+        self._generation = generation
+
+    def is_current(self) -> bool:
+        """Whether no newer generation has started since this one."""
+        return self._generation.current() is self
+
+
+async def apply_if_current(
+    work: Awaitable[_Result],
+    *,
+    lock: AbstractContextManager[object, bool | None],
+    is_current: Callable[[], bool],
+    apply: Callable[[_Result], None],
+    failure: type[_Failure],
+    on_failure: Callable[[_Failure], None],
+) -> bool:
+    """Await blocking work off the loop, then apply its outcome only if
+    nothing superseded it meanwhile. Returns whether the result was applied.
+
+    ``work`` is the blocking part, already handed to the executor: a
+    ``loop.run_in_executor(executor, blocking_call)`` future, or a coroutine
+    that awaits one (``resolve_destination``). It is awaited without
+    ``lock``, so no render thread or other caller waits on the network or
+    the disk.
+
+    Then, holding ``lock`` (the owner's lock over the state the outcome
+    changes), ``is_current()`` says whether the outcome is still wanted:
+    typically ``ticket.is_current`` for the GenerationTicket the work
+    started in. The check and the change happen under the one lock, so
+    nothing can supersede the outcome between them.
+
+    - The work returned and is still current: ``apply(result)``, True.
+    - The work raised ``failure`` and is still current:
+      ``on_failure(error)``, False.
+    - Otherwise the outcome is stale: it is dropped, False.
+
+    Any other exception from the work, and every exception from ``apply``
+    or ``on_failure``, propagates: a ``failure`` raised by ``apply`` is a
+    bug in applying, not a failed lookup, so it is not reported as one.
+    """
+    try:
+        result = await work
+    except failure as error:
+        with lock:
+            if is_current():
+                on_failure(error)
+        return False
+    with lock:
+        if not is_current():
+            return False
+        apply(result)
+    return True
