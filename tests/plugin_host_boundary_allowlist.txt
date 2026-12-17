@@ -3,6 +3,3 @@ ledfx/devices/__init__.py:manager-call:1  # step 3 (#2198): Device.sub_v creates
 ledfx/devices/__init__.py:private:1  # step 3 (#2198): Device.update_config reapplies a virtual's _segments
 ledfx/devices/twinkly_squares.py:config-store:1  # step 3 (#2198): activate saves the rows it set on its virtual
 ledfx/effects/audio.py:host-write:1  # step 5 (#2200): AudioReactiveEffect.activate assigns core.audio
-ledfx/effects/keybeat2d.py:private:1  # step 5 (#2200): reads the audio source's _config.min_volume
-ledfx/effects/number.py:private:2  # step 5 (#2200): reads the audio source's _tempo
-ledfx/effects/vumeter.py:private:1  # step 5 (#2200): reads the audio source's _config.min_volume

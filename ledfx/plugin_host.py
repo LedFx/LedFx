@@ -37,6 +37,7 @@ from ledfx.configuration.models import LedFxConfig
 from ledfx.events import Events
 
 if TYPE_CHECKING:
+    from ledfx.audio_service import Spectrum
     from ledfx.devices import Device
     from ledfx.effects.audio import AudioAnalysisSource
     from ledfx.preview import PreviewSampler
@@ -75,6 +76,37 @@ class ColorLookup(Protocol):
     ) -> tuple[dict[str, str], dict[str, str]] | dict[str, str]:
         """The built-in and the user colours by name: one dict when merged,
         else the pair (built-in, user)."""
+        ...
+
+
+class AudioLookup(Protocol):
+    """The AudioService's read-only accessors. Safe from any thread."""
+
+    @property
+    def min_volume(self) -> float:
+        """The volume below which audio counts as silence."""
+        ...
+
+    def frequency_domain(self) -> Spectrum | None:
+        """The latest frame's spectrum, or None without a source."""
+        ...
+
+    def tempo_bpm(self) -> float:
+        """The tempo the beat tracker hears, in beats per minute."""
+        ...
+
+    def tempo_confidence(self) -> float:
+        """How sure the beat tracker is of its tempo."""
+        ...
+
+    @property
+    def stream_active(self) -> bool:
+        """Whether an audio stream is open."""
+        ...
+
+    @property
+    def active_device_name(self) -> str | None:
+        """The name of the device the open stream uses, or None."""
         ...
 
 
@@ -138,6 +170,11 @@ class EffectHost(Protocol):
     @property
     def audio(self) -> AudioAnalysisSource | None:
         """The audio source audio-reactive effects subscribe to, if any."""
+        ...
+
+    @property
+    def audio_service(self) -> AudioLookup:
+        """The audio readings: min volume, tempo, the stream and its device."""
         ...
 
     @property

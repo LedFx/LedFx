@@ -55,9 +55,7 @@ def _sync_active_stream(
     if audio is None:
         return
 
-    with AudioInputSource._class_lock:
-        active_name = AudioInputSource._last_device_name
-
+    active_name = AudioInputSource.active_device_name()
     if active_name != f"SENDSPIN: {server_id}":
         return
 

@@ -1232,6 +1232,22 @@ class AudioInputSource:
     def frequency_domain(self):
         return self._frequency_domain
 
+    @property
+    def min_volume(self) -> float:
+        """The volume below which a sample counts as silence."""
+        return self._config.min_volume
+
+    @staticmethod
+    def stream_active() -> bool:
+        """Whether an audio stream is open. Every source shares the one stream."""
+        return AudioInputSource._audio_stream_active
+
+    @staticmethod
+    def active_device_name() -> str | None:
+        """The name of the device the open stream uses, or None."""
+        with AudioInputSource._class_lock:
+            return AudioInputSource._last_device_name
+
     def volume(self, filtered=True):
         if filtered:
             return self._volume_filter.value
@@ -1639,6 +1655,14 @@ class AudioAnalysisSource(AudioInputSource):
                     self._phase_shown = None
                 return
         self.initialise_analysis()
+
+    def tempo_bpm(self) -> float:
+        """The tempo the beat tracker hears, in beats per minute."""
+        return self._tempo.get_bpm()
+
+    def tempo_confidence(self) -> float:
+        """How sure the beat tracker is of its tempo."""
+        return self._tempo.get_confidence()
 
     def _invalidate_caches(self):
         """Invalidates the cache for all melbank related data"""
