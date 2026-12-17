@@ -7,7 +7,11 @@ from pydantic import ValidationError
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Scene, SceneVirtual
-from ledfx.configuration.presets import configs_match, filter_config_for_comparison
+from ledfx.configuration.presets import (
+    configs_match,
+    filter_config_for_comparison,
+    resolve_preset,
+)
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode, ensure_writable
 from ledfx.events import (
@@ -16,7 +20,6 @@ from ledfx.events import (
     SceneDeletedEvent,
     VirtualRemovedEvent,
 )
-from ledfx.presets import ledfx_presets
 from ledfx.utils import generate_default_config, generate_id
 
 if TYPE_CHECKING:
@@ -276,32 +279,17 @@ class SceneManager:
             virtual_id, effect_type, config, fallback=None, store=persist
         )
 
-    def _resolve_preset(self, effect_type, preset_name):
-        """Resolve a preset name to effect config for a specific effect type.
-
-        Falls back to reset preset (factory defaults) if the requested preset is not found.
-
-        Args:
-            effect_type: The effect type to search within
-            preset_name: Name of the preset to resolve
-
-        Returns:
-            dict: Effect config (always returns a valid config, falling back to reset)
-        """
-        # Handle special "reset" preset
-        if preset_name == "reset":
-            return generate_default_config(self._ledfx.effects, effect_type)
-
-        # Check ledfx_presets first
-        if effect_type in ledfx_presets and preset_name in ledfx_presets[effect_type]:
-            return ledfx_presets[effect_type][preset_name].get("config", {})
-
-        # Check user_presets
-        user_presets = self._ledfx.config.user_presets
-        if effect_type in user_presets and preset_name in user_presets[effect_type]:
-            return user_presets[effect_type][preset_name].config
-
-        # Preset not found, fall back to reset preset
+    def _resolve_preset(self, effect_type: str, preset_name: str) -> dict[str, object]:
+        """The settings the scene's preset gives the effect type, or the
+        effect's defaults (the "reset" preset) when the preset is gone."""
+        settings = resolve_preset(
+            effect_type,
+            preset_name,
+            user_presets=self._ledfx.config.user_presets,
+            effects=self._ledfx.effects,
+        )
+        if settings is not None:
+            return settings
         _LOGGER.warning(
             "Preset '%s' not found for effect '%s', falling back to reset preset",
             preset_name,

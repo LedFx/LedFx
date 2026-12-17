@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import pytest
 
-import ledfx.scenes as scenes_module
+import ledfx.presets as presets_module
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.events import VirtualRemovedEvent
 from ledfx.scenes import SceneManager
@@ -23,7 +23,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 @pytest.fixture(autouse=True)
 def builtin_presets():
     """An empty built-in preset library per test; _DummyLedFx fills it."""
-    with patch.dict("ledfx.scenes.ledfx_presets", clear=True):
+    with patch.dict("ledfx.presets.ledfx_presets", clear=True):
         yield
 
 
@@ -128,7 +128,7 @@ class _DummyLedFx:
         fake = fake_ledfx({"scenes": scenes or {}})
         self.config = fake.config
         self.config_store = fake.config_store
-        scenes_module.ledfx_presets.update(presets or {})
+        presets_module.ledfx_presets.update(presets or {})
         self.events = _DummyEvents()
         self.effects = _DummyEffectRegistry()
         self.virtuals = _DummyVirtualManager(virtuals or {}, self.effects)

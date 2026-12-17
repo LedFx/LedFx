@@ -7,18 +7,34 @@ from ledfx.api import RestEndpoint
 from ledfx.api.v1_compat import effect_config as validated_effect_config
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
-from ledfx.configuration.presets import configs_match, preset_category, preset_config
+from ledfx.configuration.presets import (
+    PresetCategory,
+    configs_match,
+    preset_category,
+    resolve_preset,
+)
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict
 from ledfx.presets import ledfx_presets
-from ledfx.utils import (
-    generate_default_config,
-    generate_defaults,
-    generate_id,
-    inject_missing_default_keys,
-)
+from ledfx.utils import generate_defaults, generate_id, inject_missing_default_keys
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def missing_preset_reason(
+    user_presets: dict[str, dict[str, Preset]],
+    category: PresetCategory,
+    effect_id: str,
+    preset_id: str,
+) -> str:
+    """v1-compat: why v1 refuses a preset it cannot find. It names the effect
+    when the category holds no presets for it at all, else the preset."""
+    if effect_id not in preset_category(user_presets, category):
+        return f"Effect {effect_id} does not exist in category {category}"
+    return (
+        f"Preset {preset_id} does not exist for effect {effect_id} "
+        f"in category {category}"
+    )
 
 
 class VirtualPresetsEndpoint(RestEndpoint):
@@ -135,29 +151,23 @@ class VirtualPresetsEndpoint(RestEndpoint):
         if effect_id not in self._ledfx.effects.types():
             return await self.invalid_request(f"Unknown effect type: {effect_id}")
 
-        if category not in ["ledfx_presets", "user_presets"]:
+        if category != "ledfx_presets" and category != "user_presets":
             return await self.invalid_request(
                 f'Category {category} is not "ledfx_presets" or "user_presets"'
             )
 
-        if category == "ledfx_presets" and preset_id == "reset":
-            effect_config = generate_default_config(self._ledfx.effects, effect_id)
-        else:
-            user_presets = self._ledfx.config.user_presets
-            presets = preset_category(user_presets, category)
-            if effect_id not in presets:
-                return await self.invalid_request(
-                    f"Effect {effect_id} does not exist in category {category}"
-                )
-            if preset_id not in presets[effect_id]:
-                return await self.invalid_request(
-                    f"Preset {preset_id} does not exist for effect {effect_id} in category {category}"
-                )
-            else:
-                # Create the effect and add it to the virtual
-                effect_config = preset_config(
-                    user_presets, category, effect_id, preset_id
-                )
+        user_presets = self._ledfx.config.user_presets
+        effect_config = resolve_preset(
+            effect_id,
+            preset_id,
+            user_presets=user_presets,
+            effects=self._ledfx.effects,
+            category=category,
+        )
+        if effect_config is None:
+            return await self.invalid_request(
+                missing_preset_reason(user_presets, category, effect_id, preset_id)
+            )
 
         vid = VirtualIdStr(virtual_id)
         try:

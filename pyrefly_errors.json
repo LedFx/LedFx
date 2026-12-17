@@ -14414,20 +14414,6 @@
       "severity": "error"
     },
     {
-      "column": 31,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_resolve_preset` is missing an annotation for parameter `effect_type`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_resolve_preset` is missing an annotation for parameter `preset_name`",
-      "severity": "error"
-    },
-    {
       "column": 26,
       "path": "ledfx/scenes.py",
       "name": "implicit-any-parameter",
