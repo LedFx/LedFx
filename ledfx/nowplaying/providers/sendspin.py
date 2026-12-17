@@ -11,6 +11,7 @@ means "cleared". The provider accumulates state across messages.
 import asyncio
 import io
 import logging
+from collections.abc import Callable
 from time import monotonic
 from typing import TYPE_CHECKING, Protocol
 
@@ -59,7 +60,9 @@ class SendspinNowPlayingProvider:
         self._ledfx = ledfx
         self._last_artwork_url: str | None = None
         self._fallback: asyncio.Task[None] | None = None
-        self._download: asyncio.Task[tuple[bytes, str] | tuple[None, None]] | None = None
+        self._download: asyncio.Task[tuple[bytes, str] | tuple[None, None]] | None = (
+            None
+        )
         self._worker: asyncio.Task[None] | None = None
         self._pending: bytes | None = None
         self._ready: tuple[bytes, str, str] | None = None
@@ -73,7 +76,20 @@ class SendspinNowPlayingProvider:
         self._artwork_url: str | None = None
         _LOGGER.info("Sendspin Now Playing provider initialized")
 
+    def _dispatch(self, callback: Callable[[], None]) -> None:
+        # Sendspin's loop also schedules audio. Keep all state transitions,
+        # including disconnect, in FIFO order on the core's event loop.
+        loop = getattr(self._ledfx, "loop", None)
+        if isinstance(loop, asyncio.AbstractEventLoop):
+            if not loop.is_closed():
+                loop.call_soon_threadsafe(callback)
+        else:
+            callback()
+
     def on_metadata(self, server_state_payload: _ServerState) -> None:
+        self._dispatch(lambda: self._on_metadata(server_state_payload))
+
+    def _on_metadata(self, server_state_payload: _ServerState) -> None:
         """Handle a server/state metadata update from aiosendspin.
 
         Sendspin sends incremental updates. UndefinedField means "not sent"
@@ -119,15 +135,15 @@ class SendspinNowPlayingProvider:
             return
         previous = now_playing.get_current().metadata
         if (
-            previous
+            self._artwork_url
+            and previous
             and any(previous.track_identity())
             and previous.track_identity() != track_metadata.track_identity()
         ):
-            # Metadata and channel artwork are independently retained. A new
-            # track may need URL fallback, but does not revoke a valid cover.
-            self._invalidate_pending()
-            if self._artwork_url:
-                self._has_stream_art = False
+            # Music Assistant sends the new channel frame BEFORE metadata.
+            # Only a channel clear or disconnect revokes a pending frame.
+            # _schedule_fallback replaces URL work only when the URL changes.
+            self._has_stream_art = False
         now_playing.set_metadata(SOURCE_ID, track_metadata)
         self._schedule_fallback(now_playing)
 
@@ -199,6 +215,9 @@ class SendspinNowPlayingProvider:
 
     def on_artwork(self, channel: int, payload: bytes) -> None:
         """Receive the negotiated album channel. Empty frames clear artwork."""
+        self._dispatch(lambda: self._on_artwork(channel, payload))
+
+    def _on_artwork(self, channel: int, payload: bytes) -> None:
         service = getattr(self._ledfx, "now_playing", None)
         if service is None or channel != 0 or len(payload) > MAX_IMAGE_SIZE_BYTES:
             return
@@ -254,7 +273,11 @@ class SendspinNowPlayingProvider:
                 cover = await asyncio.to_thread(
                     self._prepare, service, payload, mime, url
                 )
-                if generation != self._generation or (url and url != self._artwork_url):
+                if (
+                    generation != self._generation
+                    or (url and url != self._artwork_url)
+                    or (url is None and self._pending is not None)
+                ):
                     if cover:
                         cover.discard()
                     continue
@@ -278,6 +301,9 @@ class SendspinNowPlayingProvider:
 
     def clear(self) -> None:
         """Clear Now Playing state and reset accumulated state."""
+        self._dispatch(self._clear)
+
+    def _clear(self) -> None:
         self._invalidate_pending()
         self._retries.clear()
         self._has_stream_art = False

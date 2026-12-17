@@ -1,11 +1,13 @@
 """Unit tests for the Now Playing Service (Phase 1 + Phase 3 events + Phase 5 artwork + Phase 6 gradient application + Phase 7 configuration)."""
 
+import errno
 import io
 import os
 import time
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pytest
 from PIL import Image
 from pydantic import ValidationError
@@ -315,6 +317,29 @@ class TestNowPlayingServiceSetArtworkUrl:
 
 
 class TestNowPlayingServiceSetArtworkBytes:
+    @pytest.mark.parametrize("fail_copy", [False, True])
+    def test_assets_on_separate_mount(self, service, fail_copy):
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))
+        data = _make_test_png()
+        prepared = service.prepare_artwork("sendspin", data, "image/png")
+        destination = Path(prepared.reference.cache_key)
+        destination.write_bytes(b"old")
+        replace = os.replace
+
+        def cross_mount(source: str, target: str) -> None:
+            if Path(source).parent != destination.parent:
+                raise OSError(errno.EXDEV, "cross-device link")
+            assert destination.read_bytes() == b"old"
+            if fail_copy:
+                raise OSError(errno.ENOSPC, "disk full")
+            replace(source, target)
+
+        with patch("os.replace", cross_mount):
+            assert service.publish_artwork(prepared) is not fail_copy
+        assert destination.read_bytes() == (b"old" if fail_copy else data)
+        assert list(destination.parent.iterdir()) == [destination]
+        assert (service.get_current().artwork is None) == fail_copy
+
     def test_only_published_art_is_visible_and_invalidates_thumbnails(
         self, service, ledfx
     ):
@@ -849,6 +874,23 @@ class TestApplyGradientToVirtuals:
 
 class TestGradientAutoApplication:
     """Tests verifying gradient is auto-applied when artwork changes."""
+
+    def test_legacy_pick_visible_until_next_global_write(
+        self, service_v, ledfx_with_virtuals
+    ):
+        ledfx_with_virtuals.now_playing = service_v
+        eff = _start(ledfx_with_virtuals, BIRD, "gradient")
+        assert isinstance(eff, GradientEffect)
+        service_v.gradient_enabled = True
+        _png_with_gradient(service_v)
+        assert service_v.get_current().current_gradient
+        eff.update_config({"gradient": "#123456"})
+        assert eff.config.gradient_source == "auto"
+        manual = eff.get_gradient()
+        assert manual is not None and np.allclose(manual.T, [18, 52, 86])
+        assert service_v.apply_gradient_to_virtuals() == 1
+        updated = eff.get_gradient()
+        assert updated is not None and not np.allclose(updated, manual)
 
     @pytest.mark.parametrize("change", ["replace", "manual", "album"])
     def test_pending_gradient_rechecks_effect(
