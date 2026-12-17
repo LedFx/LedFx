@@ -573,10 +573,11 @@ class Virtual:
         if self.fallback_timer is not None:
             self.fallback_timer.cancel()
         _LOGGER.info("Setting fallback timer for %s seconds", fallback)
-        self.fallback_timer = threading.Timer(fallback, self.fallback_fire_set)
-        self.fallback_timer.start()
+        # Counted before the timer starts: a very short one can fire at once.
         self.fallback_active = True
         self.fallbacks_started += 1
+        self.fallback_timer = threading.Timer(fallback, self.fallback_fire_set)
+        self.fallback_timer.start()
 
     def fallback_fire_set_with_lock(self):
         """Use this function to trigger a fallback from an external source such as api calls"""
