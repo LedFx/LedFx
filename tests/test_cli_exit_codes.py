@@ -1,16 +1,21 @@
 """Startup failures must fail CLI/packaging checks, while normal exits stay clean."""
 
 import argparse
+import asyncio
 import sys
 import threading
 from collections.abc import Callable
 from types import SimpleNamespace
-from unittest.mock import Mock
+from typing import TYPE_CHECKING
+from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 
 from ledfx import __main__ as cli
 from ledfx.core import LedFxCore
+
+if TYPE_CHECKING:
+    import pystray
 
 
 @pytest.fixture
@@ -195,3 +200,128 @@ def test_failing_startup_stops_event_loop(monkeypatch: pytest.MonkeyPatch):
     finally:
         watchdog.cancel()
         core.loop.close()
+
+
+class FakeTrayIcon:
+    """Stands in for pystray.Icon: holds the menu LedFx builds, shows nothing."""
+
+    HAS_NOTIFICATION = True
+    SETUP_THREAD_TIMEOUT = 2.0
+
+    def __init__(self) -> None:
+        self.menu: pystray.Menu | None = None
+        self.visible = False
+        self.notifications: list[str] = []
+        self.stopped = threading.Event()
+
+    def run(self, setup: Callable[["FakeTrayIcon"], None]) -> None:
+        # Like pystray: setup runs on its own thread, and run returns once
+        # something calls stop.
+        setup_thread = threading.Thread(target=setup, args=(self,))
+        setup_thread.start()
+        assert self.stopped.wait(5), "the tray was never stopped"
+
+    def stop(self) -> None:
+        self.stopped.set()
+
+    def notify(self, message: str, title: str) -> None:
+        self.notifications.append(message)
+
+    def click(self, text: str) -> None:
+        """Choose a menu item the way pystray does: call it with the icon."""
+        assert self.menu is not None, "LedFx built no tray menu"
+        for item in self.menu.items:
+            if item.text == text:
+                item(self)
+                return
+        raise LookupError(f"no tray menu item {text!r}")
+
+
+@pytest.fixture
+def tray_without_display(monkeypatch: pytest.MonkeyPatch) -> FakeTrayIcon:
+    """A fake tray icon, with pystray importable on a machine with no display.
+
+    pystray picks a desktop backend on import, which fails headless; its
+    dummy backend still gives the real Menu and MenuItem LedFx builds.
+    """
+    monkeypatch.setenv("PYSTRAY_BACKEND", "dummy")
+    return FakeTrayIcon()
+
+
+def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
+    """A core with the real tray menu, start and stop, and nothing to run."""
+    core = object.__new__(LedFxCore)
+    core.loop = asyncio.new_event_loop()
+    core.icon = icon
+    core.exit_code = None
+    # What async_stop shuts down: nothing is running, so stand-ins will do.
+    core.audio_device_monitor = None
+    core._smtc_now_playing = None
+    core._mpris_now_playing = None
+    core.preview_sampler = MagicMock()
+    core.events = MagicMock()
+    core.http = MagicMock(stop=AsyncMock())
+    core.devices = MagicMock(async_shutdown_devices=AsyncMock())
+    core.thread_executor = MagicMock()
+    core.config_store = MagicMock()
+    core.setup_icon_menu()
+    return core
+
+
+def _start_by_choosing_quit(
+    core: LedFxCore, icon: FakeTrayIcon, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Make the core's startup the user choosing "Quit Ledfx" in the tray."""
+
+    async def user_quits_from_the_tray(open_ui: bool, pause_all: bool) -> None:
+        icon.click("Quit Ledfx")
+
+    monkeypatch.setattr(core, "async_start", user_quits_from_the_tray)
+
+
+def test_tray_quit_is_a_clean_shutdown_not_a_restart(
+    cli_args: argparse.Namespace,
+    monkeypatch: pytest.MonkeyPatch,
+    tray_without_display: FakeTrayIcon,
+) -> None:
+    icon = tray_without_display
+    core = _core_with_tray_menu(icon)
+    _start_by_choosing_quit(core, icon, monkeypatch)
+    build_core = Mock(return_value=core)
+    monkeypatch.setattr(cli, "LedFxCore", build_core)
+    try:
+        assert cli.entry_point(icon) == 0
+    finally:
+        core.loop.close()
+    assert build_core.call_count == 1, "Quit restarted LedFx"
+    assert build_core.call_args.kwargs["icon"] is icon
+    assert icon.stopped.is_set()
+
+
+def test_tray_quit_exits_the_process_with_status_0(
+    cli_args: argparse.Namespace,
+    monkeypatch: pytest.MonkeyPatch,
+    tray_without_display: FakeTrayIcon,
+) -> None:
+    cli_args.tray, cli_args.no_tray = True, False
+    for name in ("ensure_config_directory", "load_logger"):
+        monkeypatch.setattr(cli.config_helpers, name, Mock())
+    for name in ("setup_logging", "read_ledfx_dotenv", "check_optional_dependencies"):
+        monkeypatch.setattr(cli, name, Mock())
+    monkeypatch.setattr(cli, "have_psutil", False)
+    monkeypatch.setattr(cli, "_LOGGER", Mock(isEnabledFor=Mock(return_value=False)))
+    icon = tray_without_display
+    tray_icon_class = Mock(return_value=icon)
+    monkeypatch.setattr("pystray.Icon", tray_icon_class)
+    if sys.platform == "darwin":
+        monkeypatch.setattr("ledfx.mac_tray.Icon", tray_icon_class)
+    core = _core_with_tray_menu(icon)
+    _start_by_choosing_quit(core, icon, monkeypatch)
+    monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
+    try:
+        # __main__ runs sys.exit(main()): anything but an int (or None)
+        # there is printed and exits with status 1.
+        assert cli.main() == 0
+    finally:
+        core.loop.close()
+    tray_icon_class.assert_called_once()

@@ -1709,13 +1709,6 @@
       "severity": "error"
     },
     {
-      "column": 20,
-      "path": "ledfx/core.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`stop` is missing an annotation for parameter `exit_code`",
-      "severity": "error"
-    },
-    {
       "column": 32,
       "path": "ledfx/core.py",
       "name": "implicit-any-parameter",
