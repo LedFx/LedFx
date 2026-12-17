@@ -325,3 +325,16 @@ def test_tray_quit_exits_the_process_with_status_0(
     finally:
         core.loop.close()
     tray_icon_class.assert_called_once()
+
+
+def test_tray_check_for_update_shows_that_it_is_checking(
+    monkeypatch: pytest.MonkeyPatch, tray_without_display: FakeTrayIcon
+) -> None:
+    monkeypatch.delenv("IS_RELEASE", raising=False)
+    icon = tray_without_display
+    core = _core_with_tray_menu(icon)
+    try:
+        icon.click("Check for Update")
+    finally:
+        core.loop.close()
+    assert icon.notifications == ["Checking for updates..."]

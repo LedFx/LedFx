@@ -1667,13 +1667,6 @@
       "severity": "error"
     },
     {
-      "column": 40,
-      "path": "ledfx/core.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`check_and_notify_updates` is missing an annotation for parameter `show_check_notification`",
-      "severity": "error"
-    },
-    {
       "column": 47,
       "path": "ledfx/core.py",
       "name": "bad-argument-type",
