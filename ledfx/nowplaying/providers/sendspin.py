@@ -12,6 +12,7 @@ import asyncio
 import io
 import logging
 from collections.abc import Callable
+from enum import Enum, auto
 from time import monotonic
 from typing import TYPE_CHECKING, Protocol
 
@@ -26,6 +27,12 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 SOURCE_ID = "sendspin"
+
+
+class _StreamArt(Enum):
+    NONE = auto()
+    CURRENT = auto()
+    AWAITING_METADATA = auto()
 
 
 class LedFxNowPlaying(Protocol):
@@ -68,7 +75,7 @@ class SendspinNowPlayingProvider:
         self._ready: tuple[bytes, str, str] | None = None
         self._retries: dict[str, tuple[float, float]] = {}
         self._generation = 0
-        self._has_stream_art = False
+        self._stream_art = _StreamArt.NONE
         # Accumulated track state (survives across incremental updates)
         self._title: str | None = None
         self._artist: str | None = None
@@ -134,16 +141,17 @@ class SendspinNowPlayingProvider:
         if now_playing is None:
             return
         previous = now_playing.get_current().metadata
-        if (
-            self._artwork_url
-            and previous
-            and any(previous.track_identity())
-            and previous.track_identity() != track_metadata.track_identity()
-        ):
-            # Music Assistant sends the new channel frame BEFORE metadata.
-            # Only a channel clear or disconnect revokes a pending frame.
-            # _schedule_fallback replaces URL work only when the URL changes.
-            self._has_stream_art = False
+        if self._stream_art is not _StreamArt.NONE and previous:
+            # Channel frames have no URL. A replacement cover can precede
+            # its metadata; associate it once, ignoring progress-only ticks.
+            url_changed = previous.artwork_url != self._artwork_url
+            if self._stream_art is _StreamArt.AWAITING_METADATA and (
+                url_changed
+                or previous.track_identity() != track_metadata.track_identity()
+            ):
+                self._stream_art = _StreamArt.CURRENT
+            elif url_changed and self._artwork_url:
+                self._stream_art = _StreamArt.NONE
         now_playing.set_metadata(SOURCE_ID, track_metadata)
         self._schedule_fallback(now_playing)
 
@@ -161,7 +169,7 @@ class SendspinNowPlayingProvider:
         self._retries[url] = (monotonic() + delay, delay)
 
     def _schedule_fallback(self, now_playing: "NowPlayingService") -> None:
-        if self._has_stream_art:
+        if self._stream_art is not _StreamArt.NONE:
             return
         current = now_playing.get_current().artwork
         if self._artwork_url == self._last_artwork_url and (
@@ -223,7 +231,7 @@ class SendspinNowPlayingProvider:
             return
         if not payload:
             self._invalidate_pending()
-            self._has_stream_art = False
+            self._stream_art = _StreamArt.NONE
             service.clear_artwork(SOURCE_ID)
             self._schedule_fallback(service)
             return
@@ -286,10 +294,21 @@ class SendspinNowPlayingProvider:
                         service.set_metadata(
                             SOURCE_ID, TrackMetadata(source_id=SOURCE_ID)
                         )
-                    service.publish_artwork(cover)
+                    previous = service.get_current().artwork
+                    changed = service.publish_artwork(cover)
                     if service.get_current().artwork == cover.reference:
                         if url is None:
-                            self._has_stream_art = True
+                            # A replacement frame with no outstanding URL
+                            # may announce the next album. Replays of the
+                            # same frame must not claim a later URL.
+                            if changed and (
+                                not self._artwork_url
+                                or self._stream_art is not _StreamArt.NONE
+                                or (previous and previous.url == self._artwork_url)
+                            ):
+                                self._stream_art = _StreamArt.AWAITING_METADATA
+                            elif self._stream_art is _StreamArt.NONE:
+                                self._stream_art = _StreamArt.CURRENT
                             self.cancel_fallback()
                         else:
                             self._retries.pop(url, None)
@@ -306,7 +325,7 @@ class SendspinNowPlayingProvider:
     def _clear(self) -> None:
         self._invalidate_pending()
         self._retries.clear()
-        self._has_stream_art = False
+        self._stream_art = _StreamArt.NONE
         now_playing = getattr(self._ledfx, "now_playing", None)
         if now_playing is not None:
             now_playing.clear(SOURCE_ID)

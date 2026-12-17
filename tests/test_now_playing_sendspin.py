@@ -424,7 +424,13 @@ async def test_streamed_art_supersedes_pending_url(
         if reset == "empty":
             provider.on_artwork(0, b"")
         else:
-            provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="B")))
+            provider.on_metadata(
+                _ServerStatePayload(
+                    _SessionUpdateMetadata(
+                        title="B", artwork_url="https://example.com/b.jpg"
+                    )
+                )
+            )
         assert (ledfx.now_playing.get_current().artwork is None) == (reset == "empty")
         download.return_value = (buf.getvalue(), "image/jpeg")
         fallback = provider._fallback
@@ -432,7 +438,64 @@ async def test_streamed_art_supersedes_pending_url(
         await fallback
         artwork = ledfx.now_playing.get_current().artwork
         assert artwork is not None
-        assert artwork.url == "https://example.com/a.jpg"
+        assert (
+            artwork.url == f"https://example.com/{'a' if reset == 'empty' else 'b'}.jpg"
+        )
+
+
+@pytest.mark.parametrize("early_cover", [False, True])
+async def test_retained_stream_beats_metadata_url(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    tmp_path: Path,
+    early_cover: bool,
+) -> None:
+    ledfx.config_dir = str(tmp_path)
+    service = ledfx.now_playing
+
+    def jpeg(color: str) -> bytes:
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 64), color).save(buf, format="JPEG")
+        return buf.getvalue()
+
+    def metadata(title: str, album: str) -> None:
+        provider.on_metadata(
+            _ServerStatePayload(
+                _SessionUpdateMetadata(
+                    title=title, artwork_url=f"https://example.com/{album}.jpg"
+                )
+            )
+        )
+
+    with patch.object(
+        service, "_download_image", return_value=(jpeg("green"), "image/jpeg")
+    ) as download:
+        metadata("First", "a")
+        provider.on_artwork(0, jpeg("red"))
+        assert provider._worker
+        await provider._worker
+        if early_cover:
+            provider.on_artwork(0, jpeg("blue"))
+            await provider._worker
+            provider.on_metadata(
+                _ServerStatePayload(_SessionUpdateMetadata(timestamp=500))
+            )
+        current = service.get_current().artwork
+        assert current and current.url is None
+        ledfx.events.fired.clear()
+        metadata("Second", "b" if early_cover else "a")
+        if provider._fallback:
+            await provider._fallback
+        download.assert_not_called()
+        assert service.get_current().artwork is current
+        assert not any(
+            e.event_type == Event.NOW_PLAYING_ARTWORK_CHANGED
+            for e in ledfx.events.fired
+        )
+        metadata("Third", "c")
+        assert provider._fallback
+        await provider._fallback
+        download.assert_called_once_with("https://example.com/c.jpg")
 
 
 async def test_failed_storage_keeps_fallback_and_allows_retry(
