@@ -36,6 +36,8 @@ USER ledfx
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
     CMD python -c "import json,os,urllib.request as req; addr=open(os.environ['LEDFX_HTTP_ADDRESS_FILE']).read(); direct=req.build_opener(req.ProxyHandler({})); exit(not json.load(direct.open(f'http://{addr}/api/info', timeout=4))['features']['sendspin'])"
 EXPOSE 8888/tcp
+# LedFx handles KeyboardInterrupt for graceful shutdown when running as PID 1.
+STOPSIGNAL SIGINT
 ENTRYPOINT ["ledfx", "-c", "/home/ledfx/ledfx-config"]
 
 FROM runtime AS runner
