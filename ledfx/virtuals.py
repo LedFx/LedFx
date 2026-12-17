@@ -223,6 +223,9 @@ class Virtual:
         self.fallback_config = None
         self.fallback_timer = None
         self.fallback_suppress_transition = False
+        # Counts temporary effects started, so a queued end can tell whether
+        # the effect it was meant for is still the one running.
+        self.fallbacks_started = 0
         # Whether the virtual runs or is paused when the fallback ends: its
         # state when the fallback started, or a pause change since.
         self.fallback_resume_active = True
@@ -571,6 +574,7 @@ class Virtual:
         self.fallback_timer = threading.Timer(fallback, self.fallback_fire_set)
         self.fallback_timer.start()
         self.fallback_active = True
+        self.fallbacks_started += 1
 
     def fallback_fire_set_with_lock(self):
         """Use this function to trigger a fallback from an external source such as api calls"""
@@ -846,7 +850,9 @@ class Virtual:
                 # changes, not in this thread.
                 try:
                     self._ledfx.loop.call_soon_threadsafe(
-                        self._ledfx.virtuals.end_fallback, VirtualIdStr(self.id)
+                        self._ledfx.virtuals.end_fallback,
+                        VirtualIdStr(self.id),
+                        self.fallbacks_started,
                     )
                 except RuntimeError:
                     # The loop has closed: shutdown ends every fallback itself.
@@ -2225,14 +2231,20 @@ class Virtuals:
         _LOGGER.info("Fire fallback for virtual %s", virtual_id)
         self.get_or_raise(virtual_id).fallback_fire_set_with_lock()
 
-    def end_fallback(self, virtual_id: VirtualIdStr) -> None:
+    def end_fallback(self, virtual_id: VirtualIdStr, fallback_number: int) -> None:
         """End a virtual's temporary effect: bring back the previous effect
         and pause state. The render thread hands this to the event loop when
         the fallback timer fires, so it runs in turn with set_active and
-        patch, and a resume that lands first wins."""
+        patch, and a resume that lands first wins.
+
+        fallback_number is the virtual's fallbacks_started when the timer
+        fired; a temporary effect started since then has its own timer, so
+        this end is dropped."""
         virtual = self._virtuals.get(virtual_id)
         if virtual is None:
             return  # removed since the timer fired
+        if virtual.fallbacks_started != fallback_number:
+            return  # a newer temporary effect runs now
         virtual.set_fallback()
 
     def _start_effect(
