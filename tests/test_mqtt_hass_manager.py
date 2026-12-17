@@ -12,8 +12,9 @@ import pytest
 
 import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import Preset
+from ledfx.configuration.models import Preset, Scene
 from ledfx.integrations.mqtt_hass import MQTT_HASS
+from ledfx.scenes import Scenes
 from ledfx.virtuals import Virtual
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -596,3 +597,26 @@ def test_home_assistant_initialized_with_no_virtuals(
     published = [c.args[0] for c in client.publish.call_args_list]
     assert "ha/switch/ledfxplay/state" in published
     assert "ha/select/ledfxtransitiontype/state" not in published
+
+
+def test_the_scene_selector_offers_every_scene(
+    ledfx: MagicMock, integration: MQTT_HASS, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        hass_module.AudioInputSource, "input_devices", MagicMock(return_value={})
+    )
+    ledfx.scenes = Scenes(ledfx)
+    ledfx.config.scenes["party"] = Scene(name="Party")
+    ledfx.config.scenes["chill"] = Scene(name="Chill")
+    integration._listeners = []
+    client = MagicMock()
+
+    integration._handle_connect(client, 0)
+
+    selector_configs = [
+        call.args[1]
+        for call in client.publish.call_args_list
+        if call.args[0] == "ha/select/ledfxsceneselect/config"
+    ]
+    assert len(selector_configs) == 1
+    assert json.loads(selector_configs[0])["options"] == ["party", "chill"]

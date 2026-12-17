@@ -426,6 +426,10 @@ class Scenes:
 
         return True
 
+    def ids(self) -> list[str]:
+        """The id of every scene, in stored order."""
+        return list(self._scenes)
+
     def __iter__(self):
         return iter(self._scenes)
 

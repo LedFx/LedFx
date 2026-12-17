@@ -140,6 +140,10 @@ def test_create_never_replaces_a_scene(ledfx: MagicMock, scenes: Scenes) -> None
     assert ledfx.config_store.request_save.call_count == 3
 
 
+def test_ids_lists_every_scene_in_stored_order(scenes: Scenes) -> None:
+    assert scenes.ids() == ["refused", "plain", "stopper"]
+
+
 def test_replace_and_rename_change_only_that_scene(
     ledfx: MagicMock, scenes: Scenes
 ) -> None:
