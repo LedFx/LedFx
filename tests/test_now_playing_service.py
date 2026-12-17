@@ -607,7 +607,7 @@ def ledfx_with_virtuals(tmp_path, monkeypatch):
         core.events.fired = list[object]()
         core.events.fire_event.side_effect = core.events.fired.append
         core.config_dir = str(tmp_path)
-        core.audio = MagicMock(_audio_stream_active=True)
+        core.audio._audio_stream_active = True
         yield core
 
 

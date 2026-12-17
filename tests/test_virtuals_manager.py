@@ -19,6 +19,7 @@ from ledfx.configuration.models import (
     replace_model,
 )
 from ledfx.effects import DummyEffect, Effect
+from ledfx.effects.audio import AudioInputSource
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import GlobalPauseEvent, VirtualConfigUpdateEvent
 from ledfx.virtuals import (
@@ -74,6 +75,27 @@ MUTATORS: tuple[str, ...] = (
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     yield from running_core(monkeypatch)
+
+
+def test_an_audio_effect_opens_no_audio_device(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fake core's audio source is a stub. A real one opens a PortAudio
+    stream shared by every test and closed 5 s after its last effect ends,
+    and reopening it saves the config: a later test's result would hang on
+    how long ago an audio effect last ran."""
+    opened: list[AudioInputSource] = []
+
+    def activate(source: AudioInputSource) -> None:
+        opened.append(source)
+
+    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
+    monkeypatch.setattr(AudioInputSource, "activate", activate)
+
+    ledfx.virtuals.set_effect(BIRD, "scroll", None)
+
+    assert ledfx.virtuals.get_or_raise(BIRD).active_effect.type == "scroll"
+    assert opened == []
 
 
 @pytest.mark.parametrize("name", MUTATORS)
