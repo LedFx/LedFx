@@ -1,0 +1,147 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "type": "spotify",
+        "config": {
+          "name": "My Spotify"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "type": "spotify",
+        "config": {
+          "name": "My Spotify"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "type": "spotify",
+        "config": {}
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "type": "qlc",
+        "config": {
+          "name": "Desk",
+          "port": "1234"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "type": "spotify"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"config\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "config": {}
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"type\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "type": "nosuchtype",
+        "config": {}
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Unknown integration type: nosuchtype\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "type": "qlc",
+        "config": {
+          "port": "x"
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"port\"], \"msg\": \"Value error, invalid literal for int() with base 10: 'x'\", \"input\": \"x\"}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "id": 5,
+        "type": "spotify",
+        "config": {}
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"'id' must be a string\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"integrations\": {\"spotify\": {\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": {\"party\": {\"name\": \"Party\", \"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, \"qlc\": {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"description\": \"Web Api Integration for Q Light Controller Plus\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}, \"my-spotify\": {\"id\": \"my-spotify\", \"type\": \"spotify\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": {}, \"config\": {\"name\": \"My Spotify\", \"description\": \"Activate scenes with Spotify\"}}, \"my-spotify-1\": {\"id\": \"my-spotify-1\", \"type\": \"spotify\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": {}, \"config\": {\"name\": \"My Spotify\", \"description\": \"Activate scenes with Spotify\"}}, \"spotify-1\": {\"id\": \"spotify-1\", \"type\": \"spotify\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": {}, \"config\": {\"name\": \"Spotify\", \"description\": \"Activate scenes with Spotify\"}}, \"desk\": {\"id\": \"desk\", \"type\": \"qlc\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": [], \"config\": {\"name\": \"Desk\", \"description\": \"Web Api Integration for Q Light Controller Plus\", \"ip_address\": \"127.0.0.1\", \"port\": 1234}}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}, {\"id\": \"my-spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {}, \"config\": {\"name\": \"My Spotify\", \"description\": \"Activate scenes with Spotify\"}}, {\"id\": \"my-spotify-1\", \"type\": \"spotify\", \"active\": false, \"data\": {}, \"config\": {\"name\": \"My Spotify\", \"description\": \"Activate scenes with Spotify\"}}, {\"id\": \"spotify-1\", \"type\": \"spotify\", \"active\": false, \"data\": {}, \"config\": {\"name\": \"Spotify\", \"description\": \"Activate scenes with Spotify\"}}, {\"id\": \"desk\", \"type\": \"qlc\", \"active\": false, \"data\": [], \"config\": {\"name\": \"Desk\", \"description\": \"Web Api Integration for Q Light Controller Plus\", \"ip_address\": \"127.0.0.1\", \"port\": 1234}}]}"
+  }
+]

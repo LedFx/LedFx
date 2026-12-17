@@ -1,0 +1,214 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/integrations/qlc/qlc",
+      {
+        "event_type": "effect_set",
+        "event_filter": {
+          "effect_name": "Rainbow"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, false, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations/qlc/qlc",
+      {
+        "event_type": "scene_activated",
+        "event_filter": {
+          "scene_id": "party"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Could not find event with type scene_activated and filter {'scene_id': 'party'}\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations/qlc/qlc",
+      {
+        "event_type": "effect_set"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attributes event_filter were not provided\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations/qlc/qlc",
+      {
+        "event_type": "effect_set",
+        "event_filter": "Rainbow"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Invalid filter \\\"Rainbow\\\", should be dictionary eg. { \\\"scene_id\\\" : \\\"my scene\\\" } \"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/qlc/qlc",
+      {
+        "event_type": "scene_activated",
+        "event_filter": {
+          "scene_id": "party"
+        },
+        "qlc_payload": {
+          "2": 0
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/qlc/qlc",
+      {
+        "event_type": "scene_activated",
+        "event_filter": {
+          "scene_id": "party"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attributes qlc_payload were not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/qlc/qlc",
+      {
+        "event_type": "scene_activated",
+        "event_filter": [],
+        "qlc_payload": {}
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Invalid filter \\\"[]\\\", should be dictionary eg. { \\\"scene_id\\\" : \\\"my scene\\\" } \"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, false, {\"1\": 255}], [\"scene_activated\", {\"scene_id\": \"party\"}, true, {\"2\": 0}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}]}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/integrations/qlc/qlc",
+      {
+        "event_type": "effect_set",
+        "event_filter": {
+          "effect_name": "Rainbow"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/integrations/qlc/qlc",
+      {
+        "event_type": "effect_set",
+        "event_filter": {
+          "effect_name": "Rainbow"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Could not find event with type effect_set and filter {'effect_name': 'Rainbow'}\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/integrations/qlc/qlc",
+      {
+        "event_type": "effect_set"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attributes event_filter were not provided\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/integrations/qlc/qlc",
+      {
+        "event_type": "effect_set",
+        "event_filter": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Invalid filter \\\"5\\\", should be dictionary eg. { \\\"scene_id\\\" : \\\"my scene\\\" } \"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations/qlc/spotify",
+      {
+        "event_type": "effect_set",
+        "event_filter": {
+          "effect_name": "Rainbow"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"spotify was not found or was not type qlc\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/qlc/ghost",
+      {
+        "event_type": "effect_set",
+        "event_filter": {
+          "effect_name": "Rainbow"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"ghost was not found or was not type qlc\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations/qlc/qlc",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"scene_activated\", {\"scene_id\": \"party\"}, true, {\"2\": 0}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}]}"
+  }
+]

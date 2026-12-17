@@ -1,0 +1,102 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/integrations",
+      {
+        "id": "spotify"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"integrations\": {\"spotify\": {\"id\": \"spotify\", \"type\": \"spotify\", \"active\": true, \"status\": 1, \"beta\": false, \"data\": {\"party\": {\"name\": \"Party\", \"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, \"qlc\": {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"description\": \"Web Api Integration for Q Light Controller Plus\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": true, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations",
+      {
+        "id": "spotify"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"integrations\": {\"spotify\": {\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": {\"party\": {\"name\": \"Party\", \"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, \"qlc\": {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"description\": \"Web Api Integration for Q Light Controller Plus\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations",
+      {
+        "id": "ghost"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Integration with id ghost not found\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute 'id' was not provided\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations",
+      {
+        "id": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute 'id' was not provided\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  }
+]
