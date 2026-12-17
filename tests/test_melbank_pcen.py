@@ -244,13 +244,11 @@ def test_gain_path_is_unchanged():
         # (with #2179's guard against a zero gain).
         expected[:] = melbank.filterbank(frame)
         np.power(expected, melbank.power_factor, out=expected)
-        gain.update(np.max(fast_blur_array(expected, sigma=1.0)))
-        assert gain.value is not None
-        if gain.value > 0:
-            expected /= gain.value
+        level = gain.update(np.max(fast_blur_array(expected, sigma=1.0)))
+        if level > 0:
+            expected /= level
         expected[:] = smoothing.update(expected)
-        common.update(expected)
-        expected_filtered[:] = diff.update(expected - common.value)
+        expected_filtered[:] = diff.update(expected - common.update(expected))
 
         melbank(frame, out, filtered)
 
