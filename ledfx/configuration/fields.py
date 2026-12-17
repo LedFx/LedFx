@@ -172,6 +172,7 @@ class FromSource:
 def fps_validator(value: object) -> int:
     """Clamp an integer fps up to the nearest rate the clock can deliver."""
     if not isinstance(value, int):
+        # A BeforeValidator: pydantic turns only ValueError into a ValidationError.
         raise ValueError("fps must be an integer")  # noqa: TRY004
     return next(
         (f for f in _utils.AVAILABLE_FPS if f >= value),

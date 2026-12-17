@@ -1665,7 +1665,7 @@ class Virtuals:
 
         if _config is not None:
             _config = VirtualConfig.model_validate(_config)
-            obj = Virtual(config=_config, *args, **kwargs)  # noqa: B026
+            obj = Virtual(*args, config=_config, **kwargs)
         else:
             obj = Virtual(*args, **kwargs)
 
