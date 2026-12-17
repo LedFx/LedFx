@@ -380,24 +380,12 @@ class Device(BaseRegistry):
         hardware, so nothing overlaps on it."""
         if is_gap_device(self):
             return set()
-
-        # Each other virtual's registered segments, sorted for a binary search
-        segments_by_virtual: dict[str, list[tuple[int, int]]] = {}
+        overlapping: set[str] = set()
         for other_id, segment_start, segment_end in self._segments:
             if other_id == virtual_id:
                 continue
-            segments_by_virtual.setdefault(other_id, []).append(
-                (segment_start, segment_end)
-            )
-        for sorted_segments in segments_by_virtual.values():
-            sorted_segments.sort()
-
-        overlapping: set[str] = set()
-        for start_pixel, end_pixel in pixel_ranges:
-            for other_id, sorted_segments in segments_by_virtual.items():
-                if other_id in overlapping:
-                    continue
-                if _any_segment_overlaps(sorted_segments, start_pixel, end_pixel):
+            for start_pixel, end_pixel in pixel_ranges:
+                if segment_start <= end_pixel and start_pixel <= segment_end:
                     overlapping.add(other_id)
         return overlapping
 
@@ -559,29 +547,6 @@ class NetworkedDevice(Device):
             return
         else:
             return self._destination
-
-
-def _any_segment_overlaps(
-    sorted_segments: Sequence[tuple[int, int]], start_pixel: int, end_pixel: int
-) -> bool:
-    """Whether any of one virtual's segments (start, end), sorted, shares a
-    pixel with start_pixel..end_pixel."""
-    # Binary search for the first segment that ends at or after start_pixel
-    left, right = 0, len(sorted_segments)
-    while left < right:
-        middle = (left + right) // 2
-        _, segment_end = sorted_segments[middle]
-        if segment_end < start_pixel:
-            left = middle + 1
-        else:
-            right = middle
-    # From there, until the segments start past end_pixel
-    for segment_start, segment_end in sorted_segments[left:]:
-        if segment_start > end_pixel:
-            return False
-        if min(segment_end, end_pixel) >= max(segment_start, start_pixel):
-            return True
-    return False
 
 
 def available_com_ports() -> list[str]:

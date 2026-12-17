@@ -66,13 +66,14 @@ from pathlib import Path
 import pytest
 
 from tests.test_config_boundary import (
-    MUTATORS,
     ROOT,
     SRC_DIR,
     V2_PREFIX,
-    _aliases,
-    _write_targets,
+    _is_private,
     load_allowlist,
+    new_violations,
+    stale_entries,
+    writes_through,
 )
 
 ALLOWLIST = Path(__file__).with_name("effect_boundary_allowlist.txt")
@@ -121,37 +122,11 @@ def _through_entry(node: ast.expr, aliases: frozenset[str] = frozenset()) -> boo
             return isinstance(node, ast.Name) and node.id in aliases
 
 
-def _entry_writes(tree: ast.AST) -> int:
-    """Number of distinct stores and mutating calls through a virtual's entry."""
-    writes: set[int] = set()
-
-    def collect(scope: ast.AST, aliases: frozenset[str]) -> None:
-        for node in ast.walk(scope):
-            for target in _write_targets(node):
-                if not isinstance(target, ast.Name) and _through_entry(target, aliases):
-                    writes.add(id(target))
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr in MUTATORS
-                and _through_entry(node.func.value, aliases)
-            ):
-                writes.add(id(node))
-
-    collect(tree, frozenset())
-    for fn in ast.walk(tree):
-        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
-            aliases := _aliases(fn, _through_entry)
-        ):
-            collect(fn, aliases)
-    return len(writes)
-
-
 def violations(source: str) -> Counter[str]:
     """Rule name -> number of violations in source."""
     found = Counter[str]()
     tree = ast.parse(source)
-    if entry_writes := _entry_writes(tree):
+    if entry_writes := writes_through(tree, _through_entry):
         found["entry-write"] = entry_writes
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
@@ -171,11 +146,7 @@ def violations(source: str) -> Counter[str]:
                 found["active-write"] += 1
             elif node.attr == "rows" and _is_virtual(node.value):
                 found["virtual-rows"] += 1
-            elif (
-                node.attr.startswith("_")
-                and not node.attr.startswith("__")
-                and _is_virtual(node.value)
-            ):
+            elif _is_private(node.attr) and _is_virtual(node.value):
                 found["private-write"] += 1
     return found
 
@@ -296,20 +267,14 @@ def test_owners_exist() -> None:
 
 
 def test_no_new_violations() -> None:
-    allowed = load_allowlist(ALLOWLIST)
-    new = {k: n for k, n in scan().items() if n > allowed.get(k, 0)}
-    assert new == {}, (
+    assert new_violations(scan(), load_allowlist(ALLOWLIST)) == {}, (
         "An effect was started, stopped or stored, or a virtual activated, "
         "outside the VirtualManager; call the manager instead"
     )
 
 
 def test_allowlist_is_not_stale() -> None:
-    current = scan()
-    stale = {
-        k: n for k, n in load_allowlist(ALLOWLIST).items() if current.get(k, 0) < n
-    }
-    assert stale == {}, (
+    assert stale_entries(scan(), load_allowlist(ALLOWLIST)) == {}, (
         "Violations were removed: shrink the allowlist with "
         "`uv run python -m tests.test_effect_boundary > tests/effect_boundary_allowlist.txt`"
     )

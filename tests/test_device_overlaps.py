@@ -92,6 +92,42 @@ def test_overlapping_virtuals_reports_and_changes_nothing(ledfx: MagicMock) -> N
     assert kitchen(ledfx)._segments == registered_before
 
 
+def test_overlapping_virtuals_checks_each_segment_of_a_virtual(
+    ledfx: MagicMock,
+) -> None:
+    """A virtual with several segments, registered in any order, overlaps
+    when one of them shares a pixel; ends that touch share that pixel."""
+    device = kitchen(ledfx)
+    assert device._segments == []
+    device.add_segments_batch("split", [(40, 44), (5, 9)])
+    assert device.overlapping_virtuals("probe", [(10, 39)]) == set()
+    assert device.overlapping_virtuals("probe", [(9, 9)]) == {"split"}
+    assert device.overlapping_virtuals("probe", [(30, 40)]) == {"split"}
+    assert device.overlapping_virtuals("probe", [(45, 49), (0, 4)]) == set()
+    assert device.overlapping_virtuals("probe", [(0, 4), (44, 49)]) == {"split"}
+    assert device.overlapping_virtuals("split", [(0, 49)]) == set()
+
+
+def test_a_gap_device_keeps_no_virtual_from_running(ledfx: MagicMock) -> None:
+    """A gap device is a placeholder, not hardware: virtuals sharing its
+    pixels run together."""
+    ledfx.devices.create(
+        id=DeviceIdStr("gap-1"),
+        type="dummy",
+        config={"name": "gap-1", "pixel_count": 10},
+        ledfx=ledfx,
+    )
+    add_virtual(
+        ledfx, "above", "above", [["kitchen", 0, 4, False], ["gap-1", 0, 9, False]]
+    )
+    add_virtual(
+        ledfx, "below", "below", [["kitchen", 25, 29, False], ["gap-1", 0, 9, False]]
+    )
+    start(ledfx, "above")
+    start(ledfx, "below")
+    assert running(ledfx) == {"above", "below"}
+
+
 def test_virtuals_side_by_side_run_together(ledfx: MagicMock) -> None:
     start(ledfx, "left")
     start(ledfx, "right")

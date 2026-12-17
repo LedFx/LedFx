@@ -61,10 +61,6 @@ class SceneManager:
     def save_to_config(self):
         self._ledfx.config_store.request_save()
 
-    def create_from_config(self, config):
-        # maybe use this to sanitise scenes on startup or smth
-        pass
-
     def create(self, scene: Scene) -> str:
         """Store a new scene and save. It never replaces one: its id is made
         from its name ("my-scene"), numbered past the ids already taken
@@ -198,7 +194,7 @@ class SceneManager:
         self._ledfx.events.fire_event(SceneActivatedEvent(scene_id))
 
         if save_config_after and persist:
-            self._ledfx.config_store.request_save()
+            self.save_to_config()
 
         return activation_succeeded if strict else True
 
@@ -318,7 +314,7 @@ class SceneManager:
                     )
 
         # Persist the change so that clearing effects is saved
-        self._ledfx.config_store.request_save()
+        self.save_to_config()
 
         return True
 

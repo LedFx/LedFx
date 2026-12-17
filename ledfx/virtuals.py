@@ -2099,7 +2099,19 @@ class VirtualManager:
                         segments_changed = True
                 virtual.invalidate_cached_props()
             elif self._uses_device(virtual, device.id):
-                if virtual.active and self._pushed_onto_running_pixels(virtual, device):
+                # Clamped once, for both the overlap check and the refit, so
+                # each clamp is logged once.
+                try:
+                    clamped_segments = [
+                        virtual.validate_segment(segment)
+                        for segment in virtual.segments
+                    ]
+                except ValueError as err:
+                    self._log_kept_segments(virtual, err)
+                    continue
+                if virtual.active and self._pushed_onto_running_pixels(
+                    virtual, device, clamped_segments
+                ):
                     _LOGGER.info(
                         "Virtual %s paused: device %s shrank, and its pixels "
                         "would overlap another running virtual's",
@@ -2107,7 +2119,7 @@ class VirtualManager:
                         device.id,
                     )
                     virtual.active = False
-                if self._refit_segments(virtual, list(virtual.segments)):
+                if self._refit_segments(virtual, clamped_segments):
                     segments_changed = True
         for virtual in list(self.values()):
             if virtual.active and self._uses_device(virtual, device.id):
@@ -2117,21 +2129,16 @@ class VirtualManager:
         if segments_changed:
             self._ledfx.config_store.request_save()
 
-    def _pushed_onto_running_pixels(self, virtual: Virtual, device: Device) -> bool:
+    def _pushed_onto_running_pixels(
+        self, virtual: Virtual, device: Device, clamped_segments: Sequence[Segment]
+    ) -> bool:
         """Whether virtual's segments, clamped to device's size, would share
         pixels with a virtual running on it. A shrink moves only the
         virtuals past the new end, so these pause, not the ones already
         on those pixels."""
-        fitted_pixel_ranges: list[tuple[int, int]] = []
-        for segment in virtual.segments:
-            if segment[0] != device.id:
-                continue
-            try:
-                fitted = virtual.validate_segment(segment)
-            except ValueError:
-                return False  # _refit_segments keeps its segments
-            _device_id, start_pixel, end_pixel, _invert = fitted
-            fitted_pixel_ranges.append((start_pixel, end_pixel))
+        fitted_pixel_ranges = self._pixel_ranges_by_device(clamped_segments).get(
+            device.id, []
+        )
         return bool(device.overlapping_virtuals(virtual.id, fitted_pixel_ranges))
 
     def set_device_rows(self, device_id: DeviceIdStr, rows: int) -> None:
@@ -2170,12 +2177,16 @@ class VirtualManager:
             # Validates (clamps) first, restores on a failure and stores.
             virtual.update_segments(segments)
         except ValueError as err:
-            _LOGGER.warning(
-                "Virtual %s kept its segments after a device change: %s",
-                virtual.id,
-                err,
-            )
+            self._log_kept_segments(virtual, err)
         return list(virtual.segments) != segments_before
+
+    @staticmethod
+    def _log_kept_segments(virtual: Virtual, err: ValueError) -> None:
+        _LOGGER.warning(
+            "Virtual %s kept its segments after a device change: %s",
+            virtual.id,
+            err,
+        )
 
     def _owner_device_id(self, virtual: Virtual) -> DeviceIdStr | None:
         """The device whose own virtual this is, if that device exists."""
@@ -2739,13 +2750,14 @@ class VirtualManager:
             )
         # A temporary effect stores nothing: its end brings back what is
         # stored, effect and pause state.
-        if store and fallback is None:
+        stores_effect = store and not starts_temporary
+        if stores_effect:
             virtual.update_effect_config(effect)
         if keep_active:
             if virtual.active != was_active:
                 virtual.active = was_active
                 self.check_and_deactivate_devices()
-        elif store and fallback is None and virtual.entry is not None:
+        elif stores_effect and virtual.entry is not None:
             virtual.entry.active = virtual.active
 
     def _discard_refused(self, virtual: Virtual, effect: Effect) -> None:
@@ -3038,10 +3050,7 @@ class VirtualManager:
         overlap the segments (Device.overlapping_virtuals), and those that
         cannot run beside virtual there (_cannot_run_beside)."""
         in_the_way: set[str] = set()
-        for device_id, pixel_ranges in self._pixel_ranges_by_device(segments).items():
-            device = self._ledfx.devices.get(device_id)
-            if device is None or is_gap_device(device):
-                continue
+        for device, pixel_ranges in self._pixel_ranges_on_hardware(segments):
             in_the_way.update(device.overlapping_virtuals(virtual.id, pixel_ranges))
             in_the_way.update(self._cannot_run_beside(virtual, device.id))
         paused: list[Virtual] = []
@@ -3078,12 +3087,7 @@ class VirtualManager:
         (_cannot_run_beside)."""
         if not virtual.active:
             return False
-        for device_id, pixel_ranges in self._pixel_ranges_by_device(
-            paused.segments
-        ).items():
-            device = self._ledfx.devices.get(device_id)
-            if device is None or is_gap_device(device):
-                continue
+        for device, pixel_ranges in self._pixel_ranges_on_hardware(paused.segments):
             if virtual.id in device.overlapping_virtuals(paused.id, pixel_ranges):
                 return True
             whole_device = [(0, device.pixel_count - 1)]
@@ -3107,6 +3111,20 @@ class VirtualManager:
             pixel_ranges = pixel_ranges_by_device.setdefault(device_id, [])
             pixel_ranges.append((start_pixel, end_pixel))
         return pixel_ranges_by_device
+
+    def _pixel_ranges_on_hardware(
+        self, segments: Sequence[Segment]
+    ) -> list[tuple[Device, list[tuple[int, int]]]]:
+        """Each device segments name, with their (start, end) pixel ranges
+        on it. Leaves out a device that is gone and a gap device, which is
+        a placeholder, not hardware."""
+        ranges_on_hardware: list[tuple[Device, list[tuple[int, int]]]] = []
+        for device_id, pixel_ranges in self._pixel_ranges_by_device(segments).items():
+            device = self._ledfx.devices.get(device_id)
+            if device is None or is_gap_device(device):
+                continue
+            ranges_on_hardware.append((device, pixel_ranges))
+        return ranges_on_hardware
 
     def _cannot_run_beside(self, virtual: Virtual, device_id: str) -> set[str]:
         """The virtuals that may not run on the device while virtual does.

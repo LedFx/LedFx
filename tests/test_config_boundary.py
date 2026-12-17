@@ -127,6 +127,11 @@ def _reached_from_core(node: ast.expr) -> bool:
     return _is_core(node)
 
 
+def _is_private(name: str) -> bool:
+    """A ``_private`` name, not a ``__dunder__`` one."""
+    return name.startswith("_") and not name.startswith("__")
+
+
 def _owner(rel: str) -> bool:
     return any(rel == o or (o.endswith("/") and rel.startswith(o)) for o in OWNERS)
 
@@ -144,11 +149,6 @@ def _through_core_config(node: ast.expr, aliases: frozenset[str] = frozenset()) 
             return got[1] == "config" and _is_core(got[0])
         else:
             return isinstance(node, ast.Name) and node.id in aliases
-
-
-def _rooted_at(node: ast.expr, aliases: frozenset[str]) -> bool:
-    """A write target below ``core.config`` or below an alias (not the bare alias)."""
-    return not isinstance(node, ast.Name) and _through_core_config(node, aliases)
 
 
 def _flatten(target: ast.expr) -> list[ast.expr]:
@@ -195,30 +195,42 @@ def _aliases(
             return frozenset(found)
 
 
-def _config_writes(tree: ast.AST) -> int:
-    """Number of distinct writes through the core's config or an alias of it."""
+def writes_through(
+    tree: ast.AST, through: Callable[[ast.expr, frozenset[str]], bool]
+) -> int:
+    """Number of distinct stores (assignment, augmented assignment, ``del``)
+    and mutating calls (MUTATORS) on a chain ``through`` accepts, or on a
+    chain below a name bound to one in the same function (_aliases). A
+    store to the bare name only rebinds it, so it does not count. Both
+    ratchets count with it: the core's config here, a virtual's entry in
+    test_effect_boundary."""
     writes: set[int] = set()
 
     def collect(scope: ast.AST, aliases: frozenset[str]) -> None:
         for node in ast.walk(scope):
             for target in _write_targets(node):
-                if _rooted_at(target, aliases):
+                if not isinstance(target, ast.Name) and through(target, aliases):
                     writes.add(id(target))
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Attribute)
                 and node.func.attr in MUTATORS
-                and _through_core_config(node.func.value, aliases)
+                and through(node.func.value, aliases)
             ):
                 writes.add(id(node))
 
     collect(tree, frozenset())
     for fn in ast.walk(tree):
         if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
-            aliases := _aliases(fn)
+            aliases := _aliases(fn, through)
         ):
             collect(fn, aliases)
     return len(writes)
+
+
+def _config_writes(tree: ast.AST) -> int:
+    """Number of distinct writes through the core's config or an alias of it."""
+    return writes_through(tree, _through_core_config)
 
 
 def violations(source: str, *, api: bool = True, owner: bool = False) -> Counter[str]:
@@ -243,11 +255,7 @@ def violations(source: str, *, api: bool = True, owner: bool = False) -> Counter
             continue
         elif node.attr == "config" and _is_core(node.value):
             found["core-config"] += 1
-        elif (
-            node.attr.startswith("_")
-            and not node.attr.startswith("__")
-            and _reached_from_core(node.value)
-        ):
+        elif _is_private(node.attr) and _reached_from_core(node.value):
             found["private"] += 1
     return +found  # unary plus drops the zero counts
 
@@ -266,14 +274,28 @@ def scan() -> dict[str, int]:
     return out
 
 
-def load_allowlist(path: Path = ALLOWLIST) -> dict[str, int]:
-    """``path:rule`` -> count from an allowlist file (both ratchets use this)."""
+def load_allowlist(path: Path) -> dict[str, int]:
+    """``path:rule`` -> count from a ratchet's allowlist file; a ``#`` starts
+    a comment. The config, effect and plugin-host ratchets all read theirs
+    with it."""
     out: dict[str, int] = {}
     for line in path.read_text("utf-8").splitlines():
-        if line.strip():
-            key, count = line.rsplit(":", 1)
+        entry = line.split("#", 1)[0].strip()
+        if entry:
+            key, count = entry.rsplit(":", 1)
             out[key] = int(count)
     return out
+
+
+def new_violations(current: dict[str, int], allowed: dict[str, int]) -> dict[str, int]:
+    """The ``path:rule`` counts in current above what the allowlist allows."""
+    return {key: count for key, count in current.items() if count > allowed.get(key, 0)}
+
+
+def stale_entries(current: dict[str, int], allowed: dict[str, int]) -> dict[str, int]:
+    """The allowlist entries above the count in current: violations were
+    removed, and the allowlist must shrink with them."""
+    return {key: count for key, count in allowed.items() if current.get(key, 0) < count}
 
 
 @pytest.mark.parametrize(
@@ -388,31 +410,33 @@ def test_other_modules_may_not_manage_config() -> None:
     assert dict(violations(src, api=False)) == {"config-store": 1, "config-write": 1}
 
 
+def test_an_allowlist_skips_comments_and_blank_lines(tmp_path: Path) -> None:
+    allowlist = tmp_path / "allowlist.txt"
+    allowlist.write_text("a.py:rule:2  # why\n\n# a note\nb.py:other:1\n", "utf-8")
+    assert load_allowlist(allowlist) == {"a.py:rule": 2, "b.py:other": 1}
+
+
 def test_owners_exist() -> None:
     assert [o for o in OWNERS if not (ROOT / o).exists()] == []
     assert [o for o in OWNERS if o.startswith(API_PREFIX)] == []
 
 
 def test_no_new_violations() -> None:
-    allowed = load_allowlist()
-    new = {k: n for k, n in scan().items() if n > allowed.get(k, 0)}
-    assert new == {}, (
+    assert new_violations(scan(), load_allowlist(ALLOWLIST)) == {}, (
         "Config was managed outside the config owners (or API code reached "
         "into core internals); go through a manager method instead"
     )
 
 
 def test_allowlist_is_not_stale() -> None:
-    current = scan()
-    stale = {k: n for k, n in load_allowlist().items() if current.get(k, 0) < n}
-    assert stale == {}, (
+    assert stale_entries(scan(), load_allowlist(ALLOWLIST)) == {}, (
         "Violations were removed: shrink the allowlist with "
         "`uv run python -m tests.test_config_boundary > tests/config_boundary_allowlist.txt`"
     )
 
 
 def test_v2_is_never_allowlisted() -> None:
-    assert [k for k in load_allowlist() if k.startswith(V2_PREFIX)] == []
+    assert [k for k in load_allowlist(ALLOWLIST) if k.startswith(V2_PREFIX)] == []
 
 
 def test_v2_has_no_pyrefly_baseline_entries() -> None:
