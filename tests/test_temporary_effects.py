@@ -1,0 +1,353 @@
+"""Temporary (fallback) effects, owned on the loop by TemporaryEffects.
+
+The fake core's loop runs nothing itself: run_end_timer runs a temporary
+effect's end timer as the loop would when it is due, even one that was
+cancelled, as a timer racing its cancellation would."""
+
+import asyncio
+from collections.abc import Callable, Iterator
+from typing import TypeVar
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx.configuration.fields import VirtualIdStr
+from ledfx.effects import DummyEffect, Effect
+from ledfx.events import EffectCycleCompleteEvent
+from ledfx.temporary_effects import TemporaryEffect
+from ledfx.virtuals import EffectRejected, Virtual
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.loop_in_thread import (
+    LoopInThread,
+    loop_running_in_another_thread,
+)
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    cfg,
+    running_core,
+    temporary_effects_of,
+)
+
+BIRD = VirtualIdStr("dj bird")
+MIRROR = VirtualIdStr("mirror")
+EMPTY = VirtualIdStr("empty")
+T = TypeVar("T")
+
+
+def new_timer_handle(
+    delay: float, callback: Callable[..., object], *args: object
+) -> MagicMock:
+    return MagicMock(spec=asyncio.TimerHandle)
+
+
+@pytest.fixture
+def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    for core in running_core(monkeypatch):
+        # A handle of its own for each timer, to tell which was cancelled.
+        core.loop.call_later.side_effect = new_timer_handle
+        yield core
+
+
+def run_end_timer(ledfx: MagicMock, temporary: TemporaryEffect) -> None:
+    """Run the end timer scheduled for temporary, as the loop would."""
+    for scheduled in ledfx.loop.call_later.call_args_list:
+        _delay, callback, *args = scheduled.args
+        if args == [temporary]:
+            callback(*args)
+            return
+    raise AssertionError("no end timer was scheduled for that temporary effect")
+
+
+def end_timer_of(temporary: TemporaryEffect) -> MagicMock:
+    """The fake loop's handle for temporary's end timer."""
+    handle = temporary.end_timer
+    assert isinstance(handle, MagicMock)
+    return handle
+
+
+def start_temporary(
+    ledfx: MagicMock, virtual_id: VirtualIdStr, type_id: str, seconds: float = 30.0
+) -> TemporaryEffect:
+    virtual = ledfx.virtuals.set_effect(virtual_id, type_id, cfg({}), fallback=seconds)
+    temporary = temporary_effects_of(ledfx).running_on(virtual)
+    assert temporary is not None
+    return temporary
+
+
+def running_type(ledfx: MagicMock, virtual_id: VirtualIdStr) -> str | None:
+    effect = ledfx.virtuals.get_or_raise(virtual_id).active_effect
+    return effect.type if isinstance(effect, Effect) else None
+
+
+def test_the_end_timer_brings_the_previous_effect_back(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({"color": "#00ff00"}))
+    temporary = start_temporary(ledfx, BIRD, "rainbow")
+
+    run_end_timer(ledfx, temporary)
+
+    virtual = ledfx.virtuals.get_or_raise(BIRD)
+    assert running_type(ledfx, BIRD) == "singleColor"
+    assert virtual.active_effect.config.color == "#00ff00"
+    assert temporary_effects_of(ledfx).running_on(virtual) is None
+
+
+def test_a_renewal_keeps_what_the_first_brings_back(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    first = start_temporary(ledfx, BIRD, "rainbow")
+    second = start_temporary(ledfx, BIRD, "scroll")
+
+    end_timer_of(first).cancel.assert_called_once()
+    assert second.previous is not None and second.previous.type == "singleColor"
+    run_end_timer(ledfx, first)  # late: the renewal replaced it
+    assert running_type(ledfx, BIRD) == "scroll"
+    run_end_timer(ledfx, second)
+    assert running_type(ledfx, BIRD) == "singleColor"
+
+
+def test_a_resume_before_the_end_leaves_it_to_end(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    temporary = start_temporary(ledfx, BIRD, "rainbow")
+    ledfx.virtuals.set_active(BIRD, False)
+    ledfx.virtuals.set_active(BIRD, True)
+
+    assert running_type(ledfx, BIRD) == "rainbow"
+    run_end_timer(ledfx, temporary)
+    assert running_type(ledfx, BIRD) == "singleColor"
+
+
+def test_a_late_timer_after_an_early_end_changes_nothing(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    temporary = start_temporary(ledfx, BIRD, "rainbow")
+    ledfx.virtuals.fire_fallback(BIRD)
+    ledfx.virtuals.set_effect(BIRD, "scroll", cfg({}))
+
+    run_end_timer(ledfx, temporary)
+
+    assert running_type(ledfx, BIRD) == "scroll"
+
+
+def test_a_start_after_an_early_end_outlives_the_first_timer(
+    ledfx: MagicMock,
+) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    first = start_temporary(ledfx, BIRD, "rainbow")
+    ledfx.virtuals.fire_fallback(BIRD)
+    second = start_temporary(ledfx, BIRD, "scroll")
+
+    run_end_timer(ledfx, first)
+
+    assert running_type(ledfx, BIRD) == "scroll"
+    assert temporary_effects_of(ledfx).running_on(
+        ledfx.virtuals.get_or_raise(BIRD)
+    ) is (second)
+
+
+def test_removing_a_virtual_cancels_its_timer(ledfx: MagicMock) -> None:
+    temporary = start_temporary(ledfx, MIRROR, "rainbow")
+
+    ledfx.virtuals.remove(MIRROR)
+
+    end_timer_of(temporary).cancel.assert_called_once()
+    run_end_timer(ledfx, temporary)  # late: changes nothing
+    assert ledfx.virtuals.get(MIRROR) is None
+
+
+def test_a_late_timer_leaves_a_virtual_that_replaced_its_own(
+    ledfx: MagicMock,
+) -> None:
+    old = start_temporary(ledfx, MIRROR, "rainbow")
+    ledfx.virtuals.remove(MIRROR)
+    add_virtual(ledfx, MIRROR, "Mirror", [["strip", 0, 49, False]])
+    ledfx.virtuals.set_effect(MIRROR, "singleColor", cfg({}))
+    new = start_temporary(ledfx, MIRROR, "scroll")
+
+    run_end_timer(ledfx, old)
+
+    assert running_type(ledfx, MIRROR) == "scroll"
+    assert temporary_effects_of(ledfx).running_on(
+        ledfx.virtuals.get_or_raise(MIRROR)
+    ) is (new)
+
+
+def test_a_refused_effect_starts_no_temporary_effect(ledfx: MagicMock) -> None:
+    with pytest.raises(EffectRejected):
+        ledfx.virtuals.set_effect(EMPTY, "rainbow", cfg({}), fallback=30.0)
+    empty = ledfx.virtuals.get_or_raise(EMPTY)
+    assert temporary_effects_of(ledfx).running_on(empty) is None
+    ledfx.loop.call_later.assert_not_called()
+
+
+def test_a_normal_effect_drops_the_temporary_one(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    temporary = start_temporary(ledfx, BIRD, "rainbow")
+    ledfx.virtuals.set_effect(BIRD, "scroll", cfg({}))
+
+    end_timer_of(temporary).cancel.assert_called_once()
+    run_end_timer(ledfx, temporary)
+    assert running_type(ledfx, BIRD) == "scroll"
+
+
+def test_one_started_with_nothing_running_ends_by_clearing(ledfx: MagicMock) -> None:
+    temporary = start_temporary(ledfx, BIRD, "rainbow")
+    run_end_timer(ledfx, temporary)
+    virtual = ledfx.virtuals.get_or_raise(BIRD)
+    assert running_type(ledfx, BIRD) is None
+    assert virtual.entry is not None and virtual.entry.effect is None
+
+
+def test_one_started_while_a_clear_fades_out_counts_nothing_as_running(
+    ledfx: MagicMock,
+) -> None:
+    virtual = ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    virtual.update_config({"transition_mode": "Add", "transition_time": 0.4})
+    ledfx.virtuals.clear_effect(BIRD)
+    assert isinstance(virtual.active_effect, DummyEffect)
+
+    temporary = start_temporary(ledfx, BIRD, "rainbow")
+    assert temporary.previous is None
+    run_end_timer(ledfx, temporary)
+    assert running_type(ledfx, BIRD) is None
+
+
+def test_shutdown_ends_every_temporary_effect(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(MIRROR, "scroll", cfg({}))
+    start_temporary(ledfx, BIRD, "rainbow")
+    start_temporary(ledfx, MIRROR, "rainbow")
+
+    ledfx.virtuals.fire_all_fallbacks()
+
+    assert running_type(ledfx, BIRD) == "singleColor"
+    assert running_type(ledfx, MIRROR) == "scroll"
+
+
+def test_its_finished_cycle_ends_a_temporary_effect(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    temporary = start_temporary(ledfx, BIRD, "rainbow")
+
+    temporary_effects_of(ledfx)._on_effect_cycle_complete(
+        EffectCycleCompleteEvent(BIRD, temporary.effect.id)
+    )
+
+    assert running_type(ledfx, BIRD) == "singleColor"
+
+
+def test_a_cycle_of_another_effect_changes_nothing(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    first = start_temporary(ledfx, BIRD, "rainbow")
+    start_temporary(ledfx, BIRD, "scroll")  # renewal: first no longer runs
+    ledfx.virtuals.set_effect(MIRROR, "rainbow", cfg({}))  # not temporary
+    mirror_effect = ledfx.virtuals.get_or_raise(MIRROR).active_effect
+
+    for event in (
+        EffectCycleCompleteEvent(BIRD, first.effect.id),
+        EffectCycleCompleteEvent(MIRROR, mirror_effect.id),
+    ):
+        temporary_effects_of(ledfx)._on_effect_cycle_complete(event)
+
+    assert running_type(ledfx, BIRD) == "scroll"
+    assert running_type(ledfx, MIRROR) == "rainbow"
+
+
+def test_the_cycle_listener_is_registered(ledfx: MagicMock) -> None:
+    listeners = [call.args[0] for call in ledfx.events.add_listener.call_args_list]
+    assert temporary_effects_of(ledfx)._on_effect_cycle_complete in listeners
+
+
+def test_a_new_core_gets_its_own_and_the_old_stops_listening(
+    ledfx: MagicMock,
+) -> None:
+    stop_old_listener = MagicMock()
+    ledfx.events.add_listener.return_value = stop_old_listener
+    ledfx.virtuals._bind_temporary_effects()  # the old core's, with that remover
+    old = temporary_effects_of(ledfx)
+    new_core = fake_ledfx()
+
+    ledfx.virtuals.reset_for_core(new_core)
+
+    stop_old_listener.assert_called_once()
+    new = temporary_effects_of(ledfx)  # the same manager, now bound to new_core
+    assert new is not old
+    listeners = [call.args[0] for call in new_core.events.add_listener.call_args_list]
+    assert new._on_effect_cycle_complete in listeners
+
+
+# ---- the loop thread ---------------------------------------------------
+
+
+def on_the_loop(running: LoopInThread, call: Callable[[], T]) -> T:
+    """Run call on running's loop thread, after anything handed to it
+    before, and return what it returned."""
+
+    async def run_call() -> T:
+        return call()
+
+    return asyncio.run_coroutine_threadsafe(run_call(), running.loop).result(timeout=5)
+
+
+@pytest.fixture
+def core_on_a_loop(ledfx: MagicMock) -> Iterator[tuple[MagicMock, LoopInThread]]:
+    """The fake core with a real event loop running on another thread; the
+    test runs off it, as Sendspin's thread does."""
+    with loop_running_in_another_thread() as running:
+        ledfx.loop = running.loop
+        # Bind again, as for a new core: the component takes the real loop.
+        ledfx.virtuals._bind_temporary_effects()
+        yield ledfx, running
+
+
+def read_running_on(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).running_on(virtual)
+
+
+def end(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).end(virtual)
+
+
+def end_all(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).end_all()
+
+
+def fire_fallback(core: MagicMock, virtual: Virtual) -> None:
+    core.virtuals.fire_fallback(VirtualIdStr(virtual.id))
+
+
+@pytest.mark.parametrize("call", [read_running_on, end, end_all, fire_fallback])
+def test_its_loop_only_methods_raise_off_the_loop(
+    core_on_a_loop: tuple[MagicMock, LoopInThread],
+    call: Callable[[MagicMock, Virtual], None],
+) -> None:
+    core, _running = core_on_a_loop
+    virtual = core.virtuals.get_or_raise(BIRD)
+    with pytest.raises(RuntimeError, match="event loop thread"):
+        call(core, virtual)
+
+
+def test_a_start_off_the_loop_is_handed_to_the_loop(
+    core_on_a_loop: tuple[MagicMock, LoopInThread],
+) -> None:
+    """Until #2183, Sendspin's now-playing provider starts temporary
+    effects from its own thread."""
+    core, running = core_on_a_loop
+    core.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    virtual = core.virtuals.set_effect(BIRD, "rainbow", cfg({}), fallback=30.0)
+
+    temporary = on_the_loop(
+        running, lambda: temporary_effects_of(core).running_on(virtual)
+    )
+
+    assert temporary is not None and temporary.effect is virtual.active_effect
+    assert temporary.previous is not None and temporary.previous.type == "singleColor"
+    on_the_loop(running, temporary_effects_of(core).end_all)  # cancels its timer
+
+
+def test_a_drop_off_the_loop_is_handed_to_the_loop(
+    core_on_a_loop: tuple[MagicMock, LoopInThread],
+) -> None:
+    core, running = core_on_a_loop
+    virtual = core.virtuals.set_effect(BIRD, "rainbow", cfg({}), fallback=30.0)
+    core.virtuals.set_effect(BIRD, "scroll", cfg({}))
+
+    assert on_the_loop(
+        running, lambda: temporary_effects_of(core).running_on(virtual)
+    ) is (None)

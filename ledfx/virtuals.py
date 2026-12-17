@@ -40,13 +40,17 @@ from ledfx.effects.oneshots.oneshot import Flash, Oneshot
 from ledfx.errors import Conflict, Invalid, NotFound, ensure_writable
 from ledfx.events import (
     EffectClearedEvent,
-    EffectCycleCompleteEvent,
     EffectSetEvent,
     Event,
     GlobalPauseEvent,
     VirtualConfigUpdateEvent,
     VirtualPauseEvent,
     VirtualUpdateEvent,
+)
+from ledfx.temporary_effects import (
+    PreviousEffect,
+    TemporaryEffects,
+    effect_to_bring_back,
 )
 from ledfx.transitions import Transitions
 from ledfx.utils import (
@@ -219,12 +223,6 @@ class Virtual:
         self._os_active = False
         self.lock = threading.Lock()
         self.clear_handle = None
-        self.fallback_effect_type = None
-        self.fallback_active = False
-        self.fallback_fire = False
-        self.fallback_config = None
-        self.fallback_timer = None
-        self.fallback_suppress_transition = False
         self._streaming = False
         self.complex_segments = config.complex_segments
 
@@ -514,82 +512,19 @@ class Virtual:
 
         self._device_remap = device_remap
 
-    def set_fallback(self):
-        """
-        Sets the active effect to the stored fallback effect if available.
-        """
-
-        if self.fallback_active:
-            if self.fallback_effect_type is not None:
-                effect = self._ledfx.effects.create(
-                    ledfx=self._ledfx,
-                    type=self.fallback_effect_type,
-                    config=self.fallback_config,
-                )
-                self.set_effect(effect, fallback=None)
-                self.update_effect_config(effect)
-                _LOGGER.info("%s set_fallback: suppress = False", self.name)
-            else:
-                # there was no active effect when the fallback effect started
-                self.clear_effect()
-                # and make sure we save the config with the effect removed
-                entry = self.entry
-                if entry is not None:
-                    entry.effect = None
-
-            self._ledfx.config_store.request_save()
-            self.fallback_clear()
-
-    def fallback_clear(self):
-        """clear down all fallback behaviours, normally called after a fallback has completed"""
-        self.fallback_effect_type = None
-        if self.fallback_timer is not None:
-            self.fallback_timer.cancel()
-            self.fallback_timer = None
-        self.fallback_suppress_transition = False
-        self.fallback_active = False
-        _LOGGER.info("%s fallback_clear: suppress = False", self.name)
-
-    def fallback_start(self, fallback: float):
-        """Suppress transitions, clear and start the fallback timer
-        This funciton should only be called from within the virtual lock
-
-        Args:
-            fallback (float): Time in seconds to wait before firing the fallback
-        """
-        self.fallback_suppress_transition = True
-        _LOGGER.info("%s fallback_start: suppress = True", self.name)
-
-        if self.fallback_timer is not None:
-            self.fallback_timer.cancel()
-        _LOGGER.info("Setting fallback timer for %s seconds", fallback)
-        self.fallback_timer = threading.Timer(fallback, self.fallback_fire_set)
-        self.fallback_timer.start()
-        self.fallback_active = True
-
-    def fallback_fire_set_with_lock(self):
-        """Use this function to trigger a fallback from an external source such as api calls"""
-        with self.lock:
-            self.fallback_fire_set()
-
-    def fallback_fire_set(self):
-        """clear fallback timers and trigger the fallback to enact"""
-        if self.fallback_timer is not None:
-            self.fallback_timer.cancel()
-            self.fallback_timer = None
-        if self.fallback_active:
-            _LOGGER.info("%s fallback_fire_set", self.name)
-            self.fallback_fire = True
-
-    def set_effect(self, effect, fallback: float | None = None):
+    def set_effect(self, effect, *, transition: bool = True):
         """
         Sets the active effect for the virtual device.
 
         Args:
             effect: The effect to set as the active effect.
-            fallback: If not None, the current active effect is set as the fallback effect
-                      and a fallback timer triggered for fallback seconds
-                      If None, the new effect is set and any existing fallback timer is cleared
+            transition: Whether to blend from the previous effect (with the
+                        virtual's transition settings).
+
+        A primitive: only the Virtuals manager calls it (TemporaryEffects
+        changes effects through the manager), and the manager decides the
+        transition (Virtuals._swap_effect), so that a temporary effect cuts
+        in and out with none.
 
         Raises:
             ValueError: If no configured device segments are available.
@@ -604,22 +539,10 @@ class Virtual:
                 _LOGGER.warning(error)
                 raise ValueError(error)
 
-            if fallback is not None:
-                _LOGGER.info("Fallback requested")
-                if self._active_effect is None:
-                    _LOGGER.info("No current _active_effect to fallback to")
-                    self.fallback_effect_type = None
-                elif not self.fallback_active:
-                    self.fallback_effect_type = self._active_effect.type
-                    self.fallback_config = self._active_effect.config
-                    _LOGGER.info("Setting fallback to %s", self.fallback_effect_type)
-                # else: don't let new fallbacks override active fallbacks, just bump the timer
-                self.fallback_start(fallback)
-
             if (
-                self._config.transition_mode != "None"
+                transition
+                and self._config.transition_mode != "None"
                 and self._config.transition_time > 0
-                and not self.fallback_suppress_transition
             ):
                 self.transition_frame_total = (
                     self.refresh_rate * self._config.transition_time
@@ -635,11 +558,6 @@ class Virtual:
                 # no transition effect to clean up, so clear the active effect now!
                 self.clear_active_effect()
                 self.clear_transition_effect()
-
-            if fallback is None:
-                # any effect being set without fallback will clear the fallback
-                # remove suppression of transitions
-                self.fallback_clear()
 
             self.flush_pending_clear_frame()
 
@@ -675,15 +593,21 @@ class Virtual:
         self._transition_effect = self._active_effect
         self._active_effect = None
 
-    def clear_effect(self):
+    def clear_effect(self, *, transition: bool = True):
+        """Stop the running effect: fade it out (unless transition is
+        False), then blank the virtual and pause it.
+
+        A primitive: only the Virtuals manager calls it (TemporaryEffects
+        changes effects through the manager), and the manager decides the
+        transition (Virtuals._stop_effect)."""
         with self.lock:
             self._ledfx.events.fire_event(EffectClearedEvent(self.id))
             self.clear_transition_effect()
 
             if (
-                self._config.transition_mode != "None"
+                transition
+                and self._config.transition_mode != "None"
                 and self._config.transition_time > 0
-                and not self.fallback_suppress_transition
             ):
                 self._transition_effect = self._active_effect
                 self._active_effect = DummyEffect(self.effective_pixel_count)
@@ -698,9 +622,7 @@ class Virtual:
 
             self.flush_pending_clear_frame()
 
-            delay = (
-                0 if self.fallback_suppress_transition else self._config.transition_time
-            )
+            delay = self._config.transition_time if transition else 0
             self.clear_handle = self._ledfx.loop.call_later(delay, self.clear_frame)
 
     def flush_pending_clear_frame(self):
@@ -832,10 +754,6 @@ class Virtual:
             if not self._active:
                 break
             start_time = time.perf_counter()
-
-            if self.fallback_fire:
-                self.set_fallback()
-                self.fallback_fire = False
 
             # An exception here would end the thread and freeze the virtual
             # while it still reports active; log it (rate-limited) and carry on.
@@ -1610,16 +1528,17 @@ class Virtuals:
             self._remove_shutdown_listener = self._ledfx.events.add_listener(
                 self._on_shutdown, Event.LEDFX_SHUTDOWN
             )
-            self._listen_for_effect_cycles()
+            self._bind_temporary_effects()
 
-    def _listen_for_effect_cycles(self) -> None:
-        """Listen for finished effect cycles on the current core's event
-        bus, and no longer on an earlier core's."""
-        remove = getattr(self, "_remove_cycle_listener", None)
-        if callable(remove):
-            remove()
-        self._remove_cycle_listener = self._ledfx.events.add_listener(
-            self._on_effect_cycle_complete, Event.EFFECT_CYCLE_COMPLETE
+    def _bind_temporary_effects(self) -> None:
+        """Give the manager its own TemporaryEffects on the current core's
+        loop and events, closing the one bound to an earlier core so its
+        cycle listener goes with it."""
+        previous_core_temporary_effects = getattr(self, "_temporary_effects", None)
+        if previous_core_temporary_effects is not None:
+            previous_core_temporary_effects.close()
+        self._temporary_effects = TemporaryEffects(
+            self, self._ledfx.loop, self._ledfx.events
         )
 
     def _on_shutdown(self, e: Event) -> None:
@@ -1779,6 +1698,8 @@ class Virtuals:
     def destroy(self, id):
         if id not in self._virtuals:
             raise AttributeError(f"Object with id '{id}' does not exist.")
+        # Its temporary effect's timer must not run once it is gone.
+        self._temporary_effects.drop(self._virtuals[id])
         del self._virtuals[id]
         self._ledfx.preview_sampler.forget(False, id)
 
@@ -1788,22 +1709,10 @@ class Virtuals:
     def values(self):
         return self._virtuals.values()
 
-    def fire_all_fallbacks(self):
-        for virtual in self.values():
-            virtual.set_fallback()
-
-    def _on_effect_cycle_complete(self, event: EffectCycleCompleteEvent) -> None:
-        """An effect finished a cycle (texter2d: its text scrolled past). If
-        it is the effect running on its virtual, a fallback (temporary)
-        effect it runs as ends; a normal effect carries on. Runs on the
-        loop, as event listeners do."""
-        virtual = self._virtuals.get(event.virtual_id)
-        if virtual is None:
-            return
-        effect = virtual.active_effect
-        if not isinstance(effect, Effect) or effect.id != event.effect_id:
-            return  # that effect no longer runs here
-        virtual.fallback_fire_set_with_lock()
+    def fire_all_fallbacks(self) -> None:
+        """End every temporary effect now: the effects they replaced come
+        back (shutdown)."""
+        self._temporary_effects.end_all()
 
     def pause_all(self) -> None:
         """Toggle the global pause (the --pause-all flag and MQTT)."""
@@ -2091,7 +2000,7 @@ class Virtuals:
     def _delete_virtual(self, virtual: Virtual) -> None:
         """Stop a virtual, clear it off its devices and forget it: the
         registry, its stored entry and the scenes. Does not save."""
-        virtual.clear_effect()
+        self._stop_effect(virtual)
         # Finish the clear now: a deferred clear_frame would run after destroy
         # and flush through devices whose segments still name this virtual.
         # Calibration would flush its pattern instead of the black frame.
@@ -2210,7 +2119,9 @@ class Virtuals:
                     raise _stale_stored(err) from err
         try:
             if effect is not None:
-                virtual.set_effect(effect)
+                self._swap_effect(virtual, effect)
+                # A normal effect replaces a temporary one.
+                self._temporary_effects.drop(virtual)
             virtual.active = active
         except (ValueError, RuntimeError) as err:  # the virtual cannot run
             if effect is not None:
@@ -2363,7 +2274,7 @@ class Virtuals:
         """Stop the running effect (it stays in the history)."""
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
-        virtual.clear_effect()
+        self._stop_effect(virtual)
         if store:
             entry = virtual.entry
             if entry is not None:
@@ -2406,7 +2317,7 @@ class Virtuals:
             "Deleting effect %s for virtual %s from effects", type_id, virtual_id
         )
         if running:
-            virtual.clear_effect()
+            self._stop_effect(virtual)
             if entry is not None:
                 entry.effect = None
         if entry is not None:
@@ -2416,7 +2327,61 @@ class Virtuals:
     def fire_fallback(self, virtual_id: VirtualIdStr) -> None:
         """End a temporary effect now (runtime only, allowed in safe mode)."""
         _LOGGER.info("Fire fallback for virtual %s", virtual_id)
-        self.get_or_raise(virtual_id).fallback_fire_set_with_lock()
+        self._temporary_effects.end(self.get_or_raise(virtual_id))
+
+    def _swap_effect(
+        self, virtual: Virtual, effect: Effect, *, temporary: bool = False
+    ) -> None:
+        """Run effect on virtual: the one place the manager swaps effects
+        in. A temporary effect cuts in with no transition, as does any
+        effect while a temporary one runs; otherwise the virtual's
+        transition settings apply. Raises what Virtual.set_effect raises."""
+        if temporary or self._temporary_effects.is_running(virtual):
+            virtual.set_effect(effect, transition=False)
+        else:
+            virtual.set_effect(effect)
+
+    def _stop_effect(self, virtual: Virtual) -> None:
+        """Stop virtual's running effect: the one place the manager clears
+        effects. With no transition while a temporary effect runs, as
+        _swap_effect; stores nothing."""
+        if self._temporary_effects.is_running(virtual):
+            virtual.clear_effect(transition=False)
+        else:
+            virtual.clear_effect()
+
+    def restore_after_temporary(
+        self, virtual: Virtual, previous: PreviousEffect | None
+    ) -> None:
+        """A temporary effect on virtual has ended (TemporaryEffects calls
+        this, on the loop): bring back previous, the effect it replaced, or
+        clear the virtual if nothing ran before it. The temporary effect
+        cuts out with no transition (TemporaryEffects has already let it
+        go, so _swap_effect would not know), and the result is stored as
+        the virtual's effect."""
+        with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
+            if previous is None:
+                virtual.clear_effect(transition=False)
+                entry = virtual.entry
+                if entry is not None:
+                    entry.effect = None
+                return
+            effect = self._ledfx.effects.create(
+                ledfx=self._ledfx, type=previous.type, config=previous.config
+            )
+            try:
+                virtual.set_effect(effect, transition=False)
+            except (ValueError, RuntimeError) as err:
+                self._discard_refused(virtual, effect)
+                _LOGGER.warning(
+                    "Virtual %s: could not bring back %s after its temporary "
+                    "effect: %s",
+                    virtual.id,
+                    previous.type,
+                    err,
+                )
+                return
+            virtual.update_effect_config(effect)
 
     def _start_effect(
         self,
@@ -2437,13 +2402,19 @@ class Virtuals:
         at runtime and stored.
 
         Raises EffectRejected (the effect unregistered) when the virtual
-        refuses it."""
+        refuses it, and then no temporary effect starts."""
         was_active = virtual.active
+        previous = effect_to_bring_back(virtual)
+        starts_temporary = fallback is not None
         try:
-            virtual.set_effect(effect, fallback=fallback)
+            self._swap_effect(virtual, effect, temporary=starts_temporary)
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
             raise EffectRejected(effect, str(err)) from err
+        if fallback is None:
+            self._temporary_effects.drop(virtual)
+        else:
+            self._temporary_effects.start(virtual, effect, fallback, previous)
         if store:
             virtual.update_effect_config(effect)
         if keep_active:
@@ -2707,7 +2678,8 @@ class Virtuals:
         except Exception:  # noqa: BLE001
             # Be defensive: don't crash if events shape differs
             self._remove_shutdown_listener = None
-        self._listen_for_effect_cycles()
+        # Temporary effects of the old core end with it.
+        self._bind_temporary_effects()
 
     def check_and_deactivate_devices(self):
         """

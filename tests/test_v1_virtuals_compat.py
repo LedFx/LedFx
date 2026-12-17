@@ -26,6 +26,7 @@ from tests.test_utilities.virtuals_core import (
     entry_ids,
     flashes,
     running_core,
+    temporary_effects_of,
 )
 from tests.v1_golden.harness import build_app
 
@@ -147,17 +148,16 @@ async def test_v1_put_colour_with_a_fallback_arms_the_fallback(
         # In place: nothing restarts, so the fallback is dropped.
         response = await client.put(path, json={"config": {"speed": 4}, "fallback": 30})
         assert (await response.json())["status"] == "success"
-        assert not virtual.fallback_active
+        assert temporary_effects_of(ledfx).running_on(virtual) is None
         # A colour change restarts the effect as a fallback.
         response = await client.put(
             path, json={"config": {"color": "#00ff00"}, "fallback": 30}
         )
         assert (await response.json())["status"] == "success"
-    try:
-        assert virtual.fallback_active
-        assert virtual.fallback_effect_type == "singleColor"
-    finally:
-        virtual.fallback_clear()
+    temporary = temporary_effects_of(ledfx).running_on(virtual)
+    assert temporary is not None
+    assert temporary.previous is not None
+    assert temporary.previous.type == "singleColor"
 
 
 async def test_v1_refused_activations_leave_the_registry_alone(

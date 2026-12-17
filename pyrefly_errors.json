@@ -16388,27 +16388,6 @@
       "severity": "error"
     },
     {
-      "column": 37,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 32,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 29,
       "path": "ledfx/virtuals.py",
       "name": "implicit-any-type-argument",

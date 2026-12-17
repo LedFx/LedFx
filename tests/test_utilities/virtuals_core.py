@@ -17,6 +17,7 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import Effects
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
+from ledfx.temporary_effects import TemporaryEffects
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, Virtuals
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -83,7 +84,8 @@ class FakeDevices:
 
 def install_virtuals(ledfx: MagicMock) -> MagicMock:
     """Give a fake_ledfx() core devices "strip" (50 px) and "matrix" (64 px),
-    colors, gradients and the real Effects and Virtuals managers.
+    colors, gradients and the real Effects and Virtuals managers (the
+    Virtuals manager builds its own TemporaryEffects).
 
     Its audio source is a stub of the class audio effects expect, or the
     first one started would replace it with a real source that opens a
@@ -98,6 +100,12 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
     Virtuals._instance = None
     ledfx.virtuals = Virtuals(ledfx)
     return ledfx
+
+
+def temporary_effects_of(ledfx: MagicMock) -> TemporaryEffects:
+    """The TemporaryEffects the core's Virtuals manager owns, for tests to
+    look inside."""
+    return ledfx.virtuals._temporary_effects
 
 
 def add_virtual(
@@ -166,12 +174,10 @@ def no_render(virtual: Virtual) -> None:
 
 
 def stop_virtuals(ledfx: MagicMock) -> None:
-    """Cancel fallback timers and join every effect thread, including those of
-    effects whose virtual was deleted mid-transition."""
+    """Join every effect thread, including those of effects whose virtual
+    was deleted mid-transition."""
     for virtual in list(ledfx.virtuals.values()):
         virtual._active = False
-        if virtual.fallback_timer is not None:
-            virtual.fallback_timer.cancel()
     for effect in list(ledfx.effects.values()):
         if effect.is_active:
             effect._deactivate()
