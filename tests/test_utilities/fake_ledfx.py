@@ -24,4 +24,10 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.config_store.device_entry.side_effect = partial(
         ConfigStore.device_entry, ledfx.config_store
     )
+    # The real transaction over the real data: a failed one restores it and
+    # requests no save; a successful one calls the mocked request_save once.
+    ledfx.config_store._open_transaction = None
+    ledfx.config_store.transaction.side_effect = partial(
+        ConfigStore.transaction, ledfx.config_store
+    )
     return ledfx
