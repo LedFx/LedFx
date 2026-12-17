@@ -28,7 +28,6 @@ if TYPE_CHECKING:
 # -- Project information -----------------------------------------------------
 
 PROJECT_PACKAGE_NAME = PROJECT_NAME
-PROJECT_AUTHOR = PROJECT_AUTHOR  # noqa: PLW0127
 PROJECT_COPYRIGHT = (
     f" 2018-{datetime.datetime.now().astimezone().year}, {PROJECT_AUTHOR}"
 )

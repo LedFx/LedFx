@@ -997,7 +997,7 @@ class RegistryLoader:
                 )
                 if _config is None:
                     return None
-            obj = _cls(config=_config, *args, **kwargs)  # noqa: B026
+            obj = _cls(*args, config=_config, **kwargs)
         else:
             obj = _cls(*args, **kwargs)
 

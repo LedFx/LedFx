@@ -72,7 +72,11 @@ def test_corrupt_json_enters_safe_mode_and_never_overwrites(
 
 def test_top_level_non_object_is_corrupt(tmp_path: Path) -> None:
     _write(tmp_path, "[1, 2]")
-    assert ConfigStore.load(str(tmp_path)).error is not None
+    store = ConfigStore.load(str(tmp_path))
+    assert store.error == (
+        "config.json is not valid JSON: top level is not a JSON object"
+    )
+    assert _backups(tmp_path, "DECODE")
 
 
 def test_legacy_file_is_migrated_backed_up_and_saved(tmp_path: Path) -> None:
