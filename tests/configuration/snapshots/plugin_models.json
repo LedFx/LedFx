@@ -67,6 +67,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -166,6 +177,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -278,6 +300,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -403,6 +436,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -545,6 +589,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -869,6 +924,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -976,6 +1042,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -1223,6 +1300,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -1409,6 +1497,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -1540,6 +1639,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient_roll": {
     "default": 0,
@@ -1848,6 +1958,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -1956,6 +2077,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -2061,6 +2193,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -2297,6 +2440,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -2390,6 +2544,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -2518,6 +2683,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -3227,6 +3403,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -3366,6 +3553,17 @@
     "minimum": 0.01,
     "title": "Modulation Speed",
     "type": "number"
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -3986,6 +4184,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -4102,6 +4311,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -4200,6 +4420,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -4309,6 +4540,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -4416,6 +4658,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -4697,6 +4950,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -4812,6 +5076,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -4987,6 +5262,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -5259,6 +5545,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -5489,6 +5786,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -5669,6 +5977,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -5834,6 +6153,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -6489,6 +6819,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient_roll": {
     "default": 0,
     "description": "Amount to shift the gradient",
@@ -6662,6 +7003,17 @@
     "title": "Modulation Speed",
     "type": "number"
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -6823,6 +7175,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -7003,6 +7366,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -7541,6 +7915,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -7707,6 +8092,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -7951,6 +8347,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -8097,6 +8504,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -8225,6 +8643,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -8600,6 +9029,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -8739,6 +9179,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -8894,6 +9345,17 @@
      "description": false
     },
     "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",

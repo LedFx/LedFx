@@ -20,7 +20,7 @@ from ledfx.nowplaying.models import TrackMetadata
 from ledfx.utilities.security_utils import MAX_IMAGE_SIZE_BYTES
 
 if TYPE_CHECKING:
-    from ledfx.nowplaying.service import NowPlayingService
+    from ledfx.nowplaying.service import NowPlayingService, PreparedArtwork
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,7 +59,7 @@ class SendspinNowPlayingProvider:
         self._ledfx = ledfx
         self._last_artwork_url: str | None = None
         self._fallback: asyncio.Task[None] | None = None
-        self._download: asyncio.Task[tuple] | None = None
+        self._download: asyncio.Task[tuple[bytes, str] | tuple[None, None]] | None = None
         self._worker: asyncio.Task[None] | None = None
         self._pending: bytes | None = None
         self._ready: tuple[bytes, str, str] | None = None
@@ -185,7 +185,7 @@ class SendspinNowPlayingProvider:
             asyncio.to_thread(service._download_image, url)
         )
         data, mime = await asyncio.shield(self._download)
-        if not data:
+        if not data or mime is None:
             self._record_failure(url)
             return
         self._ready = (data, mime, url)
@@ -224,7 +224,7 @@ class SendspinNowPlayingProvider:
     @staticmethod
     def _prepare(
         service: "NowPlayingService", payload: bytes, mime: str | None, url: str | None
-    ):
+    ) -> "PreparedArtwork | None":
         if mime:
             return service.prepare_artwork(SOURCE_ID, payload, mime, url)
         try:
@@ -240,14 +240,16 @@ class SendspinNowPlayingProvider:
 
     async def _process(self, service: "NowPlayingService") -> None:
         """One writer. A ready fallback gets a turn before the next queued frame."""
-        while self._ready or self._pending:
+        while True:
             generation = self._generation
             if self._ready:
                 payload, mime, url = self._ready
                 self._ready = None
-            else:
+            elif self._pending:
                 payload, self._pending = self._pending, None
                 mime = url = None
+            else:
+                break
             try:
                 cover = await asyncio.to_thread(
                     self._prepare, service, payload, mime, url

@@ -12,6 +12,7 @@ import os
 import tempfile
 import time
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 
 from PIL import Image
 from pydantic import ValidationError
@@ -59,6 +60,9 @@ from ledfx.utilities.security_utils import (
     validate_url_safety,
 )
 
+if TYPE_CHECKING:
+    from ledfx.virtuals import Virtual
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -96,7 +100,7 @@ class PreparedArtwork:
     """Keep staged bytes private until the provider accepts this result."""
 
     reference: ArtworkReference
-    staging: tempfile.TemporaryDirectory | None = None
+    staging: tempfile.TemporaryDirectory[str] | None = None
     staged_path: str | None = None
 
     def discard(self) -> None:
@@ -249,7 +253,7 @@ class NowPlayingService:
 
         # Download the image
         data, detected_content_type = self._download_image(url)
-        if data is None:
+        if data is None or detected_content_type is None:
             _LOGGER.warning("Failed to download artwork from %s", url_for_log(url))
             return False
 
@@ -580,9 +584,11 @@ class NowPlayingService:
         self._ledfx.config.now_playing = NowPlayingConfig.model_validate(self._config)
         self._ledfx.config_store.request_save()
 
-    def follows_gradient(self, virtual, *, album: bool = False) -> bool:
+    def follows_gradient(
+        self, virtual: "Virtual | None", *, album: bool = False
+    ) -> bool:
         """Resolve the global choice even when an effect starts mid-track."""
-        if self._ledfx.config_store.read_only:
+        if self._ledfx.virtuals.is_config_read_only():
             return False
         if album:
             return True
@@ -872,7 +878,7 @@ class NowPlayingService:
 
     def _store_artwork(
         self, data: bytes, content_type: str, *, config_dir: str | None = None
-    ) -> tuple:
+    ) -> tuple[str | None, dict[str, dict[str, object]] | None, int | None, int | None]:
         """Save artwork bytes via the asset management system.
 
         Uses save_asset() with allow_overwrite=True for secure, validated,
@@ -897,7 +903,7 @@ class NowPlayingService:
         success, absolute_path, error = save_asset(
             config_dir, relative_path, data, allow_overwrite=True, staged=staged
         )
-        if not success:
+        if not success or absolute_path is None:
             _LOGGER.error("Failed to save artwork via asset system: %s", error)
             return None, None, None, None
 
@@ -918,7 +924,7 @@ class NowPlayingService:
 
         return absolute_path, gradients, width, height
 
-    def _download_image(self, url: str) -> tuple:
+    def _download_image(self, url: str) -> tuple[bytes, str] | tuple[None, None]:
         """Download an image from *url* with security validation.
 
         Returns:
