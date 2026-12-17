@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import (
     ApplyConfigResult,
     GlobalEffectUpdate,
@@ -52,6 +52,7 @@ MUTATORS: tuple[str, ...] = (
     "set_active",
     "patch",
     "remove",
+    "remove_device",
     "set_paused",
     "set_effect",
     "patch_effect",
@@ -310,6 +311,7 @@ CRUD_CHANGES: dict[str, Callable[[Virtuals], object]] = {
     "set-active": lambda v: v.set_active(BIRD, False),
     "patch": lambda v: v.patch(BIRD, VirtualChanges(active=False)),
     "remove": lambda v: v.remove(BIRD),
+    "remove-device": lambda v: v.remove_device(DeviceIdStr("strip")),
 }
 
 

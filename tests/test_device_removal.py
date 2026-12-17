@@ -18,8 +18,9 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.api.device import DeviceEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import Scene, Segment
+from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.events import EffectClearedEvent
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _call, _reason
@@ -83,9 +84,14 @@ async def remove_own_virtual(ledfx: MagicMock) -> None:
     ledfx.virtuals.remove(VirtualIdStr("strip"))
 
 
+async def remove_through_the_manager(ledfx: MagicMock) -> None:
+    ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+
+
 REMOVE_STRIP: dict[str, Callable[[MagicMock], Awaitable[None]]] = {
     "v1-route": delete_through_v1_route,
     "own-virtual": remove_own_virtual,
+    "manager": remove_through_the_manager,
 }
 
 remove_strip_ways = pytest.mark.parametrize(
@@ -150,11 +156,11 @@ async def test_other_virtuals_are_left_alone(
 
 
 @remove_strip_ways
-async def test_the_config_is_saved(
+async def test_the_config_is_saved_once(
     ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
 ) -> None:
     await remove_strip(ledfx)
-    ledfx.config_store.request_save.assert_called()
+    ledfx.config_store.request_save.assert_called_once()
 
 
 async def test_an_emptied_device_virtual_takes_its_device_too(
@@ -196,9 +202,12 @@ def cleared_virtual_ids(ledfx: MagicMock) -> list[str]:
     return cleared
 
 
-async def test_each_removed_virtual_clears_its_effect_once(ledfx: MagicMock) -> None:
+@remove_strip_ways
+async def test_each_removed_virtual_clears_its_effect_once(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
     ledfx.events.fire_event.reset_mock()
-    await delete_through_v1_route(ledfx)
+    await remove_strip(ledfx)
     assert sorted(cleared_virtual_ids(ledfx)) == GONE_WITH_STRIP
 
 
@@ -229,3 +238,50 @@ async def test_a_kept_virtual_restarts_its_effect_on_what_is_left(
     await remove_strip(ledfx)
     assert span.active_effect is not None
     assert span.active_effect.pixel_count == 64
+
+
+def test_the_manager_refuses_in_safe_mode(ledfx: MagicMock) -> None:
+    enter_safe_mode(ledfx)
+    with pytest.raises(SafeMode):
+        ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+    assert ledfx.devices.get("strip") is not None
+    assert device_ids(ledfx) == ["strip", "matrix"]
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def test_an_unknown_device_is_not_found(ledfx: MagicMock) -> None:
+    with pytest.raises(NotFound, match="Device 'nope' not found"):
+        ledfx.virtuals.remove_device(DeviceIdStr("nope"))
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def test_a_virtual_that_refuses_its_kept_segments_stops_the_removal(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing changes: the virtuals shrunk before it get their segments
+    back, nothing is removed and nothing is saved."""
+    ledfx.virtuals.set_segments(
+        VirtualIdStr("matrix"),
+        [Segment("matrix", 0, 63, False), Segment("strip", 0, 9, False)],
+    )
+    both_devices = [["matrix", 0, 63, False], ["strip", 0, 9, False]]
+    ledfx.config_store.request_save.reset_mock()
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    effect = span.active_effect
+    assert effect is not None
+    # Refuses the smaller size once, then restarts at the old one.
+    refuse_once = MagicMock(side_effect=[ValueError("too few pixels"), None])
+    monkeypatch.setattr(effect, "activate", refuse_once)
+
+    with pytest.raises(Conflict, match="too few pixels"):
+        ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    assert matrix.segments == both_devices
+    assert matrix.entry is not None
+    assert matrix.entry.segments == both_devices
+    assert span.segments == [["strip", 0, 9, False], ["matrix", 0, 63, False]]
+    assert ledfx.devices.get("strip") is not None
+    for virtual_id in GONE_WITH_STRIP:
+        assert ledfx.virtuals.get(virtual_id) is not None
+    ledfx.config_store.request_save.assert_not_called()

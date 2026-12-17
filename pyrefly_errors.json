@@ -23087,20 +23087,6 @@
       "severity": "error"
     },
     {
-      "column": 44,
-      "path": "tests/test_virtual_device_deletion.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_cleanup_virtual_from_scenes` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "tests/test_virtual_device_deletion.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Self@_DummyDevice` is not assignable to parameter `self` with type `Device` in function `ledfx.devices.Device._cleanup_virtual_from_scenes`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "tests/test_virtual_device_deletion.py",
       "name": "implicit-any-parameter",
