@@ -542,10 +542,12 @@ class LedFxCore:
                 # Fire a shutdown event
                 self.events.fire_event(LedFxShutdownEvent())
 
-                # Stop audio device monitor
+                # Stop audio device monitor. On Linux it joins its thread
+                # (up to 2 s), so run it off the loop: the HTTP server is
+                # still accepting connections and must keep answering.
                 if self.audio_device_monitor:
                     try:
-                        self.audio_device_monitor.stop()
+                        await asyncio.to_thread(self.audio_device_monitor.stop)
                     except Exception as e:  # noqa: BLE001
                         _LOGGER.warning("Error stopping audio device monitor: %s", e)
 
