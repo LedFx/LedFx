@@ -36,7 +36,7 @@ def test_missing_file_creates_defaults(tmp_path: Path) -> None:
 
 
 def test_saved_file_keeps_legacy_version_marker_for_downgrades(tmp_path: Path) -> None:
-    # Review Focus 3: pre-overhaul builds must see configuration_version 2.3.6
+    # Pre-overhaul builds must see configuration_version 2.3.6.
     _write(tmp_path, {"schema_version": CURRENT_SCHEMA_VERSION, "port": 1})
     store = ConfigStore.load(str(tmp_path))
     store.data.port = 2
@@ -49,7 +49,6 @@ def test_saved_file_keeps_legacy_version_marker_for_downgrades(tmp_path: Path) -
 def test_corrupt_json_enters_safe_mode_and_never_overwrites(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Review Focus 2
     path = _write(tmp_path, "{not json")
     store = ConfigStore.load(str(tmp_path))
     assert store.error is not None

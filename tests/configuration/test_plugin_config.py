@@ -34,7 +34,7 @@ def test_declared_model_keeps_semantics() -> None:
 
 
 def test_ui_only_keys_are_preserved() -> None:
-    # Review Focus 1: frontend stores undeclared keys like gradient_name
+    # The frontend stores undeclared keys like gradient_name.
     cfg = Demo.model_validate({"name": "x", "gradient_name": "Rainbow"})
     assert cfg.as_dict()["gradient_name"] == "Rainbow"
     assert cfg.model_extra is not None
