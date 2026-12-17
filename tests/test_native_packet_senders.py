@@ -327,7 +327,8 @@ async def test_unchanged_dns_preserves_native_sender_and_frame(
     d = device(cls)
     with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
         d.activate()
-    old, pixels, generation = d._sender, d._pixels, d._generation
+    old, pixels = d._sender, d._pixels
+    started_before = d._sender_generation.current()
     assert old is not None and pixels is not None
     pixels[:] = [[17, 34, 51]]
     d.flush(pixels)
@@ -337,7 +338,9 @@ async def test_unchanged_dns_preserves_native_sender_and_frame(
         ):
             await d.resolve_address()
         assert d._sender is old and not old.closed
-        assert d._generation == generation and d._pixels is pixels
+        assert d._pixels is pixels
+        # An unchanged address supersedes nothing: earlier work still applies.
+        assert started_before.is_current()
         np.testing.assert_array_equal(pixels, [[17, 34, 51]])
         pixels[:] = [[18, 35, 52]]
         d.flush(pixels)
@@ -357,7 +360,8 @@ async def test_native_stateful_resolved_destination_change(
     d = device(cls)
     with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
         d.activate()
-        old, pixels, generation = d._sender, d._pixels, d._generation
+        old, pixels = d._sender, d._pixels
+        started_before = d._sender_generation.current()
         assert pixels is not None
         pixels[:] = [[17, 34, 51]]
         try:
@@ -367,7 +371,9 @@ async def test_native_stateful_resolved_destination_change(
             ):
                 await d.resolve_address()
             assert old is not None and old.closed and d._sender is not old
-            assert d._destination == "127.0.0.2" and d._generation == generation + 1
+            assert d._destination == "127.0.0.2"
+            # The new sender supersedes work started for the old one.
+            assert not started_before.is_current()
             assert d._pixels is pixels and d.is_active()
             np.testing.assert_array_equal(pixels, [[17, 34, 51]])
             d.flush(pixels)
@@ -462,7 +468,8 @@ async def test_resolved_candidate_failure_preserves_published_state(
     d = device(cls)
     with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
         d.activate()
-    old, generation, online = d._sender, d._generation, d._online
+    old, online = d._sender, d._online
+    started_before = d._sender_generation.current()
     callback = MagicMock()
     try:
         with (
@@ -476,7 +483,8 @@ async def test_resolved_candidate_failure_preserves_published_state(
             await d.resolve_address(callback)
         assert d._destination == "127.0.0.1" and d._online == online
         assert d._sender is old and old is not None and not old.closed
-        assert d._generation == generation
+        # The failed candidate superseded nothing: earlier work still applies.
+        assert started_before.is_current()
         callback.assert_not_called()
     finally:
         d.deactivate()

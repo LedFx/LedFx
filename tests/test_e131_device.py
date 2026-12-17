@@ -147,13 +147,16 @@ def test_stale_maintenance_start_cannot_cancel_replacement():
     d = device()
     with patch("ledfx.devices.e131.E131Sender", side_effect=capture):
         d.activate()
-        old, generation = d._sender, d._generation
+        # The loop has not yet run the maintenance start queued for the
+        # first sender when a config change replaces that sender.
+        queued_for_first_sender = d._ledfx.loop.call_soon_threadsafe.call_args
         d.update_config({"pixel_count": 2})
         current = d._sender
         assert current is not None
         task = MagicMock()
         with patch.object(d, "_maintenance_task", task):
-            d._start_maintenance(old, generation)
+            start_maintenance, first_sender, first_ticket = queued_for_first_sender.args
+            start_maintenance(first_sender, first_ticket)
             assert d._maintenance_task is task
             task.cancel.assert_not_called()
         d.deactivate()
@@ -434,7 +437,7 @@ async def test_dns_failed_candidate_keeps_live_sender_and_metadata(
         d.activate()
     old = d._sender
     assert old is not None
-    generation = d._generation
+    started_before = d._sender_generation.current()
     d._online = False
     completed = MagicMock()
     try:
@@ -448,11 +451,12 @@ async def test_dns_failed_candidate_keeps_live_sender_and_metadata(
             if resolver == "public":
                 await d.resolve_address(completed)
             else:
-                await d._resolve(d.config.ip_address, generation, completed)
+                await d._resolve(d.config.ip_address, started_before, completed)
         completed.assert_not_called()
         assert d._destination == "127.0.0.1" and not d._online
         assert d._sender is old and not old.closed and d.is_active()
-        assert d._generation == generation
+        # The failed candidate superseded nothing: earlier work still applies.
+        assert started_before.is_current()
         d.flush(np.array([[17, 34, 51]], dtype=float))
         assert old._engine.captures()[0][1] == "127.0.0.1:5568"
     finally:
@@ -465,7 +469,8 @@ async def test_unchanged_dns_preserves_live_sender_and_frame_buffer() -> None:
     d._destination = "127.0.0.1"
     with patch("ledfx.devices.e131.E131Sender", side_effect=capture):
         d.activate()
-    old, pixels, generation = d._sender, d._pixels, d._generation
+    old, pixels = d._sender, d._pixels
+    started_before = d._sender_generation.current()
     assert old is not None
     try:
         with (
@@ -475,7 +480,9 @@ async def test_unchanged_dns_preserves_live_sender_and_frame_buffer() -> None:
             await d.resolve_address()
         constructor.assert_not_called()
         assert d._sender is old and not old.closed
-        assert d._pixels is pixels and d._generation == generation
+        assert d._pixels is pixels
+        # An unchanged address supersedes nothing: earlier work still applies.
+        assert started_before.is_current()
     finally:
         d.deactivate()
 

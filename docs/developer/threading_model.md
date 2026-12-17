@@ -155,13 +155,15 @@ virtual.
 - `PreviewSampler` (`ledfx/preview.py`): render threads submit copies
   under a leaf lock; only the loop's `_tick` creates timers.
 - Hue (`ledfx/devices/hue.py`): `_schedule_activation` hands each
-  activation to the loop, and results from the executor are applied
-  only if the generation they started with is still current.
+  activation to the loop with the ticket of its session
+  (`_session_generation`), and results from the executor are applied
+  only while that ticket is current. `resolve_address` uses
+  `apply_if_current`.
 - E1.31 (`ledfx/devices/e131.py`: `_resolve`, `_start_maintenance`) and
   native packet devices (`ledfx/devices/native_packet.py`: `_resolve`):
-  work is handed to the loop with the generation it started with, and
-  its result is applied under `device_lock` only if that generation is
-  still current.
+  work is handed to the loop with the ticket of the sender it started for
+  (`_sender_generation`), and `_resolve` applies its result with
+  `apply_if_current` under `device_lock`.
 - `Integration._call_on_loop` (`ledfx/integrations/__init__.py`): paho
   callbacks hand their message to the loop and do nothing else.
 - `SilenceSceneController.report_volume` and the other `report_*` methods

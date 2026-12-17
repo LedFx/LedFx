@@ -88,7 +88,7 @@ async def test_artnet_dns_transaction_success_stale_and_failure() -> None:
     device._destination = "127.0.0.1"
     device.activate()
     old = device._sender
-    old_generation = device._generation
+    started_before = device._sender_generation.current()
     old_online = device._online
     try:
         with (
@@ -105,7 +105,8 @@ async def test_artnet_dns_transaction_success_stale_and_failure() -> None:
         assert device._destination == "127.0.0.1"
         assert device._online == old_online
         assert device._sender is old and old is not None and not old.closed
-        assert device._generation == old_generation
+        # The failed candidate superseded nothing: earlier work still applies.
+        assert started_before.is_current()
         callback = MagicMock()
 
         def check_published() -> None:
@@ -123,6 +124,9 @@ async def test_artnet_dns_transaction_success_stale_and_failure() -> None:
             await device.resolve_address(callback)
         assert old.closed and device._sender is not old
         callback.assert_called_once()
+        # The new sender supersedes a lookup started for the old one: its
+        # result is dropped.
+        assert not started_before.is_current()
         current = device._sender
         with (
             patch(
@@ -131,7 +135,7 @@ async def test_artnet_dns_transaction_success_stale_and_failure() -> None:
             ),
             patch.object(device, "_make_sender") as construct,
         ):
-            await device._resolve(device.config.ip_address, old_generation, callback)
+            await device._resolve(device.config.ip_address, started_before, callback)
         construct.assert_not_called()
         assert device._destination == "127.0.0.2" and device._sender is current
         callback.assert_called_once()

@@ -18,6 +18,7 @@ from ledfx_senders import (
 from typing_extensions import override
 
 from ledfx.devices import Device, NetworkedDevice, resolve_destination
+from ledfx.loop_thread import Generation, GenerationTicket, apply_if_current
 from ledfx.utils import BaseRegistry
 
 if TYPE_CHECKING:
@@ -35,7 +36,9 @@ class NativePacketDevice(NetworkedDevice):
             ArtNetSender | DDPSender | OPCSender | OSCSender | UDPRealtimeSender | None
         ) = None
         self._destination = None
-        self._generation = 0
+        # Advanced whenever the published sender changes: a lookup started
+        # for an earlier sender is stale.
+        self._sender_generation = Generation()
         self._requested = False
 
     @override
@@ -63,7 +66,7 @@ class NativePacketDevice(NetworkedDevice):
     ) -> None:
         old = self._sender
         self._sender = candidate
-        self._generation += 1
+        self._sender_generation.next()
         if old is not None:
             old.close()
 
@@ -82,9 +85,10 @@ class NativePacketDevice(NetworkedDevice):
                 self._schedule_resolution()
 
     def _schedule_resolution(self) -> None:
-        address, generation = self.config.ip_address, self._generation
+        address = self.config.ip_address
+        ticket = self._sender_generation.current()
         self._ledfx.loop.call_soon_threadsafe(
-            lambda: self._ledfx.loop.create_task(self._resolve(address, generation))
+            lambda: self._ledfx.loop.create_task(self._resolve(address, ticket))
         )
 
     @override
@@ -92,44 +96,54 @@ class NativePacketDevice(NetworkedDevice):
         self, success_callback: Callable[[], object] | None = None
     ) -> None:
         with self.device_lock:
-            address, generation = self.config.ip_address, self._generation
-        await self._resolve(address, generation, success_callback)
+            address = self.config.ip_address
+            ticket = self._sender_generation.current()
+        await self._resolve(address, ticket, success_callback)
 
     async def _resolve(
         self,
         address: str,
-        generation: int,
+        ticket: GenerationTicket,
         success_callback: Callable[[], object] | None = None,
     ) -> None:
-        try:
-            destination = await resolve_destination(
-                self._ledfx.loop, self._ledfx.thread_executor, address
-            )
-        except ValueError as error:
-            with self.device_lock:
-                if generation == self._generation and address == self.config.ip_address:
-                    self._online = False
-                    _LOGGER.warning("Device %s: %s", self.name, error)
-            return
-        with self.device_lock:
-            if generation != self._generation or address != self.config.ip_address:
-                return
-            candidate = None
-            if self._requested and (
-                self._sender is None or destination != self._destination
-            ):
-                self._validate_configuration()
-                candidate = self._make_sender(destination)
-            # Publish only after construction succeeds, keeping the live sender
-            # and DNS metadata consistent on candidate failure.
-            self._destination = destination
-            self._online = True
-            if candidate is not None:
-                self._replace(candidate)
-                if not self.is_active():
-                    Device.activate(self)
-        if success_callback is not None:
+        resolved = await apply_if_current(
+            resolve_destination(self._ledfx.loop, self._ledfx.thread_executor, address),
+            lock=self.device_lock,
+            is_current=lambda: self._lookup_is_current(address, ticket),
+            apply=self._use_destination,
+            failure=ValueError,
+            on_failure=self._mark_unresolved,
+        )
+        if resolved and success_callback is not None:
             success_callback()
+
+    def _lookup_is_current(self, address: str, ticket: GenerationTicket) -> bool:
+        """Whether a lookup of address, started in ticket's generation, may
+        still be applied: no newer sender, and the address unchanged."""
+        return ticket.is_current() and address == self.config.ip_address
+
+    def _use_destination(self, destination: str) -> None:
+        """Publish a resolved address, and a sender for it if one is wanted.
+        The caller holds device_lock."""
+        candidate = None
+        if self._requested and (
+            self._sender is None or destination != self._destination
+        ):
+            self._validate_configuration()
+            candidate = self._make_sender(destination)
+        # Publish only after construction succeeds, keeping the live sender
+        # and DNS metadata consistent on candidate failure.
+        self._destination = destination
+        self._online = True
+        if candidate is not None:
+            self._replace(candidate)
+            if not self.is_active():
+                Device.activate(self)
+
+    def _mark_unresolved(self, error: ValueError) -> None:
+        """The address did not resolve. The caller holds device_lock."""
+        self._online = False
+        _LOGGER.warning("Device %s: %s", self.name, error)
 
     @override
     async def async_initialize(self) -> None:
