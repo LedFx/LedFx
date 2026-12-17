@@ -44,7 +44,9 @@ class PitchSpectrumAudioEffect(AudioReactiveEffect, GradientEffect):
         if not self.avg_midi:
             self.avg_midi = midi_value
 
-        # Average out the midi values to be a little more stable
+        # Average out the midi values to be a little more stable. 0 (no
+        # pitch: silence, or a frame pyinfft judges unvoiced) is below
+        # MIN_MIDI, so the average holds its last note instead of jumping.
         if midi_value >= MIN_MIDI:
             self.avg_midi = (
                 self.avg_midi * (1.0 - self.config.responsiveness)
