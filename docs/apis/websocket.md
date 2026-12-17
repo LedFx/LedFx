@@ -796,6 +796,23 @@ The `effect_cleared` event is emitted when an effect is removed from a virtual.
 - `event_type`: Always `"effect_cleared"`.
 - `virtual_id`: Identifier of the virtual entity.
 
+### effect_cycle_complete
+The `effect_cycle_complete` event is emitted when an effect has shown what it shows once through. Only Text (`texter2d`) emits it, each time its text has scrolled past in side scroll mode. A temporary effect (`fallback`) that emits it ends early.
+
+**Payload Example:**
+```json
+{
+  "event_type": "effect_cycle_complete",
+  "virtual_id": "my_virtual_id",
+  "effect_id": "texter2d"
+}
+```
+
+**Fields:**
+- `event_type`: Always `"effect_cycle_complete"`.
+- `virtual_id`: Identifier of the virtual entity.
+- `effect_id`: Identifier of the effect instance that finished its cycle.
+
 ## Diagnostic Events
 
 Diagnostic events are intended to allow improved visibility of performance and development diagnostic via live front end rather than log analysis.

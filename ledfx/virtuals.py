@@ -40,6 +40,7 @@ from ledfx.effects.oneshots.oneshot import Flash, Oneshot
 from ledfx.errors import Conflict, Invalid, NotFound, ensure_writable
 from ledfx.events import (
     EffectClearedEvent,
+    EffectCycleCompleteEvent,
     EffectSetEvent,
     Event,
     GlobalPauseEvent,
@@ -1609,6 +1610,17 @@ class Virtuals:
             self._remove_shutdown_listener = self._ledfx.events.add_listener(
                 self._on_shutdown, Event.LEDFX_SHUTDOWN
             )
+            self._listen_for_effect_cycles()
+
+    def _listen_for_effect_cycles(self) -> None:
+        """Listen for finished effect cycles on the current core's event
+        bus, and no longer on an earlier core's."""
+        remove = getattr(self, "_remove_cycle_listener", None)
+        if callable(remove):
+            remove()
+        self._remove_cycle_listener = self._ledfx.events.add_listener(
+            self._on_effect_cycle_complete, Event.EFFECT_CYCLE_COMPLETE
+        )
 
     def _on_shutdown(self, e: Event) -> None:
         """Blank every virtual, then deactivate the devices.
@@ -1779,6 +1791,19 @@ class Virtuals:
     def fire_all_fallbacks(self):
         for virtual in self.values():
             virtual.set_fallback()
+
+    def _on_effect_cycle_complete(self, event: EffectCycleCompleteEvent) -> None:
+        """An effect finished a cycle (texter2d: its text scrolled past). If
+        it is the effect running on its virtual, a fallback (temporary)
+        effect it runs as ends; a normal effect carries on. Runs on the
+        loop, as event listeners do."""
+        virtual = self._virtuals.get(event.virtual_id)
+        if virtual is None:
+            return
+        effect = virtual.active_effect
+        if not isinstance(effect, Effect) or effect.id != event.effect_id:
+            return  # that effect no longer runs here
+        virtual.fallback_fire_set_with_lock()
 
     def pause_all(self) -> None:
         """Toggle the global pause (the --pause-all flag and MQTT)."""
@@ -2682,6 +2707,7 @@ class Virtuals:
         except Exception:  # noqa: BLE001
             # Be defensive: don't crash if events shape differs
             self._remove_shutdown_listener = None
+        self._listen_for_effect_cycles()
 
     def check_and_deactivate_devices(self):
         """

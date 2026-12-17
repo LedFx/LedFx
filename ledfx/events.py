@@ -30,6 +30,7 @@ class Event:
     EFFECT_SET = "effect_set"
     EFFECT_UPDATED = "effect_updated"
     EFFECT_CLEARED = "effect_cleared"
+    EFFECT_CYCLE_COMPLETE = "effect_cycle_complete"
     SCENE_ACTIVATED = "scene_activated"
     SCENE_DELETED = "scene_deleted"
     PRESET_ACTIVATED = "preset_activated"
@@ -405,6 +406,17 @@ class EffectClearedEvent(Event):
     def __init__(self, virtual_id: str):
         super().__init__(Event.EFFECT_CLEARED)
         self.virtual_id = virtual_id
+
+
+class EffectCycleCompleteEvent(Event):
+    """Event emitted when an effect has shown what it shows once through
+    (texter2d: its text has scrolled past). The effect only reports it;
+    whoever listens decides what it means."""
+
+    def __init__(self, virtual_id: str, effect_id: str):
+        super().__init__(Event.EFFECT_CYCLE_COMPLETE)
+        self.virtual_id = virtual_id
+        self.effect_id = effect_id
 
 
 class SceneActivatedEvent(Event):
