@@ -6,7 +6,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Mapping
 from functools import cache, cached_property, lru_cache
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Protocol, cast
 
 import aubio
 import numpy as np
@@ -1238,6 +1238,98 @@ class AudioInputSource:
         return self._volume
 
 
+# Centre of aubio's tempo prior for each tempo_range choice, in bpm. "auto"
+# keeps aubio's own prior, and "custom" takes tempo_bpm.
+AUBIO_DEFAULT_TEMPO_PRIOR_BPM = 120.0
+TEMPO_RANGE_BPM: dict[str, float] = {"slow": 90.0, "house": 128.0, "fast": 170.0}
+
+# Analysis settings a running analysis takes without being rebuilt. A rebuild
+# starts a new tempo tracker, which needs a few seconds to find the beat again.
+_LIVE_ANALYSIS_KEYS = frozenset({"tempo_range", "tempo_bpm", "beat_oscillator_source"})
+
+
+def tempo_prior_supported() -> bool:
+    """Whether the installed aubio can centre the tempo prior (0.5.0+)."""
+    # pyrefly: ignore[missing-attribute]
+    return hasattr(aubio.tempo, "set_prior")
+
+
+def tempo_phase_supported() -> bool:
+    """Whether the installed aubio reports the beat phase (0.5.0+)."""
+    # pyrefly: ignore[missing-attribute]
+    return hasattr(aubio.tempo, "get_phase")
+
+
+def tempo_prior_bpm(config: AudioConfig) -> float | None:
+    """The prior centre config asks for, or None to keep aubio's own."""
+    if config.tempo_range == "auto":
+        return None
+    if config.tempo_range == "custom":
+        return float(config.tempo_bpm)
+    return TEMPO_RANGE_BPM[config.tempo_range]
+
+
+# Each fallback warning is logged once per process, not on every audio restart.
+_tempo_warnings: set[str] = set()
+
+
+def _warn_tempo_once(key: str, message: str, *args: object) -> None:
+    if key not in _tempo_warnings:
+        _tempo_warnings.add(key)
+        _LOGGER.warning(message, *args)
+
+
+class _TempoPrior(Protocol):
+    """The part of aubio.tempo (0.5.0+) that sets the tempo prior."""
+
+    def get_prior(self) -> float: ...
+    def get_prior_width(self) -> float: ...
+    def set_prior(self, centre_bpm: float, width: float) -> object: ...
+
+
+def apply_tempo_prior(tracker: object, config: AudioConfig) -> None:
+    """Centre the tracker's tempo prior on config's tempo range. aubio takes a
+    new prior while it tracks, from its next tempo estimate. A fresh tracker
+    on "auto" is left alone; one with another centre goes back to aubio's
+    120 bpm."""
+    centre = tempo_prior_bpm(config)
+    if not tempo_prior_supported():
+        if centre is not None:
+            _warn_tempo_once(
+                "prior",
+                "tempo_range needs aubio-ledfx 0.5.0 or later (installed: %s); "
+                "ignoring it.",
+                getattr(aubio, "version", "unknown"),
+            )
+        return
+    tempo = cast(_TempoPrior, tracker)
+    if centre is None:
+        centre = AUBIO_DEFAULT_TEMPO_PRIOR_BPM
+    if tempo.get_prior() == centre and tempo.get_prior_width() == 1.0:
+        return
+    try:
+        tempo.set_prior(centre, 1.0)
+    except ValueError as e:
+        # Only when the tracker's tempo range, set by the audio frame rate,
+        # leaves the centre out.
+        _LOGGER.warning("Could not centre the tempo prior on %s bpm: %s", centre, e)
+
+
+def phase_oscillator_enabled(config: AudioConfig) -> bool:
+    """Whether config's beat oscillator follows aubio's beat phase."""
+    if config.beat_oscillator_source != "phase":
+        return False
+    if not tempo_phase_supported():
+        _warn_tempo_once(
+            "phase",
+            "beat_oscillator_source 'phase' needs aubio-ledfx 0.5.0 or later "
+            "(installed: %s); using 'beats'.",
+            getattr(aubio, "version", "unknown"),
+        )
+        return False
+    return True
+
+
 # Onset detection window, in samples at MIC_RATE (the hop stays one frame).
 # Measured on 2026-12-17 on the 23 full mixes of MDB Drums at 30 kHz and hop
 # 500: hfc with the 4096-sample window reported onsets a median 103 ms late
@@ -1461,6 +1553,7 @@ class AudioAnalysisSource(AudioInputSource):
         self._pitch = create_pitch(
             self._config.pitch_method, self._config.pitch_tolerance, *fft_params
         )
+        apply_tempo_prior(self._tempo, self._config)
 
         # bar oscillator
         self.beat_counter = 0
@@ -1468,6 +1561,10 @@ class AudioAnalysisSource(AudioInputSource):
         # beat oscillator
         self.beat_timestamp = time.time()
         self.beat_period = 2
+        self._phase_oscillator = phase_oscillator_enabled(self._config)
+        self._last_phase: float | None = None
+        self._phase_shown: float | None = None
+        self._phase_count = 0
 
         # freq power
         self.freq_power_raw = np.zeros(len(self.freq_max_mels))
@@ -1527,7 +1624,20 @@ class AudioAnalysisSource(AudioInputSource):
         self.beat_power_history = deque(maxlen=self.beat_power_history_len)
 
     def update_config(self, config):
+        old_config = getattr(self, "_config", None)
         super().update_config(config)
+        if old_config is not None and hasattr(self, "_tempo"):
+            old, new = old_config.model_dump(), self._config.model_dump()
+            changed = {k for k in old.keys() | new.keys() if old.get(k) != new.get(k)}
+            if changed and changed <= _LIVE_ANALYSIS_KEYS:
+                # Keep the tracker, and the beat it has found.
+                apply_tempo_prior(self._tempo, self._config)
+                phase = phase_oscillator_enabled(self._config)
+                if phase != self._phase_oscillator:
+                    self._phase_oscillator = phase
+                    self._last_phase = None
+                    self._phase_shown = None
+                return
         self.initialise_analysis()
 
     def _invalidate_caches(self):
@@ -1678,7 +1788,12 @@ class AudioAnalysisSource(AudioInputSource):
         """
         # update tempo and oscillator
         # print(self._tempo.get_delay_s())
-        if self.bpm_beat_now():
+        beat_now = self.bpm_beat_now()  # runs the tracker on this frame
+        if self._phase_oscillator:
+            oscillator = self._phase_bar_oscillator()
+            if oscillator is not None:
+                return oscillator
+        if beat_now:
             self.beat_counter = (self.beat_counter + 1) % 4
             self.beat_period = self._tempo.get_period_s()
             # print("beat at:", self._tempo.get_delay_s())
@@ -1692,6 +1807,57 @@ class AudioAnalysisSource(AudioInputSource):
             # ensure it's between [0 and 4). useful when audio cuts
             oscillator = oscillator % 4
         return oscillator
+
+    # In beats: a smaller step back of aubio's phase is held, not drawn.
+    _PHASE_HOLD = 0.15
+
+    def _phase_bar_oscillator(self):
+        """
+        The bar oscillator from aubio's beat phase, or None while aubio has no
+        phase (no tempo found yet, or silence), when the beat counting above
+        takes over from where the phase left it.
+
+        The phase is in [0, 1) and 0 on the beat, so the beat count moves on
+        when it wraps. It is estimated afresh every frame and often steps back
+        a little (a median of 0.03-0.09 beat on drum recordings): a step back
+        smaller than _PHASE_HOLD is noise, and the oscillator holds still
+        until the phase passes it again. A larger step back is a re-sync and
+        is followed; across 0 it takes the count back too, so the oscillator
+        never jumps by a whole beat.
+        """
+        phase = float(self._tempo.get_phase())
+        if phase == 0.0 and self._tempo.get_pulse() == 0.0:
+            # aubio reports a phase of 0 with a pulse of 0 only when it has
+            # none: on the beat (phase 0) the pulse is 1.
+            self._last_phase = None
+            self._phase_shown = None
+            return None
+        # Wraps are counted on _phase_count from the previous frame's phase,
+        # holds from the value shown, so a re-sync after a hold is not read as
+        # a wrap. beat_counter and beat_timestamp follow only what is shown,
+        # so the counting fallback carries on from there.
+        last = self._last_phase
+        if last is None:
+            self._phase_count = self.beat_counter
+        elif last - phase > 0.5:
+            self._phase_count = (self._phase_count + 1) % 4
+        elif phase - last > 0.5:
+            self._phase_count = (self._phase_count - 1) % 4
+        self._last_phase = phase
+        position = self._phase_count + phase
+        shown = self._phase_shown
+        if shown is not None:
+            step = (position - shown + 2.0) % 4.0 - 2.0
+            if -self._PHASE_HOLD < step < 0.0:
+                # The counting fallback goes on from the held value, now.
+                self.beat_timestamp = time.time() - (shown % 1.0) * self.beat_period
+                return shown
+        self._phase_shown = position
+        self.beat_counter = self._phase_count
+        # Where the counting fallback starts from if the phase drops out.
+        self.beat_period = self._tempo.get_period_s()
+        self.beat_timestamp = time.time() - phase * self.beat_period
+        return position
 
     def beat_oscillator(self):
         """
