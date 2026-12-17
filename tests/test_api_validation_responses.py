@@ -96,6 +96,7 @@ class _Virtual:
         self._active = False
         self._fail_activate = fail_activate
         self._active_effect: object = None
+        self.fallback_resume_active = True
         self.active_effect = MagicMock()
         self.active_effect.type = "singleColor"
         self.active_effect.config.as_dict.return_value = dict[str, object]()

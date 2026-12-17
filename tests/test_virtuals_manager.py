@@ -1,6 +1,7 @@
 """The Virtuals manager: CRUD, safe mode and mutators that never await."""
 
 import inspect
+import threading
 from collections.abc import Callable, Iterator
 from unittest.mock import MagicMock
 
@@ -392,6 +393,80 @@ def test_a_fallback_effect_leaves_the_stored_active_flag(ledfx: MagicMock) -> No
     # the same effect without a fallback is stored active
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     assert virtual.entry.active is True
+
+
+def _temporary_on_paused(ledfx: MagicMock) -> Virtual:
+    """A paused virtual running rainbow, given singleColor for 5 s."""
+    virtual = _paused_with(ledfx, "rainbow")
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}), fallback=5.0)
+    assert virtual.active is True  # the temporary effect runs
+    return virtual
+
+
+def _end_fallback_in_render_thread(virtual: Virtual) -> None:
+    """End the fallback where the timer ends it: in the virtual's own thread."""
+    errors: list[Exception] = []
+
+    def run() -> None:
+        try:
+            virtual.set_fallback()
+        except Exception as err:  # noqa: BLE001
+            errors.append(err)
+
+    thread = threading.Thread(target=run)
+    virtual._thread = thread
+    thread.start()
+    thread.join(timeout=5)
+    assert errors == []
+
+
+def test_a_fallback_ending_on_a_paused_virtual_pauses_it_again(
+    ledfx: MagicMock,
+) -> None:
+    virtual = _temporary_on_paused(ledfx)
+    _end_fallback_in_render_thread(virtual)
+    assert virtual.active is False
+    assert virtual.active_effect is not None
+    assert virtual.active_effect.type == "rainbow"
+    assert virtual.entry is not None and virtual.entry.active is False
+
+
+def test_resuming_during_a_fallback_keeps_the_virtual_running(
+    ledfx: MagicMock,
+) -> None:
+    virtual = _temporary_on_paused(ledfx)
+    ledfx.virtuals.set_active(BIRD, True)
+    _end_fallback_in_render_thread(virtual)
+    assert virtual.active is True
+    assert virtual.entry is not None and virtual.entry.active is True
+
+
+def test_pausing_during_a_fallback_keeps_the_virtual_paused(
+    ledfx: MagicMock,
+) -> None:
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    virtual = ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}), fallback=5.0)
+    ledfx.virtuals.set_active(BIRD, False)
+    # The render thread has stopped, so the end comes from shutdown's
+    # fire_all_fallbacks, on this thread.
+    ledfx.virtuals.fire_all_fallbacks()
+    assert virtual.active is False
+    assert virtual.active_effect is not None
+    assert virtual.active_effect.type == "rainbow"
+    assert virtual.entry is not None and virtual.entry.active is False
+
+
+def test_a_fallback_ending_under_the_global_pause_stays_paused(
+    ledfx: MagicMock,
+) -> None:
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    ledfx.virtuals.set_paused(True)
+    virtual = ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}), fallback=5.0)
+    _end_fallback_in_render_thread(virtual)
+    assert ledfx.virtuals.paused is True
+    assert virtual._paused is True
+    assert virtual.active_effect is not None
+    assert virtual.active_effect.type == "rainbow"
 
 
 def test_set_effect_without_config_restores_the_stored_one(ledfx: MagicMock) -> None:

@@ -223,6 +223,9 @@ class Virtual:
         self.fallback_config = None
         self.fallback_timer = None
         self.fallback_suppress_transition = False
+        # Whether the virtual runs or is paused when the fallback ends: its
+        # state when the fallback started, or a pause change since.
+        self.fallback_resume_active = True
         self._streaming = False
         self.complex_segments = config.complex_segments
 
@@ -518,6 +521,7 @@ class Virtual:
         """
 
         if self.fallback_active:
+            resume_active = self.fallback_resume_active
             if self.fallback_effect_type is not None:
                 effect = self._ledfx.effects.create(
                     ledfx=self._ledfx,
@@ -526,6 +530,9 @@ class Virtual:
                 )
                 self.set_effect(effect, fallback=None)
                 self.update_effect_config(effect)
+                if not resume_active:
+                    # set_effect ran it; the virtual was paused
+                    self.active = False
                 _LOGGER.info("%s set_fallback: suppress = False", self.name)
             else:
                 # there was no active effect when the fallback effect started
@@ -604,6 +611,8 @@ class Virtual:
 
             if fallback is not None:
                 _LOGGER.info("Fallback requested")
+                if not self.fallback_active:
+                    self.fallback_resume_active = self._active
                 if self._active_effect is None:
                     _LOGGER.info("No current _active_effect to fallback to")
                     self.fallback_effect_type = None
@@ -834,6 +843,8 @@ class Virtual:
             if self.fallback_fire:
                 self.set_fallback()
                 self.fallback_fire = False
+                if not self._active:
+                    break  # the fallback ended on a paused virtual
 
             # An exception here would end the thread and freeze the virtual
             # while it still reports active; log it (rate-limited) and carry on.
@@ -979,7 +990,8 @@ class Virtual:
     def deactivate(self):
         self._active = False
         self._os_active = False
-        if hasattr(self, "_thread"):
+        # The render thread itself deactivates when a fallback ends paused.
+        if hasattr(self, "_thread") and self._thread is not threading.current_thread():
             self._thread.join()
         self.deactivate_segments()
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
@@ -1960,12 +1972,17 @@ class Virtuals:
         When it raises, the transaction puts the stored entry back; the
         running effect and the active flag are undone here."""
         old_active = virtual.active
+        old_resume = virtual.fallback_resume_active
         old_effect = virtual._active_effect
+        # Set first: activating starts the render thread, which can end a
+        # fallback at once.
+        virtual.fallback_resume_active = active
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             try:
                 self._set_active(virtual, active)
             except Exception:
                 try:
+                    virtual.fallback_resume_active = old_resume
                     if virtual._active_effect is not old_effect:
                         virtual.clear_active_effect()
                         virtual._active_effect = old_effect
@@ -2216,9 +2233,9 @@ class Virtuals:
 
         Starting an effect makes the virtual active, and that is stored with
         the config, except for a fallback (temporary) effect, which leaves the
-        stored flag alone. keep_active is for a restart of the running effect
-        (a colour patch, randomize, reset): the virtual keeps its pause state,
-        at runtime and stored.
+        stored flag alone. keep_active is for a restart of the running effect (a colour patch,
+        randomize, reset): the virtual keeps its pause state, at runtime and
+        stored.
 
         Raises EffectRejected (the effect unregistered) when the virtual
         refuses it."""
