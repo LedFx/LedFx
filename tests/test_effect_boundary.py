@@ -69,6 +69,7 @@ from tests.test_config_boundary import (
     ROOT,
     SRC_DIR,
     V2_PREFIX,
+    _is_private,
     load_allowlist,
     new_violations,
     stale_entries,
@@ -145,11 +146,7 @@ def violations(source: str) -> Counter[str]:
                 found["active-write"] += 1
             elif node.attr == "rows" and _is_virtual(node.value):
                 found["virtual-rows"] += 1
-            elif (
-                node.attr.startswith("_")
-                and not node.attr.startswith("__")
-                and _is_virtual(node.value)
-            ):
+            elif _is_private(node.attr) and _is_virtual(node.value):
                 found["private-write"] += 1
     return found
 

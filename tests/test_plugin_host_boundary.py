@@ -59,6 +59,7 @@ from tests.test_config_boundary import (
     ROOT,
     _config_writes,
     _is_core,
+    _is_private,
     _reached_from_core,
     load_allowlist,
     new_violations,
@@ -101,10 +102,6 @@ def lookup_members(host: type, member: str) -> frozenset[str] | None:
     if isinstance(lookup, type) and is_protocol(lookup):
         return frozenset(get_protocol_members(lookup))
     return None
-
-
-def _is_private(name: str) -> bool:
-    return name.startswith("_") and not name.startswith("__")
 
 
 def _owned_elsewhere(node: ast.expr) -> bool:

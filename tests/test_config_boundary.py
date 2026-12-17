@@ -127,6 +127,11 @@ def _reached_from_core(node: ast.expr) -> bool:
     return _is_core(node)
 
 
+def _is_private(name: str) -> bool:
+    """A ``_private`` name, not a ``__dunder__`` one."""
+    return name.startswith("_") and not name.startswith("__")
+
+
 def _owner(rel: str) -> bool:
     return any(rel == o or (o.endswith("/") and rel.startswith(o)) for o in OWNERS)
 
@@ -250,11 +255,7 @@ def violations(source: str, *, api: bool = True, owner: bool = False) -> Counter
             continue
         elif node.attr == "config" and _is_core(node.value):
             found["core-config"] += 1
-        elif (
-            node.attr.startswith("_")
-            and not node.attr.startswith("__")
-            and _reached_from_core(node.value)
-        ):
+        elif _is_private(node.attr) and _reached_from_core(node.value):
             found["private"] += 1
     return +found  # unary plus drops the zero counts
 
