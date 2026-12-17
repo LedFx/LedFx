@@ -143,7 +143,6 @@ class Noise2d(Twod, GradientEffect):
         # this should allow libs to use any internal acceleration for unrolling across all points
         x_array = np.linspace(noise_x, noise_x + scale_x * self.r_height, self.r_height)
         y_array = np.linspace(noise_y, noise_y + scale_y * self.r_width, self.r_width)
-        z_array = np.array([self.noise_z])  # noqa: F841
 
         ###################################################################################
         # This is where the magic happens, calling the lib to get the noise plane

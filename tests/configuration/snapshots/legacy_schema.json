@@ -433,11 +433,23 @@
       "specdiff",
       "kl",
       "mkl",
-      "specflux"
+      "specflux",
+      "superflux"
      ],
      "title": "Onset Method",
-     "description": "Method used to detect onsets",
+     "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc with onset_low_latency on. superflux needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses hfc.",
      "default": "hfc"
+    },
+    "onset_low_latency": {
+     "type": "string",
+     "enum": [
+      "auto",
+      "on",
+      "off"
+     ],
+     "title": "Onset Low Latency",
+     "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner, but less accurate with methods other than superflux. auto: on for superflux, off for the other methods. Needs aubio-ledfx 0.5.0 or later; ignored with an older one.",
+     "default": "auto"
     },
     "pitch_tolerance": {
      "type": "number",
@@ -454,6 +466,7 @@
     "delay_ms",
     "pitch_method",
     "onset_method",
+    "onset_low_latency",
     "pitch_tolerance"
    ]
   }

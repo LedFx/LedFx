@@ -54,7 +54,7 @@ class TestCacheBasicOperations:
     def test_cache_directory_created(self, temp_cache_dir):
         """Test cache directory is created if it doesn't exist."""
         # Create cache - this should create the directory
-        cache = ImageCache(temp_cache_dir, max_size_mb=10, max_items=100)  # noqa: F841
+        ImageCache(temp_cache_dir, max_size_mb=10, max_items=100)
         cache_dir = os.path.join(temp_cache_dir, "cache", "images")
         assert os.path.exists(cache_dir)
 

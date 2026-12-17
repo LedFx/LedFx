@@ -20,6 +20,7 @@ from ledfx.configuration.store import (
     ConfigStore,
     backup_config_file,
 )
+from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
 
 def _write(tmp_path: Path, data: object) -> Path:
@@ -71,7 +72,11 @@ def test_corrupt_json_enters_safe_mode_and_never_overwrites(
 
 def test_top_level_non_object_is_corrupt(tmp_path: Path) -> None:
     _write(tmp_path, "[1, 2]")
-    assert ConfigStore.load(str(tmp_path)).error is not None
+    store = ConfigStore.load(str(tmp_path))
+    assert store.error == (
+        "config.json is not valid JSON: top level is not a JSON object"
+    )
+    assert _backups(tmp_path, "DECODE")
 
 
 def test_legacy_file_is_migrated_backed_up_and_saved(tmp_path: Path) -> None:
@@ -714,6 +719,35 @@ def test_a_transaction_on_another_thread_cannot_join(tmp_path: Path) -> None:
         thread.start()
         thread.join()
     assert len(refused) == 1
+
+
+def test_a_transaction_off_the_running_loop_raises(tmp_path: Path) -> None:
+    # Loop only: while the store's loop runs, another thread is refused
+    # before the block runs, so nothing is changed or left open.
+    store = _store_with_virtuals(tmp_path)
+    block_ran = False
+    with loop_running_in_another_thread() as running:
+        store.attach_loop(running.loop)
+        with (
+            pytest.raises(RuntimeError, match="event loop thread"),
+            store.transaction(virtuals=["a"]),
+        ):
+            block_ran = True
+    assert block_ran is False
+    assert store._open_transaction is None
+
+
+def test_a_transaction_on_the_running_loop_is_allowed(tmp_path: Path) -> None:
+    store = _store_with_virtuals(tmp_path)
+
+    async def deactivate_a() -> None:
+        with store.transaction(virtuals=["a"]):
+            _virtual(store, "a").active = False
+
+    with loop_running_in_another_thread() as running:
+        store.attach_loop(running.loop)
+        asyncio.run_coroutine_threadsafe(deactivate_a(), running.loop).result(5)
+    assert _virtual(store, "a").active is False
 
 
 def test_save_requests_from_another_thread_are_not_deferred(

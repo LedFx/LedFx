@@ -1,5 +1,4 @@
 import os
-import sys
 import tempfile
 import time
 from dataclasses import dataclass
@@ -137,12 +136,8 @@ class SystemInfo:
         Returns:
             dict: A dictionary where the keys represent the fps and the values represent the corresponding tick value.
         """
-        if (sys.version_info[0] == 3 and sys.version_info[1] >= 11) or sys.version_info[  # noqa: YTT201, YTT203
-            0
-        ] >= 4:
-            clock_source = "perf_counter"
-        else:
-            clock_source = "monotonic"
+        # LedFx needs Python 3.11+, where ledfx.utils always uses perf_counter.
+        clock_source = "perf_counter"
         sleep_res = time.get_clock_info(clock_source).resolution
         if sleep_res < 0.001:
             mult = int(0.001 / sleep_res)

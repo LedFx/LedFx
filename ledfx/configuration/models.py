@@ -173,7 +173,28 @@ class AudioAnalysisConfig(LedFxModel):
         "kl",
         "mkl",
         "specflux",
-    ] = Field("hfc", description="Method used to detect onsets")
+        "superflux",
+    ] = Field(
+        "hfc",
+        description=(
+            "Method used to detect onsets. superflux reports onsets sooner "
+            "than hfc but misses more of them in full mixes; for faster onsets "
+            "on most music, use hfc with onset_low_latency on. superflux needs "
+            "aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a "
+            "warning and uses hfc."
+        ),
+    )
+    # A choice, not a bool: "auto" follows the method (on for superflux, off
+    # for the rest), which a switch in the settings UI could not show.
+    onset_low_latency: Literal["auto", "on", "off"] = Field(
+        "auto",
+        description=(
+            "Report each onset on the frame of its peak instead of waiting to "
+            "confirm it: 40-60 ms sooner, but less accurate with methods other "
+            "than superflux. auto: on for superflux, off for the other methods. "
+            "Needs aubio-ledfx 0.5.0 or later; ignored with an older one."
+        ),
+    )
     pitch_tolerance: CoercedFloat = Field(
         0.8, ge=0.0, le=2, description="Pitch detection tolerance"
     )

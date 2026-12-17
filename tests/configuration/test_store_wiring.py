@@ -66,7 +66,7 @@ def test_mqtt_callback_after_loop_closed_is_dropped(
     integration._ledfx.loop.call_soon_threadsafe.side_effect = RuntimeError(
         "Event loop is closed"
     )
-    with caplog.at_level("DEBUG", logger="ledfx.integrations"):
+    with caplog.at_level("DEBUG", logger="ledfx.loop_thread"):
         MQTT_HASS.on_message(integration, MagicMock(), None, MagicMock())
     assert any("Event loop closed" in r.getMessage() for r in caplog.records)
 
