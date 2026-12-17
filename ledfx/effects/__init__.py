@@ -542,7 +542,7 @@ class Effect(BaseRegistry):
         return self.logsec.try_log()
 
 
-class Effects(RegistryLoader):
+class EffectRegistry(RegistryLoader):
     """Thin wrapper around the effect registry that manages effects"""
 
     PACKAGE_NAME = "ledfx.effects"

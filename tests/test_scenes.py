@@ -45,7 +45,7 @@ class _DummyEffect:
         self.config = config
 
 
-class _DummyEffects:
+class _DummyEffectRegistry:
     """Dummy effects registry for testing."""
 
 
@@ -63,7 +63,7 @@ class _DummyLedFx:
         scenes_module.ledfx_presets.update(presets or {})
         self.virtuals = virtuals or {}
         self.events = _DummyEvents()
-        self.effects = _DummyEffects()
+        self.effects = _DummyEffectRegistry()
 
 
 def _build_scenes_manager(scene_config, virtuals, presets=None, user_presets=None):

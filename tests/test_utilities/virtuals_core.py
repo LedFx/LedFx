@@ -1,4 +1,4 @@
-"""A fake core running the real VirtualManager and Effects manager.
+"""A fake core running the real VirtualManager and EffectRegistry.
 
 Devices are small fakes. Tests that activate a virtual disable its render
 thread (``no_render``) so nothing races the responses they record, and call
@@ -15,7 +15,7 @@ import pytest
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.effects import Effects
+from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, VirtualRemovedEvent
@@ -86,7 +86,7 @@ class FakeDeviceManager:
 
 def install_virtuals(ledfx: MagicMock) -> MagicMock:
     """Give a fake_ledfx() core devices "strip" (50 px) and "matrix" (64 px),
-    colors, gradients, the real Effects manager and the real VirtualManager
+    colors, gradients, the real EffectRegistry and the real VirtualManager
     (which builds its own TemporaryEffects).
 
     Its audio source is a stub of the class audio effects expect, or the
@@ -96,7 +96,7 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
     ledfx.devices = FakeDeviceManager(
         FakeDevice(ledfx, "strip", 50), FakeDevice(ledfx, "matrix", 64)
     )
-    ledfx.effects = Effects(ledfx)  # sets ledfx.audio to None
+    ledfx.effects = EffectRegistry(ledfx)  # sets ledfx.audio to None
     ledfx.audio = MagicMock(spec=AudioAnalysisSource)
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
     VirtualManager._instance = None

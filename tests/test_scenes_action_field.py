@@ -59,7 +59,7 @@ class _DummyEffect:
         self.config = config
 
 
-class _DummyEffects:
+class _DummyEffectRegistry:
     def __init__(self):
         self._created_effects = []
 
@@ -98,7 +98,7 @@ class _DummyVirtualManager:
     """The VirtualManager's set_effect and clear_effect over dummy virtuals."""
 
     def __init__(
-        self, virtuals: dict[str, _DummyVirtual], effects: _DummyEffects
+        self, virtuals: dict[str, _DummyVirtual], effects: _DummyEffectRegistry
     ) -> None:
         self._virtuals = virtuals
         self._effects = effects
@@ -130,7 +130,7 @@ class _DummyLedFx:
         self.config_store = fake.config_store
         scenes_module.ledfx_presets.update(presets or {})
         self.events = _DummyEvents()
-        self.effects = _DummyEffects()
+        self.effects = _DummyEffectRegistry()
         self.virtuals = _DummyVirtualManager(virtuals or {}, self.effects)
 
 

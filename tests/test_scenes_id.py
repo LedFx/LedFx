@@ -17,7 +17,7 @@ class _DummyEffectClass:
         return {}
 
 
-class _DummyEffects:
+class _DummyEffectRegistry:
     def get_class(self, _effect_id):
         return _DummyEffectClass
 
@@ -33,7 +33,7 @@ class _DummyLedFx:
         self.config = fake.config
         self.config_store = fake.config_store
         self.scenes = _DummySceneManager()
-        self.effects = _DummyEffects()
+        self.effects = _DummyEffectRegistry()
 
 
 @pytest.mark.asyncio

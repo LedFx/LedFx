@@ -15,7 +15,7 @@ from numpy.typing import NDArray
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.devices import Device, DeviceManager
-from ledfx.effects import Effects
+from ledfx.effects import EffectRegistry
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.utils import build_user_collections
@@ -38,7 +38,7 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     ledfx.events = Events(ledfx)
     # The order LedFxCore.async_start builds them in.
     ledfx.devices = DeviceManager(ledfx)
-    ledfx.effects = Effects(ledfx)
+    ledfx.effects = EffectRegistry(ledfx)
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
     VirtualManager._instance = None
     ledfx.virtuals = VirtualManager(ledfx)

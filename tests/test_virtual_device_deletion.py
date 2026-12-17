@@ -151,7 +151,7 @@ class _DummyDeviceManager:
         pass
 
 
-class _DummyEffects:
+class _DummyEffectRegistry:
     """Minimal effects registry that can create mock effects."""
 
     def __init__(self):
@@ -200,7 +200,7 @@ def _make_ledfx(devices=None, scenes=None):
     ledfx.config_dir = ""
     ledfx.events = _DummyEvents()
     ledfx.devices = _DummyDeviceManager(devices or [])
-    ledfx.effects = _DummyEffects()
+    ledfx.effects = _DummyEffectRegistry()
 
     # Create a fresh VirtualManager instance bound to this ledfx
     VirtualManager._instance = None
@@ -768,10 +768,10 @@ class TestRestoreRepairsEffectHistory:
         from unittest.mock import AsyncMock
 
         from ledfx.api.virtual_effects import EffectsEndpoint
-        from ledfx.effects import Effects
+        from ledfx.effects import EffectRegistry
 
         ledfx = _make_ledfx(devices=[_DummyDevice("dev-1", pixel_count=50)])
-        ledfx.effects = Effects(ledfx)
+        ledfx.effects = EffectRegistry(ledfx)
         bad = {"type": "singleColor", "config": {"brightness": 7}}
         ledfx.config.virtuals.append(
             VirtualEntry.model_validate(
@@ -805,10 +805,10 @@ class TestRestoreRepairsEffectHistory:
         from unittest.mock import AsyncMock
 
         from ledfx.api.virtual_effects import EffectsEndpoint
-        from ledfx.effects import Effects
+        from ledfx.effects import EffectRegistry
 
         ledfx = _make_ledfx(devices=[_DummyDevice("dev-1", pixel_count=50)])
-        ledfx.effects = Effects(ledfx)
+        ledfx.effects = EffectRegistry(ledfx)
         unknown = {"type": "gone", "config": {"brightness": 7}}
         ledfx.config.virtuals.append(
             VirtualEntry.model_validate(

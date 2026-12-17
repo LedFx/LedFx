@@ -603,7 +603,7 @@ EMPTY = VirtualIdStr("empty")  # no segments: refuses every effect
 
 @pytest.fixture
 def ledfx_with_virtuals(tmp_path, monkeypatch):
-    """A core running the real VirtualManager and Effects manager."""
+    """A core running the real VirtualManager and EffectRegistry."""
     for core in running_core(monkeypatch):
         core.events.fired = list[object]()
         core.events.fire_event.side_effect = core.events.fired.append

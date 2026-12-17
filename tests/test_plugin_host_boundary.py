@@ -72,7 +72,7 @@ HOSTS: dict[str, type] = {
 # module -> classes in it that are not plugins, and what they are.
 NOT_PLUGINS = {
     "ledfx/devices/__init__.py": {"DeviceManager": "the DeviceManager"},
-    "ledfx/effects/__init__.py": {"Effects": "the Effects manager"},
+    "ledfx/effects/__init__.py": {"EffectRegistry": "the EffectRegistry"},
     "ledfx/effects/audio.py": {
         "AudioInputSource": "the audio source (step 5 gives it one owner)",
         "AudioAnalysisSource": "the audio source's analysis",
