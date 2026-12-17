@@ -1550,12 +1550,42 @@ class Virtuals:
             self._initialized = True
             self._virtuals = {}
             self._paused = False
+            self._remove_shutdown_listener = self._ledfx.events.add_listener(
+                self._on_shutdown, Event.LEDFX_SHUTDOWN
+            )
 
-            def cleanup_effects(e):
-                self.fire_all_fallbacks()
-                self.clear_all_effects()
+    def _on_shutdown(self, e: Event) -> None:
+        """Blank every virtual, then deactivate the devices.
 
-            self._ledfx.events.add_listener(cleanup_effects, Event.LEDFX_SHUTDOWN)
+        The black frame reaches only active devices, so the devices are
+        deactivated here, after it, and not by a listener of their own.
+        """
+        try:
+            self.fire_all_fallbacks()
+            for virtual in list(self.values()):
+                self._blank_for_shutdown(virtual)
+        finally:
+            devices = getattr(self._ledfx, "devices", None)
+            if devices is not None:
+                devices.deactivate_devices()
+
+    @staticmethod
+    def _blank_for_shutdown(virtual: Virtual) -> None:
+        """Send one virtual's last, black frame and stop its render thread."""
+        # A flash or a calibration pattern would be applied over the black
+        # frame, and nothing is sent after it.
+        with virtual.lock:
+            virtual.oneshots.clear()
+        virtual.set_calibration(False)
+        try:
+            virtual.clear_frame()
+        except Exception:
+            _LOGGER.warning(
+                "Could not blank virtual %s at shutdown", virtual.id, exc_info=True
+            )
+            if virtual.active:
+                # Its render thread is not a daemon: stop it anyway.
+                virtual.deactivate()
 
     def create_from_config(
         self, config: list[VirtualEntry], pause_all: bool = False
@@ -2479,19 +2509,18 @@ class Virtuals:
         # Reset pause state and any cached flags
         self._paused = False
 
-        # Register cleanup listener on the new core's event bus.
-        # The previous listener was registered on the old core; it's
-        # acceptable to leave it attached to the old core's Events
-        # instance (it will be triggered when that core shuts down).
-        def cleanup_effects(e):
-            self.fire_all_fallbacks()
-            self.clear_all_effects()
-
+        # Move the shutdown listener to the new core's event bus. __init__
+        # registered one for the first core too, and it must run only once.
+        remove = getattr(self, "_remove_shutdown_listener", None)
+        if callable(remove):
+            remove()
         try:
-            self._ledfx.events.add_listener(cleanup_effects, Event.LEDFX_SHUTDOWN)
-        except Exception:  # noqa: BLE001, S110
+            self._remove_shutdown_listener = self._ledfx.events.add_listener(
+                self._on_shutdown, Event.LEDFX_SHUTDOWN
+            )
+        except Exception:  # noqa: BLE001
             # Be defensive: don't crash if events shape differs
-            pass
+            self._remove_shutdown_listener = None
 
     def check_and_deactivate_devices(self):
         """
