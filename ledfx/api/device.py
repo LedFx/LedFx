@@ -101,7 +101,7 @@ class DeviceEndpoint(RestEndpoint):
                 await device.resolve_address()
 
             response = {"status": "success", "virtuals": {}}
-            response["paused"] = self._ledfx.virtuals._paused
+            response["paused"] = self._ledfx.virtuals.paused
             for virtual in self._ledfx.virtuals.values():
                 response["virtuals"][virtual.id] = make_virtual_response(virtual)
 

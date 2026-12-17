@@ -430,7 +430,7 @@ class TestSendspinDeviceListEvent:
 
         original_servers = dict(SENDSPIN_SERVERS)
         try:
-            core._load_sendspin_servers()
+            core.load_sendspin_servers()
         finally:
             SENDSPIN_SERVERS.clear()
             SENDSPIN_SERVERS.update(original_servers)
