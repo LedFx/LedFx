@@ -35,17 +35,20 @@ async def test_request_save_debounces_to_one_write(
     real_write = store._write
 
     def counting_write(seq: int, text: str) -> None:
-        writes.append(seq)
         real_write(seq, text)
+        # Counted once the file is in place: reading config.json while the
+        # write swaps it in fails on Windows with PermissionError.
+        writes.append(seq)
 
     monkeypatch.setattr(store, "_write", counting_write)
     for port in range(10):
         store.data.port = port
         store.request_save()
     # The write runs in the executor: wait for it, then for any straggler.
-    await _until(lambda: _disk(tmp_path)["port"] == 9)
+    await _until(lambda: len(writes) > 0)
     await asyncio.sleep(0.2)
     assert len(writes) == 1
+    assert _disk(tmp_path)["port"] == 9
 
 
 async def test_flush_sync_writes_pending_change_before_exit(tmp_path: Path) -> None:
@@ -80,8 +83,9 @@ async def test_request_save_from_other_thread_is_marshalled(
     real_write = store._write
 
     def recording_write(seq: int, text: str) -> None:
-        write_threads.append(threading.current_thread())
         real_write(seq, text)
+        # Recorded once the file is in place (see counting_write above).
+        write_threads.append(threading.current_thread())
 
     monkeypatch.setattr(store, "_write", recording_write)
     thread = threading.Thread(target=store.request_save)
@@ -89,7 +93,7 @@ async def test_request_save_from_other_thread_is_marshalled(
     thread.join()
     await asyncio.sleep(0)
     assert store._save_handle is not None
-    await _until(lambda: _disk(tmp_path)["port"] == 5)
+    await _until(lambda: len(write_threads) > 0)
     assert thread not in write_threads
     assert _disk(tmp_path)["port"] == 5
 
