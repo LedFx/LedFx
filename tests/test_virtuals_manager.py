@@ -2,6 +2,7 @@
 
 import inspect
 import threading
+import time
 from collections.abc import Callable, Iterator
 from unittest.mock import MagicMock
 
@@ -42,6 +43,9 @@ from tests.test_utilities.virtuals_core import (
 
 BIRD = VirtualIdStr("dj bird")
 
+# The real render loop; the fixture replaces it with one that renders nothing.
+RENDER_LOOP = Virtual.thread_function
+
 
 # Every manager method that changes state. None may be a coroutine: the
 # change and its save must happen with no await in between.
@@ -60,6 +64,7 @@ MUTATORS: tuple[str, ...] = (
     "clear_effect",
     "delete_effect_history",
     "fire_fallback",
+    "end_fallback",
     "clear_all_effects",
     "apply_global_config",
     "set_effect_all",
@@ -403,28 +408,66 @@ def _temporary_on_paused(ledfx: MagicMock) -> Virtual:
     return virtual
 
 
-def _end_fallback_in_render_thread(virtual: Virtual) -> None:
-    """End the fallback where the timer ends it: in the virtual's own thread."""
-    errors: list[Exception] = []
+class _StopRendering(Exception):
+    """Raised by _OneFrameClock to end a render thread."""
+
+
+class _OneFrameClock:
+    """The render loop's clock for a test: its first sleep, after the first
+    frame, ends the render thread."""
+
+    perf_counter = staticmethod(time.perf_counter)
+
+    @staticmethod
+    def sleep(seconds: float) -> None:
+        raise _StopRendering
+
+
+def _start_one_frame(
+    virtual: Virtual, monkeypatch: pytest.MonkeyPatch, errors: list[Exception]
+) -> threading.Thread:
+    """Start the real render loop in its own thread for one frame; what it
+    raises goes into errors."""
+    monkeypatch.setattr("ledfx.virtuals.time", _OneFrameClock)
 
     def run() -> None:
         try:
-            virtual.set_fallback()
+            RENDER_LOOP(virtual)
+        except _StopRendering:
+            pass
         except Exception as err:  # noqa: BLE001
             errors.append(err)
 
     thread = threading.Thread(target=run)
     virtual._thread = thread
     thread.start()
-    thread.join(timeout=5)
+    return thread
+
+
+def _run_loop_callbacks(ledfx: MagicMock) -> None:
+    """Run, in order, what other threads handed to the (mock) event loop."""
+    for handed in ledfx.loop.call_soon_threadsafe.call_args_list:
+        callback = handed.args[0]
+        callback(*handed.args[1:])
+    ledfx.loop.call_soon_threadsafe.reset_mock()
+
+
+def _end_fallback(
+    ledfx: MagicMock, virtual: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """End the fallback as its timer does."""
+    virtual.fallback_fire_set()
+    errors: list[Exception] = []
+    _start_one_frame(virtual, monkeypatch, errors).join(timeout=5)
     assert errors == []
+    _run_loop_callbacks(ledfx)
 
 
 def test_a_fallback_ending_on_a_paused_virtual_pauses_it_again(
-    ledfx: MagicMock,
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     virtual = _temporary_on_paused(ledfx)
-    _end_fallback_in_render_thread(virtual)
+    _end_fallback(ledfx, virtual, monkeypatch)
     assert virtual.active is False
     assert virtual.active_effect is not None
     assert virtual.active_effect.type == "rainbow"
@@ -442,13 +485,45 @@ def test_a_temporary_effect_is_not_stored(ledfx: MagicMock) -> None:
 
 
 def test_resuming_during_a_fallback_keeps_the_virtual_running(
-    ledfx: MagicMock,
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     virtual = _temporary_on_paused(ledfx)
     ledfx.virtuals.set_active(BIRD, True)
-    _end_fallback_in_render_thread(virtual)
+    _end_fallback(ledfx, virtual, monkeypatch)
     assert virtual.active is True
     assert virtual.entry is not None and virtual.entry.active is True
+
+
+def test_a_resume_before_the_fallback_ends_keeps_the_virtual_running(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The timer fires on a paused virtual's temporary effect, then a resume
+    lands before the end has brought back the previous effect: it stays."""
+    virtual = _temporary_on_paused(ledfx)
+    resumed = threading.Event()
+    bring_back = virtual.set_effect
+
+    def bring_back_after_the_resume(
+        effect: Effect, fallback: float | None = None
+    ) -> None:
+        resumed.wait(timeout=5)
+        bring_back(effect, fallback=fallback)
+
+    monkeypatch.setattr(virtual, "set_effect", bring_back_after_the_resume)
+    virtual.fallback_fire_set()  # the timer fires
+    errors: list[Exception] = []
+    render = _start_one_frame(virtual, monkeypatch, errors)
+    # A render thread that ends the fallback itself is now waiting inside it.
+    render.join(timeout=0.5)
+    ledfx.virtuals.set_active(BIRD, True)
+    resumed.set()
+    render.join(timeout=5)
+    assert errors == []
+    _run_loop_callbacks(ledfx)
+    assert virtual.active is True
+    assert virtual.entry is not None and virtual.entry.active is True
+    assert virtual.active_effect is not None
+    assert virtual.active_effect.type == "rainbow"
 
 
 def test_pausing_during_a_fallback_keeps_the_virtual_paused(
@@ -467,12 +542,12 @@ def test_pausing_during_a_fallback_keeps_the_virtual_paused(
 
 
 def test_a_fallback_ending_under_the_global_pause_stays_paused(
-    ledfx: MagicMock,
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     ledfx.virtuals.set_paused(True)
     virtual = ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}), fallback=5.0)
-    _end_fallback_in_render_thread(virtual)
+    _end_fallback(ledfx, virtual, monkeypatch)
     assert ledfx.virtuals.paused is True
     assert virtual._paused is True
     assert virtual.active_effect is not None

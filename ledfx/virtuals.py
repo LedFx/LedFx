@@ -518,10 +518,10 @@ class Virtual:
     def set_fallback(self):
         """
         Sets the active effect to the stored fallback effect if available.
+        Runs on the event loop (see Virtuals.end_fallback).
         """
 
         if self.fallback_active:
-            resume_active = self.fallback_resume_active
             if self.fallback_effect_type is not None:
                 effect = self._ledfx.effects.create(
                     ledfx=self._ledfx,
@@ -530,7 +530,7 @@ class Virtual:
                 )
                 self.set_effect(effect, fallback=None)
                 self.update_effect_config(effect)
-                if not resume_active:
+                if not self.fallback_resume_active:
                     # set_effect ran it; the virtual was paused
                     self.active = False
                 _LOGGER.info("%s set_fallback: suppress = False", self.name)
@@ -841,10 +841,12 @@ class Virtual:
             start_time = time.perf_counter()
 
             if self.fallback_fire:
-                self.set_fallback()
                 self.fallback_fire = False
-                if not self._active:
-                    break  # the fallback ended on a paused virtual
+                # The fallback ends on the event loop, in turn with pause
+                # changes, not in this thread.
+                self._ledfx.loop.call_soon_threadsafe(
+                    self._ledfx.virtuals.end_fallback, VirtualIdStr(self.id)
+                )
 
             # An exception here would end the thread and freeze the virtual
             # while it still reports active; log it (rate-limited) and carry on.
@@ -990,8 +992,7 @@ class Virtual:
     def deactivate(self):
         self._active = False
         self._os_active = False
-        # The render thread itself deactivates when a fallback ends paused.
-        if hasattr(self, "_thread") and self._thread is not threading.current_thread():
+        if hasattr(self, "_thread"):
             self._thread.join()
         self.deactivate_segments()
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
@@ -1974,8 +1975,7 @@ class Virtuals:
         old_active = virtual.active
         old_resume = virtual.fallback_resume_active
         old_effect = virtual._active_effect
-        # Set first: activating starts the render thread, which can end a
-        # fallback at once.
+        # A fallback that ends later leaves the virtual in this state.
         virtual.fallback_resume_active = active
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             try:
@@ -2218,6 +2218,16 @@ class Virtuals:
         """End a temporary effect now (runtime only, allowed in safe mode)."""
         _LOGGER.info("Fire fallback for virtual %s", virtual_id)
         self.get_or_raise(virtual_id).fallback_fire_set_with_lock()
+
+    def end_fallback(self, virtual_id: VirtualIdStr) -> None:
+        """End a virtual's temporary effect: bring back the previous effect
+        and pause state. The render thread hands this to the event loop when
+        the fallback timer fires, so it runs in turn with set_active and
+        patch, and a resume that lands first wins."""
+        virtual = self._virtuals.get(virtual_id)
+        if virtual is None:
+            return  # removed since the timer fired
+        virtual.set_fallback()
 
     def _start_effect(
         self,
