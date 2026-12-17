@@ -1,2 +1,2 @@
 ledfx/api/integrations.py:active-write:1
-ledfx/devices/__init__.py:virtual-call:4
+ledfx/devices/__init__.py:virtual-call:1

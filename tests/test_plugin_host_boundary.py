@@ -37,10 +37,10 @@ objects, and the effect a helper serves (LogSecHelper reads
 
 tests/plugin_host_boundary_allowlist.txt holds today's counts as
 ``path:rule:count  # step N (#issue): why``. It may only shrink, and every
-entry names the step that removes it: 3 (#2198, devices report geometry),
-5 (#2200, one owner for the audio source) or 6 (#2201, presets and effect
-settings in one place). After removing a violation, print the new counts
-with
+entry names the step that removes it: 5 (#2200, one owner for the audio
+source) or 6 (#2201, presets and effect settings in one place). Step 3
+(#2198, devices report geometry) removed all of its entries. After
+removing a violation, print the new counts with
     uv run python -m tests.test_plugin_host_boundary
 and delete or lower the matching lines, keeping their comments.
 """
@@ -82,7 +82,7 @@ NOT_PLUGINS = {
 # The names effects give the audio source.
 AUDIO_NAMES = frozenset({"audio", "_audio", "data"})
 # The comment every allowlist entry carries: the step that removes it.
-STEP_COMMENT = re.compile(r"# step (3 \(#2198\)|5 \(#2200\)|6 \(#2201\)): \S")
+STEP_COMMENT = re.compile(r"# step (5 \(#2200\)|6 \(#2201\)): \S")
 
 
 def host_members(host: type) -> frozenset[str]:

@@ -1,7 +1,8 @@
 import logging
 import threading
 import time
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from functools import cached_property
 from typing import Literal
@@ -271,7 +272,7 @@ class Virtual:
             device = self._ledfx.devices.get(device_id)
             if not device.is_active():
                 device.activate()
-            device.add_segments_batch(self.id, device_segments, force=True)
+            device.add_segments_batch(self.id, device_segments)
 
     def deactivate_segments(self):
         for device in self._devices:
@@ -1644,7 +1645,9 @@ class VirtualManager:
                         lenient_entry=entry.effect,
                     )
                     if effect is not None:
-                        new_virtual.set_effect(effect)
+                        # A later virtual takes an earlier one's pixels.
+                        with self._making_way_for(new_virtual, new_virtual.segments):
+                            new_virtual.set_effect(effect)
                 except (RuntimeError, ValueError) as e:
                     _LOGGER.warning(
                         "Virtual %s: failed to restore effect: %s",
@@ -1664,8 +1667,7 @@ class VirtualManager:
             self._ledfx.events.fire_event(
                 VirtualConfigUpdateEvent(entry.id, new_virtual.config)
             )
-        # Each virtual started (or paused) above, and a later one may have
-        # taken an earlier one's pixels: turn off the devices left unused.
+        # Turn off the devices that no virtual started above uses.
         self.check_and_deactivate_devices()
 
     def _repair_effect_history(self, entry: VirtualEntry) -> None:
@@ -1904,8 +1906,10 @@ class VirtualManager:
     def set_runtime_active(self, virtual_id: VirtualIdStr, active: bool) -> Virtual:
         """Set a virtual's runtime active flag without changing its stored entry."""
         virtual = self.get_or_raise(virtual_id)
-        virtual.active = active
-        self.check_and_deactivate_devices()
+        # Activating takes the virtual's pixels; pausing takes none.
+        pixels_to_take = virtual.segments if active else []
+        with self._making_way_for(virtual, pixels_to_take):
+            virtual.active = active
         return virtual
 
     def patch(self, virtual_id: VirtualIdStr, changes: VirtualChanges) -> Virtual:
@@ -2068,9 +2072,12 @@ class VirtualManager:
 
         The device's own virtual spans the whole device again and reads its
         refresh rate again. Another virtual's segments past the device's end
-        are clamped to it (Virtual.update_segments). Each active virtual on
-        the device registers its segments again, as the device may have
-        rebuilt its output. Saves when segments changed; like the device's
+        are clamped to it (Virtual.update_segments); a running virtual the
+        clamp would put on another running virtual's pixels pauses, and so
+        do the virtuals in the way of a running own virtual taking the
+        whole device (_making_way_for). Each
+        active virtual on the device registers its segments again, as the
+        device may have rebuilt its output. Saves when segments changed; like the device's
         own config change it runs in safe mode, where the save is not
         written. Does nothing for a device removed meanwhile.
 
@@ -2083,11 +2090,23 @@ class VirtualManager:
         segments_changed = False
         for virtual in list(self.values()):
             if virtual.is_device == device.id:
-                whole_device = [[device.id, 0, device.pixel_count - 1, False]]
-                if self._refit_segments(virtual, whole_device):
-                    segments_changed = True
+                whole_device = [Segment(device.id, 0, device.pixel_count - 1, False)]
+                # A running own virtual takes the whole device, as any step
+                # that gives a running virtual new segments.
+                pixels_to_take = whole_device if virtual.active else []
+                with self._making_way_for(virtual, pixels_to_take):
+                    if self._refit_segments(virtual, whole_device):
+                        segments_changed = True
                 virtual.invalidate_cached_props()
             elif self._uses_device(virtual, device.id):
+                if virtual.active and self._pushed_onto_running_pixels(virtual, device):
+                    _LOGGER.info(
+                        "Virtual %s paused: device %s shrank, and its pixels "
+                        "would overlap another running virtual's",
+                        virtual.id,
+                        device.id,
+                    )
+                    virtual.active = False
                 if self._refit_segments(virtual, list(virtual.segments)):
                     segments_changed = True
         for virtual in list(self.values()):
@@ -2097,6 +2116,23 @@ class VirtualManager:
         self.check_and_deactivate_devices()
         if segments_changed:
             self._ledfx.config_store.request_save()
+
+    def _pushed_onto_running_pixels(self, virtual: Virtual, device: Device) -> bool:
+        """Whether virtual's segments, clamped to device's size, would share
+        pixels with a virtual running on it. A shrink moves only the
+        virtuals past the new end, so these pause, not the ones already
+        on those pixels."""
+        fitted_pixel_ranges: list[tuple[int, int]] = []
+        for segment in virtual.segments:
+            if segment[0] != device.id:
+                continue
+            try:
+                fitted = virtual.validate_segment(segment)
+            except ValueError:
+                return False  # _refit_segments keeps its segments
+            _device_id, start_pixel, end_pixel, _invert = fitted
+            fitted_pixel_ranges.append((start_pixel, end_pixel))
+        return bool(device.overlapping_virtuals(virtual.id, fitted_pixel_ranges))
 
     def set_device_rows(self, device_id: DeviceIdStr, rows: int) -> None:
         """A matrix device measured its rows (LIFX, Twinkly Squares): its own
@@ -2126,7 +2162,7 @@ class VirtualManager:
     def _uses_device(virtual: Virtual, device_id: str) -> bool:
         return any(segment[0] == device_id for segment in virtual.segments)
 
-    def _refit_segments(self, virtual: Virtual, segments: list[list[object]]) -> bool:
+    def _refit_segments(self, virtual: Virtual, segments: Sequence[Segment]) -> bool:
         """Give virtual these segments, clamped to its devices; whether its
         segments changed. A virtual that refuses them keeps its own."""
         segments_before = list(virtual.segments)
@@ -2307,15 +2343,14 @@ class VirtualManager:
 
     def _apply_segments(self, virtual: Virtual, segments: list[Segment]) -> None:
         """Apply segments as they are; callers check request input first."""
+        # A running virtual takes the new segments' pixels at once.
+        pixels_to_take = segments if virtual.active else []
         try:
-            # update_segments validates first and restores on a failure.
-            virtual.update_segments(segments)
+            with self._making_way_for(virtual, pixels_to_take):
+                # update_segments validates first and restores on a failure.
+                virtual.update_segments(segments)
         except ValueError as err:
             raise Invalid(str(err), loc=("body", "segments")) from err
-        finally:
-            # Also after a failure: the refused segments may have turned on
-            # devices the restored ones do not use.
-            self.check_and_deactivate_devices()
         entry = virtual.entry
         if entry is not None:
             entry.segments = virtual.segments
@@ -2348,6 +2383,7 @@ class VirtualManager:
                     _LOGGER.exception("Could not undo the activation of %s", virtual.id)
                 raise
             finally:
+                # The undo may have paused the virtual again.
                 self.check_and_deactivate_devices()
 
     def _set_active(self, virtual: Virtual, active: bool) -> None:
@@ -2368,12 +2404,15 @@ class VirtualManager:
                     )
                 except ValidationError as err:
                     raise _stale_stored(err) from err
+        # Activating takes the virtual's pixels; pausing takes none.
+        pixels_to_take = virtual.segments if active else []
         try:
-            if effect is not None:
-                self._swap_effect(virtual, effect)
-                # A normal effect replaces a temporary one.
-                self._temporary_effects.drop(virtual)
-            virtual.active = active
+            with self._making_way_for(virtual, pixels_to_take):
+                if effect is not None:
+                    self._swap_effect(virtual, effect)
+                    # A normal effect replaces a temporary one.
+                    self._temporary_effects.drop(virtual)
+                virtual.active = active
         except (ValueError, RuntimeError) as err:  # the virtual cannot run
             if effect is not None:
                 self._discard_refused(virtual, effect)
@@ -2586,14 +2625,12 @@ class VirtualManager:
         in. A temporary effect cuts in with no transition, as does any
         effect while a temporary one runs; otherwise the virtual's
         transition settings apply. Raises what Virtual.set_effect raises."""
-        try:
+        # Starting an effect runs the virtual on its pixels.
+        with self._making_way_for(virtual, virtual.segments):
             if temporary or self._temporary_effects.is_running(virtual):
                 virtual.set_effect(effect, transition=False)
             else:
                 virtual.set_effect(effect)
-        finally:
-            # Starting an effect activates the virtual and its devices.
-            self.check_and_deactivate_devices()
 
     def _stop_effect(self, virtual: Virtual) -> None:
         """Stop virtual's running effect: the one place the manager clears
@@ -2643,7 +2680,9 @@ class VirtualManager:
                 ledfx=self._ledfx, type=previous.type, config=previous.config
             )
             try:
-                virtual.set_effect(effect, transition=False)
+                # Bringing the effect back runs the virtual on its pixels.
+                with self._making_way_for(virtual, virtual.segments):
+                    virtual.set_effect(effect, transition=False)
             except (ValueError, RuntimeError) as err:
                 self._discard_refused(virtual, effect)
                 _LOGGER.warning(
@@ -2654,8 +2693,6 @@ class VirtualManager:
                     err,
                 )
                 return
-            finally:
-                self.check_and_deactivate_devices()
             virtual.update_effect_config(effect)
             if not resume_active:
                 # Bringing the effect back ran the virtual; it was paused.
@@ -2973,6 +3010,119 @@ class VirtualManager:
         self._listen_for_device_geometry()
         # Temporary effects of the old core end with it.
         self._bind_temporary_effects()
+
+    @contextmanager
+    def _making_way_for(
+        self, virtual: Virtual, segments: Sequence[Segment]
+    ) -> Iterator[None]:
+        """Around a step that runs virtual on segments (starts it, or gives
+        a running virtual new ones; pass no segments for a step that takes
+        no pixels).
+
+        Before the step, the virtuals in its way pause, so no frame mixes
+        theirs with virtual's. If the step raises and leaves virtual not
+        running, they run again. After it, the devices no running virtual
+        uses turn off."""
+        paused = self._pause_virtuals_in_the_way(virtual, segments)
+        try:
+            yield
+        finally:
+            self._resume_unless_still_in_the_way(virtual, paused)
+            self.check_and_deactivate_devices()
+
+    def _pause_virtuals_in_the_way(
+        self, virtual: Virtual, segments: Sequence[Segment]
+    ) -> list[Virtual]:
+        """Pause the virtuals in the way of virtual running on segments, and
+        return them. On each device, those are the virtuals whose pixels
+        overlap the segments (Device.overlapping_virtuals), and those that
+        cannot run beside virtual there (_cannot_run_beside)."""
+        in_the_way: set[str] = set()
+        for device_id, pixel_ranges in self._pixel_ranges_by_device(segments).items():
+            device = self._ledfx.devices.get(device_id)
+            if device is None or is_gap_device(device):
+                continue
+            in_the_way.update(device.overlapping_virtuals(virtual.id, pixel_ranges))
+            in_the_way.update(self._cannot_run_beside(virtual, device.id))
+        paused: list[Virtual] = []
+        for other in self.values():
+            if other.id in in_the_way and other.active:
+                _LOGGER.info(
+                    "Virtual %s paused: virtual %s runs on its pixels",
+                    other.id,
+                    virtual.id,
+                )
+                other.active = False
+                paused.append(other)
+        return paused
+
+    def _resume_unless_still_in_the_way(
+        self, virtual: Virtual, paused: list[Virtual]
+    ) -> None:
+        """Run again each virtual paused for virtual that virtual does not
+        keep from running after all: virtual did not start, its new
+        segments were refused and it kept its old ones, or a device refused
+        to start, so it never took those pixels."""
+        for paused_virtual in paused:
+            if self._keeps_from_running(virtual, paused_virtual):
+                continue
+            try:
+                paused_virtual.active = True
+            except Exception:
+                _LOGGER.exception("Could not resume virtual %s", paused_virtual.id)
+
+    def _keeps_from_running(self, virtual: Virtual, paused: Virtual) -> bool:
+        """Whether virtual, as it is registered on the devices now, keeps
+        paused from running: it holds pixels paused runs on, or it holds
+        pixels on a device where the two cannot run together
+        (_cannot_run_beside)."""
+        if not virtual.active:
+            return False
+        for device_id, pixel_ranges in self._pixel_ranges_by_device(
+            paused.segments
+        ).items():
+            device = self._ledfx.devices.get(device_id)
+            if device is None or is_gap_device(device):
+                continue
+            if virtual.id in device.overlapping_virtuals(paused.id, pixel_ranges):
+                return True
+            whole_device = [(0, device.pixel_count - 1)]
+            holds_pixels_here = virtual.id in device.overlapping_virtuals(
+                paused.id, whole_device
+            )
+            cannot_run_together = paused.id in self._cannot_run_beside(
+                virtual, device.id
+            )
+            if holds_pixels_here and cannot_run_together:
+                return True
+        return False
+
+    @staticmethod
+    def _pixel_ranges_by_device(
+        segments: Sequence[Segment],
+    ) -> dict[str, list[tuple[int, int]]]:
+        """segments as (start, end) pixel ranges, by device id."""
+        pixel_ranges_by_device: dict[str, list[tuple[int, int]]] = {}
+        for device_id, start_pixel, end_pixel, _invert in segments:
+            pixel_ranges = pixel_ranges_by_device.setdefault(device_id, [])
+            pixel_ranges.append((start_pixel, end_pixel))
+        return pixel_ranges_by_device
+
+    def _cannot_run_beside(self, virtual: Virtual, device_id: str) -> set[str]:
+        """The virtuals that may not run on the device while virtual does.
+
+        A device shows either its own virtual or the virtuals streaming to
+        it, never both: when its own virtual runs, every other virtual on
+        it pauses; when another virtual streams to it, its own virtual
+        pauses. The own virtual is the one whose is_device names the
+        device; its id may differ from the device's."""
+        if virtual.is_device == device_id:
+            return {
+                other.id
+                for other in self.values()
+                if other is not virtual and self._uses_device(other, device_id)
+            }
+        return {other.id for other in self.values() if other.is_device == device_id}
 
     def check_and_deactivate_devices(self):
         """

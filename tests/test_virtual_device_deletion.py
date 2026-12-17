@@ -113,7 +113,20 @@ class _DummyDevice:
         self._active = False
         self._pixels = None
 
-    def add_segments_batch(self, virtual_id, segments, force=False):
+    def overlapping_virtuals(
+        self, virtual_id: str, pixel_ranges: Sequence[tuple[int, int]]
+    ) -> set[str]:
+        """The other registered virtuals sharing a pixel with pixel_ranges."""
+        overlapping: set[str] = set()
+        for other_id, segment_start, segment_end in self._segments:
+            if other_id == virtual_id:
+                continue
+            for start_pixel, end_pixel in pixel_ranges:
+                if segment_start <= end_pixel and start_pixel <= segment_end:
+                    overlapping.add(other_id)
+        return overlapping
+
+    def add_segments_batch(self, virtual_id, segments):
         for start, end in segments:
             self._segments.append((virtual_id, start, end))
 

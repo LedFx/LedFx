@@ -24,6 +24,7 @@ from tests.test_api_validation_responses import _devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
+    cfg,
     deliver_events,
     enter_safe_mode,
     install_virtuals,
@@ -190,3 +191,64 @@ async def test_safe_mode_fits_at_runtime(ledfx: MagicMock) -> None:
     lamp(ledfx).update_config({"pixel_count": 30})
     await let_listeners_run()
     assert segments_of(ledfx, "half") == [["lamp", 25, 29, False]]
+
+
+def start(core: MagicMock, virtual_id: str) -> None:
+    core.virtuals.set_effect(VirtualIdStr(virtual_id), "rainbow", cfg({}))
+
+
+def running(core: MagicMock) -> set[str]:
+    return {virtual.id for virtual in core.virtuals.values() if virtual.active}
+
+
+async def test_a_virtual_a_shrink_pushes_onto_running_pixels_pauses(
+    ledfx: MagicMock,
+) -> None:
+    """Clamping "half" (25..49) to a 25-pixel device puts it on pixel 24,
+    which "front" runs on: half, the virtual the shrink pushed there,
+    pauses rather than both writing that pixel."""
+    add_virtual(ledfx, "front", "front", [["lamp", 0, 24, False]])
+    start(ledfx, "front")
+    start(ledfx, "half")
+    lamp(ledfx).update_config({"pixel_count": 25})
+    await let_listeners_run()
+    assert segments_of(ledfx, "half") == [["lamp", 24, 24, False]]
+    assert running(ledfx) == {"front"}
+    assert lamp(ledfx).virtuals == ["front"]
+
+
+async def test_virtuals_a_shrink_leaves_apart_keep_running(ledfx: MagicMock) -> None:
+    add_virtual(ledfx, "front", "front", [["lamp", 0, 24, False]])
+    start(ledfx, "front")
+    start(ledfx, "half")
+    lamp(ledfx).update_config({"pixel_count": 40})
+    await let_listeners_run()
+    assert segments_of(ledfx, "half") == [["lamp", 25, 39, False]]
+    assert running(ledfx) == {"front", "half"}
+
+
+async def test_the_own_virtual_refit_onto_running_pixels_pauses_them(
+    ledfx: MagicMock,
+) -> None:
+    """porch's own virtual, moved to lamp and running there, takes the
+    whole porch back on a config change: "back", running on porch, pauses
+    first, as for any step that gives a running virtual new segments. back
+    comes before the own virtual, so its own refit check finds porch
+    still free."""
+    ledfx.devices.create(
+        id=DeviceIdStr("porch"),
+        type="dummy",
+        config={"name": "porch", "pixel_count": 30},
+        ledfx=ledfx,
+    )
+    add_virtual(ledfx, "back", "back", [["porch", 0, 14, False]])
+    add_virtual(ledfx, "porch-own", "porch", [["lamp", 0, 9, False]], is_device="porch")
+    start(ledfx, "back")
+    start(ledfx, "porch-own")
+    assert running(ledfx) == {"back", "porch-own"}
+    porch = ledfx.devices.get(DeviceIdStr("porch"))
+    porch.update_config({"pixel_count": 40})
+    await let_listeners_run()
+    assert segments_of(ledfx, "porch-own") == [["porch", 0, 39, False]]
+    assert running(ledfx) == {"porch-own"}
+    assert porch.virtuals == ["porch-own"]

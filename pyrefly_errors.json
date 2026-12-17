@@ -1800,34 +1800,6 @@
       "severity": "error"
     },
     {
-      "column": 34,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`add_segments_batch` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 46,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`add_segments_batch` is missing an annotation for parameter `segments`",
-      "severity": "error"
-    },
-    {
-      "column": 56,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`add_segments_batch` is missing an annotation for parameter `force`",
-      "severity": "error"
-    },
-    {
-      "column": 56,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
       "column": 38,
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
@@ -1937,13 +1909,6 @@
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_shutdown` is missing an annotation for parameter `e`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`create_from_config` is missing an annotation for parameter `config`",
       "severity": "error"
     },
     {
@@ -22888,13 +22853,6 @@
       "path": "tests/test_virtual_device_deletion.py",
       "name": "implicit-any-parameter",
       "concise_description": "`add_segments_batch` is missing an annotation for parameter `segments`",
-      "severity": "error"
-    },
-    {
-      "column": 56,
-      "path": "tests/test_virtual_device_deletion.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`add_segments_batch` is missing an annotation for parameter `force`",
       "severity": "error"
     },
     {
