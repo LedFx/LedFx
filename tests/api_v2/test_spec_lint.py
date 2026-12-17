@@ -202,6 +202,19 @@ def test_spec_is_valid_openapi() -> None:
     openapi_spec_validator.validate(_spec())
 
 
+def test_operation_summaries_are_complete_sentences() -> None:
+    # The summary is a route docstring's first line: a sentence wrapped onto
+    # the next line leaves a fragment here and the rest in the description.
+    paths = as_dict(_spec()["paths"])
+    fragments = [
+        f"{method.upper()} {path}: {as_dict(operation).get('summary')!r}"
+        for path, operations in paths.items()
+        for method, operation in as_dict(operations).items()
+        if not str(as_dict(operation).get("summary", "")).endswith(".")
+    ]
+    assert fragments == []
+
+
 def _toy(
     schema: dict[str, object], *, response: dict[str, object] | None = None
 ) -> dict[str, object]:

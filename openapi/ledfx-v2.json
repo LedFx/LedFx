@@ -34587,7 +34587,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/effect/reset": {
       "post": {
-        "description": "keeps its pause state.",
+        "description": "The virtual keeps its pause state.",
         "operationId": "reset_effect",
         "parameters": [
           {
@@ -34939,7 +34939,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Restart the running effect with its default settings. The virtual",
+        "summary": "Restart the running effect with its default settings.",
         "tags": [
           "virtuals"
         ]

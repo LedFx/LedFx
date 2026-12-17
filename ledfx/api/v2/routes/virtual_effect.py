@@ -113,8 +113,10 @@ async def randomize_effect(
 async def reset_effect(
     virtual_id: VirtualIdParam, ledfx: LedFxDep
 ) -> EffectHistoryItem:
-    """Restart the running effect with its default settings. The virtual
-    keeps its pause state."""
+    """Restart the running effect with its default settings.
+
+    The virtual keeps its pause state.
+    """
     return _shown(ledfx.virtuals.reset_effect(virtual_id))
 
 
