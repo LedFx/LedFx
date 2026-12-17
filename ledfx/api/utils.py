@@ -18,6 +18,8 @@ PERMITTED_KEYS = {
         "peak_isolation",
         "coeffs_type",
         "samples",
+        "normalization",
+        "pcen_time_constant",
     ),
     "melbank_collection": (
         "name",

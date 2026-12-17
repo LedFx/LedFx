@@ -238,7 +238,9 @@ Located in config.json under `"melbanks"`:
     "peak_isolation": 0.4,
     "coeffs_type": "matt_mel",
     "max_frequencies": [350, 2000, 15000],
-    "min_frequency": 20
+    "min_frequency": 20,
+    "normalization": "gain",
+    "pcen_time_constant": 0.4
   }
 }
 ```
@@ -258,10 +260,19 @@ Individual melbanks can have custom min/max frequencies while inheriting global 
 
 Higher values make bright regions brighter and dim regions dimmer, creating more "punchy" visuals.
 
+### Normalization
+
+`normalization` chooses how band energies are scaled before effects see them:
+
+- `gain` (default): the bands are raised to the peak isolation power and divided by one gain shared by all bands. The gain follows the loudest band at once but falls by only 1% a frame, so after the music gets 30 dB quieter the bands stay near zero for several seconds, and loud bass keeps quiet high bands dark.
+- `pcen` (experimental, needs aubio-ledfx 0.5.0 or later): each melbank runs `aubio.pcen` (per-channel energy normalisation, librosa's `pcen` computed one frame at a time) on its band energies. Each band is divided by its own level, averaged over `pcen_time_constant` seconds (default 0.4), and compressed. The result is divided by 1.75 (about its 99th percentile on music), raised to the peak isolation power and capped at 2.5, so effects get the same range of values as with `gain`. With an older aubio-ledfx, LedFx logs a warning once and uses `gain`.
+
+What changes with `pcen`: bands are back to full level about 3 seconds after a 30 dB drop, against several seconds near zero with `gain`; hi-hats light the high bands as brightly as the kick lights the bass; no band stays dark for long. For about half a second after the music gets much louder, every band reads high. The setting can be changed while LedFx runs (`PUT /api/config` with `{"melbanks": {"normalization": "pcen"}}`).
+
 ### Filtering
 
 Each melbank has built-in exponential filters for smoothing:
-- `mel_gain`: Automatic gain control (AGC)
+- `mel_gain`: Automatic gain control (AGC), with `normalization: "gain"` only
 - `mel_smoothing`: Temporal smoothing
 - `common_filter`: Common mode filtering
 - `diff_filter`: Difference filtering
