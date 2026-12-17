@@ -1343,8 +1343,8 @@ class LaunchpadLPX(LaunchpadPro):
             # mhh, better not this way
             # nameList.insert( 0, name )
             nameList = [name]
-        for name in nameList:  # noqa: PLR1704
-            rval = super().Open(number=number, name=name)
+        for candidate in nameList:
+            rval = super().Open(number=number, name=candidate)
             if rval:
                 self.LedSetMode(1)
                 return rval
@@ -1362,8 +1362,8 @@ class LaunchpadLPX(LaunchpadPro):
             # mhh, better not this way
             # nameList.insert( 0, name )
             nameList = [name]
-        for name in nameList:  # noqa: PLR1704
-            rval = super().Check(number=number, name=name)
+        for candidate in nameList:
+            rval = super().Check(number=number, name=candidate)
             if rval:
                 return rval
         return False
