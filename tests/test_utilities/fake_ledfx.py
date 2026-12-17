@@ -28,6 +28,8 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # entries it names and requests no save; a successful one calls the
     # mocked request_save once.
     ledfx.config_store._open_transaction = None
+    # No loop attached, as at startup: the loop-only guard does nothing.
+    ledfx.config_store._loop = None
     ledfx.config_store.transaction.side_effect = partial(
         ConfigStore.transaction, ledfx.config_store
     )
