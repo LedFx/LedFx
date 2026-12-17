@@ -355,6 +355,48 @@ def test_a_user_preset_is_applied(ledfx: MagicMock, integration: MQTT_HASS) -> N
     assert bird.active_effect.config.speed == 2.2
 
 
+def test_reset_restores_the_running_effects_defaults(
+    ledfx: MagicMock, integration: MQTT_HASS
+) -> None:
+    """A preset named reset gives the running effect its defaults, as in v1."""
+    send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
+    send(integration, "dj bird", {"state": "on", "effect": "cascade"})
+    bird = ledfx.virtuals.get_or_raise(BIRD)
+    assert bird.active_effect.config.blur == 7.7
+
+    send(integration, "dj bird", {"state": "on", "effect": "reset"})
+
+    defaults = ledfx.effects.get_class("rainbow").config_model().model_validate({})
+    assert running(ledfx, "dj bird") == "rainbow"
+    assert bird.active_effect.config.blur == defaults.blur
+    assert bird.active_effect.config.speed == defaults.speed
+
+
+def test_reset_wins_over_a_user_preset_named_reset(
+    ledfx: MagicMock, integration: MQTT_HASS
+) -> None:
+    """Built-in presets come first, as everywhere else."""
+    ledfx.config.user_presets["rainbow"] = {
+        "reset": Preset(name="reset", config={"blur": 3.3, "speed": 2.2})
+    }
+    send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
+
+    send(integration, "dj bird", {"state": "on", "effect": "reset"})
+
+    defaults = ledfx.effects.get_class("rainbow").config_model().model_validate({})
+    bird = ledfx.virtuals.get_or_raise(BIRD)
+    assert bird.active_effect.config.blur == defaults.blur
+    assert bird.active_effect.config.speed == defaults.speed
+
+
+def test_reset_without_a_running_effect_changes_nothing(
+    ledfx: MagicMock, integration: MQTT_HASS
+) -> None:
+    send(integration, "dj bird", {"effect": "reset"})
+
+    assert running(ledfx, "dj bird") is None
+
+
 def test_a_refusing_virtual_leaks_no_effect(
     ledfx: MagicMock, integration: MQTT_HASS, caplog: pytest.LogCaptureFixture
 ) -> None:

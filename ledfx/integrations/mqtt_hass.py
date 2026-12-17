@@ -13,6 +13,7 @@ from ledfx.color import coerce_color, parse_color
 from ledfx.configuration.fields import X_REQUIRED, CoercedInt, VirtualIdStr
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.configuration.presets import resolve_preset
 from ledfx.consts import PROJECT_VERSION
 from ledfx.effects.audio import AudioInputSource
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
@@ -638,20 +639,12 @@ class MQTT_HASS(Integration):
                     else:
                         # If a preset is selected, apply it
                         effect_type = getattr(virtual.active_effect, "type", "")
-                        system_presets = ledfx_presets.get(effect_type, {})
-                        user_presets = self._ledfx.config.user_presets.get(
-                            effect_type, {}
+                        preset_config = resolve_preset(
+                            effect_type,
+                            selected_effect_or_preset,
+                            user_presets=self._ledfx.config.user_presets,
+                            effects=self._ledfx.effects,
                         )
-                        if selected_effect_or_preset in system_presets:
-                            preset_config = system_presets[selected_effect_or_preset][
-                                "config"
-                            ]
-                        elif selected_effect_or_preset in user_presets:
-                            preset_config = user_presets[
-                                selected_effect_or_preset
-                            ].config
-                        else:
-                            preset_config = None
                         if preset_config is not None:
                             what = f"preset of virtual {virtualid}"
                             settings = self._settings(what, lambda: preset_config)
