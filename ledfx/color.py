@@ -92,9 +92,9 @@ class Gradient:
         for (c1, p1), (c2, p2) in itertools.pairwise(stops):
             if p1 <= pos <= p2:
                 t = 0.0 if p2 == p1 else (pos - p1) / (p2 - p1)
-                r = int(round(c1.red + (c2.red - c1.red) * t))  # noqa: RUF046
-                g = int(round(c1.green + (c2.green - c1.green) * t))  # noqa: RUF046
-                b = int(round(c1.blue + (c2.blue - c1.blue) * t))  # noqa: RUF046
+                r = round(c1.red + (c2.red - c1.red) * t)
+                g = round(c1.green + (c2.green - c1.green) * t)
+                b = round(c1.blue + (c2.blue - c1.blue) * t)
                 return f"#{r:02x}{g:02x}{b:02x}"
 
         # Fallback
