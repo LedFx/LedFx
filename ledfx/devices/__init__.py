@@ -525,44 +525,35 @@ class Device(BaseRegistry):
         # Collect ids of virtuals to destroy after the iteration
         virtuals_to_destroy = []
         for virtual in self._ledfx.virtuals.values():
-            if not any(segment[0] == self.id for segment in virtual._segments):
+            if not any(segment[0] == self.id for segment in virtual.segments):
                 continue
 
-            active = virtual.active
-            if active:
-                virtual.deactivate()
-            virtual._segments = [
-                segment for segment in virtual._segments if segment[0] != self.id
+            kept_segments = [
+                segment for segment in virtual.segments if segment[0] != self.id
             ]
-            # Invalidate cached properties that depend on _segments
-            virtual.invalidate_cached_props()
-
-            # If the virtual has no segments left, it cannot host an
-            # effect.  Destroy it regardless of auto_generated status to
-            # avoid persisting an invalid state that crashes on restart.
-            if len(virtual._segments) == 0:
-                virtual.clear_effect()
-                # Finish the clear now, as Virtuals.remove does: a deferred
-                # clear_frame would run after the virtual is destroyed.
-                virtual.flush_pending_clear_frame()
-                virtual.set_calibration(False)
-                virtual.clear_frame()
-                self._cleanup_virtual_from_scenes(virtual.id)
-                virtuals_to_destroy.append(virtual.id)
-                _LOGGER.info(
-                    "Virtual %s lost all segments after device %s removal; "
-                    "scheduled for destruction",
-                    virtual.id,
-                    self.id,
-                )
+            if kept_segments:
+                # The normal segment path: it remaps the pixels, restarts
+                # the effect at the new size and updates the stored entry.
+                virtual.update_segments(kept_segments)
                 continue
 
-            entry = virtual.entry
-            if entry is not None:
-                entry.segments = virtual.segments
-
-            if active:
-                virtual.activate()
+            # With no segments left the virtual cannot host an effect.
+            # Destroy it regardless of auto_generated status to avoid
+            # persisting an invalid state that crashes on restart.
+            virtual.clear_effect()
+            # Finish the clear now, as Virtuals.remove does: a deferred
+            # clear_frame would run after the virtual is destroyed.
+            virtual.flush_pending_clear_frame()
+            virtual.set_calibration(False)
+            virtual.clear_frame()
+            self._cleanup_virtual_from_scenes(virtual.id)
+            virtuals_to_destroy.append(virtual.id)
+            _LOGGER.info(
+                "Virtual %s lost all segments after device %s removal; "
+                "scheduled for destruction",
+                virtual.id,
+                self.id,
+            )
 
         for id in virtuals_to_destroy:
             virtual = self._ledfx.virtuals.get(id)

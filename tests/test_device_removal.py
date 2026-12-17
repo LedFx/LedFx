@@ -215,3 +215,17 @@ async def test_a_removed_virtual_has_no_clear_frame_left_to_run(
     await remove_strip(ledfx)
     for virtual in removed:
         assert virtual.clear_handle is None, virtual.id
+
+
+@remove_strip_ways
+async def test_a_kept_virtual_restarts_its_effect_on_what_is_left(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    """Its segments change through Virtual.update_segments, which restarts
+    the effect at the new size (74 px before, 64 after)."""
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    assert span.active_effect is not None
+    assert span.active_effect.pixel_count == 74
+    await remove_strip(ledfx)
+    assert span.active_effect is not None
+    assert span.active_effect.pixel_count == 64
