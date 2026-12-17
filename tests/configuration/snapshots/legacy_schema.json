@@ -9662,6 +9662,11 @@
      "title": "Create Segments",
      "default": false
     },
+    "openrgb_create_segments": {
+     "type": "boolean",
+     "title": "Openrgb Create Segments",
+     "default": false
+    },
     "flush_on_deactivate": {
      "type": "boolean",
      "title": "Flush On Deactivate",
@@ -9770,6 +9775,7 @@
     "dev_mode",
     "scan_on_startup",
     "create_segments",
+    "openrgb_create_segments",
     "visualisation_fps",
     "visualisation_maxlen",
     "transmission_mode",
@@ -10713,6 +10719,12 @@
       "title": "Port",
       "description": "Port for the UDP device",
       "default": 6742
+     },
+     "create_segments": {
+      "type": "boolean",
+      "title": "Create Segments",
+      "description": "Create a virtual for each OpenRGB zone",
+      "default": false
      }
     },
     "required": [

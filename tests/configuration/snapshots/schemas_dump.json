@@ -1809,6 +1809,11 @@
      "title": "Create Segments",
      "type": "boolean"
     },
+    "openrgb_create_segments": {
+     "default": false,
+     "title": "Openrgb Create Segments",
+     "type": "boolean"
+    },
     "flush_on_deactivate": {
      "default": false,
      "title": "Flush On Deactivate",

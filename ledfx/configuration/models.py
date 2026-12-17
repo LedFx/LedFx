@@ -604,6 +604,7 @@ class LedFxConfig(LedFxModel):
     )
     scan_on_startup: bool = False
     create_segments: bool = False
+    openrgb_create_segments: bool = False
     flush_on_deactivate: bool = False
     wled_preferences: WledPreferences = Field(
         WledPreferences(), json_schema_extra=_legacy_type("dict", {})
