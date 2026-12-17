@@ -67,7 +67,7 @@ _LOGGER = logging.getLogger(__name__)
 # which win over /virtuals/{virtual_id}: add() refuses them.
 RESERVED_IDS = frozenset({"oneshot", "force-color"})
 
-# The longest id Virtuals.add makes (the v2 id parameters accept no more).
+# The longest id VirtualManager.add makes (the v2 id parameters accept no more).
 MAX_ID_LENGTH = 128
 
 
@@ -113,7 +113,7 @@ def _invalid_config(err: ValidationError) -> Invalid:
 
 @dataclass(frozen=True)
 class VirtualChanges:
-    """What Virtuals.patch changes: only the parts that are set."""
+    """What VirtualManager.patch changes: only the parts that are set."""
 
     config: VirtualConfig | None = None
     segments: list[Segment] | None = None
@@ -185,7 +185,7 @@ def repaired_config(config: VirtualConfig) -> VirtualConfig:
 
 
 class Virtual:
-    # Set by Virtuals.create.
+    # Set by VirtualManager.create.
     is_device: str | Literal[False] = False
     auto_generated: bool = False
 
@@ -522,9 +522,9 @@ class Virtual:
             transition: Whether to blend from the previous effect (with the
                         virtual's transition settings).
 
-        A primitive: only the Virtuals manager calls it (TemporaryEffects
+        A primitive: only the VirtualManager calls it (TemporaryEffects
         changes effects through the manager), and the manager decides the
-        transition (Virtuals._swap_effect), so that a temporary effect cuts
+        transition (VirtualManager._swap_effect), so that a temporary effect cuts
         in and out with none.
 
         Raises:
@@ -598,9 +598,9 @@ class Virtual:
         """Stop the running effect: fade it out (unless transition is
         False), then blank the virtual and pause it.
 
-        A primitive: only the Virtuals manager calls it (TemporaryEffects
+        A primitive: only the VirtualManager calls it (TemporaryEffects
         changes effects through the manager), and the manager decides the
-        transition (Virtuals._stop_effect)."""
+        transition (VirtualManager._stop_effect)."""
         with self.lock:
             self._ledfx.events.fire_event(EffectClearedEvent(self.id))
             self.clear_transition_effect()
@@ -1286,7 +1286,7 @@ class Virtual:
 
     @property
     def config(self) -> VirtualConfig:
-        """The virtual's settings (frozen: change them with Virtuals.set_config)."""
+        """The virtual's settings (frozen: change them with VirtualManager.set_config)."""
         return self._config
 
     def _sync_entry(self) -> None:
@@ -1446,7 +1446,7 @@ class Virtual:
 
 class _ShrinkingVirtual:
     """A virtual that keeps its segments on the devices that stay, when a
-    device is removed (see Virtuals.remove_device)."""
+    device is removed (see VirtualManager.remove_device)."""
 
     def __init__(self, virtual: Virtual, kept_segments: list[list[object]]) -> None:
         self.virtual = virtual
@@ -1466,7 +1466,7 @@ class _ShrinkingVirtual:
 
 class _DeviceRemoval:
     """What removing a device takes with it, worked out before anything
-    changes (see Virtuals.remove_device)."""
+    changes (see VirtualManager.remove_device)."""
 
     def __init__(self, device_id: DeviceIdStr) -> None:
         self.device_ids: list[DeviceIdStr] = [device_id]
@@ -1507,7 +1507,7 @@ class _TransitionSnapshot:
     transition_time: float
 
 
-class Virtuals:
+class VirtualManager:
     """Thin wrapper around the device registry that manages virtuals
     Enforce as a singleton so that there is only one instance of this class"""
 
@@ -1524,7 +1524,7 @@ class Virtuals:
 
     def __init__(self, ledfx):
         # Always update the reference to the current LedFx core instance.
-        # Virtuals is implemented as a singleton and may be instantiated
+        # VirtualManager is implemented as a singleton and may be instantiated
         # multiple times across different LedFxCore lifecycles; binding
         # _ledfx unconditionally ensures we reference the correct
         # Devices/Events registries when restoring from config.
@@ -2907,7 +2907,7 @@ def _apply_to_running_effects(
 register_enum_source(
     "virtuals",
     EnumSource(
-        options=lambda: Virtuals.get_virtual_ids(),
-        names=lambda: Virtuals.get_virtual_names(),
+        options=lambda: VirtualManager.get_virtual_ids(),
+        names=lambda: VirtualManager.get_virtual_names(),
     ),
 )

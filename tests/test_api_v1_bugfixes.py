@@ -38,7 +38,7 @@ from ledfx.integrations.spotify import Spotify
 from ledfx.presets import ledfx_presets
 from ledfx.scenes import Scenes
 from ledfx.utils import build_user_collections
-from ledfx.virtuals import Virtual, Virtuals
+from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_api_validation_responses import _call, _reason, _request
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -55,9 +55,9 @@ async def test_unknown_device_is_named_in_the_reason() -> None:
 async def test_device_post_reports_the_global_pause() -> None:
     ledfx = fake_ledfx()
     ledfx.devices.get.return_value = MagicMock(type="dummy")
-    # A stand-in with the Virtuals class's surface: only its public paused
+    # A stand-in with the VirtualManager class's surface: only its public paused
     # property gives the answer; its private _paused reads as a Mock.
-    ledfx.virtuals = MagicMock(spec=Virtuals)
+    ledfx.virtuals = MagicMock(spec=VirtualManager)
     ledfx.virtuals.paused = True
     ledfx.virtuals.values.return_value = list[Virtual]()
 
@@ -226,16 +226,16 @@ def test_user_default_collection_refuses_to_touch_built_ins() -> None:
 @pytest.fixture(autouse=True)
 def _restore_virtuals_singleton(monkeypatch: pytest.MonkeyPatch) -> None:
     # _tool_virtual replaces the singleton; this restores it at teardown.
-    monkeypatch.setattr(Virtuals, "_instance", Virtuals._instance)
+    monkeypatch.setattr(VirtualManager, "_instance", VirtualManager._instance)
 
 
 def _tool_virtual() -> tuple[MagicMock, MagicMock]:
-    """A fake core whose real Virtuals manager holds one MagicMock virtual, "v1"."""
+    """A fake core whose real VirtualManager holds one MagicMock virtual, "v1"."""
     ledfx = fake_ledfx()
     virtual = MagicMock(id="v1")
     virtual.add_oneshot.return_value = True
-    Virtuals._instance = None
-    ledfx.virtuals = Virtuals(ledfx)
+    VirtualManager._instance = None
+    ledfx.virtuals = VirtualManager(ledfx)
     ledfx.virtuals._virtuals["v1"] = virtual
     return ledfx, virtual
 

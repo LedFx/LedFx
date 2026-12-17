@@ -3,7 +3,7 @@ Regression tests for the virtual zero-segments startup crash bug.
 
 Root cause: when a device is deleted, non-auto-generated virtuals that
 lose all segments survived in config.  On restart,
-Virtuals.create_from_config() tried to restore their effect via
+VirtualManager.create_from_config() tried to restore their effect via
 set_effect(), which raised ValueError.  The except clauses only caught
 RuntimeError and the schema library's MultipleInvalid.
 
@@ -31,7 +31,7 @@ from ledfx.configuration.fields import DeviceIdStr
 from ledfx.configuration.models import VirtualEntry
 from ledfx.configuration.store import ConfigStore
 from ledfx.scenes import Scenes
-from ledfx.virtuals import Virtuals
+from ledfx.virtuals import VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import deliver_events
 
@@ -202,9 +202,9 @@ def _make_ledfx(devices=None, scenes=None):
     ledfx.devices = _DummyDevices(devices or [])
     ledfx.effects = _DummyEffects()
 
-    # Create a fresh Virtuals instance bound to this ledfx
-    Virtuals._instance = None
-    virtuals = Virtuals(ledfx)
+    # Create a fresh VirtualManager instance bound to this ledfx
+    VirtualManager._instance = None
+    virtuals = VirtualManager(ledfx)
     ledfx.virtuals = virtuals
 
     return ledfx
@@ -213,7 +213,7 @@ def _make_ledfx(devices=None, scenes=None):
 def _make_virtual(
     ledfx, virtual_id, name, segments, is_device=False, auto_generated=False
 ):
-    """Create a Virtual through the Virtuals manager and wire segments."""
+    """Create a Virtual through the VirtualManager and wire segments."""
     virtual = ledfx.virtuals.create(
         id=virtual_id,
         config={"name": name},
@@ -246,12 +246,12 @@ def _make_virtual(
 
 @pytest.fixture(autouse=True)
 def _reset_virtuals_singleton():
-    """Ensure each test gets a fresh Virtuals singleton and properly
+    """Ensure each test gets a fresh VirtualManager singleton and properly
     tears down any resources (threads, timers, scheduled handles) that
     living Virtual instances may have started."""
-    Virtuals._instance = None
+    VirtualManager._instance = None
     yield
-    instance = Virtuals._instance
+    instance = VirtualManager._instance
     if instance is not None:
         for virtual in list(instance.values()):
             # Stop the render thread if it was started
@@ -263,7 +263,7 @@ def _reset_virtuals_singleton():
             if getattr(virtual, "clear_handle", None) is not None:
                 virtual.clear_handle.cancel()
                 virtual.clear_handle = None
-    Virtuals._instance = None
+    VirtualManager._instance = None
 
 
 @pytest.fixture(autouse=True)

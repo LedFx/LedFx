@@ -1,4 +1,4 @@
-"""A fake core running the real Virtuals and Effects managers.
+"""A fake core running the real VirtualManager and Effects manager.
 
 Devices are small fakes. Tests that activate a virtual disable its render
 thread (``no_render``) so nothing races the responses they record, and call
@@ -21,7 +21,7 @@ from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, VirtualRemovedEvent
 from ledfx.temporary_effects import TemporaryEffects
 from ledfx.utils import build_user_collections
-from ledfx.virtuals import Virtual, Virtuals
+from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -86,8 +86,8 @@ class FakeDevices:
 
 def install_virtuals(ledfx: MagicMock) -> MagicMock:
     """Give a fake_ledfx() core devices "strip" (50 px) and "matrix" (64 px),
-    colors, gradients and the real Effects and Virtuals managers (the
-    Virtuals manager builds its own TemporaryEffects).
+    colors, gradients, the real Effects manager and the real VirtualManager
+    (which builds its own TemporaryEffects).
 
     Its audio source is a stub of the class audio effects expect, or the
     first one started would replace it with a real source that opens a
@@ -99,13 +99,13 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
     ledfx.effects = Effects(ledfx)  # sets ledfx.audio to None
     ledfx.audio = MagicMock(spec=AudioAnalysisSource)
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
-    Virtuals._instance = None
-    ledfx.virtuals = Virtuals(ledfx)
+    VirtualManager._instance = None
+    ledfx.virtuals = VirtualManager(ledfx)
     return ledfx
 
 
 def temporary_effects_of(ledfx: MagicMock) -> TemporaryEffects:
-    """The TemporaryEffects the core's Virtuals manager owns, for tests to
+    """The TemporaryEffects the core's VirtualManager owns, for tests to
     look inside."""
     return ledfx.virtuals._temporary_effects
 
@@ -211,7 +211,7 @@ def stop_virtuals(ledfx: MagicMock) -> None:
     for effect in list(ledfx.effects.values()):
         if effect.is_active:
             effect._deactivate()
-    Virtuals._instance = None
+    VirtualManager._instance = None
 
 
 def running_core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:

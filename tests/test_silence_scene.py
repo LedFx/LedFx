@@ -101,7 +101,7 @@ class _Scenes:
         return True
 
 
-class _Virtuals:
+class _VirtualManager:
     def __init__(self, virtuals: Iterable[SimpleNamespace] = ()):
         self._virtuals = {virtual.id: virtual for virtual in virtuals}
 
@@ -145,7 +145,7 @@ async def controller_core(tmp_path: Path) -> tuple[SimpleNamespace, Path]:
         loop=asyncio.get_running_loop(),
         events=_Events(),
         playlists=_Playlists(),
-        virtuals=_Virtuals(),
+        virtuals=_VirtualManager(),
     )
     core.scenes = _Scenes(journal_path)
     return core, journal_path
@@ -177,7 +177,7 @@ async def core_with_real_scenes(tmp_path: Path) -> MagicMock:
     ledfx.events = Events(ledfx)
     ledfx.audio = _AudioSource()
     ledfx.playlists = _Playlists()
-    ledfx.virtuals = _Virtuals()
+    ledfx.virtuals = _VirtualManager()
     ledfx.scenes = Scenes(ledfx)
     return ledfx
 
@@ -288,7 +288,7 @@ async def test_no_selected_scene_deactivates_then_restores_virtuals(
             config=SimpleNamespace(as_dict=lambda: original_config),
         ),
     )
-    core.virtuals = _Virtuals([virtual])
+    core.virtuals = _VirtualManager([virtual])
     clear_frames: list[str] = []
 
     def flush_pending_clear_frame() -> None:
@@ -745,7 +745,7 @@ async def test_manual_effect_during_playlist_restoration_is_not_overwritten(
         active=True,
         active_effect=SimpleNamespace(type="before", config=None),
     )
-    core.virtuals = _Virtuals([virtual])
+    core.virtuals = _VirtualManager([virtual])
 
     class _ConfigModel:
         @staticmethod

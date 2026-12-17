@@ -1,5 +1,5 @@
-"""Blender and Radial read their source virtuals through the Virtuals
-manager's public lookup, Virtuals.get, which is safe from a render thread."""
+"""Blender and Radial read their source virtuals through the VirtualManager's
+public lookup, VirtualManager.get, which is safe from a render thread."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -11,7 +11,7 @@ import pytest
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.effects.blender import Blender
 from ledfx.effects.radial import Radial2d
-from ledfx.virtuals import Virtual, Virtuals
+from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.virtuals_core import cfg, running_core
 
 RED = (255, 0, 0)
@@ -30,11 +30,11 @@ def show(virtual: Virtual, color: tuple[int, int, int]) -> None:
 
 @contextmanager
 def only_the_public_lookup(ledfx: MagicMock) -> Iterator[None]:
-    """Replace the manager with a stand-in that has only the Virtuals class's
+    """Replace the manager with a stand-in that has only the VirtualManager class's
     surface: the registry, _virtuals, is set per instance, so reading it
     fails. Lookups through get still reach the real virtuals."""
     manager = ledfx.virtuals
-    public_lookup = MagicMock(spec=Virtuals)
+    public_lookup = MagicMock(spec=VirtualManager)
     public_lookup.get.side_effect = manager.get
     ledfx.virtuals = public_lookup
     try:

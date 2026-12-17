@@ -1,4 +1,4 @@
-"""MQTT Home Assistant commands change virtuals only through the Virtuals
+"""MQTT Home Assistant commands change virtuals only through the VirtualManager
 manager."""
 
 import inspect

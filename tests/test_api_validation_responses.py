@@ -45,7 +45,7 @@ from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import Scenes
 from ledfx.utils import BaseRegistry, UserDefaultCollection
-from ledfx.virtuals import Virtual, Virtuals
+from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -130,15 +130,15 @@ def _entry() -> VirtualEntry:
 @pytest.fixture(autouse=True)
 def _restore_virtuals_singleton(monkeypatch: pytest.MonkeyPatch) -> None:
     # _with_virtual replaces the singleton; this restores it at teardown.
-    monkeypatch.setattr(Virtuals, "_instance", Virtuals._instance)
+    monkeypatch.setattr(VirtualManager, "_instance", VirtualManager._instance)
 
 
 def _with_virtual(virtual: _Virtual | None = None) -> tuple[MagicMock, _Virtual]:
-    """A fake core whose real Virtuals manager holds one fake virtual, "v1"."""
+    """A fake core whose real VirtualManager holds one fake virtual, "v1"."""
     ledfx = fake_ledfx()
     virtual = virtual or _Virtual()
-    Virtuals._instance = None
-    ledfx.virtuals = Virtuals(ledfx)
+    VirtualManager._instance = None
+    ledfx.virtuals = VirtualManager(ledfx)
     ledfx.virtuals._virtuals["v1"] = virtual
     ledfx.effects.types.return_value = ["singleColor"]
     return ledfx, virtual

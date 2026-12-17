@@ -1,6 +1,6 @@
 """v1 goldens for the scenes family.
 
-Recorded before Scenes moved onto the Virtuals manager; every later change
+Recorded before Scenes moved onto the VirtualManager; every later change
 must keep these bytes, except where a commit re-records a golden on purpose
 and says so. Regenerate with:
 

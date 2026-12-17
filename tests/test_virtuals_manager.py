@@ -1,4 +1,4 @@
-"""The Virtuals manager: CRUD, safe mode and mutators that never await."""
+"""The VirtualManager: CRUD, safe mode and mutators that never await."""
 
 import inspect
 from collections.abc import Callable, Iterator
@@ -27,7 +27,7 @@ from ledfx.virtuals import (
     EffectRejected,
     Virtual,
     VirtualChanges,
-    Virtuals,
+    VirtualManager,
     repaired_config,
     restarts_effect,
 )
@@ -104,7 +104,7 @@ def test_an_audio_effect_opens_no_audio_device(
 
 @pytest.mark.parametrize("name", MUTATORS)
 def test_mutators_are_plain_functions(name: str) -> None:
-    assert not inspect.iscoroutinefunction(getattr(Virtuals, name))
+    assert not inspect.iscoroutinefunction(getattr(VirtualManager, name))
 
 
 def test_get_or_raise(ledfx: MagicMock) -> None:
@@ -283,7 +283,7 @@ def test_remove_drops_the_entry_then_announces_the_removal(
     ledfx: MagicMock,
 ) -> None:
     """Scenes hear VirtualRemovedEvent and forget the virtual themselves:
-    the Virtuals manager leaves their entries alone."""
+    the VirtualManager leaves their entries alone."""
     ledfx.config.scenes["s"] = Scene.model_validate(
         {"name": "S", "virtuals": {"dj bird": {"type": "singleColor", "config": {}}}}
     )
@@ -312,7 +312,7 @@ def test_set_paused_is_runtime_only(ledfx: MagicMock) -> None:
 
 
 # In safe mode a change raises SafeMode and changes nothing.
-CRUD_CHANGES: dict[str, Callable[[Virtuals], object]] = {
+CRUD_CHANGES: dict[str, Callable[[VirtualManager], object]] = {
     "add": lambda v: v.add(VirtualConfig(name="New")),
     "set-config": lambda v: v.set_config(BIRD, VirtualConfig(name="Renamed")),
     "set-segments": lambda v: v.set_segments(BIRD, [Segment("strip", 0, 9, False)]),
@@ -325,7 +325,7 @@ CRUD_CHANGES: dict[str, Callable[[Virtuals], object]] = {
 
 @pytest.mark.parametrize("call", list(CRUD_CHANGES.values()), ids=list(CRUD_CHANGES))
 def test_safe_mode_refuses_and_changes_nothing(
-    ledfx: MagicMock, call: Callable[[Virtuals], object]
+    ledfx: MagicMock, call: Callable[[VirtualManager], object]
 ) -> None:
     enter_safe_mode(ledfx)
     before = ledfx.config.model_dump()
@@ -632,7 +632,7 @@ def test_fire_fallback_is_runtime_only(ledfx: MagicMock) -> None:
     assert temporary_effects_of(ledfx).running_on(virtual) is None
 
 
-EFFECT_CHANGES: dict[str, Callable[[Virtuals], object]] = {
+EFFECT_CHANGES: dict[str, Callable[[VirtualManager], object]] = {
     "set": lambda v: v.set_effect(BIRD, "rainbow", cfg({})),
     "patch": lambda v: v.patch_effect(BIRD, cfg({"speed": 3.0})),
     "randomize": lambda v: v.randomize_effect(BIRD),
@@ -646,7 +646,7 @@ EFFECT_CHANGES: dict[str, Callable[[Virtuals], object]] = {
     "call", list(EFFECT_CHANGES.values()), ids=list(EFFECT_CHANGES)
 )
 def test_effect_changes_are_refused_in_safe_mode(
-    ledfx: MagicMock, call: Callable[[Virtuals], object]
+    ledfx: MagicMock, call: Callable[[VirtualManager], object]
 ) -> None:
     ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
     ledfx.config_store.request_save.reset_mock()
@@ -1095,7 +1095,7 @@ def test_a_refused_patch_config_fires_no_event_and_touches_no_segments(
     assert virtual.active_effect is running
 
 
-BULK_CHANGES: dict[str, Callable[[Virtuals], object]] = {
+BULK_CHANGES: dict[str, Callable[[VirtualManager], object]] = {
     "apply-global": lambda v: v.apply_global_config(GlobalEffectUpdate(brightness=0.5)),
     "set-effect-all": lambda v: v.set_effect_all("rainbow", cfg({})),
     "copy": lambda v: v.copy_effect(BIRD, [MIRROR]),
@@ -1104,7 +1104,7 @@ BULK_CHANGES: dict[str, Callable[[Virtuals], object]] = {
 
 @pytest.mark.parametrize("call", list(BULK_CHANGES.values()), ids=list(BULK_CHANGES))
 def test_bulk_changes_are_refused_in_safe_mode(
-    ledfx: MagicMock, call: Callable[[Virtuals], object]
+    ledfx: MagicMock, call: Callable[[VirtualManager], object]
 ) -> None:
     ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
     ledfx.config_store.request_save.reset_mock()

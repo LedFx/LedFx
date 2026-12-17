@@ -6,7 +6,7 @@ the timer that ends it. It is loop only, as docs/developer/threading_model.md
 describes: its state is read and written on the event loop alone, so the
 end (the timer, an effect's finished cycle, the API's early end, shutdown)
 can never race a start, a pause change or a removal. Bringing the previous
-effect back goes through the Virtuals manager (restore_after_temporary).
+effect back goes through the VirtualManager (restore_after_temporary).
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
 
 if TYPE_CHECKING:
     from ledfx.events import Events
-    from ledfx.virtuals import Virtual, Virtuals
+    from ledfx.virtuals import Virtual, VirtualManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -67,7 +67,7 @@ class TemporaryEffects:
     while the loop runs (assert_loop_thread), except where it says so."""
 
     def __init__(
-        self, virtuals: Virtuals, loop: asyncio.AbstractEventLoop, events: Events
+        self, virtuals: VirtualManager, loop: asyncio.AbstractEventLoop, events: Events
     ) -> None:
         """virtuals brings back what a temporary effect replaced; loop runs
         the end timers; events delivers EffectCycleCompleteEvent."""
@@ -183,7 +183,7 @@ class TemporaryEffects:
             self._end(temporary)
 
     def close(self) -> None:
-        """Let go of the core this served (the Virtuals manager has bound
+        """Let go of the core this served (the VirtualManager has bound
         to a new one): stop listening for cycle events and forget every
         temporary effect, so a timer still due on the old loop does
         nothing. Brings nothing back."""
@@ -242,7 +242,7 @@ class TemporaryEffects:
         """Whether the caller is off the running loop, which only one caller
         may be: until #2183, NowPlayingService starts effects from Sendspin's
         own thread and loop when Sendspin reports a new track, so the
-        Virtuals manager calls is_running, start and drop from there. They
+        VirtualManager calls is_running, start and drop from there. They
         accept that call (start and drop by handing it to the loop); every
         other call off the loop raises. Remove this once #2183 moves the
         Sendspin provider onto the loop."""

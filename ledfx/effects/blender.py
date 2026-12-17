@@ -10,7 +10,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 
 if TYPE_CHECKING:
-    from ledfx.virtuals import Virtuals
+    from ledfx.virtuals import VirtualManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ class BlendVirtual:
     def __init__(
         self,
         virtual_id: VirtualIdStr,
-        virtuals: "Virtuals",
+        virtuals: "VirtualManager",
         fallback_shape: tuple[int, int],
     ):
         self.target_rows = fallback_shape[0]

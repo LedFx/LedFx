@@ -1,4 +1,4 @@
-"""/api/v2/virtuals over a real Virtuals manager: strict input, safe mode,
+"""/api/v2/virtuals over a real VirtualManager: strict input, safe mode,
 ids and rollback."""
 
 import asyncio

@@ -44,7 +44,7 @@ if TYPE_CHECKING:
 
 
 class VirtualLookup(Protocol):
-    """The Virtuals manager's read-only lookups."""
+    """The VirtualManager's read-only lookups."""
 
     def get(self, virtual_id: str, /) -> Virtual | None:
         """The virtual with this id, or None. Safe from any thread."""

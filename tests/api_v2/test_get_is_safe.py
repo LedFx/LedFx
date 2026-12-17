@@ -24,7 +24,7 @@ from ledfx.api.v2.core.app import BOUND_ROUTES_KEY, V2_PREFIX
 from ledfx.api.v2.core.binding import LEDFX_KEY
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.core.router import RouteSpec, discover_routers
-from ledfx.virtuals import Virtual, Virtuals
+from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.virtuals_core import add_virtual, install_virtuals, no_render
 
 load_plugin_registries()
@@ -86,12 +86,12 @@ def _fill_path(path: str) -> str:
 
 def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     """Create the resources PATH_PARAM_FIXTURES names."""
-    # A real Virtuals manager over the fake core. "dj bird" has an effect
+    # A real VirtualManager over the fake core. "dj bird" has an effect
     # history and a stored effect whose plugin is gone, so nothing runs.
     core = app[LEDFX_KEY]
     assert isinstance(core, MagicMock)
     monkeypatch.setattr(Virtual, "thread_function", no_render)
-    monkeypatch.setattr(Virtuals, "_instance", None)  # restored at teardown
+    monkeypatch.setattr(VirtualManager, "_instance", None)  # restored at teardown
     install_virtuals(core)
     add_virtual(
         core,

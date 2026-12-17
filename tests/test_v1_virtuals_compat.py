@@ -1,4 +1,4 @@
-"""v1 virtuals handlers over the Virtuals manager: the v1 compatibility
+"""v1 virtuals handlers over the VirtualManager: the v1 compatibility
 behaviour that rides on it. Deleted with v1; the manager's own tests live in
 test_virtuals_manager.py and import nothing from v1."""
 

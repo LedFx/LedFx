@@ -517,7 +517,7 @@ class NowPlayingService:
     def apply_gradient_to_virtuals(self) -> int:
         """Apply the current gradient to the target virtuals' running effects.
 
-        Goes through :meth:`~ledfx.virtuals.Virtuals.apply_global_config`, which
+        Goes through :meth:`~ledfx.virtuals.VirtualManager.apply_global_config`, which
         resolves the gradient, samples its colours and saves. Configured ids
         that no longer exist are dropped; an empty list means every virtual.
         A refusal or failure is logged and answers 0: this runs from event
@@ -566,7 +566,7 @@ class NowPlayingService:
     def _apply_track_text_to_virtuals(self) -> int:
         """Apply current track info as a Texter effect on target virtuals.
 
-        Uses :meth:`~ledfx.virtuals.Virtuals.set_effect` with the ``fallback``
+        Uses :meth:`~ledfx.virtuals.VirtualManager.set_effect` with the ``fallback``
         parameter for temporary display.  When ``track_text.duration`` is 0,
         the effect stays until something replaces it (no restore timer). It
         is never stored, so a restart brings back the virtual's own effect.
@@ -629,7 +629,7 @@ class NowPlayingService:
     def _apply_album_art_to_virtuals(self) -> int:
         """Apply current album artwork as an Image effect on target virtuals.
 
-        Uses :meth:`~ledfx.virtuals.Virtuals.set_effect` with the ``fallback``
+        Uses :meth:`~ledfx.virtuals.VirtualManager.set_effect` with the ``fallback``
         parameter for temporary display.  When ``album_art.duration`` is 0,
         the effect stays until something replaces it (no restore timer). It
         is never stored, so a restart brings back the virtual's own effect.

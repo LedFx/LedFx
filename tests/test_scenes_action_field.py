@@ -1,8 +1,8 @@
 """Scene action dispatch (ignore, stop, forceblack, activate) against stand-ins.
 
-The core here is a stand-in: ``_DummyVirtuals`` takes every effect type, has no
+The core here is a stand-in: ``_DummyVirtualManager`` takes every effect type, has no
 safe-mode check and no stored entries. It tests which action does what, not the
-Virtuals manager; the real manager's behaviour is covered in
+VirtualManager; the real manager's behaviour is covered in
 test_scenes_manager.py.
 """
 
@@ -94,8 +94,8 @@ class _DummyEffects:
         return MockEffectClass
 
 
-class _DummyVirtuals:
-    """The Virtuals manager's set_effect and clear_effect over dummy virtuals."""
+class _DummyVirtualManager:
+    """The VirtualManager's set_effect and clear_effect over dummy virtuals."""
 
     def __init__(
         self, virtuals: dict[str, _DummyVirtual], effects: _DummyEffects
@@ -131,7 +131,7 @@ class _DummyLedFx:
         scenes_module.ledfx_presets.update(presets or {})
         self.events = _DummyEvents()
         self.effects = _DummyEffects()
-        self.virtuals = _DummyVirtuals(virtuals or {}, self.effects)
+        self.virtuals = _DummyVirtualManager(virtuals or {}, self.effects)
 
 
 def _build_scenes_manager(scene_config, virtuals, presets=None):

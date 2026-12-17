@@ -1,6 +1,6 @@
 """v1 goldens for the virtual presets endpoint.
 
-Recorded before the endpoint moved onto the Virtuals manager; every later
+Recorded before the endpoint moved onto the VirtualManager; every later
 change must keep these bytes, except where a commit re-records a golden on
 purpose and says so. Regenerate with:
 

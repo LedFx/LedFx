@@ -46,7 +46,7 @@ from ledfx.utils import (
     get_sorted_physical_ips,
     init_image_cache,
 )
-from ledfx.virtuals import Virtuals
+from ledfx.virtuals import VirtualManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -478,9 +478,9 @@ class LedFxCore:
 
         self.devices = Devices(self)
         self.effects = Effects(self)
-        self.virtuals = Virtuals(self)
+        self.virtuals = VirtualManager(self)
         # Ensure we start with a fresh virtual registry when reusing the
-        # Virtuals singleton across LedFxCore lifecycles.
+        # VirtualManager singleton across LedFxCore lifecycles.
         self.virtuals.reset_for_core(self)
         self.integrations = Integrations(self)
         self.scenes = Scenes(self)

@@ -354,7 +354,7 @@ class Scenes:
         when one did.
 
         No safe-mode check: the virtual is already gone, and in safe mode
-        the Virtuals manager refuses to remove one."""
+        the VirtualManager refuses to remove one."""
         scenes_naming_it = [
             scene for scene in self._scenes.values() if virtual_id in scene.virtuals
         ]
@@ -367,7 +367,7 @@ class Scenes:
         virtual_id = VirtualIdStr(event.virtual_id)
         if self._ledfx.virtuals.get(virtual_id) is not None:
             # The event arrives a loop turn after the removal, and a virtual
-            # was added with the same id in between (Virtuals.add reuses
+            # was added with the same id in between (VirtualManager.add reuses
             # ids). The scene entries stay: those stored for the old virtual
             # now apply to the new one with the same id, which is the
             # virtual the user re-created.

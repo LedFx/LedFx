@@ -910,7 +910,7 @@ async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
 
 
 def owned_virtual(device: HueFixture, monkeypatch: pytest.MonkeyPatch) -> Virtual:
-    from ledfx.virtuals import Virtuals
+    from ledfx.virtuals import VirtualManager
     from tests.test_utilities.fake_ledfx import fake_ledfx
     from tests.test_utilities.virtuals_core import add_virtual
 
@@ -925,8 +925,8 @@ def owned_virtual(device: HueFixture, monkeypatch: pytest.MonkeyPatch) -> Virtua
         return device if key == "hue" else None
 
     core.devices.get.side_effect = lookup
-    monkeypatch.setattr(Virtuals, "_instance", None)
-    core.virtuals = Virtuals(core)
+    monkeypatch.setattr(VirtualManager, "_instance", None)
+    core.virtuals = VirtualManager(core)
     virtual = add_virtual(core, "owner", "Owner", [["hue", 0, 1, False]])
     virtual._active = True
     virtual.activate_segments(virtual.segments)

@@ -741,8 +741,8 @@ class Devices(RegistryLoader):
 
     def __init__(self, ledfx):
         super().__init__(ledfx, Device, self.PACKAGE_NAME)
-        # Virtuals deactivate the devices on shutdown, after their black
-        # frame: a listener here would run first and drop that frame.
+        # The VirtualManager deactivates the devices on shutdown, after the
+        # virtuals' black frame: a listener here would run first and drop it.
 
     def create_from_config(self, config: list[DeviceEntry]) -> None:
         for device in config:

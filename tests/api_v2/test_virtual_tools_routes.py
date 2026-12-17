@@ -1,4 +1,4 @@
-"""/api/v2 bulk actions and virtual tools over a real Virtuals manager,
+"""/api/v2 bulk actions and virtual tools over a real VirtualManager,
 and the /virtuals/oneshot route precedence."""
 
 from collections.abc import Iterator

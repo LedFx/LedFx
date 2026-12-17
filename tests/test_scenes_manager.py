@@ -1,4 +1,4 @@
-"""Scenes change effects only through the Virtuals manager."""
+"""Scenes change effects only through the VirtualManager."""
 
 import asyncio
 import inspect
@@ -159,7 +159,7 @@ async def test_a_removed_virtual_leaves_every_scene(ledfx: MagicMock) -> None:
     )
 
     ledfx.virtuals.remove(BIRD)
-    ledfx.config_store.request_save.reset_mock()  # the Virtuals manager's save
+    ledfx.config_store.request_save.reset_mock()  # the VirtualManager's save
     await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
 
     assert list(ledfx.config.scenes["both"].virtuals) == ["matrix"]
@@ -176,7 +176,7 @@ async def test_a_virtual_no_scene_names_saves_nothing(ledfx: MagicMock) -> None:
     )
 
     ledfx.virtuals.remove(BIRD)
-    ledfx.config_store.request_save.reset_mock()  # the Virtuals manager's save
+    ledfx.config_store.request_save.reset_mock()  # the VirtualManager's save
     await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
 
     assert list(ledfx.config.scenes["other"].virtuals) == ["matrix"]
