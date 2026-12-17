@@ -2099,7 +2099,19 @@ class VirtualManager:
                         segments_changed = True
                 virtual.invalidate_cached_props()
             elif self._uses_device(virtual, device.id):
-                if virtual.active and self._pushed_onto_running_pixels(virtual, device):
+                # Clamped once, for both the overlap check and the refit, so
+                # each clamp is logged once.
+                try:
+                    clamped_segments = [
+                        virtual.validate_segment(segment)
+                        for segment in virtual.segments
+                    ]
+                except ValueError as err:
+                    self._log_kept_segments(virtual, err)
+                    continue
+                if virtual.active and self._pushed_onto_running_pixels(
+                    virtual, device, clamped_segments
+                ):
                     _LOGGER.info(
                         "Virtual %s paused: device %s shrank, and its pixels "
                         "would overlap another running virtual's",
@@ -2107,7 +2119,7 @@ class VirtualManager:
                         device.id,
                     )
                     virtual.active = False
-                if self._refit_segments(virtual, list(virtual.segments)):
+                if self._refit_segments(virtual, clamped_segments):
                     segments_changed = True
         for virtual in list(self.values()):
             if virtual.active and self._uses_device(virtual, device.id):
@@ -2117,21 +2129,18 @@ class VirtualManager:
         if segments_changed:
             self._ledfx.config_store.request_save()
 
-    def _pushed_onto_running_pixels(self, virtual: Virtual, device: Device) -> bool:
+    def _pushed_onto_running_pixels(
+        self, virtual: Virtual, device: Device, clamped_segments: Sequence[Segment]
+    ) -> bool:
         """Whether virtual's segments, clamped to device's size, would share
         pixels with a virtual running on it. A shrink moves only the
         virtuals past the new end, so these pause, not the ones already
         on those pixels."""
         fitted_pixel_ranges: list[tuple[int, int]] = []
-        for segment in virtual.segments:
-            if segment[0] != device.id:
-                continue
-            try:
-                fitted = virtual.validate_segment(segment)
-            except ValueError:
-                return False  # _refit_segments keeps its segments
-            _device_id, start_pixel, end_pixel, _invert = fitted
-            fitted_pixel_ranges.append((start_pixel, end_pixel))
+        for segment in clamped_segments:
+            device_id, start_pixel, end_pixel, _invert = segment
+            if device_id == device.id:
+                fitted_pixel_ranges.append((start_pixel, end_pixel))
         return bool(device.overlapping_virtuals(virtual.id, fitted_pixel_ranges))
 
     def set_device_rows(self, device_id: DeviceIdStr, rows: int) -> None:
@@ -2170,12 +2179,16 @@ class VirtualManager:
             # Validates (clamps) first, restores on a failure and stores.
             virtual.update_segments(segments)
         except ValueError as err:
-            _LOGGER.warning(
-                "Virtual %s kept its segments after a device change: %s",
-                virtual.id,
-                err,
-            )
+            self._log_kept_segments(virtual, err)
         return list(virtual.segments) != segments_before
+
+    @staticmethod
+    def _log_kept_segments(virtual: Virtual, err: ValueError) -> None:
+        _LOGGER.warning(
+            "Virtual %s kept its segments after a device change: %s",
+            virtual.id,
+            err,
+        )
 
     def _owner_device_id(self, virtual: Virtual) -> DeviceIdStr | None:
         """The device whose own virtual this is, if that device exists."""

@@ -9,6 +9,7 @@ real events and let the loop turn.
 """
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from unittest.mock import MagicMock
 
@@ -215,6 +216,28 @@ async def test_a_virtual_a_shrink_pushes_onto_running_pixels_pauses(
     assert segments_of(ledfx, "half") == [["lamp", 24, 24, False]]
     assert running(ledfx) == {"front"}
     assert lamp(ledfx).virtuals == ["front"]
+
+
+async def test_a_shrink_logs_a_running_virtuals_clamp_once(
+    ledfx: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Bug fix: the overlap check and the refit each clamped "half"'s
+    segments, so a running virtual's clamp was logged twice."""
+    start(ledfx, "half")
+    with caplog.at_level(logging.WARNING, logger="ledfx.virtuals"):
+        lamp(ledfx).update_config({"pixel_count": 30})
+        await let_listeners_run()
+    clamp_warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("Invalid segment pixels")
+    ]
+    expected_warning = (
+        "Invalid segment pixels in Virtual 'half': segment('lamp' (25, 49)) "
+        "valid pixels between (0, 29)"
+    )
+    assert clamp_warnings == [expected_warning]
+    assert segments_of(ledfx, "half") == [["lamp", 25, 29, False]]
 
 
 async def test_virtuals_a_shrink_leaves_apart_keep_running(ledfx: MagicMock) -> None:
