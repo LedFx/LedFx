@@ -55,6 +55,9 @@ class TemporaryEffect:
     virtual: Virtual
     effect: Effect
     previous: PreviousEffect | None
+    # Whether the virtual runs or is paused once it ends: its state when
+    # the first temporary effect started, or a pause change since.
+    resume_active: bool
     end_timer: asyncio.TimerHandle | None = None
 
 
@@ -99,16 +102,27 @@ class TemporaryEffects:
         effect: Effect,
         seconds: float,
         previous: PreviousEffect | None,
+        resume_active: bool,
     ) -> None:
         """effect has just replaced what ran on virtual: run it as a
         temporary effect, ending after seconds. previous is the effect it
-        replaced (see effect_to_bring_back); a renewal, while another
-        temporary effect runs, keeps what the first one brings back.
+        replaced (see effect_to_bring_back) and resume_active whether the
+        virtual ran or was paused before; its end brings both back. A
+        renewal, while another temporary effect runs, keeps what the first
+        one brings back.
 
         Loop only, except the call from another thread described at
         _called_from_another_thread, which is handed to the loop."""
         if self._called_from_another_thread():
-            call_on_loop(self._loop, self.start, virtual, effect, seconds, previous)
+            call_on_loop(
+                self._loop,
+                self.start,
+                virtual,
+                effect,
+                seconds,
+                previous,
+                resume_active,
+            )
             return
         assert_loop_thread(self._loop)
         if virtual.active_effect is not effect:
@@ -116,8 +130,14 @@ class TemporaryEffects:
         running = self._running_on(virtual)
         if running is not None:
             previous = running.previous
+            resume_active = running.resume_active
             self._forget(running)
-        temporary = TemporaryEffect(virtual=virtual, effect=effect, previous=previous)
+        temporary = TemporaryEffect(
+            virtual=virtual,
+            effect=effect,
+            previous=previous,
+            resume_active=resume_active,
+        )
         temporary.end_timer = self._loop.call_later(
             seconds, self._time_is_up, temporary
         )
@@ -125,7 +145,8 @@ class TemporaryEffects:
 
     def drop(self, virtual: Virtual) -> None:
         """Forget virtual's temporary effect, bringing nothing back: a
-        normal effect replaced it, or the virtual is being removed.
+        normal effect replaced it, it was cleared, or the virtual is being
+        removed.
 
         Loop only, except the call from another thread described at
         _called_from_another_thread, which is handed to the loop."""
@@ -138,6 +159,14 @@ class TemporaryEffects:
         running = self._running_on(virtual)
         if running is not None:
             self._forget(running)
+
+    def set_resume_active(self, virtual: Virtual, active: bool) -> None:
+        """virtual was paused or resumed while its temporary effect runs:
+        it ends in that state. Does nothing when none runs. Loop only."""
+        assert_loop_thread(self._loop)
+        running = self._running_on(virtual)
+        if running is not None:
+            running.resume_active = active
 
     def end(self, virtual: Virtual) -> None:
         """End virtual's temporary effect now, if one runs: the effect it
@@ -190,7 +219,9 @@ class TemporaryEffects:
 
     def _end(self, temporary: TemporaryEffect) -> None:
         self._forget(temporary)
-        self._virtuals.restore_after_temporary(temporary.virtual, temporary.previous)
+        self._virtuals.restore_after_temporary(
+            temporary.virtual, temporary.previous, temporary.resume_active
+        )
 
     def _forget(self, temporary: TemporaryEffect) -> None:
         if temporary.end_timer is not None:

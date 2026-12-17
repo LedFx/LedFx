@@ -2086,11 +2086,18 @@ class Virtuals:
         running effect and the active flag are undone here."""
         old_active = virtual.active
         old_effect = virtual._active_effect
+        temporary = self._temporary_effects.running_on(virtual)
+        old_resume_active = temporary.resume_active if temporary else old_active
+        # A temporary effect that ends later leaves the virtual in this state.
+        self._temporary_effects.set_resume_active(virtual, active)
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             try:
                 self._set_active(virtual, active)
             except Exception:
                 try:
+                    self._temporary_effects.set_resume_active(
+                        virtual, old_resume_active
+                    )
                     if virtual._active_effect is not old_effect:
                         virtual.clear_active_effect()
                         virtual._active_effect = old_effect
@@ -2343,22 +2350,25 @@ class Virtuals:
 
     def _stop_effect(self, virtual: Virtual) -> None:
         """Stop virtual's running effect: the one place the manager clears
-        effects. With no transition while a temporary effect runs, as
-        _swap_effect; stores nothing."""
+        effects. A temporary effect running there stops with no transition,
+        as _swap_effect, and nothing comes back after it. Stores nothing."""
         if self._temporary_effects.is_running(virtual):
             virtual.clear_effect(transition=False)
+            # A clear drops the temporary effect: nothing comes back.
+            self._temporary_effects.drop(virtual)
         else:
             virtual.clear_effect()
 
     def restore_after_temporary(
-        self, virtual: Virtual, previous: PreviousEffect | None
+        self, virtual: Virtual, previous: PreviousEffect | None, resume_active: bool
     ) -> None:
         """A temporary effect on virtual has ended (TemporaryEffects calls
         this, on the loop): bring back previous, the effect it replaced, or
-        clear the virtual if nothing ran before it. The temporary effect
-        cuts out with no transition (TemporaryEffects has already let it
-        go, so _swap_effect would not know), and the result is stored as
-        the virtual's effect."""
+        clear the virtual if nothing ran before it, and pause the virtual
+        again unless resume_active. The temporary effect cuts out with no
+        transition (TemporaryEffects has already let it go, so _swap_effect
+        would not know), and the result is stored as the virtual's effect
+        and pause state."""
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             if previous is None:
                 virtual.clear_effect(transition=False)
@@ -2382,6 +2392,12 @@ class Virtuals:
                 )
                 return
             virtual.update_effect_config(effect)
+            if not resume_active:
+                # Bringing the effect back ran the virtual; it was paused.
+                virtual.active = False
+            entry = virtual.entry
+            if entry is not None:
+                entry.active = virtual.active
 
     def _start_effect(
         self,
@@ -2396,8 +2412,9 @@ class Virtuals:
         (unless store is False).
 
         Starting an effect makes the virtual active, and that is stored with
-        the config, except for a fallback (temporary) effect, which leaves the
-        stored flag alone. keep_active is for a restart of the running effect
+        the config, except for a fallback (temporary) effect, which stores
+        nothing: its end brings back the previous effect and pause state.
+        keep_active is for a restart of the running effect
         (a colour patch, randomize, reset): the virtual keeps its pause state,
         at runtime and stored.
 
@@ -2414,8 +2431,12 @@ class Virtuals:
         if fallback is None:
             self._temporary_effects.drop(virtual)
         else:
-            self._temporary_effects.start(virtual, effect, fallback, previous)
-        if store:
+            self._temporary_effects.start(
+                virtual, effect, fallback, previous, resume_active=was_active
+            )
+        # A temporary effect stores nothing: its end brings back what is
+        # stored, effect and pause state.
+        if store and fallback is None:
             virtual.update_effect_config(effect)
         if keep_active:
             if virtual.active != was_active:

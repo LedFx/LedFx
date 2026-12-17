@@ -13,6 +13,7 @@ import pytest
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.effects import DummyEffect, Effect
+from ledfx.errors import Conflict
 from ledfx.events import EffectCycleCompleteEvent
 from ledfx.temporary_effects import TemporaryEffect
 from ledfx.virtuals import EffectRejected, Virtual
@@ -270,6 +271,108 @@ def test_a_new_core_gets_its_own_and_the_old_stops_listening(
     assert new is not old
     listeners = [call.args[0] for call in new_core.events.add_listener.call_args_list]
     assert new._on_effect_cycle_complete in listeners
+
+
+# ---- pause state and what is stored (#2050) ---------------------------
+
+
+def paused_running(ledfx: MagicMock, type_id: str) -> Virtual:
+    """BIRD paused, with type_id as its effect."""
+    ledfx.virtuals.set_effect(BIRD, type_id, cfg({}))
+    virtual = ledfx.virtuals.set_active(BIRD, False)
+    assert virtual.active is False
+    return virtual
+
+
+def test_one_ending_on_a_paused_virtual_pauses_it_again(ledfx: MagicMock) -> None:
+    virtual = paused_running(ledfx, "rainbow")
+    temporary = start_temporary(ledfx, BIRD, "singleColor")
+    assert virtual.active is True  # the temporary effect shows
+
+    run_end_timer(ledfx, temporary)
+
+    assert running_type(ledfx, BIRD) == "rainbow"
+    assert virtual.active is False
+    assert virtual.entry is not None and virtual.entry.active is False
+
+
+def test_a_temporary_effect_is_not_stored(ledfx: MagicMock) -> None:
+    virtual = paused_running(ledfx, "rainbow")
+    start_temporary(ledfx, BIRD, "singleColor")
+
+    entry = virtual.entry
+    assert entry is not None
+    assert entry.effect is not None and entry.effect.type == "rainbow"
+    assert entry.last_effect == "rainbow"
+    assert list(entry.effects) == ["rainbow"]
+    assert entry.active is False
+
+
+def test_resuming_during_one_keeps_the_virtual_running(ledfx: MagicMock) -> None:
+    virtual = paused_running(ledfx, "rainbow")
+    temporary = start_temporary(ledfx, BIRD, "singleColor")
+    ledfx.virtuals.set_active(BIRD, True)
+
+    run_end_timer(ledfx, temporary)
+
+    assert running_type(ledfx, BIRD) == "rainbow"
+    assert virtual.active is True
+    assert virtual.entry is not None and virtual.entry.active is True
+
+
+def test_pausing_during_one_keeps_the_virtual_paused(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    temporary = start_temporary(ledfx, BIRD, "singleColor")
+    virtual = ledfx.virtuals.set_active(BIRD, False)
+
+    run_end_timer(ledfx, temporary)
+
+    assert running_type(ledfx, BIRD) == "rainbow"
+    assert virtual.active is False
+    assert virtual.entry is not None and virtual.entry.active is False
+
+
+def test_a_failed_resume_leaves_it_ending_paused(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    virtual = paused_running(ledfx, "rainbow")
+    temporary = start_temporary(ledfx, BIRD, "singleColor")
+
+    def refuse(virtual: Virtual, active: bool) -> None:
+        raise Conflict("the virtual cannot run")
+
+    monkeypatch.setattr(ledfx.virtuals, "_set_active", refuse)
+    with pytest.raises(Conflict):
+        ledfx.virtuals.set_active(BIRD, True)
+    monkeypatch.undo()
+
+    run_end_timer(ledfx, temporary)
+    assert virtual.active is False
+
+
+def test_one_ending_under_the_global_pause_stays_paused(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    ledfx.virtuals.set_paused(True)
+    temporary = start_temporary(ledfx, BIRD, "singleColor")
+
+    run_end_timer(ledfx, temporary)
+
+    virtual = ledfx.virtuals.get_or_raise(BIRD)
+    assert running_type(ledfx, BIRD) == "rainbow"
+    assert ledfx.virtuals.paused is True
+    assert virtual._paused is True
+
+
+def test_a_clear_drops_it_and_brings_nothing_back(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    temporary = start_temporary(ledfx, BIRD, "singleColor")
+
+    virtual = ledfx.virtuals.clear_effect(BIRD)
+
+    assert temporary_effects_of(ledfx).running_on(virtual) is None
+    end_timer_of(temporary).cancel.assert_called_once()
+    run_end_timer(ledfx, temporary)  # late: changes nothing
+    assert running_type(ledfx, BIRD) is None
 
 
 # ---- the loop thread ---------------------------------------------------
