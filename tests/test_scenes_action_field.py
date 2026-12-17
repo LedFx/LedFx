@@ -8,7 +8,7 @@ test_scenes_manager.py.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from unittest.mock import patch
 
 import pytest
@@ -92,6 +92,12 @@ class _DummyEffectRegistry:
                 return PluginConfig
 
         return MockEffectClass
+
+    def validate_config(
+        self, type_id: str, settings: Mapping[str, object]
+    ) -> PluginConfig:
+        """The registry's conversion, over the mock effect class."""
+        return self.get_class(type_id).config_model().model_validate(settings)
 
 
 class _DummyVirtualManager:

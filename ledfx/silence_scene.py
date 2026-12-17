@@ -411,10 +411,9 @@ class SilenceSceneController:
                     effect_type = saved.get("effect_type")
                     if effect_type:
                         effect_config = saved.get("effect_config") or {}
-                        model = self._ledfx.effects.get_class(
-                            effect_type
-                        ).config_model()
-                        config = model.model_validate(effect_config)
+                        config = self._ledfx.effects.validate_config(
+                            effect_type, effect_config
+                        )
                         self._ledfx.virtuals.set_effect(
                             VirtualIdStr(virtual_id), effect_type, config, store=False
                         )

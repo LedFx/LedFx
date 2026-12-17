@@ -4,7 +4,6 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.api.v1_compat import effect_config as validated_effect_config
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
 from ledfx.configuration.presets import (
@@ -176,7 +175,7 @@ class VirtualPresetsEndpoint(RestEndpoint):
             virtual = self._ledfx.virtuals.set_effect(
                 vid,
                 effect_id,
-                validated_effect_config(self._ledfx, effect_id, effect_config),
+                self._ledfx.effects.validate_config(effect_id, effect_config),
             )
         except Conflict as err:
             # v1-compat: the refusal text v1 has always answered with.

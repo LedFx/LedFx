@@ -302,15 +302,12 @@ async def test_no_selected_scene_deactivates_then_restores_virtuals(
     virtual.flush_pending_clear_frame = flush_pending_clear_frame
     virtual.clear_frame = clear_frame
 
-    class _ConfigModel:
-        @staticmethod
-        def model_validate(config: dict[str, object]) -> dict[str, object]:
-            return config
+    def validate_config(
+        _effect_type: str, settings: dict[str, object]
+    ) -> dict[str, object]:
+        return settings
 
-    def get_effect_class(_effect_type: str) -> SimpleNamespace:
-        return SimpleNamespace(config_model=lambda: _ConfigModel)
-
-    core.effects = SimpleNamespace(get_class=get_effect_class)
+    core.effects = SimpleNamespace(validate_config=validate_config)
     controller = SilenceSceneController(cast(LedFxCore, core))
     controller.start_monitoring()
     controller.report_source_silence("test_silence")
@@ -747,15 +744,12 @@ async def test_manual_effect_during_playlist_restoration_is_not_overwritten(
     )
     core.virtuals = _VirtualManager([virtual])
 
-    class _ConfigModel:
-        @staticmethod
-        def model_validate(config: dict[str, object]) -> dict[str, object]:
-            return config
+    def validate_config(
+        _effect_type: str, settings: dict[str, object]
+    ) -> dict[str, object]:
+        return settings
 
-    def get_effect_class(_effect_type: str) -> SimpleNamespace:
-        return SimpleNamespace(config_model=lambda: _ConfigModel)
-
-    core.effects = SimpleNamespace(get_class=get_effect_class)
+    core.effects = SimpleNamespace(validate_config=validate_config)
 
     async def block_playlist_restore(_checkpoint: dict[str, object]) -> bool:
         restoring_playlist.set()

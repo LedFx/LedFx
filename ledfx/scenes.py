@@ -266,13 +266,8 @@ class SceneManager:
         *,
         persist: bool = True,
     ) -> None:
-        effects = self._ledfx.effects
         try:
-            config = (
-                effects.get_class(effect_type)
-                .config_model()
-                .model_validate(effect_config)
-            )
+            config = self._ledfx.effects.validate_config(effect_type, effect_config)
         except ValidationError as err:
             raise Invalid(str(err)) from err
         self._ledfx.virtuals.set_effect(

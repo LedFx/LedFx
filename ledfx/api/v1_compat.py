@@ -2,23 +2,9 @@
 typed managers. Everything here is deleted with v1 (find users with
 ``grep -rn "v1-compat"``)."""
 
-from typing import TYPE_CHECKING
-
 from ledfx.color import coerce_color
 from ledfx.configuration.models import VirtualConfig
-from ledfx.configuration.plugin import PluginConfig
 from ledfx.virtuals import repaired_config
-
-if TYPE_CHECKING:
-    from ledfx.core import LedFxCore
-
-
-def effect_config(ledfx: "LedFxCore", type_id: str, raw: object) -> PluginConfig:
-    """v1-compat: v1 sends raw JSON settings and answers a bad value with
-    pydantic's error list (HTTP 400), so it validates against the type's own
-    model before it calls the manager. Raises ValidationError; type_id must be
-    registered."""
-    return ledfx.effects.get_class(type_id).config_model().model_validate(raw)
 
 
 def v1_color(value: object) -> str:

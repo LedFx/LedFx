@@ -5,7 +5,6 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
-from ledfx.api.v1_compat import effect_config as validated_effect_config
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
@@ -137,8 +136,7 @@ class EffectsEndpoint(RestEndpoint):
             if running.type == effect_type:
                 # v1-compat: check the merged settings first, for pydantic's
                 # error list; the manager is handed typed values.
-                merged = validated_effect_config(
-                    self._ledfx,
+                merged = self._ledfx.effects.validate_config(
                     effect_type,
                     {**running.config.as_dict(), **effect_config},
                 )
@@ -161,7 +159,7 @@ class EffectsEndpoint(RestEndpoint):
                     vid,
                     effect_type,
                     # v1-compat: check the raw settings for pydantic's error list.
-                    validated_effect_config(self._ledfx, effect_type, effect_config),
+                    self._ledfx.effects.validate_config(effect_type, effect_config),
                     fallback=fallback,
                 )
         except ValidationError as err:
@@ -227,8 +225,7 @@ class EffectsEndpoint(RestEndpoint):
             virtual = self._ledfx.virtuals.set_effect(
                 vid,
                 effect_type,
-                validated_effect_config(
-                    self._ledfx,
+                self._ledfx.effects.validate_config(
                     effect_type,
                     virtual.get_effects_config(effect_type)
                     if effect_config is None

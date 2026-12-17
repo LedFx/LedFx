@@ -5,6 +5,7 @@ import json
 import socket
 import subprocess
 import sys
+from functools import partial
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -25,6 +26,7 @@ from ledfx.configuration.paths import load_logger
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.devices import Device, DeviceManager
+from ledfx.effects import EffectRegistry
 from ledfx.integrations.qlc import QLCWebsocketClient
 from ledfx.utils import WLED, get_local_ip
 
@@ -88,6 +90,10 @@ async def test_randomize_skips_unsupported_schema_without_reusing_values(
     ledfx.virtuals.set_effect.return_value = virtual
     ledfx.effects.types.return_value = ["test-effect"]
     ledfx.effects.get_class.return_value.config_model.return_value = DemoEffectConfig
+    # The real conversion, over the mocked effect class.
+    ledfx.effects.validate_config.side_effect = partial(
+        EffectRegistry.validate_config, ledfx.effects
+    )
     request = MagicMock()
     request.json = AsyncMock(
         return_value={"config": "RANDOMIZE", "type": "test-effect"}
