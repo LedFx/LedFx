@@ -21,6 +21,7 @@ from ledfx.configuration.models import Scene
 from ledfx.scenes import Scenes
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 from tests.v1_golden.harness import (
+    Raw,
     Step,
     build_app,
     check,
@@ -154,6 +155,105 @@ SCENARIOS: dict[str, list[Step]] = {
         put("plain", "activate"),
         put("stopper", "activate"),
         ("GET", "/api/config", None),
+    ],
+    # POST without an id creates a scene, under a new id made from its name.
+    "create": [
+        (
+            "POST",
+            S,
+            {
+                "name": "Fresh",
+                "virtuals": {
+                    "dj bird": {"type": "singleColor", "config": RED},
+                    "matrix": {"action": "stop"},
+                    # A preset without a type is dropped; a non-object entry
+                    # is skipped.
+                    "mirror": {"action": "activate", "preset": "black"},
+                    "empty": "not an object",
+                },
+            },
+        ),
+        ("GET", f"{S}/fresh", None),
+        # No virtuals: a snapshot of what every virtual runs now.
+        put("plain", "activate"),
+        ("POST", S, {"name": "Fresh"}),
+        ("GET", f"{S}/fresh-1", None),
+        # snapshot wins over the virtuals sent with it.
+        (
+            "POST",
+            S,
+            {"name": "Fresh", "snapshot": True, "virtuals": {"matrix": {}}},
+        ),
+        (
+            "POST",
+            S,
+            {
+                "name": "Dressed up!",
+                "virtuals": {},
+                "scene_image": "image.png",
+                "scene_tags": "a,b",
+                "scene_puturl": "http://example.invalid/hook",
+                "scene_payload": "{}",
+                "scene_midiactivate": "note 60",
+            },
+        ),
+        ("GET", f"{S}/dressed-up", None),
+    ],
+    "create_refused": [
+        ("POST", S, {"virtuals": {}}),
+        ("POST", S, {"name": ""}),
+        ("POST", S, {"name": 5}),
+        ("POST", S, {"id": 5, "name": "Five"}),
+        ("POST", S, {"name": "List", "virtuals": []}),
+        ("POST", S, Raw("{not json")),
+        ("POST", S, {"name": "Bad action", "virtuals": {"dj bird": {"action": 5}}}),
+        ("POST", S, {"name": "Bad tags", "virtuals": {}, "scene_tags": 5}),
+        ("GET", S, None),
+    ],
+    # POST with an id updates that scene: only the fields it sends change.
+    "update": [
+        ("POST", S, {"id": "plain", "name": "Plain Two"}),
+        ("GET", f"{S}/plain", None),
+        ("POST", S, {"id": "Plain", "virtuals": {"matrix": {"action": "ignore"}}}),
+        ("GET", f"{S}/plain", None),
+        (
+            "POST",
+            S,
+            {
+                "id": "plain",
+                "scene_image": "image.png",
+                "scene_tags": "x",
+                "scene_puturl": "http://example.invalid/hook",
+                "scene_payload": "{}",
+                "scene_midiactivate": "note 61",
+            },
+        ),
+        put("stopper", "activate"),
+        ("POST", S, {"id": "plain", "snapshot": True}),
+        ("GET", f"{S}/plain", None),
+        ("POST", S, {"id": "nothere", "name": "Nothere"}),
+        ("POST", S, {"id": "plain", "scene_tags": 5}),
+        ("GET", f"{S}/plain", None),
+    ],
+    "rename": [
+        ("PUT", S, {"id": "plain", "action": "rename", "name": "Renamed"}),
+        ("GET", f"{S}/plain", None),
+        ("PUT", S, {"id": "plain", "action": "rename"}),
+        ("PUT", S, {"id": "plain", "action": "rename", "name": 5}),
+        ("PUT", S, {"id": "nothere", "action": "rename", "name": "X"}),
+        ("GET", f"{S}/plain", None),
+    ],
+    "delete": [
+        ("DELETE", S, {"id": "plain"}),
+        ("DELETE", S, {"id": "plain"}),
+        ("DELETE", S, {"id": "Refused"}),
+        ("DELETE", S, {}),
+        ("DELETE", S, {"id": 5}),
+        ("DELETE", S, Raw("{not json")),
+        ("DELETE", f"{S}/stopper", None),
+        ("DELETE", f"{S}/stopper", None),
+        ("DELETE", f"{S}/Actions", None),
+        ("GET", S, None),
     ],
     "safe_mode": [
         put("plain", "activate"),

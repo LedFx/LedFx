@@ -1,0 +1,102 @@
+[
+  {
+    "request": [
+      "DELETE",
+      "/api/scenes",
+      {
+        "id": "plain"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/scenes",
+      {
+        "id": "plain"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene plain does not exist\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/scenes",
+      {
+        "id": "Refused"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/scenes",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"id\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/scenes",
+      {
+        "id": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"id\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/scenes",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/scenes/stopper",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Scene 'stopper' deleted.\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/scenes/stopper",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene not found\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/scenes/Actions",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Scene 'actions' deleted.\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scenes\": {\"ghost\": {\"name\": \"Ghost\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"ghost\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}}, \"active\": false}, \"presets\": {\"name\": \"Presets\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"preset\": \"black\"}, \"matrix\": {\"type\": \"rainbow\", \"preset\": \"no-such-preset\"}}, \"active\": false}}}"
+  }
+]
