@@ -21,7 +21,7 @@ def test_sendspin_always_on_default_true():
     assert LedFxConfig().sendspin_always_on is True
 
 
-def test_saved_local_input_is_not_a_sendspin_selection(monkeypatch):
+def test_saved_local_input_is_not_a_sendspin_selection(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_ONLY", True)
     monkeypatch.setattr("ledfx.audio_service.SENDSPIN_ONLY", True)
     monkeypatch.setattr("ledfx.effects.audio.sd", None)
