@@ -194,7 +194,7 @@ class SceneManager:
         self._ledfx.events.fire_event(SceneActivatedEvent(scene_id))
 
         if save_config_after and persist:
-            self._ledfx.config_store.request_save()
+            self.save_to_config()
 
         return activation_succeeded if strict else True
 
@@ -314,7 +314,7 @@ class SceneManager:
                     )
 
         # Persist the change so that clearing effects is saved
-        self._ledfx.config_store.request_save()
+        self.save_to_config()
 
         return True
 
