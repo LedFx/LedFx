@@ -563,7 +563,7 @@ class Device(BaseRegistry):
             virtual = self._ledfx.virtuals.get(id)
             if virtual is None:
                 continue
-            virtual.clear_effect()
+            # Its effect was cleared when it lost its last segment.
             device_id = virtual.is_device
             device = self._ledfx.devices.get(device_id)
             # Skip destroying the device we are currently processing;

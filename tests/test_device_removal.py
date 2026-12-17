@@ -20,6 +20,7 @@ import pytest
 from ledfx.api.device import DeviceEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Scene, Segment
+from ledfx.events import EffectClearedEvent
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _call, _reason
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -183,3 +184,19 @@ async def test_v1_route_refuses_in_safe_mode(ledfx: MagicMock) -> None:
     for virtual_id in GONE_WITH_STRIP:
         assert ledfx.virtuals.get(virtual_id) is not None
     ledfx.config_store.request_save.assert_not_called()
+
+
+def cleared_virtual_ids(ledfx: MagicMock) -> list[str]:
+    """The virtual of each EffectClearedEvent fired, in order."""
+    cleared: list[str] = []
+    for fired in ledfx.events.fire_event.call_args_list:
+        event = fired.args[0]
+        if isinstance(event, EffectClearedEvent):
+            cleared.append(event.virtual_id)
+    return cleared
+
+
+async def test_each_removed_virtual_clears_its_effect_once(ledfx: MagicMock) -> None:
+    ledfx.events.fire_event.reset_mock()
+    await delete_through_v1_route(ledfx)
+    assert sorted(cleared_virtual_ids(ledfx)) == GONE_WITH_STRIP
