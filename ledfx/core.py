@@ -27,7 +27,7 @@ from ledfx.events import (
     LedFxShutdownEvent,
 )
 from ledfx.http_manager import HttpServer
-from ledfx.integrations import Integrations
+from ledfx.integrations import IntegrationManager
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
@@ -482,7 +482,7 @@ class LedFxCore:
         # Ensure we start with a fresh virtual registry when reusing the
         # VirtualManager singleton across LedFxCore lifecycles.
         self.virtuals.reset_for_core(self)
-        self.integrations = Integrations(self)
+        self.integrations = IntegrationManager(self)
         self.scenes = SceneManager(self)
         self.playlists = PlaylistManager(self)
         self.silence_scene = SilenceSceneController(self)

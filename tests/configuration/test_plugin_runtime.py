@@ -253,14 +253,14 @@ def test_integration_data_changes_reach_the_entry_only_through_its_api() -> None
     import copy
 
     from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
-    from ledfx.integrations import Integrations
+    from ledfx.integrations import IntegrationManager
     from ledfx.integrations.spotify import Spotify
 
     stored = {"scene": {"a-0": ["a", "Song A", 0]}}
     ledfx = fake_ledfx(
         {"integrations": [{"id": "sp", "type": "spotify", "data": stored}]}
     )
-    ledfx.integrations = Integrations(ledfx)
+    ledfx.integrations = IntegrationManager(ledfx)
     ledfx.integrations.create_from_config(ledfx.config.integrations)
     spotify = ledfx.integrations.get("sp")
     assert isinstance(spotify, Spotify)

@@ -1,10 +1,10 @@
-"""The Integrations manager reads each integration's public active flag."""
+"""The IntegrationManager reads each integration's public active flag."""
 
 from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.integrations import Integration, Integrations
+from ledfx.integrations import Integration, IntegrationManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -29,14 +29,14 @@ def stopped() -> MagicMock:
 @pytest.fixture
 def integrations(
     running: MagicMock, stopped: MagicMock, monkeypatch: pytest.MonkeyPatch
-) -> Integrations:
-    manager = Integrations(fake_ledfx())
+) -> IntegrationManager:
+    manager = IntegrationManager(fake_ledfx())
     monkeypatch.setattr(manager, "values", lambda: [running, stopped])
     return manager
 
 
 async def test_activate_integrations_starts_only_the_active_ones(
-    integrations: Integrations, running: MagicMock, stopped: MagicMock
+    integrations: IntegrationManager, running: MagicMock, stopped: MagicMock
 ) -> None:
     await integrations.activate_integrations()
 
@@ -45,7 +45,7 @@ async def test_activate_integrations_starts_only_the_active_ones(
 
 
 async def test_close_all_connections_stops_only_the_active_ones(
-    integrations: Integrations, running: MagicMock, stopped: MagicMock
+    integrations: IntegrationManager, running: MagicMock, stopped: MagicMock
 ) -> None:
     await integrations.close_all_connections()
 
