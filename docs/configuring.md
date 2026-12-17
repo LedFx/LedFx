@@ -8,6 +8,38 @@ Caution: The defaults are default for a reason!
 - [Onset method](https://aubio.org/doc/latest/specdesc_8h.html)
 - [Pitch method](https://aubio.org/doc/latest/pitch_8h.html)
 
+## Tempo range and beat oscillator
+
+These need aubio-ledfx 0.5.0 or later. With an older aubio-ledfx, LedFx logs a
+warning once and carries on as before.
+
+`tempo_range` tells the beat tracker what tempo to expect. aubio prefers
+tempos near 120 bpm, so music far from it can be followed at double or half
+speed: 85 bpm hip-hop as 170, or 174 bpm drum and bass as 87.
+
+| `tempo_range` | Centre | For |
+|---|---|---|
+| `auto` (default) | 120 bpm | aubio's own preference; nothing is changed |
+| `slow` | 90 bpm | hip-hop, R&B, downtempo |
+| `house` | 128 bpm | house, techno |
+| `fast` | 170 bpm | drum and bass |
+| `custom` | `tempo_bpm` (50-220) | anything else |
+
+A centre on the wrong side moves the error the other way: `fast` reads 90 bpm
+music at double speed more often. A change applies within about a second,
+without restarting the audio or losing the beat.
+
+`beat_oscillator_source` picks what moves the beat and bar oscillators that
+beat effects (Bar, Multicolor Bar, Strobe, Keybeat and others) follow:
+
+- `beats` (default): counts each beat the tracker reports and, between
+  beats, runs on at the last tempo.
+- `phase`: aubio's beat phase, updated every audio frame. It follows the
+  music more closely between beats, but a beat no longer starts on exactly
+  the frame the tracker reports it, which effects that also react to that
+  report (Multicolor Bar's wipe mode) can show. Until a tempo is found, and
+  in silence, `beats` takes over.
+
 ## Firmware Specific
 
 Once you have LedFx installed, it's time to add some devices! Make sure

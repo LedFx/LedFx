@@ -448,6 +448,37 @@
      "title": "Pitch Tolerance",
      "description": "Pitch detection tolerance",
      "default": 0.8
+    },
+    "tempo_range": {
+     "type": "string",
+     "enum": [
+      "auto",
+      "slow",
+      "house",
+      "fast",
+      "custom"
+     ],
+     "title": "Tempo Range",
+     "description": "Tempo range of the music, so the beat is found at the right speed rather than at double or half speed. auto: aubio's default preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum and bass). custom: centred on tempo_bpm. Needs aubio-ledfx 0.5.0 or later; ignored with an older one.",
+     "default": "auto"
+    },
+    "tempo_bpm": {
+     "type": "integer",
+     "minimum": 50,
+     "maximum": 220,
+     "title": "Tempo Bpm",
+     "description": "Centre of the tempo range, in bpm, when tempo_range is custom.",
+     "default": 120
+    },
+    "beat_oscillator_source": {
+     "type": "string",
+     "enum": [
+      "beats",
+      "phase"
+     ],
+     "title": "Beat Oscillator Source",
+     "description": "What moves the beat and bar oscillators that beat effects follow. beats: counts each beat the tempo tracker reports and runs on at the last tempo between them. phase: aubio's beat phase, updated every audio frame, which follows the music more closely between beats, but no longer starts each beat exactly when the tracker reports it. Needs aubio-ledfx 0.5.0 or later; with an older one beats is used.",
+     "default": "beats"
     }
    },
    "permitted_keys": [
@@ -456,7 +487,10 @@
     "delay_ms",
     "pitch_method",
     "onset_method",
-    "pitch_tolerance"
+    "pitch_tolerance",
+    "tempo_range",
+    "tempo_bpm",
+    "beat_oscillator_source"
    ]
   }
  },

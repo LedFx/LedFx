@@ -10,6 +10,9 @@ PERMITTED_KEYS = {
         "pitch_method",
         "onset_method",
         "pitch_tolerance",
+        "tempo_range",
+        "tempo_bpm",
+        "beat_oscillator_source",
     ),
     "silence_scene": ("enabled", "scene_id", "timeout_seconds"),
     "melbanks": (

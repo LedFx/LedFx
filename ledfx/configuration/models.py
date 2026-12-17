@@ -156,6 +156,40 @@ class AudioAnalysisConfig(LedFxModel):
     pitch_tolerance: CoercedFloat = Field(
         0.8, ge=0.0, le=2, description="Pitch detection tolerance"
     )
+    # aubio's tempo tracker prefers tempos near a centre (120 bpm by default)
+    # and can read music far from it at double or half speed. TEMPO_RANGE_BPM
+    # in ledfx/effects/audio.py maps each choice to the centre it sets.
+    tempo_range: Literal["auto", "slow", "house", "fast", "custom"] = Field(
+        "auto",
+        description=(
+            "Tempo range of the music, so the beat is found at the right speed "
+            "rather than at double or half speed. auto: aubio's default "
+            "preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, "
+            "downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum "
+            "and bass). custom: centred on tempo_bpm. Needs aubio-ledfx 0.5.0 "
+            "or later; ignored with an older one."
+        ),
+    )
+    tempo_bpm: CoercedInt = Field(
+        120,
+        ge=50,
+        le=220,
+        description="Centre of the tempo range, in bpm, when tempo_range is custom.",
+    )
+    # A choice, not a bool: more sources may follow, and the settings card
+    # can label each one.
+    beat_oscillator_source: Literal["beats", "phase"] = Field(
+        "beats",
+        description=(
+            "What moves the beat and bar oscillators that beat effects follow. "
+            "beats: counts each beat the tempo tracker reports and runs on at "
+            "the last tempo between them. phase: aubio's beat phase, updated "
+            "every audio frame, which follows the music more closely between "
+            "beats, but no longer starts each beat exactly when the tracker "
+            "reports it. Needs aubio-ledfx 0.5.0 or later; with an older one "
+            "beats is used."
+        ),
+    )
 
 
 # Frozen: LedFxConfig and the live audio/melbank objects share these instances,
