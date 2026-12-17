@@ -216,10 +216,9 @@ def _make_ledfx(devices=None, scenes=None):
     ledfx.devices = _DummyDeviceManager(devices or [])
     ledfx.effects = _DummyEffectRegistry()
 
-    # Create a fresh VirtualManager instance bound to this ledfx
-    VirtualManager._instance = None
     virtuals = VirtualManager(ledfx)
     ledfx.virtuals = virtuals
+    _managers_made.append(virtuals)
 
     return ledfx
 
@@ -258,16 +257,17 @@ def _make_virtual(
 # ---------------------------------------------------------------------------
 
 
+# The VirtualManagers _make_ledfx made in the running test.
+_managers_made: list[VirtualManager] = []
+
+
 @pytest.fixture(autouse=True)
-def _reset_virtuals_singleton():
-    """Ensure each test gets a fresh VirtualManager singleton and properly
-    tears down any resources (threads, timers, scheduled handles) that
-    living Virtual instances may have started."""
-    VirtualManager._instance = None
+def _stop_virtuals_after_each_test():
+    """Tear down any resources (threads, timers, scheduled handles) that the
+    virtuals of the test's VirtualManagers may have started."""
     yield
-    instance = VirtualManager._instance
-    if instance is not None:
-        for virtual in list(instance.values()):
+    for manager in _managers_made:
+        for virtual in list(manager.values()):
             # Stop the render thread if it was started
             if getattr(virtual, "_active", False):
                 virtual._active = False
@@ -277,7 +277,7 @@ def _reset_virtuals_singleton():
             if getattr(virtual, "clear_handle", None) is not None:
                 virtual.clear_handle.cancel()
                 virtual.clear_handle = None
-    VirtualManager._instance = None
+    _managers_made.clear()
 
 
 @pytest.fixture(autouse=True)

@@ -224,18 +224,11 @@ def test_user_default_collection_refuses_to_touch_built_ins() -> None:
         del colors["ghost"]
 
 
-@pytest.fixture(autouse=True)
-def _restore_virtuals_singleton(monkeypatch: pytest.MonkeyPatch) -> None:
-    # _tool_virtual replaces the singleton; this restores it at teardown.
-    monkeypatch.setattr(VirtualManager, "_instance", VirtualManager._instance)
-
-
 def _tool_virtual() -> tuple[MagicMock, MagicMock]:
     """A fake core whose real VirtualManager holds one MagicMock virtual, "v1"."""
     ledfx = fake_ledfx()
     virtual = MagicMock(id="v1")
     virtual.add_oneshot.return_value = True
-    VirtualManager._instance = None
     ledfx.virtuals = VirtualManager(ledfx)
     ledfx.virtuals._virtuals["v1"] = virtual
     return ledfx, virtual

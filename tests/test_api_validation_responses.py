@@ -131,17 +131,10 @@ def _entry() -> VirtualEntry:
     )
 
 
-@pytest.fixture(autouse=True)
-def _restore_virtuals_singleton(monkeypatch: pytest.MonkeyPatch) -> None:
-    # _with_virtual replaces the singleton; this restores it at teardown.
-    monkeypatch.setattr(VirtualManager, "_instance", VirtualManager._instance)
-
-
 def _with_virtual(virtual: _Virtual | None = None) -> tuple[MagicMock, _Virtual]:
     """A fake core whose real VirtualManager holds one fake virtual, "v1"."""
     ledfx = fake_ledfx()
     virtual = virtual or _Virtual()
-    VirtualManager._instance = None
     ledfx.virtuals = VirtualManager(ledfx)
     ledfx.virtuals._virtuals["v1"] = virtual
     ledfx.effects.types.return_value = ["singleColor"]

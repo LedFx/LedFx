@@ -13,6 +13,7 @@ from typing import ClassVar
 from audio_hotplug import create_monitor
 
 from ledfx.audio_service import AudioService
+from ledfx.configuration.fields import register_enum_source
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.store import ConfigStore, backup_config_file
@@ -482,9 +483,8 @@ class LedFxCore:
         self.devices = DeviceManager(self)
         self.effects = EffectRegistry(self)
         self.virtuals = VirtualManager(self)
-        # Ensure we start with a fresh virtual registry when reusing the
-        # VirtualManager singleton across LedFxCore lifecycles.
-        self.virtuals.reset_for_core(self)
+        # An effect setting that names a virtual lists this core's virtuals.
+        register_enum_source("virtuals", self.virtuals.enum_source())
         self.integrations = IntegrationManager(self)
         self.presets = PresetManager(self)
         self.scenes = SceneManager(self)

@@ -40,9 +40,7 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     ledfx.devices = DeviceManager(ledfx)
     ledfx.effects = EffectRegistry(ledfx)
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
-    VirtualManager._instance = None
     ledfx.virtuals = VirtualManager(ledfx)
-    ledfx.virtuals.reset_for_core(ledfx)
     yield ledfx
     stop_virtuals(ledfx)
 
@@ -112,7 +110,6 @@ async def test_shutdown_deactivates_unused_devices(
 
 
 def test_one_shutdown_listener_per_core(core: MagicMock) -> None:
-    # VirtualManager.__init__ and reset_for_core both run for the first core.
     assert len(core.events._listeners[Event.LEDFX_SHUTDOWN]) == 1
 
 

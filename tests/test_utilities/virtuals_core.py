@@ -114,7 +114,6 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
     ledfx.audio = MagicMock(spec=AudioAnalysisSource)
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
     ledfx.presets = PresetManager(ledfx)
-    VirtualManager._instance = None
     ledfx.virtuals = VirtualManager(ledfx)
     return ledfx
 
@@ -226,7 +225,6 @@ def stop_virtuals(ledfx: MagicMock) -> None:
     for effect in list(ledfx.effects.values()):
         if effect.is_active:
             effect._deactivate()
-    VirtualManager._instance = None
 
 
 def running_core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:

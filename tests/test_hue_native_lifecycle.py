@@ -926,7 +926,6 @@ def owned_virtual(device: HueFixture, monkeypatch: pytest.MonkeyPatch) -> Virtua
         return device if key == "hue" else None
 
     core.devices.get.side_effect = lookup
-    monkeypatch.setattr(VirtualManager, "_instance", None)
     core.virtuals = VirtualManager(core)
     virtual = add_virtual(core, "owner", "Owner", [["hue", 0, 1, False]])
     virtual._active = True
