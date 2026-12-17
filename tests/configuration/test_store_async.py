@@ -49,7 +49,7 @@ async def test_request_save_debounces_to_one_write(
 
 
 async def test_flush_sync_writes_pending_change_before_exit(tmp_path: Path) -> None:
-    # Review Focus 4: change then immediate stop must reach disk
+    # A change followed at once by a stop must still reach the disk.
     store = ConfigStore.load(str(tmp_path))
     store.attach_loop(asyncio.get_running_loop())
     store.data.port = 4242

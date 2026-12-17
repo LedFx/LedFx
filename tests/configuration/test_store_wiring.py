@@ -21,7 +21,7 @@ def test_create_backup_keeps_move_semantics_for_clear_config(tmp_path: Path) -> 
 
 
 def test_mqtt_on_message_runs_handler_on_loop() -> None:
-    # Review Focus 5: the paho thread must not touch config directly. on_connect
+    # The paho thread must not touch config directly. on_connect
     # iterates devices, virtuals and scenes, and runs on every reconnect, so it
     # hops to the loop too.
     from ledfx.integrations.mqtt_hass import MQTT_HASS
@@ -72,7 +72,7 @@ def test_mqtt_callback_after_loop_closed_is_dropped(
 
 
 async def test_shutdown_flush_survives_stop_failure() -> None:
-    # Review Focus 4: a failure earlier in async_stop must not lose the
+    # A failure earlier in async_stop must not lose the
     # debounced save.
     core = object.__new__(LedFxCore)
     core.loop = MagicMock()
@@ -100,6 +100,7 @@ async def test_shutdown_completes_when_flush_raises() -> None:
     core = object.__new__(LedFxCore)
     core.loop = MagicMock()
     core.events = MagicMock()
+    core.preview_sampler = MagicMock()
     core.audio_device_monitor = None
     core._smtc_now_playing = None
     core._mpris_now_playing = None

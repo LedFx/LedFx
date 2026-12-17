@@ -1,6 +1,9 @@
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm@sha256:36e32fef1746d2e82b80f59c0a9a72ba0d96244cb55a80107d7f918c08954454 AS build
-# Pin to a specific version of uv. The python3.12-bookworm image above stopped
-# getting uv updates at 0.9.x, which can't read the current uv.lock.
+# Build on the runner's own Python image, so the venv copied into it below was
+# made by the same interpreter, and Renovate moves both stages in one PR. (A
+# python3.12 uv image here kept 3.12 when Renovate moved the runner to 3.13,
+# and the runner then had no ledfx module.)
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS build
+# A pinned uv; the Python image has none.
 COPY --from=ghcr.io/astral-sh/uv:0.12.13@sha256:b485bd65cc2cf1c9a93b3554012c9c3778cf7b1b5fd3d3096ce9e1226c97e1e6 /uv /uvx /usr/local/bin/
 
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=0
@@ -8,7 +11,7 @@ ARG TARGETARCH
 WORKDIR /app
 RUN --mount=type=cache,id=apt-cache-${TARGETARCH},target=/var/cache/apt,sharing=locked \
     --mount=type=cache,id=apt-lib-${TARGETARCH},target=/var/lib/apt,sharing=locked \
-    apt-get update && apt-get install -y cmake gcc portaudio19-dev --no-install-recommends
+    apt-get update && apt-get install -y cmake g++ gcc libasound2-dev libc6-dev pkg-config portaudio19-dev --no-install-recommends
     # && rm -rf /var/lib/apt/lists/*
 COPY uv.lock pyproject.toml /app/
 RUN --mount=type=cache,id=uv-cache-${TARGETARCH},target=/root/.cache/uv \
@@ -17,12 +20,12 @@ COPY . /app
 RUN --mount=type=cache,id=uv-cache-${TARGETARCH},target=/root/.cache/uv \
     uv sync --no-editable --extra hue
 
-FROM python:3.12-slim AS runner
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runner
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=0
 ARG TARGETARCH
 RUN --mount=type=cache,id=apt-cache-${TARGETARCH},target=/var/cache/apt,sharing=locked \
     --mount=type=cache,id=apt-lib-${TARGETARCH},target=/var/lib/apt,sharing=locked \
-    apt-get update && apt-get install -y libportaudio2 pulseaudio --no-install-recommends && rm -rf /var/lib/apt/lists/*
+    apt-get update && apt-get install -y libasound2 libportaudio2 pulseaudio --no-install-recommends && rm -rf /var/lib/apt/lists/*
 ENV HOME="/home/ledfx"
 ENV PATH="/app/.venv/bin:$PATH"
 ENV PYTHONUNBUFFERED=1

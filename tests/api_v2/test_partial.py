@@ -1,4 +1,4 @@
-"""Partial[M] bodies and Patch.apply, including Review Focus 1."""
+"""Partial[M] bodies and Patch.apply, including a null on a non-nullable field."""
 
 import json
 from typing import Annotated
@@ -62,7 +62,7 @@ def _patch(body: object) -> Patch[Outer]:
 
 
 def test_null_on_a_non_nullable_nested_field_is_422_and_changes_nothing() -> None:
-    """Review Focus 1."""
+    """A null for a nested field that is not nullable is a 422; nothing changes."""
     current = _current()
     before = current.model_dump()
     with pytest.raises(PatchValidationError) as info:
