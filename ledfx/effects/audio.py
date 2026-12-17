@@ -1573,6 +1573,9 @@ class AudioAnalysisSource(AudioInputSource):
             oscillator = oscillator % 4
         return oscillator
 
+    # In beats: a smaller step back of aubio's phase is held, not drawn.
+    _PHASE_HOLD = 0.15
+
     def _phase_bar_oscillator(self):
         """
         The bar oscillator from aubio's beat phase, or None while aubio has no
@@ -1580,9 +1583,12 @@ class AudioAnalysisSource(AudioInputSource):
         takes over from where the phase left it.
 
         The phase is in [0, 1) and 0 on the beat, so the beat count moves on
-        when it wraps. It is estimated afresh every frame and can step back a
-        little; a step back across 0 takes the count back too, so the
-        oscillator never jumps by a whole beat.
+        when it wraps. It is estimated afresh every frame and often steps back
+        a little (a median of 0.03-0.09 beat on drum recordings): a step back
+        smaller than _PHASE_HOLD is noise, and the oscillator holds still
+        until the phase passes it again. A larger step back is a re-sync and
+        is followed; across 0 it takes the count back too, so the oscillator
+        never jumps by a whole beat.
         """
         phase = float(self._tempo.get_phase())
         if phase == 0.0 and self._tempo.get_pulse() == 0.0:
@@ -1592,6 +1598,9 @@ class AudioAnalysisSource(AudioInputSource):
             return None
         last = self._last_phase
         if last is not None:
+            step = (phase - last + 0.5) % 1.0 - 0.5
+            if -self._PHASE_HOLD < step < 0.0:
+                return self.beat_counter + last
             if last - phase > 0.5:
                 self.beat_counter = (self.beat_counter + 1) % 4
             elif phase - last > 0.5:

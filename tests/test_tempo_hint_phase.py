@@ -373,14 +373,28 @@ def test_phase_drives_the_oscillator_and_counts_its_wraps(
     assert source.beat_oscillator() == pytest.approx(0.2)
 
 
-def test_a_step_back_across_the_beat_takes_the_count_back(
+def test_a_small_step_back_holds_the_oscillator(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    source = _phase_source(monkeypatch, [0.7, 0.95, 0.02, 0.97, 0.03, 0.3])
+    phases = [0.30, 0.33, 0.31, 0.36, 0.6, 0.85, 0.98, 0.02, 0.97, 0.05]
+    source = _phase_source(monkeypatch, phases)
+
+    values = _run(source, len(phases))
+
+    expected = [0.30, 0.33, 0.33, 0.36, 0.6, 0.85, 0.98, 1.02, 1.02, 1.05]
+    assert values == pytest.approx(expected)
+    assert values == sorted(values)
+
+
+def test_a_large_step_back_across_the_beat_takes_the_count_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = _phase_source(monkeypatch, [0.7, 0.95, 0.1, 0.8, 0.95, 0.2])
 
     values = _run(source, 6)
 
-    assert values == pytest.approx([0.7, 0.95, 1.02, 0.97, 1.03, 1.3])
+    # 0.1 -> 0.8 is 0.3 of a beat back: a re-sync, followed.
+    assert values == pytest.approx([0.7, 0.95, 1.1, 0.8, 0.95, 1.2])
 
 
 def test_without_a_phase_the_beat_count_takes_over(
