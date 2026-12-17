@@ -471,11 +471,14 @@ async def test_core_loop_owns_publication_and_disconnect(
     buf = io.BytesIO()
     Image.new("RGB", (8, 8), "blue").save(buf, format="PNG")
     threads = []
+    published = asyncio.Event()
     publish = ledfx.now_playing.publish_artwork
 
     def observe(cover: PreparedArtwork) -> bool:
         threads.append(threading.get_ident())
-        return publish(cover)
+        result = publish(cover)
+        published.set()
+        return result
 
     def send() -> None:
         provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="A")))
@@ -484,13 +487,16 @@ async def test_core_loop_owns_publication_and_disconnect(
 
     with patch.object(ledfx.now_playing, "publish_artwork", observe):
         await asyncio.to_thread(send)
-        assert provider._worker is not None
-        await provider._worker
+        # The sender can return before the loop drains its callback queue.
+        await asyncio.wait_for(published.wait(), 3)
     state = ledfx.now_playing.get_current()
     assert threads == [threading.get_ident()]
     assert state.metadata and state.metadata.title == "B"
     assert state.artwork
     await asyncio.to_thread(provider.clear)
+    drained = asyncio.Event()
+    loop.call_soon(drained.set)
+    await drained.wait()
     assert ledfx.now_playing.get_current().active_source_id is None
 
 
