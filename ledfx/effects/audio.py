@@ -1339,6 +1339,7 @@ class AudioAnalysisSource(AudioInputSource):
         self.beat_period = 2
         self._phase_oscillator = phase_oscillator_enabled(self._config)
         self._last_phase: float | None = None
+        self._phase_shown: float | None = None
 
         # freq power
         self.freq_power_raw = np.zeros(len(self.freq_max_mels))
@@ -1396,6 +1397,7 @@ class AudioAnalysisSource(AudioInputSource):
                 if phase != self._phase_oscillator:
                     self._phase_oscillator = phase
                     self._last_phase = None
+                    self._phase_shown = None
                 return
         self.initialise_analysis()
 
@@ -1595,21 +1597,28 @@ class AudioAnalysisSource(AudioInputSource):
             # aubio reports a phase of 0 with a pulse of 0 only when it has
             # none: on the beat (phase 0) the pulse is 1.
             self._last_phase = None
+            self._phase_shown = None
             return None
+        # Wraps are counted from the previous frame's phase, holds from the
+        # value shown, so a re-sync after a hold is not read as a wrap.
         last = self._last_phase
         if last is not None:
-            step = (phase - last + 0.5) % 1.0 - 0.5
-            if -self._PHASE_HOLD < step < 0.0:
-                return self.beat_counter + last
             if last - phase > 0.5:
                 self.beat_counter = (self.beat_counter + 1) % 4
             elif phase - last > 0.5:
                 self.beat_counter = (self.beat_counter - 1) % 4
         self._last_phase = phase
+        position = self.beat_counter + phase
+        shown = self._phase_shown
+        if shown is not None:
+            step = (position - shown + 2.0) % 4.0 - 2.0
+            if -self._PHASE_HOLD < step < 0.0:
+                return shown
+        self._phase_shown = position
         # Where the counting fallback starts from if the phase drops out.
         self.beat_period = self._tempo.get_period_s()
         self.beat_timestamp = time.time() - phase * self.beat_period
-        return self.beat_counter + phase
+        return position
 
     def beat_oscillator(self):
         """

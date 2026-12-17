@@ -386,6 +386,18 @@ def test_a_small_step_back_holds_the_oscillator(
     assert values == sorted(values)
 
 
+def test_a_re_sync_after_a_hold_is_not_a_wrap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 0.79 is held at 0.90; 0.38 is 0.41 behind 0.79 (a re-sync), though
+    # more than half a beat from the held 0.90.
+    source = _phase_source(monkeypatch, [0.90, 0.79, 0.38, 0.45])
+
+    values = _run(source, 4)
+
+    assert values == pytest.approx([0.90, 0.90, 0.38, 0.45])
+
+
 def test_a_large_step_back_across_the_beat_takes_the_count_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
