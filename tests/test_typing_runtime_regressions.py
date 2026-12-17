@@ -24,7 +24,7 @@ from ledfx.configuration.migrations.legacy import legacy_to_v1
 from ledfx.configuration.paths import load_logger
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
-from ledfx.devices import Device, Devices
+from ledfx.devices import Device, DeviceManager
 from ledfx.integrations.qlc import QLCWebsocketClient
 from ledfx.utils import WLED, get_local_ip
 
@@ -186,7 +186,7 @@ async def test_qlc_dispatches_each_message_to_the_supplied_callback() -> None:
 async def test_wled_without_address_fails_before_discovery() -> None:
     import ledfx.devices.wled  # noqa: F401 - registers the wled type
 
-    devices = object.__new__(Devices)
+    devices = object.__new__(DeviceManager)
     devices._ledfx = MagicMock()
     devices._cls = Device
     with pytest.raises(ValueError, match="ip_address"):

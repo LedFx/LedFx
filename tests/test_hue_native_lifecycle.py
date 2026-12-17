@@ -13,7 +13,7 @@ from ledfx_senders import HueSender
 from ledfx_senders.frames import Frame
 
 from ledfx.core import LedFxCore
-from ledfx.devices import Devices
+from ledfx.devices import DeviceManager
 from ledfx.devices.hue import (
     HueControlSettings,
     HueDevice,
@@ -348,7 +348,7 @@ async def test_core_drains_hue_before_global_cancellation(
     from unittest.mock import AsyncMock
 
     from ledfx.core import LedFxCore
-    from ledfx.devices import Devices
+    from ledfx.devices import DeviceManager
 
     hue_device.senders.append(ControlledSender())
     hue_device.activate()
@@ -369,7 +369,7 @@ async def test_core_drains_hue_before_global_cancellation(
     core._smtc_now_playing = core._mpris_now_playing = None
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(
-        async_shutdown_devices=lambda: Devices.async_shutdown_devices(registry)
+        async_shutdown_devices=lambda: DeviceManager.async_shutdown_devices(registry)
     )
     core.config_store = MagicMock()
     core.thread_executor = MagicMock()
@@ -610,7 +610,7 @@ async def test_cancelled_start_drains_and_rolls_back_before_successor(
 async def test_pairing_failure_destroys_unsaved_registry_entry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from ledfx.devices import Devices
+    from ledfx.devices import DeviceManager
 
     core = MagicMock()
     core.loop = asyncio.get_running_loop()
@@ -634,7 +634,7 @@ async def test_pairing_failure_destroys_unsaved_registry_entry(
 
     monkeypatch.setattr(device, "_https_request", reject)
     with pytest.raises(ValueError, match="Link Button"):
-        await Devices.add_new_device(
+        await DeviceManager.add_new_device(
             registry,
             "hue",
             {"name": "new", "ip_address": "127.0.0.1", "group_name": "Room"},
@@ -859,7 +859,7 @@ async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
     registry.values.return_value = [hue_device]
 
     async def drain_devices() -> None:
-        await Devices.async_shutdown_devices(registry)
+        await DeviceManager.async_shutdown_devices(registry)
         order.append("devices")
 
     def flush_config() -> None:

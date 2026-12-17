@@ -16,7 +16,7 @@ from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
-from ledfx.devices import Devices
+from ledfx.devices import DeviceManager
 from ledfx.effects import Effects
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.errors import SafeMode
@@ -476,7 +476,7 @@ class LedFxCore:
             max_items=cache_config.max_items,
         )
 
-        self.devices = Devices(self)
+        self.devices = DeviceManager(self)
         self.effects = Effects(self)
         self.virtuals = VirtualManager(self)
         # Ensure we start with a fresh virtual registry when reusing the

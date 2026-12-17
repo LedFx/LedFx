@@ -1,6 +1,6 @@
 """Shutdown blanks the LEDs before it deactivates the devices (#2117).
 
-Runs the real event bus and the real Devices registry and VirtualManager: the
+Runs the real event bus and the real DeviceManager and VirtualManager: the
 device registry is created first, as in LedFxCore.async_start, so a device
 shutdown listener of its own would run before the virtuals' black frame.
 """
@@ -14,7 +14,7 @@ import pytest
 from numpy.typing import NDArray
 
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.devices import Device, Devices
+from ledfx.devices import Device, DeviceManager
 from ledfx.effects import Effects
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, LedFxShutdownEvent
@@ -37,7 +37,7 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     ledfx.preview_sampler.wants.return_value = False
     ledfx.events = Events(ledfx)
     # The order LedFxCore.async_start builds them in.
-    ledfx.devices = Devices(ledfx)
+    ledfx.devices = DeviceManager(ledfx)
     ledfx.effects = Effects(ledfx)
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
     VirtualManager._instance = None

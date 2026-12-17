@@ -68,8 +68,8 @@ class FakeDevice:
         self.frames += 1
 
 
-class FakeDevices:
-    """The device registry's lookups over FakeDevices."""
+class FakeDeviceManager:
+    """The device registry's lookups over FakeDevice objects."""
 
     def __init__(self, *devices: FakeDevice) -> None:
         self._objects = {device.id: device for device in devices}
@@ -93,7 +93,7 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
     first one started would replace it with a real source that opens a
     PortAudio stream: one stream for the whole run, which saves the config
     whenever it opens and closes 5 s after its last effect ends."""
-    ledfx.devices = FakeDevices(
+    ledfx.devices = FakeDeviceManager(
         FakeDevice(ledfx, "strip", 50), FakeDevice(ledfx, "matrix", 64)
     )
     ledfx.effects = Effects(ledfx)  # sets ledfx.audio to None

@@ -60,7 +60,7 @@ class VirtualLookup(Protocol):
 
 
 class DeviceLookup(Protocol):
-    """The Devices manager's read-only lookup."""
+    """The DeviceManager's read-only lookup."""
 
     def get(self, device_id: str, /) -> Device | None:
         """The device with this id, or None."""

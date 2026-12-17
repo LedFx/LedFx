@@ -129,7 +129,7 @@ class _DummyDevice:
         pass
 
 
-class _DummyDevices:
+class _DummyDeviceManager:
     """Dict-like device registry."""
 
     def __init__(self, devices=None):
@@ -199,7 +199,7 @@ def _make_ledfx(devices=None, scenes=None):
     )
     ledfx.config_dir = ""
     ledfx.events = _DummyEvents()
-    ledfx.devices = _DummyDevices(devices or [])
+    ledfx.devices = _DummyDeviceManager(devices or [])
     ledfx.effects = _DummyEffects()
 
     # Create a fresh VirtualManager instance bound to this ledfx

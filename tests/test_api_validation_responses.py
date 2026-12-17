@@ -39,7 +39,7 @@ from ledfx.api.virtual_presets import VirtualPresetsEndpoint
 from ledfx.api.virtuals import VirtualsEndpoint
 from ledfx.configuration.models import Preset, Segment, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.devices import Device, Devices, SerialDevice
+from ledfx.devices import Device, DeviceManager, SerialDevice
 from ledfx.devices.dummy import DummyDevice
 from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
@@ -80,8 +80,8 @@ def _reason(body: dict[str, dict[str, str]]) -> str:
     return body["payload"]["reason"]
 
 
-def _devices(ledfx: MagicMock) -> Devices:
-    devices = object.__new__(Devices)
+def _devices(ledfx: MagicMock) -> DeviceManager:
+    devices = object.__new__(DeviceManager)
     devices._ledfx = ledfx
     devices._cls = Device
     ledfx.devices = devices

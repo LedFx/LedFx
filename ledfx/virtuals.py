@@ -1527,7 +1527,7 @@ class VirtualManager:
         # VirtualManager is implemented as a singleton and may be instantiated
         # multiple times across different LedFxCore lifecycles; binding
         # _ledfx unconditionally ensures we reference the correct
-        # Devices/Events registries when restoring from config.
+        # DeviceManager and Events when restoring from config.
         self._ledfx = ledfx
 
         if not hasattr(self, "_initialized"):  # Ensure one-time init
