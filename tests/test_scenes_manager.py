@@ -507,3 +507,22 @@ async def test_a_playlist_step_that_fails_is_logged_with_its_traceback(
     # The playlist keeps running.
     assert len(advanced) == 1
     assert [r.exc_info is not None for r in caplog.records] == [True]
+
+
+def test_applying_a_missing_preset_warns_and_starts_the_defaults(
+    ledfx: MagicMock, scenes: SceneManager, caplog: pytest.LogCaptureFixture
+) -> None:
+    ledfx.config.scenes["gone"] = Scene.model_validate(
+        {
+            "name": "Gone",
+            "virtuals": {"dj bird": {"type": "rainbow", "preset": "gone"}},
+        }
+    )
+
+    with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
+        scenes.activate("gone")
+
+    assert running(ledfx, "dj bird") == "rainbow"
+    assert [record.getMessage() for record in caplog.records] == [
+        "Preset 'gone' not found for effect 'rainbow', falling back to reset preset"
+    ]

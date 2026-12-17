@@ -234,22 +234,19 @@ class SceneManager:
             if effect_type not in self._ledfx.effects.types():
                 raise Invalid(f"Unknown effect type: {effect_type}")
 
-            if virtual_config.preset:
-                # Resolve preset from current library for this effect type
-                # (will fall back to reset preset if not found)
-                effect_config = self._resolve_preset(effect_type, virtual_config.preset)
-            else:
-                effect_config = virtual_config.config
-                if effect_config is None:
-                    if strict:
-                        raise Invalid(
-                            f"Scene activate config for virtual {virtual_id} is missing config"
-                        )
-                    _LOGGER.warning(
-                        "Invalid activate config for virtual %s, missing 'config' field",
-                        virtual_id,
+            effect_config = self._activate_settings(
+                effect_type, virtual_config, warn_if_preset_is_gone=True
+            )
+            if effect_config is None:
+                if strict:
+                    raise Invalid(
+                        f"Scene activate config for virtual {virtual_id} is missing config"
                     )
-                    return
+                _LOGGER.warning(
+                    "Invalid activate config for virtual %s, missing 'config' field",
+                    virtual_id,
+                )
+                return
             self._start(virtual_id, effect_type, effect_config, persist=persist)
 
         # "ignore" and unknown actions leave the virtual unchanged
@@ -270,9 +267,20 @@ class SceneManager:
             virtual_id, effect_type, config, fallback=None, store=persist
         )
 
-    def _resolve_preset(self, effect_type: str, preset_name: str) -> dict[str, object]:
-        """The settings the scene's preset gives the effect type, or the
-        effect's defaults (the "reset" preset) when the preset is gone."""
+    def _activate_settings(
+        self,
+        effect_type: str,
+        virtual_config: SceneVirtual,
+        *,
+        warn_if_preset_is_gone: bool,
+    ) -> Mapping[str, object] | None:
+        """The settings an activate entry gives its effect: its preset's when
+        it names one, else its own config (None when it has none). A preset
+        that is gone gives the effect's defaults, the "reset" preset; the
+        warning about it is for applying the entry, not for comparing it."""
+        preset_name = virtual_config.preset
+        if not preset_name:
+            return virtual_config.config
         settings = resolve_preset(
             effect_type,
             preset_name,
@@ -281,11 +289,12 @@ class SceneManager:
         )
         if settings is not None:
             return settings
-        _LOGGER.warning(
-            "Preset '%s' not found for effect '%s', falling back to reset preset",
-            preset_name,
-            effect_type,
-        )
+        if warn_if_preset_is_gone:
+            _LOGGER.warning(
+                "Preset '%s' not found for effect '%s', falling back to reset preset",
+                preset_name,
+                effect_type,
+            )
         return generate_default_config(self._ledfx.effects, effect_type)
 
     def deactivate(self, scene_id):
@@ -412,15 +421,12 @@ class SceneManager:
                 if getattr(current_effect, "type", None) != expected_type:
                     return False
 
-                # For preset-based activation, resolve the preset to compare configs
-                preset_name = virtual_config.preset
-                if preset_name:
-                    expected_config = self._resolve_preset(expected_type, preset_name)
-                else:
-                    expected_config = virtual_config.config
-                    if expected_config is None:
-                        # Invalid config, can't be active
-                        return False
+                expected_config = self._activate_settings(
+                    expected_type, virtual_config, warn_if_preset_is_gone=False
+                )
+                if expected_config is None:
+                    # Invalid config, can't be active
+                    return False
 
                 current_config = getattr(current_effect, "config", None) or {}
 

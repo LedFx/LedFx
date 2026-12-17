@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from unittest.mock import patch
 
@@ -545,3 +546,28 @@ def test_is_active_legacy_type_config_not_matching():
     manager = _build_scenes_manager(scenes, virtuals)
 
     assert manager.is_active(scene_id) is False
+
+
+def test_is_active_does_not_warn_about_a_missing_preset(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The UI asks is_active on every poll: a scene whose preset is gone is
+    reported when it is applied, not each time it is compared."""
+    scene_id = "gone-preset"
+    scenes = {
+        scene_id: {
+            "name": "Gone Preset",
+            "virtuals": {
+                "v1": {"action": "activate", "type": "scroll", "preset": "gone"},
+            },
+        }
+    }
+    virtuals = {"v1": _DummyVirtual("v1", _DummyEffect("scroll", {}))}
+    manager = _build_scenes_manager(scenes, virtuals)
+
+    with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
+        # A missing preset compares as the effect's defaults (mocked: {}).
+        assert manager.is_active(scene_id) is True
+        assert manager.is_active(scene_id) is True
+
+    assert caplog.records == []
