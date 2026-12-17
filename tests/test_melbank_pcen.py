@@ -396,25 +396,41 @@ def test_pcen_stays_finite_at_any_peak_isolation(peak_isolation: float):
         assert 0 <= out.min() and out.max() == pytest.approx(min(out.max(), 2.5))
 
 
+def _traced(stage: Callable[..., None], *args: object) -> tuple[int, int]:
+    """Bytes traced above the start over 1000 calls: (peak, still held)."""
+    for _ in range(10):
+        stage(*args)
+    tracemalloc.start()
+    try:
+        stage(*args)
+        tracemalloc.reset_peak()
+        start = tracemalloc.get_traced_memory()[0]
+        for _ in range(1000):
+            stage(*args)
+        current, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    return peak - start, current - start
+
+
+def _no_op(pcen: _Pcen, energies: np.ndarray, out: np.ndarray) -> None:
+    """The measuring loop alone: on Python 3.11-3.13 its own ints show up as
+    about 120 bytes of peak and 32 held, on 3.14 as nothing."""
+
+
 @needs_pcen
 def test_pcen_stage_allocates_nothing_per_frame():
-    """The audio callback runs this per frame: buffers are made once."""
+    """The audio callback runs this per frame: buffers are made once.
+
+    It must trace no more than a function that does nothing; one temporary
+    array, even 0-d, would add at least 50 bytes to the peak.
+    """
     melbank = _melbank(normalization="pcen")
     pcen = _pcen(melbank)
     energies = melbank.filterbank(_spectrum(np.random.default_rng(4).random(2049)))
     out = np.zeros(24)
-    for _ in range(10):
-        melbank._normalize_pcen(pcen, energies, out)
 
-    tracemalloc.start()
-    try:
-        melbank._normalize_pcen(pcen, energies, out)
-        tracemalloc.reset_peak()
-        start = tracemalloc.get_traced_memory()[0]
-        for _ in range(1000):
-            melbank._normalize_pcen(pcen, energies, out)
-        current, peak = tracemalloc.get_traced_memory()
-    finally:
-        tracemalloc.stop()
+    stage = _traced(melbank._normalize_pcen, pcen, energies, out)
+    baseline = _traced(_no_op, pcen, energies, out)
 
-    assert (peak - start, current - start) == (0, 0)
+    assert stage[0] <= baseline[0] and stage[1] <= baseline[1]
