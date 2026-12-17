@@ -58,29 +58,7 @@ class AudioDevicesEndpoint(RestEndpoint):
                 "Required attribute 'audio_device' was not provided"
             )
 
-        valid_indexes = AudioInputSource.valid_device_indexes()
-
-        if isinstance(index, bool) or index not in valid_indexes:
-            return await self.invalid_request(f"Invalid device index [{index}]")
-
-        # Update and save config
-        # When user explicitly selects a new device via API, replace any stale
-        # stored name with the current name for that selected index. This keeps
-        # the live selection consistent now and preserves boot-time name-based
-        # recovery if indices drift before the next restart.
-        cfg = self._ledfx.config
-        cfg.audio = cfg.audio.model_copy(
-            update={
-                "audio_device": int(index),
-                "audio_device_name": AudioInputSource.input_devices().get(
-                    int(index), ""
-                ),
-            }
-        )
-
-        if self._ledfx.audio:
-            self._ledfx.audio.update_config(cfg.audio.model_dump())
-
-        self._ledfx.config_store.request_save()
-
+        # Safe mode and an index that is no input device are refused with
+        # their reason (RestEndpoint.handler answers the error).
+        self._ledfx.audio_service.select_device(index)
         return await self.request_success()

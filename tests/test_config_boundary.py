@@ -30,8 +30,8 @@ tests/config_boundary_allowlist.txt holds today's counts as ``path:rule:count``.
 It may only shrink, and never names a file under ledfx/api/v2/. What it holds:
 - ledfx/api/*: v1 handlers that still read or manage config themselves. They
   shrink as each v2 family moves that logic into its manager.
-- ledfx/devices/twinkly_squares.py, ledfx/integrations/mqtt_hass.py: plugins
-  that save, or write the audio section, directly. Follow-ups.
+- ledfx/devices/twinkly_squares.py: a plugin that saves directly. A
+  follow-up.
 - Pinned non-owners, kept off OWNERS so any new write fails: ledfx/utils.py
   (the user collections and BaseRegistry._set_config_values save through the
   store), ledfx/nowplaying/service.py (its own now_playing section, in
@@ -89,6 +89,7 @@ OWNERS = {
     "ledfx/playlists.py": "playlists section",
     "ledfx/integrations/__init__.py": "integrations section",
     "ledfx/effects/audio.py": "audio section (AudioInputSource persists its own)",
+    "ledfx/audio_service.py": "audio section: the chosen input device",
     "ledfx/effects/melbank.py": "melbanks and melbank_collection sections",
 }
 

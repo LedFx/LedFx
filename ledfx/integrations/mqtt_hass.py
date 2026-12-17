@@ -552,27 +552,16 @@ class MQTT_HASS(Integration):
         # React to Audio-Selector
         elif virtualid == "ledfxaudio":
             _LOGGER.debug("AUDIO DEVICE BROOOO: %s", payload)
-            if hasattr(self._ledfx, "audio") and self._ledfx.audio is not None:
-                # index = self._ledfx.audio.get_device_index_by_name(payload)
-                index = -1
-                for key, value in AudioInputSource.input_devices().items():
-                    if str(payload) == value:
-                        index = key
+            index = -1
+            for key, value in AudioInputSource.input_devices().items():
+                if str(payload) == value:
+                    index = key
 
-                if index == -1:
-                    return
+            if index == -1:
+                return
 
-                cfg = self._ledfx.config
-                cfg.audio = cfg.audio.model_copy(
-                    update={
-                        "audio_device": int(index),
-                        "audio_device_name": AudioInputSource.input_devices().get(
-                            int(index), ""
-                        ),
-                    }
-                )
-                self._ledfx.config_store.request_save()
-                self._ledfx.audio.update_config(cfg.audio.model_dump())
+            with self._refusals("audio device"):
+                self._ledfx.audio_service.select_device(index)
             return
 
         # React to Virtuals

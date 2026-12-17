@@ -12,6 +12,7 @@ from typing import ClassVar
 
 from audio_hotplug import create_monitor
 
+from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.store import ConfigStore, backup_config_file
@@ -80,6 +81,7 @@ class LedFxCore:
     ):
 
         self.audio: AudioAnalysisSource | None = None
+        self.audio_service = AudioService(self)
         self.silence_scene: SilenceSceneController | None = None
         self.icon = icon
         self.config_dir = config_dir
@@ -486,6 +488,7 @@ class LedFxCore:
         self.scenes = SceneManager(self)
         self.playlists = PlaylistManager(self)
         self.silence_scene = SilenceSceneController(self)
+        self.audio_service.attach_silence_observer(self.silence_scene)
         self.colors, self.gradients = build_user_collections(self)
 
         # Now Playing drives virtuals through the manager, so it starts once

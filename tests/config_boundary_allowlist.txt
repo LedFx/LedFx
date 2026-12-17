@@ -1,6 +1,4 @@
-ledfx/api/audio_devices.py:config-store:1
-ledfx/api/audio_devices.py:config-write:1
-ledfx/api/audio_devices.py:core-config:2
+ledfx/api/audio_devices.py:core-config:1
 ledfx/api/config.py:config-store:3
 ledfx/api/config.py:core-config:2
 ledfx/api/device.py:config-store:2
@@ -37,8 +35,6 @@ ledfx/api/virtual_presets.py:config-write:1
 ledfx/api/virtual_presets.py:core-config:3
 ledfx/devices/twinkly_squares.py:config-store:1
 ledfx/errors.py:config-store:1
-ledfx/integrations/mqtt_hass.py:config-store:1
-ledfx/integrations/mqtt_hass.py:config-write:1
 ledfx/nowplaying/service.py:config-store:1
 ledfx/nowplaying/service.py:config-write:1
 ledfx/utils.py:config-store:5

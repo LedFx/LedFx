@@ -1207,9 +1207,7 @@ class AudioInputSource:
         # Calculate the frequency domain from the filtered data and
         # force all zeros when below the volume threshold
         volume = self._volume_filter.value
-        silence_controller = getattr(self._ledfx, "silence_scene", None)
-        if silence_controller is not None:
-            silence_controller.report_volume(volume)
+        self._ledfx.audio_service.report_volume(volume)
         if volume is not None and volume > self._config.min_volume:
             self._processed_audio_sample = self._raw_audio_sample
 
@@ -1231,6 +1229,22 @@ class AudioInputSource:
 
     def frequency_domain(self):
         return self._frequency_domain
+
+    @property
+    def min_volume(self) -> float:
+        """The volume below which a sample counts as silence."""
+        return self._config.min_volume
+
+    @staticmethod
+    def stream_active() -> bool:
+        """Whether an audio stream is open. Every source shares the one stream."""
+        return AudioInputSource._audio_stream_active
+
+    @staticmethod
+    def active_device_name() -> str | None:
+        """The name of the device the open stream uses, or None."""
+        with AudioInputSource._class_lock:
+            return AudioInputSource._last_device_name
 
     def volume(self, filtered=True):
         if filtered:
@@ -1639,6 +1653,14 @@ class AudioAnalysisSource(AudioInputSource):
                     self._phase_shown = None
                 return
         self.initialise_analysis()
+
+    def tempo_bpm(self) -> float:
+        """The tempo the beat tracker hears, in beats per minute."""
+        return self._tempo.get_bpm()
+
+    def tempo_confidence(self) -> float:
+        """How sure the beat tracker is of its tempo."""
+        return self._tempo.get_confidence()
 
     def _invalidate_caches(self):
         """Invalidates the cache for all melbank related data"""

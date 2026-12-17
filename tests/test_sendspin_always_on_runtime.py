@@ -92,22 +92,18 @@ def test_reconcile_sendspin_always_on_runtime_deactivates_when_disabled():
     return_value={0: "SENDSPIN: living-room"},
 )
 def test_config_update_audio_triggers_core_sendspin_reconcile(_mock_devices):
-    ledfx = SimpleNamespace(
-        config=fake_ledfx(
-            {
-                "audio": {
-                    "audio_device": 0,
-                    "audio_device_name": "",
-                },
-                "melbanks": {},
-                "wled_preferences": {},
-                "sendspin_always_on": True,
-            }
-        ).config,
-        audio=None,
-        reconcile_sendspin_always_on_runtime=MagicMock(),
-        events=SimpleNamespace(fire_event=MagicMock()),
+    ledfx = fake_ledfx(
+        {
+            "audio": {
+                "audio_device": 0,
+                "audio_device_name": "",
+            },
+            "melbanks": {},
+            "wled_preferences": {},
+            "sendspin_always_on": True,
+        }
     )
+    ledfx.audio = None
 
     endpoint = object.__new__(ConfigEndpoint)
     endpoint._ledfx = ledfx

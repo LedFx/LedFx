@@ -7750,13 +7750,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `_config`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/keybeat2d.py",
       "name": "missing-override-decorator",
@@ -11765,13 +11758,6 @@
       "path": "ledfx/effects/vumeter.py",
       "name": "missing-attribute",
       "concise_description": "Object of class `NoneType` has no attribute `volume`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/effects/vumeter.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `_config`",
       "severity": "error"
     },
     {
