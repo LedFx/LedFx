@@ -61,10 +61,6 @@ class SceneManager:
     def save_to_config(self):
         self._ledfx.config_store.request_save()
 
-    def create_from_config(self, config):
-        # maybe use this to sanitise scenes on startup or smth
-        pass
-
     def create(self, scene: Scene) -> str:
         """Store a new scene and save. It never replaces one: its id is made
         from its name ("my-scene"), numbered past the ids already taken
