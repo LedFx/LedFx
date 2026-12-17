@@ -598,6 +598,16 @@ class MQTT_HASS(Integration):
                 # light config is not to be republished (a preset).
                 effect_list: list[str] | None = None
                 selected_effect_or_preset = payload.get("effect")
+                if selected_effect_or_preset is not None and not isinstance(
+                    selected_effect_or_preset, str
+                ):
+                    # Skip only the selection: the state below still applies.
+                    _LOGGER.warning(
+                        "Ignoring a malformed effect for virtual %s: %r",
+                        virtualid,
+                        selected_effect_or_preset,
+                    )
+                    selected_effect_or_preset = None
                 if selected_effect_or_preset:
                     if selected_effect_or_preset == "back":
                         effect_list = list(self._ledfx.effects.classes().keys())

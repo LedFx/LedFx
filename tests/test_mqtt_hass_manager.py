@@ -109,6 +109,26 @@ def test_a_bare_on_switches_a_paused_virtual_on(
     assert reload_virtual(ledfx, BIRD).active is True
 
 
+@pytest.mark.parametrize("effect", [["rainbow"], {"name": "rainbow"}, 7])
+def test_a_malformed_effect_does_not_skip_off(
+    ledfx: MagicMock,
+    integration: MQTT_HASS,
+    caplog: pytest.LogCaptureFixture,
+    effect: object,
+) -> None:
+    send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
+    bird = ledfx.virtuals.get_or_raise(BIRD)
+
+    with caplog.at_level(logging.WARNING):
+        send(integration, "dj bird", {"state": "off", "effect": effect})
+
+    assert [r.levelno for r in caplog.records] == [logging.WARNING]
+    assert "malformed effect" in caplog.text
+    assert running(ledfx, "dj bird") == "rainbow"
+    assert bird.active is False
+    assert bird.entry is not None and bird.entry.active is False
+
+
 @pytest.mark.parametrize("color", ["not a colour", [None, 1, 2]])
 def test_a_malformed_colour_does_not_skip_off(
     ledfx: MagicMock,
