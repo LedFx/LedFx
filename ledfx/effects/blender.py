@@ -8,6 +8,7 @@ from pydantic import Field
 from ledfx.configuration.fields import CoercedFloat, OneOf, VirtualId, VirtualIdStr
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.errors import NotFound, Unavailable
 
 if TYPE_CHECKING:
     from ledfx.virtuals import VirtualManager
@@ -26,9 +27,10 @@ class BlendVirtual:
     ):
         self.target_rows = fallback_shape[0]
         self.target_columns = fallback_shape[1]
-        # Try protection against virtual not being found is left to the caller
-
+        # A missing source virtual raises NotFound: render skips the frame.
         virtual = virtuals.get(virtual_id)
+        if virtual is None:
+            raise NotFound("Virtual", virtual_id)
         self.rows = virtual.config.rows
         self.columns = int(virtual.pixel_count / self.rows)
         self.matching = (
@@ -40,10 +42,11 @@ class BlendVirtual:
         if active_effect and hasattr(active_effect, "matrix"):
             self.matrix = active_effect.get_matrix()
         else:
+            frame = virtual.assembled_frame
+            if frame is None:
+                raise Unavailable(f"A frame of virtual '{virtual_id}'")
             # Reshape the 1D pixel array into (height, width, 3) for RGB
-            reshaped_pixels = virtual.assembled_frame.reshape(
-                (self.rows, self.columns, 3)
-            )
+            reshaped_pixels = frame.reshape((self.rows, self.columns, 3))
             # Convert the numpy array back into a Pillow image
             self.matrix = Image.fromarray(reshaped_pixels.astype(np.uint8), "RGB")
 

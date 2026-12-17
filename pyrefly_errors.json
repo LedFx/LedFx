@@ -15681,13 +15681,6 @@
       "severity": "error"
     },
     {
-      "column": 20,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `args`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -16735,13 +16728,6 @@
       "path": "ledfx/virtuals.py",
       "name": "implicit-any-parameter",
       "concise_description": "`destroy` is missing an annotation for parameter `id`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `args`",
       "severity": "error"
     },
     {
@@ -22975,20 +22961,6 @@
       "severity": "error"
     },
     {
-      "column": 19,
-      "path": "tests/test_virtual_device_deletion.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `device_id`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "tests/test_virtual_device_deletion.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `default`",
-      "severity": "error"
-    },
-    {
       "column": 23,
       "path": "tests/test_virtual_device_deletion.py",
       "name": "implicit-any-parameter",
@@ -23035,13 +23007,6 @@
       "path": "tests/test_virtual_device_deletion.py",
       "name": "implicit-any-parameter",
       "concise_description": "`destroy` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "tests/test_virtual_device_deletion.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `args`",
       "severity": "error"
     },
     {

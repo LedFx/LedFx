@@ -1727,13 +1727,13 @@ class VirtualManager:
         """Toggle the global pause (the --pause-all flag and MQTT)."""
         self.set_paused(not self._paused)
 
-    def get(self, *args):
-        """The virtual with this id, or None (or the default given).
+    def get(self, virtual_id: str) -> Virtual | None:
+        """The virtual with this id, or None.
 
         Safe from any thread: one dict lookup, which the loop's adds and
         removals cannot tear. Render threads use it to read a source virtual
         (Blender, Radial)."""
-        return self._virtuals.get(*args)
+        return self._virtuals.get(virtual_id)
 
     # ---- manager API (v1 and v2 call these) -------------------------------
     # Mutators check safe mode first and never await, so no other request can

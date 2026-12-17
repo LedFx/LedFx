@@ -74,8 +74,8 @@ class FakeDeviceManager:
     def __init__(self, *devices: FakeDevice) -> None:
         self._objects = {device.id: device for device in devices}
 
-    def get(self, device_id: str, default: object = None) -> object:
-        return self._objects.get(device_id, default)
+    def get(self, device_id: str) -> FakeDevice | None:
+        return self._objects.get(device_id)
 
     def values(self) -> list[FakeDevice]:
         return list(self._objects.values())

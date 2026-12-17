@@ -734,7 +734,7 @@ class SerialDevice(Device):
             self.serial.close()
 
 
-class DeviceManager(RegistryLoader):
+class DeviceManager(RegistryLoader[Device]):
     """Thin wrapper around the device registry that manages devices"""
 
     PACKAGE_NAME = "ledfx.devices"

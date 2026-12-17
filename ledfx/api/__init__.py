@@ -237,7 +237,7 @@ class RestEndpoint(BaseRegistry):
         return web.json_response(data=payload, status=200, dumps=dumps)
 
 
-class RestApi(RegistryLoader):
+class RestApi(RegistryLoader[RestEndpoint]):
     PACKAGE_NAME = "ledfx.api"
 
     def __init__(self, ledfx):

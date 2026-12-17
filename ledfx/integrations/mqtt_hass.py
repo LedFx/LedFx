@@ -576,7 +576,7 @@ class MQTT_HASS(Integration):
 
         # React to Virtuals
         elif isinstance(payload, dict):
-            virtual = self._ledfx.virtuals.get(virtualid, None)
+            virtual = self._ledfx.virtuals.get(virtualid)
             if virtual:
                 # SET VIRTUAL COLOR
                 color = payload.get("color", None)

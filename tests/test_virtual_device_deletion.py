@@ -138,8 +138,8 @@ class _DummyDeviceManager:
             for d in devices:
                 self._objects[d.id] = d
 
-    def get(self, device_id, default=None):
-        return self._objects.get(device_id, default)
+    def get(self, device_id: str) -> _DummyDevice | None:
+        return self._objects.get(device_id)
 
     def values(self):
         return self._objects.values()
@@ -177,8 +177,8 @@ class _DummyEffectRegistry:
     def destroy(self, effect_id):
         self._objects.pop(effect_id, None)
 
-    def get(self, *args):
-        return self._objects.get(*args)
+    def get(self, effect_id: str) -> MagicMock | None:
+        return self._objects.get(effect_id)
 
 
 def _entries(config: Sequence[Mapping[str, object]]) -> list[VirtualEntry]:
