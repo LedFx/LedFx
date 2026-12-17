@@ -1579,6 +1579,17 @@ class _DeviceRemoval:
         return [virtual.id for virtual in self.virtuals_to_remove]
 
 
+@dataclass(frozen=True)
+class _TransitionSnapshot:
+    """A virtual's runtime config before a change that global_transitions
+    may share a transition to (see Virtual._share_transition). patch's
+    transaction names only the changed virtual, so this config is also
+    what goes back into the virtual's stored entry."""
+
+    virtual: Virtual
+    config: VirtualConfig
+
+
 class Virtuals:
     """Thin wrapper around the device registry that manages virtuals
     Enforce as a singleton so that there is only one instance of this class"""
@@ -1912,6 +1923,10 @@ class Virtuals:
             self._check_segments(changes.segments)
         if changes.config is not None:
             self._check_config(changes.config, old_config)
+        # A new transition is shared to every other virtual.
+        shared = (
+            self._snapshot_transitions(virtual) if changes.config is not None else []
+        )
         attempted: list[str] = []
         try:
             # Saves once at the end; when a step raises, the transaction puts
@@ -1943,8 +1958,39 @@ class Virtuals:
                     _LOGGER.exception(
                         "Could not undo %s of virtual %s", step, virtual.id
                     )
+            # After the config undo, which shares this virtual's old
+            # transition: the others get their own back.
+            if "config" in attempted:
+                self._restore_transitions(shared)
             raise
         return virtual
+
+    def _snapshot_transitions(self, changed: Virtual) -> list[_TransitionSnapshot]:
+        """The transitions a change to changed's can overwrite: every other
+        virtual that runs transitions (see Virtual._share_transition)."""
+        snapshots: list[_TransitionSnapshot] = []
+        for virtual in self.values():
+            if virtual is changed or not hasattr(virtual, "frame_transitions"):
+                continue
+            snapshots.append(_TransitionSnapshot(virtual, virtual.config))
+        return snapshots
+
+    def _restore_transitions(self, snapshots: list[_TransitionSnapshot]) -> None:
+        """Put back each virtual's transition, at runtime and in its entry."""
+        for snapshot in snapshots:
+            virtual = snapshot.virtual
+            try:
+                mode = snapshot.config.transition_mode
+                virtual.frame_transitions = virtual.transitions[mode]
+                virtual._config = snapshot.config
+                # patch's transaction covers only the changed virtual, and its
+                # config undo shared that virtual's old transition into this
+                # entry: store this virtual's own config again.
+                virtual._sync_entry()
+            except Exception:
+                _LOGGER.exception(
+                    "Could not undo the transition of virtual %s", virtual.id
+                )
 
     def remove(self, virtual_id: VirtualIdStr) -> None:
         """Delete a virtual and its scene entries. A device's own virtual
