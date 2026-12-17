@@ -16,7 +16,7 @@ import pytest
 import ledfx.scenes as scenes_module
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.events import VirtualRemovedEvent
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -34,7 +34,7 @@ class _DummyEvents:
     def add_listener(
         self, callback: Callable[[VirtualRemovedEvent], None], event_type: str
     ) -> None:
-        """Scenes listen for removed virtuals; these tests remove none."""
+        """The SceneManager listens for removed virtuals; these tests remove none."""
 
 
 class _DummyVirtual:
@@ -136,7 +136,7 @@ class _DummyLedFx:
 
 def _build_scenes_manager(scene_config, virtuals, presets=None):
     dummy_ledfx = _DummyLedFx(scenes=scene_config, virtuals=virtuals, presets=presets)
-    return Scenes(dummy_ledfx), dummy_ledfx
+    return SceneManager(dummy_ledfx), dummy_ledfx
 
 
 # Test action: ignore
@@ -476,7 +476,7 @@ def test_preset_resolution_from_user_presets():
             }
         }
     }
-    manager = Scenes(dummy_ledfx)
+    manager = SceneManager(dummy_ledfx)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -672,7 +672,7 @@ def test_action_activate_with_user_preset():
             }
         }
     }
-    manager = Scenes(dummy_ledfx)
+    manager = SceneManager(dummy_ledfx)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -723,7 +723,7 @@ def test_action_activate_ledfx_presets_priority():
             }
         }
     }
-    manager = Scenes(dummy_ledfx)
+    manager = SceneManager(dummy_ledfx)
     result = manager.activate(scene_id)
 
     assert result is True

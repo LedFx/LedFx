@@ -40,8 +40,8 @@ def is_empty(virtual_config: SceneVirtual) -> bool:
     return not virtual_config.model_dump()
 
 
-class Scenes:
-    """Scenes manager"""
+class SceneManager:
+    """Manages the stored scenes."""
 
     # Interfaces directly with config - no real need to create Scene objects.
 

@@ -1,4 +1,4 @@
-"""Scenes change effects only through the VirtualManager."""
+"""The SceneManager changes effects only through the VirtualManager."""
 
 import asyncio
 import inspect
@@ -20,7 +20,7 @@ from ledfx.events import (
     SceneActivatedEvent,
 )
 from ledfx.playlists import PlaylistManager
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from tests.test_utilities.virtuals_core import (
     deliver_events,
     enter_safe_mode,
@@ -37,8 +37,8 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 @pytest.fixture
-def scenes(ledfx: MagicMock) -> Scenes:
-    ledfx.scenes = Scenes(ledfx)
+def scenes(ledfx: MagicMock) -> SceneManager:
+    ledfx.scenes = SceneManager(ledfx)
     ledfx.config.scenes["refused"] = Scene.model_validate(
         {
             "name": "Refused",
@@ -75,7 +75,7 @@ def activated_events(ledfx: MagicMock) -> list[SceneActivatedEvent]:
 
 
 def test_a_refusing_virtual_leaks_nothing_and_the_scene_completes(
-    ledfx: MagicMock, scenes: Scenes
+    ledfx: MagicMock, scenes: SceneManager
 ) -> None:
     before = len(ledfx.effects.values())
 
@@ -91,7 +91,7 @@ def test_a_refusing_virtual_leaks_nothing_and_the_scene_completes(
 
 
 def test_non_persisting_activation_does_not_change_saved_virtual_effects(
-    ledfx: MagicMock, scenes: Scenes
+    ledfx: MagicMock, scenes: SceneManager
 ) -> None:
     virtual = ledfx.virtuals.get_or_raise(BIRD)
     entry = virtual.entry
@@ -106,7 +106,7 @@ def test_non_persisting_activation_does_not_change_saved_virtual_effects(
 
 
 def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
-    ledfx: MagicMock, scenes: Scenes
+    ledfx: MagicMock, scenes: SceneManager
 ) -> None:
     scenes.activate("plain")
     enter_safe_mode(ledfx)
@@ -134,7 +134,7 @@ def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
     assert activated_events(ledfx) == []
 
 
-def test_create_never_replaces_a_scene(ledfx: MagicMock, scenes: Scenes) -> None:
+def test_create_never_replaces_a_scene(ledfx: MagicMock, scenes: SceneManager) -> None:
     """A new scene takes the id its name makes, numbered past those taken."""
     assert scenes.create(Scene(name="Fresh!")) == "fresh"
     assert scenes.create(Scene(name="Plain")) == "plain-1"
@@ -146,7 +146,7 @@ def test_create_never_replaces_a_scene(ledfx: MagicMock, scenes: Scenes) -> None
 
 async def test_a_removed_virtual_leaves_every_scene(ledfx: MagicMock) -> None:
     deliver_events(ledfx)
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     stop = {"action": "stop"}
     ledfx.config.scenes["both"] = Scene.model_validate(
         {"name": "Both", "virtuals": {"dj bird": stop, "matrix": stop}}
@@ -160,7 +160,7 @@ async def test_a_removed_virtual_leaves_every_scene(ledfx: MagicMock) -> None:
 
     ledfx.virtuals.remove(BIRD)
     ledfx.config_store.request_save.reset_mock()  # the VirtualManager's save
-    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
+    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches the SceneManager
 
     assert list(ledfx.config.scenes["both"].virtuals) == ["matrix"]
     assert list(ledfx.config.scenes["bird"].virtuals) == []
@@ -170,14 +170,14 @@ async def test_a_removed_virtual_leaves_every_scene(ledfx: MagicMock) -> None:
 
 async def test_a_virtual_no_scene_names_saves_nothing(ledfx: MagicMock) -> None:
     deliver_events(ledfx)
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     ledfx.config.scenes["other"] = Scene.model_validate(
         {"name": "Other", "virtuals": {"matrix": {"action": "stop"}}}
     )
 
     ledfx.virtuals.remove(BIRD)
     ledfx.config_store.request_save.reset_mock()  # the VirtualManager's save
-    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
+    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches the SceneManager
 
     assert list(ledfx.config.scenes["other"].virtuals) == ["matrix"]
     ledfx.config_store.request_save.assert_not_called()
@@ -186,10 +186,10 @@ async def test_a_virtual_no_scene_names_saves_nothing(ledfx: MagicMock) -> None:
 async def test_a_virtual_added_again_before_the_event_keeps_its_entries(
     ledfx: MagicMock,
 ) -> None:
-    """The removal event reaches Scenes a loop turn late. A virtual given
+    """The removal event reaches the SceneManager a loop turn late. A virtual given
     the same id in between, and stored in a scene, keeps that entry."""
     deliver_events(ledfx)
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     ledfx.virtuals.remove(VirtualIdStr("mirror"))
     again = ledfx.virtuals.add(VirtualConfig(name="Mirror"))
     assert again.id == "mirror"
@@ -199,17 +199,17 @@ async def test_a_virtual_added_again_before_the_event_keeps_its_entries(
         )
     )
 
-    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
+    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches the SceneManager
 
     assert list(ledfx.config.scenes[scene_id].virtuals) == ["mirror"]
 
 
-def test_ids_lists_every_scene_in_stored_order(scenes: Scenes) -> None:
+def test_ids_lists_every_scene_in_stored_order(scenes: SceneManager) -> None:
     assert scenes.ids() == ["refused", "plain", "stopper"]
 
 
 def test_replace_and_rename_change_only_that_scene(
-    ledfx: MagicMock, scenes: Scenes
+    ledfx: MagicMock, scenes: SceneManager
 ) -> None:
     scenes.replace("plain", Scene(name="Other", scene_tags="x"))
     scenes.rename("stopper", "Halt")
@@ -221,7 +221,7 @@ def test_replace_and_rename_change_only_that_scene(
     assert ledfx.config_store.request_save.call_count == 2
 
 
-def test_replace_and_rename_refuse_an_unknown_scene(scenes: Scenes) -> None:
+def test_replace_and_rename_refuse_an_unknown_scene(scenes: SceneManager) -> None:
     with pytest.raises(NotFound):
         scenes.replace("nothere", Scene(name="X"))
     with pytest.raises(NotFound):
@@ -229,7 +229,7 @@ def test_replace_and_rename_refuse_an_unknown_scene(scenes: Scenes) -> None:
 
 
 def test_a_snapshot_holds_what_each_virtual_runs(
-    ledfx: MagicMock, scenes: Scenes
+    ledfx: MagicMock, scenes: SceneManager
 ) -> None:
     scenes.activate("plain")
     # A copy or span transition puts a placeholder in as the active effect:
@@ -250,7 +250,7 @@ def test_a_snapshot_holds_what_each_virtual_runs(
 
 
 def test_stop_and_deactivate_clear_the_stored_effect(
-    ledfx: MagicMock, scenes: Scenes
+    ledfx: MagicMock, scenes: SceneManager
 ) -> None:
     entry = ledfx.virtuals.get_or_raise(BIRD).entry
     assert entry is not None
@@ -269,7 +269,7 @@ def test_stop_and_deactivate_clear_the_stored_effect(
 
 
 def test_scenes_only_use_the_manager(
-    ledfx: MagicMock, scenes: Scenes, monkeypatch: pytest.MonkeyPatch
+    ledfx: MagicMock, scenes: SceneManager, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     set_effect = MagicMock(wraps=ledfx.virtuals.set_effect)
     clear_effect = MagicMock(wraps=ledfx.virtuals.clear_effect)
@@ -300,7 +300,9 @@ def test_scenes_source_has_no_direct_effect_calls() -> None:
     assert source.count(".clear_effect(") == source.count("virtuals.clear_effect(")
 
 
-def playlist_core(ledfx: MagicMock, scenes: Scenes, tmp_path: Path) -> SimpleNamespace:
+def playlist_core(
+    ledfx: MagicMock, scenes: SceneManager, tmp_path: Path
+) -> SimpleNamespace:
     ledfx.config.playlists = dict[str, Playlist]()
     return SimpleNamespace(
         config=ledfx.config,
@@ -342,7 +344,7 @@ def advanced_events(core: SimpleNamespace) -> list[PlaylistAdvancedEvent]:
 
 
 async def test_playlists_advance_when_a_scene_partly_fails(
-    ledfx: MagicMock, scenes: Scenes, tmp_path: Path
+    ledfx: MagicMock, scenes: SceneManager, tmp_path: Path
 ) -> None:
     advanced = await run_one_item(playlist_core(ledfx, scenes, tmp_path))
 
@@ -353,7 +355,7 @@ async def test_playlists_advance_when_a_scene_partly_fails(
 
 async def test_playlists_skip_quietly_in_safe_mode(
     ledfx: MagicMock,
-    scenes: Scenes,
+    scenes: SceneManager,
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -372,7 +374,7 @@ async def test_playlists_skip_quietly_in_safe_mode(
 
 
 async def test_playlist_start_is_refused_in_safe_mode(
-    ledfx: MagicMock, scenes: Scenes, tmp_path: Path
+    ledfx: MagicMock, scenes: SceneManager, tmp_path: Path
 ) -> None:
     core = playlist_core(ledfx, scenes, tmp_path)
     manager = PlaylistManager(core)
@@ -387,7 +389,7 @@ async def test_playlist_start_is_refused_in_safe_mode(
 
 
 def test_activate_in_is_refused_up_front_in_safe_mode(
-    ledfx: MagicMock, scenes: Scenes
+    ledfx: MagicMock, scenes: SceneManager
 ) -> None:
     enter_safe_mode(ledfx)
     with pytest.raises(SafeMode):
@@ -396,7 +398,7 @@ def test_activate_in_is_refused_up_front_in_safe_mode(
 
 
 def test_the_final_save_follows_the_event_and_is_optional(
-    ledfx: MagicMock, scenes: Scenes
+    ledfx: MagicMock, scenes: SceneManager
 ) -> None:
     order: list[str] = []
 
@@ -427,7 +429,7 @@ def test_the_final_save_follows_the_event_and_is_optional(
 )
 def test_an_unknown_effect_type_is_skipped(
     ledfx: MagicMock,
-    scenes: Scenes,
+    scenes: SceneManager,
     caplog: pytest.LogCaptureFixture,
     entry: dict[str, object],
 ) -> None:
@@ -454,7 +456,7 @@ def test_an_unknown_effect_type_is_skipped(
 
 
 def test_a_config_the_model_refuses_is_skipped(
-    ledfx: MagicMock, scenes: Scenes, caplog: pytest.LogCaptureFixture
+    ledfx: MagicMock, scenes: SceneManager, caplog: pytest.LogCaptureFixture
 ) -> None:
     before = len(ledfx.effects.values())
     ledfx.config.scenes["odd"] = Scene.model_validate(
@@ -477,7 +479,7 @@ def test_a_config_the_model_refuses_is_skipped(
 
 def test_deactivate_warns_for_a_refusal_like_activate(
     ledfx: MagicMock,
-    scenes: Scenes,
+    scenes: SceneManager,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -493,7 +495,7 @@ def test_deactivate_warns_for_a_refusal_like_activate(
 
 async def test_a_playlist_step_that_fails_is_logged_with_its_traceback(
     ledfx: MagicMock,
-    scenes: Scenes,
+    scenes: SceneManager,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,

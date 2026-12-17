@@ -242,7 +242,7 @@ class ScenesEndpoint(RestEndpoint):
             if scene_image is not None:
                 scene_config["scene_image"] = scene_image
         else:
-            # Create new scene - Scenes.create gives it a new id
+            # Create new scene - SceneManager.create gives it a new id
             if scene_image is None:
                 scene_image = "Wallpaper"
 

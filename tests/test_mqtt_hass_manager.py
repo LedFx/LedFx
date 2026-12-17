@@ -14,7 +14,7 @@ import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset, Scene
 from ledfx.integrations.mqtt_hass import MQTT_HASS
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -605,7 +605,7 @@ def test_the_scene_selector_offers_every_scene(
     monkeypatch.setattr(
         hass_module.AudioInputSource, "input_devices", MagicMock(return_value={})
     )
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     ledfx.config.scenes["party"] = Scene(name="Party")
     ledfx.config.scenes["chill"] = Scene(name="Chill")
     integration._listeners = []

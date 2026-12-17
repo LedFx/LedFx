@@ -43,7 +43,7 @@ from ledfx.devices import Device, DeviceManager, SerialDevice
 from ledfx.devices.dummy import DummyDevice
 from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from ledfx.utils import BaseRegistry, UserDefaultCollection
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -707,7 +707,7 @@ async def test_scene_requests_without_an_id_are_named(method: str) -> None:
 
 async def test_deleting_a_missing_scene_names_it() -> None:
     ledfx = fake_ledfx()
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     _, response = await _call(ScenesEndpoint(ledfx), "DELETE", {"id": "nope"})
     assert _reason(response) == "Scene nope does not exist"
 
@@ -729,7 +729,7 @@ async def test_bad_scene_posts_are_named(body: object, reason: str) -> None:
 
 async def test_scene_delay_is_in_seconds() -> None:
     ledfx = fake_ledfx({"scenes": {"s1": {"name": "S1"}}})
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     body = {"id": "s1", "action": "activate_in", "ms": 5}
     _, response = await _call(ScenesEndpoint(ledfx), "PUT", body)
     assert _reason(response) == "Scene S1 will activate in 5s"

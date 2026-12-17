@@ -6,7 +6,7 @@ from ledfx.api.scenes_id import SceneEndpoint
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
-class _DummyScenes:
+class _DummySceneManager:
     def is_active(self, scene_id):
         return scene_id == "active-scene"
 
@@ -32,7 +32,7 @@ class _DummyLedFx:
         )
         self.config = fake.config
         self.config_store = fake.config_store
-        self.scenes = _DummyScenes()
+        self.scenes = _DummySceneManager()
         self.effects = _DummyEffects()
 
 

@@ -10,7 +10,7 @@ from aiohttp.test_utils import AioHTTPTestCase
 from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.configuration.models import Scene
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -25,7 +25,7 @@ class MockLedFx:
         self.virtuals = {}
         self.effects = MagicMock()
         self.events = MagicMock()
-        self.scenes = Scenes(self)
+        self.scenes = SceneManager(self)
 
 
 class TestScenesEndpointPost(AioHTTPTestCase):
@@ -224,7 +224,7 @@ class TestScenesEndpointGet(AioHTTPTestCase):
                 "virtuals": dict[str, object](),
             },
         }
-        with patch.object(Scenes, "is_active", return_value=True):
+        with patch.object(SceneManager, "is_active", return_value=True):
             resp = await self.client.get("/api/scenes")
 
         assert resp.status == 200

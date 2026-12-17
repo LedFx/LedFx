@@ -1942,8 +1942,8 @@ class VirtualManager:
                 )
 
     def remove(self, virtual_id: VirtualIdStr) -> None:
-        """Delete a virtual, save, then fire VirtualRemovedEvent (Scenes
-        drop the virtual from their entries when they hear it). A device's
+        """Delete a virtual, save, then fire VirtualRemovedEvent (the
+        SceneManager drops the virtual from its scenes when it hears it). A device's
         own virtual goes with its device (see remove_device)."""
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
@@ -1998,7 +1998,7 @@ class VirtualManager:
                 ]
         finally:
             # Also after an error: a virtual deleted before it is gone from
-            # the registry, and Scenes must still forget it.
+            # the registry, and the SceneManager must still forget it.
             for virtual_id in deleted_virtual_ids:
                 _LOGGER.info("Virtual %s removed with device %s", virtual_id, device_id)
                 self._ledfx.events.fire_event(VirtualRemovedEvent(virtual_id))

@@ -36,7 +36,7 @@ from ledfx.color import (
 )
 from ledfx.integrations.spotify import Spotify
 from ledfx.presets import ledfx_presets
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_api_validation_responses import _call, _reason, _request
@@ -343,7 +343,7 @@ async def test_power_answers_at_once_and_stops_later() -> None:
 
 def _with_scene() -> MagicMock:
     ledfx = fake_ledfx({"scenes": {"s1": {"name": "S1"}}})
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     return ledfx
 
 

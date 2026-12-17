@@ -22,7 +22,7 @@ from ledfx.events import (
     SilenceSceneEnteredEvent,
     SilenceSceneExitedEvent,
 )
-from ledfx.scenes import Scenes
+from ledfx.scenes import SceneManager
 from ledfx.silence_scene import (
     SilenceRecoverySnapshot,
     SilenceSceneController,
@@ -88,7 +88,7 @@ class _Playlists:
         return True
 
 
-class _Scenes:
+class _SceneManager:
     def __init__(self, journal_path: Path) -> None:
         self.journal_path = journal_path
         self.activation_saw_durable_snapshot = False
@@ -147,7 +147,7 @@ async def controller_core(tmp_path: Path) -> tuple[SimpleNamespace, Path]:
         playlists=_Playlists(),
         virtuals=_VirtualManager(),
     )
-    core.scenes = _Scenes(journal_path)
+    core.scenes = _SceneManager(journal_path)
     return core, journal_path
 
 
@@ -161,7 +161,7 @@ async def _elapse_timeout(controller: SilenceSceneController) -> None:
 @pytest_asyncio.fixture
 async def core_with_real_scenes(tmp_path: Path) -> MagicMock:
     """A core whose silence scene "quiet" (no virtuals) is held by the real
-    Scenes manager, with real events delivered on the running loop."""
+    SceneManager, with real events delivered on the running loop."""
     ledfx = fake_ledfx(
         {
             "silence_scene": {
@@ -178,7 +178,7 @@ async def core_with_real_scenes(tmp_path: Path) -> MagicMock:
     ledfx.audio = _AudioSource()
     ledfx.playlists = _Playlists()
     ledfx.virtuals = _VirtualManager()
-    ledfx.scenes = Scenes(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
     return ledfx
 
 
