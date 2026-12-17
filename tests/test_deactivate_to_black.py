@@ -117,3 +117,28 @@ def test_a_virtual_still_running_keeps_the_device_and_its_frames(
     right.clear_frame()  # one black frame, none left over from left's pause
     assert not ledfx.devices.get("lamp").is_active()
     assert len(frames) == sent + 2 and is_black(frames[-1])
+
+
+def test_a_clear_during_a_send_is_not_counted_as_sent(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The render thread sends a lit frame; while it is being sent, the loop
+    # clears the virtual's segment. That frame was composed before the
+    # clear, so the black is still owed.
+    frames = lamp(ledfx, monkeypatch)
+    strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    device = ledfx.devices.get("lamp")
+    assert isinstance(device, Device)
+
+    def send_while_cleared(data: NDArray[np.float64]) -> None:
+        frames.append(data.copy())
+        if len(frames) == 1:
+            device.clear_virtual_segments(strip.id)
+
+    monkeypatch.setattr(device, "flush", send_while_cleared)
+    strip.flush(lit(4))
+    assert len(frames) == 1 and frames[0].any()
+
+    device.flush_cleared_frame()
+
+    assert len(frames) == 2 and is_black(frames[1])
