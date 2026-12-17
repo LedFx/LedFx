@@ -89,6 +89,7 @@ OWNERS = {
     "ledfx/playlists.py": "playlists section",
     "ledfx/integrations/__init__.py": "integrations section",
     "ledfx/effects/audio.py": "audio section (AudioInputSource persists its own)",
+    "ledfx/audio_service.py": "audio section: the chosen input device",
     "ledfx/effects/melbank.py": "melbanks and melbank_collection sections",
 }
 

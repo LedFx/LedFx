@@ -1,16 +1,20 @@
 """AudioService (ledfx/audio_service.py): the audio source's public face."""
 
+import re
 from collections.abc import Iterator
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import aubio
 import numpy as np
 import pytest
 
+from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.effects.math import ExpFilter
+from ledfx.errors import Invalid, SafeMode
+from tests.test_api_validation_responses import _call, _reason
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -122,3 +126,102 @@ def test_the_audio_reports_each_volume_to_the_attached_silence_observer(
     source.pre_process_audio()
 
     assert observer.volumes == [0.0]
+
+
+# ---- select_device: the one way to choose the audio input device ----
+
+INPUT_DEVICES = {0: "ALSA: mic", 1: "ALSA: loopback", 2: "WEB AUDIO: phone"}
+SAFE_MODE_ERROR = "config.json is not valid JSON"
+
+
+@pytest.fixture
+def input_devices() -> Iterator[None]:
+    with patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES):
+        yield
+
+
+@pytest.mark.usefixtures("input_devices")
+def test_select_device_stores_the_device_switches_the_source_and_saves(
+    core: MagicMock,
+) -> None:
+    core.audio = MagicMock(spec=AudioAnalysisSource)
+
+    AudioService(core).select_device(2)
+
+    assert core.config.audio.audio_device == 2
+    assert core.config.audio.audio_device_name == "WEB AUDIO: phone"
+    core.audio.update_config.assert_called_once_with(core.config.audio.model_dump())
+    core.config_store.request_save.assert_called_once_with()
+
+
+@pytest.mark.usefixtures("input_devices")
+def test_select_device_without_a_source_stores_the_device_for_the_next_one(
+    core: MagicMock,
+) -> None:
+    AudioService(core).select_device(1)
+
+    assert core.config.audio.audio_device == 1
+    assert core.config.audio.audio_device_name == "ALSA: loopback"
+    core.config_store.request_save.assert_called_once_with()
+
+
+@pytest.mark.usefixtures("input_devices")
+@pytest.mark.parametrize("index", [7, True], ids=["not-an-input", "a-bool"])
+def test_select_device_refuses_an_index_that_is_not_an_input_device(
+    core: MagicMock, index: int
+) -> None:
+    core.audio = MagicMock(spec=AudioAnalysisSource)
+    before = core.config.audio
+
+    with pytest.raises(Invalid, match=re.escape(f"Invalid device index [{index}]")):
+        AudioService(core).select_device(index)
+
+    assert core.config.audio is before
+    core.audio.update_config.assert_not_called()
+    core.config_store.request_save.assert_not_called()
+
+
+@pytest.mark.usefixtures("input_devices")
+def test_select_device_refuses_in_safe_mode_before_checking_the_index(
+    core: MagicMock,
+) -> None:
+    core.config_store.error = SAFE_MODE_ERROR
+    core.audio = MagicMock(spec=AudioAnalysisSource)
+    before = core.config.audio
+
+    with pytest.raises(SafeMode):
+        AudioService(core).select_device(7)
+
+    assert core.config.audio is before
+    core.audio.update_config.assert_not_called()
+
+
+@pytest.mark.usefixtures("input_devices")
+async def test_the_devices_endpoint_refuses_a_device_change_in_safe_mode() -> None:
+    """It changed the device in memory and answered success, like a saved
+    change; every other v1 command refuses in safe mode."""
+    ledfx = fake_ledfx({"audio": {"audio_device": 1}})
+    ledfx.config_store.error = SAFE_MODE_ERROR
+    ledfx.audio = MagicMock(spec=AudioAnalysisSource)
+
+    _, response = await _call(AudioDevicesEndpoint(ledfx), "PUT", {"audio_device": 2})
+
+    assert _reason(response) == (
+        f"Config changes are disabled in safe mode: {SAFE_MODE_ERROR}"
+    )
+    assert ledfx.config.audio.audio_device == 1
+    ledfx.audio.update_config.assert_not_called()
+
+
+@pytest.mark.usefixtures("input_devices")
+async def test_the_devices_endpoint_switches_to_the_chosen_device() -> None:
+    ledfx = fake_ledfx({"audio": {"audio_device": 1}})
+    ledfx.audio = MagicMock(spec=AudioAnalysisSource)
+
+    _, response = await _call(AudioDevicesEndpoint(ledfx), "PUT", {"audio_device": 2})
+
+    assert response["status"] == "success"
+    assert ledfx.config.audio.audio_device == 2
+    assert ledfx.config.audio.audio_device_name == "WEB AUDIO: phone"
+    ledfx.audio.update_config.assert_called_once_with(ledfx.config.audio.model_dump())
+    ledfx.config_store.request_save.assert_called_once_with()

@@ -3,6 +3,7 @@
 from functools import partial
 from unittest.mock import MagicMock
 
+from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 
@@ -36,4 +37,6 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.config_store.transaction.side_effect = partial(
         ConfigStore.transaction, ledfx.config_store
     )
+    # The real audio service, over whatever ledfx.audio a test sets.
+    ledfx.audio_service = AudioService(ledfx)
     return ledfx

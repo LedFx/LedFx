@@ -5,6 +5,9 @@ accessors (EffectHost.audio_service in ledfx/plugin_host.py) instead of
 the source's private attributes, and the audio callback reports each
 sample's volume to the silence observer the core attached here.
 
+Choosing the audio input device goes through select_device, which the
+v1 API and MQTT both call.
+
 It does not own the source's lifecycle yet. Four places still create the
 source and assign ``core.audio``: EffectRegistry.__init__,
 AudioReactiveEffect.activate, sendspin_eager_start and
@@ -21,6 +24,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ledfx.effects.audio import AudioInputSource
+from ledfx.errors import Invalid, ensure_writable
+from ledfx.loop_thread import assert_loop_thread
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -69,6 +74,41 @@ class AudioService:
         observer = self._silence_observer
         if observer is not None:
             observer.report_volume(volume)
+
+    def select_device(self, index: int) -> None:
+        """Choose the audio input device: store its index and name, switch
+        the running source to it and save. Loop only.
+
+        Raises SafeMode in safe mode, then Invalid when no input device has
+        this index now. Storing the device's current name replaces a stale
+        one, so the choice is found by name if the indexes move before the
+        next start. A source started later reads the stored choice.
+        """
+        assert_loop_thread(self._core.loop)
+        ensure_writable(self._core)
+        if (
+            isinstance(index, bool)
+            or index not in AudioInputSource.valid_device_indexes()
+        ):
+            raise Invalid(f"Invalid device index [{index}]")
+        device_index = int(index)  # JSON may name device 2 as 2.0
+        config = self._core.config
+        config.audio = config.audio.model_copy(
+            update={
+                "audio_device": device_index,
+                "audio_device_name": self.device_name(device_index),
+            }
+        )
+        source = self.source
+        if source is not None:
+            source.update_config(config.audio.model_dump())
+        self._core.config_store.request_save()
+
+    @staticmethod
+    def device_name(index: int) -> str:
+        """The name stored with a device index: the name of the input device
+        with that index now, or "" when there is none."""
+        return AudioInputSource.input_devices().get(index, "")
 
     @property
     def source(self) -> AudioAnalysisSource | None:
