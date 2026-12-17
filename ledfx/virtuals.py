@@ -1801,8 +1801,7 @@ class Virtuals:
         change is undone."""
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
-        self._apply_active(virtual, active)
-        self._ledfx.config_store.request_save()
+        self._apply_active(virtual, active)  # its transaction saves
         return virtual
 
     def set_runtime_active(self, virtual_id: VirtualIdStr, active: bool) -> Virtual:
@@ -1829,20 +1828,25 @@ class Virtuals:
             self._check_config(changes.config, old_config)
         attempted: list[str] = []
         try:
-            if changes.segments is not None:
-                attempted.append("segments")
-                self._apply_segments(virtual, changes.segments)
-            if changes.config is not None:
-                attempted.append("config")
-                self._apply_config(virtual, changes.config)
-            if changes.active is not None:
-                # _apply_active undoes itself when it raises.
-                self._apply_active(virtual, changes.active)
+            # Saves once at the end; when a step raises, the transaction puts
+            # the stored data back and saves nothing.
+            with self._ledfx.config_store.transaction():
+                if changes.segments is not None:
+                    attempted.append("segments")
+                    self._apply_segments(virtual, changes.segments)
+                if changes.config is not None:
+                    attempted.append("config")
+                    self._apply_config(virtual, changes.config)
+                if changes.active is not None:
+                    # _apply_active undoes itself when it raises.
+                    self._apply_active(virtual, changes.active)
         except Exception:
             # A step may have changed state before it raised, so every step
             # tried is restored, unchecked: what was stored (v1 can store what
             # v2 refuses) must come back; a restore that fails must not hide
-            # the error.
+            # the error. This runs after the transaction's restore, so the
+            # old segments and config are stored again as they apply now (a
+            # device that shrank clamps the segments, as a reload would).
             for step in reversed(attempted):
                 try:
                     if step == "config":
@@ -1854,7 +1858,6 @@ class Virtuals:
                         "Could not undo %s of virtual %s", step, virtual.id
                     )
             raise
-        self._ledfx.config_store.request_save()
         return virtual
 
     def remove(self, virtual_id: VirtualIdStr) -> None:
@@ -1951,26 +1954,25 @@ class Virtuals:
             entry.segments = virtual.segments
 
     def _apply_active(self, virtual: Virtual, active: bool) -> None:
+        """Activate or deactivate, all or nothing, in a config store
+        transaction (patch's, when patch calls it), which saves.
+
+        When it raises, the transaction puts the stored entry back; the
+        running effect and the active flag are undone here."""
         old_active = virtual.active
         old_effect = virtual._active_effect
-        entry = virtual.entry
-        old_entry = entry.model_copy(deep=True) if entry is not None else None
-        try:
-            self._set_active(virtual, active)
-        except Exception:
+        with self._ledfx.config_store.transaction():
             try:
-                if virtual._active_effect is not old_effect:
-                    virtual.clear_active_effect()
-                    virtual._active_effect = old_effect
-                virtual.active = old_active
-                if entry is not None and old_entry is not None:
-                    entry.effect = old_entry.effect
-                    entry.effects = old_entry.effects
-                    entry.last_effect = old_entry.last_effect
-                    entry.active = old_entry.active
+                self._set_active(virtual, active)
             except Exception:
-                _LOGGER.exception("Could not undo the activation of %s", virtual.id)
-            raise
+                try:
+                    if virtual._active_effect is not old_effect:
+                        virtual.clear_active_effect()
+                        virtual._active_effect = old_effect
+                    virtual.active = old_active
+                except Exception:
+                    _LOGGER.exception("Could not undo the activation of %s", virtual.id)
+                raise
 
     def _set_active(self, virtual: Virtual, active: bool) -> None:
         effect = None
