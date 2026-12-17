@@ -578,7 +578,7 @@ class MQTT_HASS(Integration):
         elif isinstance(payload, dict):
             virtual = self._ledfx.virtuals.get(virtualid, None)
             if virtual:
-                # SET VIRTUAL COLOR AND ACTIVE
+                # SET VIRTUAL COLOR
                 color = payload.get("color", None)
 
                 if color is not None:
@@ -591,16 +591,23 @@ class MQTT_HASS(Integration):
                             self._ledfx.virtuals.set_effect(
                                 VirtualIdStr(virtualid), "singleColor", settings
                             )
-                        with self._refusals(f"state of virtual {virtualid}"):
-                            self._ledfx.virtuals.set_active(
-                                VirtualIdStr(virtualid),
-                                payload.get("state", "off") == "on",
-                            )
                 else:
                     _LOGGER.debug("COLOR: %s", color)
 
-                # Handle effect selection
+                # Handle effect selection. effect_list stays None when HA's
+                # light config is not to be republished (a preset).
+                effect_list: list[str] | None = None
                 selected_effect_or_preset = payload.get("effect")
+                if selected_effect_or_preset is not None and not isinstance(
+                    selected_effect_or_preset, str
+                ):
+                    # Skip only the selection: the state below still applies.
+                    _LOGGER.warning(
+                        "Ignoring a malformed effect for virtual %s: %r",
+                        virtualid,
+                        selected_effect_or_preset,
+                    )
+                    selected_effect_or_preset = None
                 if selected_effect_or_preset:
                     if selected_effect_or_preset == "back":
                         effect_list = list(self._ledfx.effects.classes().keys())
@@ -645,11 +652,6 @@ class MQTT_HASS(Integration):
                             ].config
                         else:
                             preset_config = None
-                        effect_list = (
-                            ["back"]
-                            + list(system_presets.keys())
-                            + list(user_presets.keys())
-                        )
                         if preset_config is not None:
                             what = f"preset of virtual {virtualid}"
                             settings = self._settings(what, lambda: preset_config)
@@ -658,54 +660,66 @@ class MQTT_HASS(Integration):
                                     self._ledfx.virtuals.set_effect(
                                         VirtualIdStr(virtualid), effect_type, settings
                                     )
-                        return
-                    name = virtual.config.name
-                    if name.startswith("gap-") or name.endswith(
-                        ("-background", "-mask", "-foreground")
-                    ):
-                        return
 
-                    if virtual.config.icon_name.startswith("mdi:"):
-                        icon = virtual.config.icon_name
-                    else:
-                        icon = "mdi:led-strip"
-                    hass_device = {
-                        "identifiers": ["yzlights"],
-                        "configuration_url": f"http://{extract_ip()}:{self._ledfx.port}/#/Integrations",
-                        "name": "LedFx",
-                        "model": "BladeMOD",
-                        "manufacturer": "Yeon",
-                        "sw_version": f"{PROJECT_VERSION}",
-                    }
-                    client.publish(
-                        f"{self.config.topic}/light/{virtual.id}/config",
-                        json.dumps(
-                            {
-                                "~": f"{self.config.topic}/light/{virtual.id}",
-                                "name": "⮑ " + name,
-                                "unique_id": virtual.id,
-                                "cmd_t": "~/set",
-                                "stat_t": "~/state",
-                                "state_template": "{{ value_json.state | lower }}",
-                                "state_value_template": "{{ value_json.state | lower }}",
-                                "schema": "template",
-                                "brightness": False,
-                                "enabled_by_default": True,
-                                "command_on_template": command_template,
-                                "command_off_template": '{"state": "off"}',
-                                "red_template": "{{ value_json.color[0] }}",
-                                "green_template": "{{ value_json.color[1] }}",
-                                "blue_template": "{{ value_json.color[2] }}",
-                                "effect_template": "{{ value_json.effect }}",
-                                "json_attributes_topic": "~/meta",
-                                "icon": icon,
-                                "effect": True,
-                                # "effect_list": list(COLORS.keys()),
-                                "effect_list": effect_list,
-                                "device": hass_device,
-                            }
-                        ),
-                    )
+                # SET VIRTUAL ACTIVE. Only a command with a state changes it,
+                # whatever became of the colour or effect. It comes last, so
+                # "off" wins over an effect that activated the virtual, and
+                # "on" with a new effect does not first restore the old one.
+                if "state" in payload:
+                    with self._refusals(f"state of virtual {virtualid}"):
+                        self._ledfx.virtuals.set_active(
+                            VirtualIdStr(virtualid), payload["state"] == "on"
+                        )
+
+                if effect_list is None:
+                    return
+                name = virtual.config.name
+                if name.startswith("gap-") or name.endswith(
+                    ("-background", "-mask", "-foreground")
+                ):
+                    return
+
+                if virtual.config.icon_name.startswith("mdi:"):
+                    icon = virtual.config.icon_name
+                else:
+                    icon = "mdi:led-strip"
+                hass_device = {
+                    "identifiers": ["yzlights"],
+                    "configuration_url": f"http://{extract_ip()}:{self._ledfx.port}/#/Integrations",
+                    "name": "LedFx",
+                    "model": "BladeMOD",
+                    "manufacturer": "Yeon",
+                    "sw_version": f"{PROJECT_VERSION}",
+                }
+                client.publish(
+                    f"{self.config.topic}/light/{virtual.id}/config",
+                    json.dumps(
+                        {
+                            "~": f"{self.config.topic}/light/{virtual.id}",
+                            "name": "⮑ " + name,
+                            "unique_id": virtual.id,
+                            "cmd_t": "~/set",
+                            "stat_t": "~/state",
+                            "state_template": "{{ value_json.state | lower }}",
+                            "state_value_template": "{{ value_json.state | lower }}",
+                            "schema": "template",
+                            "brightness": False,
+                            "enabled_by_default": True,
+                            "command_on_template": command_template,
+                            "command_off_template": '{"state": "off"}',
+                            "red_template": "{{ value_json.color[0] }}",
+                            "green_template": "{{ value_json.color[1] }}",
+                            "blue_template": "{{ value_json.color[2] }}",
+                            "effect_template": "{{ value_json.effect }}",
+                            "json_attributes_topic": "~/meta",
+                            "icon": icon,
+                            "effect": True,
+                            # "effect_list": list(COLORS.keys()),
+                            "effect_list": effect_list,
+                            "device": hass_device,
+                        }
+                    ),
+                )
 
         # client.publish(
         #     f"{self.config.topic}/light/{virtualid}/state",
