@@ -411,8 +411,9 @@ def test_after_a_hold_across_the_beat_the_fallback_continues_from_it(
     values += _run(source, 1)
 
     assert values[:3] == pytest.approx([0.98, 1.02, 1.02])
-    # The beat counting runs on from 1.02 (a tiny bit of wall time later).
-    assert 1.02 <= values[3] < 1.1
+    # The beat counting runs on from 1.02, by the wall time since. Windows'
+    # clock may not have moved, and the time arithmetic rounds a little.
+    assert 1.02 - 1e-6 <= values[3] < 1.1
 
 
 def test_a_large_step_back_across_the_beat_takes_the_count_back(
