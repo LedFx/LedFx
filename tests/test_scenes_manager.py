@@ -12,13 +12,17 @@ import pytest
 
 import ledfx.scenes as scenes_module
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import Playlist, Scene, SceneVirtual
+from ledfx.configuration.models import Playlist, Scene, SceneVirtual, VirtualConfig
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, NotFound, SafeMode
-from ledfx.events import PlaylistAdvancedEvent, SceneActivatedEvent
+from ledfx.events import (
+    PlaylistAdvancedEvent,
+    SceneActivatedEvent,
+)
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import Scenes
 from tests.test_utilities.virtuals_core import (
+    deliver_events,
     enter_safe_mode,
     running_core,
 )
@@ -138,6 +142,66 @@ def test_create_never_replaces_a_scene(ledfx: MagicMock, scenes: Scenes) -> None
     assert ledfx.config.scenes["plain"].name == "Plain"
     assert ledfx.config.scenes["plain-2"].name == "plain"
     assert ledfx.config_store.request_save.call_count == 3
+
+
+async def test_a_removed_virtual_leaves_every_scene(ledfx: MagicMock) -> None:
+    deliver_events(ledfx)
+    ledfx.scenes = Scenes(ledfx)
+    stop = {"action": "stop"}
+    ledfx.config.scenes["both"] = Scene.model_validate(
+        {"name": "Both", "virtuals": {"dj bird": stop, "matrix": stop}}
+    )
+    ledfx.config.scenes["bird"] = Scene.model_validate(
+        {"name": "Bird", "virtuals": {"dj bird": stop}}
+    )
+    ledfx.config.scenes["other"] = Scene.model_validate(
+        {"name": "Other", "virtuals": {"matrix": stop}}
+    )
+
+    ledfx.virtuals.remove(BIRD)
+    ledfx.config_store.request_save.reset_mock()  # the Virtuals manager's save
+    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
+
+    assert list(ledfx.config.scenes["both"].virtuals) == ["matrix"]
+    assert list(ledfx.config.scenes["bird"].virtuals) == []
+    assert list(ledfx.config.scenes["other"].virtuals) == ["matrix"]
+    ledfx.config_store.request_save.assert_called_once()
+
+
+async def test_a_virtual_no_scene_names_saves_nothing(ledfx: MagicMock) -> None:
+    deliver_events(ledfx)
+    ledfx.scenes = Scenes(ledfx)
+    ledfx.config.scenes["other"] = Scene.model_validate(
+        {"name": "Other", "virtuals": {"matrix": {"action": "stop"}}}
+    )
+
+    ledfx.virtuals.remove(BIRD)
+    ledfx.config_store.request_save.reset_mock()  # the Virtuals manager's save
+    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
+
+    assert list(ledfx.config.scenes["other"].virtuals) == ["matrix"]
+    ledfx.config_store.request_save.assert_not_called()
+
+
+async def test_a_virtual_added_again_before_the_event_keeps_its_entries(
+    ledfx: MagicMock,
+) -> None:
+    """The removal event reaches Scenes a loop turn late. A virtual given
+    the same id in between, and stored in a scene, keeps that entry."""
+    deliver_events(ledfx)
+    ledfx.scenes = Scenes(ledfx)
+    ledfx.virtuals.remove(VirtualIdStr("mirror"))
+    again = ledfx.virtuals.add(VirtualConfig(name="Mirror"))
+    assert again.id == "mirror"
+    scene_id = ledfx.scenes.create(
+        Scene.model_validate(
+            {"name": "After", "virtuals": {"mirror": {"action": "stop"}}}
+        )
+    )
+
+    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
+
+    assert list(ledfx.config.scenes[scene_id].virtuals) == ["mirror"]
 
 
 def test_ids_lists_every_scene_in_stored_order(scenes: Scenes) -> None:

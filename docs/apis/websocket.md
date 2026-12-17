@@ -735,6 +735,24 @@ The `virtual_config_update` event is emitted when a virtual's configuration is u
 - `virtual_id`: Identifier of the virtual entity.
 - `config`: Configuration of the virtual entity.
 
+### virtual_removed
+The `virtual_removed` event is emitted after a virtual is removed and the
+change is saved: once for each virtual, including each virtual removed with its
+device. Scenes then drop the virtual from their entries, so a client showing
+scenes can refetch them.
+
+**Payload Example:**
+```json
+{
+  "event_type": "virtual_removed",
+  "virtual_id": "my_virtual_id"
+}
+```
+
+**Fields:**
+- `event_type`: Always `"virtual_removed"`.
+- `virtual_id`: Identifier of the removed virtual.
+
 ## Effect Events
 
 Effect events allow a client to be notified of changes to the active effect and it's configuration.

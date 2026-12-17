@@ -10,7 +10,12 @@ from ledfx.configuration.models import Scene, SceneVirtual
 from ledfx.configuration.presets import configs_match, filter_config_for_comparison
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode, ensure_writable
-from ledfx.events import SceneActivatedEvent, SceneDeletedEvent
+from ledfx.events import (
+    Event,
+    SceneActivatedEvent,
+    SceneDeletedEvent,
+    VirtualRemovedEvent,
+)
 from ledfx.presets import ledfx_presets
 from ledfx.utils import generate_default_config, generate_id
 
@@ -44,6 +49,7 @@ class Scenes:
         self._ledfx = ledfx
         # Delayed activations from activate_in, by scene id.
         self._pending: dict[str, asyncio.TimerHandle] = {}
+        ledfx.events.add_listener(self._on_virtual_removed, Event.VIRTUAL_REMOVED)
 
     @property
     def _scenes(self) -> dict[str, Scene]:
@@ -342,6 +348,35 @@ class Scenes:
             return
         self._ledfx.events.fire_event(SceneDeletedEvent(scene_id))
         self.save_to_config()
+
+    def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
+        """Drop a removed virtual from every scene that names it, and save
+        when one did.
+
+        No safe-mode check: the virtual is already gone, and in safe mode
+        the Virtuals manager refuses to remove one."""
+        scenes_naming_it = [
+            scene for scene in self._scenes.values() if virtual_id in scene.virtuals
+        ]
+        for scene in scenes_naming_it:
+            del scene.virtuals[virtual_id]
+        if scenes_naming_it:
+            self.save_to_config()
+
+    def _on_virtual_removed(self, event: VirtualRemovedEvent) -> None:
+        virtual_id = VirtualIdStr(event.virtual_id)
+        if self._ledfx.virtuals.get(virtual_id) is not None:
+            # The event arrives a loop turn after the removal, and a virtual
+            # was added with the same id in between (Virtuals.add reuses
+            # ids). The scene entries stay: those stored for the old virtual
+            # now apply to the new one with the same id, which is the
+            # virtual the user re-created.
+            _LOGGER.debug(
+                "Virtual %s was added again since its removal: its scene entries stay",
+                virtual_id,
+            )
+            return
+        self.forget_virtual(virtual_id)
 
     def is_active(self, scene_id):
         """Return True when the current virtual state matches the scene definition.

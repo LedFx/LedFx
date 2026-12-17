@@ -16,6 +16,7 @@ These tests verify:
 6. Defensive behavior for empty-segment virtuals
 """
 
+import asyncio
 import json
 import logging
 import threading
@@ -29,8 +30,10 @@ import pytest
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.configuration.models import VirtualEntry
 from ledfx.configuration.store import ConfigStore
+from ledfx.scenes import Scenes
 from ledfx.virtuals import Virtuals
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import deliver_events
 
 # ---------------------------------------------------------------------------
 # Helpers / Dummies
@@ -542,6 +545,8 @@ class TestSceneCleanupOnVirtualRemoval:
             },
         )
         device._ledfx = ledfx
+        deliver_events(ledfx)
+        ledfx.scenes = Scenes(ledfx)
 
         _make_virtual(
             ledfx,
@@ -552,6 +557,7 @@ class TestSceneCleanupOnVirtualRemoval:
         )
 
         ledfx.virtuals.remove_device(DeviceIdStr("dev-1"))
+        await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
 
         # v-del should be removed from the scene
         scene_virtuals = ledfx.config.scenes["scene-1"].virtuals
@@ -576,6 +582,8 @@ class TestSceneCleanupOnVirtualRemoval:
             },
         )
         device._ledfx = ledfx
+        deliver_events(ledfx)
+        ledfx.scenes = Scenes(ledfx)
 
         _make_virtual(
             ledfx,
@@ -585,6 +593,7 @@ class TestSceneCleanupOnVirtualRemoval:
         )
 
         ledfx.virtuals.remove_device(DeviceIdStr("dev-1"))
+        await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
 
         assert "v1" not in ledfx.config.scenes["s1"].virtuals
         assert "v1" not in ledfx.config.scenes["s2"].virtuals

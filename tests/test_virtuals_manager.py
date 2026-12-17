@@ -39,6 +39,7 @@ from tests.test_utilities.virtuals_core import (
     flashes,
     reload_virtual,
     running_core,
+    saves_and_removals,
     temporary_effects_of,
 )
 
@@ -278,15 +279,20 @@ def test_set_active_without_segments_is_a_conflict(ledfx: MagicMock) -> None:
     ledfx.config_store.request_save.assert_not_called()
 
 
-def test_remove_drops_entry_and_scene_references(ledfx: MagicMock) -> None:
+def test_remove_drops_the_entry_then_announces_the_removal(
+    ledfx: MagicMock,
+) -> None:
+    """Scenes hear VirtualRemovedEvent and forget the virtual themselves:
+    the Virtuals manager leaves their entries alone."""
     ledfx.config.scenes["s"] = Scene.model_validate(
         {"name": "S", "virtuals": {"dj bird": {"type": "singleColor", "config": {}}}}
     )
+    record = saves_and_removals(ledfx)
     ledfx.virtuals.remove(BIRD)
     assert ledfx.virtuals.get(BIRD) is None
     assert "dj bird" not in entry_ids(ledfx)
-    assert "dj bird" not in ledfx.config.scenes["s"].virtuals
-    ledfx.config_store.request_save.assert_called_once()
+    assert record == ["save", "removed dj bird"]
+    assert "dj bird" in ledfx.config.scenes["s"].virtuals
 
 
 def test_remove_device_virtual_removes_its_device(ledfx: MagicMock) -> None:

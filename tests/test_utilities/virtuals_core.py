@@ -5,6 +5,7 @@ thread (``no_render``) so nothing races the responses they record, and call
 ``stop_virtuals()`` afterwards to join effect threads and cancel timers.
 """
 
+import asyncio
 import threading
 from collections.abc import Iterator, Mapping
 from unittest.mock import MagicMock
@@ -17,6 +18,7 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import Effects
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
+from ledfx.events import Event, Events, VirtualRemovedEvent
 from ledfx.temporary_effects import TemporaryEffects
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, Virtuals
@@ -163,6 +165,34 @@ def seed_standard(ledfx: MagicMock) -> None:
     add_virtual(
         ledfx, "matrix", "matrix", [["matrix", 0, 63, False]], is_device="matrix"
     )
+
+
+def deliver_events(ledfx: MagicMock) -> None:
+    """Swap the core's mocked events for real ones on the running loop.
+
+    As in LedFx, a listener runs on a later turn of the loop, after the
+    call that fired the event has returned: await asyncio.sleep(0) to let
+    it run. Call from an async test, before creating the managers whose
+    listeners the test needs."""
+    ledfx.loop = asyncio.get_running_loop()
+    ledfx.events = Events(ledfx)
+
+
+def saves_and_removals(ledfx: MagicMock) -> list[str]:
+    """From now on, record in order each save the core is asked for
+    ("save") and each VirtualRemovedEvent it fires ("removed <id>")."""
+    record: list[str] = []
+
+    def save_requested() -> None:
+        record.append("save")
+
+    def event_fired(event: Event) -> None:
+        if isinstance(event, VirtualRemovedEvent):
+            record.append(f"removed {event.virtual_id}")
+
+    ledfx.config_store.request_save.side_effect = save_requested
+    ledfx.events.fire_event.side_effect = event_fired
+    return record
 
 
 def enter_safe_mode(ledfx: MagicMock) -> None:

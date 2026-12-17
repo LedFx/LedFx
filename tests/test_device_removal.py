@@ -12,6 +12,7 @@ virtuals:
 Scene "show" names "dj bird", "span" and "matrix".
 """
 
+import asyncio
 from collections.abc import Awaitable, Callable, Iterator
 from unittest.mock import MagicMock
 
@@ -23,15 +24,18 @@ from ledfx.configuration.models import Scene, Segment
 from ledfx.effects import DummyEffect, Effect
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.events import EffectClearedEvent
+from ledfx.scenes import Scenes
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _call, _reason
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
+    deliver_events,
     enter_safe_mode,
     entry_ids,
     install_virtuals,
     no_render,
+    saves_and_removals,
     seed_standard,
     stop_virtuals,
 )
@@ -126,10 +130,42 @@ async def test_virtuals_only_on_the_device_go_with_it(
 
 
 @remove_strip_ways
+async def test_each_removed_virtual_is_announced_once_after_the_save(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    record = saves_and_removals(ledfx)
+    await remove_strip(ledfx)
+    assert record == ["save", *[f"removed {gone}" for gone in GONE_WITH_STRIP]]
+
+
+def test_a_virtual_deleted_before_a_failure_is_still_announced(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """dj bird is deleted, then clearing mirror raises: dj bird is gone
+    from the registry all the same, so Scenes must hear of it."""
+    mirror = ledfx.virtuals.get_or_raise(VirtualIdStr("mirror"))
+
+    def clear_frame_fails() -> None:
+        raise RuntimeError("clear failed")
+
+    monkeypatch.setattr(mirror, "clear_frame", clear_frame_fails)
+    record = saves_and_removals(ledfx)
+
+    with pytest.raises(RuntimeError, match="clear failed"):
+        ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+
+    assert ledfx.virtuals.get("dj bird") is None
+    assert record == ["removed dj bird"]
+
+
+@remove_strip_ways
 async def test_scenes_forget_the_removed_virtuals(
     ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
 ) -> None:
+    deliver_events(ledfx)
+    ledfx.scenes = Scenes(ledfx)
     await remove_strip(ledfx)
+    await asyncio.sleep(0)  # each VirtualRemovedEvent reaches Scenes
     assert list(ledfx.config.scenes["show"].virtuals) == ["span", "matrix"]
 
 
@@ -170,8 +206,11 @@ async def test_an_emptied_device_virtual_takes_its_device_too(
     """The matrix device's own virtual, moved onto strip, is emptied when
     strip goes, so the matrix device goes too, and with it what only it
     held up (span)."""
+    deliver_events(ledfx)
+    ledfx.scenes = Scenes(ledfx)
     ledfx.virtuals.set_segments(VirtualIdStr("matrix"), [Segment("strip", 0, 9, False)])
     await delete_through_v1_route(ledfx)
+    await asyncio.sleep(0)  # each VirtualRemovedEvent reaches Scenes
     assert ledfx.devices.get("matrix") is None
     assert device_ids(ledfx) == []
     assert entry_ids(ledfx) == ["empty"]
