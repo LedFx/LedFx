@@ -611,7 +611,13 @@ class LifxDevice(NetworkedDevice):
                 )
 
     def _update_virtual_rows(self):
-        """Update associated virtual's rows to match matrix height."""
+        """Update associated virtual's rows to match matrix height.
+
+        A matrix that reported no tiles has no height: leave the rows alone,
+        since a virtual needs at least one row.
+        """
+        if self._matrix_height < 1:
+            return
         for virtual in self._ledfx.virtuals.values():
             if virtual.is_device == self.id:
                 if virtual.config.rows != self._matrix_height:
