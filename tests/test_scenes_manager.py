@@ -3,7 +3,7 @@
 import asyncio
 import inspect
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -189,7 +189,9 @@ def playlist_core(ledfx: MagicMock, scenes: Scenes, tmp_path: Path) -> SimpleNam
     )
 
 
-async def run_one_item(core: SimpleNamespace) -> list[PlaylistAdvancedEvent]:
+async def run_one_item(
+    core: SimpleNamespace, after_start: Callable[[], None] = lambda: None
+) -> list[PlaylistAdvancedEvent]:
     manager = PlaylistManager(core)
     await manager.create_or_replace(
         {
@@ -199,6 +201,8 @@ async def run_one_item(core: SimpleNamespace) -> list[PlaylistAdvancedEvent]:
         }
     )
     assert await manager.start("p1")
+    # start() only schedules the runner, so this runs before the first step.
+    after_start()
     # The first step is applied before its event fires.
     async with asyncio.timeout(5):
         while not advanced_events(core):
@@ -231,10 +235,11 @@ async def test_playlists_skip_quietly_in_safe_mode(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    # Safe mode can begin while a playlist runs (a failed save's backup);
+    # starting one in safe mode is refused (see the next test).
     core = playlist_core(ledfx, scenes, tmp_path)
-    enter_safe_mode(ledfx)
     with caplog.at_level(logging.DEBUG, logger="ledfx.playlists"):
-        advanced = await run_one_item(core)
+        advanced = await run_one_item(core, lambda: enter_safe_mode(ledfx))
 
     assert len(advanced) == 1
     assert running(ledfx, "dj bird") is None
@@ -242,6 +247,21 @@ async def test_playlists_skip_quietly_in_safe_mode(
     assert quiet
     assert all(r.levelno == logging.DEBUG for r in quiet)
     assert "safe mode" in quiet[0].getMessage()
+
+
+async def test_playlist_start_is_refused_in_safe_mode(
+    ledfx: MagicMock, scenes: Scenes, tmp_path: Path
+) -> None:
+    core = playlist_core(ledfx, scenes, tmp_path)
+    manager = PlaylistManager(core)
+    await manager.create_or_replace(
+        {"id": "p1", "name": "P1", "items": [{"scene_id": "plain"}]}
+    )
+    enter_safe_mode(ledfx)
+    with pytest.raises(SafeMode):
+        await manager.start("p1")
+    assert (await manager.get_state())["active_playlist"] is None
+    assert not advanced_events(core)
 
 
 def test_activate_in_is_refused_up_front_in_safe_mode(

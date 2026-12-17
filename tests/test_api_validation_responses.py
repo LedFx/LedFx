@@ -775,6 +775,21 @@ async def test_playlist_ids_must_be_strings(method: str, body: object) -> None:
     assert status == 200 and "id required" in _reason(response)
 
 
+async def test_playlist_start_is_refused_in_safe_mode() -> None:
+    ledfx = fake_ledfx(
+        {
+            "scenes": {"s1": {"name": "S1"}},
+            "playlists": {"p": {"id": "p", "name": "P", "items": [{"scene_id": "s1"}]}},
+        }
+    )
+    ledfx.config_store.error = "the config could not be backed up"
+    endpoint = _playlists(ledfx)
+    status, response = await _call(endpoint, "PUT", {"action": "start", "id": "p"})
+    assert status == 200
+    assert _reason(response).startswith("Config changes are disabled in safe mode")
+    assert (await ledfx.playlists.get_state())["active_playlist"] is None
+
+
 # Assets, images, discovery, audio, Sendspin
 
 

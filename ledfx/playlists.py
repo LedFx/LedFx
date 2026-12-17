@@ -16,7 +16,7 @@ from contextlib import nullcontext
 from typing import TypedDict
 
 from ledfx.configuration.models import Playlist
-from ledfx.errors import SafeMode
+from ledfx.errors import SafeMode, ensure_writable
 from ledfx.events import (
     PlaylistAdvancedEvent,
     PlaylistPausedEvent,
@@ -391,7 +391,11 @@ class PlaylistManager:
 
         If the playlist has an empty items list, it will be dynamically
         resolved to all available scenes at start time.
+
+        Raises SafeMode in read-only mode: every step would be skipped, so the
+        playlist would only look like it runs.
         """
+        ensure_writable(self._core)
         if pid not in self._playlists:
             return False
 

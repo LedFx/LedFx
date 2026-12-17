@@ -516,7 +516,12 @@ class LedFxCore:
         """Activate the configured startup playlist, if any."""
         if self.config.startup_playlist_id != "":
             pid = self.config.startup_playlist_id
-            if await self.playlists.start(pid):
+            try:
+                started = await self.playlists.start(pid)
+            except SafeMode:
+                _LOGGER.debug("startup_playlist_id not started: safe mode")
+                return
+            if started:
                 _LOGGER.info(
                     "startup_playlist_id: %s started.",
                     pid,

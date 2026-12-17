@@ -99,6 +99,25 @@ class TestStartupPlaylistActivation:
         core.playlists.start.assert_called_once_with("nonexistent")
 
 
+class TestStartupPlaylistSafeMode:
+    """The startup playlist is skipped quietly in safe mode."""
+
+    @pytest.mark.asyncio
+    async def test_safe_mode_skips_the_playlist_at_debug(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        core = MagicMock()
+        core.config.startup_playlist_id = "party"
+        core.playlists.start = AsyncMock(side_effect=SafeMode("read-only"))
+        with caplog.at_level(logging.DEBUG, logger="ledfx.core"):
+            await LedFxCore._handle_startup_playlist(core)
+
+        core.playlists.start.assert_called_once_with("party")
+        assert [r.levelno for r in caplog.records if "startup" in r.getMessage()] == [
+            logging.DEBUG
+        ]
+
+
 class TestStartupScene:
     """The startup scene is skipped quietly in safe mode."""
 
