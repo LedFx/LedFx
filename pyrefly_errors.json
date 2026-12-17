@@ -22926,27 +22926,6 @@
       "severity": "error"
     },
     {
-      "column": 8,
-      "path": "tests/test_utilities/consts.py",
-      "name": "unknown-name",
-      "concise_description": "Could not find name `BASE_URL`",
-      "severity": "error"
-    },
-    {
-      "column": 8,
-      "path": "tests/test_utilities/consts.py",
-      "name": "unknown-name",
-      "concise_description": "Could not find name `BASE_PORT`",
-      "severity": "error"
-    },
-    {
-      "column": 8,
-      "path": "tests/test_utilities/consts.py",
-      "name": "unknown-name",
-      "concise_description": "Could not find name `SERVER_PATH`",
-      "severity": "error"
-    },
-    {
       "column": 41,
       "path": "tests/test_utilities/test_utils.py",
       "name": "bad-assignment",
