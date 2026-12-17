@@ -2136,11 +2136,9 @@ class VirtualManager:
         pixels with a virtual running on it. A shrink moves only the
         virtuals past the new end, so these pause, not the ones already
         on those pixels."""
-        fitted_pixel_ranges: list[tuple[int, int]] = []
-        for segment in clamped_segments:
-            device_id, start_pixel, end_pixel, _invert = segment
-            if device_id == device.id:
-                fitted_pixel_ranges.append((start_pixel, end_pixel))
+        fitted_pixel_ranges = self._pixel_ranges_by_device(clamped_segments).get(
+            device.id, []
+        )
         return bool(device.overlapping_virtuals(virtual.id, fitted_pixel_ranges))
 
     def set_device_rows(self, device_id: DeviceIdStr, rows: int) -> None:
@@ -3051,10 +3049,7 @@ class VirtualManager:
         overlap the segments (Device.overlapping_virtuals), and those that
         cannot run beside virtual there (_cannot_run_beside)."""
         in_the_way: set[str] = set()
-        for device_id, pixel_ranges in self._pixel_ranges_by_device(segments).items():
-            device = self._ledfx.devices.get(device_id)
-            if device is None or is_gap_device(device):
-                continue
+        for device, pixel_ranges in self._pixel_ranges_on_hardware(segments):
             in_the_way.update(device.overlapping_virtuals(virtual.id, pixel_ranges))
             in_the_way.update(self._cannot_run_beside(virtual, device.id))
         paused: list[Virtual] = []
@@ -3091,12 +3086,7 @@ class VirtualManager:
         (_cannot_run_beside)."""
         if not virtual.active:
             return False
-        for device_id, pixel_ranges in self._pixel_ranges_by_device(
-            paused.segments
-        ).items():
-            device = self._ledfx.devices.get(device_id)
-            if device is None or is_gap_device(device):
-                continue
+        for device, pixel_ranges in self._pixel_ranges_on_hardware(paused.segments):
             if virtual.id in device.overlapping_virtuals(paused.id, pixel_ranges):
                 return True
             whole_device = [(0, device.pixel_count - 1)]
@@ -3120,6 +3110,20 @@ class VirtualManager:
             pixel_ranges = pixel_ranges_by_device.setdefault(device_id, [])
             pixel_ranges.append((start_pixel, end_pixel))
         return pixel_ranges_by_device
+
+    def _pixel_ranges_on_hardware(
+        self, segments: Sequence[Segment]
+    ) -> list[tuple[Device, list[tuple[int, int]]]]:
+        """Each device segments name, with their (start, end) pixel ranges
+        on it. Leaves out a device that is gone and a gap device, which is
+        a placeholder, not hardware."""
+        ranges_on_hardware: list[tuple[Device, list[tuple[int, int]]]] = []
+        for device_id, pixel_ranges in self._pixel_ranges_by_device(segments).items():
+            device = self._ledfx.devices.get(device_id)
+            if device is None or is_gap_device(device):
+                continue
+            ranges_on_hardware.append((device, pixel_ranges))
+        return ranges_on_hardware
 
     def _cannot_run_beside(self, virtual: Virtual, device_id: str) -> set[str]:
         """The virtuals that may not run on the device while virtual does.
