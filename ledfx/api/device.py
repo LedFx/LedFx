@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
 from ledfx.api.virtual import make_virtual_response
+from ledfx.errors import ensure_writable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -130,6 +131,8 @@ class DeviceEndpoint(RestEndpoint):
             _LOGGER.info(error_message)
             return await self.invalid_request(error_message)
 
+        # Refused in safe mode, as removing a virtual is: nothing could be saved.
+        ensure_writable(self._ledfx)
         # TODO: this function does not exist, no one calls this API!
         # TODO: see https://github.com/LedFx/LedFx/issues/1226
         # device.clear_effect()

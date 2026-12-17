@@ -21,10 +21,11 @@ from ledfx.api.device import DeviceEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Scene, Segment
 from ledfx.virtuals import Virtual
-from tests.test_api_validation_responses import _call
+from tests.test_api_validation_responses import _call, _reason
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
+    enter_safe_mode,
     entry_ids,
     install_virtuals,
     no_render,
@@ -167,3 +168,18 @@ async def test_an_emptied_device_virtual_takes_its_device_too(
     assert device_ids(ledfx) == []
     assert entry_ids(ledfx) == ["empty"]
     assert list(ledfx.config.scenes["show"].virtuals) == []
+
+
+async def test_v1_route_refuses_in_safe_mode(ledfx: MagicMock) -> None:
+    """As removing a virtual does: nothing could be saved."""
+    enter_safe_mode(ledfx)
+    status, body = await _call(DeviceEndpoint(ledfx), "DELETE", {}, device_id="strip")
+    assert (status, body["status"]) == (200, "failed")
+    assert _reason(body) == (
+        "Config changes are disabled in safe mode: config.json is not valid JSON"
+    )
+    assert ledfx.devices.get("strip") is not None
+    assert device_ids(ledfx) == ["strip", "matrix"]
+    for virtual_id in GONE_WITH_STRIP:
+        assert ledfx.virtuals.get(virtual_id) is not None
+    ledfx.config_store.request_save.assert_not_called()
