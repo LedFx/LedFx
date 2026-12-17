@@ -156,9 +156,11 @@ class AudioAnalysisConfig(LedFxModel):
     ] = Field(
         "hfc",
         description=(
-            "Method used to detect onsets. superflux needs aubio-ledfx 0.5.0 "
-            "or later; with an older aubio-ledfx LedFx logs a warning and uses "
-            "hfc."
+            "Method used to detect onsets. superflux reports drum hits sooner "
+            "but also fires often on sustained pads and strings; for faster "
+            "onsets on most music, use hfc with onset_low_latency on. "
+            "superflux needs aubio-ledfx 0.5.0 or later; with an older "
+            "aubio-ledfx LedFx logs a warning and uses hfc."
         ),
     )
     # A choice, not a bool: "auto" follows the method (on for superflux, off
