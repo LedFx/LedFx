@@ -49,6 +49,9 @@ class FakeDevice:
     def activate(self) -> None:
         self._active = True
 
+    def flush_cleared_frame(self) -> None:
+        """No pixel buffer, so nothing cleared to send."""
+
     def deactivate(self) -> None:
         self._active = False
 

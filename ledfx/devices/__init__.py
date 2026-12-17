@@ -85,6 +85,10 @@ class Device(BaseRegistry):
         self._pixels = None
         self._silence_start = None
         self._device_type = ""
+        # How many times clear_virtual_segments blacked out lit pixels, and
+        # how many of those the last frame sent by update_pixels included.
+        self._blackouts = 0
+        self._blackouts_sent = 0
         self._online = True
         self.lock = threading.Lock()
         self._built_settings = self._output_settings()
@@ -232,6 +236,9 @@ class Device(BaseRegistry):
         if self.priority_virtual:
             if virtual_id == self.priority_virtual.id:
                 # Priority virtual flushes after all virtuals have updated their pixels
+                # Read before the frame: a clear after this point may be
+                # missing from it, so it isn't counted as sent.
+                blackouts_in_frame = self._blackouts
                 frame = self.assemble_frame()
                 if frame is None:  # deactivated by another thread meanwhile
                     return
@@ -242,6 +249,7 @@ class Device(BaseRegistry):
                     rows = virtual.rows if virtual else 1
                     sampler.submit(True, self.id, frame.copy(), rows)
                 self.flush(frame)
+                self._blackouts_sent = blackouts_in_frame
 
                 if self._ledfx.events.has_listeners(Event.DEVICE_UPDATE):
                     self._ledfx.events.fire_event(DeviceUpdateEvent(self.id, frame))
@@ -489,13 +497,40 @@ class Device(BaseRegistry):
                 new_segments.append(segment)
             else:
                 if self._pixels is not None and self._ledfx.config.flush_on_deactivate:
+                    was_lit = self._pixels[segment[1] : segment[2] + 1].any()
                     # A scalar fill: the buffer may already be resized to a
                     # pixel count the old segment no longer fits.
                     self._pixels[segment[1] : segment[2] + 1] = 0
+                    if was_lit:
+                        # Counted after the zero fill, so a frame that reads
+                        # this count already holds the black pixels.
+                        self._blackouts += 1
         self._segments = new_segments
 
         if self.priority_virtual and virtual_id == self.priority_virtual.id:
             self.invalidate_cached_props()
+
+    def flush_cleared_frame(self) -> None:
+        """Send one black frame for segments cleared since the last flush.
+
+        Call before deactivating a device no active virtual uses: with
+        flush_on_deactivate, clear_virtual_segments only zeroes the buffer,
+        and no renderer is left to send it. A virtual whose clear_frame
+        already flushed black leaves nothing unsent.
+        """
+        if self._blackouts_sent == self._blackouts:
+            return
+        self._blackouts_sent = self._blackouts
+        if not self.is_active():
+            return
+        try:
+            self.flush(np.zeros((self.pixel_count, 3)))
+        except Exception:
+            _LOGGER.warning(
+                "Device %s: could not send black before deactivating",
+                self.name,
+                exc_info=True,
+            )
 
     def clear_segments(self):
         self._segments = []
