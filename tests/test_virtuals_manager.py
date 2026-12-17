@@ -463,6 +463,22 @@ def _end_fallback(
     _run_loop_callbacks(ledfx)
 
 
+def test_a_fallback_ending_after_the_loop_closed_keeps_the_render_thread(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # At shutdown the loop can close before a fallback timer fires; handing
+    # the end over then raises RuntimeError, which must not kill the thread.
+    virtual = _temporary_on_paused(ledfx)
+    ledfx.loop.call_soon_threadsafe.side_effect = RuntimeError("Event loop is closed")
+    virtual.fallback_fire_set()
+    errors: list[Exception] = []
+
+    _start_one_frame(virtual, monkeypatch, errors).join(timeout=5)
+
+    assert errors == []
+    assert virtual.fallback_fire is False
+
+
 def test_a_fallback_ending_on_a_paused_virtual_pauses_it_again(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

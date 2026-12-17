@@ -844,9 +844,15 @@ class Virtual:
                 self.fallback_fire = False
                 # The fallback ends on the event loop, in turn with pause
                 # changes, not in this thread.
-                self._ledfx.loop.call_soon_threadsafe(
-                    self._ledfx.virtuals.end_fallback, VirtualIdStr(self.id)
-                )
+                try:
+                    self._ledfx.loop.call_soon_threadsafe(
+                        self._ledfx.virtuals.end_fallback, VirtualIdStr(self.id)
+                    )
+                except RuntimeError:
+                    # The loop has closed: shutdown ends every fallback itself.
+                    _LOGGER.debug(
+                        "%s: loop closed, fallback left to shutdown", self.name
+                    )
 
             # An exception here would end the thread and freeze the virtual
             # while it still reports active; log it (rate-limited) and carry on.
