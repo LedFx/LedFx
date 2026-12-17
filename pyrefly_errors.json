@@ -5545,20 +5545,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/effects/blender.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 47,
-      "path": "ledfx/effects/blender.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `fallback_shape`",
-      "severity": "error"
-    },
-    {
       "column": 21,
       "path": "ledfx/effects/blender.py",
       "name": "implicit-any-parameter",

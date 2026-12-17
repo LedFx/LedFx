@@ -1,0 +1,80 @@
+"""Blender and Radial read their source virtuals through the Virtuals
+manager's public lookup, Virtuals.get, which is safe from a render thread."""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from unittest.mock import MagicMock
+
+import numpy as np
+import pytest
+
+from ledfx.configuration.fields import VirtualIdStr
+from ledfx.effects.blender import Blender
+from ledfx.effects.radial import Radial2d
+from ledfx.virtuals import Virtual, Virtuals
+from tests.test_utilities.virtuals_core import cfg, running_core
+
+RED = (255, 0, 0)
+WHITE = (255, 255, 255)
+
+
+@pytest.fixture
+def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    yield from running_core(monkeypatch)
+
+
+def show(virtual: Virtual, color: tuple[int, int, int]) -> None:
+    """Give a source virtual a frame of one colour, as its render thread would."""
+    virtual.assembled_frame = np.full((virtual.pixel_count, 3), color, dtype=float)
+
+
+@contextmanager
+def only_the_public_lookup(ledfx: MagicMock) -> Iterator[None]:
+    """Replace the manager with a stand-in that has only the Virtuals class's
+    surface: the registry, _virtuals, is set per instance, so reading it
+    fails. Lookups through get still reach the real virtuals."""
+    manager = ledfx.virtuals
+    public_lookup = MagicMock(spec=Virtuals)
+    public_lookup.get.side_effect = manager.get
+    ledfx.virtuals = public_lookup
+    try:
+        yield
+    finally:
+        ledfx.virtuals = manager
+
+
+def test_blender_composites_its_sources_through_the_public_lookup(
+    ledfx: MagicMock,
+) -> None:
+    show(ledfx.virtuals.get("mirror"), WHITE)
+    show(ledfx.virtuals.get("dj bird"), RED)
+    ledfx.virtuals.set_effect(
+        VirtualIdStr("matrix"),
+        "blender",
+        cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
+    )
+    blender = ledfx.virtuals.get("matrix").active_effect
+    assert isinstance(blender, Blender)
+
+    with only_the_public_lookup(ledfx):
+        blender.render()
+
+    # A white mask shows the foreground everywhere.
+    assert np.all(blender.pixels == RED)
+
+
+def test_radial_finds_its_source_through_the_public_lookup(
+    ledfx: MagicMock,
+) -> None:
+    bird = ledfx.virtuals.get("dj bird")
+    show(bird, RED)
+    ledfx.virtuals.set_effect(
+        VirtualIdStr("matrix"), "radial", cfg({"source_virtual": "dj bird"})
+    )
+    radial = ledfx.virtuals.get("matrix").active_effect
+    assert isinstance(radial, Radial2d)
+
+    with only_the_public_lookup(ledfx):
+        radial.render()
+
+    assert radial.source_virtual is bird

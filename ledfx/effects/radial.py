@@ -114,9 +114,7 @@ class Radial2d(Twod):
 
         if not self.source_virtual:
             # Try to fetch source_virtual (e.g. on startup race)
-            self.source_virtual = self._ledfx.virtuals._virtuals.get(
-                self.config.source_virtual
-            )
+            self.source_virtual = self._ledfx.virtuals.get(self.config.source_virtual)
 
         if self.source_virtual and hasattr(self.source_virtual, "assembled_frame"):
             pixels_in = self.source_virtual.assembled_frame

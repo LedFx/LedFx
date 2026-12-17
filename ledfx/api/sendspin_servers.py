@@ -97,7 +97,7 @@ class SendspinServersEndpoint(RestEndpoint):
         servers[server_id] = entry
 
         self._ledfx.config_store.request_save()
-        self._ledfx._load_sendspin_servers()
+        self._ledfx.load_sendspin_servers()
 
         return await self.request_success(
             type="success",

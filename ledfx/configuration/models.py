@@ -136,8 +136,17 @@ class AudioAnalysisConfig(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
     # aubio's mcomb and fcomb pitch methods crash the process; never offer them.
-    pitch_method: Literal["yinfft", "yin", "yinfast", "schmitt", "specacf"] = Field(
-        "yinfft", description="Method to detect pitch"
+    pitch_method: Literal[
+        "yinfft", "yin", "yinfast", "schmitt", "specacf", "pyinfft"
+    ] = Field(
+        "yinfft",
+        description=(
+            "Method to detect pitch. pyinfft is the steadier, smoothed choice "
+            "for music: it jumps between notes far less often, but takes a "
+            "few hundred milliseconds to follow a leap of an octave or more. "
+            "It needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx "
+            "LedFx logs a warning and uses yinfft."
+        ),
     )
     # Hidden from every schema, as the legacy /api/schema always did: the UI would
     # offer free text, and a bad value crashes aubio.tempo() on audio restart.
@@ -175,7 +184,10 @@ class AudioAnalysisConfig(LedFxModel):
         ),
     )
     pitch_tolerance: CoercedFloat = Field(
-        0.8, ge=0.0, le=2, description="Pitch detection tolerance"
+        0.8,
+        ge=0.0,
+        le=2,
+        description="Pitch detection tolerance. Has no effect with pyinfft.",
     )
     # aubio's tempo tracker prefers tempos near a centre (120 bpm by default)
     # and can read music far from it at double or half speed. TEMPO_RANGE_BPM

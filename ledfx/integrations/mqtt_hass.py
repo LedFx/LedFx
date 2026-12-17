@@ -173,7 +173,7 @@ class MQTT_HASS(Integration):
 
         def publish_global_paused_state(event):
             paused_state = "OFF"
-            if self._ledfx.virtuals._paused:
+            if self._ledfx.virtuals.paused:
                 paused_state = "OFF"
             else:
                 paused_state = "ON"
@@ -446,7 +446,7 @@ class MQTT_HASS(Integration):
             payload = msg.payload.decode("utf-8")
 
         paused_state = "OFF"
-        if self._ledfx.virtuals._paused:
+        if self._ledfx.virtuals.paused:
             paused_state = "OFF"
         else:
             paused_state = "ON"
@@ -501,10 +501,10 @@ class MQTT_HASS(Integration):
 
         # React to Global-PlayPause
         if virtualid == "ledfxplay":
-            # _LOGGER.info("Paused: %s%s", self._ledfx.virtuals._paused, payload)
+            # _LOGGER.info("Paused: %s%s", self._ledfx.virtuals.paused, payload)
             self._ledfx.virtuals.pause_all()
             paused_state = "OFF"
-            if self._ledfx.virtuals._paused:
+            if self._ledfx.virtuals.paused:
                 paused_state = "OFF"
             else:
                 paused_state = "ON"

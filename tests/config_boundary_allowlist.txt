@@ -4,7 +4,6 @@ ledfx/api/audio_devices.py:core-config:2
 ledfx/api/config.py:config-store:3
 ledfx/api/config.py:core-config:2
 ledfx/api/device.py:config-store:2
-ledfx/api/device.py:private:1
 ledfx/api/find_lifx.py:core-config:2
 ledfx/api/info.py:config-store:1
 ledfx/api/info.py:core-config:1
@@ -34,11 +33,9 @@ ledfx/api/sendspin_discover.py:core-config:1
 ledfx/api/sendspin_server.py:config-store:2
 ledfx/api/sendspin_server.py:config-write:2
 ledfx/api/sendspin_server.py:core-config:2
-ledfx/api/sendspin_server.py:private:2
 ledfx/api/sendspin_servers.py:config-store:1
 ledfx/api/sendspin_servers.py:config-write:1
 ledfx/api/sendspin_servers.py:core-config:2
-ledfx/api/sendspin_servers.py:private:1
 ledfx/api/virtual_presets.py:config-store:1
 ledfx/api/virtual_presets.py:config-write:1
 ledfx/api/virtual_presets.py:core-config:3
