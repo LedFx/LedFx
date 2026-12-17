@@ -413,10 +413,13 @@ class EffectCycleCompleteEvent(Event):
     (texter2d: its text has scrolled past). The effect only reports it;
     whoever listens decides what it means."""
 
-    def __init__(self, virtual_id: str, effect_id: str):
+    def __init__(self, virtual_id: str, effect_id: str, effect_instance: int):
         super().__init__(Event.EFFECT_CYCLE_COMPLETE)
         self.virtual_id = virtual_id
         self.effect_id = effect_id
+        # Effect.instance_number: tells this effect from a later one that
+        # reuses its effect_id.
+        self.effect_instance = effect_instance
 
 
 class SceneActivatedEvent(Event):

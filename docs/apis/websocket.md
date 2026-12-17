@@ -804,7 +804,8 @@ The `effect_cycle_complete` event is emitted when an effect has shown what it sh
 {
   "event_type": "effect_cycle_complete",
   "virtual_id": "my_virtual_id",
-  "effect_id": "texter2d"
+  "effect_id": "texter2d",
+  "effect_instance": 42
 }
 ```
 
@@ -812,6 +813,7 @@ The `effect_cycle_complete` event is emitted when an effect has shown what it sh
 - `event_type`: Always `"effect_cycle_complete"`.
 - `virtual_id`: Identifier of the virtual entity.
 - `effect_id`: Identifier of the effect instance that finished its cycle.
+- `effect_instance`: A number for that effect instance, never reused while LedFx runs. A later effect can reuse `effect_id` once this one has gone; this number tells them apart.
 
 ## Diagnostic Events
 

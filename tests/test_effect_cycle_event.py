@@ -37,6 +37,7 @@ def test_texter2d_reports_its_text_scrolling_past(ledfx: MagicMock) -> None:
             "event_type": "effect_cycle_complete",
             "virtual_id": "matrix",
             "effect_id": texter.id,
+            "effect_instance": texter.instance_number,
         }
     ]
 
@@ -55,7 +56,7 @@ def test_the_cycle_event_reaches_its_listeners_on_the_loop() -> None:
         events = Events(core)
         events.add_listener(listener, Event.EFFECT_CYCLE_COMPLETE)
         # Fired here, as a render thread fires it.
-        events.fire_event(EffectCycleCompleteEvent("matrix", "texter2d"))
+        events.fire_event(EffectCycleCompleteEvent("matrix", "texter2d", 1))
         assert received.wait(timeout=5)
         loop_thread = running.thread.ident
     assert received_on == [loop_thread]

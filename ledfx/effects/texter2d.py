@@ -255,7 +255,7 @@ class Texter2d(Twod, GradientEffect):
             virtual = self._virtual
             if virtual is not None:
                 self._ledfx.events.fire_event(
-                    EffectCycleCompleteEvent(virtual.id, self.id)
+                    EffectCycleCompleteEvent(virtual.id, self.id, self.instance_number)
                 )
         for word in self.sentence.wordblocks:
             if self.option_1 and self.base_speed != 0:

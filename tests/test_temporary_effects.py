@@ -13,6 +13,7 @@ import pytest
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.effects import DummyEffect, Effect
+from ledfx.effects.texter2d import Texter2d
 from ledfx.errors import Conflict
 from ledfx.events import EffectCycleCompleteEvent
 from ledfx.temporary_effects import TemporaryEffect
@@ -32,6 +33,7 @@ from tests.test_utilities.virtuals_core import (
 BIRD = VirtualIdStr("dj bird")
 MIRROR = VirtualIdStr("mirror")
 EMPTY = VirtualIdStr("empty")
+MATRIX = VirtualIdStr("matrix")
 T = TypeVar("T")
 
 
@@ -227,7 +229,9 @@ def test_its_finished_cycle_ends_a_temporary_effect(ledfx: MagicMock) -> None:
     temporary = start_temporary(ledfx, BIRD, "rainbow")
 
     temporary_effects_of(ledfx)._on_effect_cycle_complete(
-        EffectCycleCompleteEvent(BIRD, temporary.effect.id)
+        EffectCycleCompleteEvent(
+            BIRD, temporary.effect.id, temporary.effect.instance_number
+        )
     )
 
     assert running_type(ledfx, BIRD) == "singleColor"
@@ -241,13 +245,47 @@ def test_a_cycle_of_another_effect_changes_nothing(ledfx: MagicMock) -> None:
     mirror_effect = ledfx.virtuals.get_or_raise(MIRROR).active_effect
 
     for event in (
-        EffectCycleCompleteEvent(BIRD, first.effect.id),
-        EffectCycleCompleteEvent(MIRROR, mirror_effect.id),
+        EffectCycleCompleteEvent(BIRD, first.effect.id, first.effect.instance_number),
+        EffectCycleCompleteEvent(
+            MIRROR, mirror_effect.id, mirror_effect.instance_number
+        ),
     ):
         temporary_effects_of(ledfx)._on_effect_cycle_complete(event)
 
     assert running_type(ledfx, BIRD) == "scroll"
     assert running_type(ledfx, MIRROR) == "rainbow"
+
+
+def finish_a_cycle(ledfx: MagicMock, effect: Effect) -> EffectCycleCompleteEvent:
+    """Scroll a texter2d's text past once, as its render thread does, and
+    return the cycle event it fires (not yet delivered)."""
+    assert isinstance(effect, Texter2d)
+    effect._render()  # the first frame lays the text out
+    effect.sentence.wordblocks[-1].pose.x = -100  # off the left edge
+    ledfx.events.fire_event.reset_mock()
+    effect.side_scroll_func()
+    fired = [call.args[0] for call in ledfx.events.fire_event.call_args_list]
+    [cycle_event] = [e for e in fired if isinstance(e, EffectCycleCompleteEvent)]
+    return cycle_event
+
+
+def test_a_late_cycle_event_leaves_a_new_effect_with_the_same_id(
+    ledfx: MagicMock,
+) -> None:
+    """Track changes start texter2d after texter2d. The first one's cycle
+    event is still queued when a second takes the id it freed."""
+    ledfx.virtuals.set_effect(MATRIX, "singleColor", cfg({}))
+    first = start_temporary(ledfx, MATRIX, "texter2d")
+    late_event = finish_a_cycle(ledfx, first.effect)
+    start_temporary(ledfx, MATRIX, "rainbow")  # first is gone, its id free
+    second = start_temporary(ledfx, MATRIX, "texter2d")
+    assert second.effect.id == first.effect.id
+
+    temporary_effects_of(ledfx)._on_effect_cycle_complete(late_event)
+
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
+    assert temporary_effects_of(ledfx).running_on(matrix) is second
+    assert running_type(ledfx, MATRIX) == "texter2d"
 
 
 def test_the_cycle_listener_is_registered(ledfx: MagicMock) -> None:

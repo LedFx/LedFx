@@ -202,11 +202,13 @@ class TemporaryEffects:
     def _on_effect_cycle_complete(self, event: EffectCycleCompleteEvent) -> None:
         """An effect finished a cycle (texter2d: its text scrolled past). If
         it is the temporary effect running on that virtual, that ends now;
-        a normal effect, or one that no longer runs, changes nothing."""
+        a normal effect, or one that no longer runs, changes nothing. The
+        effect is matched by its instance number, not its id: a newer
+        effect can take the id of the one that sent a late event."""
         temporary = self._running.get(VirtualIdStr(event.virtual_id))
         if temporary is None:
             return
-        if temporary.effect.id != event.effect_id:
+        if temporary.effect.instance_number != event.effect_instance:
             return
         self._end(temporary)
 
