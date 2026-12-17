@@ -1554,7 +1554,13 @@ class VirtualManager:
         )
 
     def _on_device_geometry_changed(self, event: DeviceGeometryChangedEvent) -> None:
-        self.fit_to_device(DeviceIdStr(event.device_id))
+        device_id = DeviceIdStr(event.device_id)
+        if event.rows is None:
+            # The device's config changed.
+            self.fit_to_device(device_id)
+        else:
+            # A matrix device measured its rows.
+            self.set_device_rows(device_id, event.rows)
 
     def _bind_temporary_effects(self) -> None:
         """Give the manager its own TemporaryEffects on the current core's
@@ -2105,6 +2111,30 @@ class VirtualManager:
                 virtual.activate_segments(virtual.segments)
         if segments_changed:
             self._ledfx.config_store.request_save()
+
+    def set_device_rows(self, device_id: DeviceIdStr, rows: int) -> None:
+        """A matrix device measured its rows (LIFX, Twinkly Squares): its own
+        virtual takes them, and the change is saved, as set_config saves it.
+
+        Unlike set_config, it applies in safe mode too (at runtime, unsaved),
+        and zeroes a rotate that one row cannot have instead of refusing it
+        (repaired_config), as a device's report always was applied.
+        """
+        for virtual in self.values():
+            if virtual.is_device != device_id:
+                continue
+            if virtual.config.rows != rows:
+                _LOGGER.info(
+                    "Updating virtual %s rows from %s to %s",
+                    virtual.id,
+                    virtual.config.rows,
+                    rows,
+                )
+                self._apply_config(
+                    virtual, repaired_config(replace_model(virtual.config, rows=rows))
+                )
+                self._ledfx.config_store.request_save()
+            return
 
     @staticmethod
     def _uses_device(virtual: Virtual, device_id: str) -> bool:

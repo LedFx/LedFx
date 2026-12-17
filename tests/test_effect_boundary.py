@@ -54,9 +54,6 @@ It may only shrink, and never names a file under ledfx/api/v2/. What it holds:
   segments of the virtuals it creates. That runs in safe mode and is
   runtime-only device lifecycle; they leave when device lifecycle goes through
   the manager, as removal already does (``VirtualManager.remove_device``).
-- ledfx/devices/lifx.py, ledfx/devices/twinkly_squares.py: a matrix device sets
-  its virtual's ``rows``; they leave when device code changes rows through
-  ``VirtualManager.set_config``.
 - ledfx/api/integrations.py: ``integration.active`` is an integration's flag,
   not a virtual's.
 After removing a violation, regenerate it:

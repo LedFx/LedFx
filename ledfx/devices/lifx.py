@@ -23,6 +23,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import Fps
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, SubVirtual
+from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.utils import AVAILABLE_FPS, async_fire_and_forget, generate_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -173,7 +174,7 @@ class LifxDevice(NetworkedDevice):
 
         # Update virtual rows for matrix devices after detection
         if self._lifx_type == "matrix" and self._matrix_height > 0:
-            self._update_virtual_rows()
+            self._report_matrix_rows()
 
     async def _detect_device_type(self):
         """Detect LIFX device type and update config accordingly."""
@@ -451,7 +452,7 @@ class LifxDevice(NetworkedDevice):
 
             # Update virtual rows for matrix devices
             if self._lifx_type == "matrix":
-                self._update_virtual_rows()
+                self._report_matrix_rows()
 
         except (LifxError, LifxTimeoutError, OSError) as e:
             _LOGGER.warning(
@@ -534,7 +535,7 @@ class LifxDevice(NetworkedDevice):
 
             # Update virtual rows for matrix devices
             if self._lifx_type == "matrix":
-                self._update_virtual_rows()
+                self._report_matrix_rows()
 
         except (LifxError, OSError) as e:
             _LOGGER.warning(
@@ -621,25 +622,18 @@ class LifxDevice(NetworkedDevice):
                     self.config.name,
                 )
 
-    def _update_virtual_rows(self):
-        """Update associated virtual's rows to match matrix height.
+    def _report_matrix_rows(self) -> None:
+        """Report the matrix height as the device's rows; the VirtualManager
+        gives them to the device's own virtual and saves.
 
-        A matrix that reported no tiles has no height: leave the rows alone,
-        since a virtual needs at least one row.
+        A matrix that reported no tiles has no height: report nothing, since
+        a virtual needs at least one row.
         """
         if self._matrix_height < 1:
             return
-        for virtual in self._ledfx.virtuals.values():
-            if virtual.is_device == self.id:
-                if virtual.config.rows != self._matrix_height:
-                    _LOGGER.info(
-                        "Updating virtual %s rows %d -> %d",
-                        virtual.id,
-                        virtual.config.rows,
-                        self._matrix_height,
-                    )
-                    virtual.update_config({"rows": self._matrix_height})
-                break
+        self._ledfx.events.fire_event(
+            DeviceGeometryChangedEvent(self.id, rows=self._matrix_height)
+        )
 
     async def _async_disconnect(self):
         """Disconnect from device."""

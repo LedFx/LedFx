@@ -1,2 +1,1 @@
-ledfx/devices/twinkly_squares.py:config-store:1  # step 3 (#2198): activate saves the rows it set on its virtual
 ledfx/effects/audio.py:host-write:1  # step 5 (#2200): AudioReactiveEffect.activate assigns core.audio

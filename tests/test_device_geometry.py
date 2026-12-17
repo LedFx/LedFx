@@ -17,6 +17,7 @@ import pytest
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.devices import Device
 from ledfx.devices.dummy import DummyDevice
+from ledfx.devices.lifx import LifxDevice
 from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _devices
@@ -126,6 +127,62 @@ async def test_the_own_virtual_reads_a_new_refresh_rate(ledfx: MagicMock) -> Non
     lamp(ledfx).update_config({"refresh_rate": 30})
     await let_listeners_run()
     assert own.refresh_rate == 30
+
+
+def own_virtual(core: MagicMock) -> Virtual:
+    return core.virtuals.get_or_raise(VirtualIdStr("lamp"))
+
+
+async def test_a_lifx_matrix_height_becomes_its_virtuals_saved_rows(
+    ledfx: MagicMock,
+) -> None:
+    """Behaviour change: LIFX set its virtual's rows but never asked for a
+    save, so they reached the config file only if something else saved."""
+    device = object.__new__(LifxDevice)
+    device.__dict__["_id"] = "lamp"
+    device._ledfx = ledfx
+    device._matrix_height = 8
+    ledfx.config_store.request_save.reset_mock()
+    device._report_matrix_rows()
+    await let_listeners_run()
+    assert own_virtual(ledfx).config.rows == 8
+    stored = ledfx.config_store.virtual_entry("lamp")
+    assert stored is not None and stored.config.rows == 8
+    ledfx.config_store.request_save.assert_called_once()
+
+
+async def test_rows_already_right_change_and_save_nothing(ledfx: MagicMock) -> None:
+    ledfx.config_store.request_save.reset_mock()
+    ledfx.events.fire_event(DeviceGeometryChangedEvent(LAMP, rows=1))
+    await let_listeners_run()
+    assert own_virtual(ledfx).config.rows == 1
+    ledfx.config_store.request_save.assert_not_called()
+
+
+async def test_rows_only_reach_the_devices_own_virtual(ledfx: MagicMock) -> None:
+    ledfx.events.fire_event(DeviceGeometryChangedEvent(LAMP, rows=5))
+    await let_listeners_run()
+    assert own_virtual(ledfx).config.rows == 5
+    assert ledfx.virtuals.get_or_raise(VirtualIdStr("half")).config.rows == 1
+
+
+async def test_one_row_zeroes_a_rotate_rather_than_refusing(
+    ledfx: MagicMock,
+) -> None:
+    ledfx.events.fire_event(DeviceGeometryChangedEvent(LAMP, rows=4))
+    await let_listeners_run()
+    own = own_virtual(ledfx)
+    ledfx.virtuals.set_config(own.id, own.config.model_copy(update={"rotate": 1}))
+    ledfx.events.fire_event(DeviceGeometryChangedEvent(LAMP, rows=1))
+    await let_listeners_run()
+    assert (own.config.rows, own.config.rotate) == (1, 0)
+
+
+async def test_rows_apply_at_runtime_in_safe_mode(ledfx: MagicMock) -> None:
+    enter_safe_mode(ledfx)
+    ledfx.events.fire_event(DeviceGeometryChangedEvent(LAMP, rows=3))
+    await let_listeners_run()
+    assert own_virtual(ledfx).config.rows == 3
 
 
 async def test_safe_mode_fits_at_runtime(ledfx: MagicMock) -> None:
