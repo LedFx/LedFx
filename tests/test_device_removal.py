@@ -308,3 +308,50 @@ def test_a_virtual_that_refuses_its_kept_segments_stops_the_removal(
     for virtual_id in GONE_WITH_STRIP:
         assert ledfx.virtuals.get(virtual_id) is not None
     ledfx.config_store.request_save.assert_not_called()
+
+
+def diagnostics_a_second_later(effect: Effect) -> None:
+    """Run the effect's per-frame diagnostics step as if a second had passed
+    since its last frame: the step that reports, and reads its virtual."""
+    effect.logsec.log_sec(effect.logsec.lasttime + 1.0)
+
+
+def test_diagnostics_turned_on_after_a_restart_report(ledfx: MagicMock) -> None:
+    """Effect.deactivate() detaches the diagnostics helper; activate() must
+    attach it again, or turning diag on makes every frame raise."""
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    effect = span.active_effect
+    assert isinstance(effect, Effect)
+    effect._deactivate()
+    effect.activate(span)
+    effect.update_config({"diag": True})
+    diagnostics_a_second_later(effect)
+    assert effect.logsec.log
+
+
+def test_a_restarted_effect_keeps_its_diagnostics_on(ledfx: MagicMock) -> None:
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    effect = span.active_effect
+    assert isinstance(effect, Effect)
+    effect.update_config({"diag": True})
+    effect._deactivate()
+    effect.activate(span)
+    assert effect.logsec.diag
+    diagnostics_a_second_later(effect)
+    assert effect.logsec.log
+
+
+@remove_strip_ways
+async def test_a_kept_virtual_effect_keeps_its_diagnostics_on(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    """Removing a device restarts the effect of a virtual it shrinks."""
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    effect = span.active_effect
+    assert isinstance(effect, Effect)
+    effect.update_config({"diag": True})
+    await remove_strip(ledfx)
+    assert span.active_effect is effect
+    assert effect.logsec.diag
+    diagnostics_a_second_later(effect)
+    assert effect.logsec.log

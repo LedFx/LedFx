@@ -339,6 +339,10 @@ class Effect(BaseRegistry):
             for base in valid_classes:
                 if hasattr(base, "on_activate"):
                     base.on_activate(self, virtual.effective_pixel_count)
+            # deactivate() detached the diagnostics helper and turned it off:
+            # attach it again, on or off as configured.
+            self.logsec.effect = self
+            self.logsec.diag = self.config.diag
             self._active = True
             _LOGGER.info("Effect %s activated.", self.NAME)
 
