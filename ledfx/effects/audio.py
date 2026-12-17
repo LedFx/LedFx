@@ -38,7 +38,7 @@ from ledfx.configuration.models import AudioConfig, replace_model
 from ledfx.effects import Effect
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import MIC_RATE, Melbanks
-from ledfx.events import AudioDeviceChangeEvent, AudioSourceErrorEvent, Event
+from ledfx.events import AudioDeviceChangeEvent, AudioSourceErrorEvent
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
 
@@ -507,15 +507,6 @@ class AudioInputSource:
         # We must not inherit legacy _callbacks from prior instances
         self._callbacks = []
         self.update_config(config)
-
-        def shutdown_event(e):
-            # We give the rest of LedFx a second to shutdown before we deactivate the audio subsystem.
-            # This is to prevent LedFx hanging on shutdown if the audio subsystem is still running while
-            # effects are being unloaded. This is a bit hacky but it works.
-            self._timer = threading.Timer(0.5, self.check_and_deactivate)
-            self._timer.start()
-
-        self._ledfx.events.add_listener(shutdown_event, Event.LEDFX_SHUTDOWN)
 
     def _resolve_device_from_name(self):
         """
@@ -1002,6 +993,11 @@ class AudioInputSource:
             stream_to_close.close()
             _LOGGER.info("Audio source closed.")
 
+    def shutdown(self):
+        """Close the stream regardless of subscriber count or Always-On."""
+        self._cancel_idle_timer()
+        self.deactivate()
+
     def _should_always_keep_active(self):
         """Check if the current audio source should stay active regardless of subscribers."""
         sendspin_always_on = self._ledfx.config.sendspin_always_on
@@ -1027,9 +1023,13 @@ class AudioInputSource:
         self._callbacks.append(callback)
         if len(self._callbacks) > 0 and not AudioInputSource._audio_stream_active:
             self.activate()
-        if self._timer is not None:
-            self._timer.cancel()
-            self._timer = None
+        self._cancel_idle_timer()
+
+    def _cancel_idle_timer(self):
+        timer = self._timer
+        self._timer = None
+        if timer is not None:
+            timer.cancel()
 
     def unsubscribe(self, callback):
         """Unregisters a callback with the input source"""
@@ -1055,9 +1055,7 @@ class AudioInputSource:
             self.check_and_deactivate()
 
     def check_and_deactivate(self):
-        if self._timer is not None:
-            self._timer.cancel()
-        self._timer = None
+        self._cancel_idle_timer()
         if self._should_always_keep_active():
             _LOGGER.debug("Sendspin always-on active, skipping deactivate")
             return
@@ -1067,7 +1065,8 @@ class AudioInputSource:
         ):
             self.deactivate()
 
-    def get_device_index_by_name(self, device_name: str):
+    @staticmethod
+    def get_device_index_by_name(device_name: str):
         """
         Find device index by name string.
         Tries exact match first, then falls back to partial match since
@@ -1076,12 +1075,16 @@ class AudioInputSource:
         Uses careful partial matching to avoid false positives when device
         names are similar (e.g., "Microphone" vs "Microphone (Realtek)").
         """
-        devices = self.input_devices()
+        devices = AudioInputSource.input_devices()
 
         # First try exact match
         for key, value in devices.items():
             if device_name == value:
                 return key
+
+        if SENDSPIN_ONLY:
+            # Server IDs are exact; a similarly named server is a different input.
+            return -1
 
         # Fallback to partial match (device names can be truncated)
         # Only match if the stored name is contained in the current device name

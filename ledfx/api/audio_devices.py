@@ -4,7 +4,9 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.configuration.models import AudioInputConfig, validate_dict
+from ledfx.api.utils import resolve_audio_config
+from ledfx.configuration.models import AudioInputConfig
+from ledfx.effects import audio
 from ledfx.effects.audio import AudioInputSource
 from ledfx.sendspin.config import eager_start
 
@@ -25,16 +27,18 @@ class AudioDevicesEndpoint(RestEndpoint):
         Returns:
             web.Response: The response containing the list of audio devices and the active device index.
         """
-        audio_config = validate_dict(
-            AudioInputConfig, self._ledfx.config.audio.model_dump(), runtime=True
+        audio_config = resolve_audio_config(
+            AudioInputConfig, self._ledfx.config.audio.model_dump()
         )
 
         response = {}
         response["active_device_index"] = audio_config["audio_device"]
-        response["active_device_name"] = audio_config.get("audio_device_name", "")
-        response["devices"] = (
-            AudioInputSource.input_devices()
-        )  # dict(enumerate(input_devices))
+        response["active_device_name"] = (
+            ""
+            if audio.SENDSPIN_ONLY and audio_config["audio_device"] is None
+            else audio_config["audio_device_name"]
+        )
+        response["devices"] = AudioInputSource.input_devices()
         return await self.bare_request_success(response)
 
     async def put(self, request: web.Request) -> web.Response:

@@ -568,9 +568,16 @@ class LedFxCore:
                 # operation failed, while its executor is still available.
                 # async_start creates the registry; earlier startup failures can
                 # reach shutdown before there are any devices to drain.
-                devices = getattr(self, "devices", None)
-                if devices is not None:
-                    await devices.async_shutdown_devices()
+                try:
+                    devices = getattr(self, "devices", None)
+                    if devices is not None:
+                        await devices.async_shutdown_devices()
+                finally:
+                    # Close audio after effects unload and before a restart
+                    # can reuse the class-level audio state.
+                    audio = getattr(self, "audio", None)
+                    if audio is not None:
+                        await asyncio.to_thread(audio.shutdown)
 
             # Cancel all the remaining task and wait
             tasks = [
