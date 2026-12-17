@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from pydantic import ValidationError
 
 from ledfx.playlists import PlaylistManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -65,7 +66,7 @@ async def test_validation_rejects_short_duration(tmp_path):
         "name": "Bad",
         "items": [{"scene_id": "s1", "duration_ms": 100}],
     }
-    with pytest.raises(Exception):  # noqa: B017
+    with pytest.raises(ValidationError):
         # create_or_replace is async, await it properly
         await manager.create_or_replace(bad)
 

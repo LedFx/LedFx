@@ -47,8 +47,13 @@ class DummyEffect:
     def get_pixels(self):
         return self.pixels
 
-    def activate(self):
-        pass
+    def activate(self, virtual: "Virtual") -> None:
+        """Size the placeholder to the virtual, as Effect.activate does; the
+        virtual restarts its effect this way when its pixel count changes."""
+        self.pixel_count = virtual.effective_pixel_count
+        self.pixels = np.zeros((self.pixel_count, 3))
+        self._active = True
+        self.is_active = True
 
     def _deactivate(self):
         self.deactivate()
@@ -339,6 +344,10 @@ class Effect(BaseRegistry):
             for base in valid_classes:
                 if hasattr(base, "on_activate"):
                     base.on_activate(self, virtual.effective_pixel_count)
+            # deactivate() detached the diagnostics helper and turned it off:
+            # attach it again, on or off as configured.
+            self.logsec.effect = self
+            self.logsec.diag = self.config.diag
             self._active = True
             _LOGGER.info("Effect %s activated.", self.NAME)
 

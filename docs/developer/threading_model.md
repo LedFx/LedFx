@@ -1,0 +1,111 @@
+# Threading model
+
+LedFx runs one asyncio event loop, `LedFxCore.loop`, beside several kinds
+of threads. This page says which context owns which state, how work
+crosses from one to another, and the rules new code follows. The helpers
+it names are in `ledfx/loop_thread.py`.
+
+## Who owns what
+
+| Context | Where it runs | What it owns or does |
+| --- | --- | --- |
+| Main loop | `LedFxCore.loop` (`ledfx/core.py`): the API, WebSocket clients, integrations' handlers, timers | The registries (virtuals, devices, effects, scenes, integrations), `ConfigStore.data`, the Virtual and Device lifecycle (create, activate, update, delete), every asyncio object, and the now-playing state. |
+| Render threads | One per active virtual: `Virtual.thread_function` in `ledfx/virtuals.py`, started by `Virtual.activate` as thread `Virtual: <id>` | Produce frames only: assemble the effect, flush it to the devices, submit previews. |
+| Audio producers | The PortAudio callback, `AudioInputSource._audio_sample_callback` in `ledfx/effects/audio.py`; or the Sendspin stream's own thread and loop in `ledfx/sendspin/stream.py` | Analyse audio and notify subscribers (`_invoke_callbacks`). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
+| Foreign library threads | paho (`client.loop_start()` in `ledfx/integrations/mqtt.py` and `mqtt_hass.py`), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`), `threading.Timer` (`ledfx/virtuals.py`, `ledfx/effects/audio.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
+| Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, DNS, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check). |
+
+## Crossing to the loop
+
+Only these hand work from another thread to the loop:
+
+- `loop.call_soon_threadsafe(fn, *args)`, or `call_on_loop(loop, fn, *args)`
+  from `ledfx/loop_thread.py`, which also drops the call (with a debug
+  log) once the loop has closed.
+- `asyncio.run_coroutine_threadsafe(coro, loop)` for a coroutine.
+- `Events.fire_event` (`ledfx/events.py`): safe from any thread; each
+  listener runs on the loop.
+- `ConfigStore.request_save` (`ledfx/configuration/store.py`): safe from
+  any thread; it arms the debounced save on the loop.
+- `PreviewSampler.submit` (`ledfx/preview.py`): safe from any thread; it
+  keeps the newest frame and wakes one tick on the loop.
+
+These must never run off the loop thread, as asyncio objects are not
+thread-safe: `loop.call_later` and `loop.call_at`, `loop.create_task`
+and `asyncio.create_task`, any method of an asyncio `Queue`, `Event`,
+`Lock` or `Future`, and `TimerHandle.cancel`. Hand the work to the
+loop and do it there.
+
+## Helpers
+
+`ledfx/loop_thread.py` imports only the standard library, so any module
+can use it:
+
+- `on_loop_thread(loop)`: whether the caller is running inside `loop`.
+- `assert_loop_thread(loop)`: the first line of a method that is loop
+  only. It raises `RuntimeError` when `loop` is running and the caller is
+  on another thread (or inside another loop). While no loop runs (startup,
+  shutdown, tests without a loop) it does nothing, because the thread
+  that owns the object is then the only caller. `ConfigStore.transaction`
+  and `ConfigStore.mutate` use it.
+- `call_on_loop(loop, fn, *args)`: queues `fn(*args)` on the loop. It
+  never runs `fn` inline, even when the caller is already on the loop:
+  `fn` always runs after the caller returns to the loop, so a caller
+  holding a lock or iterating a list is never re-entered, and calls run
+  in the order they were made. `Integration._call_on_loop` uses it.
+
+## Lock order
+
+Take locks in this order, and never the other way round:
+
+1. `Virtual.lock` (`ledfx/virtuals.py`)
+2. `Effect.lock` (`ledfx/effects/__init__.py`)
+3. `Device.lock` (`ledfx/devices/__init__.py`)
+4. a device's own `device_lock` (E1.31, native packet, Nanoleaf) or
+   `_publication_lock` (Hue)
+5. leaf locks, which call nothing that takes another lock: `Events._lock`,
+   `PreviewSampler._lock`, `ConfigStore._write_lock` and the like.
+
+The render thread holds `Virtual.lock` while it assembles and flushes a
+frame, so code holding a device or effect lock must not call into a
+virtual.
+
+## Rules for contributors
+
+- **No threading lock across an `await`.** The loop could run anything
+  else meanwhile, including code that wants the same lock.
+- **`Effect.lock` is not reentrant** (a plain `threading.Lock`): a method
+  that holds it must not call another that takes it.
+- **No blocking I/O on the loop or under the render locks.** Files, DNS,
+  sockets and HTTP go to the executor; a render thread holding
+  `Virtual.lock` must not wait on the network or the disk.
+- **Timers that change state use `loop.call_later`**, armed on the loop,
+  not `threading.Timer`: the callback then runs on the loop, and
+  cancelling it is a plain `TimerHandle.cancel` there.
+- **Event payloads are copies.** An event carries values or copies,
+  never a live list or array another thread may still change.
+- **Swap shared lists as tuples.** A list that another thread iterates is
+  replaced by a new tuple rather than changed in place, as
+  `Events.add_listener` does with `Events._listeners`.
+- **Every public method says where it may run**: "loop only" (and, when
+  it matters, calls `assert_loop_thread`) or "safe from any thread".
+
+## Examples to follow
+
+- `Events.fire_event` (`ledfx/events.py`): filters on the calling thread,
+  then each listener runs on the loop through `call_soon_threadsafe`.
+- `PreviewSampler` (`ledfx/preview.py`): render threads submit copies
+  under a leaf lock; only the loop's `_tick` creates timers.
+- Hue (`ledfx/devices/hue.py`): `_schedule_activation` hands each
+  activation to the loop, and results from the executor are applied
+  only if the generation they started with is still current.
+- E1.31 (`ledfx/devices/e131.py`: `_resolve`, `_start_maintenance`) and
+  native packet devices (`ledfx/devices/native_packet.py`: `_resolve`):
+  work is handed to the loop with the generation it started with, and
+  its result is applied under `device_lock` only if that generation is
+  still current.
+- `Integration._call_on_loop` (`ledfx/integrations/__init__.py`): paho
+  callbacks hand their message to the loop and do nothing else.
+- `SilenceSceneController.report_volume` and the other `report_*` methods
+  (`ledfx/silence_scene.py`): the audio thread records a classification
+  change and hands it to the loop's `_handle_activity`.

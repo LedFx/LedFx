@@ -1667,13 +1667,6 @@
       "severity": "error"
     },
     {
-      "column": 40,
-      "path": "ledfx/core.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`check_and_notify_updates` is missing an annotation for parameter `show_check_notification`",
-      "severity": "error"
-    },
-    {
       "column": 47,
       "path": "ledfx/core.py",
       "name": "bad-argument-type",
@@ -1706,13 +1699,6 @@
       "path": "ledfx/core.py",
       "name": "implicit-any-parameter",
       "concise_description": "`async_start` is missing an annotation for parameter `pause_all`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/core.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`stop` is missing an annotation for parameter `exit_code`",
       "severity": "error"
     },
     {
@@ -22905,27 +22891,6 @@
       "severity": "error"
     },
     {
-      "column": 8,
-      "path": "tests/test_utilities/consts.py",
-      "name": "unknown-name",
-      "concise_description": "Could not find name `BASE_URL`",
-      "severity": "error"
-    },
-    {
-      "column": 8,
-      "path": "tests/test_utilities/consts.py",
-      "name": "unknown-name",
-      "concise_description": "Could not find name `BASE_PORT`",
-      "severity": "error"
-    },
-    {
-      "column": 8,
-      "path": "tests/test_utilities/consts.py",
-      "name": "unknown-name",
-      "concise_description": "Could not find name `SERVER_PATH`",
-      "severity": "error"
-    },
-    {
       "column": 41,
       "path": "tests/test_utilities/test_utils.py",
       "name": "bad-assignment",
@@ -23063,20 +23028,6 @@
       "path": "tests/test_virtual_device_deletion.py",
       "name": "implicit-any-parameter",
       "concise_description": "`clear_virtual_segments` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "tests/test_virtual_device_deletion.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_cleanup_virtual_from_scenes` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "tests/test_virtual_device_deletion.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Self@_DummyDevice` is not assignable to parameter `self` with type `Device` in function `ledfx.devices.Device._cleanup_virtual_from_scenes`",
       "severity": "error"
     },
     {
