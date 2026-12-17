@@ -155,6 +155,29 @@ def test_a_package_not_declared_mit_writes_nothing(
     assert snapshot(tool.docs) == before
 
 
+@pytest.mark.parametrize(
+    "tarball_url", ["http://registry.example/pkg.tgz", "file:///etc/passwd"]
+)
+def test_a_tarball_url_that_is_not_https_is_never_fetched(
+    tool: Tool, monkeypatch: pytest.MonkeyPatch, tarball_url: str
+) -> None:
+    fake = tool.module.fetch
+
+    def downgraded(url: str) -> bytes:
+        if url.startswith("https://registry.npmjs.org/"):
+            tool.calls.append(url)
+            dist = {"tarball": tarball_url, "integrity": "sha512-x"}
+            return json.dumps({"dist": dist}).encode()
+        return fake(url)
+
+    monkeypatch.setattr(tool.module, "fetch", downgraded)
+    before = snapshot(tool.docs)
+    with pytest.raises(SystemExit, match="not an https URL"):
+        tool.module.main("9.9.9")
+    assert tarball_url not in tool.calls
+    assert snapshot(tool.docs) == before
+
+
 def test_integrity_mismatch_writes_nothing(
     tool: Tool, monkeypatch: pytest.MonkeyPatch
 ) -> None:

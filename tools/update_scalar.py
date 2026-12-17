@@ -61,6 +61,10 @@ def fetch_bundle(version: str) -> bytes:
         tarball, integrity = dist["tarball"], dist["integrity"]
     except (ValueError, KeyError, TypeError) as exc:
         raise SystemExit(f"{url}: no dist.tarball and dist.integrity") from exc
+    # urlopen also takes http:// and file://; the sha512 check only runs after
+    # the download, so refuse anything but https before fetching.
+    if not str(tarball).startswith("https://"):
+        raise SystemExit(f"{url}: dist.tarball {tarball!r} is not an https URL")
     data = fetch(tarball)
     algorithm, _, expected = integrity.partition("-")
     if algorithm != "sha512":
