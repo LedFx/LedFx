@@ -8,7 +8,6 @@ from pydantic import ValidationError
 from ledfx.api import RestEndpoint
 from ledfx.configuration.models import Scene
 from ledfx.configuration.presets import find_matching_preset
-from ledfx.effects import DummyEffect
 from ledfx.presets import ledfx_presets
 from ledfx.utils import generate_id
 
@@ -81,17 +80,12 @@ class ScenesEndpoint(RestEndpoint):
             )
         scene_id = generate_id(scene_id)
 
-        if scene_id not in self._ledfx.config.scenes:
+        if self._ledfx.scenes.get(scene_id) is None:
             error_message = f"Scene {scene_id} does not exist"
             _LOGGER.warning(error_message)
             return await self.invalid_request(error_message)
 
-        # Delete the scene from configuration
-        self._ledfx.scenes.cancel_pending(scene_id)
-        del self._ledfx.config.scenes[scene_id]
-
-        # Save the config
-        self._ledfx.config_store.request_save()
+        self._ledfx.scenes.destroy(scene_id)
         return await self.request_success()
 
     async def put(self, request: web.Request) -> web.Response:
@@ -126,10 +120,9 @@ class ScenesEndpoint(RestEndpoint):
             )
         scene_id = generate_id(scene_id)
 
-        if scene_id not in self._ledfx.config.scenes:
+        scene = self._ledfx.scenes.get(scene_id)
+        if scene is None:
             return await self.invalid_request(f"Scene {scene_id} does not exist")
-
-        scene = self._ledfx.config.scenes[scene_id]
 
         if action == "activate_in":
             ms = data.get("ms")
@@ -173,13 +166,11 @@ class ScenesEndpoint(RestEndpoint):
                     'Required attribute "name" was not provided'
                 )
 
-            # Update and save config
             old_name = scene.name
             try:
-                scene.name = name
+                self._ledfx.scenes.rename(scene_id, name)
             except ValidationError as err:
                 return await self.validation_error(err)
-            self._ledfx.config_store.request_save()
             return await self.request_success("info", f"Renamed {old_name} to {name}")
 
     async def post(self, request: web.Request) -> web.Response:
@@ -219,7 +210,7 @@ class ScenesEndpoint(RestEndpoint):
         if scene_id:
             # ID provided - must be an update
             sanitized_id = generate_id(scene_id)
-            if sanitized_id not in self._ledfx.config.scenes:
+            if self._ledfx.scenes.get(sanitized_id) is None:
                 error_message = f"Scene with id '{scene_id}' does not exist. To create a new scene, omit the 'id' field."
                 _LOGGER.warning(error_message)
                 return await self.invalid_request(error_message)
@@ -235,7 +226,7 @@ class ScenesEndpoint(RestEndpoint):
         if is_update:
             # Update existing scene - sanitize scene_id and preserve existing config
             scene_id = generate_id(scene_id)
-            scene_config = self._ledfx.config.scenes[scene_id].model_dump()
+            scene_config = self._ledfx.scenes.get(scene_id).model_dump()
 
             # Only update fields that were explicitly provided
             if scene_name is not None:
@@ -251,14 +242,7 @@ class ScenesEndpoint(RestEndpoint):
             if scene_image is not None:
                 scene_config["scene_image"] = scene_image
         else:
-            # Create new scene - generate deduped ID and build fresh config
-            dupe_id = generate_id(scene_name)
-            dupe_index = 1
-            scene_id = dupe_id
-            while scene_id in self._ledfx.config.scenes:
-                scene_id = f"{dupe_id}-{dupe_index}"
-                dupe_index = dupe_index + 1
-
+            # Create new scene - Scenes.create gives it a new id
             if scene_image is None:
                 scene_image = "Wallpaper"
 
@@ -318,28 +302,16 @@ class ScenesEndpoint(RestEndpoint):
                     scene_virtuals[virtualid] = virtual_config
         else:
             # Force a snapshot of current virtual effects
-            snapshot: dict[str, object] = {}
-            scene_config["virtuals"] = snapshot
-            for virtual in self._ledfx.virtuals.values():
-                effect = {}
-                if virtual.active_effect:
-                    # prevent crash from trying to save copy / span transitions
-                    # which appear active even when the virtual is not!!!
-                    if not isinstance(virtual.active_effect, DummyEffect):
-                        effect["type"] = virtual.active_effect.type
-                        effect["config"] = virtual.active_effect.config.as_dict()
-                    else:
-                        _LOGGER.debug("Skipping DummyEffect for virtual %s", virtual.id)
-                snapshot[virtual.id] = effect
+            scene_config["virtuals"] = self._ledfx.scenes.snapshot_virtuals()
 
-        # Update the scene if it already exists, else create it
         try:
             scene = Scene.model_validate(scene_config)
         except ValidationError as err:
             return await self.validation_error(err)
-        self._ledfx.config.scenes[scene_id] = scene
-
-        self._ledfx.config_store.request_save()
+        if is_update:
+            self._ledfx.scenes.replace(scene_id, scene)
+        else:
+            scene_id = self._ledfx.scenes.create(scene)
 
         response = {
             "status": "success",

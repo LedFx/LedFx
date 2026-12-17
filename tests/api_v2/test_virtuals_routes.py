@@ -1,6 +1,7 @@
 """/api/v2/virtuals over a real Virtuals manager: strict input, safe mode,
 ids and rollback."""
 
+import asyncio
 from collections.abc import Iterator
 from unittest.mock import MagicMock
 from urllib.parse import quote
@@ -11,9 +12,14 @@ from aiohttp.test_utils import TestClient, TestServer
 from ledfx.api.virtuals import VirtualsEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import EffectEntry, Scene, replace_model
+from ledfx.scenes import Scenes
 from ledfx.virtuals import Virtual
 from tests.api_v2.virtuals_client import BIRD, Client, V, core_of, expect_problem
-from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
+from tests.test_utilities.virtuals_core import (
+    deliver_events,
+    enter_safe_mode,
+    running_core,
+)
 from tests.v1_golden.harness import build_app
 
 
@@ -489,10 +495,13 @@ async def test_delete_a_devices_virtual_removes_its_device_and_scene_entry(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
+    deliver_events(core)
+    core.scenes = Scenes(core)
     core.config.scenes["s"] = Scene.model_validate(
         {"name": "S", "virtuals": {"matrix": {}, "mirror": {}}}
     )
     assert (await v2_client.delete(f"{V}/matrix")).status == 204
+    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
     assert core.devices.get("matrix") is None
     assert list(core.config.scenes["s"].virtuals) == ["mirror"]
 

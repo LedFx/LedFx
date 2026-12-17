@@ -11,6 +11,7 @@ from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.api.scenes import ScenesEndpoint
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.integrations.spotify import Spotify
+from ledfx.scenes import Scenes
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -146,6 +147,7 @@ async def test_put_rolls_back_every_field_when_a_runtime_update_fails() -> None:
 
 async def test_scene_rename_reports_the_old_name() -> None:
     ledfx = fake_ledfx({"scenes": {"s1": {"name": "Old"}}})
+    ledfx.scenes = Scenes(ledfx)
     body = {"id": "s1", "action": "rename", "name": "New"}
     response = await ScenesEndpoint(ledfx).put(_request("PUT", body))
     reason = json.loads(response.text or "")["payload"]["reason"]

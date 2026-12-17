@@ -14400,20 +14400,6 @@
       "severity": "error"
     },
     {
-      "column": 22,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`create` is missing an annotation for parameter `scene_config`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`create` is missing an annotation for parameter `scene_id`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/scenes.py",
       "name": "implicit-any-parameter",
@@ -14460,13 +14446,6 @@
       "path": "ledfx/scenes.py",
       "name": "implicit-any-parameter",
       "concise_description": "`is_active` is missing an annotation for parameter `scene_id`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `args`",
       "severity": "error"
     },
     {

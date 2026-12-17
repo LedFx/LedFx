@@ -12,12 +12,17 @@ import pytest
 
 import ledfx.scenes as scenes_module
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import Playlist, Scene
-from ledfx.errors import Conflict, SafeMode
-from ledfx.events import PlaylistAdvancedEvent, SceneActivatedEvent
+from ledfx.configuration.models import Playlist, Scene, SceneVirtual, VirtualConfig
+from ledfx.effects import DummyEffect
+from ledfx.errors import Conflict, NotFound, SafeMode
+from ledfx.events import (
+    PlaylistAdvancedEvent,
+    SceneActivatedEvent,
+)
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import Scenes
 from tests.test_utilities.virtuals_core import (
+    deliver_events,
     enter_safe_mode,
     running_core,
 )
@@ -113,7 +118,9 @@ def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
     for call in (
         lambda: scenes.activate("refused"),
         lambda: scenes.deactivate("plain"),
-        lambda: scenes.create({"name": "New", "virtuals": ["dj bird"]}),
+        lambda: scenes.create(Scene(name="New")),
+        lambda: scenes.replace("plain", Scene(name="New")),
+        lambda: scenes.rename("plain", "New"),
         lambda: scenes.destroy("plain"),
     ):
         with pytest.raises(SafeMode):
@@ -122,9 +129,124 @@ def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
     assert running(ledfx, "dj bird") == "singleColor"
     assert running(ledfx, "matrix") is None
     assert entry.effect == stored
-    assert "plain" in ledfx.config.scenes
+    assert ledfx.config.scenes["plain"].name == "Plain"
     assert "new" not in ledfx.config.scenes
     assert activated_events(ledfx) == []
+
+
+def test_create_never_replaces_a_scene(ledfx: MagicMock, scenes: Scenes) -> None:
+    """A new scene takes the id its name makes, numbered past those taken."""
+    assert scenes.create(Scene(name="Fresh!")) == "fresh"
+    assert scenes.create(Scene(name="Plain")) == "plain-1"
+    assert scenes.create(Scene(name="plain")) == "plain-2"
+    assert ledfx.config.scenes["plain"].name == "Plain"
+    assert ledfx.config.scenes["plain-2"].name == "plain"
+    assert ledfx.config_store.request_save.call_count == 3
+
+
+async def test_a_removed_virtual_leaves_every_scene(ledfx: MagicMock) -> None:
+    deliver_events(ledfx)
+    ledfx.scenes = Scenes(ledfx)
+    stop = {"action": "stop"}
+    ledfx.config.scenes["both"] = Scene.model_validate(
+        {"name": "Both", "virtuals": {"dj bird": stop, "matrix": stop}}
+    )
+    ledfx.config.scenes["bird"] = Scene.model_validate(
+        {"name": "Bird", "virtuals": {"dj bird": stop}}
+    )
+    ledfx.config.scenes["other"] = Scene.model_validate(
+        {"name": "Other", "virtuals": {"matrix": stop}}
+    )
+
+    ledfx.virtuals.remove(BIRD)
+    ledfx.config_store.request_save.reset_mock()  # the Virtuals manager's save
+    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
+
+    assert list(ledfx.config.scenes["both"].virtuals) == ["matrix"]
+    assert list(ledfx.config.scenes["bird"].virtuals) == []
+    assert list(ledfx.config.scenes["other"].virtuals) == ["matrix"]
+    ledfx.config_store.request_save.assert_called_once()
+
+
+async def test_a_virtual_no_scene_names_saves_nothing(ledfx: MagicMock) -> None:
+    deliver_events(ledfx)
+    ledfx.scenes = Scenes(ledfx)
+    ledfx.config.scenes["other"] = Scene.model_validate(
+        {"name": "Other", "virtuals": {"matrix": {"action": "stop"}}}
+    )
+
+    ledfx.virtuals.remove(BIRD)
+    ledfx.config_store.request_save.reset_mock()  # the Virtuals manager's save
+    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
+
+    assert list(ledfx.config.scenes["other"].virtuals) == ["matrix"]
+    ledfx.config_store.request_save.assert_not_called()
+
+
+async def test_a_virtual_added_again_before_the_event_keeps_its_entries(
+    ledfx: MagicMock,
+) -> None:
+    """The removal event reaches Scenes a loop turn late. A virtual given
+    the same id in between, and stored in a scene, keeps that entry."""
+    deliver_events(ledfx)
+    ledfx.scenes = Scenes(ledfx)
+    ledfx.virtuals.remove(VirtualIdStr("mirror"))
+    again = ledfx.virtuals.add(VirtualConfig(name="Mirror"))
+    assert again.id == "mirror"
+    scene_id = ledfx.scenes.create(
+        Scene.model_validate(
+            {"name": "After", "virtuals": {"mirror": {"action": "stop"}}}
+        )
+    )
+
+    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches Scenes
+
+    assert list(ledfx.config.scenes[scene_id].virtuals) == ["mirror"]
+
+
+def test_ids_lists_every_scene_in_stored_order(scenes: Scenes) -> None:
+    assert scenes.ids() == ["refused", "plain", "stopper"]
+
+
+def test_replace_and_rename_change_only_that_scene(
+    ledfx: MagicMock, scenes: Scenes
+) -> None:
+    scenes.replace("plain", Scene(name="Other", scene_tags="x"))
+    scenes.rename("stopper", "Halt")
+    assert ledfx.config.scenes["plain"] == Scene(name="Other", scene_tags="x")
+    assert ledfx.config.scenes["stopper"].name == "Halt"
+    assert ledfx.config.scenes["stopper"].virtuals == {
+        "dj bird": SceneVirtual(action="stop")
+    }
+    assert ledfx.config_store.request_save.call_count == 2
+
+
+def test_replace_and_rename_refuse_an_unknown_scene(scenes: Scenes) -> None:
+    with pytest.raises(NotFound):
+        scenes.replace("nothere", Scene(name="X"))
+    with pytest.raises(NotFound):
+        scenes.rename("nothere", "X")
+
+
+def test_a_snapshot_holds_what_each_virtual_runs(
+    ledfx: MagicMock, scenes: Scenes
+) -> None:
+    scenes.activate("plain")
+    # A copy or span transition puts a placeholder in as the active effect:
+    # it has no type or config to keep.
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix._active_effect = DummyEffect(matrix.pixel_count)
+
+    snapshot = scenes.snapshot_virtuals()
+
+    assert list(snapshot) == ["dj bird", "mirror", "empty", "matrix"]
+    bird = snapshot["dj bird"]
+    assert bird.type == "singleColor"
+    assert bird.config is not None
+    assert bird.config["color"] == "#ff0000"
+    assert snapshot["mirror"] == SceneVirtual()
+    assert snapshot["matrix"] == SceneVirtual()
+    matrix._active_effect = None
 
 
 def test_stop_and_deactivate_clear_the_stored_effect(

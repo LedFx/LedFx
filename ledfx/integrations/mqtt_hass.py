@@ -264,7 +264,7 @@ class MQTT_HASS(Integration):
                     "cmd_t": "~/set",
                     "stat_t": "~/state",
                     "icon": "mdi:image-multiple-outline",
-                    "options": list(self._ledfx.scenes._scenes.keys()),
+                    "options": self._ledfx.scenes.ids(),
                     "entity_category": "config",
                     "device": hass_device,
                 }

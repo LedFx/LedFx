@@ -707,6 +707,7 @@ async def test_scene_requests_without_an_id_are_named(method: str) -> None:
 
 async def test_deleting_a_missing_scene_names_it() -> None:
     ledfx = fake_ledfx()
+    ledfx.scenes = Scenes(ledfx)
     _, response = await _call(ScenesEndpoint(ledfx), "DELETE", {"id": "nope"})
     assert _reason(response) == "Scene nope does not exist"
 

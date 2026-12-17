@@ -45,6 +45,7 @@ from ledfx.events import (
     GlobalPauseEvent,
     VirtualConfigUpdateEvent,
     VirtualPauseEvent,
+    VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
 from ledfx.temporary_effects import (
@@ -1494,9 +1495,6 @@ class _DeviceRemoval:
             for virtual_to_shrink in self.virtuals_to_shrink
         ]
 
-    def removed_virtual_ids(self) -> list[str]:
-        return [virtual.id for virtual in self.virtuals_to_remove]
-
 
 @dataclass(frozen=True)
 class _TransitionSnapshot:
@@ -1944,8 +1942,9 @@ class Virtuals:
                 )
 
     def remove(self, virtual_id: VirtualIdStr) -> None:
-        """Delete a virtual and its scene entries. A device's own virtual
-        goes with its device (see remove_device)."""
+        """Delete a virtual, save, then fire VirtualRemovedEvent (Scenes
+        drop the virtual from their entries when they hear it). A device's
+        own virtual goes with its device (see remove_device)."""
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         owner_id = self._owner_device_id(virtual)
@@ -1954,6 +1953,7 @@ class Virtuals:
             return
         self._delete_virtual(virtual)
         self._ledfx.config_store.request_save()
+        self._ledfx.events.fire_event(VirtualRemovedEvent(virtual.id))
 
     def remove_device(self, device_id: DeviceIdStr) -> None:
         """Delete a device and what only it held up.
@@ -1962,8 +1962,9 @@ class Virtuals:
         Virtual.update_segments, so the effect restarts at the new size.
         Its own virtual, and each virtual it leaves with no segments, is
         deleted as remove() deletes one; such a virtual that is another
-        device's own takes that device too. Scenes forget the deleted
-        virtuals. Saves once.
+        device's own takes that device too. Saves once, then fires
+        VirtualRemovedEvent for each deleted virtual; when a later step
+        raises, it still fires for each virtual deleted before it.
 
         Raises NotFound for an unknown device, and Conflict when a virtual
         refuses its remaining segments (its effect does not restart on
@@ -1973,23 +1974,34 @@ class Virtuals:
         if self._ledfx.devices.get(device_id) is None:
             raise NotFound("Device", device_id)
         removal = self._plan_device_removal(device_id)
-        # Saves once at the end; when shrinking a virtual fails, the stored
-        # entries of the virtuals named here come back and nothing is saved.
-        with self._ledfx.config_store.transaction(
-            virtuals=removal.shrinking_virtual_ids()
-        ):
-            self._shrink_virtuals(device_id, removal.virtuals_to_shrink)
-            # The devices still exist here, so each cleared frame reaches them.
-            for virtual in removal.virtuals_to_remove:
-                self._delete_virtual(virtual)
-            for removed_device_id in removal.device_ids:
-                self._ledfx.devices.destroy(removed_device_id)
-            config = self._ledfx.config
-            config.devices = [
-                entry for entry in config.devices if entry.id not in removal.device_ids
-            ]
-        for virtual_id in removal.removed_virtual_ids():
-            _LOGGER.info("Virtual %s removed with device %s", virtual_id, device_id)
+        deleted_virtual_ids: list[str] = []
+        try:
+            # Saves once at the end; when shrinking a virtual fails, the
+            # stored entries of the virtuals named here come back and
+            # nothing is saved.
+            with self._ledfx.config_store.transaction(
+                virtuals=removal.shrinking_virtual_ids()
+            ):
+                self._shrink_virtuals(device_id, removal.virtuals_to_shrink)
+                # The devices still exist here, so each cleared frame
+                # reaches them.
+                for virtual in removal.virtuals_to_remove:
+                    self._delete_virtual(virtual)
+                    deleted_virtual_ids.append(virtual.id)
+                for removed_device_id in removal.device_ids:
+                    self._ledfx.devices.destroy(removed_device_id)
+                config = self._ledfx.config
+                config.devices = [
+                    entry
+                    for entry in config.devices
+                    if entry.id not in removal.device_ids
+                ]
+        finally:
+            # Also after an error: a virtual deleted before it is gone from
+            # the registry, and Scenes must still forget it.
+            for virtual_id in deleted_virtual_ids:
+                _LOGGER.info("Virtual %s removed with device %s", virtual_id, device_id)
+                self._ledfx.events.fire_event(VirtualRemovedEvent(virtual_id))
 
     def _owner_device_id(self, virtual: Virtual) -> DeviceIdStr | None:
         """The device whose own virtual this is, if that device exists."""
@@ -2062,7 +2074,8 @@ class Virtuals:
 
     def _delete_virtual(self, virtual: Virtual) -> None:
         """Stop a virtual, clear it off its devices and forget it: the
-        registry, its stored entry and the scenes. Does not save."""
+        registry and its stored entry. Does not save, and does not fire
+        VirtualRemovedEvent: the caller fires it once the change is saved."""
         self._stop_effect(virtual)
         # Finish the clear now: a deferred clear_frame would run after destroy
         # and flush through devices whose segments still name this virtual.
@@ -2073,8 +2086,6 @@ class Virtuals:
         self.destroy(virtual.id)
         config = self._ledfx.config
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
-        for scene in config.scenes.values():
-            scene.virtuals.pop(virtual.id, None)
 
     def _check_config(
         self, config: VirtualConfig, current: VirtualConfig | None

@@ -79,6 +79,7 @@ def test_the_pause_listener_ignores_a_virtual_deleted_since() -> None:
 
     integration = _integration({})
     integration._ledfx.virtuals.get.return_value = None
+    integration._ledfx.scenes.ids.return_value = list[str]()  # published as JSON
     integration._listeners = []
     client = MagicMock()
     integration._handle_connect(client, 0)
@@ -137,6 +138,7 @@ def test_the_play_switch_reports_the_global_pause() -> None:
 
 def test_the_global_pause_listener_reports_the_pause() -> None:
     integration, client = _playing_integration()
+    integration._ledfx.scenes.ids.return_value = list[str]()  # published as JSON
     integration._listeners = []
     integration._handle_connect(client, 0)
     listener = next(

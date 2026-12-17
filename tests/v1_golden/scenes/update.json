@@ -1,0 +1,130 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "id": "plain",
+        "name": "Plain Two"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes/plain",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "id": "Plain",
+        "virtuals": {
+          "matrix": {
+            "action": "ignore"
+          }
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"matrix\": {\"action\": \"ignore\"}}}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes/plain",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"matrix\": {\"action\": \"ignore\"}}, \"active\": true}}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "id": "plain",
+        "scene_image": "image.png",
+        "scene_tags": "x",
+        "scene_puturl": "http://example.invalid/hook",
+        "scene_payload": "{}",
+        "scene_midiactivate": "note 61"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"image.png\", \"scene_tags\": \"x\", \"scene_puturl\": \"http://example.invalid/hook\", \"scene_payload\": \"{}\", \"scene_midiactivate\": \"note 61\", \"virtuals\": {\"matrix\": {\"action\": \"ignore\"}}}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/scenes",
+      {
+        "id": "stopper",
+        "action": "activate"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"Activated Stopper\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "id": "plain",
+        "snapshot": true
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"image.png\", \"scene_tags\": \"x\", \"scene_puturl\": \"http://example.invalid/hook\", \"scene_payload\": \"{}\", \"scene_midiactivate\": \"note 61\", \"virtuals\": {\"dj bird\": {}, \"mirror\": {}, \"empty\": {}, \"matrix\": {}}}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes/plain",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"image.png\", \"scene_tags\": \"x\", \"scene_puturl\": \"http://example.invalid/hook\", \"scene_payload\": \"{}\", \"scene_midiactivate\": \"note 61\", \"virtuals\": {\"dj bird\": {}, \"mirror\": {}, \"empty\": {}, \"matrix\": {}}, \"active\": true}}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "id": "nothere",
+        "name": "Nothere"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene with id 'nothere' does not exist. To create a new scene, omit the 'id' field.\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "id": "plain",
+        "scene_tags": 5
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"string_type\", \"loc\": [\"scene_tags\"], \"msg\": \"Input should be a valid string\", \"input\": 5}]}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes/plain",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"image.png\", \"scene_tags\": \"x\", \"scene_puturl\": \"http://example.invalid/hook\", \"scene_payload\": \"{}\", \"scene_midiactivate\": \"note 61\", \"virtuals\": {\"dj bird\": {}, \"mirror\": {}, \"empty\": {}, \"matrix\": {}}, \"active\": true}}}"
+  }
+]

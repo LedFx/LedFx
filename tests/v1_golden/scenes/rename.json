@@ -1,0 +1,71 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/scenes",
+      {
+        "id": "plain",
+        "action": "rename",
+        "name": "Renamed"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"Renamed Plain to Renamed\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes/plain",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Renamed\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/scenes",
+      {
+        "id": "plain",
+        "action": "rename"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"name\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/scenes",
+      {
+        "id": "plain",
+        "action": "rename",
+        "name": 5
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"string_type\", \"loc\": [\"name\"], \"msg\": \"Input should be a valid string\", \"input\": 5}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/scenes",
+      {
+        "id": "nothere",
+        "action": "rename",
+        "name": "X"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene nothere does not exist\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes/plain",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Renamed\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}}}"
+  }
+]

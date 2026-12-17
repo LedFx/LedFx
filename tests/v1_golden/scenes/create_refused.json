@@ -1,0 +1,108 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "virtuals": {}
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute 'name' was not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "name": ""
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute 'name' was not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "name": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"\\\"name\\\" must be a string\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "id": 5,
+        "name": "Five"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"\\\"id\\\" must be a string\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "name": "List",
+        "virtuals": []
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"\\\"virtuals\\\" must be an object\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "name": "Bad action",
+        "virtuals": {
+          "dj bird": {
+            "action": 5
+          }
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"string_type\", \"loc\": [\"virtuals\", \"dj bird\", \"action\"], \"msg\": \"Input should be a valid string\", \"input\": 5}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "name": "Bad tags",
+        "virtuals": {},
+        "scene_tags": 5
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"string_type\", \"loc\": [\"scene_tags\"], \"msg\": \"Input should be a valid string\", \"input\": 5}]}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scenes\": {\"plain\": {\"name\": \"Plain\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}, \"refused\": {\"name\": \"Refused\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"empty\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}, \"ghost\": {\"name\": \"Ghost\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"ghost\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}}, \"active\": false}, \"presets\": {\"name\": \"Presets\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"preset\": \"black\"}, \"matrix\": {\"type\": \"rainbow\", \"preset\": \"no-such-preset\"}}, \"active\": false}, \"actions\": {\"name\": \"Actions\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"action\": \"forceblack\"}, \"matrix\": {\"action\": \"ignore\"}, \"mirror\": {\"action\": \"stop\"}}, \"active\": false}, \"stopper\": {\"name\": \"Stopper\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"action\": \"stop\"}, \"matrix\": {}}, \"active\": true}}}"
+  }
+]

@@ -24,6 +24,7 @@ class Event:
     DEVICE_UPDATE = "device_update"
     DEVICES_UPDATED = "devices_updated"
     VIRTUAL_UPDATE = "virtual_update"
+    VIRTUAL_REMOVED = "virtual_removed"
     VISUALISATION_UPDATE = "visualisation_update"
     FRONTEND_VISUALISER_DATA = "frontend_visualiser_data"
     GRAPH_UPDATE = "graph_update"
@@ -265,6 +266,14 @@ class VirtualUpdateEvent(Event):
         self.virtual_id = virtual_id
         self.pixels = pixels
         self.rows = rows
+
+
+class VirtualRemovedEvent(Event):
+    """Event emitted after a virtual is removed and the change is saved"""
+
+    def __init__(self, virtual_id: str) -> None:
+        super().__init__(Event.VIRTUAL_REMOVED)
+        self.virtual_id = virtual_id
 
 
 class GlobalPauseEvent(Event):
