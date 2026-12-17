@@ -37,6 +37,11 @@ class FakeLoop:
     def time(self) -> float:
         return self._now
 
+    def is_running(self) -> bool:
+        """Never: only run_ready and advance run it, so loop-only guards
+        (ledfx/loop_thread.py) do nothing."""
+        return False
+
     def call_soon_threadsafe(
         self, callback: Callable[..., object], *args: object
     ) -> None:

@@ -22,6 +22,7 @@ from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import GlobalPauseEvent, VirtualConfigUpdateEvent
+from ledfx.transitions import Transitions
 from ledfx.virtuals import (
     EffectRejected,
     Virtual,
@@ -38,6 +39,7 @@ from tests.test_utilities.virtuals_core import (
     flashes,
     reload_virtual,
     running_core,
+    temporary_effects_of,
 )
 
 BIRD = VirtualIdStr("dj bird")
@@ -594,7 +596,7 @@ def test_delete_effect_history_lets_a_failed_clear_propagate(
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     virtual = ledfx.virtuals.get_or_raise(BIRD)
 
-    def broken() -> None:
+    def broken(*, transition: bool = True) -> None:
         raise RuntimeError("device went away")
 
     monkeypatch.setattr(virtual, "clear_effect", broken)
@@ -616,11 +618,12 @@ def test_effect_history_keeps_unregistered_types(ledfx: MagicMock) -> None:
 
 
 def test_fire_fallback_is_runtime_only(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    virtual = ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}), fallback=30.0)
     enter_safe_mode(ledfx)
-    virtual = ledfx.virtuals.get_or_raise(BIRD)
-    virtual.fallback_active = True
     ledfx.virtuals.fire_fallback(BIRD)
-    assert virtual.fallback_fire is True
+    assert virtual.active_effect.type == "singleColor"
+    assert temporary_effects_of(ledfx).running_on(virtual) is None
 
 
 EFFECT_CHANGES: dict[str, Callable[[Virtuals], object]] = {
@@ -1254,6 +1257,116 @@ def test_a_refused_patch_restores_segments_that_no_longer_fit(
     assert virtual.segments == [["strip", 0, 29, False]]
     assert virtual.entry is not None
     assert virtual.entry.segments == [["strip", 0, 29, False]]
+
+
+def _transitions(ledfx: MagicMock) -> dict[str, tuple[str, str, float, str, float]]:
+    """Each virtual's transition: the one it runs, its config's, its entry's.
+
+    Only virtuals that run transitions (they have segments) are listed."""
+    names = {function: name for name, function in Transitions.NAMED_FUNCTIONS.items()}
+    found: dict[str, tuple[str, str, float, str, float]] = {}
+    for virtual in ledfx.virtuals.values():
+        if not hasattr(virtual, "frame_transitions"):
+            continue
+        entry = virtual.entry
+        assert entry is not None
+        found[virtual.id] = (
+            names[virtual.frame_transitions],
+            virtual.config.transition_mode,
+            virtual.config.transition_time,
+            entry.config.transition_mode,
+            entry.config.transition_time,
+        )
+    return found
+
+
+def _on_its_own_transition(ledfx: MagicMock) -> Virtual:
+    """A virtual whose transition differs from the others' (add does not
+    share it), on part of strip so it runs transitions too."""
+    virtual = ledfx.virtuals.add(
+        VirtualConfig(name="R", transition_mode="Dissolve", transition_time=1.5)
+    )
+    ledfx.virtuals.set_segments(virtual.id, [Segment("strip", 20, 29, False)])
+    return virtual
+
+
+def test_a_refused_patch_restores_the_transitions_it_shared(
+    ledfx: MagicMock,
+) -> None:
+    """global_transitions copies a new transition to every other virtual; a
+    PATCH refused after that gives each its own transition back (#2044)."""
+    assert ledfx.config.global_transitions
+    virtual = _on_its_own_transition(ledfx)
+    ledfx.virtuals.set_segments(MIRROR, [])  # active: true is refused on it
+    before = _transitions(ledfx)
+    ledfx.config_store.request_save.reset_mock()
+    assert before[virtual.id][1:3] == ("Dissolve", 1.5)
+    assert before[BIRD][1:3] == ("Add", 0.4)
+    changes = VirtualChanges(
+        config=replace_model(
+            ledfx.virtuals.get_or_raise(MIRROR).config,
+            transition_mode="Push",
+            transition_time=2.0,
+        ),
+        active=True,
+    )
+    with pytest.raises(Conflict):  # no segments to activate on
+        ledfx.virtuals.patch(MIRROR, changes)
+    assert _transitions(ledfx) == before
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def test_a_config_step_that_raises_after_sharing_restores_the_transitions(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """replace_config shares the transition, then _reactivate_effect fails."""
+
+    def boom(self: Virtual) -> None:
+        raise RuntimeError("boom")
+
+    virtual = _on_its_own_transition(ledfx)
+    before = _transitions(ledfx)
+    ledfx.config_store.request_save.reset_mock()
+    monkeypatch.setattr(Virtual, "_reactivate_effect", boom)
+    changes = VirtualChanges(
+        config=replace_model(
+            virtual.config, mapping="copy", transition_mode="Push", transition_time=2.0
+        )
+    )
+    with pytest.raises(RuntimeError, match="boom"):
+        ledfx.virtuals.patch(virtual.id, changes)
+    assert _transitions(ledfx) == before
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def test_restoring_transitions_keeps_a_change_made_to_another_virtual_meanwhile(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the transition fields the share overwrote are put back: another
+    change to a virtual that took the shared transition stays."""
+    virtual = _on_its_own_transition(ledfx)
+    before = _transitions(ledfx)
+
+    def change_the_other_then_fail(self: Virtual) -> None:
+        other = ledfx.virtuals.get_or_raise(BIRD)
+        ledfx.virtuals.set_config(
+            BIRD, replace_model(other.config, max_brightness=0.25)
+        )
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(Virtual, "_reactivate_effect", change_the_other_then_fail)
+    changes = VirtualChanges(
+        config=replace_model(
+            virtual.config, mapping="copy", transition_mode="Push", transition_time=2.0
+        )
+    )
+    with pytest.raises(RuntimeError, match="boom"):
+        ledfx.virtuals.patch(virtual.id, changes)
+    other = ledfx.virtuals.get_or_raise(BIRD)
+    assert other.config.max_brightness == 0.25
+    assert other.entry is not None
+    assert other.entry.config.max_brightness == 0.25
+    assert _transitions(ledfx) == before
 
 
 def test_stored_segments_out_of_range_load_clamped(ledfx: MagicMock) -> None:

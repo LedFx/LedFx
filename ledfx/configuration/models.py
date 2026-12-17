@@ -237,6 +237,10 @@ class SilenceSceneConfig(LedFxModel):
     )
 
 
+# "gain": one shared gain for all bands; "pcen": aubio.pcen per band (melbank.py).
+MelbankNormalization = Literal["gain", "pcen"]
+
+
 class MelbankConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
@@ -261,6 +265,28 @@ class MelbanksConfig(LedFxModel):
         15000,
     )
     min_frequency: CoercedInt = Field(20, ge=0, le=15000)
+    normalization: MelbankNormalization = Field(
+        "gain",
+        description=(
+            "How each melbank's bands are scaled for effects. gain: one slowly "
+            "adapting gain shared by all bands (the default). pcen "
+            "(experimental): per-channel energy normalisation, where each band "
+            "adapts to its own level, so quiet passages and high bands stay "
+            "visible. pcen needs aubio-ledfx 0.5.0 or later; with an older "
+            "aubio-ledfx LedFx logs a warning and uses gain."
+        ),
+    )
+    pcen_time_constant: CoercedFloat = Field(
+        0.4,
+        ge=0.05,
+        le=10.0,
+        allow_inf_nan=False,
+        description=(
+            "pcen only: seconds over which each band's level is averaged. "
+            "Shorter recovers faster after the music gets quieter; longer "
+            "keeps sustained notes brighter."
+        ),
+    )
 
 
 class _WledSetting(LedFxModel):

@@ -256,10 +256,6 @@ def _reset_virtuals_singleton():
                 virtual._active = False
             if hasattr(virtual, "_thread"):
                 virtual._thread.join(timeout=2)
-            # Cancel any pending fallback timer
-            if getattr(virtual, "fallback_timer", None) is not None:
-                virtual.fallback_timer.cancel()
-                virtual.fallback_timer = None
             # Cancel any pending clear_handle
             if getattr(virtual, "clear_handle", None) is not None:
                 virtual.clear_handle.cancel()
