@@ -2553,6 +2553,8 @@ class VirtualManager:
         self,
         update: GlobalEffectUpdate,
         virtual_ids: Sequence[VirtualIdStr] | None = None,
+        *,
+        auto_targets: Mapping[str, object] | None = None,
     ) -> ApplyConfigResult:
         """Write the given settings into every running effect that has them.
 
@@ -2582,7 +2584,7 @@ class VirtualManager:
             except ValueError as err:
                 raise Invalid(str(err), loc=("body", "gradient")) from err
         result = _apply_to_running_effects(
-            self.values(), changes, target_ids=virtual_ids
+            self.values(), changes, target_ids=virtual_ids, auto_targets=auto_targets
         )
         if result.updated > 0:
             self._ledfx.config_store.request_save()
@@ -2837,6 +2839,7 @@ def _apply_to_running_effects(
     virtuals,
     config_updates: dict,
     target_ids: Collection[str] | None = None,
+    auto_targets: Mapping[str, object] | None = None,
 ) -> ApplyConfigResult:
     """Apply *config_updates* to every active effect on the given virtuals.
 
@@ -2890,8 +2893,22 @@ def _apply_to_running_effects(
             continue
 
         try:
-            eff.update_config(effect_config_update)
-            virtual.update_effect_config(eff)
+            if auto_targets is None:
+                eff.update_config(effect_config_update)
+                virtual.update_effect_config(eff)
+            else:
+                # Match set_effect's lock order. Neither a replacement nor a
+                # picker edit may inherit a pending automatic gradient write.
+                with virtual.lock, eff.lock:
+                    if (
+                        auto_targets.get(virtual.id) is not eff
+                        or virtual.active_effect is not eff
+                        or getattr(eff.config, "gradient_source", "auto") != "auto"
+                    ):
+                        skipped += 1
+                        continue
+                    eff.update_config(effect_config_update)
+                    virtual.update_effect_config(eff)
             updated += 1
         except (ValueError, RuntimeError) as exc:
             _LOGGER.warning(
