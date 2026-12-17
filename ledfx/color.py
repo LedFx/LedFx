@@ -278,6 +278,7 @@ def parse_color(color: str | list[int] | tuple[int, ...]) -> RGB:
     try:
         # Otherwise, it needs to be a string to continue
         if not isinstance(color, str):
+            # Documented to raise ValueError, which coerce_color's callers catch.
             raise ValueError  # noqa: TRY004
         # Try to find the color in the pre-defined dict
         if color in LEDFX_COLORS:

@@ -29,10 +29,7 @@ _SKEW_US = 21_000_000
 @pytest.fixture()
 def _skip_if_no_aiosendspin() -> None:
     """Skip the test when the optional aiosendspin dependency is missing."""
-    try:
-        from aiosendspin.client import SendspinClient  # noqa: F401
-    except ImportError:
-        pytest.skip("aiosendspin not available")
+    pytest.importorskip("aiosendspin.client", exc_type=ImportError)
 
 
 class _FakeClient:

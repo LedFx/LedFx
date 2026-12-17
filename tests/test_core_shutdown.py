@@ -61,3 +61,25 @@ async def test_a_failing_audio_monitor_stop_is_a_warning() -> None:
     monitor.stop.assert_called_once_with()
     http_stop.assert_awaited_once_with()
     assert core.exit_code == 0
+
+
+async def test_a_cancelled_shutdown_still_finishes_and_returns_the_exit_code() -> None:
+    """A BaseException such as CancelledError must not cut shutdown short."""
+    core = _core()
+    core.audio_device_monitor = None
+    events = MagicMock()
+    events.fire_event.side_effect = asyncio.CancelledError()
+    core.events = events
+    config_store = MagicMock()
+    core.config_store = config_store
+    thread_executor = MagicMock()
+    core.thread_executor = thread_executor
+    loop = MagicMock()
+    core.loop = loop
+
+    assert await core.async_stop(3) == 3
+
+    config_store.flush_sync.assert_called_once_with()
+    thread_executor.shutdown.assert_called_once_with()
+    loop.stop.assert_called_once_with()
+    assert core.exit_code == 3

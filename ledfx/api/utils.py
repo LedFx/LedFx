@@ -9,6 +9,7 @@ PERMITTED_KEYS = {
         "delay_ms",
         "pitch_method",
         "onset_method",
+        "onset_low_latency",
         "pitch_tolerance",
     ),
     "silence_scene": ("enabled", "scene_id", "timeout_seconds"),
