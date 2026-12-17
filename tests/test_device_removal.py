@@ -1,0 +1,169 @@
+"""Removing a device, through the v1 DELETE /api/devices/{id} and through
+removing the device's own virtual.
+
+The fake core holds devices "strip" (50 px) and "matrix" (64 px) and these
+virtuals:
+- "dj bird", "mirror": only on strip;
+- "strip": the strip device's own virtual;
+- "strip-top": a sub-virtual, the top 10 px of strip;
+- "span": 10 px of strip, then all of matrix;
+- "matrix": the matrix device's own virtual;
+- "empty": no segments.
+Scene "show" names "dj bird", "span" and "matrix".
+"""
+
+from collections.abc import Awaitable, Callable, Iterator
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx.api.device import DeviceEndpoint
+from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import Scene, Segment
+from ledfx.virtuals import Virtual
+from tests.test_api_validation_responses import _call
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    entry_ids,
+    install_virtuals,
+    no_render,
+    seed_standard,
+    stop_virtuals,
+)
+
+GONE_WITH_STRIP = ["dj bird", "mirror", "strip", "strip-top"]
+
+
+@pytest.fixture
+def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    core = install_virtuals(
+        fake_ledfx(
+            {
+                "devices": [
+                    {"id": "strip", "type": "fake", "config": {}},
+                    {"id": "matrix", "type": "fake", "config": {}},
+                ]
+            }
+        )
+    )
+    seed_standard(core)
+    add_virtual(core, "strip", "strip", [["strip", 0, 49, False]], is_device="strip")
+    add_virtual(core, "strip-top", "strip-top", [["strip", 40, 49, False]])
+    add_virtual(
+        core,
+        "span",
+        "Span",
+        [["strip", 0, 9, False], ["matrix", 0, 63, False]],
+        effect={"type": "singleColor", "config": {}},
+    )
+    core.config.scenes["show"] = Scene.model_validate(
+        {
+            "name": "Show",
+            "virtuals": {
+                "dj bird": {"type": "singleColor", "config": {}},
+                "span": {"type": "singleColor", "config": {}},
+                "matrix": {"type": "singleColor", "config": {}},
+            },
+        }
+    )
+    yield core
+    stop_virtuals(core)
+
+
+async def delete_through_v1_route(ledfx: MagicMock) -> None:
+    status, body = await _call(DeviceEndpoint(ledfx), "DELETE", {}, device_id="strip")
+    assert (status, body) == (200, {"status": "success"})
+
+
+async def remove_own_virtual(ledfx: MagicMock) -> None:
+    ledfx.virtuals.remove(VirtualIdStr("strip"))
+
+
+REMOVE_STRIP: dict[str, Callable[[MagicMock], Awaitable[None]]] = {
+    "v1-route": delete_through_v1_route,
+    "own-virtual": remove_own_virtual,
+}
+
+remove_strip_ways = pytest.mark.parametrize(
+    "remove_strip", list(REMOVE_STRIP.values()), ids=list(REMOVE_STRIP)
+)
+
+
+def device_ids(ledfx: MagicMock) -> list[str]:
+    """The ids of the stored device entries."""
+    return [entry.id for entry in ledfx.config.devices]
+
+
+@remove_strip_ways
+async def test_the_device_and_its_entry_go(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    await remove_strip(ledfx)
+    assert ledfx.devices.get("strip") is None
+    assert device_ids(ledfx) == ["matrix"]
+
+
+@remove_strip_ways
+async def test_virtuals_only_on_the_device_go_with_it(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    """Its own virtual, its sub-virtual and every virtual it alone held up."""
+    await remove_strip(ledfx)
+    for virtual_id in GONE_WITH_STRIP:
+        assert ledfx.virtuals.get(virtual_id) is None
+    assert entry_ids(ledfx) == ["empty", "matrix", "span"]
+
+
+@remove_strip_ways
+async def test_scenes_forget_the_removed_virtuals(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    await remove_strip(ledfx)
+    assert list(ledfx.config.scenes["show"].virtuals) == ["span", "matrix"]
+
+
+@remove_strip_ways
+async def test_a_virtual_on_other_devices_keeps_those_segments(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    await remove_strip(ledfx)
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    assert span.segments == [["matrix", 0, 63, False]]
+    assert span.pixel_count == 64
+    assert span.entry is not None
+    assert span.entry.segments == [["matrix", 0, 63, False]]
+
+
+@remove_strip_ways
+async def test_other_virtuals_are_left_alone(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    await remove_strip(ledfx)
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    assert matrix.segments == [["matrix", 0, 63, False]]
+    empty = ledfx.virtuals.get_or_raise(VirtualIdStr("empty"))
+    assert empty.segments == []
+
+
+@remove_strip_ways
+async def test_the_config_is_saved(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    await remove_strip(ledfx)
+    ledfx.config_store.request_save.assert_called()
+
+
+async def test_an_emptied_device_virtual_takes_its_device_too(
+    ledfx: MagicMock,
+) -> None:
+    """The matrix device's own virtual, moved onto strip, is emptied when
+    strip goes, so the matrix device goes too, and with it what only it
+    held up (span)."""
+    ledfx.virtuals.set_segments(VirtualIdStr("matrix"), [Segment("strip", 0, 9, False)])
+    await delete_through_v1_route(ledfx)
+    assert ledfx.devices.get("matrix") is None
+    assert device_ids(ledfx) == []
+    assert entry_ids(ledfx) == ["empty"]
+    assert list(ledfx.config.scenes["show"].virtuals) == []
