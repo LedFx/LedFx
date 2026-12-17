@@ -20,7 +20,7 @@ import pytest
 from ledfx.api.device import DeviceEndpoint
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import Scene, Segment
-from ledfx.effects import Effect
+from ledfx.effects import DummyEffect, Effect
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.events import EffectClearedEvent
 from ledfx.virtuals import Virtual
@@ -355,3 +355,24 @@ async def test_a_kept_virtual_effect_keeps_its_diagnostics_on(
     assert effect.logsec.diag
     diagnostics_a_second_later(effect)
     assert effect.logsec.log
+
+
+@remove_strip_ways
+async def test_a_virtual_fading_out_can_lose_a_device(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    """After clear_effect, until its deferred clear_frame runs, the virtual
+    holds a DummyEffect placeholder while the old effect fades. Shrinking
+    the virtual resizes the placeholder."""
+    ledfx.virtuals.clear_effect(VirtualIdStr("span"))
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    placeholder = span.active_effect
+    assert isinstance(placeholder, DummyEffect)
+    await remove_strip(ledfx)
+    assert ledfx.devices.get("strip") is None
+    assert span.segments == [["matrix", 0, 63, False]]
+    assert span.active_effect is placeholder
+    assert placeholder.is_active
+    assert placeholder.pixel_count == 64
+    assert placeholder.pixels is not None
+    assert placeholder.pixels.shape == (64, 3)
