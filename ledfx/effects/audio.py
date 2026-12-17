@@ -73,6 +73,50 @@ MIN_MIDI = 21
 MAX_MIDI = 108
 
 
+@cache
+def pyinfft_supported() -> bool:
+    """Whether the installed aubio has the pyinfft pitch method.
+
+    aubio-ledfx 0.5.0 added it. The check builds one detector, once per
+    process: an older aubio raises on a method name it does not know.
+    """
+    try:
+        # pyrefly: ignore[missing-attribute]
+        aubio.pitch("pyinfft", 2048, 512, 44100)
+    except (ValueError, RuntimeError):
+        return False
+    return True
+
+
+# The pyinfft fallback is logged once per process, not on every audio restart.
+_pyinfft_fallback_warned = False
+
+
+def create_pitch(method: str, tolerance: float, *fft_params: int):
+    """aubio's pitch detector for method, reporting MIDI note numbers.
+
+    pyinfft needs aubio-ledfx 0.5.0 or later. With an older aubio-ledfx it
+    falls back to yinfft, with a warning.
+    """
+    global _pyinfft_fallback_warned
+    if method == "pyinfft" and not pyinfft_supported():
+        if not _pyinfft_fallback_warned:
+            _pyinfft_fallback_warned = True
+            _LOGGER.warning(
+                "Pitch method 'pyinfft' needs aubio-ledfx 0.5.0 or later "
+                "(installed: %s); using 'yinfft'.",
+                getattr(aubio, "version", "unknown"),
+            )
+        method = "yinfft"
+    # pyrefly: ignore[missing-attribute]
+    pitch = aubio.pitch(method, *fft_params)
+    pitch.set_unit("midi")
+    # pyinfft has no tolerance (get_tolerance() returns 1); setting one is
+    # harmless.
+    pitch.set_tolerance(tolerance)
+    return pitch
+
+
 class AudioInputSource:
     _audio_stream_active = False
     _audio = None
@@ -1414,9 +1458,9 @@ class AudioAnalysisSource(AudioInputSource):
             *fft_params[1:],
             thresholds=ONSET_THRESHOLDS,
         )
-        self._pitch = aubio.pitch(self._config.pitch_method, *fft_params)
-        self._pitch.set_unit("midi")
-        self._pitch.set_tolerance(self._config.pitch_tolerance)
+        self._pitch = create_pitch(
+            self._config.pitch_method, self._config.pitch_tolerance, *fft_params
+        )
 
         # bar oscillator
         self.beat_counter = 0
@@ -1498,6 +1542,8 @@ class AudioAnalysisSource(AudioInputSource):
 
     @cache  # noqa: B019
     def pitch(self):
+        # The MIDI note, or 0 when there is no pitch: silence, a frame below
+        # yinfft's tolerance, or one pyinfft judges unvoiced.
         # If our audio handler is returning null, then we just return 0 for midi_value and wait for the device starts sending audio.
         try:
             return self._pitch(self.audio_sample(raw=True))[0]

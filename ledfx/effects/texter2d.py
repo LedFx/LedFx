@@ -17,6 +17,7 @@ from ledfx.effects.twod import Twod
 from ledfx.effects.utils.overlay import Overlay
 from ledfx.effects.utils.pose import interpolate_to_length, tween
 from ledfx.effects.utils.words import FONT_MAPPINGS, Sentence
+from ledfx.events import EffectCycleCompleteEvent
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -250,8 +251,12 @@ class Texter2d(Twod, GradientEffect):
             < -1
         ):
             self.side_scroll_init()
-            # call the set_fallback function of the parent virtual as we completed a cycle
-            self._virtual.fallback_fire_set()
+            # The text has scrolled through once: report it.
+            virtual = self._virtual
+            if virtual is not None:
+                self._ledfx.events.fire_event(
+                    EffectCycleCompleteEvent(virtual.id, self.id, self.instance_number)
+                )
         for word in self.sentence.wordblocks:
             if self.option_1 and self.base_speed != 0:
                 word.pose.d_pos = (

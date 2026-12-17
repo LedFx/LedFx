@@ -7,11 +7,12 @@
    "properties": {
     "pitch_method": {
      "default": "yinfft",
-     "description": "Method to detect pitch",
+     "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. It needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses yinfft.",
      "enum": [
       "yinfft",
       "yin",
-      "yinfast"
+      "yinfast",
+      "pyinfft"
      ],
      "title": "Pitch Method",
      "type": "string"
@@ -47,7 +48,7 @@
     },
     "pitch_tolerance": {
      "default": 0.8,
-     "description": "Pitch detection tolerance",
+     "description": "Pitch detection tolerance. Has no effect with pyinfft.",
      "maximum": 2,
      "minimum": 0.0,
      "title": "Pitch Tolerance",
@@ -163,6 +164,24 @@
      "minimum": 0,
      "title": "Min Frequency",
      "type": "integer"
+    },
+    "normalization": {
+     "default": "gain",
+     "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible. pcen needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses gain.",
+     "enum": [
+      "gain",
+      "pcen"
+     ],
+     "title": "Normalization",
+     "type": "string"
+    },
+    "pcen_time_constant": {
+     "default": 0.4,
+     "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
+     "maximum": 10.0,
+     "minimum": 0.05,
+     "title": "Pcen Time Constant",
+     "type": "number"
     }
    },
    "title": "MelbanksConfig",
@@ -498,11 +517,12 @@
      "properties": {
       "pitch_method": {
        "default": "yinfft",
-       "description": "Method to detect pitch",
+       "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. It needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses yinfft.",
        "enum": [
         "yinfft",
         "yin",
-        "yinfast"
+        "yinfast",
+        "pyinfft"
        ],
        "title": "Pitch Method",
        "type": "string"
@@ -538,7 +558,7 @@
       },
       "pitch_tolerance": {
        "default": 0.8,
-       "description": "Pitch detection tolerance",
+       "description": "Pitch detection tolerance. Has no effect with pyinfft.",
        "maximum": 2,
        "minimum": 0.0,
        "title": "Pitch Tolerance",
@@ -833,6 +853,24 @@
        "minimum": 0,
        "title": "Min Frequency",
        "type": "integer"
+      },
+      "normalization": {
+       "default": "gain",
+       "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible. pcen needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses gain.",
+       "enum": [
+        "gain",
+        "pcen"
+       ],
+       "title": "Normalization",
+       "type": "string"
+      },
+      "pcen_time_constant": {
+       "default": 0.4,
+       "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
+       "maximum": 10.0,
+       "minimum": 0.05,
+       "title": "Pcen Time Constant",
+       "type": "number"
       }
      },
      "title": "MelbanksConfig",
@@ -1736,7 +1774,9 @@
        2000,
        15000
       ],
-      "min_frequency": 20
+      "min_frequency": 20,
+      "normalization": "gain",
+      "pcen_time_constant": 0.4
      },
      "title": "Melbanks"
     },

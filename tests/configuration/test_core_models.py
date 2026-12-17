@@ -277,6 +277,6 @@ def test_retired_pitch_method_loads_as_yinfft(
 
 def test_retired_pitch_methods_are_not_offered() -> None:
     schema = AudioConfig.model_json_schema()["properties"]["pitch_method"]
-    assert schema["enum"] == ["yinfft", "yin", "yinfast"]
+    assert schema["enum"] == ["yinfft", "yin", "yinfast", "pyinfft"]
     with pytest.raises(ValidationError):
         AudioConfig.model_validate({"pitch_method": "mcomb"})

@@ -157,8 +157,18 @@ class AudioAnalysisConfig(LedFxModel):
     # aubio's mcomb and fcomb are not offered either. They do not crash (they
     # ran clean under ASan, 2026-12-17), but they are untested for LedFx.
     pitch_method: Annotated[
-        Literal["yinfft", "yin", "yinfast"], BeforeValidator(_retire_pitch_method)
-    ] = Field("yinfft", description="Method to detect pitch")
+        Literal["yinfft", "yin", "yinfast", "pyinfft"],
+        BeforeValidator(_retire_pitch_method),
+    ] = Field(
+        "yinfft",
+        description=(
+            "Method to detect pitch. pyinfft is the steadier, smoothed choice "
+            "for music: it jumps between notes far less often, but takes a "
+            "few hundred milliseconds to follow a leap of an octave or more. "
+            "It needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx "
+            "LedFx logs a warning and uses yinfft."
+        ),
+    )
     # Hidden from every schema, as the legacy /api/schema always did: the UI would
     # offer free text. aubio raises RuntimeError for a method it does not know;
     # AudioAnalysisSource logs it and falls back to aubio's default method.
@@ -196,7 +206,10 @@ class AudioAnalysisConfig(LedFxModel):
         ),
     )
     pitch_tolerance: CoercedFloat = Field(
-        0.8, ge=0.0, le=2, description="Pitch detection tolerance"
+        0.8,
+        ge=0.0,
+        le=2,
+        description="Pitch detection tolerance. Has no effect with pyinfft.",
     )
 
 
@@ -223,6 +236,10 @@ class SilenceSceneConfig(LedFxModel):
     )
 
 
+# "gain": one shared gain for all bands; "pcen": aubio.pcen per band (melbank.py).
+MelbankNormalization = Literal["gain", "pcen"]
+
+
 class MelbankConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
@@ -247,6 +264,28 @@ class MelbanksConfig(LedFxModel):
         15000,
     )
     min_frequency: CoercedInt = Field(20, ge=0, le=15000)
+    normalization: MelbankNormalization = Field(
+        "gain",
+        description=(
+            "How each melbank's bands are scaled for effects. gain: one slowly "
+            "adapting gain shared by all bands (the default). pcen "
+            "(experimental): per-channel energy normalisation, where each band "
+            "adapts to its own level, so quiet passages and high bands stay "
+            "visible. pcen needs aubio-ledfx 0.5.0 or later; with an older "
+            "aubio-ledfx LedFx logs a warning and uses gain."
+        ),
+    )
+    pcen_time_constant: CoercedFloat = Field(
+        0.4,
+        ge=0.05,
+        le=10.0,
+        allow_inf_nan=False,
+        description=(
+            "pcen only: seconds over which each band's level is averaged. "
+            "Shorter recovers faster after the music gets quieter; longer "
+            "keeps sustained notes brighter."
+        ),
+    )
 
 
 class _WledSetting(LedFxModel):

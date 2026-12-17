@@ -27,7 +27,6 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 def test_render_thread_survives_frame_exception() -> None:
     virtual = object.__new__(Virtual)
     virtual._active = True
-    virtual.fallback_fire = False
     virtual.lock = threading.Lock()
     virtual._active_effect = MagicMock(is_active=True, pixels=None)
     frames: list[int] = []

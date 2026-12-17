@@ -11117,13 +11117,6 @@
       "severity": "error"
     },
     {
-      "column": 13,
-      "path": "ledfx/effects/texter2d.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `fallback_fire_set`",
-      "severity": "error"
-    },
-    {
       "column": 38,
       "path": "ledfx/effects/texter2d.py",
       "name": "bad-assignment",
@@ -16389,27 +16382,6 @@
     },
     {
       "column": 29,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 32,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 31,
       "path": "ledfx/virtuals.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
