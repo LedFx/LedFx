@@ -530,12 +530,25 @@ class LedFxCore:
             # The check makes a blocking HTTP request.
             await asyncio.to_thread(self.check_and_notify_updates)
 
-        recovery_outcome = await self.silence_scene.recover_startup()
+        await self._start_output(pause_all)
+
+    async def _start_output(self, pause_all: bool) -> None:
+        """Bring back the output: recovery, or the startup scene and playlist."""
+        silence_scene = self.silence_scene
+        if silence_scene is None:  # created by async_start just before
+            return
+        recovery_outcome = await silence_scene.recover_startup()
+        if self._stopping:
+            # A stop began while recovery read its journal. Its shutdown
+            # listeners have already blanked the LEDs; starting a scene now
+            # would light them again and leave a render thread running.
+            _LOGGER.debug("LedFx is stopping: not starting the startup output.")
+            return
         if recovery_outcome == StartupRecoveryOutcome.NO_RECOVERY:
             self._activate_startup_scene()
             await self._handle_startup_playlist()
-        if self.silence_scene.state in ("normal", "recovery_failed"):
-            self.silence_scene.start_monitoring()
+        if silence_scene.state in ("normal", "recovery_failed"):
+            silence_scene.start_monitoring()
 
         if pause_all:
             # pause at the virtuals level

@@ -15,6 +15,7 @@ from numpy.typing import NDArray
 
 from ledfx.devices import Device, Devices
 from ledfx.effects import Effects
+from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, Virtuals
@@ -106,3 +107,63 @@ async def test_shutdown_deactivates_unused_devices(
 def test_one_shutdown_listener_per_core(core: MagicMock) -> None:
     # Virtuals.__init__ and reset_for_core both run for the first core.
     assert len(core.events._listeners[Event.LEDFX_SHUTDOWN]) == 1
+
+
+def red_strip(core: MagicMock) -> Virtual:
+    return add_virtual(
+        core,
+        "strip",
+        "strip",
+        [["strip", 0, 9, False]],
+        is_device="strip",
+        effect={"type": "singleColor", "config": {"color": "#ff0000"}},
+    )
+
+
+async def test_the_last_frame_is_black_while_calibrating(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    _, frames = recording_device(core, monkeypatch)
+    virtual = red_strip(core)
+    virtual.set_calibration(True)
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert frames and not frames[-1].any(), "calibration replaced the black frame"
+
+
+async def test_the_last_frame_is_black_during_a_flash(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    _, frames = recording_device(core, monkeypatch)
+    virtual = red_strip(core)
+    flash = Flash([255, 255, 255], 0, 60_000, 0, 1)
+    flash.pixel_count = virtual.pixel_count
+    virtual.oneshots.append(flash)
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert frames and not frames[-1].any(), "a flash replaced the black frame"
+
+
+async def test_a_failed_black_frame_still_stops_the_virtual(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    device, _ = recording_device(core, monkeypatch)
+    virtual = red_strip(core)
+
+    def unreachable(data: NDArray[np.float64]) -> None:
+        raise OSError("network is unreachable")
+
+    monkeypatch.setattr(device, "flush", unreachable)
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert not virtual.active, "the virtual's render thread was left running"
+    assert not device.is_active()

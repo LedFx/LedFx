@@ -8,12 +8,13 @@ import sys
 import time
 from pathlib import Path
 from types import FrameType
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import requests
 
 from ledfx.core import LedFxCore
+from ledfx.silence_scene import StartupRecoveryOutcome
 from tests.test_utilities.consts import PortPicker
 
 posix_only = pytest.mark.skipif(
@@ -165,3 +166,26 @@ def test_sigterm_stops_a_running_ledfx(tmp_path: Path) -> None:
     log_text = log_path.read_text(errors="replace")
     assert "Stopping LedFx" in log_text, log_text[-3000:]
     assert returncode == 0, log_text[-3000:]
+
+
+async def test_a_stop_during_recovery_starts_no_output() -> None:
+    # SIGTERM while recovery reads its journal: the shutdown listeners have
+    # already blanked the LEDs, so no startup scene or playlist may follow.
+    core = object.__new__(LedFxCore)
+
+    async def recover_startup() -> StartupRecoveryOutcome:
+        core._stopping = True
+        return StartupRecoveryOutcome.NO_RECOVERY
+
+    core.silence_scene = MagicMock(recover_startup=recover_startup, state="normal")
+    core.virtuals = MagicMock()
+    with (
+        patch.object(LedFxCore, "_activate_startup_scene") as scene,
+        patch.object(LedFxCore, "_handle_startup_playlist", AsyncMock()) as playlist,
+    ):
+        await core._start_output(pause_all=True)
+
+    scene.assert_not_called()
+    playlist.assert_not_awaited()
+    core.silence_scene.start_monitoring.assert_not_called()
+    core.virtuals.pause_all.assert_not_called()

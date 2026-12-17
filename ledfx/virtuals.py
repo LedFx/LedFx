@@ -1562,11 +1562,30 @@ class Virtuals:
         """
         try:
             self.fire_all_fallbacks()
-            self.clear_all_effects()
+            for virtual in list(self.values()):
+                self._blank_for_shutdown(virtual)
         finally:
             devices = getattr(self._ledfx, "devices", None)
             if devices is not None:
                 devices.deactivate_devices()
+
+    @staticmethod
+    def _blank_for_shutdown(virtual: Virtual) -> None:
+        """Send one virtual's last, black frame and stop its render thread."""
+        # A flash or a calibration pattern would be applied over the black
+        # frame, and nothing is sent after it.
+        with virtual.lock:
+            virtual.oneshots.clear()
+        virtual.set_calibration(False)
+        try:
+            virtual.clear_frame()
+        except Exception:
+            _LOGGER.warning(
+                "Could not blank virtual %s at shutdown", virtual.id, exc_info=True
+            )
+            if virtual.active:
+                # Its render thread is not a daemon: stop it anyway.
+                virtual.deactivate()
 
     def create_from_config(
         self, config: list[VirtualEntry], pause_all: bool = False
