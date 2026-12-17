@@ -10,6 +10,7 @@ from aiohttp.test_utils import AioHTTPTestCase
 from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.configuration.models import Scene
+from ledfx.scenes import Scenes
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -23,8 +24,8 @@ class MockLedFx:
         self.config_dir = "/tmp/test"
         self.virtuals = {}
         self.effects = MagicMock()
-        self.scenes = MagicMock()
-        self.scenes.is_active = MagicMock(return_value=False)
+        self.events = MagicMock()
+        self.scenes = Scenes(self)
 
 
 class TestScenesEndpointPost(AioHTTPTestCase):
@@ -223,9 +224,8 @@ class TestScenesEndpointGet(AioHTTPTestCase):
                 "virtuals": dict[str, object](),
             },
         }
-        self.mock_ledfx.scenes.is_active.return_value = True
-
-        resp = await self.client.get("/api/scenes")
+        with patch.object(Scenes, "is_active", return_value=True):
+            resp = await self.client.get("/api/scenes")
 
         assert resp.status == 200
         data = await resp.json()
@@ -291,8 +291,6 @@ class TestSceneEndpointGet(AioHTTPTestCase):
                 },
             }
         )
-        self.mock_ledfx.scenes.is_active.return_value = False
-
         with patch("ledfx.api.scenes.find_matching_preset") as mock_find:
             mock_find.return_value = ("rainbow-preset", "user_presets")
 

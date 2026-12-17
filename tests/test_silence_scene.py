@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
+from unittest.mock import MagicMock
 
 import pytest
 import pytest_asyncio
@@ -16,15 +17,19 @@ from ledfx.core import LedFxCore
 from ledfx.events import (
     EffectSetEvent,
     Event,
+    Events,
     SceneActivatedEvent,
     SilenceSceneEnteredEvent,
     SilenceSceneExitedEvent,
 )
+from ledfx.scenes import Scenes
 from ledfx.silence_scene import (
     SilenceRecoverySnapshot,
     SilenceSceneController,
     StartupRecoveryOutcome,
 )
+from tests.test_scenes_api_integration import V1_DELETE_ROUTES, delete_scene_through_v1
+from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
 class _Events:
@@ -151,6 +156,57 @@ async def _elapse_timeout(controller: SilenceSceneController) -> None:
     controller._timeout_elapsed()
     if controller._operation is not None:
         await controller._operation
+
+
+@pytest_asyncio.fixture
+async def core_with_real_scenes(tmp_path: Path) -> MagicMock:
+    """A core whose silence scene "quiet" (no virtuals) is held by the real
+    Scenes manager, with real events delivered on the running loop."""
+    ledfx = fake_ledfx(
+        {
+            "silence_scene": {
+                "enabled": True,
+                "scene_id": "quiet",
+                "timeout_seconds": 60,
+            },
+            "scenes": {"quiet": {"name": "Quiet"}},
+        }
+    )
+    ledfx.config_dir = str(tmp_path)
+    ledfx.loop = asyncio.get_running_loop()
+    ledfx.events = Events(ledfx)
+    ledfx.audio = _AudioSource()
+    ledfx.playlists = _Playlists()
+    ledfx.virtuals = _Virtuals()
+    ledfx.scenes = Scenes(ledfx)
+    return ledfx
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("route", V1_DELETE_ROUTES)
+async def test_deleting_the_active_silence_scene_through_v1_restores(
+    core_with_real_scenes: MagicMock, tmp_path: Path, route: str
+) -> None:
+    ledfx = core_with_real_scenes
+    exits: list[Event] = []
+    ledfx.events.add_listener(exits.append, Event.SILENCE_SCENE_EXITED)
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await asyncio.sleep(0)
+    await _elapse_timeout(controller)
+    assert controller.state == "silence_active"
+
+    reply = await delete_scene_through_v1(ledfx, route, "quiet")
+    assert reply.status == "success"
+    await asyncio.sleep(0)  # the SceneDeletedEvent reaches the controller
+    if controller._operation is not None:
+        await controller._operation
+    await asyncio.sleep(0)  # and the SilenceSceneExitedEvent reaches us
+
+    assert len(exits) == 1
+    assert not (tmp_path / "silence_scene_recovery.json").exists()
+    controller.stop_monitoring()
 
 
 def test_audio_monitor_keeps_source_alive_after_effect_unsubscribes(

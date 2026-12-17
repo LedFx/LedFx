@@ -81,17 +81,12 @@ class ScenesEndpoint(RestEndpoint):
             )
         scene_id = generate_id(scene_id)
 
-        if scene_id not in self._ledfx.config.scenes:
+        if self._ledfx.scenes.get(scene_id) is None:
             error_message = f"Scene {scene_id} does not exist"
             _LOGGER.warning(error_message)
             return await self.invalid_request(error_message)
 
-        # Delete the scene from configuration
-        self._ledfx.scenes.cancel_pending(scene_id)
-        del self._ledfx.config.scenes[scene_id]
-
-        # Save the config
-        self._ledfx.config_store.request_save()
+        self._ledfx.scenes.destroy(scene_id)
         return await self.request_success()
 
     async def put(self, request: web.Request) -> web.Response:

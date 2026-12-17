@@ -1,6 +1,7 @@
 """Integration tests for scenes API with action field support."""
 
 import json
+from dataclasses import dataclass
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -8,7 +9,11 @@ import pytest
 from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.configuration.models import Scene
+from ledfx.events import SceneDeletedEvent
+from ledfx.scenes import Scenes
+from tests.test_api_validation_responses import _call
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import enter_safe_mode
 
 BUILTIN_PRESETS = {
     "scroll": {
@@ -36,8 +41,8 @@ class MockLedFx:
         self.config_dir = "/tmp/test"
         self.virtuals = {}
         self.effects = MagicMock()
-        self.scenes = MagicMock()
-        self.scenes.is_active = MagicMock(return_value=False)
+        self.events = MagicMock()
+        self.scenes = Scenes(self)
 
 
 @pytest.mark.asyncio
@@ -366,3 +371,73 @@ async def test_post_scene_warns_preset_without_type():
         assert "type" in warning_msg.lower()
         warning_args = mock_logger.warning.call_args[0][1:]
         assert "v1" in warning_args
+
+
+@dataclass
+class V1Reply:
+    """What a v1 route answered."""
+
+    http_status: int
+    status: str  # "success" or "failed"
+    reason: str | None  # the payload's reason, when it has one
+
+
+# Both v1 routes that delete a scene: the body's id, or the id in the path.
+V1_DELETE_ROUTES = ["/api/scenes", "/api/scenes/{scene_id}"]
+
+
+async def delete_scene_through_v1(
+    ledfx: MagicMock, route: str, scene_id: str
+) -> V1Reply:
+    """DELETE a scene through one of V1_DELETE_ROUTES, as a request would."""
+    if route == "/api/scenes":
+        http_status, body = await _call(
+            ScenesEndpoint(ledfx), "DELETE", {"id": scene_id}
+        )
+    else:
+        http_status, body = await _call(
+            SceneEndpoint(ledfx), "DELETE", {}, scene_id=scene_id
+        )
+    payload = body.get("payload", {})
+    return V1Reply(http_status, body["status"], payload.get("reason"))
+
+
+def core_with_doomed_scene() -> MagicMock:
+    """A fake core holding scene "doomed", with the real Scenes manager."""
+    ledfx = fake_ledfx({"scenes": {"doomed": {"name": "Doomed"}}})
+    ledfx.scenes = Scenes(ledfx)
+    return ledfx
+
+
+def deleted_scene_ids(ledfx: MagicMock) -> list[str]:
+    """The scene ids of the SceneDeletedEvents the core fired."""
+    fired = [call.args[0] for call in ledfx.events.fire_event.call_args_list]
+    return [event.scene_id for event in fired if isinstance(event, SceneDeletedEvent)]
+
+
+@pytest.mark.parametrize("route", V1_DELETE_ROUTES)
+async def test_v1_delete_tells_listeners_the_scene_is_gone(route: str) -> None:
+    """The v1 routes delete through the Scenes manager, which fires
+    SceneDeletedEvent: the silence scene controller listens for it."""
+    ledfx = core_with_doomed_scene()
+    reply = await delete_scene_through_v1(ledfx, route, "doomed")
+    assert (reply.http_status, reply.status) == (200, "success")
+    assert "doomed" not in ledfx.config.scenes
+    assert deleted_scene_ids(ledfx) == ["doomed"]
+    ledfx.config_store.request_save.assert_called_once()
+
+
+@pytest.mark.parametrize("route", V1_DELETE_ROUTES)
+async def test_v1_delete_is_refused_in_safe_mode(route: str) -> None:
+    """Nothing could be saved, so the scene stays and nobody hears of it."""
+    ledfx = core_with_doomed_scene()
+    enter_safe_mode(ledfx)
+    reply = await delete_scene_through_v1(ledfx, route, "doomed")
+    assert reply == V1Reply(
+        200,
+        "failed",
+        "Config changes are disabled in safe mode: config.json is not valid JSON",
+    )
+    assert "doomed" in ledfx.config.scenes
+    assert deleted_scene_ids(ledfx) == []
+    ledfx.config_store.request_save.assert_not_called()

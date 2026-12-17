@@ -23,12 +23,10 @@ ledfx/api/preset_delete.py:core-config:1
 ledfx/api/presets.py:config-store:2
 ledfx/api/presets.py:config-write:2
 ledfx/api/presets.py:core-config:3
-ledfx/api/scenes.py:config-store:3
-ledfx/api/scenes.py:config-write:3
-ledfx/api/scenes.py:core-config:10
-ledfx/api/scenes_id.py:config-store:1
-ledfx/api/scenes_id.py:config-write:1
-ledfx/api/scenes_id.py:core-config:4
+ledfx/api/scenes.py:config-store:2
+ledfx/api/scenes.py:config-write:2
+ledfx/api/scenes.py:core-config:8
+ledfx/api/scenes_id.py:core-config:2
 ledfx/api/sendspin_discover.py:core-config:1
 ledfx/api/sendspin_server.py:config-store:2
 ledfx/api/sendspin_server.py:config-write:2
