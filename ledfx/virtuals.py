@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from ledfx.color import build_gradient_config, parse_color, validate_color
 from ledfx.configuration.fields import (
+    DeviceIdStr,
     EnumSource,
     VirtualIdStr,
     register_enum_source,
@@ -1523,6 +1524,61 @@ class Virtual:
         self._sync_entry()
 
 
+class _ShrinkingVirtual:
+    """A virtual that keeps its segments on the devices that stay, when a
+    device is removed (see Virtuals.remove_device)."""
+
+    def __init__(self, virtual: Virtual, kept_segments: list[list[object]]) -> None:
+        self.virtual = virtual
+        self.segments_before: list[list[object]] = list(virtual.segments)
+        self.kept_segments = kept_segments
+
+    def shrink(self) -> None:
+        """Keep only the kept segments, through the normal segment path: it
+        remaps the pixels, restarts the effect at the new size and stores
+        the segments. Raises ValueError, unchanged, if they are refused."""
+        self.virtual.update_segments(self.kept_segments)
+
+    def put_segments_back(self) -> None:
+        """Undo shrink(): the segments it had before, the same way."""
+        self.virtual.update_segments(self.segments_before)
+
+
+class _DeviceRemoval:
+    """What removing a device takes with it, worked out before anything
+    changes (see Virtuals.remove_device)."""
+
+    def __init__(self, device_id: DeviceIdStr) -> None:
+        self.device_ids: list[DeviceIdStr] = [device_id]
+        self.virtuals_to_remove: list[Virtual] = []
+        self.virtuals_to_shrink: list[_ShrinkingVirtual] = []
+
+    def kept_segments(self, virtual: Virtual) -> list[list[object]]:
+        """The virtual's segments on devices that stay."""
+        return [
+            segment for segment in virtual.segments if segment[0] not in self.device_ids
+        ]
+
+    def uses_a_removed_device(self, virtual: Virtual) -> bool:
+        return any(segment[0] in self.device_ids for segment in virtual.segments)
+
+    def must_remove(self, virtual: Virtual) -> bool:
+        """A removed device's own virtual, and a virtual it leaves with no
+        segments, go."""
+        if virtual.is_device in self.device_ids:
+            return True
+        return self.uses_a_removed_device(virtual) and self.kept_segments(virtual) == []
+
+    def shrinking_virtual_ids(self) -> list[str]:
+        return [
+            virtual_to_shrink.virtual.id
+            for virtual_to_shrink in self.virtuals_to_shrink
+        ]
+
+    def removed_virtual_ids(self) -> list[str]:
+        return [virtual.id for virtual in self.virtuals_to_remove]
+
+
 class Virtuals:
     """Thin wrapper around the device registry that manages virtuals
     Enforce as a singleton so that there is only one instance of this class"""
@@ -1891,9 +1947,125 @@ class Virtuals:
         return virtual
 
     def remove(self, virtual_id: VirtualIdStr) -> None:
-        """Delete a virtual, its device if it is one, and its scene entries."""
+        """Delete a virtual and its scene entries. A device's own virtual
+        goes with its device (see remove_device)."""
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
+        owner_id = self._owner_device_id(virtual)
+        if owner_id is not None:
+            self.remove_device(owner_id)
+            return
+        self._delete_virtual(virtual)
+        self._ledfx.config_store.request_save()
+
+    def remove_device(self, device_id: DeviceIdStr) -> None:
+        """Delete a device and what only it held up.
+
+        Its segments leave every virtual that has them, through
+        Virtual.update_segments, so the effect restarts at the new size.
+        Its own virtual, and each virtual it leaves with no segments, is
+        deleted as remove() deletes one; such a virtual that is another
+        device's own takes that device too. Scenes forget the deleted
+        virtuals. Saves once.
+
+        Raises NotFound for an unknown device, and Conflict when a virtual
+        refuses its remaining segments (its effect does not restart on
+        them); nothing changes then.
+        """
+        ensure_writable(self._ledfx)
+        if self._ledfx.devices.get(device_id) is None:
+            raise NotFound("Device", device_id)
+        removal = self._plan_device_removal(device_id)
+        # Saves once at the end; when shrinking a virtual fails, the stored
+        # entries of the virtuals named here come back and nothing is saved.
+        with self._ledfx.config_store.transaction(
+            virtuals=removal.shrinking_virtual_ids()
+        ):
+            self._shrink_virtuals(device_id, removal.virtuals_to_shrink)
+            # The devices still exist here, so each cleared frame reaches them.
+            for virtual in removal.virtuals_to_remove:
+                self._delete_virtual(virtual)
+            for removed_device_id in removal.device_ids:
+                self._ledfx.devices.destroy(removed_device_id)
+            config = self._ledfx.config
+            config.devices = [
+                entry for entry in config.devices if entry.id not in removal.device_ids
+            ]
+        for virtual_id in removal.removed_virtual_ids():
+            _LOGGER.info("Virtual %s removed with device %s", virtual_id, device_id)
+
+    def _owner_device_id(self, virtual: Virtual) -> DeviceIdStr | None:
+        """The device whose own virtual this is, if that device exists."""
+        if virtual.is_device is False:
+            return None
+        if self._ledfx.devices.get(virtual.is_device) is None:
+            return None
+        return DeviceIdStr(virtual.is_device)
+
+    def _plan_device_removal(self, device_id: DeviceIdStr) -> _DeviceRemoval:
+        """Which devices and virtuals go, and which virtuals shrink."""
+        removal = _DeviceRemoval(device_id)
+        # A removed virtual can take another device with it, which can leave
+        # more virtuals empty: look again until nothing more goes.
+        found_more = True
+        while found_more:
+            found_more = False
+            for virtual in self.values():
+                if virtual in removal.virtuals_to_remove:
+                    continue
+                if not removal.must_remove(virtual):
+                    continue
+                removal.virtuals_to_remove.append(virtual)
+                found_more = True
+                owner_id = self._owner_device_id(virtual)
+                if owner_id is not None and owner_id not in removal.device_ids:
+                    removal.device_ids.append(owner_id)
+        for virtual in self.values():
+            if virtual in removal.virtuals_to_remove:
+                continue
+            if removal.uses_a_removed_device(virtual):
+                kept_segments = removal.kept_segments(virtual)
+                removal.virtuals_to_shrink.append(
+                    _ShrinkingVirtual(virtual, kept_segments)
+                )
+        return removal
+
+    def _shrink_virtuals(
+        self, device_id: DeviceIdStr, virtuals_to_shrink: list[_ShrinkingVirtual]
+    ) -> None:
+        """Shrink each virtual to its kept segments, all or nothing: when one
+        refuses, those shrunk before it get their segments back."""
+        shrunk: list[_ShrinkingVirtual] = []
+        for virtual_to_shrink in virtuals_to_shrink:
+            try:
+                virtual_to_shrink.shrink()
+            except ValueError as err:
+                self._put_segments_back(shrunk)
+                raise Conflict(
+                    f"Device {device_id} cannot be removed: virtual "
+                    f"{virtual_to_shrink.virtual.id} refused its remaining "
+                    f"segments: {err}"
+                ) from err
+            except Exception:
+                self._put_segments_back(shrunk)
+                raise
+            shrunk.append(virtual_to_shrink)
+
+    def _put_segments_back(self, shrunk: list[_ShrinkingVirtual]) -> None:
+        """Undo shrinking; a virtual that cannot be restored is logged, so
+        the error that stopped the removal is the one raised."""
+        for shrunk_virtual in reversed(shrunk):
+            try:
+                shrunk_virtual.put_segments_back()
+            except Exception:
+                _LOGGER.exception(
+                    "Could not give virtual %s its segments back",
+                    shrunk_virtual.virtual.id,
+                )
+
+    def _delete_virtual(self, virtual: Virtual) -> None:
+        """Stop a virtual, clear it off its devices and forget it: the
+        registry, its stored entry and the scenes. Does not save."""
         virtual.clear_effect()
         # Finish the clear now: a deferred clear_frame would run after destroy
         # and flush through devices whose segments still name this virtual.
@@ -1901,22 +2073,11 @@ class Virtuals:
         virtual.flush_pending_clear_frame()
         virtual.set_calibration(False)
         virtual.clear_frame()
+        self.destroy(virtual.id)
         config = self._ledfx.config
-        device_id = virtual.is_device
-        device = self._ledfx.devices.get(device_id)
-        if device is not None:
-            device.remove_from_virtuals()
-            # remove_from_virtuals may have already destroyed this device
-            if self._ledfx.devices.get(device_id) is not None:
-                self._ledfx.devices.destroy(device_id)
-            config.devices = [d for d in config.devices if d.id != device_id]
+        config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
         for scene in config.scenes.values():
-            scene.virtuals.pop(virtual_id, None)
-        # remove_from_virtuals may have already destroyed this virtual
-        if virtual_id in self._virtuals:
-            self.destroy(virtual_id)
-        config.virtuals = [v for v in config.virtuals if v.id != virtual_id]
-        self._ledfx.config_store.request_save()
+            scene.virtuals.pop(virtual.id, None)
 
     def _check_config(
         self, config: VirtualConfig, current: VirtualConfig | None

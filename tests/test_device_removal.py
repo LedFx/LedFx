@@ -1,0 +1,378 @@
+"""Removing a device, through the v1 DELETE /api/devices/{id} and through
+removing the device's own virtual.
+
+The fake core holds devices "strip" (50 px) and "matrix" (64 px) and these
+virtuals:
+- "dj bird", "mirror": only on strip;
+- "strip": the strip device's own virtual;
+- "strip-top": a sub-virtual, the top 10 px of strip;
+- "span": 10 px of strip, then all of matrix;
+- "matrix": the matrix device's own virtual;
+- "empty": no segments.
+Scene "show" names "dj bird", "span" and "matrix".
+"""
+
+from collections.abc import Awaitable, Callable, Iterator
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx.api.device import DeviceEndpoint
+from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.models import Scene, Segment
+from ledfx.effects import DummyEffect, Effect
+from ledfx.errors import Conflict, NotFound, SafeMode
+from ledfx.events import EffectClearedEvent
+from ledfx.virtuals import Virtual
+from tests.test_api_validation_responses import _call, _reason
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    enter_safe_mode,
+    entry_ids,
+    install_virtuals,
+    no_render,
+    seed_standard,
+    stop_virtuals,
+)
+
+GONE_WITH_STRIP = ["dj bird", "mirror", "strip", "strip-top"]
+
+
+@pytest.fixture
+def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    core = install_virtuals(
+        fake_ledfx(
+            {
+                "devices": [
+                    {"id": "strip", "type": "fake", "config": {}},
+                    {"id": "matrix", "type": "fake", "config": {}},
+                ]
+            }
+        )
+    )
+    seed_standard(core)
+    add_virtual(core, "strip", "strip", [["strip", 0, 49, False]], is_device="strip")
+    add_virtual(core, "strip-top", "strip-top", [["strip", 40, 49, False]])
+    add_virtual(
+        core,
+        "span",
+        "Span",
+        [["strip", 0, 9, False], ["matrix", 0, 63, False]],
+        effect={"type": "singleColor", "config": {}},
+    )
+    core.config.scenes["show"] = Scene.model_validate(
+        {
+            "name": "Show",
+            "virtuals": {
+                "dj bird": {"type": "singleColor", "config": {}},
+                "span": {"type": "singleColor", "config": {}},
+                "matrix": {"type": "singleColor", "config": {}},
+            },
+        }
+    )
+    yield core
+    stop_virtuals(core)
+
+
+async def delete_through_v1_route(ledfx: MagicMock) -> None:
+    status, body = await _call(DeviceEndpoint(ledfx), "DELETE", {}, device_id="strip")
+    assert (status, body) == (200, {"status": "success"})
+
+
+async def remove_own_virtual(ledfx: MagicMock) -> None:
+    ledfx.virtuals.remove(VirtualIdStr("strip"))
+
+
+async def remove_through_the_manager(ledfx: MagicMock) -> None:
+    ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+
+
+REMOVE_STRIP: dict[str, Callable[[MagicMock], Awaitable[None]]] = {
+    "v1-route": delete_through_v1_route,
+    "own-virtual": remove_own_virtual,
+    "manager": remove_through_the_manager,
+}
+
+remove_strip_ways = pytest.mark.parametrize(
+    "remove_strip", list(REMOVE_STRIP.values()), ids=list(REMOVE_STRIP)
+)
+
+
+def device_ids(ledfx: MagicMock) -> list[str]:
+    """The ids of the stored device entries."""
+    return [entry.id for entry in ledfx.config.devices]
+
+
+@remove_strip_ways
+async def test_the_device_and_its_entry_go(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    await remove_strip(ledfx)
+    assert ledfx.devices.get("strip") is None
+    assert device_ids(ledfx) == ["matrix"]
+
+
+@remove_strip_ways
+async def test_virtuals_only_on_the_device_go_with_it(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    """Its own virtual, its sub-virtual and every virtual it alone held up."""
+    await remove_strip(ledfx)
+    for virtual_id in GONE_WITH_STRIP:
+        assert ledfx.virtuals.get(virtual_id) is None
+    assert entry_ids(ledfx) == ["empty", "matrix", "span"]
+
+
+@remove_strip_ways
+async def test_scenes_forget_the_removed_virtuals(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    await remove_strip(ledfx)
+    assert list(ledfx.config.scenes["show"].virtuals) == ["span", "matrix"]
+
+
+@remove_strip_ways
+async def test_a_virtual_on_other_devices_keeps_those_segments(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    await remove_strip(ledfx)
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    assert span.segments == [["matrix", 0, 63, False]]
+    assert span.pixel_count == 64
+    assert span.entry is not None
+    assert span.entry.segments == [["matrix", 0, 63, False]]
+
+
+@remove_strip_ways
+async def test_other_virtuals_are_left_alone(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    await remove_strip(ledfx)
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    assert matrix.segments == [["matrix", 0, 63, False]]
+    empty = ledfx.virtuals.get_or_raise(VirtualIdStr("empty"))
+    assert empty.segments == []
+
+
+@remove_strip_ways
+async def test_the_config_is_saved_once(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    await remove_strip(ledfx)
+    ledfx.config_store.request_save.assert_called_once()
+
+
+async def test_an_emptied_device_virtual_takes_its_device_too(
+    ledfx: MagicMock,
+) -> None:
+    """The matrix device's own virtual, moved onto strip, is emptied when
+    strip goes, so the matrix device goes too, and with it what only it
+    held up (span)."""
+    ledfx.virtuals.set_segments(VirtualIdStr("matrix"), [Segment("strip", 0, 9, False)])
+    await delete_through_v1_route(ledfx)
+    assert ledfx.devices.get("matrix") is None
+    assert device_ids(ledfx) == []
+    assert entry_ids(ledfx) == ["empty"]
+    assert list(ledfx.config.scenes["show"].virtuals) == []
+
+
+async def test_v1_route_refuses_in_safe_mode(ledfx: MagicMock) -> None:
+    """As removing a virtual does: nothing could be saved."""
+    enter_safe_mode(ledfx)
+    status, body = await _call(DeviceEndpoint(ledfx), "DELETE", {}, device_id="strip")
+    assert (status, body["status"]) == (200, "failed")
+    assert _reason(body) == (
+        "Config changes are disabled in safe mode: config.json is not valid JSON"
+    )
+    assert ledfx.devices.get("strip") is not None
+    assert device_ids(ledfx) == ["strip", "matrix"]
+    for virtual_id in GONE_WITH_STRIP:
+        assert ledfx.virtuals.get(virtual_id) is not None
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def cleared_virtual_ids(ledfx: MagicMock) -> list[str]:
+    """The virtual of each EffectClearedEvent fired, in order."""
+    cleared: list[str] = []
+    for fired in ledfx.events.fire_event.call_args_list:
+        event = fired.args[0]
+        if isinstance(event, EffectClearedEvent):
+            cleared.append(event.virtual_id)
+    return cleared
+
+
+@remove_strip_ways
+async def test_each_removed_virtual_clears_its_effect_once(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    ledfx.events.fire_event.reset_mock()
+    await remove_strip(ledfx)
+    assert sorted(cleared_virtual_ids(ledfx)) == GONE_WITH_STRIP
+
+
+@remove_strip_ways
+async def test_a_removed_virtual_has_no_clear_frame_left_to_run(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    """A deferred clear_frame would run after the virtual is gone and flush
+    through devices whose segments still name it; it is run at once."""
+    removed = [
+        ledfx.virtuals.get_or_raise(VirtualIdStr(virtual_id))
+        for virtual_id in GONE_WITH_STRIP
+    ]
+    await remove_strip(ledfx)
+    for virtual in removed:
+        assert virtual.clear_handle is None, virtual.id
+
+
+@remove_strip_ways
+async def test_a_kept_virtual_restarts_its_effect_on_what_is_left(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    """Its segments change through Virtual.update_segments, which restarts
+    the effect at the new size (74 px before, 64 after)."""
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    assert span.active_effect is not None
+    assert span.active_effect.pixel_count == 74
+    await remove_strip(ledfx)
+    assert span.active_effect is not None
+    assert span.active_effect.pixel_count == 64
+
+
+def test_the_manager_refuses_in_safe_mode(ledfx: MagicMock) -> None:
+    enter_safe_mode(ledfx)
+    with pytest.raises(SafeMode):
+        ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+    assert ledfx.devices.get("strip") is not None
+    assert device_ids(ledfx) == ["strip", "matrix"]
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def test_an_unknown_device_is_not_found(ledfx: MagicMock) -> None:
+    with pytest.raises(NotFound, match="Device 'nope' not found"):
+        ledfx.virtuals.remove_device(DeviceIdStr("nope"))
+    ledfx.config_store.request_save.assert_not_called()
+
+
+class FirstActivationRefused:
+    """An effect's activate that refuses the first call and runs the real
+    activate on every later one; attempts counts the calls."""
+
+    def __init__(self, effect: Effect) -> None:
+        self.real_activate = effect.activate
+        self.attempts = 0
+
+    def activate(self, virtual: Virtual) -> None:
+        self.attempts += 1
+        if self.attempts == 1:
+            raise ValueError("too few pixels")
+        self.real_activate(virtual)
+
+
+def test_a_virtual_that_refuses_its_kept_segments_stops_the_removal(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing changes: the virtuals shrunk before it get their segments
+    back, nothing is removed and nothing is saved."""
+    ledfx.virtuals.set_segments(
+        VirtualIdStr("matrix"),
+        [Segment("matrix", 0, 63, False), Segment("strip", 0, 9, False)],
+    )
+    both_devices = [["matrix", 0, 63, False], ["strip", 0, 9, False]]
+    ledfx.config_store.request_save.reset_mock()
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    effect = span.active_effect
+    assert isinstance(effect, Effect)
+    # Refuses the smaller size, then really restarts at the old one.
+    first_refused = FirstActivationRefused(effect)
+    monkeypatch.setattr(effect, "activate", first_refused.activate)
+
+    with pytest.raises(Conflict, match="too few pixels"):
+        ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    assert matrix.segments == both_devices
+    assert matrix.entry is not None
+    assert matrix.entry.segments == both_devices
+    assert span.segments == [["strip", 0, 9, False], ["matrix", 0, 63, False]]
+    # The same effect runs again on span, at the restored 74 px.
+    assert first_refused.attempts == 2
+    assert span.active_effect is effect
+    assert effect.is_active
+    assert effect._virtual is span
+    assert effect.pixels is not None
+    assert effect.pixels.shape == (74, 3)
+    assert ledfx.devices.get("strip") is not None
+    for virtual_id in GONE_WITH_STRIP:
+        assert ledfx.virtuals.get(virtual_id) is not None
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def diagnostics_a_second_later(effect: Effect) -> None:
+    """Run the effect's per-frame diagnostics step as if a second had passed
+    since its last frame: the step that reports, and reads its virtual."""
+    effect.logsec.log_sec(effect.logsec.lasttime + 1.0)
+
+
+def test_diagnostics_turned_on_after_a_restart_report(ledfx: MagicMock) -> None:
+    """Effect.deactivate() detaches the diagnostics helper; activate() must
+    attach it again, or turning diag on makes every frame raise."""
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    effect = span.active_effect
+    assert isinstance(effect, Effect)
+    effect._deactivate()
+    effect.activate(span)
+    effect.update_config({"diag": True})
+    diagnostics_a_second_later(effect)
+    assert effect.logsec.log
+
+
+def test_a_restarted_effect_keeps_its_diagnostics_on(ledfx: MagicMock) -> None:
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    effect = span.active_effect
+    assert isinstance(effect, Effect)
+    effect.update_config({"diag": True})
+    effect._deactivate()
+    effect.activate(span)
+    assert effect.logsec.diag
+    diagnostics_a_second_later(effect)
+    assert effect.logsec.log
+
+
+@remove_strip_ways
+async def test_a_kept_virtual_effect_keeps_its_diagnostics_on(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    """Removing a device restarts the effect of a virtual it shrinks."""
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    effect = span.active_effect
+    assert isinstance(effect, Effect)
+    effect.update_config({"diag": True})
+    await remove_strip(ledfx)
+    assert span.active_effect is effect
+    assert effect.logsec.diag
+    diagnostics_a_second_later(effect)
+    assert effect.logsec.log
+
+
+@remove_strip_ways
+async def test_a_virtual_fading_out_can_lose_a_device(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    """After clear_effect, until its deferred clear_frame runs, the virtual
+    holds a DummyEffect placeholder while the old effect fades. Shrinking
+    the virtual resizes the placeholder."""
+    ledfx.virtuals.clear_effect(VirtualIdStr("span"))
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    placeholder = span.active_effect
+    assert isinstance(placeholder, DummyEffect)
+    await remove_strip(ledfx)
+    assert ledfx.devices.get("strip") is None
+    assert span.segments == [["matrix", 0, 63, False]]
+    assert span.active_effect is placeholder
+    assert placeholder.is_active
+    assert placeholder.pixel_count == 64
+    assert placeholder.pixels is not None
+    assert placeholder.pixels.shape == (64, 3)

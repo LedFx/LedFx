@@ -7,7 +7,6 @@ thread (``no_render``) so nothing races the responses they record, and call
 
 import threading
 from collections.abc import Iterator, Mapping
-from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -15,7 +14,6 @@ import pytest
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.devices import Device
 from ledfx.effects import Effects
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
@@ -65,12 +63,6 @@ class FakeDevice:
 
     def update_pixels(self, virtual_id: str, data: object) -> None:
         self.frames += 1
-
-    def _cleanup_virtual_from_scenes(self, virtual_id: str) -> None:
-        Device._cleanup_virtual_from_scenes(cast("Device", self), virtual_id)
-
-    def remove_from_virtuals(self) -> None:
-        Device.remove_from_virtuals(cast("Device", self))
 
 
 class FakeDevices:
