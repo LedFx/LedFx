@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
 from ledfx.configuration.models import PlaylistTiming, validate_dict
+from ledfx.errors import SafeMode
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -130,6 +131,8 @@ class PlaylistsEndpoint(RestEndpoint):
             else:
                 return await self.invalid_request(f"Unknown action: {action}")
 
+        except SafeMode as err:
+            return await self.invalid_request(str(err))
         except Exception as e:
             _LOGGER.exception("Unexpected error")
             return await self.internal_error(str(e))
