@@ -60,6 +60,37 @@ FREQUENCY_RANGES_SIMPLE = {
 _LOGGER = logging.getLogger(__name__)
 
 
+def fill_empty_bands(coeffs: np.ndarray) -> np.ndarray:
+    """Fill each all-zero filterbank row from its nearest non-empty rows.
+
+    A band narrower than the FFT bin spacing can hold no bin (aubio-ledfx
+    0.5.0 leaves such a triangle all zeros, as librosa does), so it would
+    stay dark whatever the music. Each empty row becomes the linear
+    interpolation, by band index, of the nearest non-empty rows below and
+    above it, or a copy of the only one there is. Since the filterbank is
+    linear, the band then reads between its neighbours, as an effect
+    interpolating the melbank to more pixels would.
+
+    Changes coeffs (bands x bins) in place and returns the filled row indexes.
+    """
+    live = np.max(coeffs, axis=-1) > 0
+    empty = np.flatnonzero(~live)
+    rows = np.flatnonzero(live)
+    if not len(empty) or not len(rows):
+        return empty[:0]
+    for row in empty:
+        above = np.searchsorted(rows, row)
+        if above == 0:
+            coeffs[row] = coeffs[rows[0]]
+        elif above == len(rows):
+            coeffs[row] = coeffs[rows[-1]]
+        else:
+            low, high = rows[above - 1], rows[above]
+            t = (row - low) / (high - low)
+            coeffs[row] = (1 - t) * coeffs[low] + t * coeffs[high]
+    return empty
+
+
 class MelbankProcessorConfig(MelbankConfig):
     """One melbank's config with the global melbanks settings applied.
 
@@ -299,16 +330,33 @@ class Melbank:
 
         self.melbank_frequencies = self.melbank_frequencies.astype(int)
 
+        coeffs = self.filterbank.get_coeffs()
+        peaks = np.max(coeffs, axis=-1)
+        changed = False
         # Normalize the filterbank triangles to a consistent height, the
         # default coeffs (for types other than legacy) will be normalized
-        # by the triangles area which results in an uneven melbank
+        # by the triangles area which results in an uneven melbank.
+        # An empty band has a peak of 0 and is left alone, not divided into NaN.
         if self._config.coeffs_type not in (
             "scott",
             "scott_mel",
             "matt_mel",
         ):
-            coeffs = self.filterbank.get_coeffs()
-            coeffs /= np.max(coeffs, axis=-1)[:, None]
+            np.divide(coeffs, peaks[:, None], out=coeffs, where=peaks[:, None] > 0)
+            changed = True
+        filled = fill_empty_bands(coeffs)
+        if len(filled):
+            _LOGGER.debug(
+                "Melbank %s-%sHz, %s %s bands: bands %s hold no FFT bin; "
+                "each follows its neighbours.",
+                self._config.min_frequency,
+                self._config.max_frequency,
+                self._config.samples,
+                self._config.coeffs_type,
+                filled.tolist(),
+            )
+            changed = True
+        if changed:
             self.filterbank.set_coeffs(coeffs)
 
         # Find the indexes for each of the frequency ranges
@@ -343,8 +391,13 @@ class Melbank:
             out=filter_banks,
         )
 
-        self.mel_gain.update(np.max(fast_blur_array(filter_banks, sigma=1.0)))
-        filter_banks /= self.mel_gain.value
+        gain = self.mel_gain.update(np.max(fast_blur_array(filter_banks, sigma=1.0)))
+        # The gain is 0 only when every band is 0 (silence from the first
+        # frame, or for long enough that its decay underflows): leave them at
+        # 0 instead of dividing into NaN, which the smoothing filters would
+        # then keep for good.
+        if gain > 0:
+            filter_banks /= gain
         filter_banks[:] = self.mel_smoothing.update(filter_banks)
 
         self.common_filter.update(filter_banks)
