@@ -161,14 +161,18 @@ class ConfigStore:
         try:
             with open(store.path, encoding="utf-8") as file:
                 raw = json.load(file)
-            if not isinstance(raw, dict):
-                raise ValueError("top level is not a JSON object")  # noqa: TRY004
         except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as err:
             store._enter_safe_mode("DECODE", f"config.json is not valid JSON: {err}")
             return store
         except OSError as err:
             store.unreadable = True
             store._enter_safe_mode("OSERROR", f"config.json could not be read: {err}")
+            return store
+        if not isinstance(raw, dict):
+            store._enter_safe_mode(
+                "DECODE",
+                "config.json is not valid JSON: top level is not a JSON object",
+            )
             return store
 
         version = schema_version_of(raw)
