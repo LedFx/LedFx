@@ -182,16 +182,16 @@ class Melbank:
                 self._config.min_frequency,
                 self._config.max_frequency,
             )
-
-            # Frequencies wil be linearly spaced in the mel scale
+            # The labels are the band centres aubio uses: samples + 2 edges
+            # spaced evenly on Slaney's mel scale, band i peaking at edge i + 1.
             melbank_mel = np.linspace(
                 aubio.hztomel(self._config.min_frequency),
                 aubio.hztomel(self._config.max_frequency),
-                self._config.samples,
+                self._config.samples + 2,
             )
             self.melbank_frequencies = np.array(
-                [aubio.meltohz(mel) for mel in melbank_mel]
-            )
+                [aubio.meltohz(mel) for mel in melbank_mel[1:-1]]
+            ).astype(np.float32)
 
         # HTK mel coefficients
         if self._config.coeffs_type == "htk":
@@ -201,16 +201,16 @@ class Melbank:
                 self._config.min_frequency,
                 self._config.max_frequency,
             )
-
-            # Frequencies wil be linearly spaced in the mel scale
+            # The labels are the band centres aubio uses: samples + 2 edges
+            # spaced evenly on the HTK mel scale, band i peaking at edge i + 1.
             melbank_mel = np.linspace(
-                aubio.hztomel(self._config.min_frequency),
-                aubio.hztomel(self._config.max_frequency),
-                self._config.samples,
+                aubio.hztomel(self._config.min_frequency, htk=True),
+                aubio.hztomel(self._config.max_frequency, htk=True),
+                self._config.samples + 2,
             )
             self.melbank_frequencies = np.array(
-                [aubio.meltohz(mel) for mel in melbank_mel]
-            )
+                [aubio.meltohz(mel, htk=True) for mel in melbank_mel[1:-1]]
+            ).astype(np.float32)
 
         # Coefficients based on Scott's audio reactive led project
         if self._config.coeffs_type == "scott":

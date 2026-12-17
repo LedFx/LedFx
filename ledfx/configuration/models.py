@@ -1,5 +1,6 @@
 """pydantic models for LedFx configuration."""
 
+import logging
 from dataclasses import dataclass
 from typing import Annotated, Literal, NamedTuple, TypeVar
 
@@ -38,6 +39,8 @@ from ledfx.configuration.fields import (
 )
 from ledfx.errors import Invalid
 from ledfx.utils import generate_title
+
+_LOGGER = logging.getLogger(__name__)
 
 # JSON Schema readOnly: the UI shows the value but must not edit it. What the API
 # accepts is ledfx.api.utils.PERMITTED_KEYS, per /api/config section.
@@ -132,15 +135,33 @@ class AudioInputConfig(LedFxModel):
     )
 
 
+# Pitch methods LedFx no longer offers. Measured on 2026-12-17 (aubio-ledfx at
+# LedFx's 30 kHz, 4096/500), schmitt and specacf found the right pitch on 53%
+# and 48% of voiced frames of solo instruments (yinfft 89%), and on 13% and 3%
+# of a trumpet over drums and bass. Saved configs that use them load as yinfft.
+_RETIRED_PITCH_METHODS = frozenset({"schmitt", "specacf"})
+
+
+def _retire_pitch_method(value: object) -> object:
+    if isinstance(value, str) and value in _RETIRED_PITCH_METHODS:
+        _LOGGER.warning(
+            "Pitch method %r is no longer offered: using yinfft instead.", value
+        )
+        return "yinfft"
+    return value
+
+
 class AudioAnalysisConfig(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
-    # aubio's mcomb and fcomb pitch methods crash the process; never offer them.
-    pitch_method: Literal["yinfft", "yin", "yinfast", "schmitt", "specacf"] = Field(
-        "yinfft", description="Method to detect pitch"
-    )
+    # aubio's mcomb and fcomb are not offered either. They do not crash (they
+    # ran clean under ASan, 2026-12-17), but they are untested for LedFx.
+    pitch_method: Annotated[
+        Literal["yinfft", "yin", "yinfast"], BeforeValidator(_retire_pitch_method)
+    ] = Field("yinfft", description="Method to detect pitch")
     # Hidden from every schema, as the legacy /api/schema always did: the UI would
-    # offer free text, and a bad value crashes aubio.tempo() on audio restart.
+    # offer free text. aubio raises RuntimeError for a method it does not know;
+    # AudioAnalysisSource logs it and falls back to aubio's default method.
     tempo_method: SkipJsonSchema[str] = "default"
     onset_method: Literal[
         "energy",

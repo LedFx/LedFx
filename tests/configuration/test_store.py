@@ -390,6 +390,22 @@ def test_legacy_spotify_triggers_load_without_quarantine(tmp_path: Path) -> None
     assert store.data.scenes["s1"].name == "S1"
 
 
+def test_old_config_with_a_retired_pitch_method_loads(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        {
+            "configuration_version": "2.3.6",
+            "audio": {"pitch_method": "schmitt", "pitch_tolerance": 0.8},
+        },
+    )
+    store = ConfigStore.load(str(tmp_path))
+    assert store.error is None
+    assert not (tmp_path / QUARANTINE_FILE_NAME).exists()
+    assert store.data.audio.pitch_method == "yinfft"
+    assert store.data.audio.pitch_tolerance == 0.8
+    assert json.loads(store.serialise())["audio"]["pitch_method"] == "yinfft"
+
+
 def test_non_trigger_scene_list_is_quarantined_not_moved(tmp_path: Path) -> None:
     _write(
         tmp_path,

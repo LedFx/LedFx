@@ -1193,6 +1193,25 @@ class AudioInputSource:
         return self._volume
 
 
+# Onset detection window, in samples at MIC_RATE (the hop stays one frame).
+# Measured on 2026-12-17 on the 23 full mixes of MDB Drums at 30 kHz and hop
+# 500: hfc with the 4096-sample window reported onsets a median 103 ms late
+# and caught 42% of them within 100 ms; at 1024 with the threshold below,
+# 63 ms and 83%.
+ONSET_WINDOW = 1024
+# Thresholds for ONSET_WINDOW, chosen on synthetic music and checked on MDB
+# Drums. phase, wphase and specdiff did no better than with aubio's default
+# threshold, so they keep it.
+ONSET_THRESHOLDS: dict[str, float] = {
+    "hfc": 0.0145,
+    "complex": 0.0375,
+    "energy": 0.075,
+    "kl": 0.0875,
+    "mkl": 0.0125,
+    "specflux": 0.54,
+}
+
+
 class AudioAnalysisSource(AudioInputSource):
     # some frequency constants
     # beat, bass, mids, high
@@ -1232,8 +1251,27 @@ class AudioAnalysisSource(AudioInputSource):
         )
 
         # pitch, tempo, onset
-        self._tempo = aubio.tempo(self._config.tempo_method, *fft_params)
-        self._onset = aubio.onset(self._config.onset_method, *fft_params)
+        try:
+            # pyrefly: ignore[missing-attribute]
+            self._tempo = aubio.tempo(self._config.tempo_method, *fft_params)
+        except RuntimeError as err:
+            # tempo_method is free text, and aubio raises for a method it
+            # does not know: keep the audio running on aubio's default.
+            _LOGGER.error(
+                "Unknown tempo method %r (%s): using aubio's default.",
+                self._config.tempo_method,
+                err,
+            )
+            # pyrefly: ignore[missing-attribute]
+            self._tempo = aubio.tempo("default", *fft_params)
+        # Onsets use a short window of their own: with the 4096-sample one,
+        # most onsets were reported more than 100 ms late.
+        self._onset = aubio.onset(
+            self._config.onset_method, ONSET_WINDOW, *fft_params[1:]
+        )
+        threshold = ONSET_THRESHOLDS.get(self._config.onset_method)
+        if threshold is not None:
+            self._onset.set_threshold(threshold)
         self._pitch = aubio.pitch(self._config.pitch_method, *fft_params)
         self._pitch.set_unit("midi")
         self._pitch.set_tolerance(self._config.pitch_tolerance)

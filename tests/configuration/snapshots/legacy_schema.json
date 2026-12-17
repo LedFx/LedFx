@@ -416,9 +416,7 @@
      "enum": [
       "yinfft",
       "yin",
-      "yinfast",
-      "schmitt",
-      "specacf"
+      "yinfast"
      ],
      "title": "Pitch Method",
      "description": "Method to detect pitch",

@@ -11,9 +11,7 @@
      "enum": [
       "yinfft",
       "yin",
-      "yinfast",
-      "schmitt",
-      "specacf"
+      "yinfast"
      ],
      "title": "Pitch Method",
      "type": "string"
@@ -492,9 +490,7 @@
        "enum": [
         "yinfft",
         "yin",
-        "yinfast",
-        "schmitt",
-        "specacf"
+        "yinfast"
        ],
        "title": "Pitch Method",
        "type": "string"

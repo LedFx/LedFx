@@ -8,6 +8,10 @@ Caution: The defaults are default for a reason!
 - [Onset method](https://aubio.org/doc/latest/specdesc_8h.html)
 - [Pitch method](https://aubio.org/doc/latest/pitch_8h.html)
 
+The
+`schmitt` and `specacf` pitch methods are no longer offered, and a saved
+config that uses either loads as `yinfft`.
+
 ## Firmware Specific
 
 Once you have LedFx installed, it's time to add some devices! Make sure

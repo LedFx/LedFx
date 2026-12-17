@@ -2,11 +2,18 @@
 
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 from pydantic import ValidationError
 
 from ledfx.configuration.models import AudioConfig, MelbanksConfig
-from ledfx.effects.melbank import Melbank, MelbankProcessorConfig, Melbanks
+from ledfx.effects.melbank import (
+    FFT_SIZE,
+    MIC_RATE,
+    Melbank,
+    MelbankProcessorConfig,
+    Melbanks,
+)
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -77,3 +84,31 @@ def test_shared_melbanks_config_cannot_be_written_in_place():
     assert ledfx.config.melbanks is melbanks.melbanks_config
     assert (melbanks.melbanks_config.samples, melbanks.mel_len) == (10, 10)
     assert all(p._config.samples == 10 for p in melbanks.melbank_processors)
+
+
+@pytest.mark.parametrize("coeffs_type", ["mel", "htk"])
+@pytest.mark.parametrize(
+    ("min_frequency", "max_frequency"), [(20, 350), (20, 2000), (20, 15000)]
+)
+def test_melbank_frequencies_label_the_filters(
+    coeffs_type: str, min_frequency: int, max_frequency: int
+):
+    """Each band's label is the centre of the filter built for it: within one
+    FFT bin of the bin where the filter peaks."""
+    melbank = Melbank(
+        None,
+        {
+            "samples": 24,
+            "peak_isolation": 0.4,
+            "coeffs_type": coeffs_type,
+            "min_frequency": min_frequency,
+            "max_frequency": max_frequency,
+        },
+    )
+    coeffs = melbank.filterbank.get_coeffs()
+    peaks = coeffs.argmax(axis=1) * MIC_RATE / FFT_SIZE
+
+    assert len(melbank.melbank_frequencies) == coeffs.shape[0] == 24
+    np.testing.assert_array_less(
+        np.abs(peaks - melbank.melbank_frequencies), MIC_RATE / FFT_SIZE
+    )
