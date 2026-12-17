@@ -2007,8 +2007,6 @@ def is_package_installed(package_name: str, import_name: str | None = None) -> b
     except metadata.PackageNotFoundError:
         version = "unknown"
 
-    path = spec.origin or "unknown"  # noqa: F841
-
     _LOGGER.debug(
         "Optional dependency '%s' is installed (version: %s)",
         package_name,

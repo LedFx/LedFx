@@ -1,3 +1,4 @@
+import importlib
 import timeit
 from typing import ClassVar
 
@@ -11,7 +12,8 @@ from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.utils import Graph
 
 try:
-    import bokeh  # noqa: F401
+    # Availability probe: Graph imports bokeh's submodules when it draws.
+    importlib.import_module("bokeh")
 
     bokeh_available = True
 except ImportError:
