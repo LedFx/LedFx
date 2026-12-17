@@ -12,8 +12,6 @@
       "yinfft",
       "yin",
       "yinfast",
-      "schmitt",
-      "specacf",
       "pyinfft"
      ],
      "title": "Pitch Method",
@@ -524,8 +522,6 @@
         "yinfft",
         "yin",
         "yinfast",
-        "schmitt",
-        "specacf",
         "pyinfft"
        ],
        "title": "Pitch Method",

@@ -1,0 +1,239 @@
+"""Onset, pitch and tempo detectors built by AudioAnalysisSource."""
+
+import logging
+
+import aubio
+import numpy as np
+import pytest
+
+from ledfx.configuration.models import AudioConfig
+from ledfx.effects import audio as audio_module
+from ledfx.effects.audio import (
+    LOW_LATENCY_THRESHOLDS,
+    ONSET_THRESHOLDS,
+    ONSET_WINDOW,
+    SUPERFLUX_MIN_WINDOW,
+    AudioAnalysisSource,
+    onset_window,
+)
+from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
+from tests.test_utilities.fake_ledfx import fake_ledfx
+
+HOP = MIC_RATE // 60
+
+
+def _analysis(
+    monkeypatch: pytest.MonkeyPatch,
+    melbanks: dict[str, object] | None = None,
+    **config: object,
+):
+    """An AudioAnalysisSource with only its analysis set up (no audio stream),
+    and the arguments each aubio detector was built with."""
+    built: dict[str, list[tuple[object, ...]]] = {}
+
+    def record(name: str):
+        factory = getattr(aubio, name)
+
+        def build(*args: object):
+            built.setdefault(name, []).append(args)
+            return factory(*args)
+
+        monkeypatch.setattr(audio_module.aubio, name, build)
+
+    for name in ("onset", "pitch", "tempo"):
+        record(name)
+    source = AudioAnalysisSource.__new__(AudioAnalysisSource)
+    source._ledfx = fake_ledfx({"melbanks": melbanks or {}})
+    source._config = AudioConfig.model_validate(config)
+    source.initialise_analysis()
+    return source, built
+
+
+def test_onset_uses_its_own_short_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    source, built = _analysis(monkeypatch)
+
+    assert built["onset"] == [("hfc", ONSET_WINDOW, HOP, MIC_RATE)]
+    # Pitch and tempo keep the long window.
+    assert built["pitch"] == [("yinfft", FFT_SIZE, HOP, MIC_RATE)]
+    assert built["tempo"] == [("default", FFT_SIZE, HOP, MIC_RATE)]
+    assert source._onset.get_threshold() == pytest.approx(ONSET_THRESHOLDS["hfc"])
+
+
+@pytest.mark.parametrize("method", ["phase", "wphase", "specdiff"])
+def test_onset_methods_without_a_retuned_threshold_keep_aubios(
+    monkeypatch: pytest.MonkeyPatch, method: str
+) -> None:
+    source, _ = _analysis(monkeypatch, onset_method=method)
+
+    # pyrefly: ignore[missing-attribute]
+    default = aubio.onset(method, ONSET_WINDOW, HOP, MIC_RATE).get_threshold()
+    assert method not in ONSET_THRESHOLDS
+    assert source._onset.get_threshold() == pytest.approx(default)
+
+
+@pytest.mark.parametrize("method", sorted(ONSET_THRESHOLDS))
+def test_onset_threshold_is_set_per_method(
+    monkeypatch: pytest.MonkeyPatch, method: str
+) -> None:
+    source, _ = _analysis(monkeypatch, onset_method=method)
+
+    assert source._onset.get_threshold() == pytest.approx(ONSET_THRESHOLDS[method])
+
+
+def test_short_window_reports_onsets_sooner() -> None:
+    """Noise bursts every 0.5 s: the short window reports each one, sooner
+    than the 4096-sample window LedFx used before."""
+    rng = np.random.default_rng(0)
+    seconds, period = 10, 0.5
+    signal = 0.001 * rng.standard_normal(seconds * MIC_RATE)
+    starts = np.arange(0.25, seconds, period)
+    decay = np.exp(-np.arange(MIC_RATE // 20) / (MIC_RATE * 0.01))
+    for start in starts:
+        i = int(start * MIC_RATE)
+        signal[i : i + decay.size] += 0.5 * decay * rng.standard_normal(decay.size)
+    signal = signal.astype(np.float32)
+
+    def latencies(window: int, threshold: float | None) -> list[float]:
+        # pyrefly: ignore[missing-attribute]
+        onset = aubio.onset("hfc", window, HOP, MIC_RATE)
+        if threshold is not None:
+            onset.set_threshold(threshold)
+        found = []
+        for frame in range(signal.size // HOP):
+            if onset(signal[frame * HOP : (frame + 1) * HOP])[0]:
+                found.append((frame + 1) * HOP / MIC_RATE)
+        return [min(f - s for f in found if f >= s) for s in starts]
+
+    short = latencies(ONSET_WINDOW, ONSET_THRESHOLDS["hfc"])
+    long = latencies(FFT_SIZE, None)
+    assert max(short) < period
+    assert np.median(short) < np.median(long)
+
+
+def test_unknown_tempo_method_falls_back_and_logs(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """tempo_method is free text: aubio raises RuntimeError for a method it does
+    not know, which must not stop the audio from restarting."""
+    with caplog.at_level(logging.ERROR, logger="ledfx.effects.audio"):
+        source, built = _analysis(monkeypatch, tempo_method="no-such-method")
+
+    assert [args[0] for args in built["tempo"]] == ["no-such-method", "default"]
+    assert source._tempo is not None
+    assert "no-such-method" in caplog.text
+
+
+@pytest.mark.parametrize(("hop", "window"), [(500, 1024), (1024, 1024), (1500, 2048)])
+def test_onset_window_holds_the_hop(hop: int, window: int) -> None:
+    assert onset_window(hop) == window
+
+
+def test_a_low_sample_rate_still_builds_the_onset_detector(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """sample_rate 20 gives a 1500-sample hop, longer than ONSET_WINDOW."""
+    _, built = _analysis(monkeypatch, sample_rate=20)
+
+    assert built["onset"] == [("hfc", 2048, 1500, MIC_RATE)]
+
+
+@pytest.mark.parametrize("coeffs_type", ["mel", "htk", "matt_mel"])
+def test_beat_detection_keeps_a_band_with_few_bands(
+    monkeypatch: pytest.MonkeyPatch, coeffs_type: str
+) -> None:
+    """With 6 bands, the first mel or htk band is centred above the 100 Hz
+    beat cutoff; volume_beat_now must still have a band to read."""
+    source, _ = _analysis(
+        monkeypatch, melbanks={"samples": 6, "coeffs_type": coeffs_type}
+    )
+
+    assert source.beat_max_mel_index >= 1
+
+
+@pytest.mark.parametrize("samples", [6, 24])
+@pytest.mark.parametrize("coeffs_type", ["mel", "htk", "matt_mel"])
+def test_every_frequency_range_averages_a_band(
+    monkeypatch: pytest.MonkeyPatch, coeffs_type: str, samples: int
+) -> None:
+    """mel and htk centre their first band above the 100 Hz beat range: beat,
+    bass, mids and high power must each still average at least one band."""
+    source, _ = _analysis(
+        monkeypatch, melbanks={"samples": samples, "coeffs_type": coeffs_type}
+    )
+    bands = len(source.melbanks.melbank_processors[2].melbank_frequencies)
+    source.melbanks.melbanks = tuple(np.full(bands, 0.5) for _ in range(3))
+
+    source.freq_power()
+
+    assert all(0 <= s.start < s.stop <= bands for s in source.freq_mel_slices)
+    assert source.freq_power_raw == pytest.approx([0.5] * 4)
+
+
+class _LowLatencyOnset:
+    """An aubio-ledfx 0.5.0 onset detector: records its window, picker and
+    threshold. set_low_latency resets the threshold, as aubio's does."""
+
+    def __init__(self, method: str, window: int, hop: int, rate: int) -> None:
+        self.method = method
+        self.window = window
+        self.low_latency = int(method == "superflux")
+        self.threshold: float | None = None
+
+    def set_low_latency(self, enable: int) -> int:
+        self.low_latency = enable
+        self.threshold = None
+        return 0
+
+    def get_low_latency(self) -> int:
+        return self.low_latency
+
+    def set_threshold(self, threshold: float) -> int:
+        self.threshold = threshold
+        return 0
+
+
+@pytest.mark.parametrize(
+    ("method", "low_latency", "window", "threshold"),
+    [
+        # aubio's own picker: the short window's retuned threshold.
+        ("hfc", "off", ONSET_WINDOW, ONSET_THRESHOLDS["hfc"]),
+        ("hfc", "auto", ONSET_WINDOW, ONSET_THRESHOLDS["hfc"]),
+        # The low-latency picker: its own, higher threshold for the window, so
+        # sustained pads do not fire onsets.
+        ("hfc", "on", ONSET_WINDOW, LOW_LATENCY_THRESHOLDS[ONSET_WINDOW]["hfc"]),
+        (
+            "specflux",
+            "on",
+            ONSET_WINDOW,
+            LOW_LATENCY_THRESHOLDS[ONSET_WINDOW]["specflux"],
+        ),
+        # superflux keeps its long window and picker.
+        (
+            "superflux",
+            "auto",
+            SUPERFLUX_MIN_WINDOW,
+            LOW_LATENCY_THRESHOLDS[SUPERFLUX_MIN_WINDOW]["superflux"],
+        ),
+    ],
+)
+def test_onset_threshold_follows_the_peak_picker(
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    low_latency: str,
+    window: int,
+    threshold: float,
+) -> None:
+    monkeypatch.setattr(audio_module, "onset_low_latency_supported", lambda: True)
+    monkeypatch.setattr(audio_module.aubio, "onset", _LowLatencyOnset)
+    source = AudioAnalysisSource.__new__(AudioAnalysisSource)
+    source._ledfx = fake_ledfx({})
+    source._config = AudioConfig.model_validate(
+        {"onset_method": method, "onset_low_latency": low_latency}
+    )
+
+    source.initialise_analysis()
+
+    onset = source._onset
+    assert isinstance(onset, _LowLatencyOnset)
+    assert (onset.method, onset.window) == (method, window)
+    assert onset.threshold == pytest.approx(threshold)

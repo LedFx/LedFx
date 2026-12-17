@@ -1,9 +1,12 @@
+import logging
+
 import pytest
 from pydantic import ValidationError
 
 from ledfx.configuration.lenient import Quarantine, lenient_validate
 from ledfx.configuration.models import (
     RESTART_FIELDS,
+    AudioConfig,
     Jitter,
     LedFxConfig,
     MelbanksConfig,
@@ -259,3 +262,21 @@ def test_runtime_breaking_values_are_rejected(
 ) -> None:
     with pytest.raises(ValidationError):
         model.model_validate({field: value})
+
+
+@pytest.mark.parametrize("retired", ["schmitt", "specacf"])
+def test_retired_pitch_method_loads_as_yinfft(
+    retired: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="ledfx.configuration.models"):
+        audio = AudioConfig.model_validate({"pitch_method": retired})
+
+    assert audio.pitch_method == "yinfft"
+    assert retired in caplog.text
+
+
+def test_retired_pitch_methods_are_not_offered() -> None:
+    schema = AudioConfig.model_json_schema()["properties"]["pitch_method"]
+    assert schema["enum"] == ["yinfft", "yin", "yinfast", "pyinfft"]
+    with pytest.raises(ValidationError):
+        AudioConfig.model_validate({"pitch_method": "mcomb"})

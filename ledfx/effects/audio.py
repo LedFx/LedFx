@@ -1238,6 +1238,34 @@ class AudioInputSource:
         return self._volume
 
 
+# Onset detection window, in samples at MIC_RATE (the hop stays one frame).
+# Measured on 2026-12-17 on the 23 full mixes of MDB Drums at 30 kHz and hop
+# 500: hfc with the 4096-sample window reported onsets a median 103 ms late
+# and caught 42% of them within 100 ms; at 1024 with the threshold below,
+# 63 ms and 83%.
+ONSET_WINDOW = 1024
+# Thresholds for ONSET_WINDOW, chosen on synthetic music and checked on MDB
+# Drums. phase, wphase and specdiff did no better than with aubio's default
+# threshold, so they keep it.
+ONSET_THRESHOLDS: dict[str, float] = {
+    "hfc": 0.0145,
+    "complex": 0.0375,
+    "energy": 0.075,
+    "kl": 0.0875,
+    "mkl": 0.0125,
+    "specflux": 0.54,
+}
+
+
+def onset_window(hop: int) -> int:
+    """ONSET_WINDOW, doubled until it holds a hop: aubio refuses a window
+    shorter than its hop, which a sample_rate below 30 fps would give."""
+    window = ONSET_WINDOW
+    while window < hop:
+        window *= 2
+    return window
+
+
 # aubio-ledfx 0.5.0 added the superflux onset method and the low-latency peak
 # picker together, so one check covers both.
 def onset_low_latency_supported() -> bool:
@@ -1406,9 +1434,29 @@ class AudioAnalysisSource(AudioInputSource):
         )
 
         # pitch, tempo, onset
-        self._tempo = aubio.tempo(self._config.tempo_method, *fft_params)
+        try:
+            # pyrefly: ignore[missing-attribute]
+            self._tempo = aubio.tempo(self._config.tempo_method, *fft_params)
+        except RuntimeError as err:
+            # tempo_method is free text, and aubio raises for a method it
+            # does not know: keep the audio running on aubio's default.
+            _LOGGER.error(
+                "Unknown tempo method %r (%s): using aubio's default.",
+                self._config.tempo_method,
+                err,
+            )
+            # pyrefly: ignore[missing-attribute]
+            self._tempo = aubio.tempo("default", *fft_params)
+        # Onsets use a short window of their own: with the 4096-sample one,
+        # most onsets were reported more than 100 ms late. ONSET_THRESHOLDS
+        # applies with aubio's default peak picker only; create_onset picks the
+        # low-latency picker's own threshold when that is on.
         self._onset = create_onset(
-            self._config.onset_method, self._config.onset_low_latency, *fft_params
+            self._config.onset_method,
+            self._config.onset_low_latency,
+            onset_window(fft_params[1]),
+            *fft_params[1:],
+            thresholds=ONSET_THRESHOLDS,
         )
         self._pitch = create_pitch(
             self._config.pitch_method, self._config.pitch_tolerance, *fft_params
@@ -1443,17 +1491,31 @@ class AudioAnalysisSource(AudioInputSource):
                     len(self.melbanks.melbank_processors[2].melbank_frequencies),
                 )
             )
+        # The bands freq_power averages for each range: those centred in it, or
+        # when none is (a bank with few bands, or mel/htk centring its first band
+        # above 100 Hz), the next band up, so no range averages an empty slice.
+        band_count = len(self.melbanks.melbank_processors[2].melbank_frequencies)
+        self.freq_mel_slices = []
+        start = 0
+        for stop in self.freq_mel_indexes:
+            first = min(start, band_count - 1)
+            self.freq_mel_slices.append(slice(first, max(stop, first + 1)))
+            start = stop
 
-        # volume based beat detection
-        self.beat_max_mel_index = next(
-            (
-                i - 1
-                for i, f in enumerate(
-                    self.melbanks.melbank_processors[0].melbank_frequencies
-                )
-                if f > self.freq_max_mels[0]
+        # volume based beat detection: the bands below the beat cutoff, less
+        # the last of them. At least one, since a bank with few bands can
+        # centre its first band above the cutoff.
+        beat_frequencies = self.melbanks.melbank_processors[0].melbank_frequencies
+        self.beat_max_mel_index = max(
+            1,
+            next(
+                (
+                    i - 1
+                    for i, f in enumerate(beat_frequencies)
+                    if f > self.freq_max_mels[0]
+                ),
+                len(beat_frequencies),
             ),
-            self.melbanks.melbank_processors[0].melbank_frequencies[-1],
         )
 
         self.beat_min_percent_diff = 0.5
@@ -1548,16 +1610,8 @@ class AudioAnalysisSource(AudioInputSource):
 
         melbank = self.melbanks.melbanks[2]
 
-        self.freq_power_raw[0] = np.average(melbank[: self.freq_mel_indexes[0]])
-        self.freq_power_raw[1] = np.average(
-            melbank[self.freq_mel_indexes[0] : self.freq_mel_indexes[1]]
-        )
-        self.freq_power_raw[2] = np.average(
-            melbank[self.freq_mel_indexes[1] : self.freq_mel_indexes[2]]
-        )
-        self.freq_power_raw[3] = np.average(
-            melbank[self.freq_mel_indexes[2] : self.freq_mel_indexes[3]]
-        )
+        for i, bands in enumerate(self.freq_mel_slices):
+            self.freq_power_raw[i] = np.average(melbank[bands])
         np.minimum(self.freq_power_raw, 1, out=self.freq_power_raw)
         self.freq_power_filter.update(self.freq_power_raw)
 
