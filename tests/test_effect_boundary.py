@@ -70,6 +70,8 @@ from tests.test_config_boundary import (
     SRC_DIR,
     V2_PREFIX,
     load_allowlist,
+    new_violations,
+    stale_entries,
     writes_through,
 )
 
@@ -268,20 +270,14 @@ def test_owners_exist() -> None:
 
 
 def test_no_new_violations() -> None:
-    allowed = load_allowlist(ALLOWLIST)
-    new = {k: n for k, n in scan().items() if n > allowed.get(k, 0)}
-    assert new == {}, (
+    assert new_violations(scan(), load_allowlist(ALLOWLIST)) == {}, (
         "An effect was started, stopped or stored, or a virtual activated, "
         "outside the VirtualManager; call the manager instead"
     )
 
 
 def test_allowlist_is_not_stale() -> None:
-    current = scan()
-    stale = {
-        k: n for k, n in load_allowlist(ALLOWLIST).items() if current.get(k, 0) < n
-    }
-    assert stale == {}, (
+    assert stale_entries(scan(), load_allowlist(ALLOWLIST)) == {}, (
         "Violations were removed: shrink the allowlist with "
         "`uv run python -m tests.test_effect_boundary > tests/effect_boundary_allowlist.txt`"
     )

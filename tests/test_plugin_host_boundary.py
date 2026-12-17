@@ -60,6 +60,9 @@ from tests.test_config_boundary import (
     _config_writes,
     _is_core,
     _reached_from_core,
+    load_allowlist,
+    new_violations,
+    stale_entries,
 )
 from tests.test_effect_boundary import _is_virtual, _tail
 
@@ -191,17 +194,6 @@ def scan() -> dict[str, int]:
     return out
 
 
-def load_allowlist(path: Path = ALLOWLIST) -> dict[str, int]:
-    """``path:rule`` -> count from the allowlist; a ``#`` starts a comment."""
-    out: dict[str, int] = {}
-    for line in path.read_text("utf-8").splitlines():
-        entry = line.split("#", 1)[0].strip()
-        if entry:
-            key, count = entry.rsplit(":", 1)
-            out[key] = int(count)
-    return out
-
-
 @pytest.mark.parametrize(
     ("source", "host", "expected"),
     [
@@ -294,18 +286,14 @@ def test_not_plugins_exist() -> None:
 
 
 def test_no_new_violations() -> None:
-    allowed = load_allowlist()
-    new = {k: n for k, n in scan().items() if n > allowed.get(k, 0)}
-    assert new == {}, (
+    assert new_violations(scan(), load_allowlist(ALLOWLIST)) == {}, (
         "A device or effect used the core beyond its host "
         "(ledfx/plugin_host.py); ask the owning manager instead"
     )
 
 
 def test_allowlist_is_not_stale() -> None:
-    current = scan()
-    stale = {k: n for k, n in load_allowlist().items() if current.get(k, 0) < n}
-    assert stale == {}, (
+    assert stale_entries(scan(), load_allowlist(ALLOWLIST)) == {}, (
         "Violations were removed: lower or delete their lines in "
         "tests/plugin_host_boundary_allowlist.txt (see "
         "`uv run python -m tests.test_plugin_host_boundary`)"

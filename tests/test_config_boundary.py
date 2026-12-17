@@ -273,14 +273,28 @@ def scan() -> dict[str, int]:
     return out
 
 
-def load_allowlist(path: Path = ALLOWLIST) -> dict[str, int]:
-    """``path:rule`` -> count from an allowlist file (both ratchets use this)."""
+def load_allowlist(path: Path) -> dict[str, int]:
+    """``path:rule`` -> count from a ratchet's allowlist file; a ``#`` starts
+    a comment. The config, effect and plugin-host ratchets all read theirs
+    with it."""
     out: dict[str, int] = {}
     for line in path.read_text("utf-8").splitlines():
-        if line.strip():
-            key, count = line.rsplit(":", 1)
+        entry = line.split("#", 1)[0].strip()
+        if entry:
+            key, count = entry.rsplit(":", 1)
             out[key] = int(count)
     return out
+
+
+def new_violations(current: dict[str, int], allowed: dict[str, int]) -> dict[str, int]:
+    """The ``path:rule`` counts in current above what the allowlist allows."""
+    return {key: count for key, count in current.items() if count > allowed.get(key, 0)}
+
+
+def stale_entries(current: dict[str, int], allowed: dict[str, int]) -> dict[str, int]:
+    """The allowlist entries above the count in current: violations were
+    removed, and the allowlist must shrink with them."""
+    return {key: count for key, count in allowed.items() if current.get(key, 0) < count}
 
 
 @pytest.mark.parametrize(
@@ -395,31 +409,33 @@ def test_other_modules_may_not_manage_config() -> None:
     assert dict(violations(src, api=False)) == {"config-store": 1, "config-write": 1}
 
 
+def test_an_allowlist_skips_comments_and_blank_lines(tmp_path: Path) -> None:
+    allowlist = tmp_path / "allowlist.txt"
+    allowlist.write_text("a.py:rule:2  # why\n\n# a note\nb.py:other:1\n", "utf-8")
+    assert load_allowlist(allowlist) == {"a.py:rule": 2, "b.py:other": 1}
+
+
 def test_owners_exist() -> None:
     assert [o for o in OWNERS if not (ROOT / o).exists()] == []
     assert [o for o in OWNERS if o.startswith(API_PREFIX)] == []
 
 
 def test_no_new_violations() -> None:
-    allowed = load_allowlist()
-    new = {k: n for k, n in scan().items() if n > allowed.get(k, 0)}
-    assert new == {}, (
+    assert new_violations(scan(), load_allowlist(ALLOWLIST)) == {}, (
         "Config was managed outside the config owners (or API code reached "
         "into core internals); go through a manager method instead"
     )
 
 
 def test_allowlist_is_not_stale() -> None:
-    current = scan()
-    stale = {k: n for k, n in load_allowlist().items() if current.get(k, 0) < n}
-    assert stale == {}, (
+    assert stale_entries(scan(), load_allowlist(ALLOWLIST)) == {}, (
         "Violations were removed: shrink the allowlist with "
         "`uv run python -m tests.test_config_boundary > tests/config_boundary_allowlist.txt`"
     )
 
 
 def test_v2_is_never_allowlisted() -> None:
-    assert [k for k in load_allowlist() if k.startswith(V2_PREFIX)] == []
+    assert [k for k in load_allowlist(ALLOWLIST) if k.startswith(V2_PREFIX)] == []
 
 
 def test_v2_has_no_pyrefly_baseline_entries() -> None:
