@@ -23,6 +23,7 @@ class Event:
     DEVICE_CREATED = "device_created"
     DEVICE_UPDATE = "device_update"
     DEVICES_UPDATED = "devices_updated"
+    DEVICE_GEOMETRY_CHANGED = "device_geometry_changed"
     VIRTUAL_UPDATE = "virtual_update"
     VIRTUAL_REMOVED = "virtual_removed"
     VISUALISATION_UPDATE = "visualisation_update"
@@ -256,6 +257,23 @@ class DevicesUpdatedEvent(Event):
     def __init__(self, device_id: str):
         super().__init__(Event.DEVICES_UPDATED)
         self.device_id = device_id
+
+
+class DeviceGeometryChangedEvent(Event):
+    """Event emitted after a device's config changes, and when a matrix
+    device measures its rows. The VirtualManager fits the virtuals on the
+    device to it.
+
+    It carries no pixel count: the listener reads the device's count when
+    it runs, since a later change may have fired after this event, and some
+    devices learn their count only once set up (Nanoleaf). rows is the
+    measured matrix height, or None when the device does not measure one.
+    """
+
+    def __init__(self, device_id: str, rows: int | None = None) -> None:
+        super().__init__(Event.DEVICE_GEOMETRY_CHANGED)
+        self.device_id = device_id
+        self.rows = rows
 
 
 class VirtualUpdateEvent(Event):

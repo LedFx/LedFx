@@ -40,6 +40,7 @@ from ledfx.effects.melbank import (
 from ledfx.effects.oneshots.oneshot import Flash, Oneshot
 from ledfx.errors import Conflict, Invalid, NotFound, ensure_writable
 from ledfx.events import (
+    DeviceGeometryChangedEvent,
     EffectClearedEvent,
     EffectSetEvent,
     Event,
@@ -1539,7 +1540,21 @@ class VirtualManager:
             self._remove_shutdown_listener = self._ledfx.events.add_listener(
                 self._on_shutdown, Event.LEDFX_SHUTDOWN
             )
+            self._listen_for_device_geometry()
             self._bind_temporary_effects()
+
+    def _listen_for_device_geometry(self) -> None:
+        """Hear DeviceGeometryChangedEvent on the current core's event bus,
+        and no longer on an earlier core's."""
+        remove_previous_listener = getattr(self, "_remove_geometry_listener", None)
+        if remove_previous_listener is not None:
+            remove_previous_listener()
+        self._remove_geometry_listener = self._ledfx.events.add_listener(
+            self._on_device_geometry_changed, Event.DEVICE_GEOMETRY_CHANGED
+        )
+
+    def _on_device_geometry_changed(self, event: DeviceGeometryChangedEvent) -> None:
+        self.fit_to_device(DeviceIdStr(event.device_id))
 
     def _bind_temporary_effects(self) -> None:
         """Give the manager its own TemporaryEffects on the current core's
@@ -2053,6 +2068,62 @@ class VirtualManager:
             for virtual_id in deleted_virtual_ids:
                 _LOGGER.info("Virtual %s removed with device %s", virtual_id, device_id)
                 self._ledfx.events.fire_event(VirtualRemovedEvent(virtual_id))
+
+    def fit_to_device(self, device_id: DeviceIdStr) -> None:
+        """Fit the virtuals on a device to its config, as a reload would. The
+        DeviceGeometryChangedEvent listener calls this after the device's
+        config changes.
+
+        The device's own virtual spans the whole device again and reads its
+        refresh rate again. Another virtual's segments past the device's end
+        are clamped to it (Virtual.update_segments). Each active virtual on
+        the device registers its segments again, as the device may have
+        rebuilt its output. Saves when segments changed; like the device's
+        own config change it runs in safe mode, where the save is not
+        written. Does nothing for a device removed meanwhile.
+
+        It reads the device's pixel count now, not the event's: a later
+        change may have fired after it, and clamping to an earlier, smaller
+        count would cut segments the device has room for again.
+        """
+        device = self._ledfx.devices.get(device_id)
+        if device is None:
+            return
+        segments_changed = False
+        for virtual in list(self.values()):
+            if virtual.is_device == device.id:
+                whole_device = [[device.id, 0, device.pixel_count - 1, False]]
+                if self._refit_segments(virtual, whole_device):
+                    segments_changed = True
+                virtual.invalidate_cached_props()
+            elif self._uses_device(virtual, device.id):
+                if self._refit_segments(virtual, list(virtual.segments)):
+                    segments_changed = True
+        for virtual in list(self.values()):
+            if virtual.active and self._uses_device(virtual, device.id):
+                virtual.deactivate_segments()
+                virtual.activate_segments(virtual.segments)
+        if segments_changed:
+            self._ledfx.config_store.request_save()
+
+    @staticmethod
+    def _uses_device(virtual: Virtual, device_id: str) -> bool:
+        return any(segment[0] == device_id for segment in virtual.segments)
+
+    def _refit_segments(self, virtual: Virtual, segments: list[list[object]]) -> bool:
+        """Give virtual these segments, clamped to its devices; whether its
+        segments changed. A virtual that refuses them keeps its own."""
+        segments_before = list(virtual.segments)
+        try:
+            # Validates (clamps) first, restores on a failure and stores.
+            virtual.update_segments(segments)
+        except ValueError as err:
+            _LOGGER.warning(
+                "Virtual %s kept its segments after a device change: %s",
+                virtual.id,
+                err,
+            )
+        return list(virtual.segments) != segments_before
 
     def _owner_device_id(self, virtual: Virtual) -> DeviceIdStr | None:
         """The device whose own virtual this is, if that device exists."""
@@ -2823,6 +2894,7 @@ class VirtualManager:
         except Exception:  # noqa: BLE001
             # Be defensive: don't crash if events shape differs
             self._remove_shutdown_listener = None
+        self._listen_for_device_geometry()
         # Temporary effects of the old core end with it.
         self._bind_temporary_effects()
 

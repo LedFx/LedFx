@@ -28,6 +28,7 @@ from ledfx.configuration.models import DeviceEntry, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.events import (
     DeviceCreatedEvent,
+    DeviceGeometryChangedEvent,
     DevicesUpdatedEvent,
     DeviceUpdateEvent,
     Event,
@@ -172,16 +173,10 @@ class Device(BaseRegistry):
             "Device %s config updated (changed keys: %s).", self.name, sorted(changed)
         )
 
-        for virtual_id in self._ledfx.virtuals:
-            virtual = self._ledfx.virtuals.get(virtual_id)
-            if virtual.is_device == self.id:
-                segments = [[self.id, 0, self.pixel_count - 1, False]]
-                virtual.update_segments(segments)
-                virtual.invalidate_cached_props()
-
-        for virtual in self._virtuals_objs:
-            virtual.deactivate_segments()
-            virtual.activate_segments(virtual._segments)
+        # Fired outside the device locks. The VirtualManager fits the
+        # virtuals on this device to its new config (VirtualManager.
+        # fit_to_device): segments, refresh rate, a rebuilt output.
+        self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
 
     def _config_update_context(
         self, config: dict[str, object]
