@@ -10,7 +10,7 @@ import shutil
 import stat
 import tempfile
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migrations import (
@@ -80,6 +80,34 @@ def _on_loop_thread(loop: asyncio.AbstractEventLoop) -> bool:
         return False
 
 
+def _restore_in_place(data: LedFxConfig, data_before: LedFxConfig) -> None:
+    """Give data the contents of data_before, keeping data the same object.
+
+    Each field that differs gets its old value back; the others keep their
+    objects. Values are written past validate_assignment: they were valid
+    when copied, and validation could refuse or rebuild what an older LedFx
+    stored.
+    """
+    for name in type(data).model_fields:
+        old_value = data_before.__dict__[name]
+        if data.__dict__[name] != old_value:
+            data.__dict__[name] = old_value
+    object.__setattr__(data, "__pydantic_extra__", data_before.__pydantic_extra__)
+    object.__setattr__(
+        data, "__pydantic_fields_set__", data_before.__pydantic_fields_set__
+    )
+
+
+class _OpenTransaction:
+    """The transaction in progress (see ConfigStore.transaction)."""
+
+    def __init__(self, data_before: LedFxConfig) -> None:
+        # A deep copy of the data as it was when the transaction began.
+        self.data_before = data_before
+        # The thread that opened it: only its save requests wait for the end.
+        self.thread_id = threading.get_ident()
+
+
 class ConfigStore:
     """Owns config.json: load -> migrate -> validate, and atomic saves."""
 
@@ -99,6 +127,7 @@ class ConfigStore:
         self._written_seq = 0
         self._loop: asyncio.AbstractEventLoop | None = None
         self._save_handle: asyncio.TimerHandle | None = None
+        self._open_transaction: _OpenTransaction | None = None
 
     @property
     def path(self) -> str:
@@ -287,7 +316,17 @@ class ConfigStore:
         self._loop = loop
 
     def request_save(self) -> None:
-        """Schedule a debounced save. Safe to call from any thread."""
+        """Schedule a debounced save. Safe to call from any thread.
+
+        Inside a transaction, a request from its own thread waits for the
+        transaction's end, which saves once (or, on a failure, not at all).
+        """
+        open_transaction = self._open_transaction
+        if (
+            open_transaction is not None
+            and open_transaction.thread_id == threading.get_ident()
+        ):
+            return
         if self._blocked():
             return
         loop = self._loop
@@ -363,6 +402,48 @@ class ConfigStore:
         """For changes that await between read and write; saves on clean exit."""
         async with self._lock:
             yield self.data
+        self.request_save()
+
+    @contextlib.contextmanager
+    def transaction(self) -> Iterator[LedFxConfig]:
+        """For stored changes that must land together: all of them or none.
+
+        Yields self.data. On entry the data is deep-copied. If the block
+        raises (any BaseException), self.data gets its contents back from
+        the copy, in place: it stays the same object, because
+        LedFxCore.config and other code hold it. Then the error propagates
+        and nothing is saved. When the block ends normally, one save is
+        requested; request_save() calls made inside the block on this
+        thread wait for it, so nothing half done is written.
+
+        A transaction opened inside another joins it: only the outermost
+        one copies, restores and saves. An inner block's changes are
+        therefore undone only when the outer block fails.
+
+        Only stored data is covered; the caller undoes runtime state
+        (running effects, Virtual objects) itself. The block must not
+        await and must run on the event loop thread (with no loop running,
+        the thread that owns the store). Unlike mutate(), it takes no lock
+        and does not keep other writers out: a change made meanwhile on
+        another thread is undone with the block's own when it fails. A
+        transaction opened on another thread while one is open raises
+        RuntimeError.
+        """
+        open_transaction = self._open_transaction
+        if open_transaction is not None:
+            if open_transaction.thread_id != threading.get_ident():
+                raise RuntimeError("A config transaction is open on another thread")
+            yield self.data
+            return
+        transaction = _OpenTransaction(self.data.model_copy(deep=True))
+        self._open_transaction = transaction
+        try:
+            yield self.data
+        except BaseException:
+            _restore_in_place(self.data, transaction.data_before)
+            raise
+        finally:
+            self._open_transaction = None
         self.request_save()
 
     # ---- lookups ---------------------------------------------------------
