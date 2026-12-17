@@ -20,6 +20,7 @@ import pytest
 from ledfx.api.device import DeviceEndpoint
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import Scene, Segment
+from ledfx.effects import Effect
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.events import EffectClearedEvent
 from ledfx.virtuals import Virtual
@@ -255,6 +256,21 @@ def test_an_unknown_device_is_not_found(ledfx: MagicMock) -> None:
     ledfx.config_store.request_save.assert_not_called()
 
 
+class FirstActivationRefused:
+    """An effect's activate that refuses the first call and runs the real
+    activate on every later one; attempts counts the calls."""
+
+    def __init__(self, effect: Effect) -> None:
+        self.real_activate = effect.activate
+        self.attempts = 0
+
+    def activate(self, virtual: Virtual) -> None:
+        self.attempts += 1
+        if self.attempts == 1:
+            raise ValueError("too few pixels")
+        self.real_activate(virtual)
+
+
 def test_a_virtual_that_refuses_its_kept_segments_stops_the_removal(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -268,10 +284,10 @@ def test_a_virtual_that_refuses_its_kept_segments_stops_the_removal(
     ledfx.config_store.request_save.reset_mock()
     span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
     effect = span.active_effect
-    assert effect is not None
-    # Refuses the smaller size once, then restarts at the old one.
-    refuse_once = MagicMock(side_effect=[ValueError("too few pixels"), None])
-    monkeypatch.setattr(effect, "activate", refuse_once)
+    assert isinstance(effect, Effect)
+    # Refuses the smaller size, then really restarts at the old one.
+    first_refused = FirstActivationRefused(effect)
+    monkeypatch.setattr(effect, "activate", first_refused.activate)
 
     with pytest.raises(Conflict, match="too few pixels"):
         ledfx.virtuals.remove_device(DeviceIdStr("strip"))
@@ -281,6 +297,13 @@ def test_a_virtual_that_refuses_its_kept_segments_stops_the_removal(
     assert matrix.entry is not None
     assert matrix.entry.segments == both_devices
     assert span.segments == [["strip", 0, 9, False], ["matrix", 0, 63, False]]
+    # The same effect runs again on span, at the restored 74 px.
+    assert first_refused.attempts == 2
+    assert span.active_effect is effect
+    assert effect.is_active
+    assert effect._virtual is span
+    assert effect.pixels is not None
+    assert effect.pixels.shape == (74, 3)
     assert ledfx.devices.get("strip") is not None
     for virtual_id in GONE_WITH_STRIP:
         assert ledfx.virtuals.get(virtual_id) is not None
