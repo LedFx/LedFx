@@ -8,6 +8,9 @@ Caution: The defaults are default for a reason!
 - [Onset method](https://aubio.org/doc/latest/specdesc_8h.html)
 - [Pitch method](https://aubio.org/doc/latest/pitch_8h.html)
 
+The `schmitt` and `specacf` pitch methods are no longer offered, and a saved
+config that uses either loads as `yinfft`.
+
 The `superflux` onset method needs aubio-ledfx 0.5.0 or later and is not in
 aubio's own documentation. It is log-mel spectral flux with a maximum filter
 (SuperFlux, Böck and Widmer 2013), computed causally, and always runs with a
