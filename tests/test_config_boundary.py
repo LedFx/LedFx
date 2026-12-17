@@ -42,38 +42,28 @@ import ast
 import functools
 import json
 from collections import Counter
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC_DIR = ROOT / "ledfx"
+from tests.test_utilities.boundary_scan import (
+    MUTATORS,
+    ROOT,
+    SRC_DIR,
+    V2_PREFIX,
+    config_writes,
+    getattr_const,
+    is_core,
+    is_private,
+    load_allowlist,
+    new_violations,
+    reached_from_core,
+    stale_entries,
+)
+
 API_PREFIX = "ledfx/api/"
 ALLOWLIST = Path(__file__).with_name("config_boundary_allowlist.txt")
 PYREFLY_BASELINE = ROOT / "pyrefly_errors.json"
-V2_PREFIX = "ledfx/api/v2/"
-CORE_NAMES = frozenset({"ledfx", "_ledfx", "core", "_core"})
-MUTATORS = frozenset(
-    {
-        "append",
-        "extend",
-        "insert",
-        "pop",
-        "remove",
-        "clear",
-        "update",
-        "setdefault",
-        "__setitem__",
-        "__delitem__",
-        "sort",
-        "popitem",
-        "add",
-        "discard",
-        "reverse",
-    }
-)
-
 # module (or "dir/" prefix) -> the config it owns. Only these may touch the
 # config store or write through ``core.config``. Modules that merely touch the
 # store (utils.py, errors.py, nowplaying/service.py) are NOT owners: their counts
@@ -93,145 +83,8 @@ OWNERS = {
 }
 
 
-def _getattr_const(node: ast.AST) -> tuple[ast.expr, str] | None:
-    """``getattr(obj, "name"...)`` -> (obj, name)."""
-    if (
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "getattr"
-        and len(node.args) >= 2
-        and isinstance(node.args[1], ast.Constant)
-        and isinstance(node.args[1].value, str)
-    ):
-        return node.args[0], node.args[1].value
-    return None
-
-
-def _is_core(node: ast.expr) -> bool:
-    if isinstance(node, ast.Name):
-        return node.id in CORE_NAMES
-    if (got := _getattr_const(node)) is not None:  # getattr(self, "_ledfx", None)
-        return got[1] in CORE_NAMES and isinstance(got[0], ast.Name)
-    return (
-        isinstance(node, ast.Attribute)
-        and node.attr in CORE_NAMES
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "self"
-    )
-
-
-def _reached_from_core(node: ast.expr) -> bool:
-    while isinstance(node, ast.Attribute):
-        if _is_core(node):
-            return True
-        node = node.value
-    return _is_core(node)
-
-
-def _is_private(name: str) -> bool:
-    """A ``_private`` name, not a ``__dunder__`` one."""
-    return name.startswith("_") and not name.startswith("__")
-
-
 def _owner(rel: str) -> bool:
     return any(rel == o or (o.endswith("/") and rel.startswith(o)) for o in OWNERS)
-
-
-def _through_core_config(node: ast.expr, aliases: frozenset[str] = frozenset()) -> bool:
-    """Is node ``core.config``, an alias of it, or a chain below either?"""
-    while True:
-        if isinstance(node, ast.Attribute):
-            if node.attr == "config" and _is_core(node.value):
-                return True
-            node = node.value
-        elif isinstance(node, ast.Subscript):
-            node = node.value
-        elif (got := _getattr_const(node)) is not None:
-            return got[1] == "config" and _is_core(got[0])
-        else:
-            return isinstance(node, ast.Name) and node.id in aliases
-
-
-def _flatten(target: ast.expr) -> list[ast.expr]:
-    """Unpack ``a, (b, *c) = ...`` into its leaf targets."""
-    if isinstance(target, (ast.Tuple, ast.List)):
-        return [leaf for elt in target.elts for leaf in _flatten(elt)]
-    if isinstance(target, ast.Starred):
-        return _flatten(target.value)
-    return [target]
-
-
-def _write_targets(node: ast.AST) -> list[ast.expr]:
-    if isinstance(node, ast.Assign):
-        targets = node.targets
-    elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
-        targets = [node.target]
-    elif isinstance(node, ast.Delete):
-        targets = node.targets
-    else:
-        return []
-    return [leaf for t in targets for leaf in _flatten(t)]
-
-
-def _aliases(
-    scope: ast.AST,
-    through: Callable[[ast.expr, frozenset[str]], bool] = _through_core_config,
-) -> frozenset[str]:
-    """Names bound inside scope to a chain ``through`` accepts (by default the
-    core's config or below it; the effect ratchet passes its own chain test)."""
-    found: set[str] = set()
-    while True:
-        before = len(found)
-        names = frozenset(found)
-        for n in ast.walk(scope):
-            if isinstance(n, ast.Assign) and through(n.value, names):
-                found.update(t.id for t in n.targets if isinstance(t, ast.Name))
-            elif (
-                isinstance(n, (ast.For, ast.comprehension))
-                and isinstance(n.target, ast.Name)
-                and through(n.iter, names)
-            ):
-                found.add(n.target.id)
-        if len(found) == before:
-            return frozenset(found)
-
-
-def writes_through(
-    tree: ast.AST, through: Callable[[ast.expr, frozenset[str]], bool]
-) -> int:
-    """Number of distinct stores (assignment, augmented assignment, ``del``)
-    and mutating calls (MUTATORS) on a chain ``through`` accepts, or on a
-    chain below a name bound to one in the same function (_aliases). A
-    store to the bare name only rebinds it, so it does not count. Both
-    ratchets count with it: the core's config here, a virtual's entry in
-    test_effect_boundary."""
-    writes: set[int] = set()
-
-    def collect(scope: ast.AST, aliases: frozenset[str]) -> None:
-        for node in ast.walk(scope):
-            for target in _write_targets(node):
-                if not isinstance(target, ast.Name) and through(target, aliases):
-                    writes.add(id(target))
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr in MUTATORS
-                and through(node.func.value, aliases)
-            ):
-                writes.add(id(node))
-
-    collect(tree, frozenset())
-    for fn in ast.walk(tree):
-        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
-            aliases := _aliases(fn, through)
-        ):
-            collect(fn, aliases)
-    return len(writes)
-
-
-def _config_writes(tree: ast.AST) -> int:
-    """Number of distinct writes through the core's config or an alias of it."""
-    return writes_through(tree, _through_core_config)
 
 
 def violations(source: str, *, api: bool = True, owner: bool = False) -> Counter[str]:
@@ -242,9 +95,9 @@ def violations(source: str, *, api: bool = True, owner: bool = False) -> Counter
     found = Counter[str]()
     tree = ast.parse(source)
     if not owner:
-        found["config-write"] = _config_writes(tree)
+        found["config-write"] = config_writes(tree)
     for node in ast.walk(tree):
-        got = _getattr_const(node)
+        got = getattr_const(node)
         if got is not None and got[1] == "config_store" and not owner:
             found["config-store"] += 1
         if not isinstance(node, ast.Attribute):
@@ -254,9 +107,9 @@ def violations(source: str, *, api: bool = True, owner: bool = False) -> Counter
                 found["config-store"] += 1
         elif not api:
             continue
-        elif node.attr == "config" and _is_core(node.value):
+        elif node.attr == "config" and is_core(node.value):
             found["core-config"] += 1
-        elif _is_private(node.attr) and _reached_from_core(node.value):
+        elif is_private(node.attr) and reached_from_core(node.value):
             found["private"] += 1
     return +found  # unary plus drops the zero counts
 
@@ -273,30 +126,6 @@ def scan() -> dict[str, int]:
         for rule, count in sorted(found.items()):
             out[f"{rel}:{rule}"] = count
     return out
-
-
-def load_allowlist(path: Path) -> dict[str, int]:
-    """``path:rule`` -> count from a ratchet's allowlist file; a ``#`` starts
-    a comment. The config, effect and plugin-host ratchets all read theirs
-    with it."""
-    out: dict[str, int] = {}
-    for line in path.read_text("utf-8").splitlines():
-        entry = line.split("#", 1)[0].strip()
-        if entry:
-            key, count = entry.rsplit(":", 1)
-            out[key] = int(count)
-    return out
-
-
-def new_violations(current: dict[str, int], allowed: dict[str, int]) -> dict[str, int]:
-    """The ``path:rule`` counts in current above what the allowlist allows."""
-    return {key: count for key, count in current.items() if count > allowed.get(key, 0)}
-
-
-def stale_entries(current: dict[str, int], allowed: dict[str, int]) -> dict[str, int]:
-    """The allowlist entries above the count in current: violations were
-    removed, and the allowlist must shrink with them."""
-    return {key: count for key, count in allowed.items() if current.get(key, 0) < count}
 
 
 @pytest.mark.parametrize(
@@ -409,12 +238,6 @@ def test_a_read_outside_api_is_allowed() -> None:
 def test_other_modules_may_not_manage_config() -> None:
     src = "self._ledfx.config_store.request_save()\nself._ledfx.config.a = 1"
     assert dict(violations(src, api=False)) == {"config-store": 1, "config-write": 1}
-
-
-def test_an_allowlist_skips_comments_and_blank_lines(tmp_path: Path) -> None:
-    allowlist = tmp_path / "allowlist.txt"
-    allowlist.write_text("a.py:rule:2  # why\n\n# a note\nb.py:other:1\n", "utf-8")
-    assert load_allowlist(allowlist) == {"a.py:rule": 2, "b.py:other": 1}
 
 
 def test_owners_exist() -> None:
