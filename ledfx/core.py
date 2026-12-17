@@ -601,6 +601,11 @@ class LedFxCore:
         except Exception as e:  # noqa: BLE001
             _LOGGER.error("An error occurred while stopping: %s", e)
             self.exit_code = 1
+        except BaseException:  # noqa: BLE001, S110
+            # A cancel or interrupt must not cut shutdown short: finish the
+            # cleanup below and return the exit code, as the start() paths
+            # that await this expect.
+            pass
 
         finally:
             # Write any debounced change, even if shutdown above failed.
@@ -613,4 +618,4 @@ class LedFxCore:
             if self.exit_code != 1:
                 self.exit_code = exit_code
             self.loop.stop()
-            return exit_code  # noqa: B012
+        return exit_code
