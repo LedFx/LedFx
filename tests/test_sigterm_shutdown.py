@@ -6,6 +6,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from types import FrameType
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -16,6 +17,9 @@ import requests
 from ledfx.core import LedFxCore
 from ledfx.silence_scene import StartupRecoveryOutcome
 from tests.test_utilities.consts import PortPicker
+
+# What signal.signal takes and signal.getsignal returns.
+SignalHandler = Callable[[int, FrameType | None], object] | int | signal.Handlers | None
 
 posix_only = pytest.mark.skipif(
     sys.platform == "win32", reason="os.kill(SIGTERM) terminates at once on Windows"
@@ -70,13 +74,17 @@ def test_sigterm_without_loop_signal_support_uses_signal_module(
     core = object.__new__(LedFxCore)
     core.loop = MagicMock()
     core.loop.add_signal_handler.side_effect = NotImplementedError
-    installed: list[object] = []
+    installed: list[SignalHandler] = []
 
-    def set_handler(signum: int, handler: object) -> None:
+    def previous(signum: int, frame: FrameType | None) -> None:
+        pass
+
+    def set_handler(signum: int, handler: SignalHandler) -> SignalHandler:
         installed.append(handler)
+        return signal.SIG_DFL
 
-    def get_handler(signum: int) -> str:
-        return "previous"
+    def get_handler(signum: int) -> SignalHandler:
+        return previous
 
     monkeypatch.setattr("ledfx.core.signal.signal", set_handler)
     monkeypatch.setattr("ledfx.core.signal.getsignal", get_handler)
@@ -93,7 +101,7 @@ def test_sigterm_without_loop_signal_support_uses_signal_module(
     stop.assert_called_once_with(6)
 
     remove()
-    assert installed[-1] == "previous"
+    assert installed[-1] is previous
 
 
 async def test_second_stop_does_not_shut_down_again() -> None:
