@@ -439,13 +439,13 @@ def test_repeated_save_failures_log_one_error_until_a_save_succeeds(
 
 
 def _store_with_virtuals(tmp_path: Path) -> ConfigStore:
-    """A store holding virtuals "a" (with a stored effect) and "b", and an
-    extra image_cache key."""
+    """A store holding virtuals "a" (with a stored effect) and "b", and the
+    device "lamp"."""
     _write(
         tmp_path,
         {
             "schema_version": CURRENT_SCHEMA_VERSION,
-            "image_cache": {"legacy_key": "old"},
+            "devices": [{"id": "lamp", "type": "lifx", "config": {"name": "Lamp"}}],
             "virtuals": [
                 {
                     "id": "a",
@@ -460,6 +460,12 @@ def _store_with_virtuals(tmp_path: Path) -> ConfigStore:
         },
     )
     return ConfigStore.load(str(tmp_path))
+
+
+def _virtual(store: ConfigStore, virtual_id: str) -> VirtualEntry:
+    entry = store.virtual_entry(virtual_id)
+    assert entry is not None
+    return entry
 
 
 def _record_writes(store: ConfigStore, monkeypatch: pytest.MonkeyPatch) -> list[str]:
@@ -479,51 +485,84 @@ class _Refused(Exception):
     pass
 
 
-def test_a_failed_transaction_puts_the_data_back_in_place(tmp_path: Path) -> None:
+def test_a_failed_transaction_puts_the_entry_back_in_place(tmp_path: Path) -> None:
     store = _store_with_virtuals(tmp_path)
-    data = store.data
-    before = data.model_dump()
-    fields_set_before = set(data.model_fields_set)
-    entry_a = store.virtual_entry("a")
-    assert entry_a is not None
-    with pytest.raises(_Refused), store.transaction():
+    entry_a = _virtual(store, "a")
+    before = entry_a.model_dump()
+    fields_set_before = set(entry_a.model_fields_set)
+    assert "active" not in fields_set_before
+    with pytest.raises(_Refused), store.transaction(virtuals=["a"]):
         entry_a.last_effect = "singleColor"
         entry_a.effects["singleColor"] = EffectEntry(type="singleColor")
         entry_a.effects["rainbow"].config["speed"] = 9
         entry_a.effect = None
         entry_a.active = False
-        data.virtuals.append(VirtualEntry(id="c", config=VirtualConfig(name="C")))
-        data.virtuals = [entry for entry in data.virtuals if entry.id != "b"]
-        image_cache_extra = data.image_cache.model_extra
-        assert image_cache_extra is not None
-        image_cache_extra["legacy_key"] = "new"
-        image_cache_extra["added_key"] = 1
-        data.scan_on_startup = True
+        entry_a.config = VirtualConfig(name="Renamed")
         raise _Refused
-    assert store.data is data  # LedFxCore.config and others hold this object
-    assert data.model_dump() == before
-    assert data.model_fields_set == fields_set_before
-    assert "scan_on_startup" not in data.model_fields_set
-    assert data.image_cache.model_extra == {"legacy_key": "old"}
-    assert [entry.id for entry in data.virtuals] == ["a", "b"]
+    assert _virtual(store, "a") is entry_a  # the same object, still listed
+    assert entry_a.model_dump() == before
+    assert entry_a.model_fields_set == fields_set_before
 
 
 def test_a_failed_transaction_keeps_the_fields_it_left_alone(tmp_path: Path) -> None:
     store = _store_with_virtuals(tmp_path)
-    devices = store.data.devices
-    with pytest.raises(_Refused), store.transaction() as data:
-        data.port = 1
+    entry_a = _virtual(store, "a")
+    config = entry_a.config  # a Virtual shares this object with its entry
+    with pytest.raises(_Refused), store.transaction(virtuals=["a"]):
+        entry_a.last_effect = None
         raise _Refused
-    assert store.data.port == 8888
-    assert store.data.devices is devices
+    assert entry_a.last_effect == "rainbow"
+    assert entry_a.config is config
+
+
+def test_changes_from_other_writers_survive_a_failed_transaction(
+    tmp_path: Path,
+) -> None:
+    # A device saves values it discovered from its own thread while the
+    # block runs, and another virtual changes: neither is rolled back.
+    store = _store_with_virtuals(tmp_path)
+    entry_a = _virtual(store, "a")
+    entry_b = _virtual(store, "b")
+    lamp = store.device_entry("lamp")
+    assert lamp is not None
+
+    def other_writer() -> None:
+        entry_b.last_effect = "rainbow"
+        lamp.config = {"name": "Lamp", "pixel_count": 82}
+
+    with pytest.raises(_Refused), store.transaction(virtuals=["a"]):
+        entry_a.last_effect = "singleColor"
+        thread = threading.Thread(target=other_writer)
+        thread.start()
+        thread.join()
+        raise _Refused
+    assert _virtual(store, "a").last_effect == "rainbow"
+    assert _virtual(store, "b").last_effect == "rainbow"
+    lamp_after = store.device_entry("lamp")
+    assert lamp_after is not None
+    assert lamp_after.config == {"name": "Lamp", "pixel_count": 82}
+
+
+def test_a_failed_transaction_undoes_only_the_named_entries(tmp_path: Path) -> None:
+    store = _store_with_virtuals(tmp_path)
+    with pytest.raises(_Refused), store.transaction(virtuals=["a", "missing"]):
+        _virtual(store, "a").last_effect = None
+        _virtual(store, "b").last_effect = "rainbow"
+        store.data.virtuals.append(VirtualEntry(id="c", config=VirtualConfig(name="C")))
+        store.data.port = 1
+        raise _Refused
+    assert _virtual(store, "a").last_effect == "rainbow"
+    assert _virtual(store, "b").last_effect == "rainbow"
+    assert [entry.id for entry in store.data.virtuals] == ["a", "b", "c"]
+    assert store.data.port == 1
 
 
 def test_any_base_exception_undoes_a_transaction(tmp_path: Path) -> None:
-    store = ConfigStore.load(str(tmp_path))
-    with pytest.raises(KeyboardInterrupt), store.transaction() as data:
-        data.port = 1
+    store = _store_with_virtuals(tmp_path)
+    with pytest.raises(KeyboardInterrupt), store.transaction(virtuals=["a"]):
+        _virtual(store, "a").last_effect = None
         raise KeyboardInterrupt
-    assert store.data.port == 8888
+    assert _virtual(store, "a").last_effect == "rainbow"
 
 
 def test_a_failed_transaction_saves_nothing(
@@ -532,8 +571,8 @@ def test_a_failed_transaction_saves_nothing(
     store = _store_with_virtuals(tmp_path)
     on_disk = (tmp_path / "config.json").read_text()
     written = _record_writes(store, monkeypatch)
-    with pytest.raises(_Refused), store.transaction() as data:
-        data.port = 1
+    with pytest.raises(_Refused), store.transaction(virtuals=["a"]):
+        _virtual(store, "a").last_effect = None
         store.request_save()  # no loop runs: this would write at once
         raise _Refused
     assert written == []
@@ -546,8 +585,8 @@ async def test_a_failed_transaction_schedules_no_save_on_the_loop(
     store = _store_with_virtuals(tmp_path)
     store.attach_loop(asyncio.get_running_loop())
     written = _record_writes(store, monkeypatch)
-    with pytest.raises(_Refused), store.transaction() as data:
-        data.port = 1
+    with pytest.raises(_Refused), store.transaction(virtuals=["a"]):
+        _virtual(store, "a").last_effect = None
         store.request_save()
         raise _Refused
     assert store._save_handle is None
@@ -559,15 +598,16 @@ def test_a_transaction_saves_once_at_its_end(
 ) -> None:
     store = _store_with_virtuals(tmp_path)
     written = _record_writes(store, monkeypatch)
-    with store.transaction() as data:
-        data.port = 1
+    with store.transaction(virtuals=["a"]):
+        _virtual(store, "a").last_effect = None
         store.request_save()  # deferred: nothing is written half done
         assert written == []
-        data.port_s = 2
+        _virtual(store, "a").active = False
         store.request_save()
     assert len(written) == 1
     on_disk = json.loads((tmp_path / "config.json").read_text())
-    assert (on_disk["port"], on_disk["port_s"]) == (1, 2)
+    stored_a = on_disk["virtuals"][0]
+    assert stored_a["active"] is False and "last_effect" not in stored_a
 
 
 def test_a_transaction_saves_even_without_a_request(
@@ -575,8 +615,8 @@ def test_a_transaction_saves_even_without_a_request(
 ) -> None:
     store = _store_with_virtuals(tmp_path)
     written = _record_writes(store, monkeypatch)
-    with store.transaction() as data:
-        data.port = 1
+    with store.transaction(virtuals=["a"]):
+        _virtual(store, "a").active = False
     assert len(written) == 1
 
 
@@ -586,8 +626,8 @@ async def test_a_transaction_on_the_loop_schedules_one_save(
     store = _store_with_virtuals(tmp_path)
     store.attach_loop(asyncio.get_running_loop())
     written = _record_writes(store, monkeypatch)
-    with store.transaction() as data:
-        data.port = 1
+    with store.transaction(virtuals=["a"]):
+        _virtual(store, "a").active = False
         store.request_save()
         assert store._save_handle is None
     assert store._save_handle is not None
@@ -600,15 +640,29 @@ def test_a_nested_transaction_joins_the_outer_one(
 ) -> None:
     store = _store_with_virtuals(tmp_path)
     written = _record_writes(store, monkeypatch)
-    with pytest.raises(_Refused), store.transaction() as data:
-        data.port = 1
-        with store.transaction():
-            data.port_s = 2
+    with pytest.raises(_Refused), store.transaction(virtuals=["a"]):
+        _virtual(store, "a").active = False
+        with store.transaction(virtuals=["a"]):
+            _virtual(store, "a").last_effect = None
         assert written == []  # the inner one does not save
         raise _Refused
     # The outer failure undoes the inner block's change too.
-    assert (store.data.port, store.data.port_s) == (8888, 8443)
+    assert _virtual(store, "a").active is None
+    assert _virtual(store, "a").last_effect == "rainbow"
     assert written == []
+
+
+def test_an_inner_transaction_adds_the_entries_it_names(tmp_path: Path) -> None:
+    store = _store_with_virtuals(tmp_path)
+    with pytest.raises(_Refused), store.transaction(virtuals=["a"]):
+        _virtual(store, "a").active = False
+        with store.transaction(virtuals=["b"]):
+            _virtual(store, "b").last_effect = "rainbow"
+        # Joined: b is not restored when the inner block ends normally.
+        assert _virtual(store, "b").last_effect == "rainbow"
+        raise _Refused
+    assert _virtual(store, "a").active is None
+    assert _virtual(store, "b").last_effect is None
 
 
 def test_a_failed_inner_transaction_is_undone_with_the_outer_one(
@@ -616,29 +670,30 @@ def test_a_failed_inner_transaction_is_undone_with_the_outer_one(
 ) -> None:
     store = _store_with_virtuals(tmp_path)
     written = _record_writes(store, monkeypatch)
-    with store.transaction() as data:
-        data.port = 1
-        with pytest.raises(_Refused), store.transaction():
-            data.port_s = 2
+    with store.transaction(virtuals=["a"]):
+        _virtual(store, "a").active = False
+        with pytest.raises(_Refused), store.transaction(virtuals=["a"]):
+            _virtual(store, "a").last_effect = None
             raise _Refused
         # Only the outermost transaction restores: the inner change stays.
-        assert data.port_s == 2
-    assert (store.data.port, store.data.port_s) == (1, 2)
+        assert _virtual(store, "a").last_effect is None
+    assert _virtual(store, "a").active is False
+    assert _virtual(store, "a").last_effect is None
     assert len(written) == 1
 
 
 def test_a_transaction_on_another_thread_cannot_join(tmp_path: Path) -> None:
-    store = ConfigStore.load(str(tmp_path))
+    store = _store_with_virtuals(tmp_path)
     refused: list[BaseException] = []
 
     def open_on_another_thread() -> None:
         try:
-            with store.transaction():
+            with store.transaction(virtuals=["b"]):
                 pass
         except RuntimeError as err:
             refused.append(err)
 
-    with store.transaction():
+    with store.transaction(virtuals=["a"]):
         thread = threading.Thread(target=open_on_another_thread)
         thread.start()
         thread.join()
@@ -649,9 +704,9 @@ def test_save_requests_from_another_thread_are_not_deferred(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # No loop runs, so another thread's request writes at once, as before.
-    store = ConfigStore.load(str(tmp_path))
+    store = _store_with_virtuals(tmp_path)
     written = _record_writes(store, monkeypatch)
-    with store.transaction():
+    with store.transaction(virtuals=["a"]):
         thread = threading.Thread(target=store.request_save)
         thread.start()
         thread.join()

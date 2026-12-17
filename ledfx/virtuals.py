@@ -1829,8 +1829,8 @@ class Virtuals:
         attempted: list[str] = []
         try:
             # Saves once at the end; when a step raises, the transaction puts
-            # the stored data back and saves nothing.
-            with self._ledfx.config_store.transaction():
+            # this virtual's stored entry back and saves nothing.
+            with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
                 if changes.segments is not None:
                     attempted.append("segments")
                     self._apply_segments(virtual, changes.segments)
@@ -1961,7 +1961,7 @@ class Virtuals:
         running effect and the active flag are undone here."""
         old_active = virtual.active
         old_effect = virtual._active_effect
-        with self._ledfx.config_store.transaction():
+        with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             try:
                 self._set_active(virtual, active)
             except Exception:
