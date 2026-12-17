@@ -282,9 +282,8 @@ class TestPutSendspinServer:
 
     @pytest.mark.parametrize("always_on", [False, True])
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
-    async def test_idle_timeout_during_edit(self, _, always_on):
+    async def test_idle_timeout_during_edit(self, _, always_on: bool):
         audio = self.mock_ledfx.audio = object.__new__(AudioInputSource)
-        audio._callbacks = []
         audio._timer = MagicMock()
         audio._should_always_keep_active = MagicMock(return_value=always_on)
         audio.activate = MagicMock()
@@ -295,6 +294,7 @@ class TestPutSendspinServer:
             _last_device_name="SENDSPIN: living-room",
             _audio_stream_active=True,
             _stream=stream,
+            _callbacks=[],
         ):
             response = await self.client.put(
                 "/api/sendspin/servers/living-room", json={"client_name": "New name"}

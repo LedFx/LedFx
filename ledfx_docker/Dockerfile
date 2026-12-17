@@ -34,7 +34,7 @@ WORKDIR /home/ledfx
 COPY --from=build /app/.venv /app/.venv
 USER ledfx
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
-    CMD python -c "import json,os,urllib.request; addr=open(os.environ['LEDFX_HTTP_ADDRESS_FILE']).read(); exit(not json.load(urllib.request.urlopen(f'http://{addr}/api/info', timeout=4))['features']['sendspin'])"
+    CMD python -c "import json,os,urllib.request as req; addr=open(os.environ['LEDFX_HTTP_ADDRESS_FILE']).read(); direct=req.build_opener(req.ProxyHandler({})); exit(not json.load(direct.open(f'http://{addr}/api/info', timeout=4))['features']['sendspin'])"
 EXPOSE 8888/tcp
 ENTRYPOINT ["ledfx", "-c", "/home/ledfx/ledfx-config"]
 
