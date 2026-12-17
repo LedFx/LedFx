@@ -6,6 +6,7 @@ from aiohttp import web
 from ledfx.api import RestEndpoint
 from ledfx.configuration.models import AudioInputConfig, validate_dict
 from ledfx.effects.audio import AudioInputSource
+from ledfx.sendspin.config import eager_start
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -80,6 +81,9 @@ class AudioDevicesEndpoint(RestEndpoint):
 
         if self._ledfx.audio:
             self._ledfx.audio.update_config(cfg.audio.model_dump())
+        elif cfg.audio.audio_device_name.startswith("SENDSPIN:"):
+            # A headless first boot has no audio instance until a source is chosen.
+            eager_start(self._ledfx)
 
         self._ledfx.config_store.request_save()
 

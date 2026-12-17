@@ -1,4 +1,5 @@
 import logging
+import os
 import queue
 import threading
 import time
@@ -11,9 +12,13 @@ import aubio
 import numpy as np
 import samplerate
 
+SENDSPIN_ONLY = os.getenv("LEDFX_SENDSPIN_ONLY") == "1"
 _sounddevice_error: Exception | None = None
 try:
-    import sounddevice as sd
+    if SENDSPIN_ONLY:
+        sd = None
+    else:
+        import sounddevice as sd
 except Exception as err:  # noqa: BLE001
     # sounddevice starts PortAudio when it is imported. Without a PortAudio
     # library, or with one that cannot start (Ubuntu 26.04's fails when no
@@ -57,6 +62,8 @@ def _load_sounddevice():
     cannot start.
     """
     global sd
+    if SENDSPIN_ONLY:
+        return None
     if sd is None:
         try:
             import sounddevice
@@ -457,7 +464,7 @@ class AudioInputSource:
                 "max_input_channels": 1,
                 "client": client,
             }
-            for client in WEB_AUDIO_CLIENTS
+            for client in (() if SENDSPIN_ONLY else WEB_AUDIO_CLIENTS)
         )
         if SENDSPIN_AVAILABLE:
             sendspin_idx = next(
@@ -727,6 +734,9 @@ class AudioInputSource:
         )
 
         configured_name = self._config.audio_device_name
+        if SENDSPIN_ONLY and not configured_name.startswith("SENDSPIN:"):
+            _LOGGER.warning("Select a Sendspin input to replace %r", configured_name)
+            return
         if configured_name.startswith("SENDSPIN:"):
             sendspin_idx = self.get_device_index_by_name(configured_name)
             device_idx = sendspin_idx if sendspin_idx != -1 else None
@@ -1001,8 +1011,8 @@ class AudioInputSource:
         configured_name = (
             self._config.audio_device_name if hasattr(self, "_config") else ""
         )
-        if isinstance(configured_name, str) and configured_name.startswith("SENDSPIN:"):
-            return True
+        if configured_name or SENDSPIN_ONLY:
+            return configured_name.startswith("SENDSPIN:")
 
         device_idx = self._config.audio_device if hasattr(self, "_config") else None
         result = is_sendspin_always_on(
@@ -1033,6 +1043,16 @@ class AudioInputSource:
                 self._timer.cancel()
             self._timer = threading.Timer(5.0, self.check_and_deactivate)
             self._timer.start()
+
+    def activate_if_needed(self):
+        """Recheck demand after closing a stream, even if its idle timer fired."""
+        if not AudioInputSource._audio_stream_active and (
+            len(self._callbacks) > self._subscriber_threshold
+            or self._should_always_keep_active()
+        ):
+            self.activate()
+            # The last subscriber can leave while the replacement is opening.
+            self.check_and_deactivate()
 
     def check_and_deactivate(self):
         if self._timer is not None:
