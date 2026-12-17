@@ -2750,13 +2750,14 @@ class VirtualManager:
             )
         # A temporary effect stores nothing: its end brings back what is
         # stored, effect and pause state.
-        if store and fallback is None:
+        stores_effect = store and not starts_temporary
+        if stores_effect:
             virtual.update_effect_config(effect)
         if keep_active:
             if virtual.active != was_active:
                 virtual.active = was_active
                 self.check_and_deactivate_devices()
-        elif store and fallback is None and virtual.entry is not None:
+        elif stores_effect and virtual.entry is not None:
             virtual.entry.active = virtual.active
 
     def _discard_refused(self, virtual: Virtual, effect: Effect) -> None:
