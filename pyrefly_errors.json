@@ -16528,13 +16528,6 @@
       "severity": "error"
     },
     {
-      "column": 29,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_highlight` is missing an annotation for parameter `state`",
-      "severity": "error"
-    },
-    {
       "column": 36,
       "path": "ledfx/virtuals.py",
       "name": "implicit-any-parameter",
@@ -16696,13 +16689,6 @@
       "severity": "error"
     },
     {
-      "column": 29,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`update_config` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 22,
       "path": "ledfx/virtuals.py",
       "name": "implicit-any-parameter",
@@ -16854,13 +16840,6 @@
       "path": "ledfx/virtuals.py",
       "name": "implicit-any-parameter",
       "concise_description": "`reset_for_core` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`cleanup_effects` is missing an annotation for parameter `e`",
       "severity": "error"
     },
     {

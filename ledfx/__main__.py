@@ -355,7 +355,7 @@ def entry_point(icon=None):
         icon.stop()
 
     # Normal user shutdowns remain successful; CI success is only valid in CI mode.
-    if exit_code in (2, 3) or (args.ci_smoke_test and exit_code == 5):
+    if exit_code in (2, 3, 6) or (args.ci_smoke_test and exit_code == 5):
         return 0
     return exit_code if exit_code is not None else 1
 
