@@ -452,15 +452,23 @@ def _run_loop_callbacks(ledfx: MagicMock) -> None:
     ledfx.loop.call_soon_threadsafe.reset_mock()
 
 
+def _end_fallback_handed_over(
+    ledfx: MagicMock, virtual: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Run one render frame, which hands a fired fallback's end to the
+    loop, then run what was handed over."""
+    errors: list[Exception] = []
+    _start_one_frame(virtual, monkeypatch, errors).join(timeout=5)
+    assert errors == []
+    _run_loop_callbacks(ledfx)
+
+
 def _end_fallback(
     ledfx: MagicMock, virtual: Virtual, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """End the fallback as its timer does."""
     virtual.fallback_fire_set()
-    errors: list[Exception] = []
-    _start_one_frame(virtual, monkeypatch, errors).join(timeout=5)
-    assert errors == []
-    _run_loop_callbacks(ledfx)
+    _end_fallback_handed_over(ledfx, virtual, monkeypatch)
 
 
 def test_a_queued_fallback_end_leaves_a_newer_temporary_effect_running(
@@ -480,6 +488,43 @@ def test_a_queued_fallback_end_leaves_a_newer_temporary_effect_running(
     assert virtual.fallback_active is True
     assert virtual.active is True  # the newer temporary effect still runs
     virtual.fallback_clear()
+
+
+def test_a_temporary_effect_started_after_the_fallback_fired_keeps_running(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The fallback fires, then a new temporary effect starts before the
+    # render thread hands the end to the loop: the end is for the old one.
+    virtual = _temporary_on_paused(ledfx)
+    virtual.fallback_fire_set()
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}), fallback=5.0)
+
+    _end_fallback_handed_over(ledfx, virtual, monkeypatch)
+
+    assert virtual.fallback_active is True
+    assert virtual.active is True  # the newer temporary effect still runs
+    virtual.fallback_clear()
+
+
+def test_a_queued_fallback_end_leaves_a_replaced_virtual_alone(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The end is queued; then the virtual is replaced by a new one with the
+    # same id, which starts its own (first) temporary effect.
+    virtual = _temporary_on_paused(ledfx)
+    virtual.fallback_fire_set()
+    errors: list[Exception] = []
+    _start_one_frame(virtual, monkeypatch, errors).join(timeout=5)
+    assert errors == []
+    virtual.fallback_clear()
+    replacement = reload_virtual(ledfx, BIRD)
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}), fallback=5.0)
+    assert replacement.fallbacks_started == virtual.fallbacks_started
+
+    _run_loop_callbacks(ledfx)
+
+    assert replacement.fallback_active is True
+    replacement.fallback_clear()
 
 
 def test_a_fallback_ending_after_the_loop_closed_keeps_the_render_thread(
