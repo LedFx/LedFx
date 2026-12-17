@@ -12,8 +12,9 @@ import pytest
 
 import ledfx.scenes as scenes_module
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import Playlist, Scene
-from ledfx.errors import Conflict, SafeMode
+from ledfx.configuration.models import Playlist, Scene, SceneVirtual
+from ledfx.effects import DummyEffect
+from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.events import PlaylistAdvancedEvent, SceneActivatedEvent
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import Scenes
@@ -113,7 +114,9 @@ def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
     for call in (
         lambda: scenes.activate("refused"),
         lambda: scenes.deactivate("plain"),
-        lambda: scenes.create({"name": "New", "virtuals": ["dj bird"]}),
+        lambda: scenes.create(Scene(name="New")),
+        lambda: scenes.replace("plain", Scene(name="New")),
+        lambda: scenes.rename("plain", "New"),
         lambda: scenes.destroy("plain"),
     ):
         with pytest.raises(SafeMode):
@@ -122,9 +125,60 @@ def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
     assert running(ledfx, "dj bird") == "singleColor"
     assert running(ledfx, "matrix") is None
     assert entry.effect == stored
-    assert "plain" in ledfx.config.scenes
+    assert ledfx.config.scenes["plain"].name == "Plain"
     assert "new" not in ledfx.config.scenes
     assert activated_events(ledfx) == []
+
+
+def test_create_never_replaces_a_scene(ledfx: MagicMock, scenes: Scenes) -> None:
+    """A new scene takes the id its name makes, numbered past those taken."""
+    assert scenes.create(Scene(name="Fresh!")) == "fresh"
+    assert scenes.create(Scene(name="Plain")) == "plain-1"
+    assert scenes.create(Scene(name="plain")) == "plain-2"
+    assert ledfx.config.scenes["plain"].name == "Plain"
+    assert ledfx.config.scenes["plain-2"].name == "plain"
+    assert ledfx.config_store.request_save.call_count == 3
+
+
+def test_replace_and_rename_change_only_that_scene(
+    ledfx: MagicMock, scenes: Scenes
+) -> None:
+    scenes.replace("plain", Scene(name="Other", scene_tags="x"))
+    scenes.rename("stopper", "Halt")
+    assert ledfx.config.scenes["plain"] == Scene(name="Other", scene_tags="x")
+    assert ledfx.config.scenes["stopper"].name == "Halt"
+    assert ledfx.config.scenes["stopper"].virtuals == {
+        "dj bird": SceneVirtual(action="stop")
+    }
+    assert ledfx.config_store.request_save.call_count == 2
+
+
+def test_replace_and_rename_refuse_an_unknown_scene(scenes: Scenes) -> None:
+    with pytest.raises(NotFound):
+        scenes.replace("nothere", Scene(name="X"))
+    with pytest.raises(NotFound):
+        scenes.rename("nothere", "X")
+
+
+def test_a_snapshot_holds_what_each_virtual_runs(
+    ledfx: MagicMock, scenes: Scenes
+) -> None:
+    scenes.activate("plain")
+    # A copy or span transition puts a placeholder in as the active effect:
+    # it has no type or config to keep.
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix._active_effect = DummyEffect(matrix.pixel_count)
+
+    snapshot = scenes.snapshot_virtuals()
+
+    assert list(snapshot) == ["dj bird", "mirror", "empty", "matrix"]
+    bird = snapshot["dj bird"]
+    assert bird.type == "singleColor"
+    assert bird.config is not None
+    assert bird.config["color"] == "#ff0000"
+    assert snapshot["mirror"] == SceneVirtual()
+    assert snapshot["matrix"] == SceneVirtual()
+    matrix._active_effect = None
 
 
 def test_stop_and_deactivate_clear_the_stored_effect(

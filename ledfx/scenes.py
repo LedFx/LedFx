@@ -1,16 +1,21 @@
 import asyncio
 import logging
 from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Scene, SceneVirtual
 from ledfx.configuration.presets import configs_match, filter_config_for_comparison
+from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode, ensure_writable
 from ledfx.events import SceneActivatedEvent, SceneDeletedEvent
 from ledfx.presets import ledfx_presets
 from ledfx.utils import generate_default_config, generate_id
+
+if TYPE_CHECKING:
+    from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,14 +49,6 @@ class Scenes:
     def _scenes(self) -> dict[str, Scene]:
         return self._ledfx.config.scenes
 
-    def existing_virtual_ids(self, virtual_ids: list[str]) -> list[str]:
-        """Drop ids of virtuals that do not exist (was SCENE_SCHEMA's validator)."""
-        return [
-            virtual_id
-            for virtual_id in virtual_ids
-            if self._ledfx.virtuals.get(virtual_id)
-        ]
-
     def save_to_config(self):
         self._ledfx.config_store.request_save()
 
@@ -59,23 +56,61 @@ class Scenes:
         # maybe use this to sanitise scenes on startup or smth
         pass
 
-    def create(self, scene_config, scene_id=None):
-        """Creates a scene of current effects of specified virtuals if no ID given, else updates one with matching id"""
+    def create(self, scene: Scene) -> str:
+        """Store a new scene and save. It never replaces one: its id is made
+        from its name ("my-scene"), numbered past the ids already taken
+        ("my-scene-1", "my-scene-2", ...). Returns the id."""
         ensure_writable(self._ledfx)
-        virtual_effects = {}
-        for virtual_id in self.existing_virtual_ids(scene_config["virtuals"]):
-            virtual = self._ledfx.virtuals.get(virtual_id)
-            effect = {}
-            if virtual.active_effect:
-                effect["type"] = virtual.active_effect.type
-                effect["config"] = virtual.active_effect.config.as_dict()
-            virtual_effects[virtual_id] = effect
-        scene = Scene.model_validate({**scene_config, "virtuals": virtual_effects})
-        scene_id = scene_id if scene_id in self._scenes else generate_id(scene.name)
-
-        # Update the scene if it already exists, else create it
+        name_id = generate_id(scene.name)
+        scene_id = name_id
+        copy_number = 1
+        while scene_id in self._scenes:
+            scene_id = f"{name_id}-{copy_number}"
+            copy_number += 1
         self._scenes[scene_id] = scene
         self.save_to_config()
+        return scene_id
+
+    def replace(self, scene_id: str, scene: Scene) -> None:
+        """Store scene as the new definition of scene_id, and save.
+
+        Raises NotFound when there is no such scene."""
+        ensure_writable(self._ledfx)
+        if scene_id not in self._scenes:
+            raise NotFound("Scene", scene_id)
+        self._scenes[scene_id] = scene
+        self.save_to_config()
+
+    def rename(self, scene_id: str, name: str) -> None:
+        """Give scene_id a new name, and save. Its id stays the same.
+
+        Raises NotFound when there is no such scene, and ValidationError
+        for a name the Scene model refuses (the name is then unchanged)."""
+        ensure_writable(self._ledfx)
+        scene = self.get(scene_id)
+        if scene is None:
+            raise NotFound("Scene", scene_id)
+        scene.name = name
+        self.save_to_config()
+
+    def snapshot_virtuals(self) -> dict[str, SceneVirtual]:
+        """What every virtual runs now, as scene entries by virtual id: the
+        effect's type and config, or an empty entry when nothing runs."""
+        return {
+            virtual.id: self._running_effect_entry(virtual)
+            for virtual in self._ledfx.virtuals.values()
+        }
+
+    def _running_effect_entry(self, virtual: "Virtual") -> SceneVirtual:
+        effect = virtual.active_effect
+        if effect is None:
+            return SceneVirtual()
+        if isinstance(effect, DummyEffect):
+            # The placeholder of a copy or span transition looks active even
+            # when the virtual is not; it has no type or config to keep.
+            _LOGGER.debug("Skipping DummyEffect for virtual %s", virtual.id)
+            return SceneVirtual()
+        return SceneVirtual(type=effect.type, config=effect.config.as_dict())
 
     def activate_in(self, scene_id: str, delay: float) -> None:
         """Activate a scene after delay seconds, replacing any pending one."""
@@ -397,5 +432,5 @@ class Scenes:
     def values(self):
         return self._scenes.values()
 
-    def get(self, *args):
-        return self._scenes.get(*args)
+    def get(self, scene_id: str) -> Scene | None:
+        return self._scenes.get(scene_id)

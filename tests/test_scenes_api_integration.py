@@ -1,6 +1,7 @@
 """Integration tests for scenes API with action field support."""
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -386,20 +387,26 @@ class V1Reply:
 V1_DELETE_ROUTES = ["/api/scenes", "/api/scenes/{scene_id}"]
 
 
+async def send_to_scenes_route(
+    ledfx: MagicMock, method: str, body: Mapping[str, object]
+) -> V1Reply:
+    """Send a request to /api/scenes, as a client would."""
+    http_status, reply = await _call(ScenesEndpoint(ledfx), method, body)
+    payload = reply.get("payload", {})
+    return V1Reply(http_status, reply["status"], payload.get("reason"))
+
+
 async def delete_scene_through_v1(
     ledfx: MagicMock, route: str, scene_id: str
 ) -> V1Reply:
     """DELETE a scene through one of V1_DELETE_ROUTES, as a request would."""
     if route == "/api/scenes":
-        http_status, body = await _call(
-            ScenesEndpoint(ledfx), "DELETE", {"id": scene_id}
-        )
-    else:
-        http_status, body = await _call(
-            SceneEndpoint(ledfx), "DELETE", {}, scene_id=scene_id
-        )
-    payload = body.get("payload", {})
-    return V1Reply(http_status, body["status"], payload.get("reason"))
+        return await send_to_scenes_route(ledfx, "DELETE", {"id": scene_id})
+    http_status, reply = await _call(
+        SceneEndpoint(ledfx), "DELETE", {}, scene_id=scene_id
+    )
+    payload = reply.get("payload", {})
+    return V1Reply(http_status, reply["status"], payload.get("reason"))
 
 
 def core_with_doomed_scene() -> MagicMock:
@@ -440,4 +447,33 @@ async def test_v1_delete_is_refused_in_safe_mode(route: str) -> None:
     )
     assert "doomed" in ledfx.config.scenes
     assert deleted_scene_ids(ledfx) == []
+    ledfx.config_store.request_save.assert_not_called()
+
+
+# Each v1 request that creates or changes scene "doomed".
+V1_SCENE_WRITES: dict[str, tuple[str, Mapping[str, object]]] = {
+    "create": ("POST", {"name": "New", "virtuals": {}}),
+    "create-from-snapshot": ("POST", {"name": "New"}),
+    "update": ("POST", {"id": "doomed", "name": "Changed"}),
+    "rename": ("PUT", {"id": "doomed", "action": "rename", "name": "Changed"}),
+}
+
+
+@pytest.mark.parametrize(
+    ("method", "body"), list(V1_SCENE_WRITES.values()), ids=list(V1_SCENE_WRITES)
+)
+async def test_v1_scene_writes_are_refused_in_safe_mode(
+    method: str, body: Mapping[str, object]
+) -> None:
+    """They went through the Scenes manager's safe-mode check: a change that
+    could never be saved is refused, not made in memory only."""
+    ledfx = core_with_doomed_scene()
+    enter_safe_mode(ledfx)
+    reply = await send_to_scenes_route(ledfx, method, body)
+    assert reply == V1Reply(
+        200,
+        "failed",
+        "Config changes are disabled in safe mode: config.json is not valid JSON",
+    )
+    assert ledfx.config.scenes == {"doomed": Scene(name="Doomed")}
     ledfx.config_store.request_save.assert_not_called()
