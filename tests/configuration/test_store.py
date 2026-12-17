@@ -595,6 +595,27 @@ async def test_a_transaction_on_the_loop_schedules_one_save(
     assert len(written) == 1
 
 
+def test_a_transaction_without_save_leaves_the_save_to_its_caller(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = _store_with_virtuals(tmp_path)
+    written = _record_writes(store, monkeypatch)
+    with store.transaction(save=False) as data:
+        data.port = 1
+        store.request_save()  # dropped: the caller decides
+    assert written == []
+    store.request_save()
+    assert len(written) == 1
+
+
+def test_a_failed_transaction_without_save_still_restores(tmp_path: Path) -> None:
+    store = _store_with_virtuals(tmp_path)
+    with pytest.raises(_Refused), store.transaction(save=False) as data:
+        data.port = 1
+        raise _Refused
+    assert store.data.port == 8888
+
+
 def test_a_nested_transaction_joins_the_outer_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

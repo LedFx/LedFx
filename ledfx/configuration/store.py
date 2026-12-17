@@ -405,7 +405,7 @@ class ConfigStore:
         self.request_save()
 
     @contextlib.contextmanager
-    def transaction(self) -> Iterator[LedFxConfig]:
+    def transaction(self, *, save: bool = True) -> Iterator[LedFxConfig]:
         """For stored changes that must land together: all of them or none.
 
         Yields self.data. On entry the data is deep-copied. If the block
@@ -416,9 +416,15 @@ class ConfigStore:
         requested; request_save() calls made inside the block on this
         thread wait for it, so nothing half done is written.
 
+        With save=False a block that ends normally requests no save, and
+        the requests made inside it are dropped: the caller requests one
+        itself when the block changed something (a bulk change that may
+        update nothing).
+
         A transaction opened inside another joins it: only the outermost
-        one copies, restores and saves. An inner block's changes are
-        therefore undone only when the outer block fails.
+        one copies, restores and saves (its save flag decides). An inner
+        block's changes are therefore undone only when the outer block
+        fails.
 
         Only stored data is covered; the caller undoes runtime state
         (running effects, Virtual objects) itself. The block must not
@@ -444,7 +450,8 @@ class ConfigStore:
             raise
         finally:
             self._open_transaction = None
-        self.request_save()
+        if save:
+            self.request_save()
 
     # ---- lookups ---------------------------------------------------------
     def device_entry(self, id: str) -> DeviceEntry | None:
