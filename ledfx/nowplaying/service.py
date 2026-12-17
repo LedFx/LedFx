@@ -20,6 +20,7 @@ from ledfx.assets import (
 )
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import GlobalEffectUpdate, NowPlayingConfig
+from ledfx.configuration.presets import resolve_preset
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import (
     NowPlayingArtworkChangedEvent,
@@ -611,15 +612,16 @@ class NowPlayingService:
         duration = track_text_cfg["duration"]
         preset_name = track_text_cfg.get("preset", "")
 
-        # Resolve preset config: ledfx_presets first, then user_presets
-        effect_config = {}
+        effect_config: dict[str, object] = {}
         if preset_name:
-            builtin = ledfx_presets.get("texter2d", {}).get(preset_name)
-            user = self._ledfx.config.user_presets.get("texter2d", {}).get(preset_name)
-            if builtin and builtin["config"]:
-                effect_config = dict(builtin["config"])
-            elif user is not None:
-                effect_config = dict(user.config)
+            preset_config = resolve_preset(
+                "texter2d",
+                preset_name,
+                user_presets=self._ledfx.config.user_presets,
+                effects=self._ledfx.effects,
+            )
+            if preset_config is not None:
+                effect_config = preset_config
 
         effect_config["text"] = text
         return self._set_effect_on_virtuals(

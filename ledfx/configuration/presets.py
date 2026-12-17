@@ -1,11 +1,21 @@
 """Preset lookup and effect-config comparison (ignoring UI-only keys)."""
 
 from collections.abc import Mapping
+from typing import TYPE_CHECKING, Literal
 
 from ledfx.configuration.models import Preset
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.presets import ledfx_presets
-from ledfx.utils import generate_defaults
+from ledfx.utils import generate_default_config, generate_defaults
+
+if TYPE_CHECKING:
+    from ledfx.effects import EffectRegistry
+
+RESET_PRESET_ID = "reset"
+"""The built-in preset every effect has: its default settings."""
+
+PresetCategory = Literal["ledfx_presets", "user_presets"]
+"""The built-in presets or the user's, as the v1 presets API names them."""
 
 UI_ONLY_KEYS_IGNORED_FOR_CONFIG_COMPARISON = [
     "advanced",
@@ -102,13 +112,38 @@ def preset_category(
     return user_presets if category == "user_presets" else ledfx_presets
 
 
-def preset_config(
-    user_presets: dict[str, dict[str, Preset]],
-    category: str,
-    effect_id: str,
+def resolve_preset(
+    effect_type: str,
     preset_id: str,
-) -> dict[str, object]:
-    """A stored preset's effect config. Raises KeyError if it does not exist."""
-    if category == "user_presets":
-        return user_presets[effect_id][preset_id].config
-    return ledfx_presets[effect_id][preset_id]["config"]
+    *,
+    user_presets: Mapping[str, Mapping[str, Preset]],
+    effects: "EffectRegistry",
+    category: PresetCategory | None = None,
+) -> dict[str, object] | None:
+    """The settings a preset gives an effect, or None when there is no such
+    preset. Every preset lookup goes through here.
+
+    The built-in presets come first, then the user's, so a user preset with a
+    built-in's id is found only by asking for category "user_presets". The
+    built-in "reset" is the effect's default settings; an effect type the
+    registry does not know has none. A category searches only that library.
+    The settings returned are a copy, the caller's to change.
+    """
+    search_builtin = category is None or category == "ledfx_presets"
+    search_user = category is None or category == "user_presets"
+
+    if search_builtin:
+        if preset_id == RESET_PRESET_ID:
+            if effect_type not in effects.types():
+                return None
+            return generate_default_config(effects, effect_type)
+        builtin = ledfx_presets.get(effect_type, {}).get(preset_id)
+        if builtin is not None:
+            return dict(builtin["config"])
+
+    if search_user:
+        user = user_presets.get(effect_type, {}).get(preset_id)
+        if user is not None:
+            return dict(user.config)
+
+    return None

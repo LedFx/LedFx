@@ -2,6 +2,7 @@ import itertools
 import logging
 import threading
 import timeit
+from collections.abc import Mapping
 
 # from ledfx.effects.audio import FREQUENCY_RANGES
 from functools import lru_cache
@@ -550,3 +551,12 @@ class EffectRegistry(RegistryLoader[Effect]):
     def __init__(self, ledfx):
         super().__init__(ledfx=ledfx, cls=Effect, package=self.PACKAGE_NAME)
         self._ledfx.audio = None
+
+    def validate_config(
+        self, type_id: str, settings: Mapping[str, object]
+    ) -> PluginConfig:
+        """The effect type's own config for these settings, validated by its
+        model; settings left out take their defaults. Every conversion from
+        raw settings to an effect's config goes through here. Raises
+        ValidationError for a bad value and KeyError for an unknown type."""
+        return self.get_class(type_id).config_model().model_validate(settings)

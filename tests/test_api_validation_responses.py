@@ -3,6 +3,7 @@ the catch-all 202 or a 500, and a rejected request changes nothing."""
 
 import json
 import threading
+from functools import partial
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -41,6 +42,7 @@ from ledfx.configuration.models import Preset, Segment, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device, DeviceManager, SerialDevice
 from ledfx.devices.dummy import DummyDevice
+from ledfx.effects import EffectRegistry
 from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
@@ -621,6 +623,10 @@ async def test_effect_put_without_type_updates_the_active_effect() -> None:
     ledfx, virtual = _with_virtual()
     virtual.active_effect.config = PluginConfig.model_validate({})
     ledfx.effects.get_class.return_value.config_model.return_value = PluginConfig
+    # The real conversion, over the mocked effect class.
+    ledfx.effects.validate_config.side_effect = partial(
+        EffectRegistry.validate_config, ledfx.effects
+    )
     virtual.active_effect.name = "Single Color"
     body = {"config": {"brightness": 0.5}}
     _, response = await _call(

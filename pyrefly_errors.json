@@ -13959,13 +13959,6 @@
       "severity": "error"
     },
     {
-      "column": 25,
-      "path": "ledfx/nowplaying/service.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/nowplaying/service.py",
       "name": "implicit-any-parameter",
@@ -14411,20 +14404,6 @@
       "path": "ledfx/scenes.py",
       "name": "implicit-any-parameter",
       "concise_description": "`activate` is missing an annotation for parameter `save_config_after`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_resolve_preset` is missing an annotation for parameter `effect_type`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_resolve_preset` is missing an annotation for parameter `preset_name`",
       "severity": "error"
     },
     {

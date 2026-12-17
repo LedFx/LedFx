@@ -2322,14 +2322,15 @@ class VirtualManager:
             raise Invalid(f"Unknown effect type: {type_id}", loc=("body", "type"))
 
     def _defaults(self, type_id: str) -> PluginConfig:
-        return self._ledfx.effects.get_class(type_id).config_model().model_validate({})
+        return self._ledfx.effects.validate_config(type_id, {})
 
     def _stored_config(self, virtual: Virtual, type_id: str) -> PluginConfig:
         """The config this virtual last used for the type; Conflict when it no
         longer validates (the stored field is the problem, not the request)."""
-        model = self._ledfx.effects.get_class(type_id).config_model()
         try:
-            return model.model_validate(virtual.get_effects_config(type_id))
+            return self._ledfx.effects.validate_config(
+                type_id, virtual.get_effects_config(type_id)
+            )
         except ValidationError as err:
             raise _stale_stored(err) from err
 
@@ -2337,9 +2338,7 @@ class VirtualManager:
         """Invalid when the type's model refuses config, before anything is
         created (the model is the one _create_effect builds the effect with)."""
         try:
-            self._ledfx.effects.get_class(type_id).config_model().model_validate(
-                config.as_dict()
-            )
+            self._ledfx.effects.validate_config(type_id, config.as_dict())
         except ValidationError as err:
             raise _invalid_config(err) from err
 

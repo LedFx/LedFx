@@ -10,6 +10,7 @@ from PIL import Image
 from pydantic import ValidationError
 
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import Preset
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
@@ -1245,6 +1246,36 @@ class TestApplyTrackTextToVirtuals:
         assert effect.type == "texter2d"
         assert "T" in effect.config.as_dict()["text"]
         assert set_effect_spy.call_args.kwargs["fallback"] == 5.0
+
+    def test_a_user_preset_styles_the_text(
+        self, service_v: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> None:
+        ledfx_with_virtuals.config.user_presets["texter2d"] = {
+            "tall": Preset(name="tall", config={"height_percent": 90})
+        }
+        _enable(service_v, "track_text", [BIRD])
+        service_v._config["track_text"]["preset"] = "tall"
+
+        assert service_v._apply_track_text_to_virtuals() == 1
+        effect = ledfx_with_virtuals.virtuals.get_or_raise(BIRD).active_effect
+        assert effect.config.as_dict()["height_percent"] == 90
+        assert "T" in effect.config.as_dict()["text"]
+
+    def test_reset_gives_the_texter_defaults(
+        self, service_v: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> None:
+        """The built-in preset reset gives the defaults, as in the v1 API,
+        even when the user has a preset with that name."""
+        ledfx_with_virtuals.config.user_presets["texter2d"] = {
+            "reset": Preset(name="reset", config={"height_percent": 90})
+        }
+        _enable(service_v, "track_text", [BIRD])
+        service_v._config["track_text"]["preset"] = "reset"
+
+        assert service_v._apply_track_text_to_virtuals() == 1
+        effect = ledfx_with_virtuals.virtuals.get_or_raise(BIRD).active_effect
+        defaults = type(effect).config_model().model_validate({}).as_dict()
+        assert effect.config.as_dict()["height_percent"] == defaults["height_percent"]
 
     def test_permanent_mode_no_fallback(self, service_v, set_effect_spy):
         _enable(service_v, "track_text", [BIRD], duration=0)
