@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Iterable
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -402,18 +403,20 @@ def test_a_re_sync_after_a_hold_is_not_a_wrap(
 def test_after_a_hold_across_the_beat_the_fallback_continues_from_it(
     monkeypatch: pytest.MonkeyPatch, then: str
 ) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(audio_module, "time", SimpleNamespace(time=lambda: clock[0]))
     # 0.97 after 0.02 is held at 1.02, though its raw wrap goes back a beat.
     source = _phase_source(monkeypatch, [0.98, 0.02, 0.97, 0.0])
 
     values = _run(source, 3)
     if then == "beats":
         source._phase_oscillator = False
+    clock[0] += 0.05
     values += _run(source, 1)
 
     assert values[:3] == pytest.approx([0.98, 1.02, 1.02])
-    # The beat counting runs on from 1.02, by the wall time since. Windows'
-    # clock may not have moved, and the time arithmetic rounds a little.
-    assert 1.02 - 1e-6 <= values[3] < 1.1
+    # The beat counting runs on from 1.02: 0.05 s at a 0.5 s beat is 0.1.
+    assert values[3] == pytest.approx(1.12)
 
 
 def test_a_large_step_back_across_the_beat_takes_the_count_back(
