@@ -18,10 +18,11 @@ from lifx.const import LIFX_UDP_PORT
 from lifx.exceptions import LifxTimeoutError
 from lifx.protocol import packets
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import Fps
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import NetworkedDevice, SubVirtual
 from ledfx.utils import AVAILABLE_FPS, async_fire_and_forget, generate_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -278,20 +279,30 @@ class LifxDevice(NetworkedDevice):
         except (LifxError, OSError) as e:
             _LOGGER.warning("LIFX %s: Detection failed: %s", self.config.name, e)
 
-    async def add_postamble(self):
-        """Create a strip virtual for each ring of a LIFX Mirror."""
+    @override
+    async def find_sub_virtuals(self) -> list[SubVirtual]:
+        """A strip virtual for each ring of a LIFX Mirror that has none yet."""
         if self._lifx_type != "mirror" or self._zone_count < 2:
-            return
+            return []
 
         front_count = self._front_zone_count or self._zone_count // 2
         rings = (
             ("Front", 0, front_count - 1),
             ("Back", front_count, self._zone_count - 1),
         )
+        sub_virtuals: list[SubVirtual] = []
         for name, start, end in rings:
             if self._ledfx.virtuals.get(generate_id(f"{self.name}-{name}")):
                 continue
-            self.sub_v(name, "mdi:mirror", [[start, end]], 1)
+            sub_virtuals.append(
+                SubVirtual(
+                    name=name,
+                    icon_name="mdi:mirror",
+                    pixel_ranges=[(start, end)],
+                    rows=1,
+                )
+            )
+        return sub_virtuals
 
     @property
     def pixel_count(self):

@@ -1849,13 +1849,6 @@
       "severity": "error"
     },
     {
-      "column": 27,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`sub_v` is missing an annotation for parameter `icon`",
-      "severity": "error"
-    },
-    {
       "column": 33,
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
@@ -2483,13 +2476,6 @@
       "path": "ledfx/devices/launchpad.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `LaunchpadDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `LaunchpadDevice.add_postamble` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {

@@ -4,6 +4,7 @@ import threading
 from abc import abstractmethod
 from collections.abc import Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager, nullcontext
+from dataclasses import dataclass
 from functools import cached_property, partial
 from typing import Annotated, ClassVar
 
@@ -17,6 +18,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_REQUIRED,
+    DeviceIdStr,
     EnumSource,
     Fps,
     FromSource,
@@ -46,6 +48,21 @@ from ledfx.utils import (
 
 _LOGGER = logging.getLogger(__name__)
 _MISSING = object()  # a key absent from the stored config
+
+
+@dataclass
+class SubVirtual:
+    """A part of a new device that gets a virtual of its own: a WLED
+    segment, a LIFX Mirror ring, a Launchpad pad group. The device finds
+    its parts (Device.find_sub_virtuals); the VirtualManager names and
+    creates their virtuals (VirtualManager.add_sub_virtuals)."""
+
+    name: str
+    # Used when the virtual's name suggests no icon of its own.
+    icon_name: str | None
+    # (first pixel, last pixel) on the device, one virtual segment each.
+    pixel_ranges: list[tuple[int, int]]
+    rows: int
 
 
 @BaseRegistry.no_registration
@@ -542,51 +559,14 @@ class Device(BaseRegistry):
             if hasattr(self, prop):
                 delattr(self, prop)
 
-    async def add_postamble(self):
-        # over ride in child classes for device specific behaviours
-        pass
+    async def find_sub_virtuals(self) -> list[SubVirtual]:
+        """The parts of this new device that get a virtual of their own.
 
-    def sub_v(self, name, icon, segs, rows):
-        compound_name = f"{self.name}-{name}"
-        _LOGGER.info("Creating a virtual for device %s", compound_name)
-        virtual_id = generate_id(compound_name)
-        icon_name = get_icon_name(compound_name)
-        if icon_name == "wled" and icon is not None:
-            icon_name = icon
-        virtual_config = {
-            "name": compound_name,
-            "icon_name": icon_name,
-            "transition_time": 0,
-            "rows": rows,
-        }
-
-        segments = []
-        for seg in segs:
-            segments.append([self.id, seg[0], seg[1], False])
-
-        # Create the virtual
-        virtual = self._ledfx.virtuals.create(
-            id=virtual_id,
-            config=virtual_config,
-            ledfx=self._ledfx,
-            auto_generated=True,
-        )
-
-        # Create segment on the virtual
-        virtual.update_segments(segments)
-
-        # Update the configuration
-        self._ledfx.config.virtuals.append(
-            VirtualEntry.model_validate(
-                {
-                    "id": virtual.id,
-                    "config": virtual.config,
-                    "segments": virtual.segments,
-                    "is_device": False,
-                    "auto_generated": True,
-                }
-            )
-        )
+        DeviceManager.add_new_device asks once, after the device's own
+        virtual exists, and hands them to VirtualManager.add_sub_virtuals.
+        A device with parts (WLED segments, LIFX Mirror rings) overrides
+        this; most have none."""
+        return []
 
 
 @BaseRegistry.no_registration
@@ -976,7 +956,8 @@ class DeviceManager(RegistryLoader[Device]):
         )
 
         self._ledfx.events.fire_event(DeviceCreatedEvent(device.name))
-        await device.add_postamble()
+        sub_virtuals = await device.find_sub_virtuals()
+        self._ledfx.virtuals.add_sub_virtuals(DeviceIdStr(device.id), sub_virtuals)
 
         # Finally, save the config to file!
         self._ledfx.config_store.request_save()

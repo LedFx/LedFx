@@ -30,6 +30,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
+from ledfx.devices import Device, SubVirtual
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
 from ledfx.effects.melbank import (
@@ -58,6 +59,7 @@ from ledfx.utils import (
     Teleplot,
     fps_to_sleep_interval,
     generate_id,
+    get_icon_name,
     is_gap_device,
 )
 
@@ -1798,6 +1800,55 @@ class VirtualManager:
             VirtualConfigUpdateEvent(virtual.id, virtual.config)
         )
         return virtual
+
+    def add_sub_virtuals(
+        self, device_id: DeviceIdStr, sub_virtuals: Sequence[SubVirtual]
+    ) -> None:
+        """Create and store a virtual for each part of a new device (see
+        Device.find_sub_virtuals), and save when there is any.
+
+        Each is named "<device name>-<part name>", spans the part's pixels,
+        has no transition, and is auto-generated. DeviceManager.add_new_device
+        calls this once the device and its own virtual exist; like the rest of
+        device creation it runs in safe mode, where the save is not written.
+        Raises NotFound for an unknown device."""
+        device = self._ledfx.devices.get(device_id)
+        if device is None:
+            raise NotFound("Device", device_id)
+        for sub_virtual in sub_virtuals:
+            self._add_sub_virtual(device, sub_virtual)
+        if sub_virtuals:
+            self._ledfx.config_store.request_save()
+
+    def _add_sub_virtual(self, device: Device, sub_virtual: SubVirtual) -> None:
+        name = f"{device.name}-{sub_virtual.name}"
+        _LOGGER.info("Creating a virtual for device %s", name)
+        icon_name = get_icon_name(name)
+        if icon_name == "wled" and sub_virtual.icon_name is not None:
+            icon_name = sub_virtual.icon_name
+        virtual = self.create(
+            id=generate_id(name),
+            config={
+                "name": name,
+                "icon_name": icon_name,
+                "transition_time": 0,
+                "rows": sub_virtual.rows,
+            },
+            ledfx=self._ledfx,
+            auto_generated=True,
+        )
+        virtual.update_segments(
+            [[device.id, start, end, False] for start, end in sub_virtual.pixel_ranges]
+        )
+        self._ledfx.config.virtuals.append(
+            VirtualEntry(
+                id=virtual.id,
+                config=virtual.config,
+                segments=virtual.segments,
+                is_device=False,
+                auto_generated=True,
+            )
+        )
 
     def set_segments(
         self, virtual_id: VirtualIdStr, segments: list[Segment]
