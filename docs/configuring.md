@@ -8,6 +8,14 @@ Caution: The defaults are default for a reason!
 - [Onset method](https://aubio.org/doc/latest/specdesc_8h.html)
 - [Pitch method](https://aubio.org/doc/latest/pitch_8h.html)
 
+The `pyinfft` pitch method needs aubio-ledfx 0.5.0 or later and is not in
+aubio's own documentation. It is probabilistic YIN (pYIN, Mauch and Dixon
+2014) on top of `yinfft`, computed causally: it follows the most likely note
+over time, so it jumps between notes far less often on music, but takes a few
+hundred milliseconds to follow a leap of an octave or more. It reports no pitch
+when it judges a frame unvoiced, and `pitch_tolerance` has no effect on it.
+With an older aubio-ledfx, LedFx logs a warning and uses `yinfft`.
+
 ## Firmware Specific
 
 Once you have LedFx installed, it's time to add some devices! Make sure

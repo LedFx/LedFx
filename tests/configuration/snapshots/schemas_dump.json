@@ -7,13 +7,14 @@
    "properties": {
     "pitch_method": {
      "default": "yinfft",
-     "description": "Method to detect pitch",
+     "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. It needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses yinfft.",
      "enum": [
       "yinfft",
       "yin",
       "yinfast",
       "schmitt",
-      "specacf"
+      "specacf",
+      "pyinfft"
      ],
      "title": "Pitch Method",
      "type": "string"
@@ -37,7 +38,7 @@
     },
     "pitch_tolerance": {
      "default": 0.8,
-     "description": "Pitch detection tolerance",
+     "description": "Pitch detection tolerance. Has no effect with pyinfft.",
      "maximum": 2,
      "minimum": 0.0,
      "title": "Pitch Tolerance",
@@ -488,13 +489,14 @@
      "properties": {
       "pitch_method": {
        "default": "yinfft",
-       "description": "Method to detect pitch",
+       "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. It needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses yinfft.",
        "enum": [
         "yinfft",
         "yin",
         "yinfast",
         "schmitt",
-        "specacf"
+        "specacf",
+        "pyinfft"
        ],
        "title": "Pitch Method",
        "type": "string"
@@ -518,7 +520,7 @@
       },
       "pitch_tolerance": {
        "default": 0.8,
-       "description": "Pitch detection tolerance",
+       "description": "Pitch detection tolerance. Has no effect with pyinfft.",
        "maximum": 2,
        "minimum": 0.0,
        "title": "Pitch Tolerance",
