@@ -41,7 +41,6 @@ from ledfx.nowplaying.normalise import (
     normalise_artist,
     normalise_title,
 )
-from ledfx.presets import ledfx_presets
 from ledfx.utilities.gradient_extraction import extract_gradient_metadata
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
@@ -667,9 +666,15 @@ class NowPlayingService:
         # Start from the built-in "artwork" preset so settings like bilinear
         # and test are pre-configured, then override image_source with the
         # actual artwork path.
-        artwork_preset = ledfx_presets.get("imagespin", {}).get("artwork")
-        preset_config = artwork_preset["config"] if artwork_preset else {}
-        effect_config = {**preset_config, "image_source": artwork.cache_key}
+        artwork_preset_config = resolve_preset(
+            "imagespin",
+            "artwork",
+            user_presets=self._ledfx.config.user_presets,
+            effects=self._ledfx.effects,
+            category="ledfx_presets",
+        )
+        effect_config = artwork_preset_config or {}
+        effect_config["image_source"] = artwork.cache_key
         return self._set_effect_on_virtuals(
             virtual_ids, "imagespin", effect_config, duration, "album art"
         )
@@ -689,11 +694,7 @@ class NowPlayingService:
         many took it."""
         virtuals = self._ledfx.virtuals
         try:
-            config = (
-                self._ledfx.effects.get_class(type_id)
-                .config_model()
-                .model_validate(effect_config)
-            )
+            config = self._ledfx.effects.validate_config(type_id, effect_config)
         except ValidationError as exc:
             _LOGGER.warning("Now Playing %s: invalid effect config: %s", label, exc)
             return 0
