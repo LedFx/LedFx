@@ -13959,13 +13959,6 @@
       "severity": "error"
     },
     {
-      "column": 25,
-      "path": "ledfx/nowplaying/service.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/nowplaying/service.py",
       "name": "implicit-any-parameter",
