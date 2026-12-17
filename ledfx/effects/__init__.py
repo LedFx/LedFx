@@ -1,3 +1,4 @@
+import itertools
 import logging
 import threading
 import timeit
@@ -275,6 +276,11 @@ def smooth(x, sigma):
     return y
 
 
+# Numbers each Effect created (Effect.instance_number). next() on a count is
+# atomic, so effects created on any thread get distinct numbers.
+_instance_numbers = itertools.count(1)
+
+
 @BaseRegistry.no_registration
 class Effect(BaseRegistry):
     """
@@ -318,6 +324,9 @@ class Effect(BaseRegistry):
     config = TypedConfig(Config)
 
     def __init__(self, ledfx, config):
+        # Unlike id, which the registry hands out again once this effect is
+        # gone, this number is never reused while LedFx runs.
+        self.instance_number = next(_instance_numbers)
         self._ledfx = ledfx
         self._config = None
         self.lock = threading.Lock()

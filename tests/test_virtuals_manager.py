@@ -39,6 +39,7 @@ from tests.test_utilities.virtuals_core import (
     flashes,
     reload_virtual,
     running_core,
+    temporary_effects_of,
 )
 
 BIRD = VirtualIdStr("dj bird")
@@ -595,7 +596,7 @@ def test_delete_effect_history_lets_a_failed_clear_propagate(
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     virtual = ledfx.virtuals.get_or_raise(BIRD)
 
-    def broken() -> None:
+    def broken(*, transition: bool = True) -> None:
         raise RuntimeError("device went away")
 
     monkeypatch.setattr(virtual, "clear_effect", broken)
@@ -617,11 +618,12 @@ def test_effect_history_keeps_unregistered_types(ledfx: MagicMock) -> None:
 
 
 def test_fire_fallback_is_runtime_only(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    virtual = ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}), fallback=30.0)
     enter_safe_mode(ledfx)
-    virtual = ledfx.virtuals.get_or_raise(BIRD)
-    virtual.fallback_active = True
     ledfx.virtuals.fire_fallback(BIRD)
-    assert virtual.fallback_fire is True
+    assert virtual.active_effect.type == "singleColor"
+    assert temporary_effects_of(ledfx).running_on(virtual) is None
 
 
 EFFECT_CHANGES: dict[str, Callable[[Virtuals], object]] = {

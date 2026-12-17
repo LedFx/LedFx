@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.devices import Device, Devices
 from ledfx.effects import Effects
 from ledfx.effects.oneshots.oneshot import Flash
@@ -20,7 +21,13 @@ from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, Virtuals
 from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.virtuals_core import add_virtual, no_render, stop_virtuals
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    cfg,
+    no_render,
+    stop_virtuals,
+    temporary_effects_of,
+)
 
 
 @pytest.fixture
@@ -167,3 +174,23 @@ async def test_a_failed_black_frame_still_stops_the_virtual(
 
     assert not virtual.active, "the virtual's render thread was left running"
     assert not device.is_active()
+
+
+async def test_shutdown_ends_a_temporary_effect_then_sends_black(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The temporary effect ends first, bringing the previous effect back
+    and storing it, and only then does the black frame go out."""
+    _, frames = recording_device(core, monkeypatch)
+    virtual = red_strip(core)
+    core.virtuals.set_effect(VirtualIdStr("strip"), "rainbow", cfg({}), fallback=30.0)
+    core.loop = asyncio.get_running_loop()
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert temporary_effects_of(core).running_on(virtual) is None
+    assert virtual.entry is not None and virtual.entry.effect is not None
+    assert virtual.entry.effect.type == "singleColor"
+    assert frames and not frames[-1].any(), "the last frame sent was not black"
+    assert not virtual.active
