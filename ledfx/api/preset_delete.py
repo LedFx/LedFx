@@ -41,15 +41,5 @@ class PresetDeleteEndpoint(RestEndpoint):
                 f"Preset {preset_id} does not exist for effect {effect_id} in user presets"
             )
 
-        # Delete the preset from configuration
-        try:
-            del user_presets[effect_id][preset_id]
-
-            # Save the config
-            self._ledfx.config_store.request_save()
-        except Exception as e:  # noqa: BLE001
-            error_message = f"Failed to delete preset {preset_id}: {e!s}"
-            _LOGGER.warning(error_message)
-            return await self.invalid_request(error_message)
-
+        self._ledfx.presets.delete(effect_id, preset_id)
         return await self.request_success()

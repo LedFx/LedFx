@@ -34,6 +34,7 @@ from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
 from ledfx.nowplaying.providers.smtc import SMTCNowPlayingProvider
 from ledfx.playlists import PlaylistManager
+from ledfx.preset_manager import PresetManager
 from ledfx.preview import PreviewSampler
 from ledfx.scenes import SceneManager
 from ledfx.sendspin.config import eager_start as sendspin_eager_start
@@ -485,6 +486,7 @@ class LedFxCore:
         # VirtualManager singleton across LedFxCore lifecycles.
         self.virtuals.reset_for_core(self)
         self.integrations = IntegrationManager(self)
+        self.presets = PresetManager(self)
         self.scenes = SceneManager(self)
         self.playlists = PlaylistManager(self)
         self.silence_scene = SilenceSceneController(self)

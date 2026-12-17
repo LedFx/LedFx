@@ -1,0 +1,88 @@
+"""The user's effect presets, and the one place that changes them."""
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING
+
+from ledfx.configuration.models import Preset
+from ledfx.configuration.presets import PresetCategory, resolve_preset
+from ledfx.errors import NotFound, ensure_writable
+from ledfx.utils import generate_id
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+
+
+class PresetManager:
+    """Owns the user presets (config.user_presets): stores, renames and
+    deletes them, and looks up any preset, built-in or the user's. The
+    built-in presets (ledfx.presets) are read-only. Every change is refused
+    in safe mode, and saved when made."""
+
+    def __init__(self, ledfx: "LedFxCore") -> None:
+        self._ledfx = ledfx
+
+    @property
+    def _user_presets(self) -> dict[str, dict[str, Preset]]:
+        return self._ledfx.config.user_presets
+
+    def resolve(
+        self,
+        effect_type: str,
+        preset_id: str,
+        category: PresetCategory | None = None,
+    ) -> dict[str, object] | None:
+        """The settings a preset gives an effect of effect_type, or None when
+        there is no such preset. See resolve_preset for the order searched."""
+        return resolve_preset(
+            effect_type,
+            preset_id,
+            user_presets=self._user_presets,
+            effects=self._ledfx.effects,
+            category=category,
+        )
+
+    def create_or_replace(
+        self, effect_type: str, name: str, settings: Mapping[str, object]
+    ) -> str:
+        """Store settings as the user preset called name for effect_type, and
+        save. Its id is made from the name ("My Preset" is "my-preset"), and
+        a preset already stored under that id is replaced. Returns the id.
+
+        Raises ValidationError for a name the Preset model refuses; nothing
+        is stored then."""
+        ensure_writable(self._ledfx)
+        preset = Preset(name=name, config=dict(settings))
+        preset_id = generate_id(name)
+        self._user_presets.setdefault(effect_type, {})[preset_id] = preset
+        self._save()
+        return preset_id
+
+    def rename(self, effect_type: str, preset_id: str, name: str) -> None:
+        """Give a user preset a new name, and save. Its id stays the same.
+
+        Raises NotFound when there is no such preset, and ValidationError for
+        a name the Preset model refuses (the name is then unchanged)."""
+        ensure_writable(self._ledfx)
+        preset = self._user_preset_or_raise(effect_type, preset_id)
+        preset.name = name
+        self._save()
+
+    def delete(self, effect_type: str, preset_id: str) -> None:
+        """Delete a user preset, and save. The effect keeps its entry in
+        config.user_presets even when that was its last preset: v1 answers
+        differently for an effect that never had presets.
+
+        Raises NotFound when there is no such preset."""
+        ensure_writable(self._ledfx)
+        self._user_preset_or_raise(effect_type, preset_id)
+        del self._user_presets[effect_type][preset_id]
+        self._save()
+
+    def _user_preset_or_raise(self, effect_type: str, preset_id: str) -> Preset:
+        preset = self._user_presets.get(effect_type, {}).get(preset_id)
+        if preset is None:
+            raise NotFound("Preset", preset_id)
+        return preset
+
+    def _save(self) -> None:
+        self._ledfx.config_store.request_save()

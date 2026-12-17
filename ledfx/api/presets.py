@@ -117,8 +117,7 @@ class PresetsEndpoint(RestEndpoint):
                 f"Preset {preset_id} does not exist for effect {effect_id} in category {category}"
             )
 
-        presets[effect_id][preset_id].name = name
-        self._ledfx.config_store.request_save()
+        self._ledfx.presets.rename(effect_id, preset_id, name)
         return await self.request_success()
 
     async def delete(self, effect_id, request) -> web.Response:
@@ -171,6 +170,5 @@ class PresetsEndpoint(RestEndpoint):
                 f"Preset {preset_id} does not exist for effect {effect_id} in category {category}"
             )
 
-        del presets[effect_id][preset_id]
-        self._ledfx.config_store.request_save()
+        self._ledfx.presets.delete(effect_id, preset_id)
         return await self.request_success()

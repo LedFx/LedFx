@@ -10,12 +10,11 @@ from ledfx.configuration.presets import (
     PresetCategory,
     configs_match,
     preset_category,
-    resolve_preset,
 )
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict
 from ledfx.presets import ledfx_presets
-from ledfx.utils import generate_defaults, generate_id, inject_missing_default_keys
+from ledfx.utils import generate_defaults, inject_missing_default_keys
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -155,17 +154,12 @@ class VirtualPresetsEndpoint(RestEndpoint):
                 f'Category {category} is not "ledfx_presets" or "user_presets"'
             )
 
-        user_presets = self._ledfx.config.user_presets
-        effect_config = resolve_preset(
-            effect_id,
-            preset_id,
-            user_presets=user_presets,
-            effects=self._ledfx.effects,
-            category=category,
-        )
+        effect_config = self._ledfx.presets.resolve(effect_id, preset_id, category)
         if effect_config is None:
             return await self.invalid_request(
-                missing_preset_reason(user_presets, category, effect_id, preset_id)
+                missing_preset_reason(
+                    self._ledfx.config.user_presets, category, effect_id, preset_id
+                )
             )
 
         vid = VirtualIdStr(virtual_id)
@@ -223,16 +217,11 @@ class VirtualPresetsEndpoint(RestEndpoint):
             return await self.invalid_request(
                 'Required attribute "name" was not provided'
             )
-        # Validate before touching user_presets.
-        preset = Preset(name=preset_name, config=virtual.active_effect.config.as_dict())
-
-        preset_id = generate_id(preset_name)
-        effect_id = virtual.active_effect.type
-
-        # Update the preset if it already exists, else create it
-        self._ledfx.config.user_presets.setdefault(effect_id, {})[preset_id] = preset
-
-        self._ledfx.config_store.request_save()
+        preset_id = self._ledfx.presets.create_or_replace(
+            virtual.active_effect.type,
+            preset_name,
+            virtual.active_effect.config.as_dict(),
+        )
 
         response = {
             "status": "success",

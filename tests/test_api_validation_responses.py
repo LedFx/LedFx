@@ -45,6 +45,7 @@ from ledfx.devices.dummy import DummyDevice
 from ledfx.effects import EffectRegistry
 from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
+from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
 from ledfx.utils import BaseRegistry, UserDefaultCollection
 from ledfx.virtuals import Virtual, VirtualManager
@@ -334,8 +335,9 @@ async def test_invalid_json_carries_a_snackbar_reason() -> None:
 
 
 async def test_an_escaped_validation_error_is_a_400_and_saves_nothing() -> None:
-    # Saving a preset named 5: Preset() raises inside the endpoint.
+    # Saving a preset named 5: Preset() raises inside the PresetManager.
     ledfx, _ = _with_virtual()
+    ledfx.presets = PresetManager(ledfx)
     status, response = await _call(
         VirtualPresetsEndpoint(ledfx), "POST", {"name": 5}, virtual_id="v1"
     )
