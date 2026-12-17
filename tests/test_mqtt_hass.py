@@ -3,14 +3,16 @@
 import json
 import logging
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
+from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.errors import SafeMode
 from ledfx.events import EffectSetEvent, Event, GlobalPauseEvent
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.virtuals import VirtualManager
+from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
 def _integration(effects: dict[str, object]) -> MQTT_HASS:
@@ -151,3 +153,76 @@ def test_the_global_pause_listener_reports_the_pause() -> None:
     listener(GlobalPauseEvent(paused=False))
 
     client.publish.assert_called_once_with("ha/switch/ledfxplay/state", "ON")
+
+
+# ---- the audio device selector (select/ledfxaudio) ----
+
+INPUT_DEVICES = {0: "ALSA: mic", 1: "ALSA: loopback", 2: "WEB AUDIO: phone"}
+
+
+def _audio_selector(ledfx: MagicMock) -> MQTT_HASS:
+    """An integration over ledfx, whose audio selector gets messages."""
+    integration = _integration({})
+    integration._ledfx = ledfx
+    integration._client = MagicMock()
+    integration._config = SimpleNamespace(topic="ha")
+    return integration
+
+
+def _choose_audio_device(integration: MQTT_HASS, name: str) -> None:
+    msg = SimpleNamespace(topic="ha/select/ledfxaudio/set", payload=name.encode())
+    with patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES):
+        integration._handle_message(msg)
+
+
+def test_the_audio_selector_switches_to_the_named_device() -> None:
+    ledfx = fake_ledfx({"audio": {"audio_device": 0}})
+    ledfx.audio = MagicMock(spec=AudioAnalysisSource)
+
+    _choose_audio_device(_audio_selector(ledfx), "WEB AUDIO: phone")
+
+    assert ledfx.config.audio.audio_device == 2
+    assert ledfx.config.audio.audio_device_name == "WEB AUDIO: phone"
+    ledfx.audio.update_config.assert_called_once_with(ledfx.config.audio.model_dump())
+    ledfx.config_store.request_save.assert_called_once_with()
+
+
+def test_the_audio_selector_ignores_a_name_no_device_has() -> None:
+    ledfx = fake_ledfx({"audio": {"audio_device": 0}})
+    ledfx.audio = MagicMock(spec=AudioAnalysisSource)
+
+    _choose_audio_device(_audio_selector(ledfx), "ALSA: gone")
+
+    assert ledfx.config.audio.audio_device == 0
+    ledfx.audio.update_config.assert_not_called()
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def test_the_audio_selector_changes_nothing_in_safe_mode(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """It changed the device in memory, as the API's selection now refuses to."""
+    ledfx = fake_ledfx({"audio": {"audio_device": 0}})
+    ledfx.config_store.error = "config.json is not valid JSON"
+    ledfx.audio = MagicMock(spec=AudioAnalysisSource)
+
+    with caplog.at_level(logging.DEBUG):
+        _choose_audio_device(_audio_selector(ledfx), "WEB AUDIO: phone")
+
+    assert ledfx.config.audio.audio_device == 0
+    ledfx.audio.update_config.assert_not_called()
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert any("safe mode" in r.getMessage() for r in caplog.records)
+
+
+def test_the_audio_selector_stores_the_device_while_no_audio_runs() -> None:
+    """It did nothing without a running source; the API's selection stores
+    the device for the next source, and so does this one now."""
+    ledfx = fake_ledfx({"audio": {"audio_device": 0}})
+    ledfx.audio = None
+
+    _choose_audio_device(_audio_selector(ledfx), "ALSA: loopback")
+
+    assert ledfx.config.audio.audio_device == 1
+    assert ledfx.config.audio.audio_device_name == "ALSA: loopback"
+    ledfx.config_store.request_save.assert_called_once_with()
