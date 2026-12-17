@@ -83,7 +83,9 @@ def native(pkg):
 
 
 def unversioned(pkgs):
-    return [{k: v for k, v in p.items() if k != "version"} if own(p) else p for p in pkgs]
+    return [
+        {k: v for k, v in p.items() if k != "version"} if own(p) else p for p in pkgs
+    ]
 
 
 def by_name(lock):
@@ -107,9 +109,9 @@ def reasons(base_pyproject, base_lock):
         return
 
     for key in sorted(set(old_lock) | set(new_lock)):
-        if key not in ("package", "version", "revision", "manifest"):
-            if old_lock.get(key) != new_lock.get(key):
-                yield f"uv.lock {key} changed"
+        ignored = key in ("package", "version", "revision", "manifest")
+        if not ignored and old_lock.get(key) != new_lock.get(key):
+            yield f"uv.lock {key} changed"
 
     old, new = by_name(old_lock), by_name(new_lock)
     is_native = {
