@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import socket
 import threading
@@ -18,6 +19,9 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, resolve_destination
 
 _LOGGER = logging.getLogger(__name__)
+# Every HTTP call to the panel has a timeout: without one an unreachable
+# device would hang its caller.
+REQUEST_TIMEOUT_S = 5.0
 
 LightPanelModel = "NL22"
 CanvasModel = "NL29"
@@ -225,7 +229,7 @@ class NanoleafDevice(NetworkedDevice):
 
     def get_token(self):
         _LOGGER.info("acquiring nanoleaf auth token...")
-        response = requests.post(self.url("new"))
+        response = requests.post(self.url("new"), timeout=REQUEST_TIMEOUT_S)
 
         if response and response.status_code == 200:
             data = response.json()
@@ -240,12 +244,22 @@ class NanoleafDevice(NetworkedDevice):
         auth_token = self.config.auth_token
 
         if not auth_token:
-            auth_token = self.get_token()
+            # Blocking HTTP: keep it off the event loop.
+            auth_token = await asyncio.to_thread(self.get_token)
             self.update_config({"auth_token": auth_token})
 
         _LOGGER.info("fetching nanoleaf's device info...")
 
-        nanoleaf_config = requests.get(self.url(self.config.auth_token)).json()  # noqa: ASYNC210
+        try:
+            nanoleaf_config = (
+                await asyncio.to_thread(
+                    requests.get,
+                    self.url(self.config.auth_token),
+                    timeout=REQUEST_TIMEOUT_S,
+                )
+            ).json()
+        except (ConnectTimeout, ReadTimeout) as e:
+            raise ValueError(f"{self.name} could not fetch Nanoleaf info: {e}") from e
 
         _LOGGER.debug("nanoleaf config response: %s", nanoleaf_config)
 
@@ -266,9 +280,12 @@ class NanoleafDevice(NetworkedDevice):
             # to determine pixel count, and address LEDs by simple index.
             _LOGGER.info("no panelLayout found, falling back to /length endpoint...")
             try:
-                length_response = requests.get(  # noqa: ASYNC210
-                    self.url(self.config.auth_token) + "/length",
-                    timeout=2.0,
+                length_response = (
+                    await asyncio.to_thread(
+                        requests.get,
+                        self.url(self.config.auth_token) + "/length",
+                        timeout=2.0,
+                    )
                 ).json()
             except (ConnectTimeout, ReadTimeout) as e:
                 raise ValueError(
