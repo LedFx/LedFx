@@ -19,10 +19,7 @@ if TYPE_CHECKING:
 
 @pytest.fixture()
 def _skip_if_no_aiosendspin():
-    try:
-        from aiosendspin.client import SendspinClient  # noqa: F401
-    except ImportError:
-        pytest.skip("aiosendspin not available")
+    pytest.importorskip("aiosendspin.client", exc_type=ImportError)
 
 
 @pytest.fixture()

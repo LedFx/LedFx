@@ -386,7 +386,6 @@ class TestAudioDevicesApi:
         # Wire up a mock AudioInputSource that records the config it receives
         mock_ais = make_ais(config=dict(existing_audio), ledfx=mock_ledfx)
         received_configs = []
-        original_update = AudioInputSource.update_config  # noqa: F841
 
         def capture_update(self_ais, cfg):
             received_configs.append(dict(cfg))
