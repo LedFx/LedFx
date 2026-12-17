@@ -20,7 +20,7 @@
     },
     "onset_method": {
      "default": "hfc",
-     "description": "Method used to detect onsets",
+     "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc with onset_low_latency on. superflux needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses hfc.",
      "enum": [
       "energy",
       "hfc",
@@ -30,9 +30,21 @@
       "specdiff",
       "kl",
       "mkl",
-      "specflux"
+      "specflux",
+      "superflux"
      ],
      "title": "Onset Method",
+     "type": "string"
+    },
+    "onset_low_latency": {
+     "default": "auto",
+     "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner, but less accurate with methods other than superflux. auto: on for superflux, off for the other methods. Needs aubio-ledfx 0.5.0 or later; ignored with an older one.",
+     "enum": [
+      "auto",
+      "on",
+      "off"
+     ],
+     "title": "Onset Low Latency",
      "type": "string"
     },
     "pitch_tolerance": {
@@ -501,7 +513,7 @@
       },
       "onset_method": {
        "default": "hfc",
-       "description": "Method used to detect onsets",
+       "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc with onset_low_latency on. superflux needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses hfc.",
        "enum": [
         "energy",
         "hfc",
@@ -511,9 +523,21 @@
         "specdiff",
         "kl",
         "mkl",
-        "specflux"
+        "specflux",
+        "superflux"
        ],
        "title": "Onset Method",
+       "type": "string"
+      },
+      "onset_low_latency": {
+       "default": "auto",
+       "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner, but less accurate with methods other than superflux. auto: on for superflux, off for the other methods. Needs aubio-ledfx 0.5.0 or later; ignored with an older one.",
+       "enum": [
+        "auto",
+        "on",
+        "off"
+       ],
+       "title": "Onset Low Latency",
        "type": "string"
       },
       "pitch_tolerance": {
@@ -1676,6 +1700,7 @@
       "pitch_method": "yinfft",
       "tempo_method": "default",
       "onset_method": "hfc",
+      "onset_low_latency": "auto",
       "pitch_tolerance": 0.8,
       "sample_rate": 60,
       "mic_rate": 44100,
