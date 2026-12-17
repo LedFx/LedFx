@@ -21,8 +21,10 @@ def loop_running_in_another_thread() -> Iterator[LoopInThread]:
     started = threading.Event()
     running.loop.call_soon(started.set)
     running.thread.start()
-    assert started.wait(timeout=5)
     try:
+        # Inside the try: a loop that starts too late is still stopped and
+        # its thread joined, so it cannot keep pytest from exiting.
+        assert started.wait(timeout=5), "the test loop did not start"
         yield running
     finally:
         running.loop.call_soon_threadsafe(running.loop.stop)
