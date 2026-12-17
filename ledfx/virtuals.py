@@ -1581,13 +1581,13 @@ class _DeviceRemoval:
 
 @dataclass(frozen=True)
 class _TransitionSnapshot:
-    """A virtual's runtime config before a change that global_transitions
-    may share a transition to (see Virtual._share_transition). patch's
-    transaction names only the changed virtual, so this config is also
-    what goes back into the virtual's stored entry."""
+    """A virtual's own transition before a change that global_transitions
+    may share another to (see Virtual._share_transition). Only these two
+    fields are kept: the share overwrites nothing else."""
 
     virtual: Virtual
-    config: VirtualConfig
+    transition_mode: str
+    transition_time: float
 
 
 class Virtuals:
@@ -1972,20 +1972,32 @@ class Virtuals:
         for virtual in self.values():
             if virtual is changed or not hasattr(virtual, "frame_transitions"):
                 continue
-            snapshots.append(_TransitionSnapshot(virtual, virtual.config))
+            snapshots.append(
+                _TransitionSnapshot(
+                    virtual,
+                    transition_mode=virtual.config.transition_mode,
+                    transition_time=virtual.config.transition_time,
+                )
+            )
         return snapshots
 
     def _restore_transitions(self, snapshots: list[_TransitionSnapshot]) -> None:
-        """Put back each virtual's transition, at runtime and in its entry."""
+        """Put back each virtual's transition, at runtime and in its entry.
+        Any other change made to its config meanwhile stays."""
         for snapshot in snapshots:
             virtual = snapshot.virtual
             try:
-                mode = snapshot.config.transition_mode
-                virtual.frame_transitions = virtual.transitions[mode]
-                virtual._config = snapshot.config
+                virtual.frame_transitions = virtual.transitions[
+                    snapshot.transition_mode
+                ]
+                virtual._config = replace_model(
+                    virtual._config,
+                    transition_mode=snapshot.transition_mode,
+                    transition_time=snapshot.transition_time,
+                )
                 # patch's transaction covers only the changed virtual, and its
                 # config undo shared that virtual's old transition into this
-                # entry: store this virtual's own config again.
+                # entry: store this virtual's own transition again.
                 virtual._sync_entry()
             except Exception:
                 _LOGGER.exception(

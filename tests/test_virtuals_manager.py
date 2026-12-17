@@ -1337,6 +1337,36 @@ def test_a_config_step_that_raises_after_sharing_restores_the_transitions(
     ledfx.config_store.request_save.assert_not_called()
 
 
+def test_restoring_transitions_keeps_a_change_made_to_another_virtual_meanwhile(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the transition fields the share overwrote are put back: another
+    change to a virtual that took the shared transition stays."""
+    virtual = _on_its_own_transition(ledfx)
+    before = _transitions(ledfx)
+
+    def change_the_other_then_fail(self: Virtual) -> None:
+        other = ledfx.virtuals.get_or_raise(BIRD)
+        ledfx.virtuals.set_config(
+            BIRD, replace_model(other.config, max_brightness=0.25)
+        )
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(Virtual, "_reactivate_effect", change_the_other_then_fail)
+    changes = VirtualChanges(
+        config=replace_model(
+            virtual.config, mapping="copy", transition_mode="Push", transition_time=2.0
+        )
+    )
+    with pytest.raises(RuntimeError, match="boom"):
+        ledfx.virtuals.patch(virtual.id, changes)
+    other = ledfx.virtuals.get_or_raise(BIRD)
+    assert other.config.max_brightness == 0.25
+    assert other.entry is not None
+    assert other.entry.config.max_brightness == 0.25
+    assert _transitions(ledfx) == before
+
+
 def test_stored_segments_out_of_range_load_clamped(ledfx: MagicMock) -> None:
     virtual = ledfx.virtuals.get_or_raise(BIRD)
     virtual.update_segments([["strip", 0, 99, False], ["strip", 30, 10, False]])
