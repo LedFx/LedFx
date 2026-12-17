@@ -12,6 +12,7 @@ from ledfx.effects.audio import (
     ONSET_THRESHOLDS,
     ONSET_WINDOW,
     AudioAnalysisSource,
+    onset_window,
 )
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -19,7 +20,11 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 HOP = MIC_RATE // 60
 
 
-def _analysis(monkeypatch: pytest.MonkeyPatch, **config: object):
+def _analysis(
+    monkeypatch: pytest.MonkeyPatch,
+    melbanks: dict[str, object] | None = None,
+    **config: object,
+):
     """An AudioAnalysisSource with only its analysis set up (no audio stream),
     and the arguments each aubio detector was built with."""
     built: dict[str, list[tuple[object, ...]]] = {}
@@ -36,7 +41,7 @@ def _analysis(monkeypatch: pytest.MonkeyPatch, **config: object):
     for name in ("onset", "pitch", "tempo"):
         record(name)
     source = AudioAnalysisSource.__new__(AudioAnalysisSource)
-    source._ledfx = fake_ledfx({})
+    source._ledfx = fake_ledfx({"melbanks": melbanks or {}})
     source._config = AudioConfig.model_validate(config)
     source.initialise_analysis()
     return source, built
@@ -114,3 +119,30 @@ def test_unknown_tempo_method_falls_back_and_logs(
     assert [args[0] for args in built["tempo"]] == ["no-such-method", "default"]
     assert source._tempo is not None
     assert "no-such-method" in caplog.text
+
+
+@pytest.mark.parametrize(("hop", "window"), [(500, 1024), (1024, 1024), (1500, 2048)])
+def test_onset_window_holds_the_hop(hop: int, window: int) -> None:
+    assert onset_window(hop) == window
+
+
+def test_a_low_sample_rate_still_builds_the_onset_detector(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """sample_rate 20 gives a 1500-sample hop, longer than ONSET_WINDOW."""
+    _, built = _analysis(monkeypatch, sample_rate=20)
+
+    assert built["onset"] == [("hfc", 2048, 1500, MIC_RATE)]
+
+
+@pytest.mark.parametrize("coeffs_type", ["mel", "htk", "matt_mel"])
+def test_beat_detection_keeps_a_band_with_few_bands(
+    monkeypatch: pytest.MonkeyPatch, coeffs_type: str
+) -> None:
+    """With 6 bands, the first mel or htk band is centred above the 100 Hz
+    beat cutoff; volume_beat_now must still have a band to read."""
+    source, _ = _analysis(
+        monkeypatch, melbanks={"samples": 6, "coeffs_type": coeffs_type}
+    )
+
+    assert source.beat_max_mel_index >= 1

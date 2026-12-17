@@ -1212,6 +1212,15 @@ ONSET_THRESHOLDS: dict[str, float] = {
 }
 
 
+def onset_window(hop: int) -> int:
+    """ONSET_WINDOW, doubled until it holds a hop: aubio refuses a window
+    shorter than its hop, which a sample_rate below 30 fps would give."""
+    window = ONSET_WINDOW
+    while window < hop:
+        window *= 2
+    return window
+
+
 class AudioAnalysisSource(AudioInputSource):
     # some frequency constants
     # beat, bass, mids, high
@@ -1267,7 +1276,7 @@ class AudioAnalysisSource(AudioInputSource):
         # Onsets use a short window of their own: with the 4096-sample one,
         # most onsets were reported more than 100 ms late.
         self._onset = aubio.onset(
-            self._config.onset_method, ONSET_WINDOW, *fft_params[1:]
+            self._config.onset_method, onset_window(fft_params[1]), *fft_params[1:]
         )
         threshold = ONSET_THRESHOLDS.get(self._config.onset_method)
         if threshold is not None:
@@ -1306,16 +1315,20 @@ class AudioAnalysisSource(AudioInputSource):
                 )
             )
 
-        # volume based beat detection
-        self.beat_max_mel_index = next(
-            (
-                i - 1
-                for i, f in enumerate(
-                    self.melbanks.melbank_processors[0].melbank_frequencies
-                )
-                if f > self.freq_max_mels[0]
+        # volume based beat detection: the bands below the beat cutoff, less
+        # the last of them. At least one, since a bank with few bands can
+        # centre its first band above the cutoff.
+        beat_frequencies = self.melbanks.melbank_processors[0].melbank_frequencies
+        self.beat_max_mel_index = max(
+            1,
+            next(
+                (
+                    i - 1
+                    for i, f in enumerate(beat_frequencies)
+                    if f > self.freq_max_mels[0]
+                ),
+                len(beat_frequencies),
             ),
-            self.melbanks.melbank_processors[0].melbank_frequencies[-1],
         )
 
         self.beat_min_percent_diff = 0.5
