@@ -1375,7 +1375,8 @@ class AudioInputSource:
         if self._is_idle():
             self.deactivate()
 
-    def get_device_index_by_name(self, device_name: str):
+    @staticmethod
+    def get_device_index_by_name(device_name: str):
         """
         Find device index by name string.
         Tries exact match first, then falls back to partial match since
@@ -1384,12 +1385,16 @@ class AudioInputSource:
         Uses careful partial matching to avoid false positives when device
         names are similar (e.g., "Microphone" vs "Microphone (Realtek)").
         """
-        devices = self.input_devices()
+        devices = AudioInputSource.input_devices()
 
         # First try exact match
         for key, value in devices.items():
             if device_name == value:
                 return key
+
+        if SENDSPIN_ONLY:
+            # Server IDs are exact; a similarly named server is a different input.
+            return -1
 
         # Fallback to partial match (device names can be truncated)
         # Only match if the stored name is contained in the current device name

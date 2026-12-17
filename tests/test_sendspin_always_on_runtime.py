@@ -1,12 +1,15 @@
 """Sendspin's always-on: the audio service opens the stream at startup and
 on config changes, with no effect listening."""
 
+import json
 from collections.abc import Iterator
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from ledfx.api.audio_devices import AudioDevicesEndpoint
+from ledfx.api.config import ConfigEndpoint
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import AudioConfig, LedFxConfig
 from ledfx.core import LedFxCore
@@ -19,6 +22,54 @@ MICROPHONE = {"audio_device": 0, "audio_device_name": "ALSA: mic"}
 
 def test_sendspin_always_on_default_true():
     assert LedFxConfig().sendspin_always_on is True
+
+
+@pytest.mark.parametrize(
+    ("only", "saved_index", "saved_name", "active_index", "active_name"),
+    [
+        (True, None, "", None, ""),
+        (True, 0, "", None, ""),
+        (True, 0, "ALSA: Mic", None, ""),
+        (True, 0, "SENDSPIN: music", None, ""),
+        (True, 0, "SENDSPIN: other", 1, "SENDSPIN: other"),
+        (True, 1, "SENDSPIN: music-room", 0, "SENDSPIN: music-room"),
+        (False, None, "", 0, ""),
+        (False, 0, "SENDSPIN: music", 0, "SENDSPIN: music"),
+    ],
+)
+async def test_audio_api_reports_selected_sendspin_server(
+    monkeypatch: pytest.MonkeyPatch,
+    only: bool,
+    saved_index: int | None,
+    saved_name: str,
+    active_index: int | None,
+    active_name: str,
+):
+    monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_ONLY", only)
+    monkeypatch.setattr("ledfx.effects.audio.sd", None)
+    monkeypatch.setattr("ledfx.effects.audio.WEB_AUDIO_CLIENTS", set())
+    monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_AVAILABLE", True)
+    monkeypatch.setattr(
+        "ledfx.effects.audio.SENDSPIN_SERVERS", {"music-room": {}, "other": {}}
+    )
+    core = fake_ledfx(
+        {"audio": {"audio_device": saved_index, "audio_device_name": saved_name}}
+    )
+    request = MagicMock(can_read_body=True, json=AsyncMock(return_value="audio"))
+
+    devices_text = (await AudioDevicesEndpoint(core).get()).text
+    assert devices_text is not None
+    devices = json.loads(devices_text)
+    assert devices["devices"] == {"0": "SENDSPIN: music-room", "1": "SENDSPIN: other"}
+    assert devices["active_device_index"] == active_index
+    assert devices["active_device_name"] == active_name
+    config_text = (await ConfigEndpoint(core).get(request)).text
+    assert config_text is not None
+    config = json.loads(config_text)["audio"]
+    assert config["audio_device"] == active_index
+    assert config["audio_device_name"] == saved_name
+    assert core.config.audio.audio_device == saved_index
+    assert core.config.audio.audio_device_name == saved_name
 
 
 def test_saved_local_input_is_not_a_sendspin_selection(monkeypatch: pytest.MonkeyPatch):
