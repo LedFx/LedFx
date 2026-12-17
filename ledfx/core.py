@@ -367,6 +367,11 @@ class LedFxCore:
             )
             self.stop(1)
 
+    @property
+    def stopping(self) -> bool:
+        """True once a stop has begun."""
+        return self._stopping
+
     def _on_sigterm(self) -> None:
         _LOGGER.info("Received SIGTERM.")
         self.stop(6)
