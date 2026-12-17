@@ -527,6 +527,22 @@ def test_a_queued_fallback_end_leaves_a_replaced_virtual_alone(
     replacement.fallback_clear()
 
 
+def test_a_late_timer_of_an_older_temporary_effect_does_nothing(
+    ledfx: MagicMock,
+) -> None:
+    # The first temporary effect's timer runs out while a renewal is under
+    # way: it must not fire the renewed effect's fallback.
+    virtual = _temporary_on_paused(ledfx)
+    first = virtual.fallbacks_started
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}), fallback=5.0)
+
+    virtual.fallback_timer_ran_out(first)
+
+    assert virtual.fallback_fire is False
+    assert virtual.fallback_timer is not None  # the renewed timer still runs
+    virtual.fallback_clear()
+
+
 def test_a_fallback_ending_after_the_loop_closed_keeps_the_render_thread(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

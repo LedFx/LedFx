@@ -576,8 +576,19 @@ class Virtual:
         # Counted before the timer starts: a very short one can fire at once.
         self.fallback_active = True
         self.fallbacks_started += 1
-        self.fallback_timer = threading.Timer(fallback, self.fallback_fire_set)
+        self.fallback_timer = threading.Timer(
+            fallback, self.fallback_timer_ran_out, args=(self.fallbacks_started,)
+        )
         self.fallback_timer.start()
+
+    def fallback_timer_ran_out(self, fallback_number: int) -> None:
+        """The timer of temporary effect fallback_number ran out (timer
+        thread). A newer temporary effect has its own timer, so a late
+        timer of an older one does nothing."""
+        with self.lock:
+            if fallback_number != self.fallbacks_started:
+                return
+            self.fallback_fire_set()
 
     def fallback_fire_set_with_lock(self):
         """Use this function to trigger a fallback from an external source such as api calls"""
