@@ -542,6 +542,11 @@ class Device(BaseRegistry):
             # avoid persisting an invalid state that crashes on restart.
             if len(virtual._segments) == 0:
                 virtual.clear_effect()
+                # Finish the clear now, as Virtuals.remove does: a deferred
+                # clear_frame would run after the virtual is destroyed.
+                virtual.flush_pending_clear_frame()
+                virtual.set_calibration(False)
+                virtual.clear_frame()
                 self._cleanup_virtual_from_scenes(virtual.id)
                 virtuals_to_destroy.append(virtual.id)
                 _LOGGER.info(

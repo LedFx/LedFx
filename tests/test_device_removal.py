@@ -200,3 +200,18 @@ async def test_each_removed_virtual_clears_its_effect_once(ledfx: MagicMock) -> 
     ledfx.events.fire_event.reset_mock()
     await delete_through_v1_route(ledfx)
     assert sorted(cleared_virtual_ids(ledfx)) == GONE_WITH_STRIP
+
+
+@remove_strip_ways
+async def test_a_removed_virtual_has_no_clear_frame_left_to_run(
+    ledfx: MagicMock, remove_strip: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    """A deferred clear_frame would run after the virtual is gone and flush
+    through devices whose segments still name it; it is run at once."""
+    removed = [
+        ledfx.virtuals.get_or_raise(VirtualIdStr(virtual_id))
+        for virtual_id in GONE_WITH_STRIP
+    ]
+    await remove_strip(ledfx)
+    for virtual in removed:
+        assert virtual.clear_handle is None, virtual.id
