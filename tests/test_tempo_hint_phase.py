@@ -398,6 +398,23 @@ def test_a_re_sync_after_a_hold_is_not_a_wrap(
     assert values == pytest.approx([0.90, 0.90, 0.38, 0.45])
 
 
+@pytest.mark.parametrize("then", ["dropout", "beats"])
+def test_after_a_hold_across_the_beat_the_fallback_continues_from_it(
+    monkeypatch: pytest.MonkeyPatch, then: str
+) -> None:
+    # 0.97 after 0.02 is held at 1.02, though its raw wrap goes back a beat.
+    source = _phase_source(monkeypatch, [0.98, 0.02, 0.97, 0.0])
+
+    values = _run(source, 3)
+    if then == "beats":
+        source._phase_oscillator = False
+    values += _run(source, 1)
+
+    assert values[:3] == pytest.approx([0.98, 1.02, 1.02])
+    # The beat counting runs on from 1.02 (a tiny bit of wall time later).
+    assert 1.02 <= values[3] < 1.1
+
+
 def test_a_large_step_back_across_the_beat_takes_the_count_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

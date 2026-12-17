@@ -1340,6 +1340,7 @@ class AudioAnalysisSource(AudioInputSource):
         self._phase_oscillator = phase_oscillator_enabled(self._config)
         self._last_phase: float | None = None
         self._phase_shown: float | None = None
+        self._phase_count = 0
 
         # freq power
         self.freq_power_raw = np.zeros(len(self.freq_max_mels))
@@ -1599,22 +1600,26 @@ class AudioAnalysisSource(AudioInputSource):
             self._last_phase = None
             self._phase_shown = None
             return None
-        # Wraps are counted from the previous frame's phase, holds from the
-        # value shown, so a re-sync after a hold is not read as a wrap.
+        # Wraps are counted on _phase_count from the previous frame's phase,
+        # holds from the value shown, so a re-sync after a hold is not read as
+        # a wrap. beat_counter and beat_timestamp follow only what is shown,
+        # so the counting fallback carries on from there.
         last = self._last_phase
-        if last is not None:
-            if last - phase > 0.5:
-                self.beat_counter = (self.beat_counter + 1) % 4
-            elif phase - last > 0.5:
-                self.beat_counter = (self.beat_counter - 1) % 4
+        if last is None:
+            self._phase_count = self.beat_counter
+        elif last - phase > 0.5:
+            self._phase_count = (self._phase_count + 1) % 4
+        elif phase - last > 0.5:
+            self._phase_count = (self._phase_count - 1) % 4
         self._last_phase = phase
-        position = self.beat_counter + phase
+        position = self._phase_count + phase
         shown = self._phase_shown
         if shown is not None:
             step = (position - shown + 2.0) % 4.0 - 2.0
             if -self._PHASE_HOLD < step < 0.0:
                 return shown
         self._phase_shown = position
+        self.beat_counter = self._phase_count
         # Where the counting fallback starts from if the phase drops out.
         self.beat_period = self._tempo.get_period_s()
         self.beat_timestamp = time.time() - phase * self.beat_period
