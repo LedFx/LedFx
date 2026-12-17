@@ -146,11 +146,6 @@ def _through_core_config(node: ast.expr, aliases: frozenset[str] = frozenset()) 
             return isinstance(node, ast.Name) and node.id in aliases
 
 
-def _rooted_at(node: ast.expr, aliases: frozenset[str]) -> bool:
-    """A write target below ``core.config`` or below an alias (not the bare alias)."""
-    return not isinstance(node, ast.Name) and _through_core_config(node, aliases)
-
-
 def _flatten(target: ast.expr) -> list[ast.expr]:
     """Unpack ``a, (b, *c) = ...`` into its leaf targets."""
     if isinstance(target, (ast.Tuple, ast.List)):
@@ -195,30 +190,42 @@ def _aliases(
             return frozenset(found)
 
 
-def _config_writes(tree: ast.AST) -> int:
-    """Number of distinct writes through the core's config or an alias of it."""
+def writes_through(
+    tree: ast.AST, through: Callable[[ast.expr, frozenset[str]], bool]
+) -> int:
+    """Number of distinct stores (assignment, augmented assignment, ``del``)
+    and mutating calls (MUTATORS) on a chain ``through`` accepts, or on a
+    chain below a name bound to one in the same function (_aliases). A
+    store to the bare name only rebinds it, so it does not count. Both
+    ratchets count with it: the core's config here, a virtual's entry in
+    test_effect_boundary."""
     writes: set[int] = set()
 
     def collect(scope: ast.AST, aliases: frozenset[str]) -> None:
         for node in ast.walk(scope):
             for target in _write_targets(node):
-                if _rooted_at(target, aliases):
+                if not isinstance(target, ast.Name) and through(target, aliases):
                     writes.add(id(target))
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Attribute)
                 and node.func.attr in MUTATORS
-                and _through_core_config(node.func.value, aliases)
+                and through(node.func.value, aliases)
             ):
                 writes.add(id(node))
 
     collect(tree, frozenset())
     for fn in ast.walk(tree):
         if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
-            aliases := _aliases(fn)
+            aliases := _aliases(fn, through)
         ):
             collect(fn, aliases)
     return len(writes)
+
+
+def _config_writes(tree: ast.AST) -> int:
+    """Number of distinct writes through the core's config or an alias of it."""
+    return writes_through(tree, _through_core_config)
 
 
 def violations(source: str, *, api: bool = True, owner: bool = False) -> Counter[str]:
