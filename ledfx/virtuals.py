@@ -2232,8 +2232,9 @@ class Virtuals:
         (unless store is False).
 
         Starting an effect makes the virtual active, and that is stored with
-        the config, except for a fallback (temporary) effect, which leaves the
-        stored flag alone. keep_active is for a restart of the running effect (a colour patch,
+        the config, except for a fallback (temporary) effect, which stores
+        nothing: its end brings back the previous effect and pause state.
+        keep_active is for a restart of the running effect (a colour patch,
         randomize, reset): the virtual keeps its pause state, at runtime and
         stored.
 
@@ -2245,7 +2246,7 @@ class Virtuals:
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
             raise EffectRejected(effect, str(err)) from err
-        if store:
+        if store and fallback is None:
             virtual.update_effect_config(effect)
         if keep_active:
             if virtual.active != was_active:

@@ -431,6 +431,16 @@ def test_a_fallback_ending_on_a_paused_virtual_pauses_it_again(
     assert virtual.entry is not None and virtual.entry.active is False
 
 
+def test_a_temporary_effect_is_not_stored(ledfx: MagicMock) -> None:
+    virtual = _temporary_on_paused(ledfx)
+    entry = virtual.entry
+    assert entry is not None
+    assert entry.effect is not None and entry.effect.type == "rainbow"
+    assert entry.last_effect == "rainbow"
+    assert list(entry.effects) == ["rainbow"]
+    assert entry.active is False
+
+
 def test_resuming_during_a_fallback_keeps_the_virtual_running(
     ledfx: MagicMock,
 ) -> None:
