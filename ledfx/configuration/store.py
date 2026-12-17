@@ -22,6 +22,7 @@ from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
 from ledfx.fsutil import fsync_directory
+from ledfx.loop_thread import on_loop_thread
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,13 +72,6 @@ def backup_config_file(config_dir: str, reason: str, move: bool = False) -> str 
         return None
     _LOGGER.warning("%s Backup created: %s", BACKUP_REASONS.get(reason, ""), dest)
     return dest
-
-
-def _on_loop_thread(loop: asyncio.AbstractEventLoop) -> bool:
-    try:
-        return asyncio.get_running_loop() is loop
-    except RuntimeError:
-        return False
 
 
 class _OpenTransaction:
@@ -345,7 +339,7 @@ class ConfigStore:
         if loop is None or not loop.is_running():
             self.save_now()
             return
-        if not _on_loop_thread(loop):
+        if not on_loop_thread(loop):
             loop.call_soon_threadsafe(self.request_save)
             return
         self._cancel_pending()
