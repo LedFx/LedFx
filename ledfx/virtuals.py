@@ -2275,7 +2275,9 @@ class Virtuals:
         """Write the given settings into every running effect that has them.
 
         Returns the counts: skipped effects have none of the settings, failed
-        ones refused them.
+        ones refused them. Any other error is a bug: every effect gets its old
+        config back, running and stored, before it propagates; nothing is
+        saved then.
         A gradient also sets the colours sampled from it, except those given.
         Raises NotFound for an unknown id.
         """
@@ -2299,9 +2301,13 @@ class Virtuals:
                 )
             except ValueError as err:
                 raise Invalid(str(err), loc=("body", "gradient")) from err
-        result = _apply_to_running_effects(
-            self.values(), changes, target_ids=virtual_ids
-        )
+        # On a bug the transaction puts the stored effects back, and
+        # _apply_to_running_effects the running configs. It leaves the save
+        # to this method: there is nothing to save unless an effect changed.
+        with self._ledfx.config_store.transaction(save=False):
+            result = _apply_to_running_effects(
+                self.values(), changes, target_ids=virtual_ids
+            )
         if result.updated > 0:
             self._ledfx.config_store.request_save()
         return result
@@ -2574,50 +2580,80 @@ def _apply_to_running_effects(
         settings, failed ones refused them.
 
     Only ``ValueError``/``RuntimeError`` from an effect count as a refusal;
-    anything else is a bug and propagates, leaving the effects already visited
-    updated in memory and not saved.
+    anything else is a bug and propagates, after every effect already tried
+    (the one that raised included) has its old running config back. The
+    stored configs are the caller's to undo: apply_global_config runs this
+    in a config store transaction.
     """
     updated = 0
     skipped = 0
     failed = 0
+    tried: list[_OldEffectConfig] = []
 
-    for virtual in virtuals:
-        if target_ids is not None and virtual.id not in target_ids:
-            continue
-
-        eff = virtual.active_effect
-        if eff is None or isinstance(eff, DummyEffect):
-            continue
-
-        normalized_keys = set(type(eff).config_model().model_fields)
-        hidden_keys = getattr(eff, "HIDDEN_KEYS", []) or []
-
-        # Build per-effect update
-        effect_config_update = {}
-        for key, value in config_updates.items():
-            if key not in normalized_keys:
+    try:
+        for virtual in virtuals:
+            if target_ids is not None and virtual.id not in target_ids:
                 continue
-            if key in hidden_keys:
+
+            eff = virtual.active_effect
+            if eff is None or isinstance(eff, DummyEffect):
                 continue
-            effect_config_update[key] = value
 
-        if not effect_config_update:
-            skipped += 1
-            continue
+            normalized_keys = set(type(eff).config_model().model_fields)
+            hidden_keys = getattr(eff, "HIDDEN_KEYS", []) or []
 
-        try:
-            eff.update_config(effect_config_update)
-            virtual.update_effect_config(eff)
-            updated += 1
-        except (ValueError, RuntimeError) as exc:
-            _LOGGER.warning(
-                "Effect on virtual %s refused the config: %s",
-                virtual.id,
-                exc,
-            )
-            failed += 1
+            # Build per-effect update
+            effect_config_update = {}
+            for key, value in config_updates.items():
+                if key not in normalized_keys:
+                    continue
+                if key in hidden_keys:
+                    continue
+                effect_config_update[key] = value
+
+            if not effect_config_update:
+                skipped += 1
+                continue
+
+            tried.append(_OldEffectConfig(virtual, eff, eff.config))
+            try:
+                eff.update_config(effect_config_update)
+                virtual.update_effect_config(eff)
+                updated += 1
+            except (ValueError, RuntimeError) as exc:
+                _LOGGER.warning(
+                    "Effect on virtual %s refused the config: %s",
+                    virtual.id,
+                    exc,
+                )
+                failed += 1
+    except Exception:
+        for old_effect_config in reversed(tried):
+            old_effect_config.put_back()
+        raise
 
     return ApplyConfigResult(updated, skipped, failed)
+
+
+@dataclass
+class _OldEffectConfig:
+    """A running effect and the config it had before a bulk change."""
+
+    virtual: Virtual
+    effect: Effect
+    config: PluginConfig
+
+    def put_back(self) -> None:
+        """Give the effect its old config again. A failure is logged: it
+        must not hide the error being undone."""
+        if self.effect.config is self.config:
+            return
+        try:
+            self.effect.update_config(self.config)
+        except Exception:
+            _LOGGER.exception(
+                "Could not undo the effect config of virtual %s", self.virtual.id
+            )
 
 
 register_enum_source(

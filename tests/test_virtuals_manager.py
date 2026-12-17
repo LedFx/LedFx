@@ -716,6 +716,24 @@ def test_apply_global_config_counts_refusals_apart_from_skips(
     ) == ApplyConfigResult(updated=0, skipped=1, failed=1)
 
 
+def test_apply_global_config_saves_nothing_when_no_effect_changes(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    effect = ledfx.virtuals.get_or_raise(BIRD).active_effect
+    assert effect is not None
+
+    def refuse(config: object) -> None:
+        raise ValueError("refused")
+
+    monkeypatch.setattr(effect, "update_config", refuse)
+    ledfx.config_store.request_save.reset_mock()
+    assert ledfx.virtuals.apply_global_config(
+        GlobalEffectUpdate(brightness=0.5)
+    ) == ApplyConfigResult(updated=0, skipped=0, failed=1)
+    ledfx.config_store.request_save.assert_not_called()
+
+
 def test_apply_global_config_lets_a_real_error_through(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -729,6 +747,46 @@ def test_apply_global_config_lets_a_real_error_through(
     monkeypatch.setattr(effect, "update_config", bug)
     with pytest.raises(TypeError):
         ledfx.virtuals.apply_global_config(GlobalEffectUpdate(brightness=0.5))
+
+
+def _brightness(ledfx: MagicMock, virtual_id: str) -> tuple[float, object, object]:
+    """A virtual's running brightness and the one stored as its effect and in
+    its history."""
+    virtual = ledfx.virtuals.get_or_raise(VirtualIdStr(virtual_id))
+    effect = virtual.active_effect
+    entry = virtual.entry
+    assert effect is not None and entry is not None and entry.effect is not None
+    return (
+        effect.config.brightness,
+        entry.effect.config["brightness"],
+        entry.effects[effect.type].config["brightness"],
+    )
+
+
+@pytest.mark.parametrize("where", ["effect", "store"])
+def test_apply_global_config_undoes_every_effect_when_one_raises_a_bug(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    # Three running effects; the second raises a bug, either in the effect
+    # itself or while its config is being stored.
+    ids = ["dj bird", "mirror", "matrix"]
+    for virtual_id in ids:
+        ledfx.virtuals.set_effect(
+            VirtualIdStr(virtual_id), "rainbow", cfg({"brightness": 1.0})
+        )
+    before = {v: _brightness(ledfx, v) for v in ids}
+    second = ledfx.virtuals.get_or_raise(VirtualIdStr("mirror"))
+
+    def bug(*args: object) -> None:
+        raise TypeError("bug")
+
+    if where == "effect":
+        monkeypatch.setattr(second.active_effect, "update_config", bug)
+    else:
+        monkeypatch.setattr(second, "update_effect_config", bug)
+    with pytest.raises(TypeError, match="bug"):
+        ledfx.virtuals.apply_global_config(GlobalEffectUpdate(brightness=0.5))
+    assert {v: _brightness(ledfx, v) for v in ids} == before
 
 
 def test_set_effect_all_counts_each_outcome(ledfx: MagicMock) -> None:
