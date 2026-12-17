@@ -4,7 +4,7 @@ manager."""
 import inspect
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -199,7 +199,11 @@ def test_on_with_an_effect_sets_the_effect_before_the_state(
     for name in ("set_effect", "set_active"):
         original = getattr(ledfx.virtuals, name)
 
-        def spy(*args: object, _name: str = name, _original=original) -> object:
+        def spy(
+            *args: object,
+            _name: str = name,
+            _original: Callable[..., object] = original,
+        ) -> object:
             calls.append(_name)
             return _original(*args)
 
@@ -468,7 +472,7 @@ def test_commands_go_through_the_manager(
     """A direct Virtual.set_effect or update_config makes the counts differ."""
     direct: dict[str, list[object]] = {"set_effect": [], "update_config": []}
 
-    def spy(name: str):
+    def spy(name: str) -> Callable[..., object]:
         original = getattr(Virtual, name)
 
         def wrapper(virtual: Virtual, *args: object, **kwargs: object) -> object:

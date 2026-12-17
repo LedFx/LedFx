@@ -4,6 +4,7 @@ A matrix device that reports no tiles keeps _matrix_height at 0. VirtualConfig
 needs rows >= 1, so the rows update must be skipped, not raise (#2043).
 """
 
+from collections.abc import Mapping
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -31,7 +32,7 @@ def _virtual(rows: int) -> MagicMock:
     virtual.is_device = DEVICE_ID
     virtual.config.rows = rows
 
-    def update_config(config: dict[str, object]) -> None:
+    def update_config(config: Mapping[str, object]) -> None:
         # The real update validates through VirtualConfig: rows=0 raises.
         VirtualConfig.model_validate({"name": "x", **config})
 
