@@ -542,6 +542,17 @@
       "description": "Animation speed",
       "default": 0.5
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -631,6 +642,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -727,6 +749,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -835,6 +868,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -959,6 +1003,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -1097,6 +1152,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -1427,6 +1493,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -1530,6 +1607,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -1784,6 +1872,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -1981,6 +2080,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -2108,6 +2218,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient_roll": {
       "type": "number",
@@ -2422,6 +2543,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -2526,6 +2658,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -2628,6 +2771,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -2690,7 +2844,7 @@
       "maximum": 5,
       "title": "Peak Percent",
       "description": "Size of the tracer bar that follows a filtered value",
-      "default": 1.0
+      "default": 1
      },
      "peak_decay": {
       "type": "number",
@@ -2879,6 +3033,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -2971,6 +3136,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -3103,6 +3279,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -3856,6 +4043,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -4521,6 +4719,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -4633,6 +4842,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -4727,6 +4947,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -4832,6 +5063,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -4935,6 +5177,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -5213,6 +5466,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -5327,6 +5591,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -5514,6 +5789,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -5774,6 +6060,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -6074,6 +6371,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -6302,6 +6610,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -6493,6 +6812,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -6669,6 +6999,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -7324,6 +7665,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient_roll": {
       "type": "number",
       "minimum": 0,
@@ -7465,6 +7817,17 @@
       "title": "Modulation Speed",
       "description": "Animation speed",
       "default": 0.5
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -7629,6 +7992,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -7808,6 +8182,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -8337,6 +8722,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -8515,6 +8911,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -8767,6 +9174,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -8917,6 +9335,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -9170,6 +9599,17 @@
       "title": "Advanced",
       "description": false
      },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -9305,6 +9745,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",
@@ -9471,6 +9922,17 @@
       "type": "boolean",
       "title": "Advanced",
       "description": false
+     },
+     "gradient_source": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual",
+       "album"
+      ],
+      "title": "Gradient Source",
+      "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+      "default": "auto"
      },
      "gradient": {
       "type": "color",

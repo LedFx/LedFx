@@ -2254,6 +2254,10 @@ class Virtuals:
 
     # ---- bulk actions and tools --------------------------------------------
 
+    def is_config_read_only(self) -> bool:
+        """Return whether safe mode prevents virtual configuration changes."""
+        return self._ledfx.config_store.read_only
+
     def clear_all_effects(
         self, virtual_ids: Sequence[VirtualIdStr] | None = None
     ) -> None:

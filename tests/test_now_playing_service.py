@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import DummyEffect, Effect
+from ledfx.effects.gradient import GradientEffect
 from ledfx.events import EffectSetEvent, EffectUpdatedEvent, Event, Events
 from ledfx.nowplaying.models import (
     ArtworkReference,
@@ -802,10 +803,13 @@ class TestApplyGradientToVirtuals:
         self, service_v, ledfx_with_virtuals, mode
     ):
         eff = _start(ledfx_with_virtuals, BIRD, "gradient")
+        assert isinstance(eff, GradientEffect)
         eff.update_config({"gradient_source": mode})
         ledfx_with_virtuals.now_playing = service_v
         service_v.gradient_enabled = True
-        pixels = eff.get_gradient().copy()
+        gradient = eff.get_gradient()
+        assert gradient is not None
+        pixels = gradient.copy()
         before = eff.config.as_dict()["gradient"]
         enter_safe_mode(ledfx_with_virtuals)
         ledfx_with_virtuals.config_store.request_save.reset_mock()
@@ -859,7 +863,7 @@ class TestGradientAutoApplication:
             else:
                 effect = original
                 effect.update_config({"gradient_source": change})
-            before = effect.config.gradient
+            before = effect.config.as_dict()["gradient"]
             result = apply(*args, **kwargs)
             observed.append((effect, before, result))
             return result
@@ -869,13 +873,16 @@ class TestGradientAutoApplication:
         ((effect, before, result),) = observed
         assert (effect is not original) == (change == "replace")
         assert result.updated == 0
-        assert effect.config.gradient == before
+        assert effect.config.as_dict()["gradient"] == before
 
     def test_picker_preserves_manual_gradient(self, service_v, ledfx_with_virtuals):
         ledfx_with_virtuals.now_playing = service_v
         eff = _start(ledfx_with_virtuals, BIRD, "gradient")
+        assert isinstance(eff, GradientEffect)
         eff.update_config({"gradient_source": "album"})
-        manual = eff.get_gradient().copy()
+        gradient = eff.get_gradient()
+        assert gradient is not None
+        manual = gradient.copy()
         service_v.gradient_enabled = True
         _png_with_gradient(service_v)
         assert not (eff.get_gradient() == manual).all()

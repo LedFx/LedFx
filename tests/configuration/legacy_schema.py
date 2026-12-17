@@ -1,7 +1,7 @@
 """Render, normalise and compare the legacy GET /api/schema payload.
 
-The snapshot was captured once from the voluptuous-based code and must never
-be regenerated: the pydantic models have to reproduce it exactly.
+The snapshot was originally captured from the voluptuous-based code. Update it
+only for intentional changes to the legacy API, and preserve the rest exactly.
 """
 
 import asyncio
