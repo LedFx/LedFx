@@ -58,7 +58,7 @@ class LedFxCore:
     EXIT_CODES: ClassVar[dict[int, str]] = {
         1: "LedFx encountered an error - Shutting down.",
         2: "Keyboard interrupt - Shutting down.",
-        3: "Shutdown request via API - Shutting down.",
+        3: "Shutdown request via API or tray - Shutting down.",
         4: "Restart request via API - Restarting.",
         5: "Shutdown request via CI testing flag - Shutting down.",
         6: "Termination signal (SIGTERM) - Shutting down.",
@@ -291,9 +291,20 @@ class LedFxCore:
             pystray.MenuItem(f"LedFx - {PROJECT_VERSION}", None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Open", self.open_ui, default=True),
-            pystray.MenuItem("Check for Update", self.check_and_notify_updates),
-            pystray.MenuItem("Quit Ledfx", self.stop),
+            pystray.MenuItem("Check for Update", self.check_for_updates_from_tray),
+            pystray.MenuItem("Quit Ledfx", self.quit_from_tray),
         )
+
+    def quit_from_tray(self) -> None:
+        """Shut down because the user chose "Quit Ledfx" in the tray menu.
+
+        A menu action that takes an argument is called with the pystray
+        icon, so the menu cannot call stop directly: the icon would become
+        the exit code, and the process would exit with status 1. Exit code
+        3 is a requested shutdown, as from the API, which entry_point turns
+        into status 0 (4 would restart LedFx).
+        """
+        self.stop(3)
 
     def setup_visualisation_events(self) -> None:
         """Create the sampler that turns frames into visualisation updates."""
@@ -309,13 +320,21 @@ class LedFxCore:
         root_logger = logging.getLogger()
         root_logger.addHandler(logqueue_handler)
 
-    def check_and_notify_updates(self, show_check_notification=None):
+    def check_for_updates_from_tray(self) -> None:
+        """Check for updates because the user chose it in the tray menu.
+
+        The user asked, so the tray shows that LedFx is checking.
+        """
+        self.check_and_notify_updates(show_check_notification=True)
+
+    def check_and_notify_updates(self, show_check_notification: bool = False) -> None:
         """
         Checks for updates of LedFx and notifies the user if a new version is available.
 
         Args:
-            show_check_notification (object): An optional parameter that is never called with any specific value.
-                When called via pystray, it is an icon object. This behavior is unintended but functional.
+            show_check_notification (bool): Show tray notifications that a
+                check is under way, and when it fails. The tray menu sets
+                it; the check at startup does not.
 
         Returns:
             None
@@ -597,7 +616,7 @@ class LedFxCore:
                     pid,
                 )
 
-    def stop(self, exit_code):
+    def stop(self, exit_code: int) -> None:
         async_fire_and_forget(self.async_stop(exit_code), self.loop)
 
     async def async_stop(self, exit_code):
