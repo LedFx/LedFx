@@ -53,6 +53,7 @@
       "description": "Our own packages: released and reviewed by us, so no wait. Matches exclude-newer-package in pyproject.toml.",
       "matchPackageNames": [
         "aubio-ledfx",
+        "ledfx-senders",
         "pyfastnoiselite-ledfx",
         "samplerate-ledfx"
       ],
