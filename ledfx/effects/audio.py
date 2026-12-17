@@ -1447,6 +1447,16 @@ class AudioAnalysisSource(AudioInputSource):
                     len(self.melbanks.melbank_processors[2].melbank_frequencies),
                 )
             )
+        # The bands freq_power averages for each range: those centred in it, or
+        # when none is (a bank with few bands, or mel/htk centring its first band
+        # above 100 Hz), the next band up, so no range averages an empty slice.
+        band_count = len(self.melbanks.melbank_processors[2].melbank_frequencies)
+        self.freq_mel_slices = []
+        start = 0
+        for stop in self.freq_mel_indexes:
+            first = min(start, band_count - 1)
+            self.freq_mel_slices.append(slice(first, max(stop, first + 1)))
+            start = stop
 
         # volume based beat detection: the bands below the beat cutoff, less
         # the last of them. At least one, since a bank with few bands can
@@ -1554,16 +1564,8 @@ class AudioAnalysisSource(AudioInputSource):
 
         melbank = self.melbanks.melbanks[2]
 
-        self.freq_power_raw[0] = np.average(melbank[: self.freq_mel_indexes[0]])
-        self.freq_power_raw[1] = np.average(
-            melbank[self.freq_mel_indexes[0] : self.freq_mel_indexes[1]]
-        )
-        self.freq_power_raw[2] = np.average(
-            melbank[self.freq_mel_indexes[1] : self.freq_mel_indexes[2]]
-        )
-        self.freq_power_raw[3] = np.average(
-            melbank[self.freq_mel_indexes[2] : self.freq_mel_indexes[3]]
-        )
+        for i, bands in enumerate(self.freq_mel_slices):
+            self.freq_power_raw[i] = np.average(melbank[bands])
         np.minimum(self.freq_power_raw, 1, out=self.freq_power_raw)
         self.freq_power_filter.update(self.freq_power_raw)
 

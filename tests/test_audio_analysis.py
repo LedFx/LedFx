@@ -150,6 +150,25 @@ def test_beat_detection_keeps_a_band_with_few_bands(
     assert source.beat_max_mel_index >= 1
 
 
+@pytest.mark.parametrize("samples", [6, 24])
+@pytest.mark.parametrize("coeffs_type", ["mel", "htk", "matt_mel"])
+def test_every_frequency_range_averages_a_band(
+    monkeypatch: pytest.MonkeyPatch, coeffs_type: str, samples: int
+) -> None:
+    """mel and htk centre their first band above the 100 Hz beat range: beat,
+    bass, mids and high power must each still average at least one band."""
+    source, _ = _analysis(
+        monkeypatch, melbanks={"samples": samples, "coeffs_type": coeffs_type}
+    )
+    bands = len(source.melbanks.melbank_processors[2].melbank_frequencies)
+    source.melbanks.melbanks = tuple(np.full(bands, 0.5) for _ in range(3))
+
+    source.freq_power()
+
+    assert all(0 <= s.start < s.stop <= bands for s in source.freq_mel_slices)
+    assert source.freq_power_raw == pytest.approx([0.5] * 4)
+
+
 class _LowLatencyOnset:
     """An aubio-ledfx 0.5.0 onset detector: records its window, picker and
     threshold. set_low_latency resets the threshold, as aubio's does."""
