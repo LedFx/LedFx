@@ -1,6 +1,6 @@
 {
  "hammer_test.json": {
-  "config": "faf838ee32bc813d97b8e117c8e05192d908673a8082ea918d435403f7164936",
+  "config": "b3620fadb8fe65d97d844a64abfe93718b60fdbe9d86287c22f03d738b64f97b",
   "devices:dummy": "bcf581b4520b86559a50b19a7ba172334a69eca2690767593eb8d2d450a99496",
   "effects:bar": "de367a677852817e54405b68ebfbba2e3f174949ebc46dda5d81456a319cdb62",
   "effects:blade_power_plus": "165dc846064d012220274fbf1f27a97f3899d2fe366dfd29be0fc6c1fa7003b4",
@@ -58,7 +58,7 @@
   "effects:wavelength": "2dc96e796b1107024e025a66e30cd490d1d7ff45907c34cf104d420913aadca1"
  },
  "remapping_config.json": {
-  "config": "78aed9d67783a968a19798fcf6a28d7fbb690fc9f25f230c4b870042925c68ab",
+  "config": "a272aee763e56552f9a50ec4020a478c7f383d4ceddd3b228cd57c9c2732eac5",
   "devices:dummy": "3b7f2904bcb88bd368804044573af75b29280f39ea251d9685608a64b240108b",
   "effects:bar": "de367a677852817e54405b68ebfbba2e3f174949ebc46dda5d81456a319cdb62",
   "effects:blade_power_plus": "165dc846064d012220274fbf1f27a97f3899d2fe366dfd29be0fc6c1fa7003b4",
@@ -116,7 +116,7 @@
   "effects:wavelength": "2dc96e796b1107024e025a66e30cd490d1d7ff45907c34cf104d420913aadca1"
  },
  "scenes_playlists.json": {
-  "config": "e8b36dcaa5db202d3aef7d5b392fcdd09cfd3b3ffdc8354be08a0f3fd99da4ec",
+  "config": "5630a974c17c3dd59a0d01ef02cb41aa35efe9b0befc1fca09fd477de021daab",
   "devices:dummy": "21c33690a617a361d7a66af13bc06f910d3189a7ec0a7bfa64f1615920d021cb",
   "effects:equalizer2d": "86d575bd397a74a70e0ca81de506ba6276e62203efc0c88381c105132b06da55",
   "effects:noise2d": "7527693d8ed51498cf1cdcbe0db275219af7f04db76bf90d68c5a452290ed9a1",
@@ -128,7 +128,7 @@
   "effects:wavelength": "2dc96e796b1107024e025a66e30cd490d1d7ff45907c34cf104d420913aadca1"
  },
  "v2_3_6_every_plugin.json": {
-  "config": "90c8c5c61b75664cd2fd5a310499305e48927e428950b30f633455efb323eea4",
+  "config": "963ab3466d46f9dcd2eee3a317c79852a27ef66c75621fe30e250efc2d2e9f69",
   "devices:adalight": "944b53cb6d8909c2df126556be95bcc08e933f686dc910eb7e85dc44f5818dfa",
   "devices:artnet": "cd6b1a205bfda0b1f069f66da774066cf51a068790911d80f708409cb688bb59",
   "devices:ddp": "fcebb542c3f8eabe6ff136236dae9d09f167f057d44548f53c624d5e8f14fca0",
@@ -174,7 +174,7 @@
   "integrations:spotify": "0e29a8f9ef663205de8f0b9233fa1adc47ae94531a86dee2f8735ca0054e3e67"
  },
  "virtuals_remapping_hell.json": {
-  "config": "fbae39af52b95841cde38044244025e3773ced2bf0d570b1668ef81c155a1e20",
+  "config": "b9cb6833e82f40865082296f21816e56da3cb0b4f5496fe06f6af8c09eb86107",
   "devices:dummy": "d0c74c8dd0c5b3cf4b19d8b2d761ceddedb7df41da507e1022b4e293a9af1a0c",
   "effects:bar": "de367a677852817e54405b68ebfbba2e3f174949ebc46dda5d81456a319cdb62",
   "effects:blade_power_plus": "165dc846064d012220274fbf1f27a97f3899d2fe366dfd29be0fc6c1fa7003b4",
@@ -232,17 +232,17 @@
   "effects:wavelength": "2dc96e796b1107024e025a66e30cd490d1d7ff45907c34cf104d420913aadca1"
  },
  "v0_devices_only.json": {
-  "config": "499f2f097582ce8932455cca1ccc65c1e4dc61ce45e89ed876920a49ac9b8992",
+  "config": "5650c63f69a4b8a0af0665d50b3ae881dd7d6c2efdacd40770c7dfcfd3fb46c7",
   "devices:wled": "8eb3858035f0fb30db86d7cf5674c10baf597e4a4dd320a0643e46517cfd6d43"
  },
  "v0_displays.json": {
-  "config": "a6ebd6160bc00bc6727aa5b82a3e9d15de1c666f50aa78c6d7b77f276ca3ce3a",
+  "config": "2d06d018b1a70ccba3cf9bd8fbada243873b43ec01d743bc84e36ac506fd3947",
   "devices:artnet": "62f0885972d319929c856f41de580c97a1071f832785060e1774abb0b2dbc917",
   "devices:e131": "e8ac3db7a0c23ff3bd22fbeea401df44c84786780a6a73ff308a95b0f870e97c",
   "effects:rainbow": "9192e3027adb198c3f300013d8c49f45c5888604feb379d1cf187f78cb025b8e"
  },
  "v2_3_5_equalizer.json": {
-  "config": "7bc9a7421607857bef7ded41285e629e89856ec6b4abccbd9b298224c61c26f7",
+  "config": "506dc55c3c81c5075f18dc0fbc1507931564f5dd184079853ee7c24de7b0c755",
   "effects:equalizer2d": "7a1869be61dac97e53e7ff64e34262f6e52b2ca660eeb0d17b9e1212a41e1b6c"
  }
 }

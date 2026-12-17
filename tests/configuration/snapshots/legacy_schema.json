@@ -236,6 +236,24 @@
      "maximum": 15000,
      "title": "Min Frequency",
      "default": 20
+    },
+    "normalization": {
+     "type": "string",
+     "enum": [
+      "gain",
+      "pcen"
+     ],
+     "title": "Normalization",
+     "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible. pcen needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses gain.",
+     "default": "gain"
+    },
+    "pcen_time_constant": {
+     "type": "number",
+     "minimum": 0.05,
+     "maximum": 10.0,
+     "title": "Pcen Time Constant",
+     "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
+     "default": 0.4
     }
    },
    "permitted_keys": [
@@ -243,7 +261,9 @@
     "min_frequency",
     "peak_isolation",
     "coeffs_type",
-    "samples"
+    "samples",
+    "normalization",
+    "pcen_time_constant"
    ]
   }
  },
