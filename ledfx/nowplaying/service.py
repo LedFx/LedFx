@@ -5,16 +5,17 @@ Receives normalized metadata from providers and exposes a single
 source of truth for the rest of LedFx.
 """
 
+import errno
 import hashlib
 import io
 import logging
 import os
+import shutil
 import tempfile
 import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
 
 from PIL import Image
 from pydantic import ValidationError
@@ -57,9 +58,6 @@ from ledfx.utilities.security_utils import (
     validate_pil_image,
     validate_url_safety,
 )
-
-if TYPE_CHECKING:
-    from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -390,7 +388,7 @@ class NowPlayingService:
             ):
                 return False
             if prepared.staged_path and artwork.cache_key:
-                os.replace(prepared.staged_path, artwork.cache_key)
+                self._replace_artwork(prepared.staged_path, artwork.cache_key)
                 invalidate_asset_thumbnails(
                     self._get_artwork_relative_path(
                         artwork.content_type or "image/jpeg"
@@ -415,6 +413,33 @@ class NowPlayingService:
             NowPlayingArtworkChangedEvent(source_id, self._state.artwork.to_dict())
         )
         return True
+
+    @staticmethod
+    def _replace_artwork(staged: str, destination: str) -> None:
+        """Publish atomically even if assets is a separate Docker mount."""
+        try:
+            os.replace(staged, destination)
+            return
+        except OSError as exc:
+            if exc.errno != errno.EXDEV:
+                raise
+
+        # Match save_asset's private, non-asset temporary file convention.
+        # Close the file before replacing it for Windows compatibility.
+        fd, path = tempfile.mkstemp(
+            dir=os.path.dirname(destination),
+            prefix=".asset_",
+            suffix=".tmp",
+        )
+        try:
+            with os.fdopen(fd, "wb") as target, open(staged, "rb") as source:
+                shutil.copyfileobj(source, target)
+                target.flush()
+                os.fsync(target.fileno())
+            os.replace(path, destination)
+        except BaseException:
+            os.unlink(path)
+            raise
 
     def set_artwork_resolved(
         self,
@@ -595,22 +620,9 @@ class NowPlayingService:
         self._ledfx.config.now_playing = NowPlayingConfig.model_validate(self._config)
         self._ledfx.config_store.request_save()
 
-    def follows_gradient(
-        self, virtual: "Virtual | None", *, album: bool = False
-    ) -> bool:
-        """Resolve the global choice even when an effect starts mid-track."""
-        if self._ledfx.virtuals.is_config_read_only():
-            return False
-        if album:
-            return True
-        return (
-            self._gradient_enabled
-            and virtual is not None
-            and (
-                not self._gradient_virtual_ids
-                or virtual.id in self._gradient_virtual_ids
-            )
-        )
+    def album_gradient_enabled(self) -> bool:
+        """Safe mode suppresses explicit album overlays as well as automation."""
+        return not self._ledfx.virtuals.is_config_read_only()
 
     def apply_gradient_to_virtuals(self) -> int:
         """Apply the current gradient to the target virtuals' running effects.

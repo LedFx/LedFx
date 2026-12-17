@@ -128,16 +128,11 @@ class GradientEffect(Effect):
         # Album mode is a live overlay. Never write the cover into the saved
         # gradient: it doubles as the fallback while artwork is unavailable.
         source = self.config.gradient
-        if self.config.gradient_source != "manual":
+        # Auto already receives global writes on artwork changes. Overlaying
+        # them again here would hide later picks from older clients.
+        if self.config.gradient_source == "album":
             service = getattr(self._ledfx, "now_playing", None)
-            if (
-                service is not None
-                and service.follows_gradient(
-                    getattr(self, "_virtual", None),
-                    album=self.config.gradient_source == "album",
-                )
-                is True
-            ):
+            if service is not None and service.album_gradient_enabled() is True:
                 source = service.get_current().current_gradient or source
         if (
             self._gradient_curve is None  # Uninitialized gradient
