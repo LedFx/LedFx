@@ -10,11 +10,10 @@ from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import NotFound, ensure_writable
 from ledfx.events import Event
-from ledfx.loop_thread import call_on_loop
+from ledfx.loop_thread import call_on_loop, start_on_loop
 from ledfx.utils import (
     BaseRegistry,
     RegistryLoader,
-    async_fire_and_forget,
     generate_id,
 )
 
@@ -49,19 +48,19 @@ class Integration(BaseRegistry):
 
     def __del__(self):
         if self._active:
-            async_fire_and_forget(self.deactivate(), self._ledfx.loop)
+            start_on_loop(self._ledfx.loop, self.deactivate())
 
     async def activate(self):
         _LOGGER.info("Activating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
         self._active = True
         self._status = Status.CONNECTING
-        async_fire_and_forget(self.connect(), self._ledfx.loop)
+        start_on_loop(self._ledfx.loop, self.connect())
 
     async def deactivate(self):
         _LOGGER.info("Deactivating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
         self._active = False
         self._status = Status.DISCONNECTING
-        async_fire_and_forget(self.disconnect(), self._ledfx.loop)
+        start_on_loop(self._ledfx.loop, self.disconnect())
 
     async def reconnect(self):
         _LOGGER.info("Reconnecting %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
@@ -136,7 +135,7 @@ class IntegrationManager(RegistryLoader[Integration]):
             for integration in self.values():
                 integration.on_shutdown()
 
-            async_fire_and_forget(self.close_all_connections(), self._ledfx.loop)
+            start_on_loop(self._ledfx.loop, self.close_all_connections())
 
         self._ledfx.events.add_listener(on_shutdown, Event.LEDFX_SHUTDOWN)
 

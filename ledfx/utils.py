@@ -1,5 +1,4 @@
 import asyncio
-import concurrent.futures
 import csv
 import datetime
 import importlib
@@ -9,6 +8,7 @@ import logging
 import math
 import os
 import pkgutil
+import queue
 import re
 import socket
 import sys
@@ -18,13 +18,12 @@ import urllib.parse
 import urllib.request
 from abc import ABC
 from collections import deque
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable, Coroutine, MutableMapping
 from contextlib import suppress
 from datetime import UTC
 from functools import lru_cache
 from importlib import metadata
 from itertools import chain
-from logging.handlers import QueueHandler
 from platform import (
     processor,
     python_build,
@@ -54,6 +53,7 @@ from ledfx.color import (
 from ledfx.consts import LEDFX_ASSETS_PATH, PROJECT_VERSION
 from ledfx.events import ColorsUpdatedEvent
 from ledfx.libraries.cache import ImageCache
+from ledfx.loop_thread import start_on_loop
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
@@ -131,32 +131,14 @@ def fps_to_sleep_interval(fps):
     return max(0.001, sleep_res * (sleep_ticks - 1))
 
 
-def async_fire_and_forget(coro, loop, exc_handler=None):
-    """
-    Run some code in the core event loop without a result
-
-        Args:
-                coro: The coroutine to be executed.
-                loop: The event loop in which the coroutine should be executed.
-                exc_handler: Optional exception handler to be called when the coroutine completes with an exception.
-
-        Raises:
-                TypeError: If the coro parameter is not a coroutine object.
-
-        Returns:
-                None
-    """
-
-    if not asyncio.coroutines.iscoroutine(coro):
-        raise TypeError(f"A coroutine object is required: {coro}")
-
-    def callback():
-        """Handle the firing of a coroutine."""
-        task = asyncio.create_task(coro)
-        if exc_handler is not None:
-            task.add_done_callback(exc_handler)
-
-    loop.call_soon_threadsafe(callback)
+def async_fire_and_forget(
+    coro: Coroutine[object, object, object], loop: asyncio.AbstractEventLoop
+) -> None:
+    """start_on_loop (ledfx/loop_thread.py) with its arguments the other way
+    round. Kept only for the device callers that the supervisor layers
+    rewrite; it is deleted with the last of them. New code calls
+    start_on_loop."""
+    start_on_loop(loop, coro)
 
 
 def get_local_ip():
@@ -203,66 +185,6 @@ def check_if_ip_is_broadcast(thisip):
     except OSError as e:
         _LOGGER.warning("Unable to check if ip is a broadcast address: %s", e)
         return False
-
-
-def async_fire_and_return(coro, callback, timeout=10):
-    """
-    Run some async code in the core event loop with a callback to handle the result
-
-        Args:
-                coro (coroutine): The coroutine object to be executed.
-                callback (function): The callback function to handle the result of the coroutine.
-                timeout (float, optional): The maximum time to wait for the coroutine to complete. Defaults to 10.
-
-        Raises:
-                TypeError: If the provided coro is not a coroutine object.
-
-    """
-    if not asyncio.coroutines.iscoroutine(coro):
-        raise TypeError(f"A coroutine object is required: {coro}")
-
-    def _callback(future):
-        exc = future.exception()
-        if exc:
-            # Handle wonderful empty TimeoutError exception
-            if isinstance(exc, TimeoutError):
-                _LOGGER.warning("Coroutine %s timed out.", future)
-            else:
-                _LOGGER.error("%s", exc)
-        else:
-            callback(future.result())
-
-    future = asyncio.create_task(asyncio.wait_for(coro, timeout=timeout))
-    future.add_done_callback(_callback)
-
-
-def async_callback(loop, callback, *args):
-    """
-    Run a callback in the event loop with access to the result
-
-        Args:
-                loop (asyncio.AbstractEventLoop): The event loop to run the callback in.
-                callback (Callable): The callback function to be executed.
-                *args: Variable length argument list to be passed to the callback function.
-
-        Returns:
-                concurrent.futures.Future: A future object representing the result of the callback.
-    """
-
-    future = concurrent.futures.Future()
-
-    def run_callback():
-        try:
-            future.set_result(callback(*args))
-        # pylint: disable=broad-except
-        except Exception as e:
-            if future.set_running_or_notify_cancel():
-                future.set_exception(e)
-            else:
-                _LOGGER.warning("Exception on lost future: ", exc_info=True)
-
-    loop.call_soon(run_callback)
-    return future
 
 
 class WLED:
@@ -558,15 +480,14 @@ class WLED:
         )
 
 
-def empty_queue(queue: asyncio.Queue):
-    """Empty an asyncio queue
+QueuedItem = TypeVar("QueuedItem")
 
-    Args:
-        queue (asyncio.Queue): The asyncio queue to empty
-    """
-    for _ in range(queue.qsize()):
-        queue.get_nowait()
-        queue.task_done()
+
+def empty_queue(pending: queue.Queue[QueuedItem]) -> None:
+    """Drop every item waiting in a thread-safe queue."""
+    for _ in range(pending.qsize()):
+        pending.get_nowait()
+        pending.task_done()
 
 
 async def resolve_destination(loop, executor, destination, port=7777, timeout=3):
@@ -813,21 +734,6 @@ def build_user_collections(
         parse_gradient,
     )
     return colors, gradients
-
-
-class RollingQueueHandler(QueueHandler):
-    """
-    A custom logging handler that extends the QueueHandler class.
-    This handler enqueues log records into a queue, and if the queue is full,
-    it removes the oldest record from the queue before enqueuing the new record.
-    """
-
-    def enqueue(self, record):
-        try:
-            self.queue.put_nowait(record)
-        except asyncio.QueueFull:
-            self.queue.get_nowait()
-            self.enqueue(record)
 
 
 class BaseRegistry(ABC):

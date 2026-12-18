@@ -25,7 +25,7 @@ class LogEndpoint(RestEndpoint):
     ENDPOINT_PATH = "/api/log"
 
     def __init__(self, ledfx):
-        self.logwebsocket = LogWebsocket(ledfx, ledfx.logqueue)
+        self.logwebsocket = LogWebsocket(ledfx, ledfx.log_queue.queue)
 
         # In-memory rate limit: {ip: last_post_time}
         self._rate_limit = {}

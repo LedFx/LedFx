@@ -1,7 +1,7 @@
 import logging
 import timeit
 
-from ledfx.effects.utils.get_info import get_info_async
+from ledfx.effects.utils.get_info import WledInfo, get_info_async
 from ledfx.events import Event, VirtualDiagEvent
 from ledfx.utils import Teleplot
 
@@ -47,7 +47,7 @@ class LogSecHelper:
         self.current_time = timeit.default_timer()
         self.lasttime = int(self.current_time)
 
-    def handle_info_response(self, data):
+    def handle_info_response(self, data: WledInfo) -> None:
         self.phy.fps = data.get("leds", {}).get("fps")
         self.phy.ver = data.get("ver")
         self.phy.n = data.get("leds", {}).get("count")

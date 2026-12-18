@@ -22,7 +22,11 @@ Only these hand work from another thread to the loop:
 - `loop.call_soon_threadsafe(fn, *args)`, or `call_on_loop(loop, fn, *args)`
   from `ledfx/loop_thread.py`, which also drops the call (with a debug
   log) once the loop has closed.
-- `asyncio.run_coroutine_threadsafe(coro, loop)` for a coroutine.
+- `start_on_loop(loop, coro)` from `ledfx/loop_thread.py` to start a
+  coroutine and forget it: it keeps the task until it finishes and logs
+  what it raises.
+- `asyncio.run_coroutine_threadsafe(coro, loop)` for a coroutine whose
+  result the caller waits for.
 - `Events.fire_event` (`ledfx/events.py`): safe from any thread; each
   listener runs on the loop.
 - `ConfigStore.request_save` (`ledfx/configuration/store.py`): safe from
@@ -57,6 +61,12 @@ can use it:
   `GenerationTicket`; `current()` reads the ticket in progress without
   advancing; `ticket.is_current()` says whether no newer generation has
   started. See the next section.
+- `start_on_loop(loop, coro)`: starts `coro` as a task on the loop, from
+  any thread, through `call_on_loop`. asyncio keeps only a weak reference
+  to a task, so a task nobody holds can be garbage collected while it
+  waits; this keeps it until it finishes, and logs an exception it raises
+  (a cancellation is not logged). Use it instead of
+  `loop.create_task(coro)` whenever the caller drops the task.
 - `apply_if_current(work, lock=, is_current=, apply=, failure=,
   on_failure=)`: awaits blocking work handed to the executor, then
   applies its outcome under the owner's lock only if it is still current.

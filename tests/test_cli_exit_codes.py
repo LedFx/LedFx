@@ -13,6 +13,7 @@ import pytest
 
 from ledfx import __main__ as cli
 from ledfx.core import LedFxCore
+from ledfx.log_queue import LogQueue
 
 if TYPE_CHECKING:
     import pystray
@@ -161,23 +162,24 @@ def test_tray_main_returns_setup_thread_exit_code(
             worker.join(2)
 
 
-@pytest.mark.parametrize(
-    "cancelled,error",
-    [(False, RuntimeError("native startup failed")), (False, None), (True, None)],
-)
-def test_startup_exception_causes_failed_shutdown(
-    cancelled: bool, error: RuntimeError | None
-):
+@pytest.mark.parametrize("error", [RuntimeError("native startup failed"), None])
+async def test_startup_exception_causes_failed_shutdown(error: RuntimeError | None):
     core = Mock()
-    task = Mock()
-    task.cancelled.return_value = cancelled
-    task.exception.return_value = error
-    LedFxCore._startup_done(core, task)
-    if error is not None and not cancelled:
+    core.async_start = AsyncMock(side_effect=error)
+    await LedFxCore._start_or_stop_on_failure(core, open_ui=False, pause_all=False)
+    if error is not None:
         core.stop.assert_called_once_with(1)
         assert core.loop_exception_handler.call_args.args[1]["exception"] is error
     else:
         core.stop.assert_not_called()
+
+
+async def test_a_cancelled_startup_does_not_stop_ledfx():
+    core = Mock()
+    core.async_start = AsyncMock(side_effect=asyncio.CancelledError())
+    with pytest.raises(asyncio.CancelledError):
+        await LedFxCore._start_or_stop_on_failure(core, open_ui=False, pause_all=False)
+    core.stop.assert_not_called()
 
 
 def test_failing_startup_stops_event_loop(monkeypatch: pytest.MonkeyPatch):
@@ -266,6 +268,7 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
     core.config_store = MagicMock()
+    core.log_queue = MagicMock(spec=LogQueue)
     core.setup_icon_menu()
     return core
 
