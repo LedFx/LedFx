@@ -3,14 +3,20 @@
 # import requests
 import copy
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from enum import IntEnum
 
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.errors import NotFound, ensure_writable
 from ledfx.events import Event
 from ledfx.loop_thread import call_on_loop
-from ledfx.utils import BaseRegistry, RegistryLoader, async_fire_and_forget
+from ledfx.utils import (
+    BaseRegistry,
+    RegistryLoader,
+    async_fire_and_forget,
+    generate_id,
+)
 
 # import asyncio
 
@@ -117,7 +123,9 @@ class Integration(BaseRegistry):
 
 
 class IntegrationManager(RegistryLoader[Integration]):
-    """Thin wrapper around the integration registry that manages integrations"""
+    """The running integrations, and the owner of their stored entries
+    (config.integrations). Its commands change both, are refused in safe
+    mode, and save when made."""
 
     PACKAGE_NAME = "ledfx.integrations"
 
@@ -151,6 +159,138 @@ class IntegrationManager(RegistryLoader[Integration]):
                 )
             except Exception as e:  # noqa: BLE001
                 _LOGGER.warning("Failed to load integration: %s", e)
+
+    async def set_active(self, integration_id: str, active: bool) -> None:
+        """Switch an integration on or off, and store that.
+
+        Raises NotFound when there is no such integration."""
+        ensure_writable(self._ledfx)
+        integration = self._get_or_raise(integration_id)
+        if active:
+            await integration.activate()
+        else:
+            await integration.deactivate()
+        entry = self._entry(integration_id)
+        if entry is not None:
+            entry.active = active
+        self._save()
+
+    def add(self, integration_type: str, config: Mapping[str, object]) -> Integration:
+        """Create an integration of integration_type, switched off, and store
+        it. Its id is made from its config's name ("My Desk" is "my-desk"),
+        numbered past the ids already taken. config must already be valid
+        for the type."""
+        ensure_writable(self._ledfx)
+        integration = self._create_switched_off(
+            generate_id(config.get("name")), integration_type, config, data=None
+        )
+        entry = {
+            "id": integration.id,
+            "type": integration.type,
+            "active": integration.active,
+            "config": integration.config.as_dict(),
+        }
+        if integration.stored_data is not None:
+            entry["data"] = integration.stored_data
+        self._ledfx.config.integrations.append(IntegrationEntry.model_validate(entry))
+        self._save()
+        return integration
+
+    async def update(
+        self, integration_id: str, config: Mapping[str, object]
+    ) -> Integration:
+        """Give an integration a new config, and store it. The integration is
+        rebuilt with its stored data (QLC+ events, Spotify triggers), and
+        started again if it was running. config must already be valid for
+        the integration's type.
+
+        Raises NotFound when there is no such integration."""
+        ensure_writable(self._ledfx)
+        old_integration = self._get_or_raise(integration_id)
+        was_active = old_integration.active
+        # Stop the old instance now rather than whenever it is collected.
+        if was_active:
+            await old_integration.deactivate()
+        self.destroy(integration_id)
+        entry = self._entry(integration_id)
+        integration = self._create_switched_off(
+            integration_id,
+            old_integration.type,
+            config,
+            data=None if entry is None else copy.deepcopy(entry.data),
+        )
+        # The stored entry keeps its "active"; keep the runtime state with it.
+        if was_active:
+            await integration.activate()
+        if entry is not None:
+            entry.config = dict(config)
+        self._save()
+        return integration
+
+    async def remove(self, integration_id: str) -> None:
+        """Delete an integration and its stored entry.
+
+        Raises NotFound when there is no such integration."""
+        ensure_writable(self._ledfx)
+        integration = self._get_or_raise(integration_id)
+        if hasattr(integration, "on_delete"):
+            await integration.on_delete()
+        self.destroy(integration_id)
+        self._ledfx.config.integrations = [
+            entry
+            for entry in self._ledfx.config.integrations
+            if entry.id != integration_id
+        ]
+        self._save()
+
+    def store_data(self, integration_id: str) -> None:
+        """Store a copy of what an integration keeps in its data (QLC+ event
+        listeners, Spotify song triggers) after it changed them.
+
+        Raises NotFound when there is no such integration."""
+        ensure_writable(self._ledfx)
+        integration = self._get_or_raise(integration_id)
+        entry = self._entry(integration_id)
+        if entry is not None:
+            entry.data = copy.deepcopy(integration.stored_data)
+        self._save()
+
+    def _create_switched_off(
+        self,
+        integration_id: str,
+        integration_type: str,
+        config: Mapping[str, object],
+        data: list[object] | dict[str, object] | None,
+    ) -> Integration:
+        """A new running integration, not yet active. Its id is numbered past
+        the ids already taken. Raises NotFound for an unregistered type."""
+        integration = self.create(
+            id=integration_id,
+            type=integration_type,
+            active=False,
+            config=config,
+            data=data,
+            ledfx=self._ledfx,
+        )
+        if integration is None:
+            raise NotFound("Integration type", integration_type)
+        return integration
+
+    def _get_or_raise(self, integration_id: str) -> Integration:
+        integration = self.get(integration_id)
+        if integration is None:
+            raise NotFound("Integration", integration_id)
+        return integration
+
+    def _entry(self, integration_id: str) -> IntegrationEntry | None:
+        """The stored entry of an integration, if it has one."""
+        for entry in self._ledfx.config.integrations:
+            if entry.id == integration_id:
+                return entry
+        return None
+
+    def _save(self) -> None:
+        self._ledfx.config_store.request_save()
 
     async def close_all_connections(self):
         for integration in self.values():

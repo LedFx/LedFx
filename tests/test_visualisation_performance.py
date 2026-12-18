@@ -29,10 +29,8 @@ def ledfx() -> Iterator[MagicMock]:
     core.events = Events(core)
     core.devices.get.return_value = None
     LedFxCore.setup_visualisation_events(cast(LedFxCore, core))
-    VirtualManager._instance = None
     core.virtuals = VirtualManager(core)
     yield core
-    VirtualManager._instance = None
 
 
 def watch(ledfx: MagicMock) -> list[VisualisationUpdateEvent]:

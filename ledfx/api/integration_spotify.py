@@ -1,12 +1,11 @@
 # from ledfx.events import Event
-import copy
 import logging
 from json import JSONDecodeError
 
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.integrations.spotify import Spotify
+from ledfx.errors import ensure_writable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -15,12 +14,6 @@ class QLCEndpoint(RestEndpoint):
     """REST end-point for querying and managing a Spotify integration"""
 
     ENDPOINT_PATH = "/api/integrations/spotify/{integration_id}"
-
-    def _save_triggers(self, integration: Spotify) -> None:
-        for entry in self._ledfx.config.integrations:
-            if entry.id == integration.id:
-                entry.data = copy.deepcopy(integration.triggers)
-        self._ledfx.config_store.request_save()
 
     async def _trigger_fields(
         self, data: dict[str, object]
@@ -102,9 +95,11 @@ class QLCEndpoint(RestEndpoint):
         if not any(trigger_id in t for t in integration.triggers.values()):
             return await self.invalid_request(f"Trigger {trigger_id} does not exist")
 
+        # Refused in safe mode before the triggers change.
+        ensure_writable(self._ledfx)
         integration.delete_trigger(trigger_id)
         integration.add_trigger(scene_id, song_id, song_name, song_position)
-        self._save_triggers(integration)
+        self._ledfx.integrations.store_data(integration_id)
         return await self.request_success()
 
     async def post(self, integration_id, request) -> web.Response:
@@ -146,8 +141,10 @@ class QLCEndpoint(RestEndpoint):
                     "use PUT to move it"
                 )
 
+        # Refused in safe mode before the triggers change.
+        ensure_writable(self._ledfx)
         integration.add_trigger(*trigger)
-        self._save_triggers(integration)
+        self._ledfx.integrations.store_data(integration_id)
         return await self.request_success()
 
     async def delete(self, integration_id, request) -> web.Response:
@@ -177,6 +174,8 @@ class QLCEndpoint(RestEndpoint):
                 'Required attribute "trigger_id" was not provided'
             )
 
+        # Refused in safe mode before the triggers change.
+        ensure_writable(self._ledfx)
         integration.delete_trigger(trigger_id)
-        self._save_triggers(integration)
+        self._ledfx.integrations.store_data(integration_id)
         return await self.request_success()

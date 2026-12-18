@@ -1,0 +1,155 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/integrations/spotify/spotify",
+      null
+    ],
+    "status": 200,
+    "body": "{\"party\": {\"name\": \"Party\", \"song1-0\": [\"song1\", \"Song One\", 0]}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/spotify/spotify",
+      {
+        "scene_id": "chill",
+        "song_id": "song2",
+        "song_name": "Song Two",
+        "song_position": 1000
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/spotify/spotify",
+      {
+        "scene_id": "party",
+        "song_id": "song2",
+        "song_name": "Song Two",
+        "song_position": 1000
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Trigger song2-1000 already belongs to scene chill; use PUT to move it\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/spotify/spotify",
+      {
+        "scene_id": "party"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attributes song_id, song_name, song_position were not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/spotify/spotify",
+      {
+        "scene_id": "nosuchscene",
+        "song_id": "song2",
+        "song_name": "Song Two",
+        "song_position": 1000
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene nosuchscene does not exist\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations/spotify/spotify",
+      {
+        "scene_id": "party",
+        "song_id": "song2",
+        "song_name": "Song 2",
+        "song_position": 1000
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations/spotify/spotify",
+      {
+        "scene_id": "party",
+        "song_id": "song2",
+        "song_name": "Song Two",
+        "song_position": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Trigger song2-5 does not exist\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/integrations/spotify/spotify",
+      {
+        "trigger_id": "song1-0"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/integrations/spotify/spotify",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"trigger_id\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/spotify/qlc",
+      {
+        "scene_id": "party",
+        "song_id": "song2",
+        "song_name": "Song Two",
+        "song_position": 1000
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"qlc was not found or was not type spotify\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/spotify/spotify",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations/spotify/spotify",
+      null
+    ],
+    "status": 200,
+    "body": "{\"party\": {\"name\": \"Party\", \"song2-1000\": [\"song2\", \"Song 2\", 1000]}, \"chill\": {\"name\": \"Chill\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song2-1000\": [\"song2\", \"Song 2\", 1000]}, \"chill\": {}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}]}"
+  }
+]

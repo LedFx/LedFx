@@ -1183,6 +1183,22 @@ class TestApplyAlbumArtToVirtuals:
         assert effect.type == "imagespin"
         assert effect.config.as_dict()["image_source"] == cache_key
 
+    def test_starts_from_the_built_in_artwork_preset(
+        self, service_v: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> None:
+        """The built-in imagespin "artwork" preset sets test (no audio), off
+        by default; a user preset with that id does not replace it."""
+        ledfx_with_virtuals.config.user_presets["imagespin"] = {
+            "artwork": Preset(name="artwork", config={"test": False})
+        }
+        _enable(service_v, "album_art", [BIRD])
+        _set_artwork_on_service(service_v)
+
+        service_v._apply_album_art_to_virtuals()
+
+        effect = ledfx_with_virtuals.virtuals.get_or_raise(BIRD).active_effect
+        assert effect.config.as_dict()["test"] is True
+
     def test_multiple_virtuals_updated(self, service_v, ledfx_with_virtuals):
         _enable(service_v, "album_art", [BIRD, MATRIX])
         _set_artwork_on_service(service_v)

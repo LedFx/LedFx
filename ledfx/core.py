@@ -13,6 +13,7 @@ from typing import ClassVar
 from audio_hotplug import create_monitor
 
 from ledfx.audio_service import AudioService
+from ledfx.configuration.fields import register_enum_source
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.store import ConfigStore, backup_config_file
@@ -34,6 +35,7 @@ from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
 from ledfx.nowplaying.providers.smtc import SMTCNowPlayingProvider
 from ledfx.playlists import PlaylistManager
+from ledfx.preset_manager import PresetManager
 from ledfx.preview import PreviewSampler
 from ledfx.scenes import SceneManager
 from ledfx.sendspin.config import eager_start as sendspin_eager_start
@@ -481,10 +483,10 @@ class LedFxCore:
         self.devices = DeviceManager(self)
         self.effects = EffectRegistry(self)
         self.virtuals = VirtualManager(self)
-        # Ensure we start with a fresh virtual registry when reusing the
-        # VirtualManager singleton across LedFxCore lifecycles.
-        self.virtuals.reset_for_core(self)
+        # An effect setting that names a virtual lists this core's virtuals.
+        register_enum_source("virtuals", self.virtuals.enum_source())
         self.integrations = IntegrationManager(self)
+        self.presets = PresetManager(self)
         self.scenes = SceneManager(self)
         self.playlists = PlaylistManager(self)
         self.silence_scene = SilenceSceneController(self)

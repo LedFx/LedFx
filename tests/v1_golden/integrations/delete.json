@@ -1,0 +1,62 @@
+[
+  {
+    "request": [
+      "DELETE",
+      "/api/integrations",
+      {
+        "id": "qlc"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/integrations",
+      {
+        "id": "qlc"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Integration with id qlc not found\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/integrations",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute 'id' was not provided\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/integrations",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"integrations\": {\"spotify\": {\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": {\"party\": {\"name\": \"Party\", \"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}]}"
+  }
+]

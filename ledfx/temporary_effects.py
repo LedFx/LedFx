@@ -74,9 +74,7 @@ class TemporaryEffects:
         self._virtuals = virtuals
         self._loop = loop
         self._running: dict[VirtualIdStr, TemporaryEffect] = {}
-        self._stop_listening = events.add_listener(
-            self._on_effect_cycle_complete, Event.EFFECT_CYCLE_COMPLETE
-        )
+        events.add_listener(self._on_effect_cycle_complete, Event.EFFECT_CYCLE_COMPLETE)
 
     # ---- reads ---------------------------------------------------------
 
@@ -181,14 +179,6 @@ class TemporaryEffects:
         assert_loop_thread(self._loop)
         for temporary in list(self._running.values()):
             self._end(temporary)
-
-    def close(self) -> None:
-        """Let go of the core this served (the VirtualManager has bound
-        to a new one): stop listening for cycle events and forget every
-        temporary effect, so a timer still due on the old loop does
-        nothing. Brings nothing back."""
-        self._stop_listening()
-        self._running.clear()
 
     # ---- on the loop ---------------------------------------------------
 

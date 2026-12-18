@@ -1498,46 +1498,21 @@ class _TransitionSnapshot:
 
 
 class VirtualManager:
-    """Thin wrapper around the device registry that manages virtuals
-    Enforce as a singleton so that there is only one instance of this class"""
+    """The core's virtuals, their stored entries and the effects they run.
+    The core creates one and owns it as core.virtuals."""
 
     PACKAGE_NAME = "ledfx.virtuals"
-    _paused = False
-    # there can be only one!
-    _instance = None
-
-    def __new__(cls, *args, **kwargs):
-        """Override the __new__ method to enforce a singleton pattern"""
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-        return cls._instance
 
     def __init__(self, ledfx):
-        # Always update the reference to the current LedFx core instance.
-        # VirtualManager is implemented as a singleton and may be instantiated
-        # multiple times across different LedFxCore lifecycles; binding
-        # _ledfx unconditionally ensures we reference the correct
-        # DeviceManager and Events when restoring from config.
         self._ledfx = ledfx
-
-        if not hasattr(self, "_initialized"):  # Ensure one-time init
-            self._initialized = True
-            self._virtuals = {}
-            self._paused = False
-            self._remove_shutdown_listener = self._ledfx.events.add_listener(
-                self._on_shutdown, Event.LEDFX_SHUTDOWN
-            )
-            self._listen_for_device_geometry()
-            self._bind_temporary_effects()
-
-    def _listen_for_device_geometry(self) -> None:
-        """Hear DeviceGeometryChangedEvent on the current core's event bus,
-        and no longer on an earlier core's."""
-        remove_previous_listener = getattr(self, "_remove_geometry_listener", None)
-        if remove_previous_listener is not None:
-            remove_previous_listener()
-        self._remove_geometry_listener = self._ledfx.events.add_listener(
+        self._virtuals = {}
+        self._paused = False
+        self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
+        self._ledfx.events.add_listener(
             self._on_device_geometry_changed, Event.DEVICE_GEOMETRY_CHANGED
+        )
+        self._temporary_effects = TemporaryEffects(
+            self, self._ledfx.loop, self._ledfx.events
         )
 
     def _on_device_geometry_changed(self, event: DeviceGeometryChangedEvent) -> None:
@@ -1548,17 +1523,6 @@ class VirtualManager:
         else:
             # A matrix device measured its rows.
             self.set_device_rows(device_id, event.rows)
-
-    def _bind_temporary_effects(self) -> None:
-        """Give the manager its own TemporaryEffects on the current core's
-        loop and events, closing the one bound to an earlier core so its
-        cycle listener goes with it."""
-        previous_core_temporary_effects = getattr(self, "_temporary_effects", None)
-        if previous_core_temporary_effects is not None:
-            previous_core_temporary_effects.close()
-        self._temporary_effects = TemporaryEffects(
-            self, self._ledfx.loop, self._ledfx.events
-        )
 
     def _on_shutdown(self, e: Event) -> None:
         """Blank every virtual, then deactivate the devices.
@@ -2966,62 +2930,19 @@ class VirtualManager:
             raise Conflict("No target could run the effect")
         self._ledfx.config_store.request_save()
 
-    @classmethod
-    def get_virtual_ids(cls):
-        """
-        Returns a list of all virtual IDs in the registry.
-        """
-        instance = cls._instance
-        if instance is None or not hasattr(instance, "_virtuals"):
-            return []
-        return list(instance._virtuals.keys())
+    def ids(self) -> list[str]:
+        """The ids of the virtuals, in the order they were added."""
+        return list(self._virtuals)
 
-    @classmethod
-    def get_virtual_names(cls):
-        """
-        Returns a list of all virtual names in the registry.
-        """
-        instance = cls._instance
-        if instance is None or not hasattr(instance, "_virtuals"):
-            return []
-        return [virtual.name for virtual in instance._virtuals.values()]
+    def names(self) -> list[str]:
+        """The names of the virtuals, in the order of ids()."""
+        return [virtual.name for virtual in self._virtuals.values()]
 
-    def reset_for_core(self, ledfx):
-        """Reset internal singleton state for a new LedFxCore instance.
-
-        This encapsulates the previous ad-hoc clearing of private
-        attributes so callers don't mutate internals directly.
-        """
-        # Rebind to the new core instance
-        self._ledfx = ledfx
-
-        # Ensure registry exists and is empty
-        if not hasattr(self, "_virtuals"):
-            self._virtuals = {}
-        else:
-            try:
-                self._virtuals.clear()
-            except Exception:  # noqa: BLE001
-                self._virtuals = {}
-
-        # Reset pause state and any cached flags
-        self._paused = False
-
-        # Move the shutdown listener to the new core's event bus. __init__
-        # registered one for the first core too, and it must run only once.
-        remove = getattr(self, "_remove_shutdown_listener", None)
-        if callable(remove):
-            remove()
-        try:
-            self._remove_shutdown_listener = self._ledfx.events.add_listener(
-                self._on_shutdown, Event.LEDFX_SHUTDOWN
-            )
-        except Exception:  # noqa: BLE001
-            # Be defensive: don't crash if events shape differs
-            self._remove_shutdown_listener = None
-        self._listen_for_device_geometry()
-        # Temporary effects of the old core end with it.
-        self._bind_temporary_effects()
+    def enum_source(self) -> EnumSource:
+        """These virtuals as the choices of an effect setting that names a
+        virtual (radial's source_virtual), as the legacy /api/schema lists
+        them. The core registers it as the "virtuals" enum source."""
+        return EnumSource(options=self.ids, names=self.names)
 
     @contextmanager
     def _making_way_for(
@@ -3268,10 +3189,6 @@ def _apply_to_running_effects(
     return ApplyConfigResult(updated, skipped, failed)
 
 
-register_enum_source(
-    "virtuals",
-    EnumSource(
-        options=lambda: VirtualManager.get_virtual_ids(),
-        names=lambda: VirtualManager.get_virtual_names(),
-    ),
-)
+# No virtuals until a core starts: LedFxCore registers its VirtualManager's
+# enum_source() in place of this one.
+register_enum_source("virtuals", EnumSource(options=list, names=list))

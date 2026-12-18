@@ -26,7 +26,11 @@ from tests.test_utilities.loop_in_thread import (
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
+    install_virtuals,
+    no_render,
     running_core,
+    seed_standard,
+    stop_virtuals,
     temporary_effects_of,
 )
 
@@ -293,24 +297,6 @@ def test_the_cycle_listener_is_registered(ledfx: MagicMock) -> None:
     assert temporary_effects_of(ledfx)._on_effect_cycle_complete in listeners
 
 
-def test_a_new_core_gets_its_own_and_the_old_stops_listening(
-    ledfx: MagicMock,
-) -> None:
-    stop_old_listener = MagicMock()
-    ledfx.events.add_listener.return_value = stop_old_listener
-    ledfx.virtuals._bind_temporary_effects()  # the old core's, with that remover
-    old = temporary_effects_of(ledfx)
-    new_core = fake_ledfx()
-
-    ledfx.virtuals.reset_for_core(new_core)
-
-    stop_old_listener.assert_called_once()
-    new = temporary_effects_of(ledfx)  # the same manager, now bound to new_core
-    assert new is not old
-    listeners = [call.args[0] for call in new_core.events.add_listener.call_args_list]
-    assert new._on_effect_cycle_complete in listeners
-
-
 # ---- pause state and what is stored (#2050) ---------------------------
 
 
@@ -427,14 +413,20 @@ def on_the_loop(running: LoopInThread, call: Callable[[], T]) -> T:
 
 
 @pytest.fixture
-def core_on_a_loop(ledfx: MagicMock) -> Iterator[tuple[MagicMock, LoopInThread]]:
-    """The fake core with a real event loop running on another thread; the
-    test runs off it, as Sendspin's thread does."""
+def core_on_a_loop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[tuple[MagicMock, LoopInThread]]:
+    """A core like the ledfx fixture's, whose VirtualManager was made on a
+    real event loop running on another thread; the test runs off it, as
+    Sendspin's thread does."""
+    monkeypatch.setattr(Virtual, "thread_function", no_render)
     with loop_running_in_another_thread() as running:
-        ledfx.loop = running.loop
-        # Bind again, as for a new core: the component takes the real loop.
-        ledfx.virtuals._bind_temporary_effects()
-        yield ledfx, running
+        core = fake_ledfx()
+        core.loop = running.loop
+        install_virtuals(core)
+        seed_standard(core)
+        yield core, running
+        stop_virtuals(core)
 
 
 def read_running_on(core: MagicMock, virtual: Virtual) -> None:

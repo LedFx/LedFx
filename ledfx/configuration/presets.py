@@ -65,9 +65,9 @@ def configs_match(config1: object, config2: object) -> bool:
 def find_matching_preset(
     ledfx_presets: Mapping[str, Mapping[str, object]],
     user_presets: dict[str, dict[str, Preset]],
-    ledfx_effects: object,
+    ledfx_effects: "EffectRegistry",
     effect_type: str,
-    effect_config: object,
+    effect_config: Mapping[str, object],
 ) -> tuple[str, str] | tuple[None, None]:
     """Find a matching preset for the given effect configuration.
 
@@ -78,17 +78,14 @@ def find_matching_preset(
     Args:
         ledfx_presets (dict): The system presets configuration.
         user_presets (dict): The user presets configuration.
-        ledfx_effects (dict): The effects registry.
+        ledfx_effects: The effects registry, for the "reset" preset's defaults.
         effect_type (str): The type of effect to match.
-        effect_config (dict): The effect configuration to match against presets.
+        effect_config: The effect settings to match against presets.
 
     Returns:
         tuple: (preset_id, category) if a match is found, otherwise (None, None).
             category will be either 'ledfx_presets' or 'user_presets'.
     """
-    if not isinstance(effect_config, dict):
-        return None, None
-
     # Check ledfx_presets first
     ledfx_defaults = generate_defaults(ledfx_presets, ledfx_effects, effect_type)
     for preset_id, preset_data in ledfx_defaults.items():
