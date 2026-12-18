@@ -189,6 +189,11 @@ virtual.
   handed to the loop with the ticket of the sender it serves.
 - `NetworkedDevice.resolve_address` (`ledfx/devices/__init__.py`):
   every networked device's address lookup, through `apply_if_current`.
+- `ImageAsset` (`ledfx/effects/utils/image_asset.py`): the image
+  effects ask for their image when they first render, the executor reads
+  it (and makes Keybeat2d's frames), and the loop hands it to the effect
+  under `Effect.lock` while the request is current; a superseded load is
+  closed. The effect draws nothing until its first image arrives.
 - `MqttClient` (`ledfx/integrations/mqtt.py`): paho's `on_connect` and
   `on_message` hand the client and its data to the loop and do nothing
   else. The loop drops a call from a client that is no longer the current

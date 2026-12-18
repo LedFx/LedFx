@@ -40,7 +40,7 @@ import netifaces
 import numpy as np
 import requests
 from dotenv import load_dotenv
-from PIL import Image, ImageFont
+from PIL import Image, ImageFile, ImageFont
 
 from ledfx.color import (
     LEDFX_COLORS,
@@ -1316,7 +1316,7 @@ def validate_local_image_path(file_path: str) -> tuple[bool, str | None]:
 
 def _validate_and_open_image(
     resolved_path: str, original_path: str, check_size: bool = True
-) -> Image.Image | None:
+) -> ImageFile.ImageFile | None:
     """
     Validate and open an image file with security checks.
 
@@ -1368,6 +1368,7 @@ def _validate_and_open_image(
     # Validate PIL format and dimensions
     if not validate_pil_image(gif):
         _LOGGER.warning("Invalid PIL format or dimensions: %s", original_path)
+        gif.close()
         return None
 
     # Protect against single frame image like png, jpg
@@ -1377,7 +1378,9 @@ def _validate_and_open_image(
     return gif
 
 
-def open_gif(gif_path, force_refresh=False, config_dir=None):
+def open_gif(
+    gif_path: str, force_refresh: bool = False, config_dir: str | None = None
+) -> ImageFile.ImageFile | None:
     """
     Open a GIF image from a URL or local file path with file type validation.
 
