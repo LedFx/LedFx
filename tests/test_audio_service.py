@@ -452,3 +452,44 @@ def test_a_device_chosen_while_the_source_starts_reaches_it(
 
 def no_loop_check(loop: object) -> None:
     """Stands in for assert_loop_thread: the test's loop thread is a thread."""
+
+
+class SubscribeWhileTheNameIsRead:
+    """Stands in for AudioService.device_name: while select_device reads the
+    chosen device's name, an effect subscribes on a render thread and starts
+    the first source."""
+
+    def __init__(self, core: MagicMock) -> None:
+        self.core = core
+        self.render_thread: threading.Thread | None = None
+
+    def __call__(self, index: int) -> str:
+        self.render_thread = threading.Thread(
+            target=self.core.audio_service.subscribe,
+            args=(an_effect_callback,),
+            daemon=True,
+        )
+        self.render_thread.start()
+        self.render_thread.join(timeout=0.2)
+        return "WEB AUDIO: phone"
+
+
+@pytest.mark.usefixtures("input_devices")
+def test_a_source_started_during_the_device_choice_starts_on_that_device(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.audio_service.assert_loop_thread", no_loop_check)
+    reading = SubscribeWhileTheNameIsRead(core)
+    built = MagicMock(spec=AudioAnalysisSource)
+    starting = MagicMock(return_value=built)
+
+    with (
+        patch("ledfx.audio_service.AudioAnalysisSource", starting),
+        patch.object(AudioService, "device_name", reading),
+    ):
+        core.audio_service.select_device(2)
+        assert reading.render_thread is not None
+        reading.render_thread.join(timeout=5)
+
+    [(_, started_from)] = [call.args for call in starting.mock_calls if call.args]
+    assert started_from["audio_device"] == 2

@@ -222,17 +222,19 @@ class AudioService:
         ):
             raise Invalid(f"Invalid device index [{index}]")
         device_index = int(index)  # JSON may name device 2 as 2.0
-        # A source being started stores the config it started from when it
-        # is done, so the choice is written after that, not before.
-        source = self._finished_source()
-        config = self._core.config
-        selected = config.audio.model_copy(
-            update={
-                "audio_device": device_index,
-                "audio_device_name": self.device_name(device_index),
-            }
-        )
-        config.audio = selected
+        # Under the source lock, a source being started finishes first (it
+        # stores the config it started from), and one started after this
+        # starts from the choice.
+        with self._source_lock:
+            source = self._source
+            config = self._core.config
+            selected = config.audio.model_copy(
+                update={
+                    "audio_device": device_index,
+                    "audio_device_name": self.device_name(device_index),
+                }
+            )
+            config.audio = selected
         if source is not None:
             source.update_config_in_turn(selected.model_dump())
         self._core.config_store.request_save()
