@@ -25,7 +25,7 @@ from ledfx.devices.wled import WLEDDevice
 from ledfx.effects.fire import Fire
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.virtuals import Virtual
-from tests.native_sender_helpers import native_sender, published_sender
+from tests.native_sender_helpers import RecordingWLED, sender_that_receives
 from tests.test_utilities.device_output import device_core, settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_wled import fake_wled
@@ -87,26 +87,24 @@ async def test_device_put_invalid_config_returns_structured_400() -> None:
     ledfx.config_store.request_save.assert_not_called()
 
 
-def test_ip_change_forces_address_re_resolution() -> None:
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
+async def test_ip_change_forces_address_re_resolution() -> None:
     device = DDPDevice(
-        core,
+        device_core(),
         DDPDevice.config_model().model_validate(
             {"name": "DDP", "ip_address": "10.0.0.1"}
         ),
     )
     device._virtuals_objs = []
-    device._destination = IPv4Address("10.0.0.1")
+    await device.resolve_address()
     device.update_config({"pixel_count": 10})
-    assert device._destination == IPv4Address("10.0.0.1")
+    assert device.destination == IPv4Address("10.0.0.1")
     device.update_config({"ip_address": "10.0.0.2"})
-    assert device._destination is None
+    assert device.destination is None
 
 
-def test_update_config_merges_into_model_and_keeps_stored_extras() -> None:
+async def test_update_config_merges_into_model_and_keeps_stored_extras() -> None:
     device = WLEDDevice(
-        MagicMock(),
+        device_core(),
         WLEDDevice.Config.model_validate(
             {
                 "name": "wled",
@@ -116,16 +114,16 @@ def test_update_config_merges_into_model_and_keeps_stored_extras() -> None:
             }
         ),
     )
-    device._destination = IPv4Address("10.0.0.2")
+    await device.resolve_address()
     device.update_config({"sync_mode": "UDP"})
     assert device.config.sync_mode == "UDP"
     assert device.config.name == "wled" and device.config.pixel_count == 20
     assert device.config.model_extra == {"rgbw_led": True}
-    assert device._destination == IPv4Address("10.0.0.2")
+    assert device.destination == IPv4Address("10.0.0.2")
 
 
 async def test_wled_reopens_its_sender_on_a_pixel_count_change() -> None:
-    device = WLEDDevice(
+    device = RecordingWLED(
         device_core(),
         WLEDDevice.Config.model_validate(
             {
@@ -145,19 +143,19 @@ async def test_wled_reopens_its_sender_on_a_pixel_count_change() -> None:
         device.device_configs["DDP"]["port"] = receiver.getsockname()[1]
         device.activate()
         await settle(device)
-        old = device._supervisor.output
+        [old] = device.built
         device.update_config({"pixel_count": 2})
         await settle(device)
         device.flush(np.ones((2, 3)))
         packet = receiver.recvfrom(65535)[0]
     # The DDP header is 10 bytes; the sender was built for two pixels.
-    assert old is not None and native_sender(old.sender).closed
+    assert old.closed
     assert len(packet) == 10 + 6
     await device.async_shutdown()
 
 
 async def test_wled_keeps_its_sender_when_only_the_icon_changes() -> None:
-    device = WLEDDevice(
+    device = RecordingWLED(
         device_core(),
         WLEDDevice.Config.model_validate(
             {
@@ -171,10 +169,10 @@ async def test_wled_keeps_its_sender_when_only_the_icon_changes() -> None:
     with patch("ledfx.devices.wled.WLED", return_value=fake_wled(1)):
         device.activate()
         await settle(device)
-    live = device._supervisor.output
+    live = sender_that_receives(device, device.built)
     device.update_config({"icon_name": "mdi:lamp"})
     await settle(device)
-    assert live is not None and device._supervisor.output is live
+    assert live is not None and sender_that_receives(device, device.built) is live
     await device.async_shutdown()
 
 
@@ -240,7 +238,8 @@ async def test_output_change_replaces_the_artnet_sender() -> None:
         device.update_config({"packet_size": 512})
         await settle(device)
         make.assert_called_once()
-        assert published_sender(device) is candidate
+        device.flush(np.ones((4, 3)))
+        candidate.send.assert_called_once()
         live.close.assert_called_once()
         device.update_config({"icon_name": "mdi:lamp"})
         await settle(device)
@@ -267,7 +266,8 @@ async def test_failed_config_hook_keeps_the_running_config() -> None:
             device.update_config({"packet_size": 512})
         await settle(device)
         assert device._config is before
-        assert published_sender(device) is live
+        device.flush(np.ones((4, 3)))
+        live.send.assert_called_once()
         live.close.assert_not_called()
         validate.side_effect = None
         with patch.object(device, "_make_sender", return_value=MagicMock()) as make:
@@ -291,21 +291,19 @@ def test_failed_effect_hook_keeps_the_running_config() -> None:
     assert effect.flip is flip
 
 
-def test_rejected_update_keeps_the_resolved_address() -> None:
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
+async def test_rejected_update_keeps_the_resolved_address() -> None:
     device = DDPDevice(
-        core,
+        device_core(),
         DDPDevice.config_model().model_validate(
             {"name": "DDP", "ip_address": "10.0.0.1"}
         ),
     )
-    device._destination = IPv4Address("10.0.0.1")
+    await device.resolve_address()
     original = device._config
 
     def reject(configured_device: DDPDevice, config: object) -> None:
         assert configured_device is device
-        assert device._destination is None
+        assert device.destination is None
         raise ValueError("bad ip")
 
     with (
@@ -314,7 +312,7 @@ def test_rejected_update_keeps_the_resolved_address() -> None:
         pytest.raises(ValueError),
     ):
         device.update_config({"ip_address": "not an address"})
-    assert device._destination == IPv4Address("10.0.0.1") and device._config is original
+    assert device.destination == IPv4Address("10.0.0.1") and device._config is original
 
 
 async def test_mdns_skips_unresolved_services() -> None:
@@ -483,17 +481,15 @@ async def test_e131_sender_does_not_need_the_sacn_port() -> None:
         holder.bind(("127.0.0.1", 5568))
         device.activate()
         await settle(device)
-        assert published_sender(device) is not None
+        assert device.online
         # No frame was sent: cleanup emits no data/control traffic.
         device.deactivate()
         await settle(device)
 
 
-def test_stale_initialization_update_preserves_current_destination() -> None:
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
+async def test_stale_initialization_update_preserves_current_destination() -> None:
     device = DDPDevice(
-        core,
+        device_core(),
         DDPDevice.config_model().model_validate(
             {"name": "DDP", "ip_address": "10.0.0.1"}
         ),
@@ -501,7 +497,7 @@ def test_stale_initialization_update_preserves_current_destination() -> None:
     device._virtuals_objs = []
     old_config = device.config
     device.update_config({"ip_address": "10.0.0.2"})
-    device._destination = IPv4Address("10.0.0.2")
+    await device.resolve_address()
     assert (
         device.update_config(
             {"ip_address": "10.0.0.1", "pixel_count": 99},
@@ -510,5 +506,5 @@ def test_stale_initialization_update_preserves_current_destination() -> None:
         is None
     )
     assert device.config.ip_address == "10.0.0.2"
-    assert device._destination == IPv4Address("10.0.0.2")
+    assert device.destination == IPv4Address("10.0.0.2")
     assert device.pixel_count != 99

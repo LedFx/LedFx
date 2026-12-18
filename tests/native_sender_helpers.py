@@ -1,10 +1,16 @@
 """Native packet devices that send to capture senders: they record each
 packet instead of sending it, so a test can read what would go on the
-wire."""
+wire. Each capture device keeps every sender it built (built), so a test
+can tell which one the device sends through (sender_that_receives)."""
 
+import itertools
+from collections.abc import Sequence
+from contextlib import ExitStack
 from ipaddress import IPv4Address
-from typing import TypeVar, overload
+from typing import TYPE_CHECKING, Protocol, TypeVar
+from unittest.mock import MagicMock, patch
 
+import numpy as np
 from ledfx_senders import (
     ArtNetSender,
     DDPSender,
@@ -13,6 +19,8 @@ from ledfx_senders import (
     OSCSender,
     UDPRealtimeSender,
 )
+from ledfx_senders.e131 import ChannelLayout
+from numpy.typing import NDArray
 from typing_extensions import override
 
 from ledfx.devices.addresses import address_text
@@ -28,15 +36,25 @@ from ledfx.devices.native_packet import PacedOutput
 from ledfx.devices.open_pixel_control import OpenPixelControl
 from ledfx.devices.osc import OSCServerDevice
 from ledfx.devices.udp import UDPRealtimeDevice
+from ledfx.devices.wled import WLEDDevice, WLEDSender
+from ledfx.plugin_host import DeviceHost
 from ledfx.utils import BaseRegistry, extract_uint8_seq
 from tests.test_utilities.device_output import device_core, settle
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
 
 
 @BaseRegistry.no_registration
 class CaptureArtNet(ArtNetDevice):
+    def __init__(self, ledfx: "LedFxCore", config: ArtNetDevice.Config) -> None:
+        super().__init__(ledfx, config)
+        # Every sender built, oldest first.
+        self.built: list[ArtNetSender] = []
+
     @override
     def _make_sender(self, destination: IPv4Address) -> ArtNetSender:
-        return ArtNetSender._test_sender(
+        sender = ArtNetSender._test_sender(
             destination=address_text(destination),
             port=self.config.port,
             universe=self.config.universe,
@@ -52,55 +70,99 @@ class CaptureArtNet(ArtNetDevice):
             broadcast=False,
             mode="capture",
         )
+        self.built.append(sender)
+        return sender
 
 
 @BaseRegistry.no_registration
 class CaptureOPC(OpenPixelControl):
+    def __init__(self, ledfx: DeviceHost, config: OpenPixelControl.Config) -> None:
+        super().__init__(ledfx, config)
+        # Every sender built, oldest first.
+        self.built: list[OPCSender] = []
+
     @override
     def _make_sender(self, destination: IPv4Address) -> OPCSender:
-        return OPCSender._test_sender(
+        sender = OPCSender._test_sender(
             self.config.pixel_count,
             destination=address_text(destination),
             channel=self.config.channel,
             mode="capture",
         )
+        self.built.append(sender)
+        return sender
 
 
 @BaseRegistry.no_registration
 class CaptureOSC(OSCServerDevice):
+    def __init__(self, ledfx: DeviceHost, config: OSCServerDevice.Config) -> None:
+        super().__init__(ledfx, config)
+        # Every sender built, oldest first.
+        self.built: list[OSCSender] = []
+
     @override
     def _make_sender(self, destination: IPv4Address) -> PacedOutput[OSCSender]:
-        return PacedOutput(
-            OSCSender._test_sender(
-                destination=address_text(destination),
-                port=self.config.port,
-                pixel_count=self.config.pixel_count,
-                path=self.config.path,
-                starting_addr=self.config.starting_addr,
-                send_type=self.config.send_type,
-                mode="capture",
-            )
+        sender = OSCSender._test_sender(
+            destination=address_text(destination),
+            port=self.config.port,
+            pixel_count=self.config.pixel_count,
+            path=self.config.path,
+            starting_addr=self.config.starting_addr,
+            send_type=self.config.send_type,
+            mode="capture",
         )
+        self.built.append(sender)
+        return PacedOutput(sender)
+
+
+class CapturedE131Senders:
+    """Builds capture senders in place of E131Sender (patch it with
+    side_effect=build), and keeps every one built, oldest first."""
+
+    def __init__(self) -> None:
+        self.built: list[E131Sender] = []
+
+    def build(
+        self,
+        layout: ChannelLayout,
+        *,
+        destination: str,
+        source_name: str,
+        priority: int = 100,
+    ) -> E131Sender:
+        sender = E131Sender._test_sender(
+            layout,
+            mode="capture",
+            destination=destination,
+            source_name=source_name,
+            priority=priority,
+        )
+        self.built.append(sender)
+        return sender
 
 
 @BaseRegistry.no_registration
 class CaptureE131(E131Device):
+    def __init__(self, ledfx: DeviceHost, config: E131Device.Config) -> None:
+        super().__init__(ledfx, config)
+        # Every sender built, oldest first.
+        self.built: list[E131Sender] = []
+
     @override
     def _make_sender(self, destination: IPv4Address | None) -> E131Output:
         if destination is None:
             target = "multicast"
         else:
             target = address_text(destination)
+        sender = E131Sender._test_sender(
+            channel_layout(self.config),
+            mode="capture",
+            destination=target,
+            source_name=self.name,
+        )
+        self.built.append(sender)
         return start_e131_output(
-            E131Sender._test_sender(
-                channel_layout(self.config),
-                mode="capture",
-                destination=target,
-                source_name=self.name,
-            ),
-            self._ledfx.loop,
-            self._ledfx.thread_executor,
-            self.name,
+            sender, self._ledfx.loop, self._ledfx.thread_executor, self.name
         )
 
 
@@ -120,27 +182,71 @@ NativeSender = (
 )
 
 
-@overload
-def published_sender(device: ArtNetDevice) -> ArtNetSender | None: ...
-@overload
-def published_sender(device: DDPDevice) -> DDPSender | None: ...
-@overload
-def published_sender(device: E131Device) -> E131Sender | None: ...
-@overload
-def published_sender(device: OpenPixelControl) -> OPCSender | None: ...
-@overload
-def published_sender(device: OSCServerDevice) -> OSCSender | None: ...
-@overload
-def published_sender(device: UDPRealtimeDevice) -> UDPRealtimeSender | None: ...
-@overload
-def published_sender(device: NativeDevice) -> NativeSender | None: ...
-def published_sender(device: NativeDevice) -> NativeSender | None:
-    """The native sender the device sends its frames through, or None
-    while no output is open for its current config."""
-    output = device._supervisor.output
-    if output is None:
-        return None
-    return native_sender(output.sender)
+NativeSenderT = TypeVar("NativeSenderT", bound=NativeSender)
+
+
+class FlushTarget(Protocol):
+    """A device a test flushes frames to."""
+
+    @property
+    def pixel_count(self) -> int: ...
+
+    def flush(self, data: NDArray[np.generic]) -> None: ...
+
+
+# Each probe flushes a frame unlike the one before, so a sender that sends
+# an unchanged frame only as a keepalive (UDP realtime, OSC) still sends it.
+_probe_values = itertools.cycle(range(1, 256))
+
+
+def sender_that_receives(
+    device: FlushTarget, senders: Sequence[NativeSenderT]
+) -> NativeSenderT | None:
+    """Flush a frame to device, and return which of senders (the senders
+    the device built) it sent the frame with: the sender the device sends
+    through now. None if it sent with none of them: no output is open."""
+    with ExitStack() as watching:
+        send_calls: list[MagicMock] = []
+        for sender in senders:
+            watched_send = patch.object(sender, "send", wraps=sender.send)
+            send_calls.append(watching.enter_context(watched_send))
+        device.flush(np.full((device.pixel_count, 3), next(_probe_values)))
+    for sender, send in zip(senders, send_calls, strict=True):
+        if send.called:
+            return sender
+    return None
+
+
+@BaseRegistry.no_registration
+class RecordingArtNet(ArtNetDevice):
+    """An Art-Net device that builds real senders, and keeps every one it
+    built, oldest first."""
+
+    def __init__(self, ledfx: "LedFxCore", config: ArtNetDevice.Config) -> None:
+        super().__init__(ledfx, config)
+        self.built: list[ArtNetSender] = []
+
+    @override
+    def _make_sender(self, destination: IPv4Address) -> ArtNetSender:
+        sender = super()._make_sender(destination)
+        self.built.append(sender)
+        return sender
+
+
+@BaseRegistry.no_registration
+class RecordingWLED(WLEDDevice):
+    """A WLED device that keeps every sender it builds (unwrapped),
+    oldest first."""
+
+    def __init__(self, ledfx: DeviceHost, config: WLEDDevice.Config) -> None:
+        super().__init__(ledfx, config)
+        self.built: list[NativeSender] = []
+
+    @override
+    def _make_sender(self, destination: IPv4Address) -> WLEDSender:
+        sender = super()._make_sender(destination)
+        self.built.append(native_sender(sender))
+        return sender
 
 
 def native_sender(
@@ -177,8 +283,6 @@ async def make_device(
     return device
 
 
-def capture_packets(device: NativeDevice) -> list[bytes]:
-    """The packets the device's open capture sender has recorded."""
-    sender = published_sender(device)
-    assert sender is not None
-    return [packet for packet, _ in sender._engine.captures()]
+def capture_packets(device: CaptureDevice) -> list[bytes]:
+    """The packets the newest sender the device built has recorded."""
+    return [packet for packet, _ in device.built[-1]._engine.captures()]

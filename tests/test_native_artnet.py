@@ -10,16 +10,17 @@ from ledfx.devices.artnet import ArtNetDevice
 from ledfx.events import Event
 from tests.native_sender_helpers import (
     CaptureArtNet,
+    RecordingArtNet,
     capture_packets,
     make_device,
-    published_sender,
+    sender_that_receives,
 )
 from tests.test_utilities.device_output import device_core, settle
 
 
 async def test_busy_artnet_skips_without_layout_or_sender_mutation() -> None:
     device = await make_device(CaptureArtNet, 4)
-    original = published_sender(device)
+    [original] = device.built
     entered, release = threading.Event(), threading.Event()
 
     def hold_device_lock() -> None:
@@ -32,7 +33,7 @@ async def test_busy_artnet_skips_without_layout_or_sender_mutation() -> None:
     assert entered.wait(3)
     try:
         device.flush(np.ones((4, 3)))
-        assert published_sender(device) is original
+        assert device.built == [original] and not original.closed
         assert capture_packets(device) == []
     finally:
         release.set()
@@ -83,7 +84,7 @@ async def test_artnet_dns_transaction_success_and_failure() -> None:
     """Use real native constructors; only inject the failed candidate call."""
     from concurrent.futures import ThreadPoolExecutor
 
-    device = ArtNetDevice(
+    device = RecordingArtNet(
         device_core(),
         ArtNetDevice.Config.model_validate(
             {"name": "dns", "ip_address": "127.0.0.1", "pixel_count": 4}
@@ -91,7 +92,7 @@ async def test_artnet_dns_transaction_success_and_failure() -> None:
     )
     device.activate()
     await settle(device)
-    old = published_sender(device)
+    old = sender_that_receives(device, device.built)
     assert old is not None
     try:
         with patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")):
@@ -105,8 +106,8 @@ async def test_artnet_dns_transaction_success_and_failure() -> None:
         # The lookup and the reopen leave the lock free.
         with ThreadPoolExecutor(1) as pool:
             pool.submit(take_lock).result(timeout=2)
-        assert old.closed and published_sender(device) is not old
-        current = published_sender(device)
+        assert old.closed and sender_that_receives(device, device.built) is not old
+        current = sender_that_receives(device, device.built)
         assert current is not None
         # A sender for the next address cannot be built: the device goes
         # offline, and the sender for the old address closes, as it was
@@ -123,7 +124,7 @@ async def test_artnet_dns_transaction_success_and_failure() -> None:
             await device.resolve_address()
             await settle(device)
         assert device.destination == IPv4Address("127.0.0.3") and not device.online
-        assert published_sender(device) is None and current.closed
+        assert sender_that_receives(device, device.built) is None and current.closed
     finally:
         device.deactivate()
         await settle(device)

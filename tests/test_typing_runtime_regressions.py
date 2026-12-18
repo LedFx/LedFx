@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
+import serial
 from aiohttp import MultipartWriter, WSMessage, WSMsgType, web
 from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 from pydantic import BaseModel, Field
@@ -29,7 +30,6 @@ from ledfx.devices import Device, DeviceManager
 from ledfx.effects import EffectRegistry
 from ledfx.integrations.qlc import QLCWebsocketClient
 from ledfx.utils import WLED, get_local_ip
-from tests.native_sender_helpers import published_sender
 
 
 async def test_missing_route_argument_returns_bad_request() -> None:
@@ -317,9 +317,22 @@ async def test_launchpad_segments_skipped_without_device() -> None:
         assert await device.find_sub_virtuals() == []
 
 
-async def test_serial_device_reopens_after_deactivate() -> None:
-    import serial
+class LoopbackPorts:
+    """Opens loop:// serial ports in place of serial.Serial, and keeps
+    every port it opened, oldest first."""
 
+    def __init__(self) -> None:
+        self.opened: list[serial.SerialBase] = []
+
+    def open(
+        self, url: str, baudrate: int, *, write_timeout: float
+    ) -> serial.SerialBase:
+        port = serial.serial_for_url(url, baudrate, write_timeout=write_timeout)
+        self.opened.append(port)
+        return port
+
+
+async def test_serial_device_reopens_after_deactivate() -> None:
     from ledfx.devices.adalight import AdalightDevice
     from tests.test_utilities.device_output import device_core, settle
 
@@ -329,16 +342,16 @@ async def test_serial_device_reopens_after_deactivate() -> None:
             {"name": "strip", "com_port": "loop://", "baudrate": 115200}
         ),
     )
-    with patch("ledfx.devices.serial.Serial", side_effect=serial.serial_for_url):
+    ports = LoopbackPorts()
+    with patch("ledfx.devices.serial.Serial", side_effect=ports.open):
         device.activate()
         await settle(device)
         device.deactivate()
         await settle(device)
         device.activate()
         await settle(device)
-    output = device._supervisor.output
-    assert output is not None
-    assert output.port.is_open
+    first, second = ports.opened
+    assert not first.is_open and second.is_open
     await device.async_shutdown()
 
 
@@ -355,17 +368,18 @@ def test_osc_device_deactivates_twice() -> None:
     with patch.object(Device, "deactivate"):
         device.deactivate()
         device.deactivate()
-    assert published_sender(device) is None
+    assert not device.is_activation_requested()
 
 
 async def test_wled_sync_mode_change_opens_the_new_sender() -> None:
-    from ledfx.devices.e131 import E131Output
-    from ledfx.devices.native_packet import PacedOutput
+    from ledfx_senders import E131Sender, UDPRealtimeSender
+
     from ledfx.devices.wled import WLEDDevice
+    from tests.native_sender_helpers import RecordingWLED, sender_that_receives
     from tests.test_utilities.device_output import device_core, settle
     from tests.test_utilities.fake_wled import fake_wled
 
-    device = WLEDDevice(
+    device = RecordingWLED(
         device_core(),
         WLEDDevice.Config.model_validate(
             {
@@ -380,13 +394,13 @@ async def test_wled_sync_mode_change_opens_the_new_sender() -> None:
     with patch("ledfx.devices.wled.WLED", return_value=fake_wled(10)):
         device.activate()
         await settle(device)
-        old = device._supervisor.output
-        assert old is not None and isinstance(old.sender, E131Output)
+        [old] = device.built
+        assert isinstance(old, E131Sender)
         device.update_config({"sync_mode": "UDP"})
         await settle(device)
-    assert old.sender.sender.closed
-    new = device._supervisor.output
-    assert new is not None and isinstance(new.sender, PacedOutput)
+    assert old.closed
+    new = sender_that_receives(device, device.built)
+    assert isinstance(new, UDPRealtimeSender)
     await device.async_shutdown()
 
 
@@ -429,7 +443,7 @@ def test_e131_waits_for_destination_before_starting_sender() -> None:
     with patch("ledfx.devices.e131.E131Sender") as sender:
         device.activate()
     sender.assert_not_called()
-    assert device._destination is None
+    assert device.destination is None
     assert device._ledfx.loop.call_soon_threadsafe.called
     device.deactivate()
 

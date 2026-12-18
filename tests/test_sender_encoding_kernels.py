@@ -10,7 +10,6 @@ from tests.native_sender_helpers import (
     CaptureOSC,
     capture_packets,
     make_device,
-    published_sender,
 )
 from tests.test_utilities.device_output import settle
 
@@ -85,8 +84,7 @@ async def test_e131_channels_offsets_and_untouched_slots(
     device = await make_device(
         CaptureE131, count, universe=42, universe_size=size, channel_offset=offset
     )
-    sender = published_sender(device)
-    assert sender is not None
+    [sender] = device.built
     data = (
         np.random.default_rng(2060)
         .uniform(0, 256, (count * 2, 3))
@@ -124,8 +122,7 @@ async def test_e131_real_packets_preserve_layout_and_library_validation(
     device = await make_device(
         CaptureE131, count, universe=42, universe_size=510, channel_offset=offset
     )
-    sender = published_sender(device)
-    assert sender is not None
+    [sender] = device.built
     frame = np.random.default_rng(2060).uniform(0, 256, (count, 3))
     device.flush(frame)
     packets = [packet for packet, _ in sender._engine.captures()[:-1]]

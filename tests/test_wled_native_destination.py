@@ -18,7 +18,11 @@ from ledfx_senders.e131 import ChannelLayout
 
 from ledfx.devices.wled import WLEDDevice
 from ledfx.events import Event
-from tests.native_sender_helpers import NativeSender, native_sender
+from tests.native_sender_helpers import (
+    NativeSender,
+    RecordingWLED,
+    sender_that_receives,
+)
 from tests.test_utilities.device_output import device_core, settle
 from tests.test_utilities.fake_wled import WLEDInfo, fake_wled, wled_info
 
@@ -32,9 +36,9 @@ def probed_one_led() -> Iterator[None]:
         yield
 
 
-def wled(mode: str) -> WLEDDevice:
+def wled(mode: str) -> RecordingWLED:
     """A WLED device at 127.0.0.1 on the test's running loop."""
-    device = WLEDDevice(
+    device = RecordingWLED(
         device_core(),
         WLEDDevice.Config.model_validate(
             {
@@ -49,15 +53,10 @@ def wled(mode: str) -> WLEDDevice:
     return device
 
 
-def wled_sender(
-    device: WLEDDevice,
-) -> NativeSender | None:
+def wled_sender(device: RecordingWLED) -> NativeSender | None:
     """The sender the device streams through, or None while none is
-    open for its current config."""
-    output = device._supervisor.output
-    if output is None:
-        return None
-    return native_sender(output.sender)
+    open for its current config. Sends one frame to find out."""
+    return sender_that_receives(device, device.built)
 
 
 class SocketE131Senders:
