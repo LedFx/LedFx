@@ -6,8 +6,8 @@
    "description": "Persisted audio section: input and analysis settings together.",
    "properties": {
     "pitch_method": {
-     "default": "yinfft",
-     "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more.",
+     "default": "pyinfft",
+     "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.",
      "enum": [
       "yinfft",
       "yin",
@@ -547,8 +547,8 @@
      "description": "Persisted audio section: input and analysis settings together.",
      "properties": {
       "pitch_method": {
-       "default": "yinfft",
-       "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more.",
+       "default": "pyinfft",
+       "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.",
        "enum": [
         "yinfft",
         "yin",
@@ -1793,7 +1793,7 @@
     "audio": {
      "$ref": "#/$defs/AudioConfig",
      "default": {
-      "pitch_method": "yinfft",
+      "pitch_method": "pyinfft",
       "tempo_method": "default",
       "onset_method": "hfc",
       "onset_low_latency": "auto",

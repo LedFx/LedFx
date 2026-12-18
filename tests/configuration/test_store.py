@@ -411,6 +411,24 @@ def test_old_config_with_a_retired_pitch_method_loads(tmp_path: Path) -> None:
     assert json.loads(store.serialise())["audio"]["pitch_method"] == "yinfft"
 
 
+def test_a_saved_pitch_method_is_kept(tmp_path: Path) -> None:
+    """yinfft was the default before pyinfft; a config that saved it keeps it."""
+    _write(
+        tmp_path,
+        {"configuration_version": "2.3.6", "audio": {"pitch_method": "yinfft"}},
+    )
+    store = ConfigStore.load(str(tmp_path))
+    assert store.data.audio.pitch_method == "yinfft"
+    assert json.loads(store.serialise())["audio"]["pitch_method"] == "yinfft"
+
+
+def test_a_config_without_a_pitch_method_gets_pyinfft(tmp_path: Path) -> None:
+    _write(tmp_path, {"configuration_version": "2.3.6", "audio": {}})
+    store = ConfigStore.load(str(tmp_path))
+    assert store.data.audio.pitch_method == "pyinfft"
+    assert json.loads(store.serialise())["audio"]["pitch_method"] == "pyinfft"
+
+
 def test_non_trigger_scene_list_is_quarantined_not_moved(tmp_path: Path) -> None:
     _write(
         tmp_path,

@@ -65,10 +65,15 @@ def test_pyinfft_is_a_pitch_method() -> None:
     assert config.pitch_method == "pyinfft"
 
 
-def test_defaults_are_unchanged() -> None:
+def test_pyinfft_is_the_default() -> None:
     config = AudioConfig()
-    assert config.pitch_method == "yinfft"
+    assert config.pitch_method == "pyinfft"
     assert config.pitch_tolerance == 0.8
+
+
+def test_a_chosen_yinfft_is_kept() -> None:
+    config = AudioConfig.model_validate({"pitch_method": "yinfft"})
+    assert config.pitch_method == "yinfft"
 
 
 @pytest.mark.parametrize("value", ["pyin", "mcomb", "fcomb", ""])

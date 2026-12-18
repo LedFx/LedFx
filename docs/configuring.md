@@ -24,12 +24,15 @@ other methods, which detect fewer onsets correctly with it on. With it on,
 LedFx raises the detection threshold for each method and window, so that
 sustained pads and strings do not set off onsets.
 
-The `pyinfft` pitch method is not in aubio's own documentation. It is
-probabilistic YIN (pYIN, Mauch and Dixon 2014) on top of `yinfft`, computed
-causally: it follows the most likely note over time, so it jumps between
-notes far less often on music, but takes a few hundred milliseconds to
-follow a leap of an octave or more. It reports no pitch when it judges a
-frame unvoiced, and `pitch_tolerance` has no effect on it.
+The `pyinfft` pitch method (the default) is not in aubio's own
+documentation. It is probabilistic YIN (pYIN, Mauch and Dixon 2014) on top
+of `yinfft`, computed causally: it follows the most likely note over time,
+so it jumps between notes far less often on music, but takes a few hundred
+milliseconds to follow a leap of an octave or more. It reports no pitch when
+it judges a frame unvoiced, and `pitch_tolerance` has no effect on it.
+`yinfft`, the default before, follows leaps at once but reports a pitch for
+many frames with no note in them. A saved config keeps the pitch method it
+has.
 
 ## Tempo range and beat oscillator
 
