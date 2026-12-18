@@ -12398,66 +12398,10 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 22,
       "path": "ledfx/integrations/mqtt.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `flags`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `rc`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `msg`",
       "severity": "error"
     },
     {
@@ -12500,13 +12444,6 @@
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
       "severity": "error"
     },
     {
@@ -12559,24 +12496,10 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
       "column": 34,
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_connect` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `flags`",
       "severity": "error"
     },
     {
@@ -12622,24 +12545,10 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
       "column": 34,
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_message` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `msg`",
       "severity": "error"
     },
     {

@@ -3,14 +3,14 @@
 # import requests
 import copy
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from enum import IntEnum
 
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import NotFound, ensure_writable
 from ledfx.events import Event
-from ledfx.loop_thread import call_on_loop, start_on_loop
+from ledfx.loop_thread import start_on_loop
 from ledfx.utils import (
     BaseRegistry,
     RegistryLoader,
@@ -41,11 +41,6 @@ class Integration(BaseRegistry):
         self._data = data
         self._status = Status.DISCONNECTED
 
-    def _call_on_loop(self, callback: Callable[..., object], *args: object) -> None:
-        """Hand a callback from a foreign thread (e.g. paho) to the event loop;
-        dropped once the loop has closed. Safe from any thread."""
-        call_on_loop(self._ledfx.loop, callback, *args)
-
     def __del__(self):
         if self._active:
             start_on_loop(self._ledfx.loop, self.deactivate())
@@ -57,10 +52,19 @@ class Integration(BaseRegistry):
         start_on_loop(self._ledfx.loop, self.connect())
 
     async def deactivate(self):
+        self._begin_deactivating()
+        start_on_loop(self._ledfx.loop, self.disconnect())
+
+    async def deactivate_and_wait(self) -> None:
+        """Deactivate, and return once disconnected: the manager awaits it
+        before it deletes the integration."""
+        self._begin_deactivating()
+        await self.disconnect()
+
+    def _begin_deactivating(self) -> None:
         _LOGGER.info("Deactivating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
         self._active = False
         self._status = Status.DISCONNECTING
-        start_on_loop(self._ledfx.loop, self.disconnect())
 
     async def reconnect(self):
         _LOGGER.info("Reconnecting %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
@@ -78,6 +82,11 @@ class Integration(BaseRegistry):
         self._status = Status.CONNECTED
         if msg:
             _LOGGER.info(msg)
+
+    async def on_delete(self) -> None:
+        """Clean up what the integration left outside LedFx. The manager
+        awaits it once the integration is deleted and stopped. Nothing by
+        default."""
 
     async def disconnect(self, msg=None):
         """
@@ -232,8 +241,10 @@ class IntegrationManager(RegistryLoader[Integration]):
         Raises NotFound when there is no such integration."""
         ensure_writable(self._ledfx)
         integration = self._get_or_raise(integration_id)
-        if hasattr(integration, "on_delete"):
-            await integration.on_delete()
+        # Unregistered and its entry removed in one step, before anything
+        # awaits: while it stops, nothing can switch it back on, and an
+        # integration added meanwhile under the freed id keeps its own
+        # entry. The stop and clean-up below touch only this instance.
         self.destroy(integration_id)
         self._ledfx.config.integrations = [
             entry
@@ -241,6 +252,9 @@ class IntegrationManager(RegistryLoader[Integration]):
             if entry.id != integration_id
         ]
         self._save()
+        if integration.active:
+            await integration.deactivate_and_wait()
+        await integration.on_delete()
 
     def store_data(self, integration_id: str) -> None:
         """Store a copy of what an integration keeps in its data (QLC+ event

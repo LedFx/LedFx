@@ -1,6 +1,11 @@
+import asyncio
 import logging
+import threading
+from collections.abc import Callable
 
 import paho.mqtt.client as mqtt
+from paho.mqtt.properties import Properties
+from paho.mqtt.reasoncodes import ReasonCode
 from pydantic import Field
 
 from ledfx.configuration.fields import X_REQUIRED, CoercedInt
@@ -9,8 +14,256 @@ from ledfx.errors import SafeMode
 
 # from ledfx.events import Event
 from ledfx.integrations import Integration
+from ledfx.loop_thread import (
+    Generation,
+    GenerationTicket,
+    call_on_loop,
+    start_on_loop,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+# Seconds that connect_to_publish waits for the broker to accept it.
+PUBLISH_CONNECT_TIMEOUT = 5
+
+
+class StartedClient:
+    """A paho client MqttClient started, and what belongs to it alone."""
+
+    def __init__(
+        self,
+        client: mqtt.Client,
+        generation: GenerationTicket,
+        hands_over_to_integration: bool,
+    ) -> None:
+        self.client = client
+        # The generation it was started in: current until the next start
+        # or stop.
+        self.generation = generation
+        # False for a client only published through: the integration hears
+        # neither of its connection nor of its messages.
+        self.hands_over_to_integration = hands_over_to_integration
+        # Set when the broker accepts it.
+        self.accepted = asyncio.Event()
+
+    def is_current(self) -> bool:
+        """Whether nothing has been started or stopped since."""
+        return self.generation.is_current()
+
+
+class MqttClient:
+    """The paho client of an MQTT integration, from connect to stop.
+
+    paho calls on_connect and on_message on its network thread; both hand
+    the call to the loop. There, a call from a client that is no longer
+    the current one is dropped, and the rest go to the integration's
+    handlers: on_connected for each connection (paho reconnects on its own
+    and reports each one) and on_message for each message. A client
+    started by connect_to_publish hands neither to the integration.
+    """
+
+    def __init__(
+        self,
+        loop: asyncio.AbstractEventLoop,
+        on_connected: Callable[[mqtt.Client], None],
+        on_message: Callable[[mqtt.Client, mqtt.MQTTMessage], None],
+    ) -> None:
+        self._loop = loop
+        self._on_connected = on_connected
+        self._on_message = on_message
+        # Each client started, and each stop, begins a new generation.
+        self._clients = Generation()
+        self._current: StartedClient | None = None
+        # Whether the broker has ever accepted one of these clients, so it
+        # may hold what the integration published.
+        self.has_connected = False
+
+    async def connect(self, host: str, port: int, username: str, password: str) -> None:
+        """Loop only: start a client connecting to the broker at host:port,
+        stopping the one before it."""
+        await self._start(
+            host, port, username, password, hands_over_to_integration=True
+        )
+
+    async def connect_to_publish(
+        self, host: str, port: int, username: str, password: str
+    ) -> mqtt.Client | None:
+        """Loop only: start a client only to publish through, stopping the
+        one before it: the integration does not hear of its connection, so
+        it subscribes to nothing. Returns it once the broker accepts it.
+
+        Returns None when the broker has not accepted it within
+        PUBLISH_CONNECT_TIMEOUT seconds, having let it go; it stops in the
+        background, as paho's thread may be stuck in a lookup. Returns None
+        too when something newer was started or stopped meanwhile, which
+        is then left alone."""
+        started = await self._start(
+            host, port, username, password, hands_over_to_integration=False
+        )
+        if started is None:
+            return None
+        try:
+            await asyncio.wait_for(started.accepted.wait(), PUBLISH_CONNECT_TIMEOUT)
+        except TimeoutError:
+            if started.is_current():
+                self._stop_in_background()
+            return None
+        if not started.is_current():
+            return None
+        return started.client
+
+    async def _start(
+        self,
+        host: str,
+        port: int,
+        username: str,
+        password: str,
+        hands_over_to_integration: bool,
+    ) -> StartedClient | None:
+        """Loop only. Returns None, starting nothing, when something newer
+        was started or stopped while the previous client was stopping."""
+        no_newer_change = await self.stop()
+        if not no_newer_change:
+            return None
+        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+        client.on_connect = self.on_connect
+        client.on_message = self.on_message
+        if username:
+            client.username_pw_set(username, password=password)
+        started = StartedClient(client, self._clients.next(), hands_over_to_integration)
+        self._current = started
+        client.connect_async(host, port, 60)
+        client.loop_start()
+        return started
+
+    async def stop(self) -> bool:
+        """Loop only: disconnect the client from its broker, stop its
+        network thread, and wait for that.
+
+        Returns whether this stop is still the latest change: False when a
+        newer client was started (or stopped) while this one was stopping,
+        so a status that says disconnected would be out of date."""
+        stopping = self._let_go_of_the_client()
+        this_stop = self._clients.current()
+        if stopping is not None:
+            await _stop_on_a_thread_of_its_own(stopping)
+        return this_stop.is_current()
+
+    def _stop_in_background(self) -> None:
+        """Loop only: stop as stop() does, without waiting; a task keeps
+        the stop until it ends."""
+        stopping = self._let_go_of_the_client()
+        if stopping is not None:
+            start_on_loop(self._loop, _stop_on_a_thread_of_its_own(stopping))
+
+    def _let_go_of_the_client(self) -> mqtt.Client | None:
+        """Loop only: start a new generation with no client, and return the
+        client there was, for the caller to stop."""
+        self._clients.next()
+        current = self._current
+        self._current = None
+        if current is None:
+            return None
+        return current.client
+
+    def on_connect(
+        self,
+        client: mqtt.Client,
+        userdata: object,
+        flags: mqtt.ConnectFlags,
+        reason_code: ReasonCode,
+        properties: Properties | None,
+    ) -> None:
+        """paho network thread: hand the broker's answer to the loop."""
+        _LOGGER.info("MQTT broker answered: %s", reason_code)
+        call_on_loop(self._loop, self._connected, client, reason_code)
+
+    def on_message(
+        self, client: mqtt.Client, userdata: object, message: mqtt.MQTTMessage
+    ) -> None:
+        """paho network thread: hand the message to the loop."""
+        call_on_loop(self._loop, self._received, client, message)
+
+    def _connected(self, client: mqtt.Client, reason_code: ReasonCode) -> None:
+        started = self._started_as_current(client)
+        if started is None:
+            return  # stopped or replaced since paho reported its connection
+        if reason_code.is_failure:
+            _LOGGER.warning("The MQTT broker refused the connection: %s", reason_code)
+            return
+        self.has_connected = True
+        started.accepted.set()
+        if started.hands_over_to_integration:
+            self._on_connected(client)
+
+    def _received(self, client: mqtt.Client, message: mqtt.MQTTMessage) -> None:
+        started = self._started_as_current(client)
+        if started is None:
+            return  # stopped or replaced since paho received the message
+        if started.hands_over_to_integration:
+            self._on_message(client, message)
+
+    def _started_as_current(self, client: mqtt.Client) -> StartedClient | None:
+        """The record of ``client`` while it is the current client and
+        nothing has been started or stopped since it was; otherwise None."""
+        current = self._current
+        if current is None or current.client is not client:
+            return None
+        if not current.is_current():
+            return None
+        return current
+
+
+async def _stop_on_a_thread_of_its_own(client: mqtt.Client) -> None:
+    """Loop only: run _disconnect_and_stop on a daemon thread, and wait for
+    it to finish.
+
+    Not in the executor: LedFx's exit waits for the executor's work, and a
+    client still inside a connection attempt (a DNS lookup, an unreachable
+    broker) would hold the exit up for as long as that attempt takes. A
+    daemon thread ends with the process. The thread hands its end back
+    through call_on_loop."""
+    loop = asyncio.get_running_loop()
+    stopped: asyncio.Future[None] = loop.create_future()
+    threading.Thread(
+        target=_stop_then_report,
+        args=(client, loop, stopped),
+        name="mqtt-stop",
+        daemon=True,
+    ).start()
+    await stopped
+
+
+def _stop_then_report(
+    client: mqtt.Client,
+    loop: asyncio.AbstractEventLoop,
+    stopped: asyncio.Future[None],
+) -> None:
+    """The mqtt-stop thread: disconnect and stop client, then mark stopped
+    done on the loop, whether or not the stop raised."""
+    try:
+        _disconnect_and_stop(client)
+    finally:
+        call_on_loop(loop, _mark_done, stopped)
+
+
+def _mark_done(stopped: asyncio.Future[None]) -> None:
+    """Loop only. The waiter may have been cancelled since."""
+    if not stopped.done():
+        stopped.set_result(None)
+
+
+def _disconnect_and_stop(client: mqtt.Client) -> None:
+    """Blocks until paho's network thread ends.
+
+    A connection paho was still opening when disconnect() ran can finish
+    before the thread ends, and paho then sends CONNECT on a socket
+    nothing will close: it is closed once the thread has ended."""
+    client.disconnect()
+    client.loop_stop()
+    socket_opened_meanwhile = client.socket()
+    if socket_opened_meanwhile is not None:
+        socket_opened_meanwhile.close()
 
 
 class MQTT(Integration):
@@ -52,19 +305,13 @@ class MQTT(Integration):
 
         self._ledfx = ledfx
         self._config = config
-        self._client = None
+        self._mqtt = MqttClient(ledfx.loop, self._handle_connect, self._handle_message)
         self._data = []
         self._listeners = []
         _LOGGER.info("CONFIG: %s", self._config)
 
-    def on_connect(self, client, userdata, flags, rc):
-        """paho network thread: hand the connect event to the event loop."""
-        self._call_on_loop(self._handle_connect, client, rc)
-
-    def _handle_connect(self, client, rc):
-        _LOGGER.info("Connecting2")
-        _LOGGER.info("Connected with result code %s", rc)
-
+    def _handle_connect(self, client: mqtt.Client) -> None:
+        """Loop only: the client connected to the broker."""
         client.subscribe(f"{self.config.topic}/#")
         # client.publish(self.config.topic, "connected")
         client.publish(f"{self.config.topic}/STAT", "online")
@@ -77,11 +324,8 @@ class MQTT(Integration):
             str([v.model_dump() for v in self._ledfx.config.virtuals]),
         )
 
-    def on_message(self, client, userdata, msg):
-        """paho network thread: hand the message to the event loop."""
-        self._call_on_loop(self._handle_message, msg)
-
-    def _handle_message(self, msg):
+    def _handle_message(self, client: mqtt.Client, msg: mqtt.MQTTMessage) -> None:
+        """Loop only."""
         _LOGGER.info("%s %s", msg.topic, msg.payload)
 
         if msg.topic == f"{self.config.topic}/SCENE":
@@ -110,12 +354,15 @@ class MQTT(Integration):
             # SET SCENE END
 
     async def connect(self):
-        _LOGGER.info("Connecting1")
-        client = mqtt.Client()
-        client.on_connect = self.on_connect
-        client.on_message = self.on_message
-        if self.config.username is not None:
-            client.username_pw_set(self.config.username, password=self.config.password)
-        client.connect_async(self.config.ip_address, self.config.port, 60)
-        client.loop_start()
-        _LOGGER.info("%s", client)
+        _LOGGER.info("Connecting to MQTT at %s", self.config.ip_address)
+        await self._mqtt.connect(
+            self.config.ip_address,
+            self.config.port,
+            self.config.username,
+            self.config.password,
+        )
+
+    async def disconnect(self, msg: str | None = None) -> None:
+        no_newer_activation = await self._mqtt.stop()
+        if no_newer_activation:
+            await super().disconnect(msg)

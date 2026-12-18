@@ -377,10 +377,9 @@ def test_wled_sync_mode_change_activates_new_subdevice() -> None:
 
 async def test_unconnected_mqtt_hass_can_be_deleted() -> None:
     from ledfx.integrations.mqtt_hass import MQTT_HASS
+    from tests.test_utilities.fake_ledfx import fake_ledfx
 
-    integration = object.__new__(MQTT_HASS)
-    integration._active = False
-    integration._client = None
+    integration = MQTT_HASS(fake_ledfx(), MQTT_HASS.Config(name="ha"), False, {})
     await integration.on_delete()
 
 
