@@ -17137,20 +17137,6 @@
       "severity": "error"
     },
     {
-      "column": 56,
-      "path": "tests/test_api_assets_cached_urls.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_download_uncached_url_returns_error` is missing an annotation for parameter `mock_urlopen`",
-      "severity": "error"
-    },
-    {
-      "column": 57,
-      "path": "tests/test_api_assets_cached_urls.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_thumbnail_uncached_url_returns_error` is missing an annotation for parameter `mock_urlopen`",
-      "severity": "error"
-    },
-    {
       "column": 41,
       "path": "tests/test_api_cache.py",
       "name": "implicit-any-parameter",
