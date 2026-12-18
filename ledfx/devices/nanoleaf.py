@@ -117,6 +117,7 @@ class NanoleafDevice(NetworkedDevice):
             yield
 
     def config_updated(self, config):
+        super().config_updated(config)
         with self.device_lock:
             if self._output_changed():
                 self._replace_output()

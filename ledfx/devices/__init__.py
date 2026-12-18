@@ -154,14 +154,10 @@ class Device(BaseRegistry):
                 )
                 self._config = validated_config
 
-                # Iterate all the base classes and check to see if there is a custom
-                # implementation of config updates. If to notify the base class.
-                valid_classes = list(type(self).__bases__)
-                valid_classes.append(type(self))
+                # Each override passes the config on with super(), so every
+                # class in the hierarchy hears about it once.
                 try:
-                    for base in valid_classes:
-                        if "config_updated" in vars(base):  # base's own override
-                            base.config_updated(self, validated_config)
+                    self.config_updated(validated_config)
                 except Exception:
                     # The update failed; keep the config the device is running with.
                     self._config = old_config
@@ -189,9 +185,9 @@ class Device(BaseRegistry):
         return nullcontext()
 
     def config_updated(self, config):
-        """
-        to be reimplemented by child classes
-        """
+        """The device's config changed to config (already self.config).
+        An override rebuilds what the change affects, and calls
+        super().config_updated(config) first."""
 
     def _output_settings(self) -> tuple[object, ...]:
         # Some keys (pixel_count) are stored extras, so read each one by name.

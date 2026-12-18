@@ -260,7 +260,8 @@ def test_rejected_update_keeps_the_resolved_address() -> None:
         raise ValueError("bad ip")
 
     with (
-        patch.object(DDPDevice, "config_updated", side_effect=reject),
+        # autospec binds the patched method, so it gets the device.
+        patch.object(DDPDevice, "config_updated", autospec=True, side_effect=reject),
         pytest.raises(ValueError),
     ):
         device.update_config({"ip_address": "not an address"})

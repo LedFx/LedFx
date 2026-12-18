@@ -68,6 +68,7 @@ class NativePacketDevice(NetworkedDevice):
 
     @override
     def config_updated(self, config: object) -> None:
+        super().config_updated(config)
         with self.device_lock:
             if not self._output_changed():
                 return

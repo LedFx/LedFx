@@ -84,6 +84,7 @@ class E131Device(NetworkedDevice):
             yield
 
     def config_updated(self, config: object) -> None:
+        super().config_updated(config)
         with self.device_lock:
             layout = self._layout()
             candidate = None

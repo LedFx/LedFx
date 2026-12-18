@@ -76,6 +76,7 @@ class RPI_WS281X(DeviceWrapper):
     OUTPUT_KEYS = ("gpio_pin", "pixel_count", "color_order", "white_mode")
 
     def config_updated(self, config):
+        super().config_updated(config)
         if not self._output_changed():
             return
         self.color_order = self.config.color_order

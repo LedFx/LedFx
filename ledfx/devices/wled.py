@@ -99,6 +99,7 @@ class WLEDDevice(NetworkedDevice):
             yield
 
     def config_updated(self, config):
+        super().config_updated(config)
         with self.device_lock:
             if self.subdevice is None or self._output_changed():
                 self.setup_subdevice()

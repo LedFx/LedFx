@@ -150,6 +150,7 @@ class HueDevice(NetworkedDevice):
 
     @override
     def config_updated(self, config: Config) -> None:
+        super().config_updated(config)
         if self._output_changed():
             requested = self._requested
             self.deactivate()
