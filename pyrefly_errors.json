@@ -3347,55 +3347,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `RPI_WS281X.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `RPI_WS281X.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `RPI_WS281X.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`color_func` is missing an annotation for parameter `c`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`color_func` is missing an annotation for parameter `c`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/devices/twinkly_squares.py",
       "name": "implicit-any-parameter",
