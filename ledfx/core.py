@@ -139,6 +139,8 @@ class LedFxCore:
         )
 
         self.exit_code = None
+        # Set by the first Ctrl-C; a second before its stop begins exits.
+        self._sigint_received = False
 
     @property
     def config(self) -> LedFxConfig:
@@ -402,6 +404,13 @@ class LedFxCore:
             # that blocks the loop (the config flush, the executor shutdown).
             _LOGGER.warning("Received SIGINT while stopping: exiting now.")
             raise KeyboardInterrupt
+        if self._sigint_received:
+            # The first Ctrl-C's stop is still waiting for the loop, which
+            # something blocks (a device read that hangs). Interrupt that;
+            # start() then stops.
+            _LOGGER.warning("Received SIGINT again before the stop began.")
+            raise KeyboardInterrupt
+        self._sigint_received = True
         # The stop runs on the loop, so no KeyboardInterrupt surfaces in
         # whatever callback or task was running, which could swallow it and
         # leave LedFx half-stopped (#2033).

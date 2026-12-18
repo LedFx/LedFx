@@ -29,6 +29,7 @@ def bare_core() -> LedFxCore:
     core.loop = asyncio.new_event_loop()
     core.exit_code = None
     core._stopping = False
+    core._sigint_received = False
     return core
 
 
@@ -168,6 +169,42 @@ def test_sigint_interrupts_stop_work_that_blocks_the_loop(
     assert flushed == []
 
 
+def hang_the_loop(seconds: float) -> None:
+    """What a device read that hangs does on the loop: never yield to it."""
+    time.sleep(seconds)
+
+
+@posix_only
+def test_a_second_sigint_interrupts_a_loop_too_blocked_to_stop(
+    monkeypatch: pytest.MonkeyPatch, python_ctrl_c: SignalHandler
+) -> None:
+    # The first Ctrl-C's stop waits for the loop; code that blocks the loop
+    # (a device read that hangs) would hold it there for good. The second
+    # Ctrl-C interrupts that code, and LedFx stops.
+    core = bare_core()
+    recorder = StopRecorder(core)
+    finished: list[str] = []
+
+    async def blocking_start(open_ui: bool, pause_all: bool) -> None:
+        os.kill(os.getpid(), signal.SIGINT)
+        os.kill(os.getpid(), signal.SIGINT)
+        hang_the_loop(0.5)
+        finished.append("finished")
+
+    monkeypatch.setattr(core, "async_start", blocking_start)
+    monkeypatch.setattr(core, "async_stop", recorder.stop)
+    watchdog = core.loop.call_later(2, core.loop.stop)
+    try:
+        assert core.start() == 2
+    finally:
+        watchdog.cancel()
+        for task in asyncio.all_tasks(core.loop):
+            task.cancel()
+        core.loop.close()
+    assert finished == []
+    assert set(recorder.exit_codes) == {2}
+
+
 def test_keyboard_interrupt_without_a_sigint_handler_still_stops(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -207,6 +244,7 @@ def test_without_loop_signal_support_the_signal_module_stops_on_the_loop(
     core.loop = MagicMock()
     core.loop.add_signal_handler.side_effect = NotImplementedError
     core._stopping = False
+    core._sigint_received = False
     installed: dict[int, list[SignalHandler]] = {}
 
     def previous(signum: int, frame: FrameType | None) -> None:
