@@ -18,7 +18,7 @@ import urllib.parse
 import urllib.request
 from abc import ABC
 from collections import deque
-from collections.abc import Callable, Coroutine, MutableMapping
+from collections.abc import Callable, MutableMapping
 from contextlib import suppress
 from datetime import UTC
 from functools import lru_cache
@@ -53,7 +53,6 @@ from ledfx.color import (
 from ledfx.consts import LEDFX_ASSETS_PATH, PROJECT_VERSION
 from ledfx.events import ColorsUpdatedEvent
 from ledfx.libraries.cache import ImageCache
-from ledfx.loop_thread import start_on_loop
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
@@ -129,16 +128,6 @@ def fps_to_sleep_interval(fps):
         list(AVAILABLE_FPS.values())[-1],
     )
     return max(0.001, sleep_res * (sleep_ticks - 1))
-
-
-def async_fire_and_forget(
-    coro: Coroutine[object, object, object], loop: asyncio.AbstractEventLoop
-) -> None:
-    """start_on_loop (ledfx/loop_thread.py) with its arguments the other way
-    round. Kept only for the device callers that the supervisor layers
-    rewrite; it is deleted with the last of them. New code calls
-    start_on_loop."""
-    start_on_loop(loop, coro)
 
 
 def get_local_ip():

@@ -4,7 +4,7 @@ import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import cached_property, partial
+from functools import cached_property
 from ipaddress import IPv4Address
 from typing import (
     TYPE_CHECKING,
@@ -65,7 +65,6 @@ from ledfx.utils import (
     WLED,
     BaseRegistry,
     RegistryLoader,
-    async_fire_and_forget,
     clean_ip,
     generate_id,
     get_icon_name,
@@ -380,17 +379,13 @@ class Device(BaseRegistry, Generic[OutputT]):
         return settings_now != built_from.model_dump(include=names)
 
     @property
-    def pixel_count(self):
+    def pixel_count(self) -> int:
         return int(getattr(self.config, "pixel_count"))  # noqa: B009 - declared by subclasses
 
+    @final
     def is_active(self) -> bool:
         """Whether output is wanted (activate), whether or not it has
         opened yet: frames are rendered for the device meanwhile."""
-        return self._supervisor.wanted
-
-    def is_activation_requested(self) -> bool:
-        """Whether output is wanted: unused virtual output must deactivate
-        this device. The same as is_active."""
         return self._supervisor.wanted
 
     def update_pixels(self, virtual_id, data):
@@ -466,6 +461,7 @@ class Device(BaseRegistry, Generic[OutputT]):
             frame = np.roll(frame, self.config.center_offset, axis=0)
         return frame
 
+    @final
     def activate(self) -> None:
         """Want output. The supervisor opens it on the loop: frames sent
         before it opens are dropped. Safe from any thread."""
@@ -481,12 +477,14 @@ class Device(BaseRegistry, Generic[OutputT]):
                 self._prepare_again()
             self._supervisor.want()
 
+    @final
     def deactivate(self) -> None:
         """Close the output, on the loop. Safe from any thread."""
         with self.device_lock:
             self._supervisor.unwant()
             self._pixels = None
 
+    @final
     def flush(self, data: NDArray[np.generic]) -> None:
         """Send a frame through the published output. The frame is dropped
         while none is open for the current config. Holding device_lock
@@ -532,6 +530,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         await self._stop_output()
         await self._drain()
 
+    @final
     async def _stop_output(self) -> None:
         """Stop wanting output, and wait for the supervisor to close it.
         Called first by async_shutdown. Loop only."""
@@ -746,6 +745,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         return [virtual.id for virtual in self._virtuals_objs if virtual.active]
 
     @property
+    @final
     def online(self) -> bool:
         """Whether the device answers: an output opened, or its address
         resolved, since it last failed. Never waits for a frame being
@@ -851,54 +851,6 @@ class Device(BaseRegistry, Generic[OutputT]):
 
 
 @BaseRegistry.no_registration
-class LegacyDevice(Device):
-    """TEMPORARY: Device as it was before the output lifecycle, for the
-    devices not moved onto it yet. Removed once the last one moves.
-
-    Such a device opens and closes its output in its own activate and
-    deactivate, and sends in its own flush; each method here restores the
-    behaviour those overrides build on. Its output state is its own:
-    _active (activated) and _online, which its overrides write.
-    """
-
-    _active = False
-    _online = True
-
-    def __del__(self):
-        if self._active:
-            self.deactivate()
-
-    @override
-    def is_active(self) -> bool:
-        return self._active
-
-    @property
-    @override
-    def online(self) -> bool:
-        return self._online
-
-    @override
-    def activate(self) -> None:
-        self._pixels = np.zeros((self.pixel_count, 3))
-        self._active = True
-
-    @override
-    def deactivate(self) -> None:
-        self._pixels = None
-        self._active = False
-
-    @override
-    def is_activation_requested(self) -> bool:
-        return self.is_active()
-
-    def set_offline(self) -> None:
-        """Stop sending, and show offline."""
-        self.deactivate()
-        self._online = False
-        self._ledfx.events.fire_event(DevicesUpdatedEvent(self.id))
-
-
-@BaseRegistry.no_registration
 class AddressLookupDevice(Device[OutputT]):
     """A device reached over the network at an address it looks up.
     Opening its output looks up its address (_address: a host name or an
@@ -943,8 +895,8 @@ class AddressLookupDevice(Device[OutputT]):
             old_address = self._address()
             old_destination = self._destination
             if changed & self._address_settings():
-                # Maybe not the new address's: config_updated must not use
-                # it (a legacy device activates there).
+                # Maybe not the new address's: config_updated must not
+                # use it.
                 self._destination = None
             try:
                 yield
@@ -1137,123 +1089,6 @@ class NetworkedDevice(AddressLookupDevice[OutputT]):
     @override
     def _address_settings(self) -> frozenset[str]:
         return frozenset({"ip_address"})
-
-
-@dataclass
-class AddressLookup:
-    """A lookup of a device's address, started in one output generation.
-    Used by LegacyNetworkedDevice only."""
-
-    device: "LegacyNetworkedDevice"
-    address: str
-    started_in: GenerationTicket
-
-    def is_current(self) -> bool:
-        """Whether its result may still be published: the device's output
-        has not moved to a newer generation, and its address is unchanged.
-        The caller holds the device's device_lock."""
-        return self.started_in.is_current() and (
-            self.address == self.device.config.ip_address
-        )
-
-
-@BaseRegistry.no_registration
-class LegacyNetworkedDevice(LegacyDevice, NetworkedDevice):
-    """TEMPORARY: NetworkedDevice as it was before the output lifecycle,
-    for the networked devices not moved onto it yet. Removed, with
-    LegacyDevice, once the last one moves.
-
-    activate does the setup itself and, until the address resolves,
-    resolves it and calls activate again.
-    """
-
-    def __init__(self, ledfx: "DeviceHost", config: PluginConfig) -> None:
-        super().__init__(ledfx, config)
-        # Whether output is wanted (activate) or not (deactivate).
-        self._requested = False
-        # Advanced whenever the device's output changes (a new sender or
-        # session): a lookup started for an earlier output is stale.
-        self._output_generation = Generation()
-
-    @override
-    def activate(self, *args, **kwargs):
-        if self._destination is None:
-            msg = f"Device {self.name}: Failed to activate, is it online?"
-            _LOGGER.warning(msg)
-            callback = partial(self.activate, *args, **kwargs)
-            async_fire_and_forget(
-                self.resolve_address(success_callback=callback),
-                loop=self._ledfx.loop,
-            )
-        else:
-            self._online = True
-            LegacyDevice.activate(self)
-
-    @property
-    @override
-    def destination(self) -> IPv4Address | None:
-        if self._destination is None:
-            _LOGGER.warning(
-                "Device %s: Searching for device... Is it online?", self.name
-            )
-            async_fire_and_forget(self.resolve_address(), loop=self._ledfx.loop)
-            return None
-        return self._destination
-
-    def _address_lookup(self) -> AddressLookup:
-        """A lookup of the current address, in the current output
-        generation. The caller holds device_lock."""
-        return AddressLookup(
-            self, self.config.ip_address, self._output_generation.current()
-        )
-
-    @override
-    async def resolve_address(
-        self, success_callback: Callable[[], object] | None = None
-    ) -> None:
-        """Resolve the address off the loop and publish the result, unless
-        the address or the output changed meanwhile. Loop only."""
-        with self.device_lock:
-            lookup = self._address_lookup()
-        await self._resolve(lookup, success_callback)
-
-    def _schedule_resolution(self) -> None:
-        """Start resolving the current address on the loop. Safe from any
-        thread; the caller holds device_lock."""
-        self._ledfx.loop.call_soon_threadsafe(
-            self._start_resolving, self._address_lookup()
-        )
-
-    def _start_resolving(self, lookup: AddressLookup) -> None:
-        self._ledfx.loop.create_task(self._resolve(lookup))
-
-    async def _resolve(
-        self,
-        lookup: AddressLookup,
-        success_callback: Callable[[], object] | None = None,
-    ) -> None:
-        resolved = await apply_if_current(
-            self._look_up(lookup.address),
-            lock=self.device_lock,
-            is_current=lookup.is_current,
-            apply=self._use_destination,
-            failure=OutputNotReady,
-            on_failure=self._mark_unresolved,
-        )
-        if resolved and success_callback is not None:
-            success_callback()
-
-    @override
-    def _use_destination(self, destination: IPv4Address) -> None:
-        """Publish a resolved address. The caller holds device_lock."""
-        self._destination = destination
-        self._online = True
-        _LOGGER.info("Device %s: Resolved destination to %s", self.name, destination)
-
-    @override
-    def _mark_unresolved(self, error: OutputNotReady) -> None:
-        self._online = False
-        _LOGGER.warning("Device %s: %s", self.name, error)
 
 
 # Shutdowns that outlived their device's SHUTDOWN_TIMEOUT_S, by the name

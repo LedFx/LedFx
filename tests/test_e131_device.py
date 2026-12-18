@@ -77,7 +77,7 @@ async def test_a_sender_that_cannot_be_built_takes_the_device_offline():
         await settle(d)
     assert d.pixel_count == 2
     assert sender_that_receives(d, senders.built) is None and current.closed
-    assert not d.online and d.is_activation_requested()
+    assert not d.online and d.is_active()
     d.deactivate()
     await settle(d)
 
@@ -558,7 +558,7 @@ async def test_inactive_dns_only_caches_endpoint_until_activation() -> None:
     constructor.assert_not_called()
     assert d.destination == IPv4Address("127.0.0.2") and d.online
     assert not d.is_active() and sender_that_receives(d, senders.built) is None
-    assert not d.is_activation_requested()
+    assert not d.is_active()
 
 
 async def test_public_dns_stale_completion_cannot_resurrect_deactivated_sender() -> (

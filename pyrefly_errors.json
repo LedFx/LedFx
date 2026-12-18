@@ -1702,13 +1702,6 @@
       "severity": "error"
     },
     {
-      "column": 25,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`activate` is missing an annotation for parameter `args`",
-      "severity": "error"
-    },
-    {
       "column": 33,
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
@@ -1734,13 +1727,6 @@
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_shutdown` is missing an annotation for parameter `e`",
       "severity": "error"
     },
     {

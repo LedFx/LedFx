@@ -145,7 +145,7 @@ async def test_openrgb_without_direct_mode_stays_offline_and_disconnects() -> No
         await settle(device)
         device.flush(np.ones((2, 3)))
     assert not device.online
-    assert device.is_activation_requested()
+    assert device.is_active()
     assert [client.disconnected for client in server.clients] == [True]
     assert server.sock.received == b""
     await device.async_shutdown()
@@ -159,7 +159,7 @@ async def test_openrgb_a_refused_connection_leaves_it_offline() -> None:
         device.activate()
         await settle(device)
     assert not device.online
-    assert device.is_activation_requested()
+    assert device.is_active()
     await device.async_shutdown()
 
 
@@ -173,7 +173,7 @@ async def test_openrgb_a_broken_connection_takes_it_offline() -> None:
         device.flush(np.ones((2, 3)))
         await settle(device)
     assert not device.online
-    assert device.is_activation_requested()
+    assert device.is_active()
     assert server.clients[0].disconnected
     await device.async_shutdown()
 

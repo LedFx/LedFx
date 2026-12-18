@@ -3,6 +3,7 @@ whether output is wanted, the supervisor opens and closes it on the loop,
 and flush sends through whatever output is open."""
 
 import asyncio
+import inspect
 import threading
 from types import MethodType
 from typing import Annotated
@@ -15,7 +16,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import Device, DeviceManager, LegacyDevice, Preparation
+from ledfx.devices import Device, DeviceManager, Preparation
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
@@ -40,7 +41,6 @@ TEMPLATE_METHODS = (
     "flush",
     "online",
     "is_active",
-    "is_activation_requested",
     "async_shutdown",
     "_stop_output",
 )
@@ -131,7 +131,7 @@ def frame(value: int = 1) -> NDArray[np.float64]:
 async def test_activate_opens_the_output_and_flush_sends_to_it() -> None:
     device = strip()
     device.activate()
-    assert device.is_active() and device.is_activation_requested()
+    assert device.is_active()
     await settle(device)
     assert device.steps == ["prepare", "connect 1"]
     device.flush(frame(7))
@@ -250,7 +250,7 @@ async def test_deactivate_closes_the_output() -> None:
     device.deactivate()
     await settle(device)
     assert device.steps[-1] == "disconnect 1" and device.opened[0].closed
-    assert not device.is_active() and not device.is_activation_requested()
+    assert not device.is_active()
 
 
 async def test_a_change_to_an_output_setting_reopens_the_output() -> None:
@@ -274,7 +274,7 @@ async def test_a_failed_prepare_takes_the_device_offline_and_is_retried() -> Non
     device.activate()
     await settle(device)
     assert device.steps == ["prepare"] and not device.online
-    assert device.is_activation_requested()
+    assert device.is_active()
     async with asyncio.timeout(RETRY_WAIT_S):
         while not device.opened:
             await asyncio.sleep(0.01)
@@ -368,15 +368,19 @@ async def test_shutdown_closes_the_output_then_drains() -> None:
     assert device.steps == ["prepare", "connect 1", "disconnect 1", "drain"]
 
 
-def test_migrated_devices_keep_the_template_methods() -> None:
-    migrated = [
-        cls
-        for cls in [*Device.registry().values(), StripDevice]
-        if not issubclass(cls, LegacyDevice)
-    ]
-    for cls in migrated:
+def test_every_device_keeps_the_template_methods() -> None:
+    for cls in [*Device.registry().values(), StripDevice]:
         for name in TEMPLATE_METHODS:
             assert getattr(cls, name) is getattr(Device, name), (cls, name)
+
+
+def test_the_template_methods_are_final() -> None:
+    """A type checker refuses a device that overrides one."""
+    for name in TEMPLATE_METHODS:
+        member = inspect.getattr_static(Device, name)
+        if isinstance(member, property):
+            member = member.fget
+        assert getattr(member, "__final__", False), name
 
 
 async def test_a_removed_device_is_shut_down() -> None:

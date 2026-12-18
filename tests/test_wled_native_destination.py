@@ -181,7 +181,7 @@ async def test_a_failed_reopen_retries_while_wanted(mode: str) -> None:
         await settle(device)
     # The sender for the old address is closed; the new one is retried.
     assert old.closed and wled_sender(device) is None
-    assert not device.online and device.is_activation_requested()
+    assert not device.online and device.is_active()
     await device.async_shutdown()
 
 

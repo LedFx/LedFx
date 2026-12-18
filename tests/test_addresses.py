@@ -11,7 +11,7 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from ledfx.configuration.models import DeviceEntry
-from ledfx.devices import DeviceManager, LegacyNetworkedDevice, NetworkedDevice
+from ledfx.devices import DeviceManager, NetworkedDevice
 from ledfx.devices.addresses import Host, look_up
 from ledfx.devices.govee import Govee
 from ledfx.devices.hue import HueDevice
@@ -81,7 +81,7 @@ def test_a_host_is_a_string_in_the_schema_and_the_stored_config() -> None:
     [WLEDDevice, HueDevice, Govee, NanoleafDevice, ZenggeDevice],
 )
 def test_a_stored_host_name_with_an_underscore_loads(
-    device_class: type[NetworkedDevice] | type[LegacyNetworkedDevice],
+    device_class: type[NetworkedDevice],
 ) -> None:
     stored = {"name": "kitchen", "ip_address": "wled_kitchen.local"}
     if device_class is HueDevice:
