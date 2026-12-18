@@ -162,7 +162,7 @@ def test_action_ignore_leaves_virtual_unchanged():
         "v1": _DummyVirtual("v1", initial_effect),
     }
 
-    manager, ledfx = _build_scenes_manager(scenes, virtuals)  # noqa: RUF059
+    manager, _ = _build_scenes_manager(scenes, virtuals)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -186,7 +186,7 @@ def test_action_stop_clears_effect():
         "v1": _DummyVirtual("v1", _DummyEffect("bars", {"speed": 5})),
     }
 
-    manager, ledfx = _build_scenes_manager(scenes, virtuals)  # noqa: RUF059
+    manager, _ = _build_scenes_manager(scenes, virtuals)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -342,7 +342,7 @@ def test_legacy_empty_object_behaves_as_ignore():
         "v1": _DummyVirtual("v1", initial_effect),
     }
 
-    manager, ledfx = _build_scenes_manager(scenes, virtuals)  # noqa: RUF059
+    manager, _ = _build_scenes_manager(scenes, virtuals)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -405,7 +405,7 @@ def test_mixed_actions_in_scene():
         "v4": _DummyVirtual("v4"),
     }
 
-    manager, ledfx = _build_scenes_manager(scenes, virtuals)  # noqa: RUF059
+    manager, _ = _build_scenes_manager(scenes, virtuals)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -516,7 +516,7 @@ def test_scene_activation_skips_missing_virtuals():
         # "missing-virtual" not in the system
     }
 
-    manager, ledfx = _build_scenes_manager(scenes, virtuals)  # noqa: RUF059
+    manager, _ = _build_scenes_manager(scenes, virtuals)
     result = manager.activate(scene_id)
 
     assert result is True

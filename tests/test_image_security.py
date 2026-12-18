@@ -257,7 +257,7 @@ class TestSSRFProtection:
             "http://169.254.170.2/image.gif",  # ECS metadata
         ]
         for url in blocked_urls:
-            is_safe, error_msg = validate_url_safety(url)  # noqa: RUF059
+            is_safe, _ = validate_url_safety(url)
             assert not is_safe, f"{url} should be blocked"
 
     def test_metadata_endpoints_blocked(self):
@@ -280,7 +280,7 @@ class TestSSRFProtection:
             "http://[0:0:0:0:0:0:0:1]/image.png",
         ]
         for url in blocked_urls:
-            is_safe, error_msg = validate_url_safety(url)  # noqa: RUF059
+            is_safe, _ = validate_url_safety(url)
             assert not is_safe, f"{url} should be blocked"
 
     def test_ipv6_private_blocked(self):
@@ -293,7 +293,7 @@ class TestSSRFProtection:
             "http://[fe80::1]/image.gif",  # Link-local
         ]
         for url in blocked_urls:
-            is_safe, error_msg = validate_url_safety(url)  # noqa: RUF059
+            is_safe, _ = validate_url_safety(url)
             assert not is_safe, f"{url} should be blocked"
 
     def test_invalid_protocols_blocked(self):
