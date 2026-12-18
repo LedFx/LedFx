@@ -282,6 +282,18 @@ def own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
             pending.extend(ast.iter_child_nodes(node))
 
 
+def binding_sources(node: ast.AST) -> list[tuple[ast.expr, ast.expr]]:
+    """(target, source) for each target node binds from one expression:
+    x = source, x: T = source, for x in source."""
+    if isinstance(node, ast.Assign):
+        return [(target, node.value) for target in node.targets]
+    if isinstance(node, ast.AnnAssign) and node.value is not None:
+        return [(node.target, node.value)]
+    if isinstance(node, (ast.For, ast.comprehension)):
+        return [(node.target, node.iter)]
+    return []
+
+
 def bound_aliases(
     scope: ast.AST,
     through: Callable[[ast.expr, frozenset[str]], bool],
@@ -296,14 +308,9 @@ def bound_aliases(
         before = len(found)
         names = frozenset(found)
         for n in walk(scope):
-            if isinstance(n, ast.Assign) and through(n.value, names):
-                found.update(t.id for t in n.targets if isinstance(t, ast.Name))
-            elif (
-                isinstance(n, (ast.For, ast.comprehension))
-                and isinstance(n.target, ast.Name)
-                and through(n.iter, names)
-            ):
-                found.add(n.target.id)
+            for target, source in binding_sources(n):
+                if isinstance(target, ast.Name) and through(source, names):
+                    found.add(target.id)
         if len(found) == before:
             return frozenset(found)
 

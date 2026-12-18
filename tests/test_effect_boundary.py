@@ -428,6 +428,11 @@ def scan() -> dict[str, int]:
             {},
         ),
         ("def f():\n v = virtuals.get(i)\n return lambda v: v.deactivate()", {}),
+        (
+            "def f():\n v: Virtual = virtuals.get(i)\n w: Virtual = v\n w.deactivate()",
+            {"virtual-call": 1},
+        ),
+        ("def f():\n v: Virtual\n v.deactivate()", {}),
         ("def f(x: virtual.deactivate()):\n pass", {"virtual-call": 1}),
         ("def f() -> virtual.deactivate():\n pass", {"virtual-call": 1}),
         (
