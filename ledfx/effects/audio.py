@@ -1980,7 +1980,9 @@ class AudioReactiveEffect(Effect):
     def _audio_data_updated(self):
         self.melbank.cache_clear()
         with self.lock:
-            if self.is_active:
+            # A frame can arrive while activate is still subscribing: the
+            # source is stored once subscribe returns it.
+            if self.is_active and self.audio is not None:
                 self.audio_data_updated(self.audio)
 
     def audio_data_updated(self, data):
