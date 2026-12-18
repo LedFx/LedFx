@@ -521,6 +521,11 @@ class AudioInputSource:
         self.lock = threading.Lock()
         self._has_volume_measurement = False
         self._callbacks: list[Callable[[], None]] = []
+        # A subscribe and the idle stop's decision go one at a time, so the
+        # stop never closes a stream a subscriber has just found open.
+        # Held while the stream opens or closes: a subscribe during an idle
+        # stop waits for it, then opens the stream again.
+        self._subscription_lock = threading.Lock()
         # The stream's deferred stop, armed when its last subscriber leaves
         # (_arm_idle_stop). Loop only.
         self._idle_stop: asyncio.TimerHandle | None = None
@@ -1036,10 +1041,11 @@ class AudioInputSource:
     def subscribe(self, callback):
         """Registers a callback with the input source. A stop armed when the
         last subscriber left is cancelled, on the loop."""
-        self._callbacks.append(callback)
-        self._idle_period.next()
-        if len(self._callbacks) > 0 and not AudioInputSource._audio_stream_active:
-            self.activate()
+        with self._subscription_lock:
+            self._callbacks.append(callback)
+            self._idle_period.next()
+            if not AudioInputSource._audio_stream_active:
+                self.activate()
         call_on_loop(self._ledfx.loop, self._cancel_idle_stop)
 
     def unsubscribe(self, callback):
@@ -1106,9 +1112,11 @@ class AudioInputSource:
     def _stop_if_still_idle(self, idle_period: GenerationTicket) -> None:
         """In the executor: check_and_deactivate, unless a subscribe or an
         unsubscribe has started a new idle period since the stop was queued
-        (the new one arms its own stop)."""
-        if idle_period.is_current():
-            self.check_and_deactivate()
+        (the new one arms its own stop). A subscribe waits for the decision
+        and the close."""
+        with self._subscription_lock:
+            if idle_period.is_current():
+                self.check_and_deactivate()
 
     def _on_shutdown(self, event: LedFxShutdownEvent) -> None:
         """Loop only. An idle stream stops now instead of after the idle

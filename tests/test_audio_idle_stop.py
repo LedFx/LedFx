@@ -227,3 +227,56 @@ def test_an_effect_that_leaves_during_shutdown_stops_the_stream_at_once(
     assert core.loop.armed_timers == []
     assert core.loop.run_executor_jobs() == 1
     stream.close.assert_called_once_with()
+
+
+class SubscribeDuringTheIdleCheck:
+    """Stands in for the source's _is_idle: answers as the real one does,
+    then has an effect subscribe from a render thread before the stop goes
+    on to close the stream, the window CodeRabbit raised on #2238."""
+
+    def __init__(self, source: AudioInputSource) -> None:
+        self.source = source
+        self.real_is_idle = source._is_idle
+        self.render_thread: threading.Thread | None = None
+
+    def __call__(self) -> bool:
+        idle = self.real_is_idle()
+        if self.render_thread is None:
+            self.render_thread = threading.Thread(
+                target=self.source.subscribe, args=(an_effect_callback,), daemon=True
+            )
+            self.render_thread.start()
+            # Give the subscribe the time to finish, as it did before the
+            # subscription lock; with the lock it waits for the stop.
+            self.render_thread.join(timeout=0.2)
+        return idle
+
+
+def reopen_stream(source: AudioInputSource) -> None:
+    """Stands in for AudioInputSource.activate: a new stream, no device."""
+    AudioInputSource._stream = MagicMock()
+    AudioInputSource._audio_stream_active = True
+
+
+def test_an_effect_that_subscribes_while_the_stop_decides_keeps_a_stream(
+    source: AudioInputSource,
+    core: FakeCore,
+    stream: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The stop and a subscribe are one at a time: the subscribe either
+    comes first and the stop spares the stream, or comes after and opens a
+    new one. Before, the stop could close the stream the subscriber had
+    just found open."""
+    monkeypatch.setattr(AudioInputSource, "activate", reopen_stream)
+    source.unsubscribe(an_effect_callback)
+    core.loop.advance(5.0)
+    racing = SubscribeDuringTheIdleCheck(source)
+    monkeypatch.setattr(source, "_is_idle", racing)
+
+    core.loop.run_executor_jobs()
+    assert racing.render_thread is not None
+    racing.render_thread.join(timeout=5)
+
+    assert an_effect_callback in source._callbacks
+    assert AudioInputSource._audio_stream_active
