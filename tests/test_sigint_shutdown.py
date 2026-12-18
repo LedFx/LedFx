@@ -19,6 +19,12 @@ from ledfx.log_queue import LogQueue
 from ledfx.signal_handlers import InstalledSignalHandler, SignalHandler, restore_all
 from tests.test_utilities.consts import PortPicker
 
+# A task or coroutine a test leaves behind is reported as it is freed, in
+# whichever test is running then: fail it here instead.
+pytestmark = pytest.mark.filterwarnings(
+    "error::RuntimeWarning", "error::pytest.PytestUnraisableExceptionWarning"
+)
+
 posix_only = pytest.mark.skipif(
     sys.platform == "win32", reason="os.kill(SIGINT) needs a console on Windows"
 )
@@ -33,15 +39,38 @@ def bare_core() -> LedFxCore:
     return core
 
 
+def close_loop(loop: asyncio.AbstractEventLoop) -> None:
+    """Close a loop a test has run, after finishing what it left behind: a
+    task still pending, or one cancelled before its first step, holds a
+    coroutine that would be reported as never awaited."""
+    # start() stops its loop once more as it returns, which leaves a stop
+    # pending that would cut the next run short: use it up first, with a
+    # turn that also runs what was queued before the loop stopped.
+    loop.call_soon(loop.stop)
+    loop.run_forever()
+    loop.run_until_complete(cancel_all_tasks())
+    loop.close()
+
+
+async def cancel_all_tasks() -> None:
+    leftovers = asyncio.all_tasks() - {asyncio.current_task()}
+    for task in leftovers:
+        task.cancel()
+    await asyncio.gather(*leftovers, return_exceptions=True)
+
+
 class StopRecorder:
     """Stands in for LedFxCore.async_stop: records each exit code and ends
-    the loop, as the real stop does."""
+    the loop, as the real stop does. A stop while one has begun does nothing,
+    also as the real one."""
 
     def __init__(self, core: LedFxCore) -> None:
         self.core = core
         self.exit_codes: list[int] = []
 
     async def stop(self, exit_code: int) -> None:
+        if self.core.stopping:
+            return
         self.exit_codes.append(exit_code)
         self.core._stopping = True
         self.core.exit_code = exit_code
@@ -83,7 +112,7 @@ def test_sigint_stops_the_core_when_a_task_swallows_keyboard_interrupt(
         assert signal.getsignal(signal.SIGINT) is python_ctrl_c
     finally:
         watchdog.cancel()
-        core.loop.close()
+        close_loop(core.loop)
     assert recorder.exit_codes == [2]
     assert swallowed == []
 
@@ -114,9 +143,7 @@ def test_a_second_sigint_while_stopping_exits_at_once(
         assert signal.getsignal(signal.SIGINT) is python_ctrl_c
     finally:
         watchdog.cancel()
-        for task in asyncio.all_tasks(core.loop):
-            task.cancel()
-        core.loop.close()
+        close_loop(core.loop)
     assert stops == [2]
 
 
@@ -163,9 +190,7 @@ def test_sigint_interrupts_stop_work_that_blocks_the_loop(
         assert signal.getsignal(signal.SIGINT) is python_ctrl_c
     finally:
         watchdog.cancel()
-        for task in asyncio.all_tasks(core.loop):
-            task.cancel()
-        core.loop.close()
+        close_loop(core.loop)
     assert flushed == []
 
 
@@ -198,9 +223,7 @@ def test_a_second_sigint_interrupts_a_loop_too_blocked_to_stop(
         assert core.start() == 2
     finally:
         watchdog.cancel()
-        for task in asyncio.all_tasks(core.loop):
-            task.cancel()
-        core.loop.close()
+        close_loop(core.loop)
     assert finished == []
     assert set(recorder.exit_codes) == {2}
 
@@ -224,7 +247,7 @@ def test_keyboard_interrupt_without_a_sigint_handler_still_stops(
         assert core.start() == 2
     finally:
         watchdog.cancel()
-        core.loop.close()
+        close_loop(core.loop)
     assert recorder.exit_codes == [2]
 
 
