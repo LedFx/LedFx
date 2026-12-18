@@ -7451,6 +7451,34 @@
       "title": "Color Shift Delay",
       "description": "color shift delay for percussive strobes. Lower -> more shifts",
       "default": 1
+     },
+     "bass_strobe_trigger": {
+      "type": "string",
+      "enum": [
+       "volume beat",
+       "tempo beat",
+       "onset",
+       "kick",
+       "snare",
+       "hi-hat"
+      ],
+      "title": "Bass Strobe Trigger",
+      "description": "What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick)",
+      "default": "volume beat"
+     },
+     "strobe_trigger": {
+      "type": "string",
+      "enum": [
+       "volume beat",
+       "tempo beat",
+       "onset",
+       "kick",
+       "snare",
+       "hi-hat"
+      ],
+      "title": "Strobe Trigger",
+      "description": "What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick)",
+      "default": "onset"
      }
     }
    },

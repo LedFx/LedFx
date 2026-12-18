@@ -1,6 +1,6 @@
 import queue
 import time
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 import numpy as np
 from pydantic import Field
@@ -10,6 +10,24 @@ from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, Gradient
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+
+# What can fire a strobe, and the audio accessor that reports it.
+Trigger = Literal["volume beat", "tempo beat", "onset", "kick", "snare", "hi-hat"]
+TRIGGER_ACCESSORS: dict[str, str] = {
+    "volume beat": "volume_beat_now",
+    "tempo beat": "bpm_beat_now",
+    "onset": "onset",
+    "kick": "kick_now",
+    "snare": "snare_now",
+    "hi-hat": "hat_now",
+}
+TRIGGER_HELP = (
+    "volume beat: a jump in the loudness of the lowest melbank bands; "
+    "tempo beat: the beat tracker's beats, steady on the tempo; "
+    "onset: any new note or hit; "
+    "kick, snare, hi-hat: that drum's hits (on dense music the bassline "
+    "also fires kick)"
+)
 
 
 class Strobe(AudioReactiveEffect, GradientEffect):
@@ -48,6 +66,14 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             ge=0,
             le=1,
         )
+        bass_strobe_trigger: Trigger = Field(
+            "volume beat",
+            description="What fires the bass strobe. " + TRIGGER_HELP,
+        )
+        strobe_trigger: Trigger = Field(
+            "onset",
+            description="What fires the percussive strobe. " + TRIGGER_HELP,
+        )
 
     config = TypedConfig(Config)
 
@@ -76,6 +102,9 @@ class Strobe(AudioReactiveEffect, GradientEffect):
         self.last_bass_strobe_time = 0
         self.bass_strobe_wait_time = 0.2
         self.bass_strobe_decay_rate = 1 - self.config.bass_strobe_decay_rate
+
+        self.bass_strobe_trigger = TRIGGER_ACCESSORS[self.config.bass_strobe_trigger]
+        self.strobe_trigger = TRIGGER_ACCESSORS[self.config.strobe_trigger]
 
     def render(self):
         pixels = np.copy(self.bass_strobe_overlay)
@@ -110,8 +139,13 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             self.bass_strobe_color = self.get_gradient_color(self.color_idx)
             self.last_color_shift_time = currentTime
 
+        # Read both triggers on every frame: the tempo tracker and the drums
+        # detector only follow the music while they are read.
+        bass_fired = getattr(data, self.bass_strobe_trigger)()
+        strobe_fired = getattr(data, self.strobe_trigger)()
+
         if (
-            data.volume_beat_now()
+            bass_fired
             and currentTime - self.last_bass_strobe_time > self.bass_strobe_wait_time
             and self.bass_strobe_decay_rate
         ):
@@ -120,6 +154,6 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             )
             self.last_bass_strobe_time = currentTime
 
-        if data.onset() and currentTime - self.last_strobe_time > self.strobe_wait_time:
+        if strobe_fired and currentTime - self.last_strobe_time > self.strobe_wait_time:
             self.onsets_queue.put(True)
             self.last_strobe_time = currentTime
