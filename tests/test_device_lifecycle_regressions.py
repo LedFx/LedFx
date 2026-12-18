@@ -13,7 +13,7 @@ import pytest
 
 from ledfx.api.device import DeviceEndpoint
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.devices import Device
+from ledfx.devices import Device, DeviceManager
 from ledfx.devices.artnet import ArtNetDevice
 from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.govee import Govee
@@ -76,7 +76,8 @@ async def test_device_put_invalid_config_returns_structured_400() -> None:
             {"name": "wled", "ip_address": "10.0.0.2", "sync_mode": "DDP"}
         ),
     )
-    ledfx.devices.get.return_value = device
+    ledfx.devices = DeviceManager(ledfx)
+    ledfx.devices._objects = {"d": device}
     request = MagicMock()
     request.json = AsyncMock(return_value={"config": {"sync_mode": "bogus"}})
     response = await DeviceEndpoint(ledfx).put("d", request)

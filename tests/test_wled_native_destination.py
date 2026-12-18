@@ -385,3 +385,19 @@ async def test_a_probe_overtaken_by_an_address_change_is_dropped(wanted: bool) -
     assert device.pixel_count == 7
     assert isinstance(wled_sender(device), DDPSender)
     await device.async_shutdown()
+
+
+async def test_initialising_looks_the_address_up_once() -> None:
+    device = wled("DDP")
+    lookups: list[str] = []
+
+    async def resolve(host: str, *args: object) -> IPv4Address:
+        lookups.append(host)
+        return IPv4Address(host)
+
+    with (
+        patch("ledfx.devices.look_up", side_effect=resolve),
+        patch("ledfx.devices.wled.WLED", return_value=fake_wled(3)),
+    ):
+        await device.async_initialize()
+    assert lookups == ["127.0.0.1"] and device.pixel_count == 3

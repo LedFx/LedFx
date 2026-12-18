@@ -728,10 +728,21 @@
       "description": "Target rate that pixels are sent to the device",
       "default": "<fps>"
      },
+     "transmission": {
+      "type": "string",
+      "enum": [
+       "unicast",
+       "multicast"
+      ],
+      "title": "Transmission",
+      "description": "Unicast sends to ip_address; multicast sends each universe to its sACN multicast group",
+      "default": "unicast"
+     },
      "ip_address": {
       "type": "string",
       "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
+      "description": "Hostname or IP address of the device (unicast only)",
+      "default": null
      },
      "pixel_count": {
       "type": "integer",
@@ -772,7 +783,6 @@
     },
     "required": [
      "name",
-     "ip_address",
      "pixel_count"
     ]
    },

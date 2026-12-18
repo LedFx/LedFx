@@ -89,3 +89,44 @@ async def test_two_adds_of_one_wled_address_register_one_device() -> None:
     assert len(refusals) == 1, outcomes
     assert [device.id for device in core.devices.values()] == ["kitchen"]
     assert [entry.id for entry in core.config.devices] == ["kitchen"]
+
+
+def kitchen_reply(url: str, *, timeout: float) -> requests.Response:
+    reply = requests.Response()
+    reply.status_code = 200
+    reply._content = (
+        b'{"brand": "WLED", "name": "Kitchen", "mac": "aabbccddeeff",'
+        b' "vid": 2304090, "leds": {"count": 30, "rgbw": false}}'
+    )
+    return reply
+
+
+async def resolve_to_one_address(host: str, executor: Executor | None) -> IPv4Address:
+    return IPv4Address("192.0.2.7")
+
+
+async def test_a_wled_add_compares_the_host_as_it_is_stored() -> None:
+    # "WLED.Local." and "wled.local" are one host: the second add is the
+    # same device, even before either address was looked up by the device.
+    core = install_virtuals(fake_ledfx())
+    core.loop = asyncio.get_running_loop()
+    core.devices = DeviceManager(core)
+    with (
+        patch("ledfx.utils.requests.get", side_effect=kitchen_reply),
+        patch("ledfx.devices.look_up", side_effect=resolve_to_one_address),
+        patch.object(WLEDDevice, "async_initialize", AsyncMock()),
+    ):
+        await core.devices.add_new_device("wled", {"ip_address": "wled.local"})
+        with pytest.raises(ValueError, match="already exists"):
+            await core.devices.add_new_device("wled", {"ip_address": "WLED.Local."})
+    stop_virtuals(core)
+
+
+async def test_a_wled_add_at_an_ipv6_address_gets_the_ipv4_guidance() -> None:
+    core = install_virtuals(fake_ledfx())
+    core.loop = asyncio.get_running_loop()
+    core.thread_executor = None
+    core.devices = DeviceManager(core)
+    with pytest.raises(ValueError, match="IPv4 addresses only"):
+        await core.devices.add_new_device("wled", {"ip_address": "::1"})
+    stop_virtuals(core)

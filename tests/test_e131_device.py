@@ -1,11 +1,12 @@
 import asyncio
 from ipaddress import IPv4Address
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
 from ledfx_senders import E131Sender, Frame
 from ledfx_senders.e131 import ChannelLayout
+from pydantic import ValidationError
 
 from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
@@ -18,7 +19,7 @@ def device() -> E131Device:
     result = E131Device(
         device_core(),
         E131Device.config_model().model_validate(
-            {"name": "test", "ip_address": "multicast", "pixel_count": 1}
+            {"name": "test", "transmission": "multicast", "pixel_count": 1}
         ),
     )
     result._virtuals_objs = []
@@ -87,7 +88,7 @@ async def test_a_sender_that_cannot_be_built_takes_the_device_offline():
         {"channel_offset": 513},
         {"packet_priority": 150},
         # An IP literal is used as it is: no lookup.
-        {"ip_address": "127.0.0.1"},
+        {"transmission": "unicast", "ip_address": "127.0.0.1"},
     ],
 )
 async def test_output_changes_replace_sender_and_cid(
@@ -114,7 +115,7 @@ async def test_output_changes_replace_sender_and_cid(
 
 async def test_unresolved_reconfiguration_and_deactivation_cannot_resurrect():
     d = device()
-    d.update_config({"ip_address": "first.invalid"})
+    d.update_config({"transmission": "unicast", "ip_address": "first.invalid"})
     started = asyncio.Event()
     release = asyncio.Event()
 
@@ -142,7 +143,7 @@ async def test_unresolved_layout_change_activates_latest_layout():
     from unittest.mock import AsyncMock
 
     d = device()
-    d.update_config({"ip_address": "test.invalid"})
+    d.update_config({"transmission": "unicast", "ip_address": "test.invalid"})
     with (
         patch(
             "ledfx.devices.look_up",
@@ -338,7 +339,7 @@ async def test_resolution_failure_marks_current_device_offline():
     from unittest.mock import AsyncMock
 
     d = device()
-    d.update_config({"ip_address": "invalid.example"})
+    d.update_config({"transmission": "unicast", "ip_address": "invalid.example"})
     with patch(
         "ledfx.devices.look_up",
         new=AsyncMock(side_effect=OutputNotReady("DNS failed")),
@@ -419,7 +420,7 @@ async def test_live_dns_replacement_retargets_wire_and_releases_callback_lock() 
     from concurrent.futures import ThreadPoolExecutor
 
     d = device()
-    d.update_config({"ip_address": "fixture.local"})
+    d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=capture),
         patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
@@ -463,7 +464,7 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline() -> N
     # The sender for the old address closes: the address it sends to is no
     # longer the device's. The device stays wanted and retries.
     d = device()
-    d.update_config({"ip_address": "fixture.local"})
+    d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=capture),
         patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
@@ -492,7 +493,7 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline() -> N
 
 async def test_unchanged_dns_preserves_live_sender_and_frame_buffer() -> None:
     d = device()
-    d.update_config({"ip_address": "fixture.local"})
+    d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=capture),
         patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
@@ -518,7 +519,7 @@ async def test_unchanged_dns_preserves_live_sender_and_frame_buffer() -> None:
 
 async def test_inactive_dns_only_caches_endpoint_until_activation() -> None:
     d = device()
-    d.update_config({"ip_address": "fixture.local"})
+    d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")),
         patch("ledfx.devices.e131.E131Sender") as constructor,
@@ -534,7 +535,7 @@ async def test_public_dns_stale_completion_cannot_resurrect_deactivated_sender()
     None
 ):
     d = device()
-    d.update_config({"ip_address": "fixture.local"})
+    d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=capture),
         patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
@@ -559,3 +560,151 @@ async def test_public_dns_stale_completion_cannot_resurrect_deactivated_sender()
     # nothing, as output is no longer wanted.
     assert d.destination == IPv4Address("127.0.0.2") and published_sender(d) is None
     assert old.closed and not d.is_active()
+
+
+def e131_config(settings: dict[str, object]) -> E131Device.Config:
+    return E131Device.Config.model_validate({"name": "strip", **settings})
+
+
+def test_unicast_needs_an_address() -> None:
+    with pytest.raises(ValidationError, match="unicast needs an ip_address"):
+        e131_config({"transmission": "unicast"})
+
+
+@pytest.mark.parametrize("address", ["239.255.0.1", "multicast", "MULTICAST"])
+def test_a_multicast_address_points_at_multicast_transmission(address: str) -> None:
+    with pytest.raises(ValidationError, match='transmission "multicast"'):
+        e131_config({"transmission": "unicast", "ip_address": address})
+
+
+@pytest.mark.parametrize("address", ["239.1.2.3", "224.0.0.5"])
+def test_unicast_sends_to_a_fixed_group_outside_sacns(address: str) -> None:
+    # As before transmission existed: one destination, a multicast group
+    # that is not one of sACN's per-universe groups.
+    config = e131_config({"transmission": "unicast", "ip_address": address})
+    assert config.ip_address == address
+
+
+async def test_a_host_name_for_an_sacn_group_is_not_sent_to(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Unicast refuses an sACN group typed in; one a host name resolves to
+    # is refused when the output opens.
+    d = device()
+    d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
+    with (
+        patch("ledfx.devices.e131.E131Sender", side_effect=capture),
+        patch("ledfx.devices.look_up", return_value=IPv4Address("239.255.0.1")),
+        caplog.at_level("WARNING", logger="ledfx.devices"),
+    ):
+        d.activate()
+        await settle(d)
+    assert published_sender(d) is None
+    assert not d.online
+    assert 'transmission "multicast"' in caplog.text
+    await d.async_shutdown()
+
+
+def test_multicast_needs_no_address() -> None:
+    config = e131_config({"transmission": "multicast"})
+    assert config.ip_address is None
+    stored = config.as_dict()
+    assert stored["transmission"] == "multicast"
+    assert e131_config(stored) == config
+
+
+def test_the_schema_offers_both_transmissions_and_an_optional_address() -> None:
+    schema = E131Device.Config.model_json_schema()
+    properties = schema["properties"]
+    assert properties["transmission"]["enum"] == ["unicast", "multicast"]
+    assert properties["transmission"]["default"] == "unicast"
+    assert {"type": "string"} in properties["ip_address"]["anyOf"]
+    assert "ip_address" not in schema.get("required", [])
+
+
+async def test_multicast_connects_without_a_lookup() -> None:
+    d = device()
+    with (
+        patch(
+            "ledfx.devices.look_up",
+            AsyncMock(side_effect=AssertionError("no lookup for multicast")),
+        ),
+        patch("ledfx.devices.e131.E131Sender", side_effect=capture) as constructor,
+    ):
+        d.activate()
+        await settle(d)
+    assert d.online and published_sender(d) is not None
+    assert constructor.call_args.kwargs["destination"] == "multicast"
+    assert d.destination is None
+    d.deactivate()
+    await settle(d)
+
+
+async def test_switching_transmission_reopens_the_output() -> None:
+    d = device()
+    d.update_config({"transmission": "unicast", "ip_address": "127.0.0.1"})
+    with patch("ledfx.devices.e131.E131Sender", side_effect=capture) as constructor:
+        d.activate()
+        await settle(d)
+        unicast = published_sender(d)
+        assert constructor.call_args.kwargs["destination"] == "127.0.0.1"
+        assert d.destination == IPv4Address("127.0.0.1")
+        d.update_config({"transmission": "multicast"})
+        await settle(d)
+    assert unicast is not None and unicast.closed
+    assert constructor.call_args.kwargs["destination"] == "multicast"
+    assert published_sender(d) is not None and d.destination is None
+    d.deactivate()
+    await settle(d)
+
+
+async def test_failing_maintenance_warns_once_until_it_works_again(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+
+    from ledfx.devices.e131 import start_e131_output
+
+    sender = capture(
+        ChannelLayout(3, 1, 510, 0), destination="127.0.0.1", source_name="strip"
+    )
+    working_service = sender.service
+    failures = asyncio.Event()
+
+    def failing_service(now: float | None = None) -> None:
+        failures.set()
+        raise OSError("network is unreachable")
+
+    sender.service = failing_service
+    output = start_e131_output(sender, asyncio.get_running_loop(), None, "strip")
+    try:
+        with caplog.at_level(logging.DEBUG, logger="ledfx.devices.e131"):
+            # Three service calls, 0.25 s apart.
+            await asyncio.sleep(0.9)
+            sender.service = working_service
+            await asyncio.sleep(0.4)
+    finally:
+        await output.stop_service()
+        output.close()
+    levels = [
+        record.levelno
+        for record in caplog.records
+        if record.name == "ledfx.devices.e131" and "maintenance" in record.message
+    ]
+    assert failures.is_set()
+    assert levels[0] == logging.WARNING
+    assert levels[1:-1] and set(levels[1:-1]) == {logging.DEBUG}
+    assert levels[-1] == logging.INFO
+
+
+async def test_editing_the_unused_address_keeps_a_multicast_output_open() -> None:
+    # Multicast keeps ip_address for a switch back to unicast, unused.
+    d = device()
+    with patch("ledfx.devices.e131.E131Sender", side_effect=capture) as factory:
+        d.activate()
+        await settle(d)
+        d.update_config({"ip_address": "192.0.2.9"})
+        await settle(d)
+        assert factory.call_count == 1
+        d.deactivate()
+        await settle(d)

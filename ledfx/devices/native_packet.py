@@ -113,7 +113,7 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[FrameSenderT]]):
         raise NotImplementedError
 
     @override
-    def config_updated(self, config: object) -> None:
+    def config_updated(self, config: NetworkedDevice.Config) -> None:
         super().config_updated(config)
         if self._output_changed():
             self._validate_configuration()

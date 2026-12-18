@@ -86,12 +86,16 @@ class CaptureOSC(OSCServerDevice):
 @BaseRegistry.no_registration
 class CaptureE131(E131Device):
     @override
-    def _make_sender(self, destination: IPv4Address) -> E131Output:
+    def _make_sender(self, destination: IPv4Address | None) -> E131Output:
+        if destination is None:
+            target = "multicast"
+        else:
+            target = address_text(destination)
         return start_e131_output(
             E131Sender._test_sender(
                 channel_layout(self.config),
                 mode="capture",
-                destination=address_text(destination),
+                destination=target,
                 source_name=self.name,
             ),
             self._ledfx.loop,

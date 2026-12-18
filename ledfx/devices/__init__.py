@@ -21,7 +21,7 @@ import serial
 import serial.tools.list_ports
 from ledfx_senders.e131_packet import DEFAULT_PORT
 from numpy.typing import NDArray
-from pydantic import Field
+from pydantic import Field, TypeAdapter
 from typing_extensions import override
 
 from ledfx.configuration.fields import (
@@ -76,6 +76,11 @@ _LOGGER = logging.getLogger(__name__)
 # The result and the arguments of a call _run_blocking runs.
 _T = TypeVar("_T")
 _Args = TypeVarTuple("_Args")
+# Checks a device's new config, (device id, old config, new config), before
+# update_config stores it, and refuses it by raising ValueError.
+ConfigCheck = Callable[[str, PluginConfig | None, PluginConfig], None]
+# Validates a host on its own, as add_new_device does for WLED.
+_HOST: TypeAdapter[Host] = TypeAdapter(Host)
 _MISSING = object()  # a key absent from the stored config
 # Seconds a write to a serial port may block before it fails.
 SERIAL_WRITE_TIMEOUT_S = 1.0
@@ -168,6 +173,11 @@ class Device(BaseRegistry, Generic[OutputT]):
             description="Target rate that pixels are sent to the device",
         )
 
+        def multicast_universes(self) -> frozenset[int]:
+            """The sACN universes the device sends to their multicast
+            groups: none, except for an E1.31 device set to multicast."""
+            return frozenset()
+
     config = TypedConfig(Config)
 
     # The config the running output was opened from: its output settings
@@ -224,11 +234,16 @@ class Device(BaseRegistry, Generic[OutputT]):
         config: Mapping[str, object],
         *,
         runtime: bool = False,
+        before_applying: ConfigCheck | None = None,
         _expected_config: PluginConfig | None = None,
     ) -> None:
         """runtime=True for API writes: also check the live choices (serial ports)
         this update changes. Unchanged ones are not rechecked, as a port may be
-        unplugged, and the frontend sends the whole stored config back."""
+        unplugged, and the frontend sends the whole stored config back.
+
+        before_applying(device id, old config, new config) runs once the
+        new config is validated, before it is stored, and refuses it by
+        raising ValueError."""
         # Only publication/output replacement belongs under device locks.
         # Virtual callbacks can join rendering or acquire Virtual.lock.
         with self.lock:
@@ -250,6 +265,8 @@ class Device(BaseRegistry, Generic[OutputT]):
                 validated_config = (
                     type(self).config_model().model_validate(config, context=context)
                 )
+                if before_applying is not None:
+                    before_applying(self.id, old_config, validated_config)
                 self._config = validated_config
 
                 # Each override passes the config on with super(), so every
@@ -798,55 +815,62 @@ class MidiDevice(LegacyDevice):
 
 
 @BaseRegistry.no_registration
-class NetworkedDevice(Device[OutputT]):
-    """A device reached over the network. Opening its output first looks
-    up its address (ip_address, a hostname or an IP) once, then prepares
-    the device for the result and connects to it: a networked device
-    implements _prepare_at(destination, attempt) and
-    _connect_to(destination, attempt) rather than _prepare and _connect.
+class AddressLookupDevice(Device[OutputT]):
+    """A device reached over the network at an address it looks up.
+    Opening its output looks up its address (_address: a host name or an
+    IP), unless a refresh has just done so, then prepares the device for
+    the result and connects to it: a subclass implements
+    _prepare_at(destination, attempt) and _connect_to(destination,
+    attempt). _prepare and _connect are not used, and are final here so
+    that nothing implements them by mistake. A device with no address to
+    look up (E1.31 multicast) connects through _connect_without_address.
     A change of address prepares the device again, and reopens its output.
     """
 
-    class Config(Device.Config):
-        ip_address: Annotated[Host, OutputSetting()] = Field(
-            description="Hostname or IP address of the device",
-            json_schema_extra={X_REQUIRED: True},
-        )
-
-    config = TypedConfig(Config)
-
     def __init__(self, ledfx: "DeviceHost", config: PluginConfig) -> None:
         super().__init__(ledfx, config)
-        # What ip_address last resolved to, written by every lookup (the
+        # What the address last resolved to, written by every lookup (the
         # one an open makes, and resolve_address). None before one succeeds,
-        # and after the address changes. Guarded by device_lock.
+        # after the address changes, and while there is no address to look
+        # up. Guarded by device_lock.
         self._destination: IPv4Address | None = None
+        # A new destination a refresh (resolve_address) found, for the
+        # next open to connect to without looking it up again. Guarded by
+        # device_lock.
+        self._refreshed_destination: IPv4Address | None = None
 
     async def async_initialize(self):
         await self.resolve_address()
+
+    def _address(self) -> Host | None:
+        """The address to look up, or None if the output needs none. Called
+        with device_lock held."""
+        raise NotImplementedError
+
+    def _address_settings(self) -> frozenset[str]:
+        """The config fields _address reads."""
+        raise NotImplementedError
 
     @contextmanager
     @override
     def _config_update_context(self, changed: frozenset[str]) -> Iterator[None]:
         with super()._config_update_context(changed):
-            old_address = self.config.ip_address
+            old_address = self._address()
             old_destination = self._destination
-            if "ip_address" in changed:
-                # Not the new address's: config_updated must not use it.
+            if changed & self._address_settings():
+                # Maybe not the new address's: config_updated must not use
+                # it (a legacy device activates there).
                 self._destination = None
             try:
                 yield
             finally:
-                if self.config.ip_address == old_address:
-                    # Rejected, or the same address written another way.
+                if self._address() == old_address:
+                    # Rejected, or no change of address.
                     self._destination = old_destination
-            if self.config.ip_address != old_address:
+            if self._address() != old_address:
                 # The new address may be another device.
+                self._refreshed_destination = None
                 self._prepare_again()
-
-    def _needs_lookup(self, address: str) -> bool:
-        """Whether address must be resolved before use."""
-        return True
 
     @property
     def destination(self) -> IPv4Address | None:
@@ -855,13 +879,13 @@ class NetworkedDevice(Device[OutputT]):
         return self._destination
 
     async def resolve_address(self) -> None:
-        """Look the address up again now, off the loop. A new result
-        reopens the output to it; a wanted output that is failing is
-        retried at once. Loop only."""
+        """Look the address up again now (a refresh). A new result reopens
+        the output to it; a wanted output that is failing is retried at
+        once. Loop only."""
         with self.device_lock:
-            address = self.config.ip_address
+            address = self._address()
             config = self._supervisor.config_ticket()
-        if not self._needs_lookup(address):
+        if address is None:
             return
         await apply_if_current(
             self._look_up(address),
@@ -880,68 +904,95 @@ class NetworkedDevice(Device[OutputT]):
         return await look_up(address, self._ledfx.thread_executor)
 
     def _use_destination(self, destination: IPv4Address) -> None:
-        """Act on a looked-up address. The caller holds device_lock."""
+        """Act on what a refresh found. The caller holds device_lock."""
         _LOGGER.info("Device %s: Resolved destination to %s", self.name, destination)
         if destination != self._destination:
             self._destination = destination
             # An output open, or opening, to the old address reopens to
-            # this one.
+            # this one, without looking it up again.
+            self._refreshed_destination = destination
             self._supervisor.config_changed()
-        if not self._supervisor.wanted:
-            # Nothing to open: the answer is the only news of the device.
-            self._supervisor.report_reachable(True)
+        self._supervisor.report_lookup(found=True)
         self._supervisor.retry_now()
 
     def _mark_unresolved(self, error: OutputNotReady) -> None:
-        """The address did not resolve. The caller holds device_lock."""
+        """A refresh did not find the address. The caller holds
+        device_lock."""
         _LOGGER.warning("Device %s: %s", self.name, error)
-        self._supervisor.report_reachable(False)
+        self._supervisor.report_lookup(found=False)
 
-    async def _look_up_address(self) -> IPv4Address:
-        """What ip_address resolves to now, for an open in flight. Unlike
-        resolve_address, it publishes nothing and asks for no retry: the
-        open that asked acts on the answer itself. Raises OutputNotReady if
-        it does not resolve. Loop only."""
-        with self.device_lock:
-            address = self.config.ip_address
-        return await self._look_up(address)
-
+    @final
     @override
     async def _open_output(self, attempt: OpenAttempt) -> OutputT:
-        """Look the address up once, then prepare the device for it if it
-        is not yet, and connect to it. Loop only."""
-        destination = await self._look_up_address()
+        """Look the address up, unless a refresh has just found it, then
+        prepare the device for it if it is not yet, and connect to it.
+        Loop only."""
         with self.device_lock:
-            # Don't keep or use an address looked up for a config, or a
-            # wish, that changed meanwhile: the supervisor opens anew.
-            if not attempt.is_current():
-                raise OutputNotReady("superseded while looking up the address")
-            self._destination = destination
-        await self._ensure_prepared_at(destination, attempt)
+            address = self._address()
+            destination = self._refreshed_destination
+            self._refreshed_destination = None
+        if address is None:
+            return await self._connect_without_address(attempt)
+        if destination is None:
+            destination = await self._look_up(address)
+            with self.device_lock:
+                # Don't keep or use an address looked up for a config, or a
+                # wish, that changed meanwhile: the supervisor opens anew.
+                if not attempt.is_current():
+                    raise OutputNotReady("superseded while looking up the address")
+                self._destination = destination
+        await self._prepare_once(attempt, self._prepare_at, destination, attempt)
         return await self._connect_to(destination, attempt)
 
     @final
-    async def _ensure_prepared_at(
-        self, destination: IPv4Address, attempt: OpenAttempt
-    ) -> None:
-        """Run _prepare_at for destination, unless it has succeeded since
-        the last _prepare_again (a new address). Loop only."""
-        probe = self._probe_needed()
-        if probe is not None:
-            await self._prepare_at(destination, attempt)
-            self._mark_prepared(probe, attempt)
+    @override
+    async def _prepare(self, attempt: OpenAttempt) -> None:
+        """Not used: an AddressLookupDevice prepares in _prepare_at."""
+        raise NotImplementedError("an AddressLookupDevice prepares in _prepare_at")
+
+    @final
+    @override
+    async def _connect(self, attempt: OpenAttempt) -> OutputT:
+        """Not used: an AddressLookupDevice connects in _connect_to."""
+        raise NotImplementedError("an AddressLookupDevice connects in _connect_to")
 
     async def _prepare_at(self, destination: IPv4Address, attempt: OpenAttempt) -> None:
         """Probe the device at destination, a looked-up address, before its
-        first connect. A networked device implements this, not _prepare.
-        Loop only."""
+        first connect. Loop only."""
 
     async def _connect_to(
         self, destination: IPv4Address, attempt: OpenAttempt
     ) -> OutputT:
-        """Open the output to destination, a looked-up address. A networked
-        device implements this, not _connect. Loop only."""
+        """Open the output to destination, a looked-up address. Loop
+        only."""
         raise NotImplementedError
+
+    async def _connect_without_address(self, attempt: OpenAttempt) -> OutputT:
+        """Open the output when _address is None: no lookup is needed (E1.31
+        multicast). By default there is no output without an address.
+        Loop only."""
+        raise OutputUnsupported("no address is configured")
+
+
+@BaseRegistry.no_registration
+class NetworkedDevice(AddressLookupDevice[OutputT]):
+    """A device reached at the address in its config (ip_address)."""
+
+    class Config(Device.Config):
+        ip_address: Annotated[Host, OutputSetting()] = Field(
+            description="Hostname or IP address of the device",
+            json_schema_extra={X_REQUIRED: True},
+        )
+
+    config = TypedConfig(Config)
+
+    @override
+    def _address(self) -> Host:
+        return self.config.ip_address
+
+    @override
+    def _address_settings(self) -> frozenset[str]:
+        return frozenset({"ip_address"})
 
 
 @dataclass
@@ -1037,8 +1088,6 @@ class LegacyNetworkedDevice(LegacyDevice, NetworkedDevice):
         lookup: AddressLookup,
         success_callback: Callable[[], object] | None = None,
     ) -> None:
-        if not self._needs_lookup(lookup.address):
-            return
         resolved = await apply_if_current(
             self._look_up(lookup.address),
             lock=self.device_lock,
@@ -1106,6 +1155,13 @@ async def shut_down(device: Device) -> None:
     error = shutdown.exception()
     if error is not None:
         _LOGGER.warning("Device %s: async shutdown failed", device.name, exc_info=error)
+
+
+def looked_up_destination(device: Device) -> IPv4Address | None:
+    """What device's address last resolved to, if it looks one up."""
+    if isinstance(device, AddressLookupDevice):
+        return device.destination
+    return None
 
 
 def available_com_ports() -> list[str]:
@@ -1222,6 +1278,7 @@ class DeviceManager(RegistryLoader[Device]):
             # None for a type that is not registered, or a config held back.
             if isinstance(created, Device):
                 store_host_as_loaded(device, created)
+        self._log_shared_multicast_universes()
 
     @override
     def destroy(self, id: str) -> None:
@@ -1269,20 +1326,38 @@ class DeviceManager(RegistryLoader[Device]):
             device_class = self.get_class(device_type)
         except (KeyError, TypeError):
             raise ValueError(f"Unknown device type: {device_type}") from None
-        # First, we try to make sure this device doesn't share a destination with any existing device
-        resolved_dest: IPv4Address | None = None
         if device_config.get("ip_address") is not None:
             if not isinstance(device_config["ip_address"], str):
                 raise ValueError("ip_address must be a string")
             device_config["ip_address"] = clean_ip(device_config["ip_address"])
+        # Validated before anything is decided from it, so a bad config is
+        # explained by the validator (an old client's "multicast" address
+        # gets the transmission setting's guidance). WLED's config is filled
+        # in from the device below, and validated then.
+        validated = (
+            None
+            if device_type == "wled"
+            else device_class.Config.model_validate(device_config)
+        )
+        if validated is None and device_config.get("ip_address") is not None:
+            # WLED's address alone, then: the lookup and the comparison with
+            # stored hosts below use it normalised, and an IPv6 address gets
+            # the IPv4-only guidance.
+            device_config["ip_address"] = _HOST.validate_python(
+                device_config["ip_address"]
+            )
+        # First, we try to make sure this device doesn't share a destination with any existing device
+        resolved_dest: IPv4Address | None = None
+        if validated is not None and validated.multicast_universes():
+            # No address: its universes are what may clash.
+            self._refuse_universes_in_use(
+                validated.multicast_universes(), device_id=None
+            )
+        elif device_config.get("ip_address") is not None:
             # The IP tests read type-specific keys (universe, port...), so give
             # them the validated config with its defaults. WLED fills its
             # config from the device below and only compares the address.
-            checked = (
-                device_config
-                if device_type == "wled"
-                else device_class.config_model().model_validate(device_config).as_dict()
-            )
+            checked = device_config if validated is None else validated.as_dict()
             # The host as stored (normalised: no trailing dot), so the
             # lookup and the comparison with stored hosts agree.
             device_ip = checked["ip_address"]
@@ -1299,7 +1374,7 @@ class DeviceManager(RegistryLoader[Device]):
         if device_type == "wled":
             if resolved_dest is None:
                 raise ValueError("WLED devices require an ip_address")
-            wled = WLED(resolved_dest)
+            wled = WLED(address_text(resolved_dest))
             wled_config = await wled.get_config()
             # Another add of this address may have registered its device
             # while this one waited for the reply.
@@ -1496,13 +1571,84 @@ class DeviceManager(RegistryLoader[Device]):
         # A device configured by the address the new one resolves to.
         resolved_text = None if resolved_dest is None else address_text(resolved_dest)
         for existing_device in self._ledfx.devices.values():
+            if existing_device.config.multicast_universes():
+                continue  # sends to its universes' groups, not its address
             existing_ip = getattr(existing_device.config, "ip_address", None)
             if existing_ip is not None and (
                 existing_ip == device_ip
                 or existing_ip == resolved_text
-                or resolved_dest == getattr(existing_device, "_destination", None)
+                or resolved_dest == looked_up_destination(existing_device)
             ):
                 self.run_device_ip_tests(new_type, new_config, existing_device)
+
+    def update_device_config(
+        self, device: Device, changes: Mapping[str, object]
+    ) -> None:
+        """Apply an API update to device's config. Raises ValueError (a
+        pydantic ValidationError for a bad config), and refuses an update
+        that gives device a multicast universe another device sends to."""
+        device.update_config(
+            changes,
+            runtime=True,
+            before_applying=self._refuse_added_multicast_universes,
+        )
+
+    def _refuse_added_multicast_universes(
+        self,
+        device_id: str,
+        old_config: PluginConfig | None,
+        new_config: PluginConfig,
+    ) -> None:
+        """Refuse new_config if a multicast universe it adds is one another
+        device sends to. Universes device already sent to are not checked
+        again: an old config can hold an overlap (logged at load), and
+        editing anything else must still work."""
+        if not isinstance(new_config, Device.Config):
+            return
+        added = new_config.multicast_universes()
+        if isinstance(old_config, Device.Config):
+            added = added - old_config.multicast_universes()
+        self._refuse_universes_in_use(added, device_id)
+
+    def _refuse_universes_in_use(
+        self, universes: frozenset[int], device_id: str | None
+    ) -> None:
+        """Raise ValueError if another registered device sends to one of
+        universes' multicast groups: both would send to the same sACN
+        groups. device_id is the device being updated, or None for a new
+        one; it is not compared with itself."""
+        if not universes:
+            return
+        for existing_device in self._ledfx.devices.values():
+            if existing_device.id == device_id:
+                continue
+            shared = universes & existing_device.config.multicast_universes()
+            if shared:
+                msg = (
+                    f"Ignoring multicast: sends to universes {sorted(shared)} with "
+                    f"existing device {existing_device.name}"
+                )
+                _LOGGER.info(msg)
+                raise ValueError(msg)
+
+    def _log_shared_multicast_universes(self) -> None:
+        """Warn about multicast devices that send to the same universes. Only
+        an old config can hold them: adds and updates refuse them."""
+        devices = list(self.values())
+        for position, device in enumerate(devices):
+            for later_device in devices[position + 1 :]:
+                shared = (
+                    device.config.multicast_universes()
+                    & later_device.config.multicast_universes()
+                )
+                if shared:
+                    _LOGGER.warning(
+                        "Devices %s and %s both send to multicast universes %s: "
+                        "their frames mix. Move one of them to other universes.",
+                        device.name,
+                        later_device.name,
+                        sorted(shared),
+                    )
 
     def run_device_ip_tests(self, new_type, new_config, pre_device):
         """
@@ -1548,7 +1694,8 @@ class DeviceManager(RegistryLoader[Device]):
             "artnet",
         ]:
             if new_config["universe"] == pre_device.config.universe:
-                msg = f"Ignoring {new_config['ip_address']}: Shares IP and port {new_config.get('port', DEFAULT_PORT)} and starting universe with existing device {pre_device.name}"
+                target = new_config.get("ip_address") or "multicast"
+                msg = f"Ignoring {target}: Shares IP and port {new_config.get('port', DEFAULT_PORT)} and starting universe with existing device {pre_device.name}"
                 _LOGGER.info(msg)
                 raise ValueError(msg)
             return True

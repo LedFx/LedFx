@@ -7,7 +7,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from ipaddress import IPv4Address
 from typing import TypeVar
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import numpy as np
 import pytest
@@ -28,6 +28,7 @@ from ledfx.devices.native_packet import (
 )
 from ledfx.devices.open_pixel_control import OpenPixelControl
 from ledfx.devices.osc import OSCServerDevice
+from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.devices.udp import UDPRealtimeDevice, keepalive_interval
 from ledfx.devices.wled import WLEDDevice
 from ledfx.events import Event
@@ -592,5 +593,43 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline(
         assert published_sender(d) is None and old is not None and old.closed
         assert d.is_activation_requested()
     finally:
+        d.deactivate()
+        await settle(d)
+
+
+async def test_a_failed_refresh_leaves_a_streaming_device_online() -> None:
+    # The frames it sends say whether the device answers, not a lookup.
+    d = device(DDPDevice)
+    with patch.object(d, "_make_sender", side_effect=CaptureSenders(d).make_sender):
+        d.activate()
+        await settle(d)
+        with patch(
+            "ledfx.devices.look_up",
+            new=AsyncMock(side_effect=OutputNotReady("DNS failed")),
+        ):
+            await d.resolve_address()
+        await settle(d)
+        assert d.online
+        d.flush(np.ones((1, 3)))
+        assert d.online
+        d.deactivate()
+        await settle(d)
+
+
+async def test_a_refresh_that_finds_a_new_address_looks_it_up_once() -> None:
+    d = device(DDPDevice)
+    lookups: list[str] = []
+
+    async def resolve(host: str, *args: object) -> IPv4Address:
+        lookups.append(host)
+        return IPv4Address("127.0.0.2")
+
+    with patch.object(d, "_make_sender", side_effect=CaptureSenders(d).make_sender):
+        d.activate()
+        await settle(d)
+        with patch("ledfx.devices.look_up", side_effect=resolve):
+            await d.resolve_address()
+            await settle(d)
+        assert lookups == ["127.0.0.1"] and d.destination == IPv4Address("127.0.0.2")
         d.deactivate()
         await settle(d)

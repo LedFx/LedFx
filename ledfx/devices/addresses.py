@@ -15,7 +15,7 @@ from concurrent.futures import Executor
 from ipaddress import IPv4Address, IPv6Address
 from typing import Annotated
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, BeforeValidator
 
 from ledfx.devices.output_supervisor import OutputNotReady
 
@@ -64,6 +64,15 @@ def is_ipv6_address(text: str) -> bool:
 # A host as the user configures it, normalised by normalise_host. In the
 # stored config and the JSON schema it is a plain string.
 Host = Annotated[str, AfterValidator(normalise_host)]
+
+
+def empty_text_as_no_host(value: object) -> object:
+    """value, or None for "": a form sends an empty address field as ""."""
+    return None if value == "" else value
+
+
+# A host that may be left out. An empty field means none.
+OptionalHost = Annotated[Host | None, BeforeValidator(empty_text_as_no_host)]
 
 
 async def look_up(

@@ -185,12 +185,18 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         """Look the address up and probe the device when it is added or
         loaded, so its LED count is known before its virtuals are made. If
         it does not answer, the first open probes it."""
-        await super().async_initialize()
+        await self.resolve_address()
         with self.device_lock:
+            # After the lookup, which reopens the output to a new address.
             attempt = OpenAttempt(self._supervisor.config_ticket())
+            destination = self.destination
+        if destination is None:
+            _LOGGER.info(
+                "Device %s: not probed: its address did not resolve", self.name
+            )
+            return
         try:
-            destination = await self._look_up_address()
-            await self._ensure_prepared_at(destination, attempt)
+            await self._prepare_once(attempt, self._prepare_at, destination, attempt)
         except OutputNotReady as reason:
             _LOGGER.info("Device %s: not probed: %s", self.name, reason)
 

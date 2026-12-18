@@ -1072,7 +1072,8 @@ async def test_initialization_does_not_publish_replaced_bridge_results(
         config(username=None, clientkey=None, hue_application_id=None),
     )
     device.__dict__["_id"] = "hue"
-    core.devices.get.return_value = device
+    core.devices = DeviceManager(core)
+    core.devices._objects = {"hue": device}
     monkeypatch.setattr(HueDevice, "_virtuals_objs", property(_no_virtuals))
     entered, release = threading.Event(), threading.Event()
     calls: list[tuple[str, str | None, str]] = []
