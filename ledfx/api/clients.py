@@ -25,7 +25,7 @@ class ClientEndpoint(RestEndpoint):
         """
 
         # Breaking change: Always return full metadata objects
-        clients = await WebsocketConnection.get_all_clients_metadata()
+        clients = WebsocketConnection.get_all_clients_metadata()
 
         return await self.bare_request_success(clients)
 

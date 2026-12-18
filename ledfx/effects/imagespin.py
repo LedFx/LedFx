@@ -10,7 +10,8 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.twod import Twod
-from ledfx.utils import get_icon_path, open_gif
+from ledfx.effects.utils.image_asset import ImageAsset, LoadedImage
+from ledfx.utils import get_icon_path
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,6 +56,10 @@ class Imagespin(Twod):
     config = TypedConfig(Config)
 
     def __init__(self, ledfx, config):
+        # Before super().__init__, whose first config_updated uses it.
+        self.image = ImageAsset(ledfx, self, get_icon_path("tray.png"))
+        self.loaded: LoadedImage | None = None
+        self.bass_image: Image.Image | None = None
         super().__init__(ledfx, config)
         self.spin = 0.0
 
@@ -72,6 +77,14 @@ class Imagespin(Twod):
         )
         self.album_art = self.config.album_art
         self.init = True
+        self.image.try_a_failed_location_again()
+
+    def image_loaded(self, loaded: LoadedImage) -> None:
+        """Loop, holding self.lock: draw the new image from the next frame."""
+        if self.loaded is not None:
+            self.loaded.close()
+        self.loaded = loaded
+        self.init = True
 
     def audio_data_updated(self, data):
         # Get filtered bar power
@@ -80,30 +93,29 @@ class Imagespin(Twod):
     def do_once(self):
         super().do_once()
         if self.config.pattern:
-            url_path = (
-                f"{os.path.join(LEDFX_ASSETS_PATH, 'test_images', 'TVTestPattern.png')}"
+            self.image.request(
+                os.path.join(LEDFX_ASSETS_PATH, "test_images", "TVTestPattern.png")
             )
         else:
-            url_path = self.config.image_source
+            # Blank or empty: the LedFx tray icon.
+            self.image.request(self.config.image_source)
+        if self.loaded is None:  # until the image arrives, draw nothing
+            self.bass_image = None
+            return
+        # A copy: the loaded image stays as it is for the next do_once.
+        self.bass_image = self.loaded.image.copy()
+        if not self.loaded.is_fallback:
+            _LOGGER.info("pre scaled %s", self.bass_image.size)
 
-        if url_path != "":
-            self.bass_image = open_gif(url_path, config_dir=self._ledfx.config_dir)
-            if self.bass_image:
-                _LOGGER.info("pre scaled %s", self.bass_image.size)
-
-                if self.bass_image.mode != "RGBA":
-                    # If it doesn't have an alpha channel, create a new image with an alpha channel
-                    image_with_alpha = Image.new(
-                        "RGBA", self.bass_image.size, (255, 255, 255, 255)
-                    )  # Create a white image with an alpha channel
-                    image_with_alpha.paste(
-                        self.bass_image, (0, 0)
-                    )  # Paste the original image onto the new one
-                    self.bass_image = image_with_alpha
-            else:
-                self.bass_image = Image.open(get_icon_path("tray.png"))
-        else:
-            self.bass_image = Image.open(get_icon_path("tray.png"))
+            if self.bass_image.mode != "RGBA":
+                # If it doesn't have an alpha channel, create a new image with an alpha channel
+                image_with_alpha = Image.new(
+                    "RGBA", self.bass_image.size, (255, 255, 255, 255)
+                )  # Create a white image with an alpha channel
+                image_with_alpha.paste(
+                    self.bass_image, (0, 0)
+                )  # Paste the original image onto the new one
+                self.bass_image = image_with_alpha
 
         # preserve image resolution for manipulation, but don't expand it
         self.bass_image.thumbnail(
@@ -118,6 +130,8 @@ class Imagespin(Twod):
     def draw(self):
         if self.init:
             self.do_once()
+        if self.bass_image is None:
+            return  # the image has not arrived yet: a blank frame
 
         if self.album_art:
             size = 1.0

@@ -13,6 +13,7 @@ from ledfx.events import EffectSetEvent, Event, GlobalPauseEvent
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.virtuals import VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.mqtt_message import mqtt_message
 
 
 def _integration(effects: dict[str, object]) -> MQTT_HASS:
@@ -84,7 +85,7 @@ def test_the_pause_listener_ignores_a_virtual_deleted_since() -> None:
     integration._ledfx.scenes.ids.return_value = list[str]()  # published as JSON
     integration._listeners = []
     client = MagicMock()
-    integration._handle_connect(client, 0)
+    integration._handle_connect(client)
     listener = next(
         call.args[0]
         for call in integration._ledfx.events.add_listener.call_args_list
@@ -101,13 +102,12 @@ def test_scene_select_in_safe_mode_is_logged_at_debug(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     integration = _integration({})
-    integration._client = MagicMock()
     integration._ledfx.scenes.activate.side_effect = SafeMode("read-only")
-    msg = SimpleNamespace(topic="ha/select/ledfxsceneselect/set", payload=b"party")
+    msg = mqtt_message("ha/select/ledfxsceneselect/set", b"party")
     integration._config = SimpleNamespace(topic="ha")
 
     with caplog.at_level(logging.DEBUG):
-        integration._handle_message(msg)
+        integration._handle_message(MagicMock(), msg)
 
     integration._ledfx.scenes.activate.assert_called_once_with("party")
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
@@ -123,7 +123,6 @@ def _playing_integration() -> tuple[MQTT_HASS, MagicMock]:
     integration._ledfx.virtuals = MagicMock(spec=VirtualManager)
     integration._ledfx.virtuals.paused = False
     client = MagicMock()
-    integration._client = client
     return integration, client
 
 
@@ -131,7 +130,7 @@ def test_the_play_switch_reports_the_global_pause() -> None:
     integration, client = _playing_integration()
 
     integration._handle_message(
-        SimpleNamespace(topic="ha/switch/ledfxplay/set", payload=b'"OFF"')
+        client, mqtt_message("ha/switch/ledfxplay/set", b'"OFF"')
     )
 
     integration._ledfx.virtuals.pause_all.assert_called_once_with()
@@ -142,7 +141,7 @@ def test_the_global_pause_listener_reports_the_pause() -> None:
     integration, client = _playing_integration()
     integration._ledfx.scenes.ids.return_value = list[str]()  # published as JSON
     integration._listeners = []
-    integration._handle_connect(client, 0)
+    integration._handle_connect(client)
     listener = next(
         call.args[0]
         for call in integration._ledfx.events.add_listener.call_args_list
@@ -164,15 +163,14 @@ def _audio_selector(ledfx: MagicMock) -> MQTT_HASS:
     """An integration over ledfx, whose audio selector gets messages."""
     integration = _integration({})
     integration._ledfx = ledfx
-    integration._client = MagicMock()
     integration._config = SimpleNamespace(topic="ha")
     return integration
 
 
 def _choose_audio_device(integration: MQTT_HASS, name: str) -> None:
-    msg = SimpleNamespace(topic="ha/select/ledfxaudio/set", payload=name.encode())
+    msg = mqtt_message("ha/select/ledfxaudio/set", name.encode())
     with patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES):
-        integration._handle_message(msg)
+        integration._handle_message(MagicMock(), msg)
 
 
 def test_the_audio_selector_switches_to_the_named_device() -> None:

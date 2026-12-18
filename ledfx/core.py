@@ -665,6 +665,35 @@ class LedFxCore:
     def stop(self, exit_code: int) -> None:
         start_on_loop(self.loop, self.async_stop(exit_code))
 
+    async def _shut_down_executor(self) -> None:
+        """Wait until the executor's work has finished and its threads have
+        ended, with the loop still running: that work may itself be waiting
+        on the loop.
+
+        The shutdown runs on a thread of its own. It cannot run in the
+        executor itself (asyncio.to_thread would put it there, as the
+        executor is the loop's default): a worker cannot join itself.
+
+        Cancelled, it still waits for the shutdown before it stops as
+        cancelled, and it never joins a thread on the loop.
+        """
+        shutdown_thread = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="executor-shutdown"
+        )
+        try:
+            shutdown = asyncio.get_running_loop().run_in_executor(
+                shutdown_thread, self.thread_executor.shutdown
+            )
+            try:
+                await asyncio.shield(shutdown)
+            except asyncio.CancelledError:
+                await shutdown
+                raise
+        finally:
+            # Its one thread has finished the shutdown, or (cancelled a
+            # second time) finishes it alone: never wait for it here.
+            shutdown_thread.shutdown(wait=False)
+
     async def async_stop(self, exit_code):
         if not self.loop:
             return
@@ -747,7 +776,12 @@ class LedFxCore:
                 self.config_store.flush_sync()
             except Exception:  # must not skip loop.stop() below
                 _LOGGER.exception("Failed to flush config on shutdown")
-            self.thread_executor.shutdown()
+            try:
+                await self._shut_down_executor()
+            except asyncio.CancelledError:
+                # The executor still shuts down on its own thread; finish
+                # stopping regardless, as for any other interruption above.
+                _LOGGER.debug("Stopped waiting for the executor to shut down")
             self.log_queue.remove()
             # Don't overwrite error exit code
             if self.exit_code != 1:
