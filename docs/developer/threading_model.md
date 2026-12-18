@@ -105,9 +105,9 @@ and publishes its result only while `lookup.is_current()`: the output
 has not moved on and the address is unchanged. A device changes it
 only through these hooks:
 
-- `_destination_lock`: the lock publication holds (`device_lock` for
-  E1.31 and native packet devices, `_publication_lock` for Hue; the
-  base uses `Device.lock`).
+- `device_lock`: every `NetworkedDevice` has one, and publication
+  holds it. It also guards the device's `_destination` and
+  `_requested` (whether output is wanted), and a config update holds it.
 - `_needs_lookup(address)`: whether an address needs a lookup at all
   (E1.31's `multicast` does not).
 - `_use_destination(destination)`: publish the result (the base sets
@@ -146,8 +146,7 @@ Take locks in this order, and never the other way round:
 1. `Virtual.lock` (`ledfx/virtuals.py`)
 2. `Effect.lock` (`ledfx/effects/__init__.py`)
 3. `Device.lock` (`ledfx/devices/__init__.py`)
-4. a device's own `device_lock` (E1.31, native packet, Nanoleaf) or
-   `_publication_lock` (Hue)
+4. a `NetworkedDevice`'s `device_lock`
 5. leaf locks, which call nothing that takes another lock: `Events._lock`,
    `PreviewSampler._lock`, `ConfigStore._write_lock` and the like.
 

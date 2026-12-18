@@ -1,8 +1,5 @@
 import asyncio
 import logging
-import threading
-from collections.abc import Iterator
-from contextlib import AbstractContextManager, contextmanager
 
 import numpy as np
 from ledfx_senders import E131Sender
@@ -55,10 +52,7 @@ class E131Device(NetworkedDevice):
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self._device_type = "e131"
-        self.device_lock = threading.RLock()
         self._sender: E131Sender | None = None
-        self._destination = None
-        self._requested = False
         self._maintenance_task: asyncio.Task[None] | None = None
         self._maintenance_future: asyncio.Future[None] | None = None
         self._set_channel_layout()
@@ -76,12 +70,6 @@ class E131Device(NetworkedDevice):
         self._set_config_values(
             channel_count=layout.channel_count, universe_end=layout.universes[-1]
         )
-
-    @override
-    @contextmanager
-    def _config_update_context(self, config: dict[str, object]) -> Iterator[None]:
-        with self.device_lock, super()._config_update_context(config):
-            yield
 
     def config_updated(self, config: object) -> None:
         super().config_updated(config)
@@ -168,11 +156,6 @@ class E131Device(NetworkedDevice):
         if not future.cancelled() and (error := future.exception()) is not None:
             _LOGGER.warning("E1.31 maintenance failed for %s: %s", self.name, error)
 
-    @property
-    @override
-    def _destination_lock(self) -> AbstractContextManager[object, bool | None]:
-        return self.device_lock
-
     @override
     def _needs_lookup(self, address: str) -> bool:
         """Multicast is a fixed sACN group, not an address to look up."""
@@ -199,10 +182,6 @@ class E131Device(NetworkedDevice):
             self._replace(candidate)
             if not self.is_active():
                 Device.activate(self)
-
-    @override
-    async def async_initialize(self) -> None:
-        await self.resolve_address()
 
     def activate(self) -> None:
         with self.device_lock:

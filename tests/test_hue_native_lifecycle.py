@@ -1,6 +1,7 @@
 """Native Hue publication and bounded control-plane ownership."""
 
 import asyncio
+import logging
 import threading
 from collections.abc import AsyncIterator, Mapping
 from types import SimpleNamespace
@@ -1223,3 +1224,18 @@ def test_config_update_log_omits_credentials(
     assert "clientkey" in caplog.text
     assert "secret-user" not in caplog.text
     assert "ab" * 16 not in caplog.text
+
+
+async def test_an_unresolved_bridge_address_is_logged(
+    hue_device: HueFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def fail(*args: object) -> str:
+        raise ValueError("bridge.local does not resolve")
+
+    monkeypatch.setattr("ledfx.devices.resolve_destination", fail)
+    with caplog.at_level(logging.WARNING):
+        await hue_device.resolve_address()
+    assert not hue_device.is_online()
+    assert "bridge.local does not resolve" in caplog.text

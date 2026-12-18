@@ -2,6 +2,8 @@
 published only while the address it looked up is still the device's."""
 
 import asyncio
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -67,3 +69,23 @@ async def test_a_failed_lookup_marks_the_device_offline() -> None:
     ):
         await device.resolve_address()
     assert not device.is_online()
+
+
+def test_every_networked_device_updates_its_config_under_its_device_lock() -> None:
+    core = MagicMock()
+    config = PlainNetworkedDevice.Config.model_validate(
+        {"name": "plain", "ip_address": "first.local"}
+    )
+    device = PlainNetworkedDevice(core, config)
+    updated = threading.Event()
+
+    def update() -> None:
+        device.update_config({"ip_address": "second.local"})
+        updated.set()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with device.device_lock:
+            pending = pool.submit(update)
+            assert not updated.wait(0.1), "the update did not wait for device_lock"
+        pending.result(timeout=2)
+    assert device.config.ip_address == "second.local"

@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import logging
-import threading
-from collections.abc import Iterator
-from contextlib import AbstractContextManager, contextmanager
 from typing import TYPE_CHECKING
 
 from ledfx_senders import (
@@ -30,18 +27,9 @@ _LOGGER = logging.getLogger(__name__)
 class NativePacketDevice(NetworkedDevice):
     def __init__(self, ledfx: LedFxCore, config: NetworkedDevice.Config) -> None:
         super().__init__(ledfx, config)
-        self.device_lock = threading.RLock()
         self._sender: (
             ArtNetSender | DDPSender | OPCSender | OSCSender | UDPRealtimeSender | None
         ) = None
-        self._destination = None
-        self._requested = False
-
-    @override
-    @contextmanager
-    def _config_update_context(self, config: dict[str, object]) -> Iterator[None]:
-        with self.device_lock, super()._config_update_context(config):
-            yield
 
     def _validate_configuration(self) -> None:
         raise NotImplementedError
@@ -81,11 +69,6 @@ class NativePacketDevice(NetworkedDevice):
             if self._requested and candidate is None:
                 self._schedule_resolution()
 
-    @property
-    @override
-    def _destination_lock(self) -> AbstractContextManager[object, bool | None]:
-        return self.device_lock
-
     @override
     def _use_destination(self, destination: str) -> None:
         """Publish a resolved address, with a sender for it if one is wanted.
@@ -103,10 +86,6 @@ class NativePacketDevice(NetworkedDevice):
             self._replace(candidate)
             if not self.is_active():
                 Device.activate(self)
-
-    @override
-    async def async_initialize(self) -> None:
-        await self.resolve_address()
 
     @override
     def activate(self, *args: object, **kwargs: object) -> None:

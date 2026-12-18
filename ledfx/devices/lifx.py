@@ -268,11 +268,11 @@ class LifxDevice(NetworkedDevice):
     async def _detect_device_type(self) -> None:
         """Detect the LIFX device's type, size and serial, and save them, unless
         the device's address changed while it was being read."""
-        with self._destination_lock:
+        with self.device_lock:
             lookup = self._address_lookup()
         await apply_if_current(
             self._read_device_type(lookup.address),
-            lock=self._destination_lock,
+            lock=self.device_lock,
             is_current=lookup.is_current,
             apply=self._use_detection,
             failure=LifxError,
@@ -405,7 +405,7 @@ class LifxDevice(NetworkedDevice):
 
     def _use_detection(self, detection: LifxDetection | None) -> None:
         """Take on what the device reported, and save it. The caller holds
-        _destination_lock."""
+        device_lock."""
         if detection is None:
             return
         self._lifx_type = detection.lifx_type
@@ -441,7 +441,7 @@ class LifxDevice(NetworkedDevice):
             self._set_config_values(pixel_count=detection.pixel_count)
 
     def _detection_failed(self, error: LifxError) -> None:
-        """The caller holds _destination_lock."""
+        """The caller holds device_lock."""
         _LOGGER.warning("LIFX %s: Detection failed: %s", self.config.name, error)
 
     @override

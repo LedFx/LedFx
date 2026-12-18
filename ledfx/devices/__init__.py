@@ -482,7 +482,7 @@ class AddressLookup:
     def is_current(self) -> bool:
         """Whether its result may still be published: the device's output
         has not moved to a newer generation, and its address is unchanged.
-        The caller holds the device's _destination_lock."""
+        The caller holds the device's device_lock."""
         return self.started_in.is_current() and (
             self.address == self.device.config.ip_address
         )
@@ -501,38 +501,39 @@ class NetworkedDevice(Device):
         )
 
     config = TypedConfig(Config)
-    _destination: str | None
 
     def __init__(self, ledfx: "DeviceHost", config: PluginConfig) -> None:
         super().__init__(ledfx, config)
+        # Held to change the device's output: its address, its sender or
+        # session, whether output is wanted. Render threads hold it to send,
+        # so a replaced output never closes under a frame.
+        self.device_lock = threading.RLock()
+        # The resolved address, or None until a lookup succeeds.
+        self._destination: str | None = None
+        # Whether output is wanted (activate) or not (deactivate).
+        self._requested = False
         # Advanced whenever the device's output changes (a new sender or
         # session): a lookup started for an earlier output is stale.
         self._output_generation = Generation()
 
     async def async_initialize(self):
-        self._destination = None
         await self.resolve_address()
 
     @contextmanager
     def _config_update_context(self, config: dict[str, object]) -> Iterator[None]:
-        old_config = self._config
-        old_destination = getattr(self, "_destination", None)
-        old_ip = getattr(old_config, "ip_address", None)
-        if config.get("ip_address", old_ip) != old_ip:
-            self._destination = None
-        try:
-            with super()._config_update_context(config):
-                yield
-        except Exception:
-            if self._config is old_config:
-                self._destination = old_destination
-            raise
-
-    @property
-    def _destination_lock(self) -> AbstractContextManager[object, bool | None]:
-        """The lock held to publish a resolved address. A device that
-        publishes a sender with it returns the lock that guards the sender."""
-        return self.lock
+        with self.device_lock:
+            old_config = self._config
+            old_destination = self._destination
+            old_ip = self.config.ip_address
+            if config.get("ip_address", old_ip) != old_ip:
+                self._destination = None
+            try:
+                with super()._config_update_context(config):
+                    yield
+            except Exception:
+                if self._config is old_config:
+                    self._destination = old_destination
+                raise
 
     def _needs_lookup(self, address: str) -> bool:
         """Whether address must be resolved before use."""
@@ -540,7 +541,7 @@ class NetworkedDevice(Device):
 
     def _address_lookup(self) -> AddressLookup:
         """A lookup of the current address, in the current output
-        generation. The caller holds _destination_lock."""
+        generation. The caller holds device_lock."""
         return AddressLookup(
             self, self.config.ip_address, self._output_generation.current()
         )
@@ -550,13 +551,13 @@ class NetworkedDevice(Device):
     ) -> None:
         """Resolve the address off the loop and publish the result, unless
         the address or the output changed meanwhile. Loop only."""
-        with self._destination_lock:
+        with self.device_lock:
             lookup = self._address_lookup()
         await self._resolve(lookup, success_callback)
 
     def _schedule_resolution(self) -> None:
         """Start resolving the current address on the loop. Safe from any
-        thread; the caller holds _destination_lock."""
+        thread; the caller holds device_lock."""
         self._ledfx.loop.call_soon_threadsafe(
             self._start_resolving, self._address_lookup()
         )
@@ -575,7 +576,7 @@ class NetworkedDevice(Device):
             resolve_destination(
                 self._ledfx.loop, self._ledfx.thread_executor, lookup.address
             ),
-            lock=self._destination_lock,
+            lock=self.device_lock,
             is_current=lookup.is_current,
             apply=self._use_destination,
             failure=ValueError,
@@ -585,13 +586,13 @@ class NetworkedDevice(Device):
             success_callback()
 
     def _use_destination(self, destination: str) -> None:
-        """Publish a resolved address. The caller holds _destination_lock."""
+        """Publish a resolved address. The caller holds device_lock."""
         self._destination = destination
         self._online = True
         _LOGGER.info("Device %s: Resolved destination to %s", self.name, destination)
 
     def _mark_unresolved(self, error: ValueError) -> None:
-        """The address did not resolve. The caller holds _destination_lock."""
+        """The address did not resolve. The caller holds device_lock."""
         self._online = False
         _LOGGER.warning("Device %s: %s", self.name, error)
 

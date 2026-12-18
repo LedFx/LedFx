@@ -1,9 +1,7 @@
 import asyncio
 import logging
 import socket
-import threading
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from typing import Literal
@@ -92,7 +90,6 @@ class NanoleafDevice(NetworkedDevice):
         super().__init__(ledfx, config)
         self._device_type = "Nanoleaf"
         self.status = {}
-        self.device_lock = threading.RLock()
         self._generation = 0
         # TCP mode: the newest frame not yet sent, and whether the loop is
         # sending frames (one PUT at a time). Both guarded by device_lock.
@@ -110,11 +107,6 @@ class NanoleafDevice(NetworkedDevice):
         "pixel_layout",
         "pixel_count",
     )
-
-    @contextmanager
-    def _config_update_context(self, config: dict[str, object]) -> Iterator[None]:
-        with self.device_lock, super()._config_update_context(config):
-            yield
 
     def config_updated(self, config):
         super().config_updated(config)

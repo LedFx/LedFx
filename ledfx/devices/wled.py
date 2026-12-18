@@ -1,7 +1,5 @@
 import logging
-import threading
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from typing import ClassVar, Literal
 
 from pydantic import Field
@@ -55,10 +53,7 @@ class WLEDDevice(NetworkedDevice):
 
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
-        self.device_lock = threading.RLock()
-        self._destination = None
         self._generation = 0
-        self._requested = False
         self.subdevice: NativePacketDevice | E131Device | None = None
 
         # moved DEVICE_CONFIGS class var to device_configs instance var as it is manipulated in seperate instances
@@ -90,13 +85,6 @@ class WLEDDevice(NetworkedDevice):
                 "packet_priority": 100,
             },
         }
-
-    @override
-    @contextmanager
-    def _config_update_context(self, config: dict[str, object]) -> Iterator[None]:
-        # Device.update_config releases this boundary before virtual callbacks.
-        with self.device_lock, super()._config_update_context(config):
-            yield
 
     def config_updated(self, config):
         super().config_updated(config)
