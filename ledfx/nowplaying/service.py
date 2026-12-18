@@ -350,6 +350,20 @@ class NowPlayingService:
                         return PreparedArtwork(replace(current, url=url))
             except OSError:
                 pass
+            # Repair the backing file without re-extracting the palette:
+            # extraction includes timing data and would emit a spurious change.
+            staging = tempfile.TemporaryDirectory(dir=config_dir)
+            saved, path, _ = save_asset(
+                staging.name,
+                self._get_artwork_relative_path(content_type),
+                data,
+                allow_overwrite=True,
+                staged=True,
+            )
+            if not saved or not path:
+                staging.cleanup()
+                return None
+            return PreparedArtwork(replace(current, url=url), staging, path)
         # The assets API lists and accepts writes anywhere under assets/.
         staging = tempfile.TemporaryDirectory(dir=config_dir)
         staged_path, gradients, width, height = self._store_artwork(
