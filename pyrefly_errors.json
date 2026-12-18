@@ -883,13 +883,6 @@
       "severity": "error"
     },
     {
-      "column": 20,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 26,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-attribute",
@@ -946,59 +939,10 @@
       "severity": "error"
     },
     {
-      "column": 34,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_name_exists` is missing an annotation for parameter `name`",
-      "severity": "error"
-    },
-    {
-      "column": 40,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_name_exists` is missing an annotation for parameter `exclude_uuid`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `dict[str, dict[str, Any]]`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `dict[str, dict[str, Any]]`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_client_info_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
-      "severity": "error"
-    },
-    {
       "column": 48,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`update_client_info_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `dict[str, dict[str, Any]]`",
       "severity": "error"
     },
     {
@@ -1034,34 +978,6 @@
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`broadcast_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 53,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
-      "severity": "error"
-    },
-    {
-      "column": 69,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `sender_uuid` with type `str` in function `WebsocketConnection._filter_targets`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `sender_uuid` with type `str` in function `ledfx.events.ClientBroadcastEvent.__init__`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
       "severity": "error"
     },
     {
@@ -1146,13 +1062,6 @@
       "path": "ledfx/api/websocket.py",
       "name": "bad-argument-type",
       "concise_description": "Argument `list[Any]` is not assignable to parameter `shape` with type `tuple[Unknown, ...]` in function `ledfx.events.FrontendVisualiserDataEvent.__init__`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `client_id` with type `str` in function `ledfx.events.FrontendVisualiserDataEvent.__init__`",
       "severity": "error"
     },
     {
@@ -22912,31 +22821,10 @@
       "severity": "error"
     },
     {
-      "column": 44,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_name_exists_empty` is missing an annotation for parameter `websocket_connection`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_name_exists_found` is missing an annotation for parameter `websocket_connection`",
-      "severity": "error"
-    },
-    {
       "column": 51,
       "path": "tests/test_websocket_clients.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_name_exists_exclude_self` is missing an annotation for parameter `websocket_connection`",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_update_metadata` is missing an annotation for parameter `websocket_connection`",
       "severity": "error"
     },
     {
@@ -23231,13 +23119,6 @@
       "path": "tests/test_websocket_clients.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_concurrent_metadata_updates` is missing an annotation for parameter `mock_ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_concurrent_name_checks` is missing an annotation for parameter `mock_ledfx`",
       "severity": "error"
     }
   ]

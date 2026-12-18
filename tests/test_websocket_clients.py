@@ -16,6 +16,7 @@ from ledfx.api.websocket import (
     TARGET_MODES,
     VALID_CLIENT_TYPES,
     BroadcastData,
+    ClientMetadata,
     WebsocketConnection,
 )
 from ledfx.events import ClientBroadcastEvent, ClientsUpdatedEvent
@@ -47,6 +48,29 @@ def websocket_connection(mock_ledfx):
     return conn
 
 
+def _metadata(name: str, client_type: str = "unknown") -> ClientMetadata:
+    """Another connected client's metadata."""
+    return {
+        "ip": "192.0.2.10",
+        "name": name,
+        "type": client_type,
+        "device_id": None,
+        "connected_at": 0.0,
+    }
+
+
+def _list_with_the_clients(connection: WebsocketConnection) -> None:
+    """Put the connection's name and type in the clients' list, as
+    set_client_info does."""
+    WebsocketConnection.client_metadata[connection.uid] = {
+        "ip": connection.client_ip,
+        "name": connection.client_name,
+        "type": connection.client_type,
+        "device_id": connection.device_id,
+        "connected_at": connection.connected_at,
+    }
+
+
 @pytest.fixture(autouse=True)
 def clear_class_state():
     """Clear class-level state before each test"""
@@ -64,9 +88,26 @@ class TestPhase1Infrastructure:
     async def test_metadata_storage_initialization(self):
         """Test that class-level metadata storage is initialized"""
         assert hasattr(WebsocketConnection, "client_metadata")
-        assert hasattr(WebsocketConnection, "metadata_lock")
         assert isinstance(WebsocketConnection.client_metadata, dict)
-        assert isinstance(WebsocketConnection.metadata_lock, asyncio.Lock)
+
+    def test_no_asyncio_object_is_made_at_import(self):
+        """An asyncio lock, event or queue made at class level outlives the
+        loop it was first used on, and an in-process restart runs a new
+        loop. The class maps are changed without an await in between, so
+        the loop runs nothing else meanwhile and they need no lock."""
+        asyncio_objects = (
+            asyncio.Lock,
+            asyncio.Event,
+            asyncio.Condition,
+            asyncio.Semaphore,
+            asyncio.Queue,
+        )
+        made_at_import = [
+            name
+            for name, value in vars(WebsocketConnection).items()
+            if isinstance(value, asyncio_objects)
+        ]
+        assert made_at_import == []
 
     @pytest.mark.asyncio
     async def test_instance_attributes(self, websocket_connection):
@@ -76,64 +117,57 @@ class TestPhase1Infrastructure:
         assert websocket_connection.client_type == "unknown"
         assert websocket_connection.connected_at is not None
 
-    @pytest.mark.asyncio
-    async def test_name_exists_empty(self, websocket_connection):
-        """Test _name_exists returns False when no clients exist"""
-        result = await websocket_connection._name_exists("TestName")
-        assert result is False
+    def test_a_client_may_keep_its_own_name(
+        self, websocket_connection: WebsocketConnection, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Setting the name a client already has is no conflict."""
+        sent = MagicMock()
+        monkeypatch.setattr(websocket_connection, "send", sent)
+        message = {"id": 1, "type": "set_client_info", "data": {"name": "MyName"}}
 
-    @pytest.mark.asyncio
-    async def test_name_exists_found(self, websocket_connection):
-        """Test _name_exists returns True when name exists"""
-        # Pre-populate metadata
-        WebsocketConnection.client_metadata["other-uuid"] = {"name": "ExistingName"}
+        websocket_connection.set_client_info_handler(message)
+        websocket_connection.set_client_info_handler(message)
 
-        result = await websocket_connection._name_exists("ExistingName")
-        assert result is True
+        assert websocket_connection.client_name == "MyName"
+        assert sent.call_args[0][0]["name_conflict"] is False
 
-    @pytest.mark.asyncio
-    async def test_name_exists_exclude_self(self, websocket_connection):
-        """Test _name_exists ignores excluded UUID"""
-        # Pre-populate with own name
-        WebsocketConnection.client_metadata[websocket_connection.uid] = {
-            "name": "MyName"
+    def test_client_info_is_listed_with_the_clients(
+        self, websocket_connection: WebsocketConnection, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(websocket_connection, "send", MagicMock())
+        message = {
+            "id": 1,
+            "type": "set_client_info",
+            "data": {
+                "name": "TestClient",
+                "type": "controller",
+                "device_id": "device-123",
+            },
         }
 
-        result = await websocket_connection._name_exists(
-            "MyName", exclude_uuid=websocket_connection.uid
-        )
-        assert result is False
+        websocket_connection.set_client_info_handler(message)
 
-    @pytest.mark.asyncio
-    async def test_update_metadata(self, websocket_connection):
-        """Test _update_metadata stores metadata correctly"""
-        websocket_connection.client_name = "TestClient"
-        websocket_connection.client_type = "controller"
-        websocket_connection.device_id = "device-123"
-
-        await websocket_connection._update_metadata()
-
-        metadata = WebsocketConnection.client_metadata[websocket_connection.uid]
-        assert metadata["name"] == "TestClient"
-        assert metadata["type"] == "controller"
-        assert metadata["device_id"] == "device-123"
-        assert metadata["ip"] == "192.168.1.100"
-        assert "connected_at" in metadata
+        listed = WebsocketConnection.get_all_clients_metadata()
+        assert listed[websocket_connection.uid] == {
+            "ip": websocket_connection.client_ip,
+            "name": "TestClient",
+            "type": "controller",
+            "device_id": "device-123",
+            "connected_at": websocket_connection.connected_at,
+        }
 
     @pytest.mark.asyncio
     async def test_get_all_clients_metadata(self):
         """Test get_all_clients_metadata returns deep copy"""
         # Pre-populate metadata
-        WebsocketConnection.client_metadata["uuid-1"] = {
-            "name": "Client1",
-            "type": "controller",
-        }
-        WebsocketConnection.client_metadata["uuid-2"] = {
-            "name": "Client2",
-            "type": "visualiser",
-        }
+        WebsocketConnection.client_metadata["uuid-1"] = _metadata(
+            "Client1", "controller"
+        )
+        WebsocketConnection.client_metadata["uuid-2"] = _metadata(
+            "Client2", "visualiser"
+        )
 
-        result = await WebsocketConnection.get_all_clients_metadata()
+        result = WebsocketConnection.get_all_clients_metadata()
 
         assert len(result) == 2
         assert "uuid-1" in result
@@ -160,7 +194,7 @@ class TestPhase2ClientMetadata:
         }
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.set_client_info_handler(message)
+        websocket_connection.set_client_info_handler(message)
 
         # Verify instance attributes
         assert websocket_connection.client_name == "TestClient"
@@ -191,7 +225,7 @@ class TestPhase2ClientMetadata:
         message = {"id": 1, "type": "set_client_info", "data": {}}
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.set_client_info_handler(message)
+        websocket_connection.set_client_info_handler(message)
 
         # Should generate name from UUID
         assert websocket_connection.client_name.startswith("Client-")
@@ -209,7 +243,7 @@ class TestPhase2ClientMetadata:
         }
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.set_client_info_handler(message)
+        websocket_connection.set_client_info_handler(message)
 
         # Should default to 'unknown'
         assert websocket_connection.client_type == "unknown"
@@ -218,7 +252,7 @@ class TestPhase2ClientMetadata:
     async def test_set_client_info_name_conflict(self, websocket_connection):
         """Test set_client_info handles name conflicts with counter"""
         # Pre-populate with existing name
-        WebsocketConnection.client_metadata["other-uuid"] = {"name": "TestClient"}
+        WebsocketConnection.client_metadata["other-uuid"] = _metadata("TestClient")
 
         message = {
             "id": 1,
@@ -227,7 +261,7 @@ class TestPhase2ClientMetadata:
         }
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.set_client_info_handler(message)
+        websocket_connection.set_client_info_handler(message)
 
         # Should append (2) to name
         assert websocket_connection.client_name == "TestClient (2)"
@@ -240,9 +274,9 @@ class TestPhase2ClientMetadata:
     async def test_set_client_info_multiple_conflicts(self, websocket_connection):
         """Test set_client_info handles multiple name conflicts"""
         # Pre-populate with existing names
-        WebsocketConnection.client_metadata["uuid-1"] = {"name": "TestClient"}
-        WebsocketConnection.client_metadata["uuid-2"] = {"name": "TestClient (2)"}
-        WebsocketConnection.client_metadata["uuid-3"] = {"name": "TestClient (3)"}
+        WebsocketConnection.client_metadata["uuid-1"] = _metadata("TestClient")
+        WebsocketConnection.client_metadata["uuid-2"] = _metadata("TestClient (2)")
+        WebsocketConnection.client_metadata["uuid-3"] = _metadata("TestClient (3)")
 
         message = {
             "id": 1,
@@ -251,7 +285,7 @@ class TestPhase2ClientMetadata:
         }
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.set_client_info_handler(message)
+        websocket_connection.set_client_info_handler(message)
 
         # Should append (4) to name
         assert websocket_connection.client_name == "TestClient (4)"
@@ -262,7 +296,7 @@ class TestPhase2ClientMetadata:
         # Pre-set initial metadata
         websocket_connection.client_name = "OldName"
         websocket_connection.client_type = "controller"
-        await websocket_connection._update_metadata()
+        _list_with_the_clients(websocket_connection)
 
         message = {
             "id": 1,
@@ -271,7 +305,7 @@ class TestPhase2ClientMetadata:
         }
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.update_client_info_handler(message)
+        websocket_connection.update_client_info_handler(message)
 
         # Verify name updated
         assert websocket_connection.client_name == "NewName"
@@ -285,7 +319,7 @@ class TestPhase2ClientMetadata:
     async def test_update_client_info_name_conflict(self, websocket_connection):
         """Test update_client_info rejects name conflict"""
         # Pre-populate with existing name
-        WebsocketConnection.client_metadata["other-uuid"] = {"name": "TakenName"}
+        WebsocketConnection.client_metadata["other-uuid"] = _metadata("TakenName")
 
         message = {
             "id": 1,
@@ -294,7 +328,7 @@ class TestPhase2ClientMetadata:
         }
 
         websocket_connection.send_error = MagicMock()
-        await websocket_connection.update_client_info_handler(message)
+        websocket_connection.update_client_info_handler(message)
 
         # Should send error
         websocket_connection.send_error.assert_called_once()
@@ -307,7 +341,7 @@ class TestPhase2ClientMetadata:
         # Pre-set initial metadata
         websocket_connection.client_name = "TestClient"
         websocket_connection.client_type = "controller"
-        await websocket_connection._update_metadata()
+        _list_with_the_clients(websocket_connection)
 
         message = {
             "id": 1,
@@ -316,7 +350,7 @@ class TestPhase2ClientMetadata:
         }
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.update_client_info_handler(message)
+        websocket_connection.update_client_info_handler(message)
 
         # Type should be updated
         assert websocket_connection.client_type == "visualiser"
@@ -335,7 +369,7 @@ class TestPhase2ClientMetadata:
         """Test that update_client_info defaults invalid types to unknown"""
         websocket_connection.client_name = "TestClient"
         websocket_connection.client_type = "controller"
-        await websocket_connection._update_metadata()
+        _list_with_the_clients(websocket_connection)
 
         message = {
             "id": 1,
@@ -344,7 +378,7 @@ class TestPhase2ClientMetadata:
         }
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.update_client_info_handler(message)
+        websocket_connection.update_client_info_handler(message)
 
         # Invalid type should default to unknown
         assert websocket_connection.client_type == "unknown"
@@ -358,7 +392,7 @@ class TestPhase2ClientMetadata:
         """Test that update_client_info can update both name and type"""
         websocket_connection.client_name = "TestClient"
         websocket_connection.client_type = "controller"
-        await websocket_connection._update_metadata()
+        _list_with_the_clients(websocket_connection)
 
         message = {
             "id": 1,
@@ -367,7 +401,7 @@ class TestPhase2ClientMetadata:
         }
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.update_client_info_handler(message)
+        websocket_connection.update_client_info_handler(message)
 
         # Both should be updated
         assert websocket_connection.client_name == "NewName"
@@ -389,7 +423,7 @@ class TestPhase2ClientMetadata:
         message = {"id": 1, "type": "update_client_info", "data": {}}
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.update_client_info_handler(message)
+        websocket_connection.update_client_info_handler(message)
 
         # Should send error response with "No valid updates" message
         response = websocket_connection.send.call_args[0][0]
@@ -672,13 +706,12 @@ class TestPhase3Broadcasting:
         # Set up connection metadata
         websocket_connection.client_name = "Sender"
         websocket_connection.client_type = "controller"
-        await websocket_connection._update_metadata()
+        _list_with_the_clients(websocket_connection)
 
         # Add target client
-        WebsocketConnection.client_metadata["target-uuid"] = {
-            "name": "Target",
-            "type": "visualiser",
-        }
+        WebsocketConnection.client_metadata["target-uuid"] = _metadata(
+            "Target", "visualiser"
+        )
 
         message = {
             "id": 1,
@@ -691,7 +724,7 @@ class TestPhase3Broadcasting:
         }
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.broadcast_handler(message)
+        websocket_connection.broadcast_handler(message)
 
         # Verify event fired
         mock_ledfx.events.fire_event.assert_called()
@@ -718,13 +751,12 @@ class TestPhase3Broadcasting:
         """Test that broadcast_handler derives sender from connection (security)"""
         websocket_connection.client_name = "RealSender"
         websocket_connection.client_type = "controller"
-        await websocket_connection._update_metadata()
+        _list_with_the_clients(websocket_connection)
 
         # Add target client
-        WebsocketConnection.client_metadata["target-uuid"] = {
-            "name": "Target",
-            "type": "visualiser",
-        }
+        WebsocketConnection.client_metadata["target-uuid"] = _metadata(
+            "Target", "visualiser"
+        )
 
         message = {
             "id": 1,
@@ -738,7 +770,7 @@ class TestPhase3Broadcasting:
         }
 
         websocket_connection.send = MagicMock()
-        await websocket_connection.broadcast_handler(message)
+        websocket_connection.broadcast_handler(message)
 
         # Verify sender derived from connection, not request
         event = websocket_connection._ledfx.events.fire_event.call_args[0][0]
@@ -759,7 +791,7 @@ class TestPhase3Broadcasting:
         }
 
         websocket_connection.send_error = MagicMock()
-        await websocket_connection.broadcast_handler(message)
+        websocket_connection.broadcast_handler(message)
 
         # Should send error
         websocket_connection.send_error.assert_called_once()
@@ -783,7 +815,7 @@ class TestPhase3Broadcasting:
         }
 
         websocket_connection.send_error = MagicMock()
-        await websocket_connection.broadcast_handler(message)
+        websocket_connection.broadcast_handler(message)
 
         # Should send error about payload size
         websocket_connection.send_error.assert_called_once()
@@ -794,7 +826,7 @@ class TestPhase3Broadcasting:
     @pytest.mark.asyncio
     async def test_broadcast_handler_no_targets_matched(self, websocket_connection):
         """Test broadcast_handler rejects when no targets match"""
-        await websocket_connection._update_metadata()
+        _list_with_the_clients(websocket_connection)
 
         message = {
             "id": 1,
@@ -807,7 +839,7 @@ class TestPhase3Broadcasting:
         }
 
         websocket_connection.send_error = MagicMock()
-        await websocket_connection.broadcast_handler(message)
+        websocket_connection.broadcast_handler(message)
 
         # Should send error about no targets
         websocket_connection.send_error.assert_called_once()
@@ -905,49 +937,3 @@ class TestConstants:
         """Test MAX_PAYLOAD_SIZE is reasonable"""
         assert MAX_PAYLOAD_SIZE == 2048
         assert MAX_PAYLOAD_SIZE > 0
-
-
-class TestConcurrency:
-    """Test thread-safety of metadata operations"""
-
-    @pytest.mark.asyncio
-    async def test_concurrent_metadata_updates(self, mock_ledfx):
-        """Test that concurrent metadata updates are thread-safe"""
-        connections = [WebsocketConnection(mock_ledfx) for _ in range(10)]
-
-        # Set unique UIDs
-        for i, conn in enumerate(connections):
-            conn.uid = f"uuid-{i}"
-            conn.client_ip = f"192.168.1.{i}"
-            conn.connected_at = time.time()
-            conn.client_name = f"Client-{i}"
-            conn.client_type = "controller"
-
-        # Update all metadata concurrently
-        await asyncio.gather(*[conn._update_metadata() for conn in connections])
-
-        # Verify all metadata stored correctly
-        assert len(WebsocketConnection.client_metadata) == 10
-        for i in range(10):
-            assert f"uuid-{i}" in WebsocketConnection.client_metadata
-            assert (
-                WebsocketConnection.client_metadata[f"uuid-{i}"]["name"]
-                == f"Client-{i}"
-            )
-
-    @pytest.mark.asyncio
-    async def test_concurrent_name_checks(self, mock_ledfx):
-        """Test that concurrent name existence checks are thread-safe"""
-        conn = WebsocketConnection(mock_ledfx)
-        conn.uid = "test-uuid"
-
-        # Pre-populate with a name
-        WebsocketConnection.client_metadata["other-uuid"] = {"name": "ExistingName"}
-
-        # Check name existence concurrently
-        results = await asyncio.gather(
-            *[conn._name_exists("ExistingName") for _ in range(100)]
-        )
-
-        # All should return True
-        assert all(results)
