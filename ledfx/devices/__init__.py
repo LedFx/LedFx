@@ -43,6 +43,7 @@ from ledfx.devices.output_supervisor import (
     OutputNotReady,
     OutputSupervisor,
     OutputT,
+    OutputUnsupported,
 )
 from ledfx.events import (
     DeviceCreatedEvent,
@@ -75,6 +76,8 @@ _LOGGER = logging.getLogger(__name__)
 _T = TypeVar("_T")
 _Args = TypeVarTuple("_Args")
 _MISSING = object()  # a key absent from the stored config
+# Seconds a write to a serial port may block before it fails.
+SERIAL_WRITE_TIMEOUT_S = 1.0
 
 
 @contextmanager
@@ -1080,14 +1083,19 @@ register_enum_source(
 
 
 @BaseRegistry.no_registration
-class SerialDevice(LegacyDevice):
+class SerialDevice(Device[OutputT]):
+    """A device on a serial port. Its output is opened from the port: a
+    subclass builds it (_make_output)."""
+
     class Config(Device.Config):
-        com_port: Annotated[str, FromSource("com_ports", legacy=True)] = Field(
+        com_port: Annotated[
+            str, FromSource("com_ports", legacy=True), OutputSetting()
+        ] = Field(
             "",
             description="COM port for Adalight compatible device",
             json_schema_extra={X_REQUIRED: True},
         )
-        baudrate: int = Field(
+        baudrate: Annotated[int, OutputSetting()] = Field(
             500000,
             description="baudrate",
             ge=115200,
@@ -1096,32 +1104,32 @@ class SerialDevice(LegacyDevice):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
-        self.serial = None
-        self.baudrate = self.config.baudrate
-        self.com_port = self.config.com_port
-
-    def activate(self):
+    @override
+    async def _connect(self, attempt: OpenAttempt) -> OutputT:
+        with self.device_lock:
+            com_port = self.config.com_port
+            baudrate = self.config.baudrate
+        if not com_port:
+            raise OutputUnsupported("no serial port is selected")
         try:
-            if self.serial and self.serial.is_open:
-                return
+            port = await self._run_blocking(open_serial_port, com_port, baudrate)
+        except serial.SerialException as error:
+            raise OutputNotReady(
+                f"Serial error on {com_port}: {error}. Please ensure your device "
+                "is connected, functioning and the correct COM port is selected."
+            ) from error
+        return self._make_output(port)
 
-            self.serial = serial.Serial(self.com_port, self.baudrate)
-            if self.serial.is_open:
-                super().activate()
-                self._online = True
+    def _make_output(self, port: serial.Serial) -> OutputT:
+        """Build the output that sends through the open port."""
+        raise NotImplementedError
 
-        except serial.SerialException:
-            _LOGGER.warning(
-                "Serial Error: Please ensure your device is connected, functioning and the correct COM port is selected."
-            )
-            self.set_offline()
 
-    def deactivate(self):
-        super().deactivate()
-        if self.serial:
-            self.serial.close()
+def open_serial_port(com_port: str, baudrate: int) -> serial.Serial:
+    """Open com_port. A write that blocks for SERIAL_WRITE_TIMEOUT_S
+    raises (serial.SerialTimeoutException) instead of hanging: a stuck port
+    then reports its output lost rather than holding the send lock."""
+    return serial.Serial(com_port, baudrate, write_timeout=SERIAL_WRITE_TIMEOUT_S)
 
 
 class DeviceManager(RegistryLoader[Device]):

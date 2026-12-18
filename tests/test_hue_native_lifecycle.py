@@ -340,9 +340,10 @@ def test_https_request_is_bounded(failure: Exception) -> None:
 
 async def test_default_device_shutdown_is_noop() -> None:
     from ledfx.devices.dummy import DummyDevice
+    from tests.test_utilities.device_output import device_core
 
     device = DummyDevice(
-        MagicMock(),
+        device_core(),
         DummyDevice.Config.model_validate({"name": "dummy", "pixel_count": 1}),
     )
     await device.async_shutdown()

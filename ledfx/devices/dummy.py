@@ -1,28 +1,32 @@
 import logging
 
-from numpy import ndarray
+import numpy as np
+from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import LegacyDevice
-from ledfx.utils import BaseRegistry
+from ledfx.devices import Device
+from ledfx.devices.output_supervisor import OpenAttempt
 
 _LOGGER = logging.getLogger(__name__)
 
 
-# This wrapper is required to prevent config_update lifecycle breakage
-# You cannot inherit from Device directly
-@BaseRegistry.no_registration
-class DeviceWrapper(LegacyDevice):
-    pass
+class NoOutput:
+    """An output that throws its frames into the abyss."""
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
 
 
-class DummyDevice(DeviceWrapper):
+class DummyDevice(Device[NoOutput]):
     """Dummy device for browser render only"""
 
-    class Config(DeviceWrapper.Config):
+    class Config(Device.Config):
         pixel_count: int = Field(
             1,
             description="Number of individual pixels",
@@ -37,14 +41,5 @@ class DummyDevice(DeviceWrapper):
         self._device_type = "Dummy"
 
     @override
-    def flush(self, data: ndarray) -> None:
-        """
-        Throw pixels into the abyss
-
-        Args:
-            data (ndarray): The LED data to be flushed.
-
-        Raises:
-            AttributeError: If an attribute error occurs during the flush.
-            OSError: If an OS error occurs during the flush.
-        """
+    async def _connect(self, attempt: OpenAttempt) -> NoOutput:
+        return NoOutput()

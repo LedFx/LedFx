@@ -58,7 +58,7 @@ async def test_a_device_without_hooks_shuts_down_quietly() -> None:
         def flush(self, data: NDArray[np.generic]) -> None:
             pass
 
-    device = PlainDevice(MagicMock(), Device.Config.model_validate({"name": "plain"}))
+    device = PlainDevice(device_core(), Device.Config.model_validate({"name": "plain"}))
     await device.async_shutdown()
 
 

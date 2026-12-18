@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from ledfx_senders import HueSender, NanoleafSender
 
-from ledfx.devices.adalight import AdalightDevice
+from ledfx.devices.adalight import AdalightOutput
 from ledfx.devices.govee import Govee
 from ledfx.devices.hue import HueDevice
 from ledfx.devices.nanoleaf import NanoleafDevice
@@ -43,13 +43,16 @@ def hue_device(sender: HueSender) -> HueDevice:
     return device
 
 
+def rgb_order() -> str:
+    return "RGB"
+
+
 def test_adalight_adapter_preserves_inclusive_count() -> None:
-    device = object.__new__(AdalightDevice)
-    device.serial = MagicMock()
-    device.color_order = "RGB"
-    device.flush(np.array([[1, 2, 3]]))
-    device.serial.write.assert_called_once_with(b"Ada\0\0\x55\1\2\3")
-    assert isinstance(device.serial.write.call_args.args[0], bytes)
+    port = MagicMock()
+    output = AdalightOutput(port, rgb_order)
+    output.send(np.array([[1, 2, 3]]))
+    port.write.assert_called_once_with(b"Ada\0\0\x55\1\2\3")
+    assert isinstance(port.write.call_args.args[0], bytes)
 
 
 def test_govee_invalid_frame_never_reaches_shared_socket() -> None:

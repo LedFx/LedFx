@@ -317,26 +317,29 @@ async def test_launchpad_segments_skipped_without_device() -> None:
         assert await device.find_sub_virtuals() == []
 
 
-def test_serial_device_reopens_after_deactivate() -> None:
+async def test_serial_device_reopens_after_deactivate() -> None:
     import serial
 
-    from ledfx.devices import LegacyDevice
     from ledfx.devices.adalight import AdalightDevice
+    from tests.test_utilities.device_output import device_core, settle
 
-    device = object.__new__(AdalightDevice)
-    device.serial = None
-    device.com_port, device.baudrate = "loop://", 115200
-    with (
-        patch("ledfx.devices.serial.Serial", side_effect=serial.serial_for_url),
-        patch.object(LegacyDevice, "activate"),
-        patch.object(LegacyDevice, "deactivate"),
-    ):
+    device = AdalightDevice(
+        device_core(),
+        AdalightDevice.Config.model_validate(
+            {"name": "strip", "com_port": "loop://", "baudrate": 115200}
+        ),
+    )
+    with patch("ledfx.devices.serial.Serial", side_effect=serial.serial_for_url):
         device.activate()
+        await settle(device)
         device.deactivate()
+        await settle(device)
         device.activate()
-    assert device.serial is not None
-    assert device.serial.is_open
-    device.serial.close()
+        await settle(device)
+    output = device._supervisor.output
+    assert output is not None
+    assert output.port.is_open
+    await device.async_shutdown()
 
 
 def test_osc_device_deactivates_twice() -> None:

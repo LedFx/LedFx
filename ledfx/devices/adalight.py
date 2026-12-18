@@ -1,15 +1,18 @@
 import logging
+from collections.abc import Callable
 from typing import Annotated
 
+import numpy as np
 import serial
 from ledfx_senders.encoders import encode_adalight
+from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import SerialDevice
-from ledfx.events import DevicesUpdatedEvent
+from ledfx.devices.output_supervisor import OutputLost
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,7 +26,29 @@ COLOR_ORDERS = [
 ]
 
 
-class AdalightDevice(SerialDevice):
+class AdalightOutput:
+    """An open serial port that frames are written to in the Adalight
+    protocol, in the device's colour order at the time of each frame: a
+    new colour order needs no reopen, which would reset an Arduino."""
+
+    def __init__(self, port: serial.Serial, color_order: Callable[[], str]) -> None:
+        self.port = port
+        self.color_order = color_order
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        try:
+            self.port.write(encode_adalight(frame, self.color_order()))
+        except serial.SerialException as error:
+            raise OutputLost(
+                f"Serial connection interrupted ({error}). Please check "
+                "connections and ensure your device is functioning correctly."
+            ) from error
+
+    def close(self) -> None:
+        self.port.close()
+
+
+class AdalightDevice(SerialDevice[AdalightOutput]):
     """Adalight device support"""
 
     class Config(SerialDevice.Config):
@@ -33,6 +58,7 @@ class AdalightDevice(SerialDevice):
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
+        # Not an output setting: AdalightOutput reads it for each frame.
         color_order: Annotated[str, OneOf(list(COLOR_ORDERS))] = Field(
             "RGB", description="Color order", json_schema_extra={X_REQUIRED: True}
         )
@@ -42,17 +68,10 @@ class AdalightDevice(SerialDevice):
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self._device_type = "Adalight"
-        self.color_order = self.config.color_order
 
     @override
-    def flush(self, data):
-        try:
-            self.serial.write(encode_adalight(data, self.color_order))
+    def _make_output(self, port: serial.Serial) -> AdalightOutput:
+        return AdalightOutput(port, self._color_order)
 
-        except serial.SerialException:
-            # If we have lost connection, log it, go offline, and fire an event to the frontend
-            _LOGGER.warning(
-                "Serial Connection Interrupted. Please check connections and ensure your device is functioning correctly."
-            )
-            self.deactivate()
-            self._ledfx.events.fire_event(DevicesUpdatedEvent(self.id))
+    def _color_order(self) -> str:
+        return self.config.color_order

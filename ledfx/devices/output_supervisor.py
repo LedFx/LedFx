@@ -438,7 +438,7 @@ class OutputSupervisor(Generic[OutputT]):
     def _nudge_on_loop(self) -> None:
         self._dirty = True
         if self._runner is None:
-            self._runner = asyncio.get_running_loop().create_task(self._run())
+            self._runner = self._loop.create_task(self._run())
             self._runner.add_done_callback(self._runner_finished)
 
     def _runner_finished(self, runner: asyncio.Task[None]) -> None:

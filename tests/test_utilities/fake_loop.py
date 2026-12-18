@@ -3,7 +3,7 @@
 import heapq
 import itertools
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 
 
 class FakeTimer:
@@ -19,6 +19,24 @@ class FakeTimer:
 
     def cancel(self) -> None:
         self.cancelled = True
+
+
+class DroppedTask:
+    """What FakeLoop.create_task returns: a task cancelled before it ran.
+    Like an asyncio task, it calls each done callback with itself, on the
+    loop."""
+
+    def __init__(self, loop: "FakeLoop") -> None:
+        self._loop = loop
+
+    def add_done_callback(self, callback: Callable[["DroppedTask"], object]) -> None:
+        self._loop.call_soon_threadsafe(callback, self)
+
+    def done(self) -> bool:
+        return True
+
+    def cancelled(self) -> bool:
+        return True
 
 
 class FakeLoop:
@@ -88,6 +106,13 @@ class FakeLoop:
     def armed_timers(self) -> list[FakeTimer]:
         """Timers still scheduled and not cancelled."""
         return [timer for _, _, timer in self._timers if not timer.cancelled]
+
+    def create_task(self, coroutine: Coroutine[object, object, object]) -> DroppedTask:
+        """Drop the task, as if cancelled at once: the fake loop runs
+        callbacks, not coroutines. A device's output supervisor, for one,
+        never opens an output here."""
+        coroutine.close()
+        return DroppedTask(self)
 
     def run_ready(self) -> int:
         """Run queued callbacks in FIFO order, including ones queued meanwhile."""
