@@ -3599,20 +3599,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "bad-override",
-      "concise_description": "Class member `OpenRGB.CONFIG_SCHEMA` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenRGB.CONFIG_SCHEMA` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/devices/openrgb.py",
       "name": "implicit-any-parameter",
@@ -3624,41 +3610,6 @@
       "path": "ledfx/devices/openrgb.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "bad-override",
-      "concise_description": "Class member `OpenRGB.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenRGB.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenRGB.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `sock` with type `socket` in function `OpenRGB.send_out`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `OpenRGBClient` has no attribute `id`",
       "severity": "error"
     },
     {
