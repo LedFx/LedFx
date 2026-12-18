@@ -15,7 +15,8 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import Device, LegacyDevice, Preparation
+from ledfx.devices import Device, DeviceManager, LegacyDevice, Preparation
+from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputLost,
@@ -342,3 +343,25 @@ def test_migrated_devices_keep_the_template_methods() -> None:
     for cls in migrated:
         for name in TEMPLATE_METHODS:
             assert getattr(cls, name) is getattr(Device, name), (cls, name)
+
+
+async def test_a_removed_device_is_shut_down() -> None:
+    core = device_core()
+    devices = DeviceManager(core)
+    core.devices = devices
+    device = devices.create(
+        id="dummy",
+        type="dummy",
+        config={"name": "dummy", "pixel_count": 2},
+        ledfx=core,
+    )
+    assert isinstance(device, DummyDevice)
+    device.activate()
+    await settle(device)
+    assert device.is_active()
+    devices.destroy("dummy")
+    # Nothing else stops it once it leaves the registry: its output and
+    # its background work stop with it.
+    async with asyncio.timeout(2):
+        while device.is_active():
+            await asyncio.sleep(0.01)

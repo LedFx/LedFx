@@ -54,7 +54,12 @@ from ledfx.events import (
     DeviceUpdateEvent,
     Event,
 )
-from ledfx.loop_thread import Generation, GenerationTicket, apply_if_current
+from ledfx.loop_thread import (
+    Generation,
+    GenerationTicket,
+    apply_if_current,
+    start_on_loop,
+)
 from ledfx.utils import (
     AVAILABLE_FPS,
     WLED,
@@ -1363,8 +1368,14 @@ class DeviceManager(RegistryLoader[Device]):
 
     @override
     def destroy(self, id: str) -> None:
+        """Remove the device, and shut it down: once it leaves the
+        registry nothing else would stop its output or its background
+        work (a probe retrying with backoff)."""
+        device = self.get(id)
         super().destroy(id)
         self._ledfx.preview_sampler.forget(True, id)
+        if isinstance(device, Device):
+            start_on_loop(self._ledfx.loop, shut_down(device))
 
     def deactivate_devices(self):
         for device in self.values():

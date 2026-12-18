@@ -59,6 +59,10 @@ class FakeLoop:
     def time(self) -> float:
         return self._now
 
+    def is_closed(self) -> bool:
+        """Never: a fake loop does not close."""
+        return False
+
     def is_running(self) -> bool:
         """Never: only run_ready and advance run it, so loop-only guards
         (ledfx/loop_thread.py) do nothing."""
