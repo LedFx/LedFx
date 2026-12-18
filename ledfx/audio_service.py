@@ -18,6 +18,7 @@ second part of #2200.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
@@ -30,6 +31,8 @@ from ledfx.loop_thread import assert_loop_thread
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.effects.audio import AudioAnalysisSource
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class Spectrum(Protocol):
@@ -103,6 +106,34 @@ class AudioService:
         if source is not None:
             source.update_config(config.audio.model_dump())
         self._core.config_store.request_save()
+
+    def restart_sendspin_stream(self, server_id: str) -> None:
+        """Reopen the stream if it uses this Sendspin server, so it connects
+        with the server's settings as they are now (a new address or client
+        name). Loop only: the server API calls it after saving the change.
+
+        The stream opens again only if something still wants it: an effect
+        listening, or Sendspin's always-on.
+        """
+        source = self.source
+        if source is None or not self._uses_sendspin_server(server_id):
+            return
+        _LOGGER.info("Sendspin server '%s' changed; reopening its stream.", server_id)
+        source.deactivate()
+        if source.wants_stream():
+            source.activate()
+
+    def close_sendspin_stream(self, server_id: str) -> None:
+        """Close the stream if it uses this Sendspin server, which has been
+        removed. Loop only."""
+        source = self.source
+        if source is None or not self._uses_sendspin_server(server_id):
+            return
+        _LOGGER.info("Sendspin server '%s' removed; closing its stream.", server_id)
+        source.deactivate()
+
+    def _uses_sendspin_server(self, server_id: str) -> bool:
+        return self.active_device_name == f"SENDSPIN: {server_id}"
 
     @staticmethod
     def device_name(index: int) -> str:

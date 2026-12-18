@@ -23,7 +23,8 @@ class MockLedFx:
         self.config = fake.config
         self.config_store = fake.config_store
         self.config_dir = "/tmp/test_sendspin"
-        self.audio: MagicMock | None = None
+        fake.audio = None
+        self.audio_service = fake.audio_service
         self.load_sendspin_servers = MagicMock()
 
 

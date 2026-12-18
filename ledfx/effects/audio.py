@@ -1053,6 +1053,14 @@ class AudioInputSource:
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
+    def wants_stream(self) -> bool:
+        """Whether something keeps the stream open: an effect listening, or
+        Sendspin's always-on."""
+        return (
+            len(self._callbacks) > self._subscriber_threshold
+            or self._should_always_keep_active()
+        )
+
     def _is_idle(self) -> bool:
         """Whether the stream is open with no subscriber but the analysis."""
         return (
