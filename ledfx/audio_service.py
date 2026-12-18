@@ -135,7 +135,7 @@ class AudioService:
         one, which a source starting meanwhile may have written over."""
         source = self._source
         if source is not None:
-            source.update_config(audio.model_dump())
+            source.update_config_in_turn(audio.model_dump())
         self.reconcile_sendspin_always_on()
 
     def apply_melbanks_config(self, melbanks: MelbanksConfig) -> None:
@@ -173,7 +173,7 @@ class AudioService:
             if source is None:
                 self.start_source()
             else:
-                source.update_config(config.audio.model_dump())
+                source.update_config_in_turn(config.audio.model_dump())
         except Exception as exc:  # noqa: BLE001 - startup goes on without it
             _LOGGER.warning("Sendspin always-on could not start audio: %s", exc)
 
@@ -224,7 +224,7 @@ class AudioService:
         )
         source = self.source
         if source is not None:
-            source.update_config(config.audio.model_dump())
+            source.update_config_in_turn(config.audio.model_dump())
         self._core.config_store.request_save()
 
     def restart_sendspin_stream(self, server_id: str) -> None:
@@ -239,9 +239,7 @@ class AudioService:
         if source is None or not self._uses_sendspin_server(server_id):
             return
         _LOGGER.info("Sendspin server '%s' changed; reopening its stream.", server_id)
-        source.deactivate()
-        if source.wants_stream():
-            source.activate()
+        source.reopen_stream()
 
     def close_sendspin_stream(self, server_id: str) -> None:
         """Close the stream if it uses this Sendspin server, which has been
@@ -250,7 +248,7 @@ class AudioService:
         if source is None or not self._uses_sendspin_server(server_id):
             return
         _LOGGER.info("Sendspin server '%s' removed; closing its stream.", server_id)
-        source.deactivate()
+        source.close_stream()
 
     def _uses_sendspin_server(self, server_id: str) -> bool:
         return self.active_device_name == f"SENDSPIN: {server_id}"

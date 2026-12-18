@@ -182,7 +182,9 @@ def test_the_audio_selector_switches_to_the_named_device() -> None:
 
     assert ledfx.config.audio.audio_device == 2
     assert ledfx.config.audio.audio_device_name == "WEB AUDIO: phone"
-    source.update_config.assert_called_once_with(ledfx.config.audio.model_dump())
+    source.update_config_in_turn.assert_called_once_with(
+        ledfx.config.audio.model_dump()
+    )
     ledfx.config_store.request_save.assert_called_once_with()
 
 
@@ -194,7 +196,7 @@ def test_the_audio_selector_ignores_a_name_no_device_has() -> None:
     _choose_audio_device(_audio_selector(ledfx), "ALSA: gone")
 
     assert ledfx.config.audio.audio_device == 0
-    source.update_config.assert_not_called()
+    source.update_config_in_turn.assert_not_called()
     ledfx.config_store.request_save.assert_not_called()
 
 
@@ -211,7 +213,7 @@ def test_the_audio_selector_changes_nothing_in_safe_mode(
         _choose_audio_device(_audio_selector(ledfx), "WEB AUDIO: phone")
 
     assert ledfx.config.audio.audio_device == 0
-    source.update_config.assert_not_called()
+    source.update_config_in_turn.assert_not_called()
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
     assert any("safe mode" in r.getMessage() for r in caplog.records)
 

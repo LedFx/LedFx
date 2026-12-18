@@ -545,11 +545,12 @@ class AudioInputSource:
         self.lock = threading.Lock()
         self._has_volume_measurement = False
         self._callbacks: list[Callable[[], None]] = []
-        # A subscribe and the idle stop's decision go one at a time, so the
-        # stop never closes a stream a subscriber has just found open.
-        # Held while the stream opens or closes: a subscribe during an idle
-        # stop waits for it, then opens the stream again.
-        self._subscription_lock = threading.Lock()
+        # Whatever opens or closes the stream goes one at a time: a
+        # subscribe, the idle stop's decision and close, and the audio
+        # service's config and Sendspin server changes. So the stop never
+        # closes a stream a subscriber or a config change has just found
+        # open: they wait for the close, then open the stream again.
+        self._stream_lock = threading.Lock()
         # The stream's deferred stop, armed when its last subscriber leaves
         # (_arm_idle_stop). Loop only.
         self._idle_stop: asyncio.TimerHandle | None = None
@@ -1066,7 +1067,7 @@ class AudioInputSource:
     def subscribe(self, callback):
         """Registers a callback with the input source. A stop armed when the
         last subscriber left is cancelled, on the loop."""
-        with self._subscription_lock:
+        with self._stream_lock:
             self._callbacks.append(callback)
             self._idle_period.next()
             if not AudioInputSource._audio_stream_active:
@@ -1081,6 +1082,28 @@ class AudioInputSource:
             self._callbacks.remove(callback)
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
+
+    def update_config_in_turn(self, config):
+        """update_config, in turn with subscribes and the idle stop: a stop
+        under way finishes first, so the stream is opened again if the new
+        config wants it. The audio service's way to change the config."""
+        with self._stream_lock:
+            self.update_config(config)
+
+    def reopen_stream(self) -> None:
+        """Close the stream and open it again if something still wants it
+        (an effect listening, or Sendspin's always-on), in turn with
+        subscribes and the idle stop. The stream reads its settings when
+        it opens."""
+        with self._stream_lock:
+            self.deactivate()
+            if self.wants_stream():
+                self.activate()
+
+    def close_stream(self) -> None:
+        """Close the stream, in turn with subscribes and the idle stop."""
+        with self._stream_lock:
+            self.deactivate()
 
     def release_unused_stream(self) -> None:
         """Sendspin's always-on no longer holds the stream open: stop it now,
@@ -1137,9 +1160,9 @@ class AudioInputSource:
     def _stop_if_still_idle(self, idle_period: GenerationTicket) -> None:
         """In the executor: check_and_deactivate, unless a subscribe or an
         unsubscribe has started a new idle period since the stop was queued
-        (the new one arms its own stop). A subscribe waits for the decision
-        and the close."""
-        with self._subscription_lock:
+        (the new one arms its own stop). A subscribe or a config change
+        waits for the decision and the close."""
+        with self._stream_lock:
             if idle_period.is_current():
                 self.check_and_deactivate()
 

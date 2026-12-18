@@ -396,8 +396,8 @@ class TestAudioDevicesApi:
 
         # The merged config passed to update_config must have the new index
         # and the new device's name, not the stale persisted name.
-        source.update_config.assert_called_once()
-        merged = source.update_config.call_args.args[0]
+        source.update_config_in_turn.assert_called_once()
+        merged = source.update_config_in_turn.call_args.args[0]
         assert merged["audio_device"] == 5
         assert (
             merged["audio_device_name"]

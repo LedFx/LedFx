@@ -8,7 +8,7 @@ the work handed to the executor.
 """
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -247,7 +247,7 @@ class SubscribeDuringTheIdleCheck:
             )
             self.render_thread.start()
             # Give the subscribe the time to finish, as it did before the
-            # subscription lock; with the lock it waits for the stop.
+            # stream lock; with the lock it waits for the stop.
             self.render_thread.join(timeout=0.2)
         return idle
 
@@ -280,3 +280,137 @@ def test_an_effect_that_subscribes_while_the_stop_decides_keeps_a_stream(
 
     assert an_effect_callback in source._callbacks
     assert AudioInputSource._audio_stream_active
+
+
+SENDSPIN_CONFIG: dict[str, object] = {"audio_device_name": "SENDSPIN: kitchen"}
+
+
+def keep_config_and_open(source: AudioInputSource, config: dict[str, object]) -> None:
+    """Stands in for AudioInputSource.update_config: keeps the config and,
+    as the real one does, opens the stream if something wants it."""
+    keep_config(source, config)
+    if source.wants_stream() and not AudioInputSource._audio_stream_active:
+        source.activate()
+
+
+class AlwaysOnBackDuringTheClose:
+    """Stands in for the source's deactivate: while the idle stop closes the
+    stream, Sendspin's always-on is switched back on and the service hands
+    the source its config again from the loop, then the close goes on."""
+
+    def __init__(self, source: AudioInputSource, core: FakeCore) -> None:
+        self.source = source
+        self.core = core
+        self.real_deactivate = source.deactivate
+        self.loop_thread: threading.Thread | None = None
+
+    def __call__(self) -> None:
+        if self.loop_thread is None:
+            self.core.config = LedFxConfig.model_validate({"sendspin_always_on": True})
+            self.loop_thread = threading.Thread(
+                target=self.source.update_config_in_turn,
+                args=(SENDSPIN_CONFIG,),
+                daemon=True,
+            )
+            self.loop_thread.start()
+            self.loop_thread.join(timeout=0.2)
+        self.real_deactivate()
+
+
+def test_always_on_switched_back_on_during_the_stop_keeps_a_stream(
+    source: AudioInputSource,
+    core: FakeCore,
+    stream: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The last decision wins: always-on off starts a stop, always-on on
+    while it closes the stream opens a new one once the close is done."""
+    monkeypatch.setattr(AudioInputSource, "update_config", keep_config_and_open)
+    monkeypatch.setattr(AudioInputSource, "activate", reopen_stream)
+    keep_config(source, SENDSPIN_CONFIG)
+    source.unsubscribe(an_effect_callback)
+    core.loop.run_ready()
+    source.release_unused_stream()  # always-on is off: stop now, off the loop
+    racing = AlwaysOnBackDuringTheClose(source, core)
+    monkeypatch.setattr(source, "deactivate", racing)
+
+    assert core.loop.run_executor_jobs() == 1
+    assert racing.loop_thread is not None
+    racing.loop_thread.join(timeout=5)
+
+    stream.close.assert_called_once_with()
+    assert AudioInputSource._audio_stream_active
+
+
+class ServerChangeDuringTheOpen:
+    """Stands in for the source's activate: while an effect's subscribe
+    opens the stream, the audio service applies a Sendspin server change
+    from the loop (change: the source's reopen_stream or close_stream),
+    then the open goes on. Keeps every stream it opens."""
+
+    def __init__(self, change: Callable[[], None]) -> None:
+        self.change = change
+        self.opened: list[MagicMock] = []
+        self.loop_thread: threading.Thread | None = None
+
+    def __call__(self) -> None:
+        if self.loop_thread is None:
+            self.loop_thread = threading.Thread(target=self.change, daemon=True)
+            self.loop_thread.start()
+            self.loop_thread.join(timeout=0.2)
+        opened = MagicMock()
+        self.opened.append(opened)
+        AudioInputSource._stream = opened
+        AudioInputSource._audio_stream_active = True
+
+
+def a_subscribe_opens_the_stream_during(
+    source: AudioInputSource,
+    core: FakeCore,
+    racing: ServerChangeDuringTheOpen,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the stream closed and nobody listening, an effect subscribes
+    and its open races the server change."""
+    source.unsubscribe(an_effect_callback)
+    core.loop.run_ready()
+    monkeypatch.setattr(AudioInputSource, "_stream", None)
+    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
+    monkeypatch.setattr(source, "activate", racing)
+
+    source.subscribe(an_effect_callback)
+    assert racing.loop_thread is not None
+    racing.loop_thread.join(timeout=5)
+
+
+@pytest.mark.usefixtures("stream")
+def test_a_server_changed_while_a_subscribe_opens_the_stream_reopens_it(
+    source: AudioInputSource, core: FakeCore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reopen waits for the open, then closes that stream and opens one
+    with the new settings. Before, it found no stream to close, opened its
+    own, and the subscribe's open replaced it: a stream left open and the
+    old settings kept."""
+    racing = ServerChangeDuringTheOpen(source.reopen_stream)
+
+    a_subscribe_opens_the_stream_during(source, core, racing, monkeypatch)
+
+    first, reopened = racing.opened
+    first.close.assert_called_once_with()
+    assert AudioInputSource._stream is reopened
+
+
+@pytest.mark.usefixtures("stream")
+def test_a_server_removed_while_a_subscribe_opens_the_stream_closes_it(
+    source: AudioInputSource, core: FakeCore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The close waits for the open, then closes the stream. Before, it
+    found no stream to close, and the subscribe then opened one on the
+    removed server."""
+    racing = ServerChangeDuringTheOpen(source.close_stream)
+
+    a_subscribe_opens_the_stream_during(source, core, racing, monkeypatch)
+
+    [opened] = racing.opened
+    opened.close.assert_called_once_with()
+    assert not AudioInputSource._audio_stream_active

@@ -86,7 +86,7 @@ def test_always_on_hands_a_running_source_the_config_again(
     core.audio_service.reconcile_sendspin_always_on()
 
     sources.assert_not_called()
-    source.update_config.assert_called_once_with(core.config.audio.model_dump())
+    source.update_config_in_turn.assert_called_once_with(core.config.audio.model_dump())
 
 
 @pytest.mark.usefixtures("no_devices")
@@ -110,7 +110,7 @@ def test_turning_always_on_off_releases_a_stream_nothing_listens_to(
     core.audio_service.reconcile_sendspin_always_on()
 
     source.release_unused_stream.assert_called_once_with()
-    source.update_config.assert_not_called()
+    source.update_config_in_turn.assert_not_called()
     sources.assert_not_called()
 
 

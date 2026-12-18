@@ -193,7 +193,7 @@ def test_select_device_stores_the_device_switches_the_source_and_saves(
 
     assert core.config.audio.audio_device == 2
     assert core.config.audio.audio_device_name == "WEB AUDIO: phone"
-    source.update_config.assert_called_once_with(core.config.audio.model_dump())
+    source.update_config_in_turn.assert_called_once_with(core.config.audio.model_dump())
     core.config_store.request_save.assert_called_once_with()
 
 
@@ -221,7 +221,7 @@ def test_select_device_refuses_an_index_that_is_not_an_input_device(
         core.audio_service.select_device(index)
 
     assert core.config.audio is before
-    source.update_config.assert_not_called()
+    source.update_config_in_turn.assert_not_called()
     core.config_store.request_save.assert_not_called()
 
 
@@ -238,7 +238,7 @@ def test_select_device_refuses_in_safe_mode_before_checking_the_index(
         core.audio_service.select_device(7)
 
     assert core.config.audio is before
-    source.update_config.assert_not_called()
+    source.update_config_in_turn.assert_not_called()
 
 
 @pytest.mark.usefixtures("input_devices")
@@ -256,7 +256,7 @@ async def test_the_devices_endpoint_refuses_a_device_change_in_safe_mode() -> No
         f"Config changes are disabled in safe mode: {SAFE_MODE_ERROR}"
     )
     assert ledfx.config.audio.audio_device == 1
-    source.update_config.assert_not_called()
+    source.update_config_in_turn.assert_not_called()
 
 
 @pytest.mark.usefixtures("input_devices")
@@ -270,7 +270,9 @@ async def test_the_devices_endpoint_switches_to_the_chosen_device() -> None:
     assert response["status"] == "success"
     assert ledfx.config.audio.audio_device == 2
     assert ledfx.config.audio.audio_device_name == "WEB AUDIO: phone"
-    source.update_config.assert_called_once_with(ledfx.config.audio.model_dump())
+    source.update_config_in_turn.assert_called_once_with(
+        ledfx.config.audio.model_dump()
+    )
     ledfx.config_store.request_save.assert_called_once_with()
 
 
@@ -287,7 +289,7 @@ def test_a_new_audio_config_reaches_the_source(core: MagicMock) -> None:
     with patch.object(AudioService, "reconcile_sendspin_always_on") as reconcile:
         core.audio_service.apply_audio_config(accepted)
 
-    source.update_config.assert_called_once_with(accepted.model_dump())
+    source.update_config_in_turn.assert_called_once_with(accepted.model_dump())
     reconcile.assert_called_once_with()
 
 
@@ -318,3 +320,36 @@ def test_new_melbank_settings_without_a_source_wait_for_it(core: MagicMock) -> N
     core.audio_service.apply_melbanks_config(core.config.melbanks)
 
     assert core.audio_service.source is None
+
+
+# ---- a Sendspin server's change reaches its stream in turn with the idle stop ----
+
+
+def _sendspin_source(core: MagicMock, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """A running source whose stream uses the "kitchen" Sendspin server."""
+    monkeypatch.setattr(AudioInputSource, "_last_device_name", "SENDSPIN: kitchen")
+    source = MagicMock(spec=AudioAnalysisSource)
+    give_audio_source(core, source)
+    return source
+
+
+def test_a_changed_server_reopens_its_stream(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = _sendspin_source(core, monkeypatch)
+
+    core.audio_service.restart_sendspin_stream("kitchen")
+    core.audio_service.restart_sendspin_stream("garage")
+
+    source.reopen_stream.assert_called_once_with()
+
+
+def test_a_removed_server_closes_its_stream(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = _sendspin_source(core, monkeypatch)
+
+    core.audio_service.close_sendspin_stream("garage")
+    core.audio_service.close_sendspin_stream("kitchen")
+
+    source.close_stream.assert_called_once_with()
