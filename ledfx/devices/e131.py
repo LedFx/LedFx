@@ -17,7 +17,11 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import AddressLookupDevice, Device
 from ledfx.devices.addresses import Host, OptionalHost, address_text
 from ledfx.devices.native_packet import ConnectionlessOutput
-from ledfx.devices.output_supervisor import OpenAttempt, OutputUnsupported
+from ledfx.devices.output_supervisor import (
+    FrameDropped,
+    OpenAttempt,
+    OutputUnsupported,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,7 +58,7 @@ class E131Output:
         # A render already in flight may have the previous pixel count.
         if frame.size != self.sender.layout.channel_count:
             _LOGGER.warning("Dropping stale E1.31 frame for %s", self._device_name)
-            return
+            raise FrameDropped(f"rendered for {frame.size} channels")
         self.sender.send(frame)
 
     def close(self) -> None:

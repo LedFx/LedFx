@@ -14,6 +14,7 @@ from typing_extensions import override
 
 from ledfx.devices.output_supervisor import (
     RUN_CONTINUES_S,
+    FrameDropped,
     OpenAttempt,
     OutputHooks,
     OutputNotReady,
@@ -560,6 +561,10 @@ async def test_a_lost_output_is_closed_and_reopened() -> None:
     await wait_for_opens(device, 2)
     await settle(supervisor)
     assert lost.closed and supervisor.output is device.opened[1]
+    # Online again once a frame goes through the new output.
+    assert not supervisor.online
+    with supervisor.sending() as output:
+        assert output is device.opened[1]
     assert supervisor.online
 
 
@@ -1120,3 +1125,119 @@ async def test_trouble_after_a_quiet_spell_is_warned_about_again(
         "Device fake: cannot send: first",
         "Device fake: cannot send: after it",
     ]
+
+
+async def lose_and_reopen(
+    device: FakeDevice, supervisor: OutputSupervisor[FakeOutput]
+) -> FakeOutput:
+    """Open an output, report it lost, and wait for its replacement."""
+    supervisor.want()
+    await wait_for_opens(device, 1)
+    await settle(supervisor)
+    supervisor.report_lost(device.opened[-1], "every send failed")
+    await wait_for_opens(device, 2)
+    await settle(supervisor)
+    return device.opened[-1]
+
+
+async def test_a_reopen_after_a_loss_is_online_once_a_frame_goes_through() -> None:
+    # A device still out of reach fails the first send on its new output:
+    # shown online at the reopen, it would go online and offline again on
+    # every reopen.
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    reopened = await lose_and_reopen(device, supervisor)
+    announced_before_any_send = device.announcements
+    assert supervisor.output is reopened and not supervisor.online
+    with supervisor.sending() as output:
+        assert output is reopened
+    assert supervisor.online
+    await asyncio.sleep(0)
+    assert device.announcements == announced_before_any_send + 1
+
+
+async def test_a_dropped_frame_does_not_show_a_reopen_online() -> None:
+    # An output drops a frame rendered for an earlier pixel count: nothing
+    # went through it, so nothing says the device answers yet.
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    await lose_and_reopen(device, supervisor)
+    with supervisor.sending():
+        raise FrameDropped("rendered for 2 pixels")
+    assert not supervisor.online
+    with supervisor.sending():
+        pass
+    assert supervisor.online
+
+
+async def test_a_reopen_after_a_loss_announces_going_offline() -> None:
+    # Unwanted after the loss, the device was shown online again by a
+    # lookup; wanted again, its new output is published offline, and that
+    # change is announced like any other.
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    device.open_errors = [OutputNotReady("gone")]
+    supervisor.report_lost(device.opened[0], "every send failed")
+    supervisor.unwant()
+    await settle(supervisor)
+    supervisor.report_lookup(found=True)
+    await settle(supervisor)
+    assert supervisor.online
+    announced = device.announcements
+
+    device.open_errors = []
+    supervisor.want()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[1] and not supervisor.online
+    assert device.announcements == announced + 1
+
+
+async def test_a_failing_probe_keeps_the_device_offline_while_sends_succeed() -> None:
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_errors = [OutputNotReady("no answer")]
+    supervisor = make_supervisor(device, retry_delays=(60.0,))
+    supervisor.want()
+    await wait_for_prepares(device, 1)
+    await settle(supervisor)
+    assert not supervisor.online
+    # The sends had failed, and take frames again: the probe still finds
+    # the device unreachable.
+    supervisor.report_unreachable("host unreachable")
+    supervisor.report_reachable()
+    await settle(supervisor)
+    assert not supervisor.online
+
+
+async def test_failing_sends_keep_the_device_offline_when_the_probe_answers() -> None:
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_errors = [OutputNotReady("no answer")]
+    device.prepare_gate = asyncio.Event()
+    supervisor = make_supervisor(device, retry_delays=(0.05,))
+    supervisor.want()
+    await wait_for_prepares(device, 1)
+    supervisor.report_unreachable("host unreachable")
+    device.prepare_gate.set()
+    # The first prepare fails, the retry answers.
+    await wait_for_prepares(device, 2)
+    await settle(supervisor)
+    assert not supervisor.online
+    supervisor.report_reachable()
+    await settle(supervisor)
+    assert supervisor.online
+
+
+async def test_a_reopen_after_a_loss_stays_offline_while_its_sends_fail() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    await lose_and_reopen(device, supervisor)
+    announced_before_any_send = device.announcements
+    with supervisor.sending():
+        # A connectionless output reports its own failed send.
+        supervisor.report_unreachable("network is unreachable")
+    assert not supervisor.online
+    await asyncio.sleep(0)
+    assert device.announcements == announced_before_any_send

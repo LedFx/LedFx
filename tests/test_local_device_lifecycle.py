@@ -128,9 +128,13 @@ async def test_a_lost_serial_port_is_reopened() -> None:
         assert not device.online
         # Reopened after the first retry delay.
         async with asyncio.timeout(RETRY_WAIT_S):
-            while not device.online:
+            while len(ports.opened) < 2:
                 await asyncio.sleep(0.01)
         await settle(device)
+        # Online again once a frame goes through the reopened port.
+        assert not device.online
+        device.flush(np.array([[1, 2, 3]]))
+        assert device.online
     assert device.is_active() and len(ports.opened) == 2
     assert ports.opened[1].is_open
     await device.async_shutdown()

@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections.abc import Callable
 from ipaddress import IPv4Address
 from typing import Generic, Protocol
 
@@ -10,7 +11,11 @@ from numpy.typing import NDArray
 from typing_extensions import TypeVar, override
 
 from ledfx.devices import NetworkedDevice
-from ledfx.devices.output_supervisor import OpenAttempt, OutputUnsupported
+from ledfx.devices.output_supervisor import (
+    OpenAttempt,
+    OutputLost,
+    OutputUnsupported,
+)
 from ledfx.utils import BaseRegistry
 
 _LOGGER = logging.getLogger(__name__)
@@ -53,6 +58,21 @@ class FrameSender(Protocol):
 FrameSenderT = TypeVar("FrameSenderT", bound=FrameSender)
 
 
+# Seconds with no failed send before a ConnectionlessOutput reports its
+# peer reachable again.
+QUIET_BEFORE_REACHABLE_S = 2.0
+# Seconds in which every send failed before a ConnectionlessOutput gives
+# up on its sender. A connected UDP socket keeps the source address it
+# connected from: after the host's own address changes (a DHCP renew),
+# every send fails until a new socket is made, which a reopen does.
+FAILING_BEFORE_LOST_S = 10.0
+
+
+def reachability_clock() -> float:
+    """The clock a ConnectionlessOutput times its quiet spell with."""
+    return time.monotonic()
+
+
 class PeerReports(Protocol):
     """Where a ConnectionlessOutput reports whether its peer takes frames:
     the device's OutputSupervisor."""
@@ -67,33 +87,99 @@ class ConnectionlessOutput(Generic[FrameSenderT]):
     failed send means only that the device cannot be reached now. It keeps
     sending, and reports each change: unreachable at the first send that
     fails (the supervisor shows the device offline, and warns), and
-    reachable at the first one that succeeds again. Nothing is reported
-    for the failures in between."""
+    reachable again once quiet_before_reachable seconds pass with no send
+    failing. A connected UDP socket gets one ICMP error for each packet the
+    peer refuses, so failed sends come between ones that succeed: reporting
+    reachable at the first success would flap.
+
+    Once every send has failed for failing_before_lost seconds, with none
+    succeeding between, it raises OutputLost: the supervisor closes it and
+    opens a new one, with a new sender and socket. A send that may have
+    sent nothing (a repeated frame through a PacedOutput) is not one that
+    succeeded; a quiet spell ends the failing one too."""
 
     def __init__(
         self,
         sender: FrameSenderT,
         peer_reports: PeerReports,
         device_name: str,
+        *,
+        clock: Callable[[], float] | None = None,
+        quiet_before_reachable: float | None = None,
+        failing_before_lost: float | None = None,
     ) -> None:
         self.sender = sender
         self._peer_reports = peer_reports
         self._device_name = device_name
-        # Whether the last send failed.
+        # reachability_clock, read here rather than bound as a default, so
+        # a device test can set it.
+        if clock is None:
+            clock = reachability_clock
+        self._clock = clock
+        # QUIET_BEFORE_REACHABLE_S, read here rather than bound as a
+        # default, so a device test can shorten it.
+        if quiet_before_reachable is None:
+            quiet_before_reachable = QUIET_BEFORE_REACHABLE_S
+        self._quiet_before_reachable = quiet_before_reachable
+        # FAILING_BEFORE_LOST_S, read here for the same reason.
+        if failing_before_lost is None:
+            failing_before_lost = FAILING_BEFORE_LOST_S
+        self._failing_before_lost = failing_before_lost
+        # Whether the peer was reported unreachable, and not reachable
+        # since.
         self.failing = False
+        # Clock time of the last send that failed while failing.
+        self._last_failure_at = 0.0
+        # Clock time of the first failed send since the last one that
+        # succeeded; None while the last send succeeded.
+        self._every_send_failing_since: float | None = None
+        # A PacedOutput's sender sends nothing for a frame equal to the
+        # last one it sent (UDP realtime's minimised traffic, OSC), except
+        # as a keepalive only it knows the time of.
+        self._sender_skips_repeats = isinstance(sender, PacedOutput)
+        # The last frame sent without an error, while the sender skips
+        # repeats.
+        self._last_frame_sent: NDArray[np.generic] | None = None
 
     def send(self, frame: NDArray[np.generic]) -> None:
         try:
             self.sender.send(frame)
         except OSError as error:
+            failed_at = self._clock()
+            self._last_failure_at = failed_at
+            if self._every_send_failing_since is None:
+                self._every_send_failing_since = failed_at
             if not self.failing:
                 self.failing = True
                 self._peer_reports.report_unreachable(str(error))
+            failing_for = failed_at - self._every_send_failing_since
+            if failing_for >= self._failing_before_lost:
+                raise OutputLost(
+                    f"every send failed for {failing_for:.0f} s: {error}"
+                ) from error
             return
-        if self.failing:
+        if self._remember_frame_sent(frame):
+            self._every_send_failing_since = None
+        if not self.failing:
+            return
+        if self._clock() - self._last_failure_at >= self._quiet_before_reachable:
             _LOGGER.info("Device %s: sending again", self._device_name)
             self.failing = False
+            # No send failed for the whole quiet spell.
+            self._every_send_failing_since = None
             self._peer_reports.report_reachable()
+
+    def _remember_frame_sent(self, frame: NDArray[np.generic]) -> bool:
+        """Remember frame, whose send raised nothing, as the last one sent,
+        and return whether the send certainly reached the network: not a
+        frame a sender that skips repeats may have skipped."""
+        if not self._sender_skips_repeats:
+            return True
+        last_frame_sent = self._last_frame_sent
+        self._last_frame_sent = frame.copy()
+        if last_frame_sent is None:
+            return True
+        return not np.array_equal(frame, last_frame_sent)
 
     def close(self) -> None:
         self.sender.close()

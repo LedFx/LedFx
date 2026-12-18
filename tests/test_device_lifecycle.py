@@ -319,9 +319,10 @@ async def test_a_lost_output_is_closed_and_reopened() -> None:
         while len(device.opened) < 2:
             await asyncio.sleep(0.01)
     await settle(device)
-    assert first.closed and device.online
+    # Online again once a frame goes through the new output.
+    assert first.closed and not device.online
     device.flush(frame())
-    assert len(device.opened[1].frames) == 1
+    assert len(device.opened[1].frames) == 1 and device.online
 
 
 async def test_shutdown_closes_the_output_then_drains() -> None:

@@ -176,7 +176,21 @@ on the loop. The device never opens or closes it itself.
 - **Connectionless outputs.** A UDP sender has no connection to lose.
   `ConnectionlessOutput` (`ledfx/devices/native_packet.py`) keeps it
   published when a send fails, and reports only the change: offline at
-  the first failed send, online again at the first that succeeds. A
+  the first failed send, online again once `QUIET_BEFORE_REACHABLE_S`
+  (2 s) pass with no send failing. Once every send has failed for
+  `FAILING_BEFORE_LOST_S` (10 s), with none succeeding between, it
+  raises `OutputLost`, and the supervisor reopens it with a new sender:
+  a connected UDP socket keeps the source address it connected from, so
+  after the host's own address changes only a new socket sends again.
+  A repeated frame through a sender that skips repeats (UDP realtime's
+  minimised traffic, OSC) does not count as a send that succeeded; a
+  quiet spell ends the failing one. The sends and a background probe
+  each report for themselves (`PeerCheck`): the device shows online
+  only while neither finds it unreachable. An output opened after a
+  loss, of any kind, is published offline, and the device shows online
+  once a frame goes through it (a frame the output drops, raising
+  `FrameDropped`, does not count): one still out of reach does not go
+  online and offline again at every reopen. A
   connected output that fails reports itself lost
   (`supervisor.report_lost`), and the supervisor closes and reopens it.
 

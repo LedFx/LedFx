@@ -1,6 +1,7 @@
 """Real LedFx adapter lifecycle plus independent local UDP wire checks."""
 
 import asyncio
+import errno
 import logging
 import socket
 import threading
@@ -36,12 +37,19 @@ from tests.native_sender_helpers import (
     native_sender,
     sender_that_receives,
 )
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_output import (
+    device_core,
+    settle,
+    use_fast_retries,
+)
 from tests.test_utilities.fake_wled import fake_wled
 
 TDevice = TypeVar(
     "TDevice", bound=DDPDevice | OpenPixelControl | OSCServerDevice | UDPRealtimeDevice
 )
+
+# Seconds a test waits for a lost output to be reopened.
+RETRY_WAIT_S = 3
 
 
 def device(cls: type[TDevice]) -> TDevice:
@@ -287,7 +295,22 @@ async def test_virtual_callbacks_run_outside_ownership(
     d._ledfx.events.fire_event.assert_called_once()
 
 
-async def test_ddp_offline_and_recovery_events():
+class QuietSpellClock:
+    """The clock a ConnectionlessOutput times its quiet spell with, moved
+    by the test."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def time(self) -> float:
+        return self.now
+
+
+async def test_ddp_offline_and_recovery_events(monkeypatch: pytest.MonkeyPatch):
+    # Online again only after a spell with no failed send.
+    monkeypatch.setattr("ledfx.devices.native_packet.QUIET_BEFORE_REACHABLE_S", 2.0)
+    clock = QuietSpellClock()
+    monkeypatch.setattr("ledfx.devices.native_packet.reachability_clock", clock.time)
     d = device(DDPDevice)
     senders = CaptureSenders(d)
     with patch.object(d, "_make_sender", side_effect=senders.make_sender):
@@ -304,6 +327,10 @@ async def test_ddp_offline_and_recovery_events():
         assert not d.online and senders.built == [sender] and not sender.closed
         await asyncio.sleep(0)
         assert d._ledfx.events.fire_event.call_count == 1
+        clock.now = 1.9  # just short of the quiet spell
+        d.flush(np.zeros((1, 3)))
+        assert not d.online
+        clock.now = 2.0
         d.flush(np.zeros((1, 3)))
         assert d.online
         await asyncio.sleep(0)
@@ -666,5 +693,51 @@ async def test_a_refresh_that_finds_a_new_address_looks_it_up_once() -> None:
             await d.resolve_address()
             await settle(d)
         assert lookups == ["127.0.0.1"] and d.destination == IPv4Address("127.0.0.2")
+        d.deactivate()
+        await settle(d)
+
+
+async def test_a_sender_whose_every_send_fails_is_built_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A connected UDP socket keeps the source address it connected from:
+    # after the host's own address changes (a DHCP renew), every send fails
+    # until the device builds a new sender.
+    use_fast_retries(monkeypatch)
+    monkeypatch.setattr("ledfx.devices.native_packet.FAILING_BEFORE_LOST_S", 10.0)
+    clock = QuietSpellClock()
+    monkeypatch.setattr("ledfx.devices.native_packet.reachability_clock", clock.time)
+    d = device(DDPDevice)
+    senders = CaptureSenders(d)
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
+        d.activate()
+        await settle(d)
+        [stale] = senders.built
+        no_network = OSError(errno.ENETUNREACH, "Network is unreachable")
+        with patch.object(stale, "send", side_effect=no_network):
+            d.flush(np.zeros((1, 3)))
+            clock.now = 9.9
+            d.flush(np.zeros((1, 3)))
+            assert senders.built == [stale] and not d.online
+            await asyncio.sleep(0)
+            # Count only what the rebuild announces from here on.
+            d._ledfx.events.fire_event.reset_mock()
+            clock.now = 10.0
+            d.flush(np.zeros((1, 3)))
+        async with asyncio.timeout(RETRY_WAIT_S):
+            while len(senders.built) < 2:
+                await asyncio.sleep(0.01)
+        await settle(d)
+        fresh = senders.built[1]
+        assert stale.closed
+        with patch.object(fresh, "send", side_effect=no_network):
+            d.flush(np.zeros((1, 3)))
+        # Still out of reach: offline throughout, and nothing announced.
+        await asyncio.sleep(0)
+        assert not d.online and d._ledfx.events.fire_event.call_count == 0
+        clock.now = 12.0
+        assert sender_that_receives(d, senders.built) is fresh
+        await asyncio.sleep(0)
+        assert d.online and d._ledfx.events.fire_event.call_count == 1
         d.deactivate()
         await settle(d)
