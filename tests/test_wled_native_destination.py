@@ -8,7 +8,7 @@ import threading
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
@@ -19,7 +19,7 @@ from ledfx.devices.wled import WLEDDevice
 from ledfx.events import Event
 from tests.native_sender_helpers import NativeSender, native_sender
 from tests.test_utilities.device_output import device_core, settle
-from tests.test_utilities.fake_wled import fake_wled
+from tests.test_utilities.fake_wled import WLEDInfo, fake_wled, wled_info
 
 MODES = ["UDP", "DDP", "E131"]
 
@@ -314,4 +314,70 @@ async def test_a_first_open_that_fails_its_probe_tries_once_and_warns_once(
         ]
         assert len(warnings) == 1
         assert not device.online
+    await device.async_shutdown()
+
+
+async def test_a_first_connect_probes_once() -> None:
+    # Storing the probed LED count changes the config: that must not
+    # make the open probe again.
+    device = wled("DDP")
+    probed = fake_wled(3)
+    with patch("ledfx.devices.wled.WLED", return_value=probed):
+        device.activate()
+        await settle(device)
+    assert probed.get_config.await_count == 1
+    assert device.pixel_count == 3 and device.online
+    await device.async_shutdown()
+
+
+class HeldProbe:
+    """WLED devices by address: the one at 127.0.0.1 holds its info reply
+    (5 LEDs) until the test releases it; the one at 127.0.0.2 answers at
+    once with 7 LEDs."""
+
+    def __init__(self) -> None:
+        self.entered = asyncio.Event()
+        self.release = asyncio.Event()
+        self.probed: list[str] = []
+
+    def wled(self, destination: str) -> MagicMock:
+        self.probed.append(destination)
+        if destination == "127.0.0.2":
+            return fake_wled(7)
+        old = fake_wled(5, rgbw=True)
+        old.get_config = AsyncMock(side_effect=self.held_reply)
+        return old
+
+    async def held_reply(self) -> WLEDInfo:
+        self.entered.set()
+        await self.release.wait()
+        return wled_info(5, rgbw=True)
+
+
+@pytest.mark.parametrize("wanted", [False, True])
+async def test_a_probe_overtaken_by_an_address_change_is_dropped(wanted: bool) -> None:
+    device = wled("DDP")
+    probe = HeldProbe()
+    with patch("ledfx.devices.wled.WLED", side_effect=probe.wled):
+        if wanted:
+            device.activate()
+            pending = None
+        else:
+            # Adding or loading the device probes it.
+            pending = asyncio.create_task(device.async_initialize())
+        await probe.entered.wait()
+        device.update_config({"ip_address": "127.0.0.2"})
+        probe.release.set()
+        if pending is not None:
+            await pending
+        await settle(device)
+        # The old address's reply is not stored.
+        assert device.pixel_count != 5
+        if not wanted:
+            device.activate()
+        await settle(device)
+    # The probe ran again, at the new address, before the output opened.
+    assert probe.probed == ["127.0.0.1", "127.0.0.2"]
+    assert device.pixel_count == 7
+    assert isinstance(wled_sender(device), DDPSender)
     await device.async_shutdown()

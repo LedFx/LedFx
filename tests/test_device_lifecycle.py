@@ -172,6 +172,22 @@ async def test_the_old_output_gets_no_frame_once_the_new_config_is_visible() -> 
     assert device.steps == ["prepare", "connect 1", "disconnect 1", "connect 2"]
 
 
+async def test_a_probed_output_setting_reopens_the_output() -> None:
+    # A probe (WLED reading its LED count) stores what it found with
+    # _set_config_values: a changed output setting reopens the output.
+    device = strip()
+    device.activate()
+    await settle(device)
+    device._set_config_values(pixel_count=2)
+    await settle(device)
+    assert device.steps == ["prepare", "connect 1"]
+    device._set_config_values(pixel_count=3)
+    await settle(device)
+    assert device.steps == ["prepare", "connect 1", "disconnect 1", "connect 2"]
+    device.flush(np.ones((3, 3)))
+    assert len(device.opened[1].frames) == 1
+
+
 class DeactivateDuringActivate:
     """Stands in for OutputSupervisor.want: before the real want runs,
     another thread deactivates the device, and is given a moment to get

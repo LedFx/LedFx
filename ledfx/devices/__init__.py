@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import threading
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property, partial
@@ -200,7 +200,11 @@ class Device(BaseRegistry, Generic[OutputT]):
         # a send.
         self.device_lock = threading.RLock()
         # Whether _prepare succeeded, so _connect may run.
-        self._prepared = False
+        # Advanced by _prepare_again: what _prepare found out is out of
+        # date (a new address).
+        self._probe_generation = Generation()
+        # The probe generation _prepare last succeeded in, if any.
+        self._prepared_in: GenerationTicket | None = None
         # Holds the output state: whether output is wanted, the published
         # output, and whether the device is online.
         self._supervisor: OutputSupervisor[OutputT] = OutputSupervisor(
@@ -255,17 +259,7 @@ class Device(BaseRegistry, Generic[OutputT]):
                     self._config = old_config
                     raise
 
-                # Reopen the output when a setting it was opened from
-                # changed. Under device_lock: from here on, the open output
-                # gets no frames, which are rendered for the new config.
-                if self._output_changed():
-                    self._built_from = self.config
-                    self._supervisor.config_changed()
-
-                # The pixel buffer is sized on activate; resize a live one here so
-                # segment writes and clears match the new pixel count.
-                if self._pixels is not None and len(self._pixels) != self.pixel_count:
-                    self._pixels = np.zeros((self.pixel_count, 3))
+                self._apply_new_config()
 
         # Names only: configs can hold credentials such as a Hue DTLS key.
         _LOGGER.info(
@@ -276,6 +270,28 @@ class Device(BaseRegistry, Generic[OutputT]):
         # virtuals on this device to its new config (VirtualManager.
         # fit_to_device): segments, refresh rate, a rebuilt output.
         self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
+
+    @override
+    def _set_config_values(self, **changes: object) -> None:
+        """Store values the device found out itself (a probed pixel count),
+        and reopen the output if one it was opened from changed."""
+        with self.device_lock:
+            super()._set_config_values(**changes)
+            self._apply_new_config()
+
+    def _apply_new_config(self) -> None:
+        """Bring the output and the pixel buffer up to the config just
+        stored. The caller holds device_lock."""
+        # Reopen the output when a setting it was opened from changed.
+        # Under device_lock: from here on, the open output gets no frames,
+        # which are rendered for the new config.
+        if self._output_changed():
+            self._built_from = self.config
+            self._supervisor.config_changed()
+        # The pixel buffer is sized on activate; resize a live one here so
+        # segment writes and clears match the new pixel count.
+        if self._pixels is not None and len(self._pixels) != self.pixel_count:
+            self._pixels = np.zeros((self.pixel_count, 3))
 
     @contextmanager
     def _config_update_context(self, changed: frozenset[str]) -> Iterator[None]:
@@ -444,7 +460,7 @@ class Device(BaseRegistry, Generic[OutputT]):
     def _prepare_again(self) -> None:
         """Run _prepare before the next connect: what it probed may have
         changed (a new address). The caller holds device_lock."""
-        self._prepared = False
+        self._probe_generation.next()
 
     @final
     async def async_shutdown(self) -> None:
@@ -464,7 +480,11 @@ class Device(BaseRegistry, Generic[OutputT]):
     # Implemented by each device (see the class docstring).
 
     async def _prepare(self, attempt: OpenAttempt) -> None:
-        """Probe the device before its first connect. Loop only."""
+        """Probe the device before its first connect, and again after
+        _prepare_again. Store what it finds only while attempt
+        is_current(); otherwise, or if the device can't be probed, raise
+        OutputNotReady, and it runs again before the next connect. Loop
+        only."""
 
     async def _connect(self, attempt: OpenAttempt) -> OutputT:
         """Open the output. Loop only."""
@@ -508,33 +528,44 @@ class Device(BaseRegistry, Generic[OutputT]):
 
     async def _open_output(self, attempt: OpenAttempt) -> OutputT:
         """Prepare the device if it is not yet, then connect. Loop only.
-        NetworkedDevice looks its address up first."""
-        await self._ensure_prepared(attempt)
+        AddressLookupDevice looks its address up first."""
+        await self._prepare_once(attempt, self._prepare, attempt)
         return await self._connect(attempt)
 
     @final
-    async def _ensure_prepared(self, attempt: OpenAttempt) -> None:
-        """Run _prepare, unless it has succeeded since the last
-        _prepare_again. Loop only."""
-        if self._needs_preparing():
-            await self._prepare(attempt)
-            self._mark_prepared(attempt)
+    async def _prepare_once(
+        self,
+        attempt: OpenAttempt,
+        prepare: Callable[[*_Args], Awaitable[None]],
+        *args: *_Args,
+    ) -> None:
+        """Run the device's prepare hook, prepare(*args), unless it has
+        succeeded since the last _prepare_again. Raises OutputNotReady if
+        attempt went stale meanwhile (see _mark_prepared). Loop only."""
+        probe = self._probe_needed()
+        if probe is not None:
+            await prepare(*args)
+            self._mark_prepared(probe, attempt)
 
-    def _needs_preparing(self) -> bool:
-        """Whether _prepare has not succeeded since the last
-        _prepare_again."""
+    def _probe_needed(self) -> GenerationTicket | None:
+        """The probe generation to prepare in, or None if _prepare has
+        succeeded since the last _prepare_again."""
         with self.device_lock:
-            return not self._prepared
+            if self._prepared_in is not None and self._prepared_in.is_current():
+                return None
+            return self._probe_generation.current()
 
-    def _mark_prepared(self, attempt: OpenAttempt) -> None:
-        """Record that _prepare succeeded for attempt. Raises
-        OutputNotReady if the attempt went stale meanwhile: what it found
-        may have changed the config (a new LED count), or output is no
-        longer wanted. The supervisor opens anew at once if it is."""
+    def _mark_prepared(self, probe: GenerationTicket, attempt: OpenAttempt) -> None:
+        """Record that _prepare succeeded in the probe generation probe:
+        still out of date if _prepare_again ran meanwhile. A config change
+        that the probe itself stored (a new LED count) does not make it
+        run again. Raises OutputNotReady if the attempt went stale
+        meanwhile, so it connects for no config it was not opened for:
+        the supervisor opens anew at once if output is still wanted."""
         with self.device_lock:
+            self._prepared_in = probe
             if not attempt.is_current():
                 raise OutputNotReady("superseded while preparing")
-            self._prepared = True
 
     def _name_for_log(self) -> str:
         return self.name
@@ -884,9 +915,10 @@ class NetworkedDevice(Device[OutputT]):
     async def _ensure_prepared_at(self, destination: str, attempt: OpenAttempt) -> None:
         """Run _prepare_at for destination, unless it has succeeded since
         the last _prepare_again (a new address). Loop only."""
-        if self._needs_preparing():
+        probe = self._probe_needed()
+        if probe is not None:
             await self._prepare_at(destination, attempt)
-            self._mark_prepared(attempt)
+            self._mark_prepared(probe, attempt)
 
     async def _prepare_at(self, destination: str, attempt: OpenAttempt) -> None:
         """Probe the device at destination, a looked-up address, before its
