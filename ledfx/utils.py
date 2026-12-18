@@ -35,7 +35,7 @@ from platform import (
 )
 
 # from asyncio import coroutines, ensure_future
-from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
+from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar, override
 
 import netifaces
 import numpy as np
@@ -54,6 +54,7 @@ from ledfx.color import (
 from ledfx.consts import LEDFX_ASSETS_PATH, PROJECT_VERSION
 from ledfx.events import ColorsUpdatedEvent
 from ledfx.libraries.cache import ImageCache
+from ledfx.loop_thread import call_on_loop, on_loop_thread
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
@@ -816,18 +817,39 @@ def build_user_collections(
 
 
 class RollingQueueHandler(QueueHandler):
-    """
-    A custom logging handler that extends the QueueHandler class.
-    This handler enqueues log records into a queue, and if the queue is full,
-    it removes the oldest record from the queue before enqueuing the new record.
+    """Puts log records on the asyncio queue the log websocket reads,
+    dropping the oldest record when the queue is full.
+
+    Every thread logs, but an asyncio queue belongs to its loop: a record
+    logged off the loop is handed to the loop, which queues it. Once the
+    loop has closed, records are dropped.
     """
 
-    def enqueue(self, record):
-        try:
-            self.queue.put_nowait(record)
-        except asyncio.QueueFull:
-            self.queue.get_nowait()
-            self.enqueue(record)
+    def __init__(
+        self,
+        queue: asyncio.Queue[logging.LogRecord],
+        loop: asyncio.AbstractEventLoop,
+    ) -> None:
+        super().__init__(queue)
+        self._records = queue
+        self._loop = loop
+
+    @override
+    def enqueue(self, record: logging.LogRecord) -> None:
+        """Safe from any thread."""
+        if on_loop_thread(self._loop):
+            self._put_dropping_oldest(record)
+        elif not self._loop.is_closed():
+            # If the loop closes meanwhile, call_on_loop logs that it dropped
+            # the call. That record comes back here, finds the loop closed
+            # and is dropped, so logging cannot recurse.
+            call_on_loop(self._loop, self._put_dropping_oldest, record)
+
+    def _put_dropping_oldest(self, record: logging.LogRecord) -> None:
+        """Loop only."""
+        if self._records.full():
+            self._records.get_nowait()
+        self._records.put_nowait(record)
 
 
 class BaseRegistry(ABC):

@@ -68,6 +68,8 @@ class LedFxCore:
     }
     # Set once async_stop starts, so a second stop request is ignored.
     _stopping = False
+    # The root logger's handler that feeds the log websocket; removed on stop.
+    _logqueue_handler: RollingQueueHandler | None = None
 
     def __init__(
         self,
@@ -320,11 +322,19 @@ class LedFxCore:
         def log_filter(record):
             return (record.name != "ledfx.api.log") and (record.levelno >= 20)
 
-        self.logqueue = asyncio.Queue(maxsize=100)
-        logqueue_handler = RollingQueueHandler(self.logqueue)
+        self.logqueue: asyncio.Queue[logging.LogRecord] = asyncio.Queue(maxsize=100)
+        logqueue_handler = RollingQueueHandler(self.logqueue, self.loop)
         logqueue_handler.addFilter(log_filter)
         root_logger = logging.getLogger()
         root_logger.addHandler(logqueue_handler)
+        self._logqueue_handler = logqueue_handler
+
+    def remove_logqueue(self) -> None:
+        """Stop feeding the log websocket: its loop is going away, and an
+        in-process restart adds a new core with a handler of its own."""
+        if self._logqueue_handler is not None:
+            logging.getLogger().removeHandler(self._logqueue_handler)
+            self._logqueue_handler = None
 
     def check_for_updates_from_tray(self) -> None:
         """Check for updates because the user chose it in the tray menu.
@@ -709,6 +719,7 @@ class LedFxCore:
             except Exception:  # must not skip loop.stop() below
                 _LOGGER.exception("Failed to flush config on shutdown")
             self.thread_executor.shutdown()
+            self.remove_logqueue()
             # Don't overwrite error exit code
             if self.exit_code != 1:
                 self.exit_code = exit_code

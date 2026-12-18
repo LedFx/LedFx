@@ -15338,13 +15338,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/utils.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `RollingQueueHandler.enqueue` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
       "column": 23,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
