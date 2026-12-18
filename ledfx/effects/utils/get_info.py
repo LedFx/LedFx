@@ -2,6 +2,8 @@ import logging
 
 import aiohttp
 
+from ledfx.loop_thread import start_on_loop
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -19,11 +21,11 @@ async def fetch_info(session, ip_address, callback):
 
 # A wrapper that launches the request asynchronously
 def get_info_async(loop, ip_address, callback):
-    """Launches an asynchronous request to fetch WLED device information."""
-    try:
-        loop.create_task(_start_request(ip_address, callback))
-    except RuntimeError as e:
-        _LOGGER.warning("Error creating task in the provided loop: %s", e)
+    """Launches an asynchronous request to fetch WLED device information.
+
+    Safe from any thread: LogSecHelper calls it on the render thread. The
+    callback runs on the loop."""
+    start_on_loop(loop, _start_request(ip_address, callback))
 
 
 # Internal coroutine to be launched as a task
