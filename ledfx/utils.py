@@ -24,7 +24,6 @@ from datetime import UTC
 from functools import lru_cache
 from importlib import metadata
 from itertools import chain
-from logging.handlers import QueueHandler
 from platform import (
     processor,
     python_build,
@@ -813,21 +812,6 @@ def build_user_collections(
         parse_gradient,
     )
     return colors, gradients
-
-
-class RollingQueueHandler(QueueHandler):
-    """
-    A custom logging handler that extends the QueueHandler class.
-    This handler enqueues log records into a queue, and if the queue is full,
-    it removes the oldest record from the queue before enqueuing the new record.
-    """
-
-    def enqueue(self, record):
-        try:
-            self.queue.put_nowait(record)
-        except asyncio.QueueFull:
-            self.queue.get_nowait()
-            self.enqueue(record)
 
 
 class BaseRegistry(ABC):

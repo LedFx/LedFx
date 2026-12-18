@@ -30,6 +30,7 @@ from ledfx.events import (
 )
 from ledfx.http_manager import HttpServer
 from ledfx.integrations import IntegrationManager
+from ledfx.log_queue import LogQueue
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
@@ -41,7 +42,6 @@ from ledfx.scenes import SceneManager
 from ledfx.sendspin.config import eager_start as sendspin_eager_start
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.utils import (
-    RollingQueueHandler,
     UpdateChecker,
     async_fire_and_forget,
     build_user_collections,
@@ -126,7 +126,8 @@ class LedFxCore:
         if self.icon:
             self.setup_icon_menu()
 
-        self.setup_logqueue()
+        self.log_queue = LogQueue(self.loop)
+        self.log_queue.install()
         self.events = Events(self)
         self.setup_visualisation_events()
         self.events.add_listener(
@@ -315,16 +316,6 @@ class LedFxCore:
     def setup_visualisation_events(self) -> None:
         """Create the sampler that turns frames into visualisation updates."""
         self.preview_sampler = PreviewSampler(self)
-
-    def setup_logqueue(self):
-        def log_filter(record):
-            return (record.name != "ledfx.api.log") and (record.levelno >= 20)
-
-        self.logqueue = asyncio.Queue(maxsize=100)
-        logqueue_handler = RollingQueueHandler(self.logqueue)
-        logqueue_handler.addFilter(log_filter)
-        root_logger = logging.getLogger()
-        root_logger.addHandler(logqueue_handler)
 
     def check_for_updates_from_tray(self) -> None:
         """Check for updates because the user chose it in the tray menu.
@@ -709,6 +700,7 @@ class LedFxCore:
             except Exception:  # must not skip loop.stop() below
                 _LOGGER.exception("Failed to flush config on shutdown")
             self.thread_executor.shutdown()
+            self.log_queue.remove()
             # Don't overwrite error exit code
             if self.exit_code != 1:
                 self.exit_code = exit_code

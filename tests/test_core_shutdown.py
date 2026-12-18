@@ -5,6 +5,7 @@ import threading
 from unittest.mock import AsyncMock, MagicMock
 
 from ledfx.core import LedFxCore
+from ledfx.log_queue import LogQueue
 
 
 def _core() -> LedFxCore:
@@ -19,7 +20,19 @@ def _core() -> LedFxCore:
     core.thread_executor = MagicMock()
     core.exit_code = None
     core.config_store = MagicMock()
+    core.log_queue = MagicMock(spec=LogQueue)
     return core
+
+
+async def test_stopping_removes_the_log_queue_handler() -> None:
+    core = _core()
+    core.audio_device_monitor = None
+    log_queue = MagicMock(spec=LogQueue)
+    core.log_queue = log_queue
+
+    await core.async_stop(4)
+
+    log_queue.remove.assert_called_once_with()
 
 
 class _SlowMonitor:

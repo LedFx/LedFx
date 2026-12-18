@@ -7,6 +7,7 @@ import pytest
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.core import LedFxCore
+from ledfx.log_queue import LogQueue
 
 
 def test_create_backup_keeps_move_semantics_for_clear_config(tmp_path: Path) -> None:
@@ -85,6 +86,7 @@ async def test_shutdown_flush_survives_stop_failure() -> None:
     core.thread_executor = MagicMock()
     core.exit_code = None
     core.config_store = MagicMock()
+    core.log_queue = MagicMock(spec=LogQueue)
 
     await core.async_stop(4)
 
@@ -109,6 +111,7 @@ async def test_shutdown_completes_when_flush_raises() -> None:
     core.thread_executor = MagicMock()
     core.exit_code = None
     core.config_store = MagicMock()
+    core.log_queue = MagicMock(spec=LogQueue)
     core.config_store.flush_sync.side_effect = KeyError("boom")
 
     assert await core.async_stop(4) == 4
@@ -126,7 +129,7 @@ def test_shutdown_before_device_registry_is_created(
 ) -> None:
     # Device registries are created in async_start, after the core constructor.
     # Startup failure or cancellation can therefore stop a core before this step.
-    monkeypatch.setattr(LedFxCore, "setup_logqueue", MagicMock())
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
     http = MagicMock(stop=AsyncMock())
     monkeypatch.setattr("ledfx.core.HttpServer", MagicMock(return_value=http))
     core = LedFxCore(str(tmp_path), offline_mode=True)

@@ -13,6 +13,7 @@ import pytest
 
 from ledfx import __main__ as cli
 from ledfx.core import LedFxCore
+from ledfx.log_queue import LogQueue
 
 if TYPE_CHECKING:
     import pystray
@@ -266,6 +267,7 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
     core.config_store = MagicMock()
+    core.log_queue = MagicMock(spec=LogQueue)
     core.setup_icon_menu()
     return core
 

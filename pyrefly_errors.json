@@ -1660,13 +1660,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/core.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`log_filter` is missing an annotation for parameter `record`",
-      "severity": "error"
-    },
-    {
       "column": 47,
       "path": "ledfx/core.py",
       "name": "bad-argument-type",
@@ -15335,13 +15328,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__setitem__` is missing an annotation for parameter `value`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/utils.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `RollingQueueHandler.enqueue` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {

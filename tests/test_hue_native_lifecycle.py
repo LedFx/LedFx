@@ -21,6 +21,7 @@ from ledfx.devices.hue import (
     HueRetirement,
     HueSettings,
 )
+from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import GenerationTicket
 from ledfx.virtuals import Virtual
 
@@ -376,6 +377,7 @@ async def test_core_drains_hue_before_global_cancellation(
     core.config_store = MagicMock()
     core.thread_executor = MagicMock()
     core.exit_code = 0
+    core.log_queue = MagicMock(spec=LogQueue)
 
     async def remaining_task() -> None:
         try:
@@ -892,6 +894,7 @@ async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
     core.config_store = MagicMock(flush_sync=MagicMock(side_effect=flush_config))
     core.thread_executor = MagicMock(shutdown=MagicMock(side_effect=stop_executor))
     core.exit_code = None
+    core.log_queue = MagicMock(spec=LogQueue)
     if failure == "http":
         # The real registry shutdown listener deactivates outputs synchronously,
         # queuing Hue work that the awaited hook must drain after HTTP fails.

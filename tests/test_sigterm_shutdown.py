@@ -15,6 +15,7 @@ import pytest
 import requests
 
 from ledfx.core import LedFxCore
+from ledfx.log_queue import LogQueue
 from ledfx.silence_scene import StartupRecoveryOutcome
 from tests.test_utilities.consts import PortPicker
 
@@ -119,6 +120,7 @@ async def test_second_stop_does_not_shut_down_again() -> None:
     core.thread_executor = MagicMock()
     core.exit_code = None
     core.config_store = MagicMock()
+    core.log_queue = MagicMock(spec=LogQueue)
 
     await core.async_stop(6)
     await core.async_stop(6)
