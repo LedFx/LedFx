@@ -899,11 +899,6 @@ class LegacyDevice(Device):
 
 
 @BaseRegistry.no_registration
-class MidiDevice(LegacyDevice):
-    pass
-
-
-@BaseRegistry.no_registration
 class AddressLookupDevice(Device[OutputT]):
     """A device reached over the network at an address it looks up.
     Opening its output looks up its address (_address: a host name or an
