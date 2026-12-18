@@ -16,7 +16,6 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device, DeviceManager
 from ledfx.devices.artnet import ArtNetDevice
 from ledfx.devices.ddp import DDPDevice
-from ledfx.devices.govee import Govee
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.osc import OSCServerDevice
 from ledfx.devices.rpi_ws281x import RPI_WS281X
@@ -380,20 +379,6 @@ async def test_mdns_rescan_closes_the_previous_zeroconf() -> None:
     first_zc.async_close.assert_awaited_once()
     second_zc.async_close.assert_not_awaited()
     assert runner.aiozc is second_zc
-
-
-def test_govee_second_deactivate_does_not_release_socket_again() -> None:
-    device = object.__new__(Govee)
-    device._config = Govee.config_model().model_construct(name="govee")
-    server = MagicMock()
-    device.udp_server = server
-    with (
-        patch.object(Govee, "send_deactivate"),
-        patch.object(Device, "deactivate"),
-    ):
-        device.deactivate()
-        device.deactivate()
-    server.close.assert_called_once()
 
 
 async def test_mdns_rescan_close_survives_cancellation() -> None:

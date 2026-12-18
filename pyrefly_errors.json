@@ -2038,80 +2038,10 @@
       "severity": "error"
     },
     {
-      "column": 27,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/devices/govee.py",
       "name": "implicit-any-parameter",
       "concise_description": "`send_udp` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send_udp` is missing an annotation for parameter `port`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `sendto`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_brightness` is missing an annotation for parameter `value`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `Govee.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Govee.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `Govee.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `settimeout`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `recvfrom`",
       "severity": "error"
     },
     {
