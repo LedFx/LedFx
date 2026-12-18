@@ -490,7 +490,7 @@
       "custom"
      ],
      "title": "Tempo Range",
-     "description": "Tempo range of the music, so the beat is found at the right speed rather than at double or half speed. auto: aubio's default preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum and bass). custom: centred on tempo_bpm.",
+     "description": "Tempo range of the music, so the beat is found at the right speed rather than at double or half speed. auto: aubio's default preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum and bass; pick it if drum and bass flashes at half speed on auto). custom: centred on tempo_bpm.",
      "default": "auto"
     },
     "tempo_bpm": {
