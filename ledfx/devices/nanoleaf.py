@@ -64,10 +64,19 @@ class LengthReply(TypedDict):
     numLEDs: int
 
 
+class StreamControlReply(TypedDict):
+    """A v1 panel's reply to the switch to UDP streaming."""
+
+    streamControlIpAddr: str
+    streamControlPort: Annotated[int, Field(ge=1, le=65535)]
+    streamControlProtocol: str
+
+
 ReplyT = TypeVar("ReplyT")
 TOKEN_REPLY = TypeAdapter(TokenReply)
 INFO_REPLY = TypeAdapter(NanoleafInfo)
 LENGTH_REPLY = TypeAdapter(LengthReply)
+STREAM_CONTROL_REPLY = TypeAdapter(StreamControlReply)
 
 
 async def put_tcp_frame(
@@ -91,11 +100,20 @@ async def put_tcp_frame(
         return response.status
 
 
+@dataclass(frozen=True)
+class StreamingCommandReply:
+    """The panel's answer to the switch to UDP streaming."""
+
+    status: int
+    # The UDP port a v1 panel names for the stream. None from a v2 panel,
+    # which answers with no body, or from a reply without a port.
+    stream_port: int | None
+
+
 async def put_udp_command(
     session: aiohttp.ClientSession, url: str, version: int
-) -> int:
-    """Tell the panel to take frames over UDP (external control); the
-    panel's HTTP status."""
+) -> StreamingCommandReply:
+    """Tell the panel to take frames over UDP (external control)."""
     async with session.put(
         url + "/effects",
         json={
@@ -107,7 +125,15 @@ async def put_udp_command(
         },
         timeout=aiohttp.ClientTimeout(total=SHORT_REQUEST_TIMEOUT_S),
     ) as response:
-        return response.status
+        if version != 1 or response.status != 200:
+            return StreamingCommandReply(response.status, stream_port=None)
+        try:
+            reply = STREAM_CONTROL_REPLY.validate_python(
+                await response.json(content_type=None)
+            )
+        except ValueError:
+            return StreamingCommandReply(response.status, stream_port=None)
+        return StreamingCommandReply(response.status, reply["streamControlPort"])
 
 
 def check_nanoleaf_layout(version: int, panel_ids: tuple[int, ...]) -> None:
@@ -255,7 +281,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
     at launch, and lets the user choose a sync mode to use.
 
     UDP mode streams through a NanoleafSender, once a PUT has switched the
-    panel to external control. TCP mode sends each frame as an HTTP PUT
+    panel to external control: to the port a v1 panel names in its reply,
+    or to udp_port. TCP mode sends each frame as an HTTP PUT
     (NanoleafTcpOutput). Switching modes closes the old output before the
     new one opens: the last TCP frame's PUT has ended before the UDP
     command is sent, so no TCP frame reaches a panel in UDP mode.
@@ -364,25 +391,32 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             )
             output.sending = self._ledfx.loop.create_task(self._send_tcp_frames(output))
             return output
-        sender = NanoleafSender(
-            destination=address_text(destination),
-            port=udp_port,
-            version=version,
-            panel_ids=panel_ids,
-        )
         try:
-            status = await put_udp_command(session, url, version)
+            reply = await put_udp_command(session, url, version)
         except (aiohttp.ClientError, TimeoutError) as error:
-            sender.close()
             raise OutputNotReady(
                 f"Nanoleaf did not answer the streaming command: {error!r}"
             ) from error
-        if not 200 <= status < 300:
-            sender.close()
+        if not 200 <= reply.status < 300:
             raise OutputNotReady(
-                f"Nanoleaf rejected streaming activation: HTTP {status}"
+                f"Nanoleaf rejected streaming activation: HTTP {reply.status}"
             )
-        return sender
+        stream_port = udp_port
+        if version == 1:
+            if reply.stream_port is None:
+                _LOGGER.warning(
+                    "%s named no stream port: streaming to port %s",
+                    self.name,
+                    udp_port,
+                )
+            else:
+                stream_port = reply.stream_port
+        return NanoleafSender(
+            destination=address_text(destination),
+            port=stream_port,
+            version=version,
+            panel_ids=panel_ids,
+        )
 
     async def _send_tcp_frames(self, output: NanoleafTcpOutput) -> None:
         """Send output's newest frame, one PUT at a time, until it closes
@@ -520,9 +554,6 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             "refresh_rate": 30,  # problems with too fast udp packets
             "model": nanoleaf_config["model"],
         }
-
-        if nanoleaf_config["model"] == LightPanelModel:
-            config["udp_port"] = 60221
 
         self.update_config(config)
 
