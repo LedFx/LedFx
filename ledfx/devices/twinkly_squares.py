@@ -32,10 +32,18 @@ class TwinklySquaresDevice(NetworkedDevice):
         self._device_type = "TwinklySquares"
         self.ctrl = None
         self._gather: RGBGather | None = None
-        self._set_config_values(pixel_count=64 * self.config.panel_count)
+        # The LED count the device reported when it last activated, which
+        # wins over the panel count's 64 pixels a panel.
+        self._detected_pixel_count: int | None = None
+        self._set_config_values(pixel_count=self._expected_pixel_count())
+
+    def _expected_pixel_count(self) -> int:
+        if self._detected_pixel_count is not None:
+            return self._detected_pixel_count
+        return 64 * self.config.panel_count
 
     def config_updated(self, config):
-        self._set_config_values(pixel_count=64 * self.config.panel_count)
+        self._set_config_values(pixel_count=self._expected_pixel_count())
         return super().config_updated(config)
 
     def flush(self, data):
@@ -91,9 +99,13 @@ class TwinklySquaresDevice(NetworkedDevice):
 
         self._gather = RGBGather(tuple(int(index) for index in self.perm))
 
-        # Update pixel count if different (this saves the device's config)
-        if getattr(self.config, "pixel_count") != self.leds:  # noqa: B009 - stored extra, not a declared field
-            self._set_config_values(pixel_count=self.leds)
+        # A new LED count goes through update_config, whose geometry event
+        # has the VirtualManager fit the virtuals on this device to it, and
+        # is saved with the device.
+        self._detected_pixel_count = self.leds
+        if self.pixel_count != self.leds:
+            self.update_config({"pixel_count": self.leds})
+            self._save_config()
 
         # The VirtualManager gives the grid's rows to the device's own
         # virtual and saves them.

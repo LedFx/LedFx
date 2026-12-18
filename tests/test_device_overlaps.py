@@ -316,3 +316,40 @@ def test_a_refused_segment_change_leaves_its_virtuals_running(
         ["kitchen", 0, 24, False]
     ]
     assert running(ledfx) == {"left", "right"}
+
+
+def test_a_device_in_use_marks_its_own_virtual_streaming(ledfx: MagicMock) -> None:
+    """Bug fix (#2210): the streaming flag went to the virtual whose id
+    equals the device's, "kitchen" on porch, instead of kitchen's own
+    virtual "kitchen-1"."""
+    start(ledfx, "left")
+    ledfx.virtuals.check_and_deactivate_devices()
+    assert ledfx.virtuals.get_or_raise(VirtualIdStr("kitchen-1")).streaming
+    assert not ledfx.virtuals.get_or_raise(VirtualIdStr("kitchen")).streaming
+
+
+def test_the_device_preview_has_its_own_virtuals_rows(ledfx: MagicMock) -> None:
+    """Bug fix (#2210): the device preview took its rows from the virtual
+    whose id equals the device's, "kitchen" on porch (one row), instead of
+    kitchen's own virtual, even while another virtual streams to it."""
+    ledfx.virtuals.set_device_rows(KITCHEN, 2)
+    start(ledfx, "left")
+    ledfx.preview_sampler.wants.return_value = True
+    kitchen(ledfx).update_pixels("left", [])
+    submitted_rows = ledfx.preview_sampler.submit.call_args.args[3]
+    assert submitted_rows == 2
+
+
+def test_force_color_fills_each_devices_own_virtual(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bug fix: force_color without a virtual filled the virtuals whose id
+    equals their is_device, missing "kitchen-1", kitchen's own virtual."""
+    filled: list[str] = []
+
+    def record_fill(virtual: Virtual, rgb: tuple[int, int, int]) -> None:
+        filled.append(virtual.id)
+
+    monkeypatch.setattr(Virtual, "force_frame", record_fill)
+    ledfx.virtuals.force_color(None, "red")
+    assert filled == ["kitchen-1"]

@@ -855,6 +855,11 @@ class BaseRegistry(ABC):
         if config == self._config:
             return  # e.g. WLED re-reporting the same values on every boot
         self._config = config
+        self._save_config()
+
+    def _save_config(self) -> None:
+        """Write the running config to the device's stored entry, and ask
+        for the config to be saved."""
         store = getattr(getattr(self, "_ledfx", None), "config_store", None)
         if store is None or not self.id:
             return
