@@ -3802,34 +3802,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/devices/zengee.py",
-      "name": "bad-override",
-      "concise_description": "Class member `ZenggeDevice.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/zengee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `ZenggeDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/zengee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `ZenggeDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/zengee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
       "column": 14,
       "path": "ledfx/effects/__init__.py",
       "name": "implicit-any-attribute",
