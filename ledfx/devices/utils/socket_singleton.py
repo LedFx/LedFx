@@ -1,75 +1,71 @@
 import socket
 from threading import Lock
-from typing import ClassVar
+from typing import ClassVar, final
 
 
+# Final: every user of a port gets the one instance, so a subclass could
+# not have instances of its own.
+@final
 class SocketSingleton:
-    """_summary_
+    """One bound UDP socket per receive port, shared by every device that
+    opens that port, and closed when the last of them closes it.
 
-    Returns:
-        _type_: _description_
+    Govee devices all hear their replies on the same port, so they share
+    the socket. Opening and closing are safe from any thread.
     """
 
-    _instances: ClassVar[dict[int, dict[str, "SocketSingleton | int"]]] = {}
+    _instances: ClassVar[dict[int, "SocketSingleton"]] = {}
+    # How many users hold each port's socket open.
+    _ref_counts: ClassVar[dict[int, int]] = {}
     _lock = Lock()
 
-    def __new__(cls, recv_port):
-        """creates a new singleton socket instance with a bind again the specified port
-        Checks if an instance already exists for the specified port and returns it if it does.
+    recv_port: int
+    udp_server: socket.socket
 
-        Args:
-            recv_port: recieve port number
+    def __new__(cls, recv_port: int) -> "SocketSingleton":
+        """The shared socket for recv_port, bound on first use, with this
+        caller counted as one more user.
 
-        Returns: socket instance new or existing
+        The lookup, the bind and the count happen under one lock, so a
+        close by the last other user cannot run between them.
         """
-        # Ensure that only one instance is created for each port
         with cls._lock:
-            if recv_port not in cls._instances:
-                # Create the new instance if it doesn't exist
+            instance = cls._instances.get(recv_port)
+            if instance is None:
                 instance = super().__new__(cls)
-                cls._instances[recv_port] = {
-                    "instance": instance,
-                    "ref_count": 0,
-                }
-            # Return the existing instance for the specified port
-            return cls._instances[recv_port]["instance"]
+                instance.recv_port = recv_port
+                cls._instances[recv_port] = instance
+                cls._ref_counts[recv_port] = 0
+            instance._create_socket()
+            cls._ref_counts[recv_port] += 1
+            return instance
 
-    def __init__(self, recv_port):
-        """Creates and adds reference count
+    def _create_socket(self) -> None:
+        """Bind the port's socket, unless it is already bound."""
+        if hasattr(self, "udp_server"):
+            return
+        self.udp_server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        # disable CodeQL warning. We will filter against active instances on receipt of packets
+        # Active instance endpoints can be added at any time post bind.
+        # nosem: py/bind-socket-all-network-interfaces
+        self.udp_server.bind(("", self.recv_port))
 
-        Args:
-            recv_port: port to bind to
-        """
-        self.recv_port = recv_port
-        self._create_socket()
-
-        # Increment reference count
-        SocketSingleton._instances[self.recv_port]["ref_count"] += 1
-
-    def _create_socket(self):
-        """Creates a new socket and binds it to the specified port."""
-        if not hasattr(self, "udp_server"):
-            self.udp_server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            # disable CodeQL warning. We will filter against active instances on receipt of packets
-            # Active instance endpoints can be added at any time post bind.
-            # nosem: py/bind-socket-all-network-interfaces
-            self.udp_server.bind(("", self.recv_port))
-
-    def close(self):
-        """Decrements the reference count and closes the socket if no more references exist."""
+    def close(self) -> None:
+        """Count one user fewer, and close the socket when none is left."""
         with SocketSingleton._lock:
-            if self.recv_port in SocketSingleton._instances:
-                SocketSingleton._instances[self.recv_port]["ref_count"] -= 1
-                if SocketSingleton._instances[self.recv_port]["ref_count"] <= 0:
-                    # Close the socket and remove the instance
-                    self.udp_server.close()
-                    del SocketSingleton._instances[self.recv_port]
+            if SocketSingleton._instances.get(self.recv_port) is not self:
+                return  # already closed by its last user
+            SocketSingleton._ref_counts[self.recv_port] -= 1
+            if SocketSingleton._ref_counts[self.recv_port] <= 0:
+                self.udp_server.close()
+                del SocketSingleton._instances[self.recv_port]
+                del SocketSingleton._ref_counts[self.recv_port]
 
-    def sendto(self, data, address):
+    def sendto(self, data: bytes, address: tuple[str, int]) -> None:
         self.udp_server.sendto(data, address)
 
-    def recvfrom(self, buffer_size=1024):
+    def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]:
         return self.udp_server.recvfrom(buffer_size)
 
-    def settimeout(self, timeout):
+    def settimeout(self, timeout: float | None) -> None:
         self.udp_server.settimeout(timeout)

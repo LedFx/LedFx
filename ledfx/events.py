@@ -237,8 +237,9 @@ class DeviceUpdateEvent(Event):
     def __init__(self, device_id: str, pixels: np.ndarray):
         super().__init__(Event.DEVICE_UPDATE)
         self.device_id = device_id
-        # self.pixels = pixels.astype(np.uint8).T.tolist()
-        self.pixels = pixels
+        # A copy: the device keeps writing its pixel buffer on the render
+        # thread after the event is fired.
+        self.pixels = pixels.copy()
 
 
 class DeviceCreatedEvent(Event):

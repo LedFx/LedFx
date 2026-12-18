@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from ledfx.events import Event, EventListener, Events
+from ledfx.events import DeviceUpdateEvent, Event, EventListener, Events
 from tests.test_utilities.fake_loop import FakeLoop
 
 
@@ -348,3 +348,12 @@ class TestMayHaveListeners:
         assert len(caplog.records) == 1
         assert caplog.records[0].exc_info is not None
         assert caplog.records[0].exc_info[0] is ValueError
+
+
+def test_device_update_event_carries_a_copy_of_the_frame() -> None:
+    """The device keeps writing its pixel buffer after the event is fired:
+    the event must hold the frame as it was."""
+    frame = np.zeros((2, 3))
+    event = DeviceUpdateEvent("strip", frame)
+    frame[0] = 255
+    assert not event.pixels.any()
