@@ -17,12 +17,10 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ledfx.sendspin import stream as stream_module
-
 if TYPE_CHECKING:
     from ledfx.sendspin.stream import SendspinAudioStream
 
-pytest.importorskip("aiosendspin")
+stream_module = pytest.importorskip("ledfx.sendspin.stream", exc_type=ImportError)
 
 PERIOD = 800 / 48000  # one 800-sample sub-chunk at 48 kHz
 
