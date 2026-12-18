@@ -193,7 +193,7 @@ def _write_targets(node: ast.AST) -> list[ast.expr]:
     return [leaf for t in targets for leaf in _flatten(t)]
 
 
-def _aliases(
+def bound_aliases(
     scope: ast.AST, through: Callable[[ast.expr, frozenset[str]], bool]
 ) -> frozenset[str]:
     """Names bound inside scope to a chain ``through`` accepts."""
@@ -219,7 +219,7 @@ def writes_through(
 ) -> int:
     """Number of distinct stores (assignment, augmented assignment, ``del``)
     and mutating calls (MUTATORS) on a chain ``through`` accepts, or on a
-    chain below a name bound to one in the same function (_aliases). A
+    chain below a name bound to one in the same function (bound_aliases). A
     store to the bare name only rebinds it, so it does not count. The
     config and plugin-host ratchets count writes through the core's config
     with it (config_writes), the effect ratchet a virtual's entry."""
@@ -241,7 +241,7 @@ def writes_through(
     collect(tree, frozenset())
     for fn in ast.walk(tree):
         if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
-            aliases := _aliases(fn, through)
+            aliases := bound_aliases(fn, through)
         ):
             collect(fn, aliases)
     return len(writes)
