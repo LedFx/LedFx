@@ -15,9 +15,12 @@ import requests
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.devices import DeviceManager
-from ledfx.devices.nanoleaf import NanoleafDevice
+from ledfx.devices.nanoleaf import NanoleafDevice, NanoleafTcpOutput
+from ledfx.devices.output_supervisor import OpenAttempt
 from ledfx.events import DevicesUpdatedEvent
+from ledfx.loop_thread import Generation
 from ledfx.virtuals import Virtual
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -98,9 +101,10 @@ async def device(core: MagicMock) -> AsyncIterator[NanoleafDevice]:
     config = NanoleafDevice.Config.model_validate(PANEL_CONFIG)
     panels = NanoleafDevice(core, config)
     panels.activate()
-    assert panels.is_active()
+    await settle(panels)
+    assert panels.online
     yield panels
-    panels.deactivate()
+    await panels.async_shutdown()
 
 
 async def wait_until(condition: Callable[[], bool]) -> None:
@@ -175,7 +179,8 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
     with patch("ledfx.devices.nanoleaf.requests.put", side_effect=put):
         flush_on_a_render_thread(device, 9).join(2)
         await wait_until_offline(device)
-    assert not device.is_active()
+    # Still wanted: the output reopens with backoff.
+    assert device.is_activation_requested()
     fired_events = [call.args[0] for call in core.events.fire_event.call_args_list]
     assert any(isinstance(event, DevicesUpdatedEvent) for event in fired_events)
 
@@ -200,25 +205,25 @@ async def test_a_failure_from_before_a_reactivation_leaves_the_device_online(
     device: NanoleafDevice,
 ) -> None:
     """A PUT sent before the device was stopped and started again fails:
-    that concerns the old session, so the new one stays active."""
+    that concerns the closed output, so the new one stays online."""
+    put_started, put_may_fail = threading.Event(), threading.Event()
 
     def put(
         url: str, *, json: dict[str, dict[str, object]], timeout: float
     ) -> requests.Response:
+        put_started.set()
         assert put_may_fail.wait(2)
         raise requests.ReadTimeout("no reply")
 
-    put_may_fail = threading.Event()
     with patch("ledfx.devices.nanoleaf.requests.put", side_effect=put):
         flush_on_a_render_thread(device, 1).join(2)
-        await wait_until(lambda: device._tcp_sender_task is not None)
+        assert await asyncio.to_thread(put_started.wait, 2)
         device.deactivate()
-        device.activate()
         put_may_fail.set()
-        sender = device._tcp_sender_task
-        assert sender is not None
-        await asyncio.wait_for(sender, 2)
-    assert device.is_active()
+        await settle(device)
+        device.activate()
+        await settle(device)
+    assert device.is_activation_requested()
     assert device.online
 
 
@@ -268,6 +273,7 @@ async def test_the_black_frame_sent_when_the_last_virtual_stops_reaches_the_pane
         [["panels", 0, 0, False]],
         effect={"type": "singleColor", "config": {}},
     )
+    await settle(core.devices.get("panels"))
     panel = Panel(asyncio.get_running_loop())
     with patch("ledfx.devices.nanoleaf.requests.put", side_effect=panel.put):
         strip.flush(np.full((1, 3), 200.0))
@@ -318,4 +324,71 @@ async def test_the_black_frame_is_sent_after_a_failed_lit_frame(
         device.deactivate()
         lit_frame_may_fail.set()
         await panel.wait_for_frames(1)
+        # Nothing is left to send: the device stops at once.
+        async with asyncio.timeout(1):
+            await device.async_shutdown()
     assert panel.sent == [anim_data(0)]
+
+
+class SwitchingPanel:
+    """A fake requests.put that records, in order, when a TCP frame's PUT
+    starts and ends and when the UDP streaming command arrives. The first
+    TCP frame's PUT waits until the test releases it."""
+
+    def __init__(self) -> None:
+        self.history: list[str] = []
+        self.tcp_put_started = threading.Event()
+        self.release_tcp_put = threading.Event()
+
+    def put(
+        self, url: str, *, json: dict[str, dict[str, object]], timeout: float
+    ) -> requests.Response:
+        if json["write"]["animType"] == "extControl":
+            self.history.append("udp command")
+            return response(200)
+        self.history.append("tcp frame sent")
+        self.tcp_put_started.set()
+        assert self.release_tcp_put.wait(2)
+        self.history.append("tcp frame arrived")
+        return response(200)
+
+
+async def test_no_tcp_frame_reaches_the_panel_after_the_udp_command(
+    device: NanoleafDevice,
+) -> None:
+    panel = SwitchingPanel()
+    with patch("ledfx.devices.nanoleaf.requests.put", side_effect=panel.put):
+        flush_on_a_render_thread(device, 1).join(2)
+        assert await asyncio.to_thread(panel.tcp_put_started.wait, 2)
+        switch = asyncio.create_task(
+            asyncio.to_thread(device.update_config, {"sync_mode": "UDP"})
+        )
+        await asyncio.sleep(0.1)
+        # A frame rendered during the switch must not go out over TCP.
+        flush_on_a_render_thread(device, 2).join(2)
+        panel.release_tcp_put.set()
+        await switch
+        async with asyncio.timeout(2):
+            while "udp command" not in panel.history:
+                await asyncio.sleep(0.01)
+        await asyncio.sleep(0.05)
+    assert panel.history == ["tcp frame sent", "tcp frame arrived", "udp command"]
+
+
+async def test_a_lit_frame_taken_after_the_output_went_stale_is_dropped() -> None:
+    generation = Generation()
+    attempt = OpenAttempt(generation.current())
+    output = NanoleafTcpOutput(
+        "http://127.0.0.1:16021/api/v1/token",
+        (7,),
+        asyncio.get_running_loop(),
+        attempt,
+    )
+    output.send(frame(1))
+    # A config change: the output is out of date, though not closed yet.
+    generation.next()
+    assert output.take_waiting_frame() is None
+    # The black frame that darkens the panel still goes.
+    output.send(frame(0))
+    black = output.take_waiting_frame()
+    assert black is not None and black.is_black

@@ -1,12 +1,15 @@
 """Actual adapter boundaries retain session ownership and validate before I/O."""
 
 import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
 from ipaddress import IPv4Address
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
+import requests
 from ledfx_senders import HueSender, NanoleafSender
 
 from ledfx.devices.adalight import AdalightOutput
@@ -95,21 +98,66 @@ def test_zengge_converts_only_first_pixel() -> None:
     bulb.setRgb.assert_called_once_with(1, 255, 17)
 
 
-def test_nanoleaf_udp_uses_native_sender_and_rejects_short_frame() -> None:
-    native = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(7, 9), mode="capture"
-    )
+class CaptureNanoleafSenders:
+    """Builds Nanoleaf senders that capture their datagrams, in place of
+    NanoleafSender, and records the streaming commands the panel gets."""
+
+    def __init__(self) -> None:
+        self.senders: list[NanoleafSender] = []
+        self.commands: list[str] = []
+
+    def sender(
+        self, *, destination: str, port: int, version: int, panel_ids: tuple[int, ...]
+    ) -> NanoleafSender:
+        sender = NanoleafSender._test_sender(
+            destination=destination,
+            port=port,
+            version=version,
+            panel_ids=panel_ids,
+            mode="capture",
+        )
+        self.senders.append(sender)
+        return sender
+
+    def put(
+        self, url: str, *, json: dict[str, dict[str, object]], timeout: float
+    ) -> requests.Response:
+        self.commands.append(url)
+        reply = requests.Response()
+        reply.status_code = 200
+        return reply
+
+
+def nanoleaf_device(panel_ids: list[int]) -> NanoleafDevice:
     config = NanoleafDevice.Config.model_validate(
         {
             "name": "test",
             "ip_address": "127.0.0.1",
+            "auth_token": "token",
             "model": "NL22",
-            "pixel_layout": [{"panelId": 7}, {"panelId": 9}],
-            "pixel_count": 2,
+            "pixel_layout": [{"panelId": panel_id} for panel_id in panel_ids],
+            "pixel_count": len(panel_ids),
         }
     )
-    device = NanoleafDevice(MagicMock(), config)
-    device._sender = native
+    return NanoleafDevice(device_core(), config)
+
+
+@contextmanager
+def nanoleaf_panel(capture: CaptureNanoleafSenders) -> Iterator[None]:
+    with (
+        patch("ledfx.devices.nanoleaf.NanoleafSender", side_effect=capture.sender),
+        patch("ledfx.devices.nanoleaf.requests.put", side_effect=capture.put),
+    ):
+        yield
+
+
+async def test_nanoleaf_udp_uses_native_sender_and_rejects_short_frame() -> None:
+    capture = CaptureNanoleafSenders()
+    device = nanoleaf_device([7, 9])
+    with nanoleaf_panel(capture):
+        device.activate()
+        await settle(device)
+    native = capture.senders[0]
     device.flush(np.array([[17, 34, 51], [68, 85, 102]]))
     assert native._engine.captures()[0][0] == bytes.fromhex(
         "020701112233000109014455660001"
@@ -117,40 +165,75 @@ def test_nanoleaf_udp_uses_native_sender_and_rejects_short_frame() -> None:
     with pytest.raises(ValueError):
         device.flush(np.array([[1, 2, 3]]))
     assert len(native._engine.captures()) == 1
-    native.close()
+    await device.async_shutdown()
+    assert native.closed
 
 
-def test_nanoleaf_failed_replacement_preserves_live_sender() -> None:
-    config = NanoleafDevice.Config.model_validate(
-        {
-            "name": "test",
-            "ip_address": "127.0.0.1",
-            "model": "NL22",
-            "pixel_layout": [{"panelId": 7}],
-            "pixel_count": 1,
-        }
-    )
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
-    device = NanoleafDevice(core, config)
-    original = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(7,), mode="capture"
-    )
-    device._sender = original
-    device._destination = IPv4Address("127.0.0.1")
-    with (
-        patch(
-            "ledfx.devices.nanoleaf.requests.put",
-            return_value=SimpleNamespace(status_code=200),
-        ),
-        pytest.raises(ValueError),
-    ):
-        device.update_config(
-            {"pixel_layout": [{"panelId": 7}, {"panelId": 7}], "pixel_count": 2}
-        )
-    assert device._sender is original and not original.closed
+@pytest.mark.parametrize(
+    ("panel_ids", "refusal"),
+    [
+        pytest.param([7, 7], "unique", id="repeated panel ID"),
+        pytest.param([7, 256], "between 0 and 255", id="panel ID out of range"),
+    ],
+)
+async def test_nanoleaf_rejected_layout_keeps_the_live_sender(
+    panel_ids: list[int], refusal: str
+) -> None:
+    capture = CaptureNanoleafSenders()
+    device = nanoleaf_device([7])
+    device._virtuals_objs = []
+    with nanoleaf_panel(capture):
+        device.activate()
+        await settle(device)
+        new_layout = [{"panelId": panel_id} for panel_id in panel_ids]
+        with pytest.raises(ValueError, match=refusal):
+            device.update_config(
+                {"pixel_layout": new_layout, "pixel_count": len(panel_ids)}
+            )
+        await settle(device)
+    assert len(capture.senders) == 1 and not capture.senders[0].closed
     assert device.config.as_dict()["pixel_count"] == 1
-    original.close()
+    await device.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    "cleared_layout",
+    [pytest.param([], id="empty layout"), pytest.param(None, id="no layout")],
+)
+async def test_nanoleaf_clearing_the_layout_keeps_the_live_sender(
+    cleared_layout: list[dict[str, int]] | None,
+) -> None:
+    """Regression: once setup has read the panels, an edit that clears the
+    layout is refused, as building the sender refused it on main, so the
+    running output is kept."""
+    capture = CaptureNanoleafSenders()
+    device = nanoleaf_device([7])
+    with nanoleaf_panel(capture):
+        device.activate()
+        await settle(device)
+        with pytest.raises(ValueError, match="cleared"):
+            device.update_config({"pixel_layout": cleared_layout})
+        await settle(device)
+    assert len(capture.senders) == 1 and not capture.senders[0].closed
+    await device.async_shutdown()
+
+
+async def test_nanoleaf_new_address_sends_the_udp_command_there() -> None:
+    capture = CaptureNanoleafSenders()
+    device = nanoleaf_device([7])
+    device._virtuals_objs = []
+    with nanoleaf_panel(capture):
+        device.activate()
+        await settle(device)
+        device.update_config({"ip_address": "127.0.0.2"})
+        await settle(device)
+    assert capture.commands == [
+        "http://127.0.0.1:16021/api/v1/token/effects",
+        "http://127.0.0.2:16021/api/v1/token/effects",
+    ]
+    first, second = capture.senders
+    assert first.closed and not second.closed
+    await device.async_shutdown()
 
 
 def test_govee_real_flush_keeps_shared_socket_owner() -> None:
@@ -164,150 +247,31 @@ def test_govee_real_flush_keeps_shared_socket_owner() -> None:
     sink.release.assert_not_called()
 
 
-async def test_nanoleaf_dns_failure_stale_result_and_callback_ownership() -> None:
-    import asyncio
-    import threading
-
-    core = MagicMock()
-    core.loop = asyncio.get_running_loop()
-    config = NanoleafDevice.Config.model_validate(
-        {
-            "name": "test",
-            "ip_address": "127.0.0.1",
-            "model": "NL22",
-            "pixel_layout": [{"panelId": 7}],
-            "pixel_count": 1,
-        }
-    )
-    device = NanoleafDevice(core, config)
-    original = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(7,), mode="capture"
-    )
-    device._sender = original
-    device._destination = IPv4Address("127.0.0.1")
-    device._active = True
-    try:
-        with (
-            patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")),
-            patch(
-                "ledfx.devices.nanoleaf.look_up",
-                return_value=IPv4Address("127.0.0.2"),
-                create=True,
-            ),
-            patch(
-                "ledfx.devices.nanoleaf.NanoleafSender",
-                side_effect=OSError("candidate failed"),
-            ),
-            pytest.raises(OSError, match="candidate failed"),
-        ):
-            await device.resolve_address()
-        assert device._destination == IPv4Address("127.0.0.1")
-        assert device._sender is original and not original.closed
-
-        async def stale(*args: object) -> IPv4Address:
-            device.deactivate()
-            return IPv4Address("127.0.0.3")
-
-        with (
-            patch("ledfx.devices.look_up", side_effect=stale),
-            patch(
-                "ledfx.devices.nanoleaf.look_up",
-                side_effect=stale,
-                create=True,
-            ),
-        ):
-            await device.resolve_address()
-        assert device._destination == IPv4Address("127.0.0.1")
-        assert device._sender is None and original.closed
-        finished = threading.Event()
-
-        def callback() -> None:
-            def acquire() -> None:
-                with device.lock, device.device_lock:
-                    finished.set()
-
-            worker = threading.Thread(target=acquire)
-            worker.start()
-            assert finished.wait(2)
-            worker.join(2)
-
-        with (
-            patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.4")),
-            patch(
-                "ledfx.devices.nanoleaf.look_up",
-                return_value=IPv4Address("127.0.0.4"),
-                create=True,
-            ),
-        ):
-            await device.resolve_address(callback)
-        assert device._destination == IPv4Address("127.0.0.4") and finished.is_set()
-    finally:
-        device.deactivate()
-
-
-def test_nanoleaf_mode_changes_close_only_owned_sessions_and_rollback_rest_failure() -> (
-    None
-):
-    config = NanoleafDevice.Config.model_validate(
-        {
-            "name": "test",
-            "ip_address": "127.0.0.1",
-            "model": "NL22",
-            "pixel_layout": [{"panelId": 7}],
-            "pixel_count": 1,
-        }
-    )
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
-    device = NanoleafDevice(core, config)
-    original = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(7,), mode="capture"
-    )
-    unrelated = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(8,), mode="capture"
-    )
-    candidates: list[NanoleafSender] = []
-
-    def create(
-        *, destination: str, port: int, version: int, panel_ids: tuple[int, ...]
-    ) -> NanoleafSender:
-        candidate = NanoleafSender._test_sender(
-            destination=destination,
-            port=port,
-            version=version,
-            panel_ids=panel_ids,
-            mode="capture",
+async def test_nanoleaf_mode_change_closes_the_old_output_first() -> None:
+    capture = CaptureNanoleafSenders()
+    device = nanoleaf_device([7])
+    device._virtuals_objs = []
+    with nanoleaf_panel(capture):
+        device.activate()
+        await settle(device)
+        udp = capture.senders[0]
+        with patch("ledfx.devices.nanoleaf.put_tcp_frame") as put_tcp_frame:
+            put_tcp_frame.return_value.status_code = 200
+            device.update_config({"sync_mode": "TCP"})
+            await settle(device)
+            assert udp.closed
+            device.flush(np.array([[17, 34, 51]]))
+            async with asyncio.timeout(2):
+                while not put_tcp_frame.called:
+                    await asyncio.sleep(0.01)
+        put_tcp_frame.assert_called_once_with(
+            "http://127.0.0.1:16021/api/v1/token", "1 7 1 17 34 51 0 0"
         )
-        candidates.append(candidate)
-        return candidate
-
-    device._sender = original
-    device._destination = IPv4Address("127.0.0.1")
-    with (
-        patch.object(device, "_virtuals_objs", list[object]()),
-        patch("ledfx.devices.nanoleaf.NanoleafSender", side_effect=create),
-        patch(
-            "ledfx.devices.nanoleaf.requests.put",
-            return_value=SimpleNamespace(status_code=200),
-        ) as rest,
-    ):
-        device.update_config({"sync_mode": "TCP"})
-        assert original.closed and device._sender is None and not unrelated.closed
-        device.flush(np.array([[17, 34, 51]]))
-        # The frame waits for the loop, which sends it off the render
-        # thread (tests/test_nanoleaf_tcp_flush.py).
-        rest.assert_not_called()
-        rest.return_value = SimpleNamespace(status_code=400)
-        with pytest.raises(OSError):
-            device.update_config({"sync_mode": "UDP"})
-        assert device.config.sync_mode == "TCP" and device._sender is None
-        assert candidates[-1].closed and not unrelated.closed
-        rest.return_value = SimpleNamespace(status_code=200)
         device.update_config({"sync_mode": "UDP"})
-        assert device._sender is candidates[-1] and not candidates[-1].closed
-        device.deactivate()
-        assert candidates[-1].closed and not unrelated.closed
-    unrelated.close()
+        await settle(device)
+    assert len(capture.senders) == 2 and not capture.senders[1].closed
+    await device.async_shutdown()
+    assert capture.senders[1].closed
 
 
 def twinkly_control(coordinates: list[dict[str, int]]) -> MagicMock:
@@ -456,59 +420,33 @@ async def test_twinkly_saves_a_detected_pixel_count_in_the_stored_entry() -> Non
 
 @pytest.mark.parametrize("status", [302, 401, 403, 500])
 @pytest.mark.parametrize("replacement", ["config", "dns"])
-async def test_nanoleaf_rejected_rest_never_replaces_healthy_session(
+async def test_nanoleaf_rejected_streaming_command_closes_its_sender(
     status: int, replacement: str
 ) -> None:
-    import asyncio
-
-    core = MagicMock()
-    core.loop = asyncio.get_running_loop()
-    core.virtuals = dict[str, object]()
-    config = NanoleafDevice.Config.model_validate(
-        {
-            "name": "test",
-            "ip_address": "127.0.0.1",
-            "model": "NL22",
-            "pixel_layout": [{"panelId": 7}],
-            "pixel_count": 1,
-        }
-    )
-    device = NanoleafDevice(core, config)
-    original = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(7,), mode="capture"
-    )
-    candidate = NanoleafSender._test_sender(
-        destination="127.0.0.2", port=60222, version=1, panel_ids=(7,), mode="capture"
-    )
-    device._sender = original
-    device._destination = IPv4Address("127.0.0.1")
-    device._online = True
-    generation = device._generation
-    try:
+    capture = CaptureNanoleafSenders()
+    device = nanoleaf_device([7])
+    device._virtuals_objs = []
+    with nanoleaf_panel(capture):
+        device.activate()
+        await settle(device)
+        original = capture.senders[0]
+        rejecting = MagicMock(return_value=SimpleNamespace(status_code=status))
         with (
-            patch.object(device, "_virtuals_objs", list[object]()),
-            patch("ledfx.devices.nanoleaf.NanoleafSender", return_value=candidate),
+            patch("ledfx.devices.nanoleaf.requests.put", rejecting),
             patch(
-                "ledfx.devices.nanoleaf.requests.put",
-                return_value=SimpleNamespace(status_code=status),
+                "ledfx.devices.look_up",
+                AsyncMock(return_value=IPv4Address("127.0.0.2")),
             ),
-            patch(
-                "ledfx.devices.nanoleaf.look_up", return_value=IPv4Address("127.0.0.2")
-            ),
-            pytest.raises(OSError, match="activation"),
         ):
             if replacement == "config":
                 device.update_config({"ip_address": "127.0.0.2"})
             else:
                 await device.resolve_address()
-        assert candidate.closed and not original.closed
-        assert device._sender is original and device._destination == IPv4Address(
-            "127.0.0.1"
-        )
-        assert device.config.ip_address == "127.0.0.1" and device._online
-        assert device._generation == generation
-        device.flush(np.array([[17, 34, 51]]))
-        assert original._engine.captures()[0][0] == bytes.fromhex("0107011122330001")
-    finally:
-        original.close()
-        candidate.close()
+            await settle(device)
+    # Break-before-make: the old session closed for the new address, and
+    # the rejected one is closed too. Still wanted: it retries.
+    candidate = capture.senders[1]
+    assert original.closed and candidate.closed
+    assert not device.online and device.is_activation_requested()
+    assert device.destination == IPv4Address("127.0.0.2")
+    await device.async_shutdown()
