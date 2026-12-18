@@ -152,3 +152,32 @@ async def test_probing_a_wled_asks_only_for_its_info() -> None:
         await device.async_initialize()
     assert requested == ["http://127.0.0.1/json/info"]
     await device.async_shutdown()
+
+
+def no_nodes_reply(url: str, *, timeout: float) -> requests.Response:
+    reply = requests.Response()
+    reply.status_code = 200
+    reply._content = b'{"nodes": []}'
+    return reply
+
+
+async def test_a_wled_that_was_never_probed_still_answers_for_its_nodes() -> None:
+    """The add endpoint asks a new WLED for its nodes. If the device's own
+    probe had failed, its JSON API helper was None there."""
+    requested: list[str] = []
+
+    def get(url: str, *, timeout: float) -> requests.Response:
+        requested.append(url)
+        return no_nodes_reply(url, timeout=timeout)
+
+    device = WLEDDevice(
+        device_core(),
+        WLEDDevice.Config.model_validate(
+            {"name": "kitchen", "ip_address": "wled-kitchen.local", "pixel_count": 30}
+        ),
+    )
+    with patch("ledfx.utils.requests.get", side_effect=get):
+        nodes = await device.wled.get_nodes()
+    assert nodes == {"nodes": []}
+    assert requested == ["http://wled-kitchen.local/json/nodes"]
+    await device.async_shutdown()

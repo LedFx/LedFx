@@ -98,8 +98,10 @@ def send_to_port(stack: ExitStack, device: WLEDDevice, mode: str, port: int) -> 
                 side_effect=SocketE131Senders(port).sender,
             )
         )
+    elif mode == "UDP":
+        device.sync_modes.udp.port = port
     else:
-        device.device_configs[mode]["port"] = port
+        device.sync_modes.ddp.port = port
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -577,3 +579,28 @@ async def test_a_new_address_for_the_same_host_is_probed_again(found_by: str) ->
     assert host.probed == ["127.0.0.1", "127.0.0.2"]
     assert device.destination == IPv4Address("127.0.0.2")
     await device.async_shutdown()
+
+
+class AddressRecorder:
+    """Stands in for ledfx.utils.WLED: records the address each one is
+    made for."""
+
+    def __init__(self) -> None:
+        self.addresses: list[str] = []
+
+    def __call__(self, address: str) -> MagicMock:
+        self.addresses.append(address)
+        return fake_wled(1)
+
+
+async def test_the_json_api_follows_a_new_address() -> None:
+    device = wled("DDP", address="wled-kitchen.local")
+    recorder = AddressRecorder()
+    with patch("ledfx.devices.wled.WLED", side_effect=recorder):
+        await device.wled.get_segments()
+        device.update_config({"ip_address": "wled-hall.local"})
+        await device.wled.get_segments()
+        with patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")):
+            await device.resolve_address()
+        await device.wled.get_segments()
+    assert recorder.addresses == ["wled-kitchen.local", "wled-hall.local", "127.0.0.2"]
