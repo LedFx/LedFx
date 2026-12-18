@@ -1,9 +1,8 @@
 """A melbank band with no FFT bin in it is filled, and nothing divides 0 by 0.
 
-aubio-ledfx 0.5.0 builds a triangle too narrow to hold an FFT bin as all
-zeros, as librosa does. At LedFx's settings (30 kHz, FFT 4096, bins 7.3 Hz
-apart) the 20-350 Hz bank has such bands at 64 and 100 samples. The tests
-pass with the pinned aubio-ledfx and with 0.5.0.
+aubio-ledfx (0.5.0 on) builds a triangle too narrow to hold an FFT bin as
+all zeros, as librosa does. At LedFx's settings (30 kHz, FFT 4096, bins
+7.3 Hz apart) the 20-350 Hz bank has such bands at 64 and 100 samples.
 """
 
 import aubio

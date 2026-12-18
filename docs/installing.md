@@ -102,7 +102,7 @@ To install on macOS (Apple Silicon) first ensure you have Python 3.11 through
     $ source ~/ledfx-venv/bin/activate
     $ export CFLAGS="-Wno-incompatible-function-pointer-types"
     $ pip install numpy>=2.0.0 --no-cache-dir
-    $ pip install aubio-ledfx>=0.4.11 --no-cache-dir
+    $ pip install aubio-ledfx>=0.5.1 --no-cache-dir
     $ pip install --force-reinstall ledfx
     $ ledfx --open-ui
     ```
@@ -112,7 +112,7 @@ To install on macOS (Apple Silicon) first ensure you have Python 3.11 through
     ``` console
     $ pip uninstall numpy aubio-ledfx
     $ pip install numpy>=2.0.0 --no-cache-dir
-    $ pip install aubio-ledfx>=0.4.11 --no-cache-dir
+    $ pip install aubio-ledfx>=0.5.1 --no-cache-dir
     ```
 
 3.  Launch LedFx with the `--open-ui` option to launch the back end and automatically open the front end in the browser:

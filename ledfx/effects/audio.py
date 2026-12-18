@@ -73,41 +73,8 @@ MIN_MIDI = 21
 MAX_MIDI = 108
 
 
-@cache
-def pyinfft_supported() -> bool:
-    """Whether the installed aubio has the pyinfft pitch method.
-
-    aubio-ledfx 0.5.0 added it. The check builds one detector, once per
-    process: an older aubio raises on a method name it does not know.
-    """
-    try:
-        # pyrefly: ignore[missing-attribute]
-        aubio.pitch("pyinfft", 2048, 512, 44100)
-    except (ValueError, RuntimeError):
-        return False
-    return True
-
-
-# The pyinfft fallback is logged once per process, not on every audio restart.
-_pyinfft_fallback_warned = False
-
-
 def create_pitch(method: str, tolerance: float, *fft_params: int):
-    """aubio's pitch detector for method, reporting MIDI note numbers.
-
-    pyinfft needs aubio-ledfx 0.5.0 or later. With an older aubio-ledfx it
-    falls back to yinfft, with a warning.
-    """
-    global _pyinfft_fallback_warned
-    if method == "pyinfft" and not pyinfft_supported():
-        if not _pyinfft_fallback_warned:
-            _pyinfft_fallback_warned = True
-            _LOGGER.warning(
-                "Pitch method 'pyinfft' needs aubio-ledfx 0.5.0 or later "
-                "(installed: %s); using 'yinfft'.",
-                getattr(aubio, "version", "unknown"),
-            )
-        method = "yinfft"
+    """aubio's pitch detector for method, reporting MIDI note numbers."""
     # pyrefly: ignore[missing-attribute]
     pitch = aubio.pitch(method, *fft_params)
     pitch.set_unit("midi")
@@ -1262,18 +1229,6 @@ TEMPO_RANGE_BPM: dict[str, float] = {"slow": 90.0, "house": 128.0, "fast": 170.0
 _LIVE_ANALYSIS_KEYS = frozenset({"tempo_range", "tempo_bpm", "beat_oscillator_source"})
 
 
-def tempo_prior_supported() -> bool:
-    """Whether the installed aubio can centre the tempo prior (0.5.0+)."""
-    # pyrefly: ignore[missing-attribute]
-    return hasattr(aubio.tempo, "set_prior")
-
-
-def tempo_phase_supported() -> bool:
-    """Whether the installed aubio reports the beat phase (0.5.0+)."""
-    # pyrefly: ignore[missing-attribute]
-    return hasattr(aubio.tempo, "get_phase")
-
-
 def tempo_prior_bpm(config: AudioConfig) -> float | None:
     """The prior centre config asks for, or None to keep aubio's own."""
     if config.tempo_range == "auto":
@@ -1283,18 +1238,8 @@ def tempo_prior_bpm(config: AudioConfig) -> float | None:
     return TEMPO_RANGE_BPM[config.tempo_range]
 
 
-# Each fallback warning is logged once per process, not on every audio restart.
-_tempo_warnings: set[str] = set()
-
-
-def _warn_tempo_once(key: str, message: str, *args: object) -> None:
-    if key not in _tempo_warnings:
-        _tempo_warnings.add(key)
-        _LOGGER.warning(message, *args)
-
-
 class _TempoPrior(Protocol):
-    """The part of aubio.tempo (0.5.0+) that sets the tempo prior."""
+    """The part of aubio.tempo that sets the tempo prior."""
 
     def get_prior(self) -> float: ...
     def get_prior_width(self) -> float: ...
@@ -1307,15 +1252,6 @@ def apply_tempo_prior(tracker: object, config: AudioConfig) -> None:
     on "auto" is left alone; one with another centre goes back to aubio's
     120 bpm."""
     centre = tempo_prior_bpm(config)
-    if not tempo_prior_supported():
-        if centre is not None:
-            _warn_tempo_once(
-                "prior",
-                "tempo_range needs aubio-ledfx 0.5.0 or later (installed: %s); "
-                "ignoring it.",
-                getattr(aubio, "version", "unknown"),
-            )
-        return
     tempo = cast(_TempoPrior, tracker)
     if centre is None:
         centre = AUBIO_DEFAULT_TEMPO_PRIOR_BPM
@@ -1331,17 +1267,7 @@ def apply_tempo_prior(tracker: object, config: AudioConfig) -> None:
 
 def phase_oscillator_enabled(config: AudioConfig) -> bool:
     """Whether config's beat oscillator follows aubio's beat phase."""
-    if config.beat_oscillator_source != "phase":
-        return False
-    if not tempo_phase_supported():
-        _warn_tempo_once(
-            "phase",
-            "beat_oscillator_source 'phase' needs aubio-ledfx 0.5.0 or later "
-            "(installed: %s); using 'beats'.",
-            getattr(aubio, "version", "unknown"),
-        )
-        return False
-    return True
+    return config.beat_oscillator_source == "phase"
 
 
 # Onset detection window, in samples at MIC_RATE (the hop stays one frame).
@@ -1370,24 +1296,6 @@ def onset_window(hop: int) -> int:
     while window < hop:
         window *= 2
     return window
-
-
-# aubio-ledfx 0.5.0 added the superflux onset method and the low-latency peak
-# picker together, so one check covers both.
-def onset_low_latency_supported() -> bool:
-    """Whether the installed aubio has superflux and set_low_latency."""
-    # pyrefly: ignore[missing-attribute]
-    return hasattr(aubio.onset, "set_low_latency")
-
-
-# Each fallback warning is logged once per process, not on every audio restart.
-_onset_warnings: set[str] = set()
-
-
-def _warn_once(key: str, message: str, *args: object) -> None:
-    if key not in _onset_warnings:
-        _onset_warnings.add(key)
-        _LOGGER.warning(message, *args)
 
 
 # superflux is never run with a shorter window: at 1024 samples no threshold
@@ -1461,38 +1369,15 @@ def create_onset(
     LOW_LATENCY_THRESHOLDS for the method actually built and its window. With
     aubio's default picker, it comes from thresholds (by method) when given,
     else aubio's own. The threshold is set last, since set_low_latency resets it.
-
-    Without superflux support (aubio-ledfx before 0.5.0), superflux falls back
-    to hfc and low_latency is ignored, each with a warning.
     """
-    supported = onset_low_latency_supported()
     if method == "superflux":
-        if supported:
-            window = max(window, SUPERFLUX_MIN_WINDOW)
-        else:
-            _warn_once(
-                "superflux",
-                "Onset method 'superflux' needs aubio-ledfx 0.5.0 or later "
-                "(installed: %s); using 'hfc'.",
-                getattr(aubio, "version", "unknown"),
-            )
-            method = "hfc"
+        window = max(window, SUPERFLUX_MIN_WINDOW)
     # pyrefly: ignore[missing-attribute]
     onset = aubio.onset(method, window, hop, samplerate)
-    if low_latency != "auto" and not supported:
-        _warn_once(
-            "low_latency",
-            "onset_low_latency needs aubio-ledfx 0.5.0 or later "
-            "(installed: %s); ignoring it.",
-            getattr(aubio, "version", "unknown"),
-        )
-    picker_on = False
-    if supported:
-        if low_latency != "auto":
-            # Resets the threshold and delay to the mode's defaults.
-            onset.set_low_latency(int(low_latency == "on"))
-        picker_on = bool(onset.get_low_latency())
-    if picker_on:
+    if low_latency != "auto":
+        # Resets the threshold and delay to the mode's defaults.
+        onset.set_low_latency(int(low_latency == "on"))
+    if onset.get_low_latency():
         threshold = low_latency_threshold(method, window)
     else:
         threshold = (thresholds or {}).get(method)

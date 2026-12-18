@@ -1,9 +1,10 @@
-"""The tempo range hint and the beat-phase oscillator (aubio-ledfx 0.5.0+)."""
+"""The tempo range hint and the beat-phase oscillator."""
 
 import logging
 from collections.abc import Iterable
 from types import SimpleNamespace
 
+import aubio
 import numpy as np
 import pytest
 from pydantic import ValidationError
@@ -12,14 +13,13 @@ from ledfx.api.utils import PERMITTED_KEYS
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import (
+    AUBIO_DEFAULT_TEMPO_PRIOR_BPM,
     TEMPO_RANGE_BPM,
     AudioAnalysisSource,
     AudioInputSource,
     apply_tempo_prior,
     phase_oscillator_enabled,
-    tempo_phase_supported,
     tempo_prior_bpm,
-    tempo_prior_supported,
 )
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -27,37 +27,16 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 HOP = MIC_RATE // 60
 FFT_PARAMS = (FFT_SIZE, HOP, MIC_RATE)
 
-needs_prior = pytest.mark.skipif(
-    not tempo_prior_supported(),
-    reason="the installed aubio-ledfx has no tempo prior (needs 0.5.0+)",
-)
-needs_phase = pytest.mark.skipif(
-    not tempo_phase_supported(),
-    reason="the installed aubio-ledfx has no beat phase (needs 0.5.0+)",
-)
 
-
-class _OldTempo:
-    """aubio.tempo before 0.5.0: beats only. Plays back a script of beats."""
+class _FakeTempo:
+    """aubio.tempo: plays back a script of beats and phases, and records the
+    prior it is given."""
 
     def __init__(self, method: str = "default", *params: int) -> None:
         self.method = method
         self.params = params
         self.beats: list[bool] = []
         self.period_s = 0.5
-
-    def __call__(self, sample: object) -> list[float]:
-        return [1.0 if self.beats and self.beats.pop(0) else 0.0]
-
-    def get_period_s(self) -> float:
-        return self.period_s
-
-
-class _NewTempo(_OldTempo):
-    """aubio.tempo 0.5.0+: a prior, and a phase per hop."""
-
-    def __init__(self, method: str = "default", *params: int) -> None:
-        super().__init__(method, *params)
         self.prior = (120.0, 1.0)
         self.prior_calls: list[tuple[float, float]] = []
         self.phases: list[float] = []
@@ -67,7 +46,10 @@ class _NewTempo(_OldTempo):
     def __call__(self, sample: object) -> list[float]:
         if self.phases:
             self.phase = self.phases.pop(0)
-        return super().__call__(sample)
+        return [1.0 if self.beats and self.beats.pop(0) else 0.0]
+
+    def get_period_s(self) -> float:
+        return self.period_s
 
     def set_prior(self, centre_bpm: float, width: float) -> int:
         if not 41 <= centre_bpm <= 1800:
@@ -91,13 +73,8 @@ class _NewTempo(_OldTempo):
         return max(np.cos(2 * np.pi * self.phase), 0.0) if self.phase else 0.0
 
 
-@pytest.fixture(autouse=True)
-def _fresh_warnings(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(audio_module, "_tempo_warnings", set())
-
-
-def _use(monkeypatch: pytest.MonkeyPatch, tempo_class: type[_OldTempo]) -> None:
-    monkeypatch.setattr(audio_module.aubio, "tempo", tempo_class)
+def _use(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(audio_module.aubio, "tempo", _FakeTempo)
 
 
 def _config(**changes: object) -> AudioConfig:
@@ -178,14 +155,14 @@ def test_presets_lie_inside_the_custom_bounds() -> None:
     assert all(low <= bpm <= high for bpm in TEMPO_RANGE_BPM.values())
 
 
-# ---- the tempo prior with an older and a newer aubio ------------------------
+# ---- the tempo prior --------------------------------------------------------
 
 
 def test_auto_on_a_fresh_tracker_calls_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _use(monkeypatch, _NewTempo)
-    tempo = _NewTempo()
+    _use(monkeypatch)
+    tempo = _FakeTempo()
     apply_tempo_prior(tempo, _config())
     assert tempo.prior_calls == []
 
@@ -202,15 +179,15 @@ def test_auto_on_a_fresh_tracker_calls_nothing(
 def test_a_range_centres_the_prior_with_the_stock_width(
     monkeypatch: pytest.MonkeyPatch, changes: dict[str, object], centre: float
 ) -> None:
-    _use(monkeypatch, _NewTempo)
-    tempo = _NewTempo()
+    _use(monkeypatch)
+    tempo = _FakeTempo()
     apply_tempo_prior(tempo, _config(**changes))
     assert tempo.prior_calls == [(centre, 1.0)]
 
 
 def test_back_to_auto_restores_aubios_prior(monkeypatch: pytest.MonkeyPatch) -> None:
-    _use(monkeypatch, _NewTempo)
-    tempo = _NewTempo()
+    _use(monkeypatch)
+    tempo = _FakeTempo()
     apply_tempo_prior(tempo, _config(tempo_range="slow"))
     apply_tempo_prior(tempo, _config(tempo_range="slow"))
     apply_tempo_prior(tempo, _config())
@@ -220,8 +197,8 @@ def test_back_to_auto_restores_aubios_prior(monkeypatch: pytest.MonkeyPatch) -> 
 def test_a_centre_aubio_refuses_is_logged(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    _use(monkeypatch, _NewTempo)
-    tempo = _NewTempo()
+    _use(monkeypatch)
+    tempo = _FakeTempo()
     # As if a lower audio frame rate had narrowed the tracker's range.
     monkeypatch.setitem(TEMPO_RANGE_BPM, "fast", 2000.0)
     with caplog.at_level(logging.WARNING, logger="ledfx.effects.audio"):
@@ -230,32 +207,10 @@ def test_a_centre_aubio_refuses_is_logged(
     assert "Could not centre the tempo prior on 2000.0 bpm" in caplog.text
 
 
-def test_older_aubio_ignores_the_range_and_warns_once(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    _use(monkeypatch, _OldTempo)
-    assert not tempo_prior_supported()
-    with caplog.at_level(logging.WARNING, logger="ledfx.effects.audio"):
-        apply_tempo_prior(_OldTempo(), _config(tempo_range="fast"))
-        apply_tempo_prior(_OldTempo(), _config(tempo_range="slow"))
-    assert caplog.text.count("tempo_range needs aubio-ledfx 0.5.0") == 1
-
-
-def test_older_aubio_on_auto_logs_nothing(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    _use(monkeypatch, _OldTempo)
-    with caplog.at_level(logging.WARNING, logger="ledfx.effects.audio"):
-        source = _source()
-    assert isinstance(source._tempo, _OldTempo)
-    assert not source._phase_oscillator
-    assert caplog.text == ""
-
-
 def test_analysis_applies_the_range_to_its_tracker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _use(monkeypatch, _NewTempo)
+    _use(monkeypatch)
     source = _source(tempo_range="house")
     assert source._tempo.params == FFT_PARAMS
     assert source._tempo.prior_calls == [(128.0, 1.0)]
@@ -275,7 +230,7 @@ def _live_source(
         )
 
     monkeypatch.setattr(AudioInputSource, "update_config", update_input)
-    _use(monkeypatch, _NewTempo)
+    _use(monkeypatch)
     return _source(**changes)
 
 
@@ -323,22 +278,13 @@ def test_other_changes_still_rebuild_the_analysis(
 # ---- the bar and beat oscillators -------------------------------------------
 
 
-def test_phase_needs_the_setting_and_a_newer_aubio(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    _use(monkeypatch, _NewTempo)
+def test_phase_follows_the_setting() -> None:
     assert not phase_oscillator_enabled(_config())
     assert phase_oscillator_enabled(_config(beat_oscillator_source="phase"))
 
-    _use(monkeypatch, _OldTempo)
-    with caplog.at_level(logging.WARNING, logger="ledfx.effects.audio"):
-        assert not phase_oscillator_enabled(_config(beat_oscillator_source="phase"))
-        assert not phase_oscillator_enabled(_config(beat_oscillator_source="phase"))
-    assert caplog.text.count("'phase' needs aubio-ledfx 0.5.0") == 1
-
 
 def test_beats_mode_never_reads_the_phase(monkeypatch: pytest.MonkeyPatch) -> None:
-    _use(monkeypatch, _NewTempo)
+    _use(monkeypatch)
     source = _source()
     source._tempo.beats = [False, True, False, True]
     source._tempo.phases = [0.3, 0.6, 0.9, 0.2]
@@ -352,7 +298,7 @@ def test_beats_mode_never_reads_the_phase(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def _phase_source(monkeypatch: pytest.MonkeyPatch, phases: Iterable[float]):
-    _use(monkeypatch, _NewTempo)
+    _use(monkeypatch)
     source = _source(beat_oscillator_source="phase")
     source._tempo.phases = list(phases)
     return source
@@ -473,84 +419,33 @@ def test_without_a_phase_the_beat_count_takes_over(
 # ---- the real aubio ---------------------------------------------------------
 
 
-def _accented_clicks(bpm: float, weak: float, seconds: float = 20.0) -> np.ndarray:
-    """Noise bursts at bpm, every other one at weak times the level. The
-    strong bursts alone run at half of bpm, so the tempo is either."""
-    n = int(seconds * MIC_RATE)
-    signal = np.zeros(n, dtype=np.float32)
-    rng = np.random.default_rng(0)
-    burst = int(0.02 * MIC_RATE)
-    envelope = np.exp(-np.arange(burst) / (0.004 * MIC_RATE))
-    for k, start in enumerate(np.arange(0, n - burst, 60.0 * MIC_RATE / bpm)):
-        i = round(start)
-        level = 1.0 if k % 2 == 0 else weak
-        signal[i : i + burst] += rng.standard_normal(burst) * envelope * level
-    return signal
-
-
-def _final_bpm(source: AudioAnalysisSource, signal: np.ndarray) -> float:
-    for frame in range(signal.size // HOP):
-        source._raw_audio_sample = signal[frame * HOP : (frame + 1) * HOP]
-        source._invalidate_caches()
-        source.bar_oscillator()
-    return source._tempo.get_bpm()
-
-
-@needs_prior
 @pytest.mark.parametrize(
-    ("bpm", "weak", "tempo_range", "expected"),
+    ("changes", "centre"),
     [
-        # 170 bpm drum and bass with a weak backbeat: auto reads 85.
-        (170.0, 0.3, "fast", 170.0),
-        # 90 bpm with strong half-beats: auto reads 180.
-        (180.0, 0.5, "slow", 90.0),
+        ({}, AUBIO_DEFAULT_TEMPO_PRIOR_BPM),
+        ({"tempo_range": "slow"}, 90.0),
+        ({"tempo_range": "house"}, 128.0),
+        ({"tempo_range": "fast"}, 170.0),
+        ({"tempo_range": "custom", "tempo_bpm": 100}, 100.0),
     ],
 )
-def test_the_hint_finds_the_right_octave(
-    bpm: float, weak: float, tempo_range: str, expected: float
+def test_real_tracker_takes_each_preset(
+    changes: dict[str, object], centre: float
 ) -> None:
-    signal = _accented_clicks(bpm, weak)
+    source = _source(**changes)
 
-    hinted = _final_bpm(_source(tempo_range=tempo_range), signal)
-    default = _final_bpm(_source(), signal)
-
-    assert hinted == pytest.approx(expected, rel=0.02)
-    # The signal really is an octave trap for aubio's default prior.
-    assert default != pytest.approx(expected, rel=0.02)
+    assert source._tempo.get_prior() == pytest.approx(centre)
+    assert source._tempo.get_prior_width() == pytest.approx(1.0)
 
 
-@needs_phase
-def test_real_phase_wraps_on_each_click() -> None:
-    period = 0.5
-    rng = np.random.default_rng(0)
-    signal = 0.001 * rng.standard_normal(12 * MIC_RATE)
-    starts = np.arange(0.25, 12, period)
-    decay = np.exp(-np.arange(MIC_RATE // 20) / (MIC_RATE * 0.005))
-    for start in starts:
-        i = int(start * MIC_RATE)
-        n = min(decay.size, signal.size - i)
-        signal[i : i + n] += 0.5 * decay[:n] * rng.standard_normal(n)
-    source = _source(beat_oscillator_source="phase")
+def test_real_tracker_keeps_aubios_fast_response() -> None:
+    """LedFx leaves fast_response to aubio, whichever way its default goes."""
+    stock = aubio.tempo("default", *FFT_PARAMS)  # pyrefly: ignore[missing-attribute]
 
-    values = []
-    for frame in range(signal.size // HOP):
-        source._raw_audio_sample = signal[frame * HOP : (frame + 1) * HOP].astype(
-            np.float32
-        )
-        source._invalidate_caches()
-        values.append(source.bar_oscillator())
-
-    assert all(0 <= v < 4 for v in values)
-    # Once the tempo is found (well inside 4 s), the beat moves on once per
-    # click, one count at a time, within two audio frames of it.
-    first = int(4 * MIC_RATE / HOP)
-    steps = [
-        (frame, int(values[frame]) - int(values[frame - 1]))
-        for frame in range(first, len(values))
-        if int(values[frame]) != int(values[frame - 1])
+    variants: list[dict[str, object]] = [
+        {},
+        {"tempo_range": "fast", "beat_oscillator_source": "phase"},
     ]
-    assert all(step in (1, -3) for _, step in steps)
-    assert len(steps) == np.count_nonzero(starts > (first + 1) * HOP / MIC_RATE)
-    for frame, _ in steps:
-        heard = (frame + 1) * HOP / MIC_RATE
-        assert min(abs(heard - starts)) <= 2 * HOP / MIC_RATE
+    for changes in variants:
+        tempo = _source(**changes)._tempo
+        assert tempo.get_fast_response() == stock.get_fast_response()

@@ -11,13 +11,11 @@ Caution: The defaults are default for a reason!
 The `schmitt` and `specacf` pitch methods are no longer offered, and a saved
 config that uses either loads as `yinfft`.
 
-The `superflux` onset method needs aubio-ledfx 0.5.0 or later and is not in
-aubio's own documentation. It is log-mel spectral flux with a maximum filter
-(SuperFlux, Böck and Widmer 2013), computed causally, and always runs with a
-4096-sample window. It reports onsets sooner than `hfc` but misses more of
-them in full mixes. For faster onsets on most music, use `hfc` with
-`onset_low_latency` set to `on`. With an older aubio-ledfx, LedFx logs a
-warning and uses `hfc`.
+The `superflux` onset method is not in aubio's own documentation. It is
+log-mel spectral flux with a maximum filter (SuperFlux, Böck and Widmer
+2013), computed causally, and always runs with a 4096-sample window. It
+reports onsets sooner than `hfc` but misses more of them in full mixes. For
+faster onsets on most music, use `hfc` with `onset_low_latency` set to `on`.
 
 `onset_low_latency` picks how onsets are confirmed: `on` reports each onset
 on the frame of its peak, 40-60 ms sooner, and `off` waits a few frames to
@@ -26,18 +24,14 @@ other methods, which detect fewer onsets correctly with it on. With it on,
 LedFx raises the detection threshold for each method and window, so that
 sustained pads and strings do not set off onsets.
 
-The `pyinfft` pitch method needs aubio-ledfx 0.5.0 or later and is not in
-aubio's own documentation. It is probabilistic YIN (pYIN, Mauch and Dixon
-2014) on top of `yinfft`, computed causally: it follows the most likely note
-over time, so it jumps between notes far less often on music, but takes a few
-hundred milliseconds to follow a leap of an octave or more. It reports no pitch
-when it judges a frame unvoiced, and `pitch_tolerance` has no effect on it.
-With an older aubio-ledfx, LedFx logs a warning and uses `yinfft`.
+The `pyinfft` pitch method is not in aubio's own documentation. It is
+probabilistic YIN (pYIN, Mauch and Dixon 2014) on top of `yinfft`, computed
+causally: it follows the most likely note over time, so it jumps between
+notes far less often on music, but takes a few hundred milliseconds to
+follow a leap of an octave or more. It reports no pitch when it judges a
+frame unvoiced, and `pitch_tolerance` has no effect on it.
 
 ## Tempo range and beat oscillator
-
-These need aubio-ledfx 0.5.0 or later. With an older aubio-ledfx, LedFx logs a
-warning once and carries on as before.
 
 `tempo_range` tells the beat tracker what tempo to expect. aubio prefers
 tempos near 120 bpm, so music far from it can be followed at double or half
