@@ -311,7 +311,7 @@ class NanoleafDevice(NetworkedDevice):
             _LOGGER.warning("%s WriteTCP failure: %s", self.name, error)
 
     @override
-    async def async_shutdown(self) -> None:
+    async def _drain(self) -> None:
         """Send the last frame, the black one the virtuals flushed at
         shutdown, before the core stops the executor."""
         # Let a sender queued by that flush start.

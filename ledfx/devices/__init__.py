@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
 from functools import cached_property, partial
-from typing import TYPE_CHECKING, Annotated, ClassVar
+from typing import TYPE_CHECKING, Annotated, ClassVar, final
 
 import numpy as np
 import serial
@@ -289,8 +289,26 @@ class Device(BaseRegistry):
         self._active = False
         # self.flush(np.zeros((self.pixel_count, 3)))
 
+    @final
     async def async_shutdown(self) -> None:
-        """Drain device-owned work before the core stops its executor."""
+        """Stop the device's output, then drain its background work, before
+        the core stops its executor. Loop only.
+
+        Subclasses override the two steps, not this method, so the order
+        holds for every device and no override has to chain to super()."""
+        await self._stop_output()
+        await self._drain()
+
+    async def _stop_output(self) -> None:
+        """Stop wanting output and close it. Called first by async_shutdown.
+        Loop only."""
+
+    async def _drain(self) -> None:
+        """Wait for the device's own background work (service tasks, cleanup
+        retries). Called last by async_shutdown, once _stop_output has
+        returned, which it does at its timeout with the output maybe
+        still closing: this must not rely on the output being closed.
+        Loop only."""
 
     def set_offline(self):
         self.deactivate()
@@ -621,6 +639,15 @@ class NetworkedDevice(Device):
             return self._destination
 
 
+async def shut_down(device: Device) -> None:
+    """Shut device down, logging a failure: the other devices still shut
+    down."""
+    try:
+        await device.async_shutdown()
+    except Exception:
+        _LOGGER.warning("Device %s: async shutdown failed", device.id, exc_info=True)
+
+
 def available_com_ports() -> list[str]:
     """No port ("") plus the serial ports present now."""
     return ["", *(p.device for p in serial.tools.list_ports.comports())]
@@ -725,11 +752,9 @@ class DeviceManager(RegistryLoader[Device]):
         return None
 
     async def async_shutdown_devices(self) -> None:
-        for device in self.values():
-            try:
-                await device.async_shutdown()
-            except Exception:  # noqa: BLE001 - drain the other devices too
-                _LOGGER.warning("Device async shutdown failed")
+        """Shut every device down at once. Each waits up to its own
+        timeout for its output to close: together, not one after another."""
+        await asyncio.gather(*(shut_down(device) for device in list(self.values())))
 
     async def async_initialize_devices(self):
         tasks = [

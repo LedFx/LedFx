@@ -621,10 +621,13 @@ class HueDevice(NetworkedDevice):
                 return
 
     @override
-    async def async_shutdown(self) -> None:
+    async def _stop_output(self) -> None:
         with self.device_lock:
             self._shutting_down = True
         self.deactivate()
+
+    @override
+    async def _drain(self) -> None:
         # Flush callbacks queued from render threads before taking task snapshots.
         await asyncio.sleep(0)
         self._stop_service()
