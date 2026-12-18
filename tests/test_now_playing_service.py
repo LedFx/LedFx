@@ -314,6 +314,20 @@ class TestNowPlayingServiceSetArtworkUrl:
 
 
 class TestNowPlayingServiceSetArtworkBytes:
+    @pytest.mark.parametrize("deleted", [True, False])
+    def test_same_bytes_restore_edited_asset(self, service, deleted):
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))
+        data = _make_test_png()
+        assert service.set_artwork_bytes("sendspin", data, "image/png", url="a")
+        path = Path(service.get_current().artwork.cache_key)
+        if deleted:
+            path.unlink()
+        else:
+            path.write_bytes(b"x" * len(data))
+        assert service.set_artwork_bytes("sendspin", data, "image/png", url="b")
+        assert path.read_bytes() == data
+        assert service.get_current().artwork.url == "b"
+
     @pytest.mark.parametrize("fail_copy", [False, True])
     def test_assets_on_separate_mount(self, service, fail_copy):
         service.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))

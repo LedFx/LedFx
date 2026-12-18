@@ -12,6 +12,7 @@ import pytest
 from PIL import Image
 
 from ledfx.events import Event
+from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.providers.sendspin import (
     SOURCE_ID,
     LedFxNowPlaying,
@@ -442,12 +443,12 @@ async def test_streamed_art_supersedes_pending_url(
         )
 
 
-@pytest.mark.parametrize("early_cover", [False, True])
+@pytest.mark.parametrize("early_cover", ["shared", "combined", "split", "split_album"])
 async def test_retained_stream_beats_metadata_url(
     provider: SendspinNowPlayingProvider,
     ledfx: _DummyLedFx,
     tmp_path: Path,
-    early_cover: bool,
+    early_cover: str,
 ) -> None:
     ledfx.config_dir = str(tmp_path)
     service = ledfx.now_playing
@@ -473,7 +474,7 @@ async def test_retained_stream_beats_metadata_url(
         provider.on_artwork(0, jpeg("red"))
         assert provider._worker
         await provider._worker
-        if early_cover:
+        if early_cover != "shared":
             provider.on_artwork(0, jpeg("blue"))
             await provider._worker
             provider.on_metadata(
@@ -482,7 +483,21 @@ async def test_retained_stream_beats_metadata_url(
         current = service.get_current().artwork
         assert current and current.url is None
         ledfx.events.fired.clear()
-        metadata("Second", "b" if early_cover else "a")
+        if early_cover in ("split", "split_album"):
+            provider.on_metadata(
+                _ServerStatePayload(_SessionUpdateMetadata(title="Second"))
+            )
+            if early_cover == "split_album":
+                provider.on_metadata(
+                    _ServerStatePayload(_SessionUpdateMetadata(album="Album B"))
+                )
+            provider.on_metadata(
+                _ServerStatePayload(
+                    _SessionUpdateMetadata(artwork_url="https://example.com/b.jpg")
+                )
+            )
+        else:
+            metadata("Second", "a" if early_cover == "shared" else "b")
         if provider._fallback:
             await provider._fallback
         download.assert_not_called()
@@ -495,6 +510,146 @@ async def test_retained_stream_beats_metadata_url(
         assert provider._fallback
         await provider._fallback
         download.assert_called_once_with("https://example.com/c.jpg")
+
+
+@pytest.mark.parametrize("early", [False, True])
+@pytest.mark.parametrize("wait_for_cover", [False, True])
+async def test_first_cover_without_url_belongs_to_first_track(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    tmp_path: Path,
+    early: bool,
+    wait_for_cover: bool,
+) -> None:
+    ledfx.config_dir = str(tmp_path)
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), "red").save(buf, format="PNG")
+    first = _ServerStatePayload(_SessionUpdateMetadata(title="A"))
+    if not early:
+        provider.on_metadata(first)
+    provider.on_artwork(0, buf.getvalue())
+    assert provider._worker
+    if wait_for_cover:
+        await provider._worker
+    if early:
+        provider.on_metadata(first)
+    url = "https://example.com/b.png"
+    with patch.object(
+        ledfx.now_playing, "_download_image", return_value=(buf.getvalue(), "image/png")
+    ) as fetch:
+        provider.on_metadata(
+            _ServerStatePayload(_SessionUpdateMetadata(title="B", artwork_url=url))
+        )
+        await provider._worker
+        assert provider._fallback
+        await provider._fallback
+        fetch.assert_called_once_with(url)
+        art = ledfx.now_playing.get_current().artwork
+        assert art and art.url == url
+
+
+@pytest.mark.parametrize("order", ["early", "late", "after_clear"])
+async def test_queued_frames_keep_metadata_order(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    order: str,
+) -> None:
+    ledfx.config_dir = str(tmp_path)
+    monkeypatch.setattr(ledfx, "loop", asyncio.get_running_loop(), raising=False)
+
+    def frame(color: str) -> bytes:
+        buf = io.BytesIO()
+        Image.new("RGB", (8, 8), color).save(buf, format="PNG")
+        return buf.getvalue()
+
+    def metadata(title: str, url: str | None) -> None:
+        provider.on_metadata(
+            _ServerStatePayload(_SessionUpdateMetadata(title=title, artwork_url=url))
+        )
+
+    # Queue the entire burst before allowing the core loop to run.
+    blue = frame("blue")
+    with patch.object(
+        ledfx.now_playing, "_download_image", return_value=(frame("green"), "image/png")
+    ) as fetch:
+        if order == "after_clear":
+            provider.on_artwork(0, b"")
+            metadata("A", None)
+        elif order == "early":
+            provider.on_artwork(0, frame("red"))
+            metadata("A", "https://example.com/a")
+        else:
+            metadata("A", "https://example.com/a")
+            provider.on_artwork(0, frame("red"))
+        if order == "late":
+            metadata("B", "https://example.com/b")
+        provider.on_artwork(0, blue)
+        if order != "late":
+            metadata("B", "https://example.com/b")
+        await asyncio.sleep(0)
+        assert provider._worker
+        await provider._worker
+        assert provider._fallback is None
+        fetch.assert_not_called()
+        art = ledfx.now_playing.get_current().artwork
+        assert art and art.cache_key
+        assert Path(art.cache_key).read_bytes() == blue
+        metadata("C", "https://example.com/c")
+        await asyncio.sleep(0)
+        fallback = provider._fallback
+        assert fallback
+        await fallback
+        fetch.assert_called_once_with("https://example.com/c")
+
+
+async def test_failed_early_cover_leaves_platform_source_active(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    tmp_path: Path,
+) -> None:
+    ledfx.config_dir = str(tmp_path)
+    service = ledfx.now_playing
+    old = TrackMetadata(source_id="smtc", title="Old")
+    with patch.object(service._art_resolver, "on_track_changed"):
+        service.set_metadata("smtc", old)
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), "blue").save(buf, format="PNG")
+    with (
+        patch.object(service._art_resolver, "cancel_pending") as cancel,
+        patch.object(service, "_replace_artwork", side_effect=OSError("disk full")),
+    ):
+        provider.on_artwork(0, buf.getvalue())
+        assert provider._worker
+        await provider._worker
+        cancel.assert_not_called()
+        assert service.get_current().metadata is old
+        assert service.get_current().active_source_id == "smtc"
+    provider.on_artwork(0, buf.getvalue())
+    await provider._worker
+    assert service.get_current().active_source_id == SOURCE_ID
+
+
+def test_audio_thread_coalesces_frames_before_core_dispatch(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    tmp_path: Path,
+) -> None:
+    ledfx.config_dir = str(tmp_path)
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), "blue").save(buf, format="PNG")
+    with patch.object(provider, "_dispatch") as dispatch:
+        provider.on_artwork(1, b"wrong channel")
+        dispatch.assert_not_called()
+        for _ in range(50):
+            provider.on_artwork(0, b"old")
+        provider.on_artwork(0, buf.getvalue())
+        dispatch.assert_called_once()
+        dispatch.call_args.args[0]()
+    art = ledfx.now_playing.get_current().artwork
+    assert art and art.cache_key
+    assert Path(art.cache_key).read_bytes() == buf.getvalue()
 
 
 async def test_failed_storage_keeps_fallback_and_allows_retry(
@@ -536,9 +691,9 @@ async def test_core_loop_owns_publication_and_disconnect(
     published = asyncio.Event()
     publish = ledfx.now_playing.publish_artwork
 
-    def observe(cover: PreparedArtwork) -> bool:
+    def observe(cover: PreparedArtwork, *, activate: bool = False) -> bool:
         threads.append(threading.get_ident())
-        result = publish(cover)
+        result = publish(cover, activate=activate)
         published.set()
         return result
 
@@ -658,8 +813,12 @@ async def test_latest_channel_frame_survives_track_change(
         assert Path(state.artwork.cache_key).read_bytes() == last
 
 
+@pytest.mark.parametrize("clear", [False, True])
 async def test_shared_url_keeps_inflight_download(
-    provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx, tmp_path: Path
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    tmp_path: Path,
+    clear: bool,
 ) -> None:
     ledfx.config_dir = str(tmp_path)
     started = asyncio.Event()
@@ -667,10 +826,12 @@ async def test_shared_url_keeps_inflight_download(
     loop = asyncio.get_running_loop()
     url = "https://example.com/album.png"
 
-    def download(address: str) -> tuple[bytes, str]:
+    def download(address: str) -> tuple[bytes, str] | tuple[None, None]:
         assert address == url
         loop.call_soon_threadsafe(started.set)
         assert release.wait(5)
+        if clear:
+            return None, None
         buf = io.BytesIO()
         Image.new("RGB", (8, 8), "blue").save(buf, format="PNG")
         return buf.getvalue(), "image/png"
@@ -683,6 +844,9 @@ async def test_shared_url_keeps_inflight_download(
         )
         try:
             await asyncio.wait_for(started.wait(), 3)
+            if clear:
+                provider.on_artwork(0, b"")
+                provider.on_artwork(0, b"")
             provider.on_metadata(
                 _ServerStatePayload(_SessionUpdateMetadata(title="B", artwork_url=url))
             )
@@ -692,6 +856,10 @@ async def test_shared_url_keeps_inflight_download(
         await provider._fallback
         fetch.assert_called_once_with(url)
         state = ledfx.now_playing.get_current()
+        if clear:
+            assert url in provider._retries
+            assert state.artwork is None
+            return
         assert state.artwork and state.artwork.url == url
         assert state.metadata and state.metadata.title == "B"
 
@@ -789,8 +957,12 @@ def test_failed_url_backoff_is_independent_of_metadata_rate(
         assert download.call_count == 4
 
 
+@pytest.mark.parametrize("reuse_url", [False, True])
 async def test_shared_url_and_superseded_preparation(
-    provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx, tmp_path: Path
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    tmp_path: Path,
+    reuse_url: bool,
 ) -> None:
     ledfx.config_dir = str(tmp_path)
     service = ledfx.now_playing
@@ -837,6 +1009,8 @@ async def test_shared_url_and_superseded_preparation(
                 await asyncio.wait_for(started.wait(), 3)
                 download.return_value = (None, None)
                 metadata("B", "https://example.com/c.png")
+                if reuse_url:
+                    metadata("C", "https://example.com/b.png")
             finally:
                 release.set()
             assert provider._worker is not None

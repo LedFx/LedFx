@@ -340,14 +340,6 @@ class NowPlayingService:
         """Do image and file work without mutating playback state."""
         if artwork_hash is None:
             artwork_hash = hashlib.sha256(data).hexdigest()[:16]
-        current = self._state.artwork
-        if (
-            current
-            and current.source_id == source_id
-            and current.cache_key
-            and current.hash == artwork_hash
-        ):
-            return PreparedArtwork(replace(current, url=url))
         config_dir = getattr(self._ledfx, "config_dir", None)
         if not config_dir:
             return None
@@ -357,6 +349,21 @@ class NowPlayingService:
         if not valid or not artwork_path:
             _LOGGER.warning("Invalid artwork path: %s", error)
             return None
+        current = self._state.artwork
+        if (
+            current
+            and current.source_id == source_id
+            and current.cache_key == artwork_path
+            and current.hash == artwork_hash
+        ):
+            # The assets API can delete or replace the live file independently
+            # of our in-memory reference. Only skip staging an intact asset.
+            try:
+                with open(artwork_path, "rb") as cached:
+                    if cached.read(len(data) + 1) == data:
+                        return PreparedArtwork(replace(current, url=url))
+            except OSError:
+                pass
         # The assets API lists and accepts writes anywhere under assets/.
         staging = tempfile.TemporaryDirectory(dir=config_dir)
         staged_path, gradients, width, height = self._store_artwork(
@@ -377,14 +384,18 @@ class NowPlayingService:
         )
         return PreparedArtwork(reference, staging, staged_path)
 
-    def publish_artwork(self, prepared: PreparedArtwork) -> bool:
+    def publish_artwork(
+        self, prepared: PreparedArtwork, *, activate: bool = False
+    ) -> bool:
         """Commit a prepared cover and notify consumers on the owning loop."""
         artwork = prepared.reference
         source_id = artwork.source_id
         try:
-            if (
-                source_id != self._state.active_source_id
-                or artwork == self._state.artwork
+            active = self._state.active_source_id
+            if source_id != active and (
+                not activate
+                or _SOURCE_PRIORITY.get(source_id, 0)
+                <= _SOURCE_PRIORITY.get(active or "", 0)
             ):
                 return False
             if prepared.staged_path and artwork.cache_key:
@@ -401,6 +412,12 @@ class NowPlayingService:
             return False
         finally:
             prepared.discard()
+        if artwork == self._state.artwork:
+            return False
+        if source_id != active:
+            # An early channel frame may pre-empt a platform provider only
+            # once its bytes are live. Failed writes leave its resolver alone.
+            self.set_metadata(source_id, TrackMetadata(source_id=source_id))
         self._state.artwork = artwork
         self._state.updated_at = time.time()
         self._update_current_gradient()
