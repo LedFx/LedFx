@@ -105,7 +105,10 @@ async def set_effect_on_virtuals(
 async def flash_virtual(
     virtual_id: VirtualIdParam, body: Oneshot, ledfx: LedFxDep
 ) -> None:
-    """Flash the virtual with a colour (409 if it is not active)."""
+    """Flash the virtual with a colour (409 if it is not active).
+
+    Also 409 if the virtual already runs 64 flashes, the most it runs at once.
+    """
     ledfx.virtuals.oneshot(virtual_id, _params(body))
 
 
@@ -117,7 +120,10 @@ async def clear_virtual_oneshots(virtual_id: VirtualIdParam, ledfx: LedFxDep) ->
 
 @router.post("/virtuals/oneshot", status=204)
 async def flash_virtuals(body: Oneshot, ledfx: LedFxDep) -> None:
-    """Flash every active virtual with a colour."""
+    """Flash every active virtual with a colour.
+
+    Passes over a virtual already running 64 flashes, the most it runs at once.
+    """
     ledfx.virtuals.oneshot(None, _params(body))
 
 
