@@ -6,9 +6,10 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Coroutine, Iterator
 from pathlib import Path
 from types import FrameType
+from typing import TypeVar
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -192,6 +193,63 @@ def test_sigint_interrupts_stop_work_that_blocks_the_loop(
         watchdog.cancel()
         close_loop(core.loop)
     assert flushed == []
+
+
+_Result = TypeVar("_Result")
+
+
+class TaskRecorder:
+    """A task factory that records how each task the loop creates ends:
+    the exception it finished with, or None."""
+
+    def __init__(self) -> None:
+        self.exceptions: list[BaseException | None] = []
+
+    def create(
+        self,
+        loop: asyncio.AbstractEventLoop,
+        coroutine: Coroutine[object, object, _Result],
+        /,
+    ) -> asyncio.Future[_Result]:
+        task = asyncio.Task(coroutine, loop=loop)
+        task.add_done_callback(self.record)
+        return task
+
+    def record(self, task: asyncio.Task[_Result]) -> None:
+        self.exceptions.append(None if task.cancelled() else task.exception())
+
+
+@posix_only
+def test_an_interrupted_stop_does_not_end_as_a_task_exception(
+    monkeypatch: pytest.MonkeyPatch, python_ctrl_c: SignalHandler
+) -> None:
+    # The second Ctrl-C interrupts the stop. The interrupt ends the loop's
+    # run, and must not stay on the stop's task as an exception nothing
+    # retrieves (asyncio logs "Task exception was never retrieved").
+    core = stoppable_core()
+    recorder = TaskRecorder()
+    core.loop.set_task_factory(recorder.create)
+
+    def blocking_flush() -> None:
+        os.kill(os.getpid(), signal.SIGINT)
+
+    async def start(open_ui: bool, pause_all: bool) -> None:
+        core.stop(6)
+
+    core.config_store.flush_sync = blocking_flush
+    monkeypatch.setattr(core, "async_start", start)
+    watchdog = core.loop.call_later(2, core.loop.stop)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            core.start()
+        # Done callbacks run on a turn of the loop, which has ended: give it one.
+        core.loop.call_soon(core.loop.stop)
+        core.loop.run_forever()
+        assert recorder.exceptions
+        assert [e for e in recorder.exceptions if e is not None] == []
+    finally:
+        watchdog.cancel()
+        close_loop(core.loop)
 
 
 def hang_the_loop(seconds: float) -> None:
