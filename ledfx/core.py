@@ -41,6 +41,7 @@ from ledfx.preset_manager import PresetManager
 from ledfx.preview import PreviewSampler
 from ledfx.scenes import SceneManager
 from ledfx.sendspin.config import eager_start as sendspin_eager_start
+from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.utils import (
     UpdateChecker,
@@ -138,6 +139,8 @@ class LedFxCore:
         )
 
         self.exit_code = None
+        # Set by the first Ctrl-C; a second before its stop begins exits.
+        self._sigint_received = False
 
     @property
     def config(self) -> LedFxConfig:
@@ -392,49 +395,98 @@ class LedFxCore:
         _LOGGER.info("Received SIGTERM.")
         self.stop(6)
 
-    def _install_sigterm_handler(self) -> Callable[[], None]:
-        """Stop cleanly on SIGTERM (systemctl stop, docker stop, kill).
+    def _on_sigint(self, received: int, frame: FrameType | None) -> None:
+        """Python runs this on the main thread, between two bytecodes of
+        whatever it was running."""
+        if self.stopping:
+            # Ctrl-C while stopping: give up on the clean stop, as a second
+            # Ctrl-C always has. Raised here, it also interrupts stop work
+            # that blocks the loop (the config flush, the executor shutdown).
+            _LOGGER.warning("Received SIGINT while stopping: exiting now.")
+            raise KeyboardInterrupt
+        if self._sigint_received:
+            # The first Ctrl-C's stop is still waiting for the loop, which
+            # something blocks (a device read that hangs). Interrupt that;
+            # start() then stops.
+            _LOGGER.warning("Received SIGINT again before the stop began.")
+            raise KeyboardInterrupt
+        self._sigint_received = True
+        # The stop runs on the loop, so no KeyboardInterrupt surfaces in
+        # whatever callback or task was running, which could swallow it and
+        # leave LedFx half-stopped (#2033).
+        self.loop.call_soon_threadsafe(self._stop_on_sigint)
 
-        Returns a function that restores the previous handler.
+    def _stop_on_sigint(self) -> None:
+        _LOGGER.info("Received SIGINT.")
+        self.stop(2)
+
+    def _install_stop_signal_handlers(self) -> list[InstalledSignalHandler]:
+        """Stop cleanly on SIGTERM (systemctl stop, docker stop, kill) and
+        on SIGINT (Ctrl-C).
+
+        Returns the handlers installed, for restore_all. Off the main thread
+        (the tray runs LedFx in another thread) none can be.
         """
-        previous = signal.getsignal(signal.SIGTERM)
+        installed: list[InstalledSignalHandler] = []
+        sigterm_handler = self._install_signal_handler(signal.SIGTERM, self._on_sigterm)
+        if sigterm_handler is not None:
+            installed.append(sigterm_handler)
+        sigint_handler = self._install_sigint_handler()
+        if sigint_handler is not None:
+            installed.append(sigint_handler)
+        return installed
 
-        def restore() -> None:
-            if previous is not None:
-                signal.signal(signal.SIGTERM, previous)
+    def _install_sigint_handler(self) -> InstalledSignalHandler | None:
+        """Handle Ctrl-C in _on_sigint, on every platform.
 
+        Not through the loop (add_signal_handler): a Ctrl-C during a stop
+        must interrupt stop work that blocks the loop.
+
+        None when LedFx is not in the main thread.
+        """
+        previous = signal.getsignal(signal.SIGINT)
         try:
-            self.loop.add_signal_handler(signal.SIGTERM, self._on_sigterm)
+            signal.signal(signal.SIGINT, self._on_sigint)
+        except ValueError:  # not the main thread
+            return None
+        return InstalledSignalHandler(signal.SIGINT, previous)
+
+    def _install_signal_handler(
+        self, signum: signal.Signals, on_signal: Callable[[], None]
+    ) -> InstalledSignalHandler | None:
+        """Run on_signal on the loop when signum arrives.
+
+        None when LedFx is not in the main thread.
+        """
+        previous = signal.getsignal(signum)
+        try:
+            self.loop.add_signal_handler(signum, on_signal)
         except NotImplementedError:
             # Windows event loops have no add_signal_handler.
-            def on_sigterm(signum: int, frame: FrameType | None) -> None:
-                self.loop.call_soon_threadsafe(self._on_sigterm)
-
             try:
-                signal.signal(signal.SIGTERM, on_sigterm)
+                signal.signal(signum, RunOnLoop(self.loop, on_signal).handle)
             except ValueError:  # not the main thread
-                return lambda: None
-            return restore
+                return None
+            return InstalledSignalHandler(signum, previous)
         except (RuntimeError, ValueError):
             # Only the main thread can handle signals; the tray runs LedFx
             # in another thread.
-            _LOGGER.debug("No SIGTERM handler: LedFx is not in the main thread")
-            return lambda: None
-
-        def remove() -> None:
-            self.loop.remove_signal_handler(signal.SIGTERM)
-            restore()
-
-        return remove
+            _LOGGER.debug("No %s handler: LedFx is not in the main thread", signum.name)
+            return None
+        return InstalledSignalHandler(signum, previous, self.loop)
 
     def start(self, open_ui=False, pause_all=False):
         start_on_loop(self.loop, self._start_or_stop_on_failure(open_ui, pause_all))
-        remove_sigterm_handler = self._install_sigterm_handler()
+        signal_handlers = self._install_stop_signal_handlers()
 
         try:
             self.loop.run_forever()
         except KeyboardInterrupt:
-            self.loop.call_soon(self.loop.create_task, self.async_stop(exit_code=2))
+            # Ctrl-C with no SIGINT handler (LedFx is not in the main thread),
+            # or a second Ctrl-C while stopping.
+            if self.stopping:
+                raise
+            start_on_loop(self.loop, self.async_stop(exit_code=2))
             self.loop.run_forever()
         except BaseException:  # noqa: BLE001
             # Catch all other exceptions and terminate the application. The loop
@@ -442,7 +494,7 @@ class LedFxCore:
             # LedFx will cleanly shutdown.
             self.loop.run_until_complete(self.async_stop(exit_code=1))
         finally:
-            remove_sigterm_handler()
+            restore_all(signal_handlers)
             self.loop.stop()
 
         return self.exit_code
