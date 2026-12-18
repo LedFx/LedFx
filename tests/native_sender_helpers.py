@@ -1,24 +1,161 @@
-"""Small native capture fixtures for application adapter contracts."""
+"""Native packet devices that send to capture senders: they record each
+packet instead of sending it, so a test can read what would go on the
+wire."""
 
-from typing import TypeVar
-from unittest.mock import MagicMock
+from typing import TypeVar, overload
 
-from ledfx_senders import ArtNetSender, OPCSender, OSCSender
+from ledfx_senders import (
+    ArtNetSender,
+    DDPSender,
+    E131Sender,
+    OPCSender,
+    OSCSender,
+    UDPRealtimeSender,
+)
+from typing_extensions import override
 
 from ledfx.devices.artnet import ArtNetDevice
-from ledfx.devices.native_packet import NativePacketDevice
+from ledfx.devices.ddp import DDPDevice
+from ledfx.devices.e131 import (
+    E131Device,
+    E131Output,
+    channel_layout,
+    start_e131_output,
+)
+from ledfx.devices.native_packet import PacedOutput
 from ledfx.devices.open_pixel_control import OpenPixelControl
 from ledfx.devices.osc import OSCServerDevice
-from ledfx.utils import extract_uint8_seq
+from ledfx.devices.udp import UDPRealtimeDevice
+from ledfx.utils import BaseRegistry, extract_uint8_seq
+from tests.test_utilities.device_output import device_core, settle
 
-TDevice = TypeVar("TDevice", bound=NativePacketDevice)
+
+@BaseRegistry.no_registration
+class CaptureArtNet(ArtNetDevice):
+    @override
+    def _make_sender(self, destination: str) -> ArtNetSender:
+        return ArtNetSender._test_sender(
+            destination=destination,
+            port=self.config.port,
+            universe=self.config.universe,
+            packet_size=self.config.packet_size,
+            even_packet_size=self.config.even_packet_size,
+            dmx_start_address=self.config.dmx_start_address,
+            pixel_count=self.config.pixel_count,
+            pixels_per_device=self.config.pixels_per_device,
+            pre_amble=bytes(extract_uint8_seq(self.config.pre_amble)),
+            post_amble=bytes(extract_uint8_seq(self.config.post_amble)),
+            rgb_order=self.config.rgb_order,
+            white_mode=self.config.white_mode,
+            broadcast=False,
+            mode="capture",
+        )
 
 
-def make_device(cls: type[TDevice], pixels: int, **settings: object) -> TDevice:
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
+@BaseRegistry.no_registration
+class CaptureOPC(OpenPixelControl):
+    @override
+    def _make_sender(self, destination: str) -> OPCSender:
+        return OPCSender._test_sender(
+            self.config.pixel_count,
+            destination=destination,
+            channel=self.config.channel,
+            mode="capture",
+        )
+
+
+@BaseRegistry.no_registration
+class CaptureOSC(OSCServerDevice):
+    @override
+    def _make_sender(self, destination: str) -> PacedOutput[OSCSender]:
+        return PacedOutput(
+            OSCSender._test_sender(
+                destination=destination,
+                port=self.config.port,
+                pixel_count=self.config.pixel_count,
+                path=self.config.path,
+                starting_addr=self.config.starting_addr,
+                send_type=self.config.send_type,
+                mode="capture",
+            )
+        )
+
+
+@BaseRegistry.no_registration
+class CaptureE131(E131Device):
+    @override
+    def _make_sender(self, destination: str) -> E131Output:
+        return start_e131_output(
+            E131Sender._test_sender(
+                channel_layout(self.config),
+                mode="capture",
+                destination=destination,
+                source_name=self.name,
+            ),
+            self._ledfx.loop,
+            self._ledfx.thread_executor,
+            self.name,
+        )
+
+
+CaptureDevice = CaptureArtNet | CaptureOPC | CaptureOSC | CaptureE131
+CaptureDeviceT = TypeVar("CaptureDeviceT", bound=CaptureDevice)
+
+NativeDevice = (
+    ArtNetDevice
+    | DDPDevice
+    | E131Device
+    | OpenPixelControl
+    | OSCServerDevice
+    | UDPRealtimeDevice
+)
+NativeSender = (
+    ArtNetSender | DDPSender | E131Sender | OPCSender | OSCSender | UDPRealtimeSender
+)
+
+
+@overload
+def published_sender(device: ArtNetDevice) -> ArtNetSender | None: ...
+@overload
+def published_sender(device: DDPDevice) -> DDPSender | None: ...
+@overload
+def published_sender(device: E131Device) -> E131Sender | None: ...
+@overload
+def published_sender(device: OpenPixelControl) -> OPCSender | None: ...
+@overload
+def published_sender(device: OSCServerDevice) -> OSCSender | None: ...
+@overload
+def published_sender(device: UDPRealtimeDevice) -> UDPRealtimeSender | None: ...
+@overload
+def published_sender(device: NativeDevice) -> NativeSender | None: ...
+def published_sender(device: NativeDevice) -> NativeSender | None:
+    """The native sender the device sends its frames through, or None
+    while no output is open for its current config."""
+    output = device._supervisor.output
+    if output is None:
+        return None
+    return native_sender(output.sender)
+
+
+def native_sender(
+    sender: NativeSender
+    | PacedOutput[OSCSender]
+    | PacedOutput[UDPRealtimeSender]
+    | E131Output,
+) -> NativeSender:
+    """The native sender itself, out of the adapter a device wraps it in."""
+    if isinstance(sender, PacedOutput | E131Output):
+        return sender.sender
+    return sender
+
+
+async def make_device(
+    cls: type[CaptureDeviceT], pixels: int, **settings: object
+) -> CaptureDeviceT:
+    """An active capture device at 127.0.0.1, its output open. Call it
+    from an async test, and shut the device down at the end."""
     device = cls(
-        core,
+        device_core(),
         cls.Config.model_validate(
             {
                 "name": "test",
@@ -28,58 +165,14 @@ def make_device(cls: type[TDevice], pixels: int, **settings: object) -> TDevice:
             }
         ),
     )
-    device._destination = "127.0.0.1"
     device._virtuals_objs = []
-    configure_capture(device)
+    device.activate()
+    await settle(device)
     return device
 
 
-def configure_capture(device: NativePacketDevice) -> None:
-    old = device._sender
-    if isinstance(device, ArtNetDevice):
-        device._sender = ArtNetSender._test_sender(
-            destination="127.0.0.1",
-            port=device.config.port,
-            universe=device.config.universe,
-            packet_size=device.config.packet_size,
-            even_packet_size=device.config.even_packet_size,
-            dmx_start_address=device.config.dmx_start_address,
-            pixel_count=device.config.pixel_count,
-            pixels_per_device=device.config.pixels_per_device,
-            pre_amble=bytes(extract_uint8_seq(device.config.pre_amble)),
-            post_amble=bytes(extract_uint8_seq(device.config.post_amble)),
-            rgb_order=device.config.rgb_order,
-            white_mode=device.config.white_mode,
-            broadcast=False,
-            mode="capture",
-        )
-    elif isinstance(device, OpenPixelControl):
-        device._sender = OPCSender._test_sender(
-            device.config.pixel_count,
-            destination="127.0.0.1",
-            channel=device.config.channel,
-            mode="capture",
-        )
-    elif isinstance(device, OSCServerDevice):
-        device._sender = OSCSender._test_sender(
-            destination="127.0.0.1",
-            port=device.config.port,
-            pixel_count=device.config.pixel_count,
-            path=device.config.path,
-            starting_addr=device.config.starting_addr,
-            send_type=device.config.send_type,
-            mode="capture",
-        )
-    else:
-        raise TypeError("unsupported capture device")
-    if old is not None:
-        if isinstance(old, ArtNetSender):
-            old.close(False)
-        else:
-            old.close()
-
-
-def capture_packets(device: NativePacketDevice) -> list[bytes]:
-    sender = device._sender
+def capture_packets(device: NativeDevice) -> list[bytes]:
+    """The packets the device's open capture sender has recorded."""
+    sender = published_sender(device)
     assert sender is not None
     return [packet for packet, _ in sender._engine.captures()]

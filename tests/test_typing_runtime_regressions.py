@@ -29,6 +29,7 @@ from ledfx.devices import Device, DeviceManager
 from ledfx.effects import EffectRegistry
 from ledfx.integrations.qlc import QLCWebsocketClient
 from ledfx.utils import WLED, get_local_ip
+from tests.native_sender_helpers import published_sender
 
 
 async def test_missing_route_argument_returns_bad_request() -> None:
@@ -351,31 +352,39 @@ def test_osc_device_deactivates_twice() -> None:
     with patch.object(Device, "deactivate"):
         device.deactivate()
         device.deactivate()
-    assert device._sender is None
+    assert published_sender(device) is None
 
 
-def test_wled_sync_mode_change_activates_new_subdevice() -> None:
+async def test_wled_sync_mode_change_opens_the_new_sender() -> None:
+    from ledfx.devices.e131 import E131Output
+    from ledfx.devices.native_packet import PacedOutput
     from ledfx.devices.wled import WLEDDevice
+    from tests.test_utilities.device_output import device_core, settle
+    from tests.test_utilities.fake_wled import fake_wled
 
     device = WLEDDevice(
-        MagicMock(),
+        device_core(),
         WLEDDevice.Config.model_validate(
             {
                 "sync_mode": "E131",
                 "name": "wled",
-                "ip_address": "10.0.0.2",
+                "ip_address": "127.0.0.1",
                 "pixel_count": 10,
                 "refresh_rate": 60,
             }
         ),
     )
-    device._destination = "10.0.0.2"
-    device.subdevice = MagicMock()
-    device.activate()
-    new_sender = MagicMock()
-    with patch.dict(WLEDDevice.SYNC_MODES, {"E131": new_sender}):
-        device.setup_subdevice()
-    new_sender.return_value.activate.assert_called_once()
+    with patch("ledfx.devices.wled.WLED", return_value=fake_wled(10)):
+        device.activate()
+        await settle(device)
+        old = device._supervisor.output
+        assert old is not None and isinstance(old.sender, E131Output)
+        device.update_config({"sync_mode": "UDP"})
+        await settle(device)
+    assert old.sender.sender.closed
+    new = device._supervisor.output
+    assert new is not None and isinstance(new.sender, PacedOutput)
+    await device.async_shutdown()
 
 
 async def test_unconnected_mqtt_hass_can_be_deleted() -> None:

@@ -1,14 +1,15 @@
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Annotated
 
-import numpy as np
 from ledfx_senders import ArtNetSender
-from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.devices import try_lock
 from ledfx.devices.native_packet import NativePacketDevice
 from ledfx.devices.utils.rgbw_conversion import RGB_MAPPING, WHITE_FUNCS_MAPPING
 from ledfx.utils import check_if_ip_is_broadcast, extract_uint8_seq
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class ArtNetDevice(NativePacketDevice):
+class ArtNetDevice(NativePacketDevice[ArtNetSender]):
     """Art-Net output with immutable native layout and nonblocking flush ownership."""
 
     class Config(NativePacketDevice.Config):
@@ -104,18 +105,10 @@ class ArtNetDevice(NativePacketDevice):
         )
 
     @override
-    def flush(self, data: NDArray[np.generic]) -> None:
-        # Keep PR2066 skip-on-busy semantics. Layout construction is now part of
-        # candidate preparation, so no do_once can mutate state before ownership.
-        if not self.lock.acquire(blocking=False):
-            return
-        try:
-            if not self.device_lock.acquire(blocking=False):
-                return
-            try:
-                if isinstance(self._sender, ArtNetSender):
-                    self._sender.send(data)
-            finally:
-                self.device_lock.release()
-        finally:
-            self.lock.release()
+    @contextmanager
+    def _locked_for_sending(self) -> Iterator[bool]:
+        # Skip a frame rather than wait while a config change or a reopen
+        # holds device_lock (PR #2066): the next frame comes soon. The
+        # config lock is not taken: a config change holds device_lock.
+        with try_lock(self.device_lock) as locked:
+            yield locked

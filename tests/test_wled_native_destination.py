@@ -1,43 +1,105 @@
-"""WLED parent publication must retarget its immutable native child sender."""
+"""A WLED device streams through the sender for its sync mode, to the
+address its ip_address resolves to."""
 
 import asyncio
+import logging
 import socket
 import threading
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import numpy as np
 import pytest
-from ledfx_senders import E131Sender
+from ledfx_senders import DDPSender, E131Sender
 from ledfx_senders.e131 import ChannelLayout
 
 from ledfx.devices.wled import WLEDDevice
 from ledfx.events import Event
+from tests.native_sender_helpers import NativeSender, native_sender
+from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.fake_wled import fake_wled
+
+MODES = ["UDP", "DDP", "E131"]
 
 
-def parent(mode: str) -> WLEDDevice:
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
+@pytest.fixture(autouse=True)
+def probed_one_led() -> Iterator[None]:
+    """Every WLED device here reports one LED when probed."""
+    with patch("ledfx.devices.wled.WLED", return_value=fake_wled(1)):
+        yield
+
+
+def wled(mode: str) -> WLEDDevice:
+    """A WLED device at 127.0.0.1 on the test's running loop."""
     device = WLEDDevice(
-        core,
+        device_core(),
         WLEDDevice.Config.model_validate(
             {
-                "name": "parent",
-                "ip_address": "fixture.local",
+                "name": "wled",
+                "ip_address": "127.0.0.1",
                 "pixel_count": 1,
                 "sync_mode": mode,
             }
         ),
     )
-    device._destination = "127.0.0.1"
     device._virtuals_objs = []
     return device
 
 
-@pytest.mark.parametrize("mode", ["UDP", "DDP", "E131"])
-async def test_parent_dns_replaces_sender_before_unlocked_callback(mode: str) -> None:
-    device = parent(mode)
+def wled_sender(
+    device: WLEDDevice,
+) -> NativeSender | None:
+    """The sender the device streams through, or None while none is
+    open for its current config."""
+    output = device._supervisor.output
+    if output is None:
+        return None
+    return native_sender(output.sender)
+
+
+class SocketE131Senders:
+    """Builds E1.31 senders that send to port on the destination, in
+    place of E131Sender, which always sends to the sACN port."""
+
+    def __init__(self, port: int) -> None:
+        self.port = port
+
+    def sender(
+        self,
+        layout: ChannelLayout,
+        *,
+        destination: str,
+        source_name: str,
+        priority: int,
+    ) -> E131Sender:
+        return E131Sender._test_sender(
+            layout,
+            destination=destination,
+            source_name=source_name,
+            priority=priority,
+            mode="socket",
+            override_destination=f"{destination}:{self.port}",
+        )
+
+
+def send_to_port(stack: ExitStack, device: WLEDDevice, mode: str, port: int) -> None:
+    """Make the device's sender send to port."""
+    if mode == "E131":
+        stack.enter_context(
+            patch(
+                "ledfx.devices.e131.E131Sender",
+                side_effect=SocketE131Senders(port).sender,
+            )
+        )
+    else:
+        device.device_configs[mode]["port"] = port
+
+
+@pytest.mark.parametrize("mode", MODES)
+async def test_a_new_address_reopens_the_sender_there(mode: str) -> None:
+    device = wled(mode)
     with ExitStack() as stack:
         old_target = stack.enter_context(
             socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -50,131 +112,114 @@ async def test_parent_dns_replaces_sender_before_unlocked_callback(mode: str) ->
         new_target.bind(("127.0.0.2", port))
         old_target.settimeout(1)
         new_target.settimeout(1)
-        if mode == "E131":
-
-            def sender(
-                layout: ChannelLayout,
-                *,
-                destination: str,
-                source_name: str,
-                priority: int,
-            ) -> E131Sender:
-                return E131Sender._test_sender(
-                    layout,
-                    destination=destination,
-                    source_name=source_name,
-                    priority=priority,
-                    mode="socket",
-                    override_destination=f"{destination}:{port}",
-                )
-
-            stack.enter_context(
-                patch("ledfx.devices.e131.E131Sender", side_effect=sender)
-            )
-        else:
-            device.device_configs[mode]["port"] = port
+        send_to_port(stack, device, mode, port)
         device.activate()
-        child = device.subdevice
-        assert child is not None
-        old = child._sender
+        await settle(device)
+        old = wled_sender(device)
         assert old is not None
         device.flush(np.ones((1, 3)))
         old_target.recvfrom(65535)
-
-        def callback() -> None:
-            assert device._destination == child._destination == "127.0.0.2"
-            assert old.closed and child._sender is not old
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                for lock in [device.device_lock, child.device_lock]:
-                    assert pool.submit(lock.acquire, True, 1).result(timeout=2)
-                    pool.submit(lock.release).result(timeout=2)
-
         with patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"):
-            await device.resolve_address(callback)
+            await device.resolve_address()
+            await settle(device)
+        assert device.destination == "127.0.0.2"
+        assert old.closed and wled_sender(device) is not old
         device.flush(np.full((1, 3), 2))
         assert new_target.recvfrom(65535)[0]
-        device.deactivate()
+        await device.async_shutdown()
 
 
-@pytest.mark.parametrize("mode", ["UDP", "DDP", "E131"])
-async def test_parent_failed_candidate_keeps_endpoint_and_sender(mode: str) -> None:
-    device = parent(mode)
+@pytest.mark.parametrize("mode", MODES)
+async def test_a_failed_reopen_retries_while_wanted(mode: str) -> None:
+    device = wled(mode)
     device.activate()
-    child = device.subdevice
-    assert child is not None
-    old = child._sender
+    await settle(device)
+    old = wled_sender(device)
     assert old is not None
-    callback = MagicMock()
     with (
         patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"),
-        patch.object(child, "activate", side_effect=OSError("candidate failed")),
-        pytest.raises(OSError),
+        patch.object(device, "_make_sender", side_effect=OSError("candidate failed")),
     ):
-        await device.resolve_address(callback)
-    assert device._destination == child._destination == "127.0.0.1"
-    assert child._sender is old and not old.closed
-    callback.assert_not_called()
-    device.deactivate()
+        await device.resolve_address()
+        await settle(device)
+    # The sender for the old address is closed; the new one is retried.
+    assert old.closed and wled_sender(device) is None
+    assert not device.online and device.is_activation_requested()
+    await device.async_shutdown()
 
 
-@pytest.mark.parametrize("mode", ["UDP", "DDP", "E131"])
-@pytest.mark.parametrize("change", ["deactivate", "replace"])
-async def test_parent_stale_dns_cannot_publish_to_changed_lifecycle(
-    mode: str, change: str
-) -> None:
-    device = parent(mode)
-    device.activate()
-    child = device.subdevice
-    assert child is not None
-    entered, release = asyncio.Event(), asyncio.Event()
+class HeldLookup:
+    """An address lookup whose first call waits for release and finds
+    127.0.0.2; later calls find 127.0.0.1 at once."""
 
-    async def resolve(*args: object) -> str:
-        entered.set()
-        await release.wait()
+    def __init__(self) -> None:
+        self.entered = asyncio.Event()
+        self.release = asyncio.Event()
+        self.calls = 0
+
+    async def resolve(self, *args: object) -> str:
+        self.calls += 1
+        if self.calls > 1:
+            return "127.0.0.1"
+        self.entered.set()
+        await self.release.wait()
         return "127.0.0.2"
 
-    callback = MagicMock()
-    with patch("ledfx.devices.resolve_destination", side_effect=resolve):
-        pending = asyncio.create_task(device.resolve_address(callback))
-        await entered.wait()
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("change", ["deactivate", "rename"])
+async def test_a_lookup_overtaken_by_a_change_opens_nothing_stale(
+    mode: str, change: str
+) -> None:
+    device = wled(mode)
+    device.activate()
+    await settle(device)
+    old = wled_sender(device)
+    lookup = HeldLookup()
+    with patch("ledfx.devices.resolve_destination", side_effect=lookup.resolve):
+        pending = asyncio.create_task(device.resolve_address())
+        await lookup.entered.wait()
         if change == "deactivate":
             device.deactivate()
         else:
-            device.update_config({"name": "replaced"})
-            assert device.subdevice is not child
-        release.set()
+            # The name is in the E1.31 source name: the output reopens.
+            device.update_config({"name": "renamed"})
+        lookup.release.set()
         await pending
-    assert device._destination == "127.0.0.1"
-    callback.assert_not_called()
+        await settle(device)
     if change == "deactivate":
-        assert child._sender is None
+        # Recorded, as the address did resolve there; nothing opens.
+        assert device.destination == "127.0.0.2" and wled_sender(device) is None
     else:
-        assert device.subdevice is not None
-        assert device.subdevice._destination == "127.0.0.1"
-    device.deactivate()
+        # A lookup for the config before the rename is dropped.
+        assert device.destination == "127.0.0.1"
+        assert wled_sender(device) is not old
+    await device.async_shutdown()
 
 
-@pytest.mark.parametrize("mode", ["UDP", "DDP", "E131"])
-def test_parent_failed_reconfiguration_keeps_live_child(mode: str) -> None:
-    device = parent(mode)
+@pytest.mark.parametrize("mode", MODES)
+async def test_a_rejected_reconfiguration_keeps_the_live_sender(mode: str) -> None:
+    device = wled(mode)
     device.activate()
-    child = device.subdevice
-    assert child is not None
-    old = child._sender
+    await settle(device)
+    old = wled_sender(device)
     with (
-        patch.object(type(child), "activate", side_effect=OSError("candidate failed")),
-        pytest.raises(OSError),
+        patch.object(
+            device, "_validate_configuration", side_effect=ValueError("rejected")
+        ),
+        pytest.raises(ValueError),
     ):
         device.update_config({"pixel_count": 2})
-    assert device.pixel_count == 1 and device.subdevice is child
-    assert old is not None and child._sender is old and not old.closed
-    assert device._destination == child._destination == "127.0.0.1"
-    device.deactivate()
+    await settle(device)
+    assert device.pixel_count == 1
+    assert old is not None and wled_sender(device) is old and not old.closed
+    await device.async_shutdown()
 
 
-def test_parent_virtual_callbacks_run_outside_publication_lock() -> None:
-    device = parent("UDP")
+async def test_virtual_callbacks_run_outside_the_device_lock() -> None:
+    device = wled("UDP")
     device.activate()
+    await settle(device)
 
     def check(event: Event) -> None:
         # The device's callback into the virtuals is now the geometry event.
@@ -182,20 +227,23 @@ def test_parent_virtual_callbacks_run_outside_publication_lock() -> None:
             assert pool.submit(device.device_lock.acquire, True, 1).result(timeout=2)
             pool.submit(device.device_lock.release).result(timeout=2)
 
+    device._ledfx.events.fire_event.reset_mock()
     device._ledfx.events.fire_event.side_effect = check
-    device.update_config({"name": "renamed"})
+    device.update_config({"icon_name": "renamed"})
     device._ledfx.events.fire_event.assert_called_once()
-    device.deactivate()
+    device._ledfx.events.fire_event.side_effect = None
+    await device.async_shutdown()
 
 
-@pytest.mark.parametrize("mode", ["UDP", "DDP", "E131"])
+@pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("operation", ["deactivate", "replace"])
-def test_parent_replacement_waits_for_owned_flush(mode: str, operation: str) -> None:
-    device = parent(mode)
+async def test_a_sender_closes_only_after_the_frame_in_flight(
+    mode: str, operation: str
+) -> None:
+    device = wled(mode)
     device.activate()
-    child = device.subdevice
-    assert child is not None
-    old = child._sender
+    await settle(device)
+    old = wled_sender(device)
     assert old is not None
     entered, release, finished = threading.Event(), threading.Event(), threading.Event()
 
@@ -217,9 +265,53 @@ def test_parent_replacement_waits_for_owned_flush(mode: str, operation: str) -> 
         sending = pool.submit(device.flush, np.ones((1, 3)))
         assert entered.wait(1)
         replacing = pool.submit(replace)
-        assert not finished.wait(0.05)
+        await asyncio.sleep(0.05)
+        assert not old.closed
         release.set()
-        sending.result(timeout=2)
-        replacing.result(timeout=2)
+        await asyncio.wrap_future(sending)
+        await asyncio.wrap_future(replacing)
+        await settle(device)
     assert old.closed and finished.is_set()
-    device.deactivate()
+    await device.async_shutdown()
+
+
+async def test_probing_stores_the_led_count_and_reopens_for_it() -> None:
+    device = wled("DDP")
+    with patch("ledfx.devices.wled.WLED", return_value=fake_wled(3, rgbw=True)):
+        await device.async_initialize()
+        assert device.pixel_count == 3
+        assert device.config.model_extra == {"rgbw_led": True}
+        device.activate()
+        await settle(device)
+    sender = wled_sender(device)
+    assert isinstance(sender, DDPSender)
+    await device.async_shutdown()
+
+
+async def test_a_first_open_that_fails_its_probe_tries_once_and_warns_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Bug fix: the probe published the address it looked up, which asked
+    for a retry at once: a WLED that did not answer was probed again with
+    no backoff, and warned each time."""
+    device = wled("DDP")
+    unreachable = fake_wled(1)
+    unreachable.get_config = AsyncMock(side_effect=OSError("no route to host"))
+    with (
+        patch("ledfx.devices.wled.WLED", return_value=unreachable),
+        caplog.at_level(logging.WARNING, logger="ledfx.devices.output_supervisor"),
+    ):
+        device.activate()
+        await settle(device)
+        # Well short of the first retry, which comes after 1 s.
+        await asyncio.sleep(0.3)
+        assert unreachable.get_config.await_count == 1
+        warnings = [
+            record
+            for record in caplog.records
+            if record.name == "ledfx.devices.output_supervisor"
+            and record.levelno == logging.WARNING
+        ]
+        assert len(warnings) == 1
+        assert not device.online
+    await device.async_shutdown()

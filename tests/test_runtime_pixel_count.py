@@ -11,6 +11,8 @@ from ledfx.devices.e131 import E131Device
 from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.transitions import Transitions
 from ledfx.virtuals import Virtual
+from tests.native_sender_helpers import published_sender
+from tests.test_utilities.device_output import device_core, settle
 
 
 def _e131(pixel_count: int) -> E131Device:
@@ -25,10 +27,20 @@ def _e131(pixel_count: int) -> E131Device:
     return device
 
 
-def test_e131_pixel_count_change_resizes_channels() -> None:
+def _e131_on_loop(pixel_count: int) -> E131Device:
+    """An E1.31 device whose output opens on the test's running loop."""
+    config = E131Device.config_model().model_validate(
+        {"name": "e131", "ip_address": "10.0.0.1", "pixel_count": pixel_count}
+    )
+    device = E131Device(device_core(), config)
+    device._virtuals_objs = []
+    return device
+
+
+async def test_e131_pixel_count_change_resizes_channels() -> None:
     from ledfx_senders import E131Sender
 
-    device = _e131(100)
+    device = _e131_on_loop(100)
 
     def capture(
         layout: ChannelLayout,
@@ -47,16 +59,20 @@ def test_e131_pixel_count_change_resizes_channels() -> None:
 
     with patch("ledfx.devices.e131.E131Sender", side_effect=capture) as factory:
         device.activate()
-        old = device._sender
+        await settle(device)
+        old = published_sender(device)
         assert old is not None
         device.update_config({"pixel_count": 200})
+        await settle(device)
         assert getattr(device.config, "channel_count") == 600  # noqa: B009 - stored extra
         assert getattr(device.config, "universe_end") == 2  # noqa: B009 - stored extra
         assert factory.call_count == 2 and old.closed
-        assert device._sender is not None
-        assert device._sender.layout.universes == (1, 2)
+        sender = published_sender(device)
+        assert sender is not None
+        assert sender.layout.universes == (1, 2)
         device.flush(np.zeros((200, 3)))
         device.deactivate()
+        await settle(device)
 
 
 def test_pixel_count_change_resizes_device_buffer() -> None:
@@ -105,10 +121,10 @@ def test_shrinking_an_active_device_clears_its_old_segment() -> None:
     assert device._pixels.shape == (2, 3)
 
 
-def test_e131_ip_address_change_rebuilds_the_sender() -> None:
+async def test_e131_ip_address_change_rebuilds_the_sender() -> None:
     from ledfx_senders import E131Sender
 
-    device = _e131(100)
+    device = _e131_on_loop(100)
 
     def capture(
         layout: ChannelLayout,
@@ -127,19 +143,24 @@ def test_e131_ip_address_change_rebuilds_the_sender() -> None:
 
     with patch("ledfx.devices.e131.E131Sender", side_effect=capture):
         device.activate()
-        old = device._sender
+        await settle(device)
+        old = published_sender(device)
         assert old is not None
         device.update_config({"ip_address": "10.0.0.2"})
-        assert old.closed and device._sender is None
+        # The cached address is dropped at once, and the sender reopens to
+        # the new one.
         assert device._destination is None
-        assert device._ledfx.loop.call_soon_threadsafe.called
+        await settle(device)
+        assert old.closed and published_sender(device) is not None
+        assert device._destination == "10.0.0.2"
         device.deactivate()
+        await settle(device)
 
 
-def test_e131_layout_ending_on_a_universe_boundary_sends_every_channel() -> None:
+async def test_e131_layout_ending_on_a_universe_boundary_sends_every_channel() -> None:
     from ledfx_senders import E131Sender
 
-    device = _e131(170)
+    device = _e131_on_loop(170)
     device.update_config({"channel_offset": 1})
 
     def capture(
@@ -159,12 +180,15 @@ def test_e131_layout_ending_on_a_universe_boundary_sends_every_channel() -> None
 
     with patch("ledfx.devices.e131.E131Sender", side_effect=capture):
         device.activate()
+        await settle(device)
         device.flush(np.full((170, 3), 255))
-        assert device._sender is not None
-        packets = device._sender._engine.captures()
+        sender = published_sender(device)
+        assert sender is not None
+        packets = sender._engine.captures()
         assert packets[1][0][126] == 255
         assert getattr(device.config, "universe_end") == 2  # noqa: B009 - stored extra
         device.deactivate()
+        await settle(device)
 
 
 def test_networked_device_virtual_callbacks_run_after_publication_unlocks() -> None:

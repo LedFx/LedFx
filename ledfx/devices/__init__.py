@@ -77,6 +77,18 @@ _Args = TypeVarTuple("_Args")
 _MISSING = object()  # a key absent from the stored config
 
 
+@contextmanager
+def try_lock(lock: threading.RLock) -> Iterator[bool]:
+    """Hold lock if it is free now, without waiting. Yields whether it was;
+    releases it on exit if so."""
+    acquired = lock.acquire(blocking=False)
+    try:
+        yield acquired
+    finally:
+        if acquired:
+            lock.release()
+
+
 @dataclass
 class SubVirtual:
     """A part of a new device that gets a virtual of its own: a WLED
@@ -401,19 +413,30 @@ class Device(BaseRegistry, Generic[OutputT]):
         while none is open for the current config. Holding device_lock
         while sending keeps the config from changing under the frame; the
         supervisor does not close the output until the send has finished."""
-        with self.device_lock, self._supervisor.sending() as output:
-            if output is None:
+        with self._locked_for_sending() as locked:
+            if not locked:
                 return
-            try:
-                output.send(data)
-            except OutputLost as error:
-                self._supervisor.report_lost(output, str(error))
+            with self._supervisor.sending() as output:
+                if output is None:
+                    return
+                try:
+                    output.send(data)
+                except OutputLost as error:
+                    self._supervisor.report_lost(output, str(error))
 
     async def wait_until_output_settles(self, timeout: float) -> bool:
         """Wait, at most timeout seconds, until the output has done what
         was last asked of it: opened, closed, or failed and is waiting to
         retry. Returns whether it got there. Loop only."""
         return await self._supervisor.wait_until_idle(timeout)
+
+    @contextmanager
+    def _locked_for_sending(self) -> Iterator[bool]:
+        """Hold device_lock for one send; yields whether it is held. A
+        device that would rather drop a frame than wait yields False while
+        another thread holds it."""
+        with self.device_lock:
+            yield True
 
     def _prepare_again(self) -> None:
         """Run _prepare before the next connect: what it probed may have

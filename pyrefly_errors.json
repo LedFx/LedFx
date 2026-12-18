@@ -2045,13 +2045,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/devices/ddp.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `DDPDevice.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/devices/dummy.py",
       "name": "implicit-any-parameter",
@@ -2077,27 +2070,6 @@
       "path": "ledfx/devices/e131.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/e131.py",
-      "name": "bad-override",
-      "concise_description": "Class member `E131Device.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/e131.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `E131Device.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/e131.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `E131Device.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
@@ -3747,20 +3719,6 @@
     },
     {
       "column": 9,
-      "path": "ledfx/devices/open_pixel_control.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenPixelControl.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/open_pixel_control.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenPixelControl.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
       "path": "ledfx/devices/openrgb.py",
       "name": "bad-override",
       "concise_description": "Class member `OpenRGB.CONFIG_SCHEMA` overrides parent class `NetworkedDevice` in an inconsistent manner",
@@ -4023,69 +3981,6 @@
       "path": "ledfx/devices/wled.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/devices/wled.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "bad-override",
-      "concise_description": "Class member `WLEDDevice.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.resolve_address` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/wled.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.add_postamble` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.async_initialize` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {

@@ -19,32 +19,27 @@ def test_runtime_has_no_historical_dependency() -> None:
 def test_native_adapter_sends_with_historical_imports_blocked() -> None:
     script = """
 import importlib.abc, sys
-from unittest.mock import MagicMock
 class BlockHistorical(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         if fullname.split('.')[0] in ('sacn', 'stupidArtnet', 'pythonosc'):
             raise ModuleNotFoundError('historical dependency intentionally unavailable')
 sys.meta_path.insert(0, BlockHistorical())
+import asyncio
 import numpy as np
-from ledfx_senders import E131Sender
-from ledfx.devices.e131 import E131Device
 from tests.e131_helpers import decode_packet
-config = E131Device.Config.model_validate(
-    {'name': 'test', 'ip_address': '127.0.0.1', 'pixel_count': 60}
-)
-device = E131Device(MagicMock(), config)
-sender = E131Sender._test_sender(
-    device._layout(), destination='127.0.0.1', source_name='test', mode='capture'
-)
-try:
-    device._sender = sender
-    device.flush(np.tile(np.array([17, 34, 51], dtype=np.uint8), (60, 1)))
-    packet = sender._engine.captures()[0][0]
-    fields = decode_packet(packet)
-    assert fields['universe'] == 1
-    assert fields['payload'] == bytes([17, 34, 51]) * 60 + bytes(512 - 180)
-finally:
-    sender.close(False)
+from tests.native_sender_helpers import CaptureE131, capture_packets, make_device
+
+async def main():
+    device = await make_device(CaptureE131, 60)
+    try:
+        device.flush(np.tile(np.array([17, 34, 51], dtype=np.uint8), (60, 1)))
+        fields = decode_packet(capture_packets(device)[0])
+        assert fields['universe'] == 1
+        assert fields['payload'] == bytes([17, 34, 51]) * 60 + bytes(512 - 180)
+    finally:
+        await device.async_shutdown()
+
+asyncio.run(main())
 """
     subprocess.run(
         [sys.executable, "-c", script],

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from concurrent.futures import Executor
 from typing import Annotated
 
 import numpy as np
@@ -11,13 +12,86 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import LegacyDevice, LegacyNetworkedDevice, NetworkedDevice
-from ledfx.loop_thread import GenerationTicket
+from ledfx.devices import NetworkedDevice
+from ledfx.devices.native_packet import ConnectionlessOutput, NativePacketDevice
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class E131Device(LegacyNetworkedDevice):
+class E131Output:
+    """An E1.31 sender, and the task that services it every 0.25 s while
+    it is open (sACN sync and keepalive packets). Loop only, except send."""
+
+    def __init__(
+        self,
+        sender: E131Sender,
+        loop: asyncio.AbstractEventLoop,
+        executor: Executor | None,
+        device_name: str,
+    ) -> None:
+        self.sender = sender
+        self._loop = loop
+        self._executor = executor
+        self._device_name = device_name
+        # The service call running in the executor, if any.
+        self._service_call: asyncio.Future[None] | None = None
+        # Whether the last service call failed: only the first failure in a
+        # row is a warning. Loop only.
+        self._service_failing = False
+        self._service_task: asyncio.Task[None] | None = None
+
+    def start_service(self) -> None:
+        """Service the sender every 0.25 s until stop_service. Loop only."""
+        self._service_task = self._loop.create_task(
+            self._service_every_quarter_second()
+        )
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        # A render already in flight may have the previous pixel count.
+        if frame.size != self.sender.layout.channel_count:
+            _LOGGER.warning("Dropping stale E1.31 frame for %s", self._device_name)
+            return
+        self.sender.send(frame)
+
+    def close(self) -> None:
+        self.sender.close()
+
+    async def stop_service(self) -> None:
+        """Stop servicing the sender, and wait for a service call already
+        running in the executor: cancelling cannot stop it, and the sender
+        must not close under it."""
+        if self._service_task is not None:
+            self._service_task.cancel()
+        running = self._service_call
+        if running is not None:
+            await asyncio.wait({running})
+
+    async def _service_every_quarter_second(self) -> None:
+        while True:
+            await asyncio.sleep(0.25)
+            self._service_call = self._loop.run_in_executor(
+                self._executor, self.sender.service
+            )
+            self._service_call.add_done_callback(self._service_done)
+            try:
+                await asyncio.shield(self._service_call)
+            except OSError:
+                pass  # _service_done logs it.
+            self._service_call = None
+
+    def _service_done(self, call: asyncio.Future[None]) -> None:
+        """Log a failed service call: a warning for the first in a row, then
+        debug, and info once one works again. Loop only."""
+        if call.cancelled():
+            return
+        error = call.exception()
+        if error is not None:
+            _LOGGER.warning(
+                "E1.31 maintenance failed for %s: %s", self._device_name, error
+            )
+
+
+class E131Device(NativePacketDevice[E131Output]):
     """E1.31 device support"""
 
     class Config(NetworkedDevice.Config):
@@ -48,108 +122,18 @@ class E131Device(LegacyNetworkedDevice):
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self._device_type = "e131"
-        self._sender: E131Sender | None = None
-        self._maintenance_task: asyncio.Task[None] | None = None
-        self._maintenance_future: asyncio.Future[None] | None = None
         self._set_channel_layout()
 
-    def _layout(self) -> ChannelLayout:
-        return ChannelLayout(
-            self.config.pixel_count * 3,
-            self.config.universe,
-            self.config.universe_size,
-            self.config.channel_offset,
-        )
-
     def _set_channel_layout(self) -> None:
-        layout = self._layout()
+        layout = channel_layout(self.config)
         self._set_config_values(
             channel_count=layout.channel_count, universe_end=layout.universes[-1]
         )
 
+    @override
     def config_updated(self, config: object) -> None:
         super().config_updated(config)
-        with self.device_lock:
-            layout = self._layout()
-            candidate = None
-            changed = self._output_changed()
-            if changed and self._requested:
-                destination = self._destination
-                if self.config.ip_address.lower() == "multicast":
-                    destination = "multicast"
-                if destination is not None:
-                    candidate = E131Sender(
-                        layout,
-                        destination=destination,
-                        source_name=self.name,
-                        priority=self.config.packet_priority,
-                    )
-            self._set_channel_layout()
-            if changed and self._requested:
-                self._replace(candidate)
-                if candidate is None:
-                    self._schedule_resolution()
-
-    def _replace(self, sender: E131Sender | None) -> None:
-        old = self._sender
-        self._sender = sender
-        ticket = self._output_generation.next()
-        try:
-            self._ledfx.loop.call_soon_threadsafe(
-                self._start_maintenance, sender, ticket
-            )
-        except RuntimeError:
-            # Shutdown may already have closed the loop; release native
-            # resources even when no further cancellation can be scheduled.
-            _LOGGER.debug("E1.31 maintenance loop unavailable for %s", self.name)
-        if old is not None:
-            old.close()
-
-    def _start_maintenance(
-        self, sender: E131Sender | None, ticket: GenerationTicket
-    ) -> None:
-        with self.device_lock:
-            if sender is not self._sender or not ticket.is_current():
-                return
-            if self._maintenance_task is not None:
-                self._maintenance_task.cancel()
-                self._maintenance_task = None
-            if sender is not None:
-                self._maintenance_task = self._ledfx.loop.create_task(
-                    self._maintain(sender, ticket)
-                )
-
-    async def _maintain(self, sender: E131Sender, ticket: GenerationTicket) -> None:
-        while True:
-            await asyncio.sleep(0.25)
-            with self.device_lock:
-                if sender is not self._sender or not ticket.is_current():
-                    return
-            try:
-                # Cancellation stops scheduling, but cannot stop an executor
-                # call. A replacement awaits that call before submitting work.
-                if self._maintenance_future is not None:
-                    await asyncio.shield(self._maintenance_future)
-                with self.device_lock:
-                    if sender is not self._sender or not ticket.is_current():
-                        return
-                self._maintenance_future = self._ledfx.loop.run_in_executor(
-                    self._ledfx.thread_executor, sender.service
-                )
-                self._maintenance_future.add_done_callback(self._maintenance_done)
-                await asyncio.shield(self._maintenance_future)
-            except OSError:
-                pass  # The completion callback logs errors even after detachment.
-            finally:
-                if (
-                    self._maintenance_future is not None
-                    and self._maintenance_future.done()
-                ):
-                    self._maintenance_future = None
-
-    def _maintenance_done(self, future: asyncio.Future[None]) -> None:
-        if not future.cancelled() and (error := future.exception()) is not None:
-            _LOGGER.warning("E1.31 maintenance failed for %s: %s", self.name, error)
+        self._set_channel_layout()
 
     @override
     def _needs_lookup(self, address: str) -> bool:
@@ -157,58 +141,56 @@ class E131Device(LegacyNetworkedDevice):
         return address.lower() != "multicast"
 
     @override
-    def _use_destination(self, destination: str) -> None:
-        """Publish a resolved address, with a sender for it if one is wanted.
-        The caller holds device_lock."""
-        candidate = None
-        if self._requested and (
-            self._sender is None or destination != self._destination
-        ):
-            candidate = E131Sender(
-                self._layout(),
-                destination=destination,
-                source_name=self.name,
-                priority=self.config.packet_priority,
-            )
-        # Construction can fail: publish DNS and sender state together only
-        # once the replacement is ready, preserving a healthy live session.
-        super()._use_destination(destination)
-        if candidate is not None:
-            self._replace(candidate)
-            if not self.is_active():
-                LegacyDevice.activate(self)
-
-    def activate(self) -> None:
-        with self.device_lock:
-            self._requested = True
-            destination = self._destination
-            if self.config.ip_address.lower() == "multicast":
-                destination = "multicast"
-            if destination is None:
-                self._schedule_resolution()
-                return
-            candidate = E131Sender(
-                self._layout(),
-                destination=destination,
-                source_name=self.name,
-                priority=self.config.packet_priority,
-            )
-            self._replace(candidate)
-            self._online = True
-            LegacyDevice.activate(self)
-
-    def deactivate(self) -> None:
-        with self.device_lock:
-            self._requested = False
-            self._replace(None)
-            LegacyDevice.deactivate(self)
+    def _make_sender(self, destination: str) -> E131Output:
+        return start_e131_output(
+            e131_sender(self.config, destination, self.name),
+            self._ledfx.loop,
+            self._ledfx.thread_executor,
+            self.name,
+        )
 
     @override
-    def flush(self, data: NDArray[np.generic]) -> None:
-        with self.device_lock:
-            if self._sender is not None:
-                # A render already in flight may have the previous pixel count.
-                if data.size != self._sender.layout.channel_count:
-                    _LOGGER.warning("Dropping stale E1.31 frame for %s", self.name)
-                    return
-                self._sender.send(data)
+    async def _disconnect(self, output: ConnectionlessOutput[E131Output]) -> None:
+        await output.sender.stop_service()
+        output.close()
+
+
+# Shared with WLED, which streams E1.31 to a WLED device.
+
+
+def channel_layout(config: E131Device.Config) -> ChannelLayout:
+    """The universes and channels config spans. Raises ValueError for a
+    layout E1.31 cannot address."""
+    return ChannelLayout(
+        config.pixel_count * 3,
+        config.universe,
+        config.universe_size,
+        config.channel_offset,
+    )
+
+
+def e131_sender(
+    config: E131Device.Config, destination: str, source_name: str
+) -> E131Sender:
+    # E131Sender recognises multicast in lower case only.
+    if destination.lower() == "multicast":
+        destination = "multicast"
+    return E131Sender(
+        channel_layout(config),
+        destination=destination,
+        source_name=source_name,
+        priority=config.packet_priority,
+    )
+
+
+def start_e131_output(
+    sender: E131Sender,
+    loop: asyncio.AbstractEventLoop,
+    executor: Executor | None,
+    device_name: str,
+) -> E131Output:
+    """The output for sender, serviced every 0.25 s until it stops. Loop
+    only."""
+    output = E131Output(sender, loop, executor, device_name)
+    output.start_service()
+    return output

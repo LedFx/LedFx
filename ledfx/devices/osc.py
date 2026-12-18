@@ -1,22 +1,19 @@
 import logging
-import time
 from typing import Annotated, Literal
 
-import numpy as np
 from ledfx_senders import OSCSender
-from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
-from ledfx.devices.native_packet import NativePacketDevice
+from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class OSCServerDevice(NativePacketDevice):
+class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
     """OSC Server 'device' support"""
 
     class Config(NetworkedDevice.Config):
@@ -62,18 +59,14 @@ class OSCServerDevice(NativePacketDevice):
         probe.close()
 
     @override
-    def _make_sender(self, destination: str) -> OSCSender:
-        return OSCSender(
-            destination=destination,
-            port=self.config.port,
-            pixel_count=self.config.pixel_count,
-            path=self.config.path,
-            starting_addr=self.config.starting_addr,
-            send_type=self.config.send_type,
+    def _make_sender(self, destination: str) -> PacedOutput[OSCSender]:
+        return PacedOutput(
+            OSCSender(
+                destination=destination,
+                port=self.config.port,
+                pixel_count=self.config.pixel_count,
+                path=self.config.path,
+                starting_addr=self.config.starting_addr,
+                send_type=self.config.send_type,
+            )
         )
-
-    @override
-    def flush(self, data: NDArray[np.generic]) -> None:
-        with self.device_lock:
-            if isinstance(self._sender, OSCSender):
-                self._sender.send(data, now=time.monotonic())

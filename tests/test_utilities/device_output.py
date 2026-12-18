@@ -2,10 +2,8 @@
 and closes on the event loop."""
 
 import asyncio
+from typing import Protocol
 from unittest.mock import MagicMock
-
-from ledfx.devices import Device
-from ledfx.devices.output_supervisor import OutputT
 
 # Seconds a test waits for a supervisor to settle before it fails.
 SETTLE_TIMEOUT_S = 2.0
@@ -21,7 +19,16 @@ def device_core() -> MagicMock:
     return core
 
 
-async def settle(device: Device[OutputT]) -> None:
+class SupervisedDevice(Protocol):
+    """Any Device: its supervisor opens and closes its output."""
+
+    @property
+    def name(self) -> str: ...
+
+    async def wait_until_output_settles(self, timeout: float) -> bool: ...
+
+
+async def settle(device: SupervisedDevice) -> None:
     """Wait until the device's supervisor has opened or closed what
     activate, deactivate or a config change asked for."""
     finished = await device.wait_until_output_settles(SETTLE_TIMEOUT_S)
