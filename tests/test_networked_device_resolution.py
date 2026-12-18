@@ -1,5 +1,6 @@
-"""Address resolution every NetworkedDevice inherits: a lookup's result is
-published only while the address it looked up is still the device's."""
+"""Address resolution every NetworkedDevice inherits: an output opens to
+the address its lookup found, and a lookup's result is published only
+while the address it looked up is still the device's."""
 
 import asyncio
 import threading
@@ -8,38 +9,65 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 from numpy.typing import NDArray
+from typing_extensions import override
 
 from ledfx.devices import NetworkedDevice
+from ledfx.devices.output_supervisor import OpenAttempt
+from ledfx.plugin_host import DeviceHost
 from ledfx.utils import BaseRegistry
+from tests.test_utilities.device_output import device_core, settle
+
+
+class AddressedOutput:
+    """An output that remembers where it was opened to."""
+
+    def __init__(self, destination: str) -> None:
+        self.destination = destination
+        self.closed = False
+        self.frames: list[NDArray[np.generic]] = []
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        self.frames.append(frame)
+
+    def close(self) -> None:
+        self.closed = True
 
 
 @BaseRegistry.no_registration
-class PlainNetworkedDevice(NetworkedDevice):
-    """A networked device with no resolution of its own, as Govee or OpenRGB."""
+class PlainNetworkedDevice(NetworkedDevice[AddressedOutput]):
+    """A networked device that only connects, as Govee or OpenRGB."""
 
-    def flush(self, data: NDArray[np.generic]) -> None:
-        pass
+    def __init__(self, ledfx: DeviceHost, config: NetworkedDevice.Config) -> None:
+        super().__init__(ledfx, config)
+        self.opened: list[AddressedOutput] = []
+        self.prepared = 0
+
+    @override
+    async def _prepare_at(self, destination: str, attempt: OpenAttempt) -> None:
+        self.prepared += 1
+
+    @override
+    async def _connect_to(
+        self, destination: str, attempt: OpenAttempt
+    ) -> AddressedOutput:
+        output = AddressedOutput(destination)
+        self.opened.append(output)
+        return output
 
 
 def plain_device(address: str) -> PlainNetworkedDevice:
-    core = MagicMock()
-    core.loop = asyncio.get_running_loop()
     config = PlainNetworkedDevice.Config.model_validate(
-        {"name": "plain", "ip_address": address}
+        {"name": "plain", "ip_address": address, "pixel_count": 1}
     )
-    device = PlainNetworkedDevice(core, config)
-    device._destination = None
-    return device
+    return PlainNetworkedDevice(device_core(), config)
 
 
 async def test_a_lookup_publishes_the_resolved_address() -> None:
     device = plain_device("first.local")
-    resolved = MagicMock()
     with patch("ledfx.devices.resolve_destination", return_value="10.0.0.1"):
-        await device.resolve_address(resolved)
+        await device.resolve_address()
     assert device.destination == "10.0.0.1"
-    assert device.is_online()
-    resolved.assert_called_once()
+    assert device.online
 
 
 async def test_a_lookup_superseded_by_a_new_address_does_not_publish() -> None:
@@ -51,15 +79,13 @@ async def test_a_lookup_superseded_by_a_new_address_does_not_publish() -> None:
         await release_lookup.wait()
         return "10.0.0.1"
 
-    resolved = MagicMock()
     with patch("ledfx.devices.resolve_destination", side_effect=slow_lookup):
-        lookup = asyncio.create_task(device.resolve_address(resolved))
+        lookup = asyncio.create_task(device.resolve_address())
         await lookup_started.wait()
         device.update_config({"ip_address": "second.local"})
         release_lookup.set()
         await lookup
-    assert device._destination is None
-    resolved.assert_not_called()
+    assert device.destination is None
 
 
 async def test_a_failed_lookup_marks_the_device_offline() -> None:
@@ -68,15 +94,14 @@ async def test_a_failed_lookup_marks_the_device_offline() -> None:
         "ledfx.devices.resolve_destination", side_effect=ValueError("DNS failed")
     ):
         await device.resolve_address()
-    assert not device.is_online()
+    assert not device.online
 
 
 def test_every_networked_device_updates_its_config_under_its_device_lock() -> None:
-    core = MagicMock()
     config = PlainNetworkedDevice.Config.model_validate(
         {"name": "plain", "ip_address": "first.local"}
     )
-    device = PlainNetworkedDevice(core, config)
+    device = PlainNetworkedDevice(MagicMock(), config)
     updated = threading.Event()
 
     def update() -> None:
@@ -89,3 +114,94 @@ def test_every_networked_device_updates_its_config_under_its_device_lock() -> No
             assert not updated.wait(0.1), "the update did not wait for device_lock"
         pending.result(timeout=2)
     assert device.config.ip_address == "second.local"
+
+
+async def test_activate_connects_to_the_address_the_lookup_found() -> None:
+    device = plain_device("strip.local")
+    with patch("ledfx.devices.resolve_destination", return_value="10.0.0.1"):
+        device.activate()
+        await settle(device)
+    assert [output.destination for output in device.opened] == ["10.0.0.1"]
+    assert device.destination == "10.0.0.1" and device.online
+    device.deactivate()
+    await settle(device)
+    assert device.opened[0].closed
+
+
+async def test_an_unresolved_address_is_retried_while_wanted() -> None:
+    device = plain_device("strip.local")
+    with patch(
+        "ledfx.devices.resolve_destination", side_effect=ValueError("DNS failed")
+    ):
+        device.activate()
+        await settle(device)
+    assert device.opened == [] and not device.online
+    assert device.is_activation_requested()
+    # A lookup that finds the device retries at once, without the backoff.
+    with patch("ledfx.devices.resolve_destination", return_value="10.0.0.1"):
+        await device.resolve_address()
+        await settle(device)
+    assert [output.destination for output in device.opened] == ["10.0.0.1"]
+    device.deactivate()
+    await settle(device)
+
+
+async def test_a_new_address_prepares_the_device_again_and_reopens() -> None:
+    device = plain_device("10.0.0.1")
+    device.activate()
+    await settle(device)
+    device.update_config({"name": "renamed"})
+    await settle(device)
+    assert device.prepared == 1 and len(device.opened) == 1
+    device.update_config({"ip_address": "10.0.0.2"})
+    await settle(device)
+    assert device.prepared == 2
+    assert [output.destination for output in device.opened] == [
+        "10.0.0.1",
+        "10.0.0.2",
+    ]
+    assert device.opened[0].closed and device.destination == "10.0.0.2"
+    device.deactivate()
+    await settle(device)
+
+
+async def test_a_lookup_that_finds_a_new_address_reopens_the_output() -> None:
+    device = plain_device("strip.local")
+    with patch("ledfx.devices.resolve_destination", return_value="10.0.0.1"):
+        device.activate()
+        await settle(device)
+        await device.resolve_address()
+        await settle(device)
+    assert len(device.opened) == 1
+    with patch("ledfx.devices.resolve_destination", return_value="10.0.0.2"):
+        await device.resolve_address()
+        # The output open to the old address gets no more frames.
+        assert device.destination == "10.0.0.2"
+        device.flush(np.ones((1, 3)))
+        assert device.opened[0].frames == []
+        await settle(device)
+    assert [output.destination for output in device.opened] == [
+        "10.0.0.1",
+        "10.0.0.2",
+    ]
+    assert device.opened[0].closed and device.destination == "10.0.0.2"
+    device.deactivate()
+    await settle(device)
+
+
+async def test_a_lookup_overtaken_by_deactivate_does_not_connect() -> None:
+    device = plain_device("strip.local")
+    lookup_started, release_lookup = asyncio.Event(), asyncio.Event()
+
+    async def slow_lookup(*args: object) -> str:
+        lookup_started.set()
+        await release_lookup.wait()
+        return "10.0.0.1"
+
+    with patch("ledfx.devices.resolve_destination", side_effect=slow_lookup):
+        device.activate()
+        await lookup_started.wait()
+        device.deactivate()
+        release_lookup.set()
+        await settle(device)
+    assert device.opened == [] and device.destination is None

@@ -4,6 +4,7 @@ from typing import Annotated
 import serial
 from ledfx_senders.encoders import encode_adalight
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, OneOf
 from ledfx.configuration.plugin import TypedConfig
@@ -43,6 +44,7 @@ class AdalightDevice(SerialDevice):
         self._device_type = "Adalight"
         self.color_order = self.config.color_order
 
+    @override
     def flush(self, data):
         try:
             self.serial.write(encode_adalight(data, self.color_order))

@@ -5,18 +5,19 @@ import logging
 import math
 from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, ClassVar, Literal, TypeVar, cast
+from typing import TYPE_CHECKING, Annotated, Literal, TypeVar, cast
 
 import numpy as np
 import requests
 from ledfx_senders import HueSender
 from numpy.typing import NDArray
 from pydantic import Field
+from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED
+from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.devices import Device, NetworkedDevice
+from ledfx.devices import LegacyDevice, LegacyNetworkedDevice, NetworkedDevice
 from ledfx.loop_thread import GenerationTicket
 
 if TYPE_CHECKING:
@@ -85,11 +86,11 @@ def _text(value: object) -> str:
     return value
 
 
-class HueDevice(NetworkedDevice):
+class HueDevice(LegacyNetworkedDevice):
     """Publish a sender only after its zone and native connection succeed."""
 
     class Config(NetworkedDevice.Config):
-        ip_address: str = Field(
+        ip_address: Annotated[str, OutputSetting()] = Field(
             description="Hostname or IP address of the Hue bridge",
             json_schema_extra={X_REQUIRED: True},
         )
@@ -97,19 +98,30 @@ class HueDevice(NetworkedDevice):
             description="Entertainment zone group name",
             json_schema_extra={X_REQUIRED: True},
         )
-        udp_port: int = Field(2100, description="port")
+        udp_port: Annotated[int, OutputSetting()] = Field(2100, description="port")
+        # Written by the bridge setup (registration and the entertainment
+        # zone), not by the user: left out of the schema.
+        username: Annotated[SkipJsonSchema[str | None], OutputSetting()] = Field(
+            None, json_schema_extra={X_OMIT_DEFAULT: True}
+        )
+        clientkey: Annotated[SkipJsonSchema[str | None], OutputSetting()] = Field(
+            None, json_schema_extra={X_OMIT_DEFAULT: True}
+        )
+        hue_application_id: Annotated[SkipJsonSchema[str | None], OutputSetting()] = (
+            Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+        )
+        entertainment_id: Annotated[SkipJsonSchema[str | None], OutputSetting()] = (
+            Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+        )
+        channel_ids: Annotated[
+            SkipJsonSchema[tuple[int, ...] | None], OutputSetting()
+        ] = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+        # Each channel's position in the zone, by channel id.
+        pixel_lights: Annotated[
+            SkipJsonSchema[dict[str, list[float]] | None], OutputSetting()
+        ] = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
 
     config = TypedConfig(Config)
-    OUTPUT_KEYS: ClassVar[tuple[str, ...]] = (
-        "ip_address",
-        "udp_port",
-        "username",
-        "clientkey",
-        "hue_application_id",
-        "entertainment_id",
-        "channel_ids",
-        "pixel_lights",
-    )
 
     def __init__(self, ledfx: "LedFxCore", config: PluginConfig) -> None:
         super().__init__(ledfx, config)
@@ -144,7 +156,6 @@ class HueDevice(NetworkedDevice):
         if self._output_changed():
             requested = self._requested
             self.deactivate()
-            self._built_settings = self._output_settings()
             if requested:
                 self.activate()
 
@@ -398,7 +409,7 @@ class HueDevice(NetworkedDevice):
                         self._candidate = None
                         self._zone_lease = lease
                         self._online = True
-                        Device.activate(self)
+                        LegacyDevice.activate(self)
                         published = True
                 if published:
                     self._start_service(candidate, session)
@@ -528,12 +539,13 @@ class HueDevice(NetworkedDevice):
             self._sender = self._candidate = None
             self._zone_lease = None
             self._online = False
-            Device.deactivate(self)
+            LegacyDevice.deactivate(self)
             retirement = self._register_retirement_locked(
                 lease, sender, candidate, retiring
             )
         self._queue_retirement(retirement)
 
+    @override
     def flush(self, data: NDArray[np.generic]) -> None:
         if not isinstance(data, np.ndarray):
             raise TypeError("Hue frames must be numpy arrays")
@@ -556,7 +568,7 @@ class HueDevice(NetworkedDevice):
             self._zone_lease = None
             recovery_session = self._output_generation.next()
             self._online = False
-            Device.deactivate(self)
+            LegacyDevice.deactivate(self)
             retirement = self._register_retirement_locked(lease, sender, None, session)
             recover = self._requested
         self._queue_retirement(retirement)

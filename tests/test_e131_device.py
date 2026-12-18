@@ -313,7 +313,7 @@ async def test_resolution_failure_marks_current_device_offline():
         new=AsyncMock(side_effect=ValueError("DNS failed")),
     ):
         await d.resolve_address()
-    assert not d.is_online() and d._destination is None
+    assert not d.online and d._destination is None
 
 
 def test_attached_virtual_render_and_config_callbacks_do_not_invert_locks():
@@ -494,7 +494,7 @@ async def test_inactive_dns_only_caches_endpoint_until_activation() -> None:
     ):
         await d.resolve_address()
     constructor.assert_not_called()
-    assert d._destination == "127.0.0.2" and d.is_online()
+    assert d._destination == "127.0.0.2" and d.online
     assert not d.is_active() and d._sender is None and not d._requested
 
 

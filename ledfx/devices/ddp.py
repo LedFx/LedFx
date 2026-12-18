@@ -1,11 +1,13 @@
 import logging
+from typing import Annotated
 
 import numpy as np
 from ledfx_senders import DDPSender
 from numpy.typing import NDArray
 from pydantic import Field
+from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED
+from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.native_packet import NativePacketDevice
@@ -18,20 +20,20 @@ class DDPDevice(NativePacketDevice):
     """DDP device support"""
 
     class Config(NetworkedDevice.Config):
-        pixel_count: int = Field(
+        pixel_count: Annotated[int, OutputSetting()] = Field(
             1,
             description="Number of individual pixels",
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        port: int = Field(
+        port: Annotated[int, OutputSetting()] = Field(
             4048,
             description="Port for the UDP device",
             ge=1,
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        destination_id: int = Field(
+        destination_id: Annotated[int, OutputSetting()] = Field(
             1,
             description="DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
             ge=1,
@@ -46,8 +48,6 @@ class DDPDevice(NativePacketDevice):
         self.frame_count = 0
         self.connection_warning = False
 
-    OUTPUT_KEYS = ("ip_address", "pixel_count", "port", "destination_id")
-
     def _validate_configuration(self) -> None:
         if not 1 <= self.config.pixel_count * 3 <= 2**32 - 1:
             raise ValueError("DDP channel count exceeds offset range")
@@ -60,6 +60,7 @@ class DDPDevice(NativePacketDevice):
             destination_id=self.config.destination_id,
         )
 
+    @override
     def flush(self, data: NDArray[np.generic]) -> None:
         event = False
         with self.device_lock:

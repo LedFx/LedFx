@@ -103,7 +103,7 @@ def test_zengge_converts_only_first_pixel() -> None:
     frame = FirstPixelOnly()
     device = object.__new__(ZenggeDevice)
     device.bulb = MagicMock()
-    device.flush(frame)
+    device.flush(frame)  # pyrefly: ignore[bad-argument-type]
     device.bulb.setRgb.assert_called_once_with(1, 255, 17)
 
 
@@ -120,7 +120,7 @@ def test_nanoleaf_udp_uses_native_sender_and_rejects_short_frame() -> None:
             "pixel_count": 2,
         }
     )
-    device = NanoleafDevice(SimpleNamespace(), config)
+    device = NanoleafDevice(MagicMock(), config)
     device._sender = native
     device.flush(np.array([[17, 34, 51], [68, 85, 102]]))
     assert native._engine.captures()[0][0] == bytes.fromhex(

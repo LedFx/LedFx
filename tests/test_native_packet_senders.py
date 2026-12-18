@@ -199,10 +199,10 @@ def test_ddp_offline_and_recovery_events():
         with patch.object(sender, "send", side_effect=OSError("UDP failed")):
             d.flush(np.zeros((1, 3)))
             d.flush(np.zeros((1, 3)))
-        assert not d.is_online() and d.connection_warning
+        assert not d.online and d.connection_warning
         assert d._ledfx.events.fire_event.call_count == 1
         d.flush(np.zeros((1, 3)))
-        assert d.is_online() and not d.connection_warning
+        assert d.online and not d.connection_warning
         assert d._ledfx.events.fire_event.call_count == 2
         d.deactivate()
 

@@ -2,10 +2,11 @@ import logging
 
 from numpy import ndarray
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import Device
+from ledfx.devices import LegacyDevice
 from ledfx.utils import BaseRegistry
 
 _LOGGER = logging.getLogger(__name__)
@@ -14,7 +15,7 @@ _LOGGER = logging.getLogger(__name__)
 # This wrapper is required to prevent config_update lifecycle breakage
 # You cannot inherit from Device directly
 @BaseRegistry.no_registration
-class DeviceWrapper(Device):
+class DeviceWrapper(LegacyDevice):
     pass
 
 
@@ -35,6 +36,7 @@ class DummyDevice(DeviceWrapper):
         super().__init__(ledfx, config)
         self._device_type = "Dummy"
 
+    @override
     def flush(self, data: ndarray) -> None:
         """
         Throw pixels into the abyss

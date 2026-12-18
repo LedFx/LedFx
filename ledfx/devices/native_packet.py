@@ -14,7 +14,7 @@ from ledfx_senders import (
 )
 from typing_extensions import override
 
-from ledfx.devices import Device, NetworkedDevice
+from ledfx.devices import LegacyDevice, LegacyNetworkedDevice, NetworkedDevice
 from ledfx.utils import BaseRegistry
 
 if TYPE_CHECKING:
@@ -24,7 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 @BaseRegistry.no_registration
-class NativePacketDevice(NetworkedDevice):
+class NativePacketDevice(LegacyNetworkedDevice):
     def __init__(self, ledfx: LedFxCore, config: NetworkedDevice.Config) -> None:
         super().__init__(ledfx, config)
         self._sender: (
@@ -65,7 +65,6 @@ class NativePacketDevice(NetworkedDevice):
             if self._requested and self._destination is not None:
                 candidate = self._make_sender(self._destination)
             self._replace(candidate)
-            self._built_settings = self._output_settings()
             if self._requested and candidate is None:
                 self._schedule_resolution()
 
@@ -85,7 +84,7 @@ class NativePacketDevice(NetworkedDevice):
         if candidate is not None:
             self._replace(candidate)
             if not self.is_active():
-                Device.activate(self)
+                LegacyDevice.activate(self)
 
     @override
     def activate(self, *args: object, **kwargs: object) -> None:
@@ -98,11 +97,11 @@ class NativePacketDevice(NetworkedDevice):
             candidate = self._make_sender(self._destination)
             self._replace(candidate)
             self._online = True
-            Device.activate(self)
+            LegacyDevice.activate(self)
 
     @override
     def deactivate(self) -> None:
         with self.device_lock:
             self._requested = False
             self._replace(None)
-            Device.deactivate(self)
+            LegacyDevice.deactivate(self)

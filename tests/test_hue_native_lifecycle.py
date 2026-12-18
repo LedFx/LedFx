@@ -339,10 +339,12 @@ def test_https_request_is_bounded(failure: Exception) -> None:
 
 
 async def test_default_device_shutdown_is_noop() -> None:
-    from ledfx.devices.ddp import DDPDevice
+    from ledfx.devices.dummy import DummyDevice
 
-    device = object.__new__(DDPDevice)
-    device._active = False
+    device = DummyDevice(
+        MagicMock(),
+        DummyDevice.Config.model_validate({"name": "dummy", "pixel_count": 1}),
+    )
     await device.async_shutdown()
 
 
@@ -364,7 +366,13 @@ async def test_core_drains_hue_before_global_cancellation(
         shutdown_finished.append(True)
 
     registry = MagicMock()
-    registry.values.return_value = [SimpleNamespace(async_shutdown=shutdown)]
+    registry.values.return_value = [
+        SimpleNamespace(
+            name="hue",
+            async_shutdown=shutdown,
+            SHUTDOWN_TIMEOUT_S=HueDevice.SHUTDOWN_TIMEOUT_S,
+        )
+    ]
     core = object.__new__(LedFxCore)
     core.loop = MagicMock()
     core.events = MagicMock()
@@ -724,7 +732,8 @@ def test_credentials_and_zone_metadata_persist_without_frontend_fields() -> None
     assert stored["username"] == "user"
     assert stored["clientkey"] == "11" * 16
     assert stored["hue_application_id"] == "opaque-application"
-    assert stored["channel_ids"] == [7, 12]
+    # Declared as a tuple, which Hue writes: stored JSON holds a list.
+    assert stored["channel_ids"] == (7, 12)
 
 
 def test_https_errors_do_not_expose_credentials() -> None:
@@ -1237,5 +1246,5 @@ async def test_an_unresolved_bridge_address_is_logged(
     monkeypatch.setattr("ledfx.devices.resolve_destination", fail)
     with caplog.at_level(logging.WARNING):
         await hue_device.resolve_address()
-    assert not hue_device.is_online()
+    assert not hue_device.online
     assert "bridge.local does not resolve" in caplog.text

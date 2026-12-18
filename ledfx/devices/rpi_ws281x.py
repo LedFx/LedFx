@@ -2,10 +2,11 @@ import logging
 from typing import Annotated, Literal
 
 from pydantic import Field
+from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OneOf
+from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import Device
+from ledfx.devices import LegacyDevice
 from ledfx.devices.utils.rgbw_conversion import (
     RGB_MAPPING,
     WHITE_FUNCS_MAPPING,
@@ -30,7 +31,7 @@ except ImportError:
 # This wrapper is required to prevent config_update lifecycle breakage
 # You cannot inherit from Device directly
 @BaseRegistry.no_registration
-class DeviceWrapper(Device):
+class DeviceWrapper(LegacyDevice):
     pass
 
 
@@ -38,22 +39,24 @@ class RPI_WS281X(DeviceWrapper):
     """RPi WS281X/SK6812 device support"""
 
     class Config(DeviceWrapper.Config):
-        pixel_count: int = Field(
+        pixel_count: Annotated[int, OutputSetting()] = Field(
             1,
             description="Number of individual pixels",
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        gpio_pin: Literal[10, 12, 13, 18, 21] = Field(
+        gpio_pin: Annotated[Literal[10, 12, 13, 18, 21], OutputSetting()] = Field(
             10,
             description="Raspberry Pi GPIO pin your LEDs are connected to",
             json_schema_extra={X_REQUIRED: True},
         )
-        color_order: Annotated[str, OneOf(RGB_MAPPING)] = Field(
+        color_order: Annotated[str, OneOf(RGB_MAPPING), OutputSetting()] = Field(
             "RGB",
             description="RGB data order mode, supported for physical hardware that just doesn't play by the rules",
         )
-        white_mode: Annotated[str, OneOf(WHITE_FUNCS_MAPPING.keys())] = Field(
+        white_mode: Annotated[
+            str, OneOf(WHITE_FUNCS_MAPPING.keys()), OutputSetting()
+        ] = Field(
             "None",
             description="White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
         )
@@ -73,8 +76,6 @@ class RPI_WS281X(DeviceWrapper):
         self.output_mode = OutputMode(self.color_order, self.white_mode)
         self.activate()
 
-    OUTPUT_KEYS = ("gpio_pin", "pixel_count", "color_order", "white_mode")
-
     def config_updated(self, config):
         super().config_updated(config)
         if not self._output_changed():
@@ -84,7 +85,6 @@ class RPI_WS281X(DeviceWrapper):
         self.output_mode = OutputMode(self.color_order, self.white_mode)
         self.deactivate()
         self.activate()
-        self._built_settings = self._output_settings()
 
     def activate(self):
         if not rpi_supported:
@@ -118,6 +118,7 @@ class RPI_WS281X(DeviceWrapper):
     def deactivate(self):
         super().deactivate()
 
+    @override
     def flush(self, data):
         """Flush LED data to the strip"""
 

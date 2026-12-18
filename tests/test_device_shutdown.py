@@ -2,6 +2,7 @@
 background work, in that order, for every device."""
 
 import asyncio
+import logging
 import time
 from unittest.mock import MagicMock
 
@@ -10,9 +11,10 @@ import pytest
 from numpy.typing import NDArray
 from typing_extensions import override
 
-from ledfx.devices import Device, DeviceManager
+from ledfx.devices import Device, DeviceManager, shut_down
 from ledfx.devices.dummy import DummyDevice
 from ledfx.utils import BaseRegistry
+from tests.test_utilities.device_output import device_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -24,6 +26,7 @@ class OutputDevice(Device):
         super().__init__(ledfx, Device.Config.model_validate({"name": "output"}))
         self.steps = steps
 
+    @override
     def flush(self, data: NDArray[np.generic]) -> None:
         pass
 
@@ -51,6 +54,7 @@ async def test_shutdown_stops_the_output_before_draining() -> None:
 async def test_a_device_without_hooks_shuts_down_quietly() -> None:
     @BaseRegistry.no_registration
     class PlainDevice(Device):
+        @override
         def flush(self, data: NDArray[np.generic]) -> None:
             pass
 
@@ -80,3 +84,77 @@ async def test_devices_shut_down_together(monkeypatch: pytest.MonkeyPatch) -> No
     started = time.monotonic()
     await manager.async_shutdown_devices()
     assert time.monotonic() - started < 0.6
+
+
+@BaseRegistry.no_registration
+class HungDrainDevice(OutputDevice):
+    """A device whose background work never finishes."""
+
+    SHUTDOWN_TIMEOUT_S = 0.1
+
+    @override
+    async def _drain(self) -> None:
+        await asyncio.Event().wait()
+
+
+async def test_a_hung_drain_does_not_hold_up_shutdown(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = HungDrainDevice(MagicMock(), [])
+    with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
+        # Bounded by the test too, so a regression fails instead of hanging.
+        await asyncio.wait_for(shut_down(device), timeout=2)
+    assert "did not finish" in caplog.text
+
+
+@BaseRegistry.no_registration
+class BlockingDrainDevice(OutputDevice):
+    """A device whose drain is a blocking call in the executor, which a
+    cancel cannot cut short (_run_blocking waits for it)."""
+
+    SHUTDOWN_TIMEOUT_S = 0.1
+
+    @override
+    async def _drain(self) -> None:
+        await self._run_blocking(time.sleep, 1.0)
+
+
+async def test_a_blocking_drain_does_not_hold_up_shutdown(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = BlockingDrainDevice(device_core(), [])
+    started = time.monotonic()
+    with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
+        await shut_down(device)
+    assert time.monotonic() - started < 0.5
+    assert "Device output: shutdown did not finish" in caplog.text
+
+
+@BaseRegistry.no_registration
+class LateFailingDrainDevice(OutputDevice):
+    """A device whose drain outlives its shutdown's deadline, then fails
+    once the test lets it go on."""
+
+    SHUTDOWN_TIMEOUT_S = 0.1
+
+    def __init__(self) -> None:
+        super().__init__(device_core(), [])
+        self.let_drain_finish = asyncio.Event()
+
+    @override
+    async def _drain(self) -> None:
+        await self.let_drain_finish.wait()
+        raise RuntimeError("drain failed late")
+
+
+async def test_a_shutdown_that_fails_after_its_deadline_names_the_device(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = LateFailingDrainDevice()
+    with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
+        await shut_down(device)
+        device.let_drain_finish.set()
+        async with asyncio.timeout(2):
+            while "drain failed late" not in caplog.text:
+                await asyncio.sleep(0.01)
+    assert "Device output: async shutdown failed" in caplog.text

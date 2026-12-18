@@ -8,7 +8,7 @@ from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OneOf
+from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.native_packet import NativePacketDevice
@@ -30,46 +30,43 @@ class UDPRealtimeDevice(NativePacketDevice):
     """Generic UDP Realtime device support"""
 
     class Config(NetworkedDevice.Config):
-        pixel_count: int = Field(
+        pixel_count: Annotated[int, OutputSetting()] = Field(
             1,
             description="Number of individual pixels",
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        port: int = Field(
+        port: Annotated[int, OutputSetting()] = Field(
             21324,
             description="Port for the UDP device",
             ge=1,
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        udp_packet_type: Annotated[str, OneOf(list(SUPPORTED_PACKETS))] = Field(
+        udp_packet_type: Annotated[
+            str, OneOf(list(SUPPORTED_PACKETS)), OutputSetting()
+        ] = Field(
             "DRGB",
             description="RGB packet encoding",
             json_schema_extra={X_REQUIRED: True},
         )
-        timeout: int = Field(
+        timeout: Annotated[int, OutputSetting()] = Field(
             1,
             description="Seconds to wait after the last received packet to yield device control",
             ge=1,
             le=255,
         )
-        minimise_traffic: bool = Field(
+        minimise_traffic: Annotated[bool, OutputSetting()] = Field(
             True,
             description="Won't send updates if nothing has changed on the LED device",
         )
 
     config = TypedConfig(Config)
 
-    OUTPUT_KEYS = (
-        "ip_address",
-        "port",
-        "pixel_count",
-        "udp_packet_type",
-        "timeout",
-        "minimise_traffic",
-        "refresh_rate",
-    )
+    @override
+    def _output_setting_names(self) -> frozenset[str]:
+        # The keepalive interval is worked out from the refresh rate.
+        return super()._output_setting_names() | {"refresh_rate"}
 
     @override
     def _validate_configuration(self) -> None:

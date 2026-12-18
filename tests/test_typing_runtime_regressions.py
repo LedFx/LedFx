@@ -319,7 +319,7 @@ async def test_launchpad_segments_skipped_without_device() -> None:
 def test_serial_device_reopens_after_deactivate() -> None:
     import serial
 
-    from ledfx.devices import Device
+    from ledfx.devices import LegacyDevice
     from ledfx.devices.adalight import AdalightDevice
 
     device = object.__new__(AdalightDevice)
@@ -327,8 +327,8 @@ def test_serial_device_reopens_after_deactivate() -> None:
     device.com_port, device.baudrate = "loop://", 115200
     with (
         patch("ledfx.devices.serial.Serial", side_effect=serial.serial_for_url),
-        patch.object(Device, "activate"),
-        patch.object(Device, "deactivate"),
+        patch.object(LegacyDevice, "activate"),
+        patch.object(LegacyDevice, "deactivate"),
     ):
         device.activate()
         device.deactivate()

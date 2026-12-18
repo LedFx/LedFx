@@ -101,15 +101,20 @@ def test_update_config_merges_into_model_and_keeps_stored_extras() -> None:
     device = WLEDDevice(
         MagicMock(),
         WLEDDevice.Config.model_validate(
-            {"name": "wled", "ip_address": "10.0.0.2", "pixel_count": 20}
+            {
+                "name": "wled",
+                "ip_address": "10.0.0.2",
+                "pixel_count": 20,
+                "rgbw_led": True,
+            }
         ),
     )
     device._destination = "10.0.0.2"
     with patch.object(WLEDDevice, "setup_subdevice"):
         device.update_config({"sync_mode": "UDP"})
     assert device.config.sync_mode == "UDP"
-    assert device.config.name == "wled"
-    assert device.config.model_extra == {"pixel_count": 20}
+    assert device.config.name == "wled" and device.config.pixel_count == 20
+    assert device.config.model_extra == {"rgbw_led": True}
     assert device._destination == "10.0.0.2"
 
 
@@ -128,7 +133,8 @@ def test_wled_rebuilds_subdevice_on_pixel_count_change() -> None:
     )
     device._destination = "10.0.0.2"
     device.device_configs = {"UDP": {}}
-    device._built_settings = ("UDP", "wled", "10.0.0.2", 10, 60)
+    # As if the running sender device was built for 10 pixels.
+    device._built_from = device.config.model_copy(update={"pixel_count": 10})
     old = MagicMock()
     device.subdevice = old
     sender = MagicMock()
@@ -150,7 +156,7 @@ def test_wled_keeps_its_sender_when_only_the_icon_changes() -> None:
     device = WLEDDevice(
         MagicMock(), WLEDDevice.Config.model_validate(settings | {"icon_name": "wled"})
     )
-    device._built_settings = device._output_settings()
+    device._built_from = device.config
     live = MagicMock()
     device.subdevice = live
     device._config = device.config.model_copy(update={"icon_name": "mdi:lamp"})

@@ -3,15 +3,16 @@ import logging
 import flux_led
 import numpy as np
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class ZenggeDevice(NetworkedDevice):
+class ZenggeDevice(LegacyNetworkedDevice):
     """Zengge/MagicHome/FluxLED device support"""
 
     class Config(NetworkedDevice.Config):
@@ -41,6 +42,7 @@ class ZenggeDevice(NetworkedDevice):
         super().deactivate()
         self.bulb.turnOff()
 
+    @override
     def flush(self, data):
         try:
             byteData = data[0].astype(np.dtype("B"))

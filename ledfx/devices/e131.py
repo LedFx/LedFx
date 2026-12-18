@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from typing import Annotated
 
 import numpy as np
 from ledfx_senders import E131Sender
@@ -8,30 +9,34 @@ from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED
+from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import Device, NetworkedDevice
+from ledfx.devices import LegacyDevice, LegacyNetworkedDevice, NetworkedDevice
 from ledfx.loop_thread import GenerationTicket
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class E131Device(NetworkedDevice):
+class E131Device(LegacyNetworkedDevice):
     """E1.31 device support"""
 
     class Config(NetworkedDevice.Config):
-        pixel_count: int = Field(
+        pixel_count: Annotated[int, OutputSetting()] = Field(
             1,
             description="Number of individual pixels",
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        universe: int = Field(1, description="DMX universe for the device", ge=1)
-        universe_size: int = Field(510, description="Size of each DMX universe", ge=1)
-        channel_offset: int = Field(
+        universe: Annotated[int, OutputSetting()] = Field(
+            1, description="DMX universe for the device", ge=1
+        )
+        universe_size: Annotated[int, OutputSetting()] = Field(
+            510, description="Size of each DMX universe", ge=1
+        )
+        channel_offset: Annotated[int, OutputSetting()] = Field(
             0, description="Channel offset within the DMX universe", ge=0
         )
-        packet_priority: int = Field(
+        packet_priority: Annotated[int, OutputSetting()] = Field(
             100,
             description="Priority given to the sACN packets for this device",
             ge=0,
@@ -39,15 +44,6 @@ class E131Device(NetworkedDevice):
         )
 
     config = TypedConfig(Config)
-
-    OUTPUT_KEYS = (
-        "ip_address",
-        "pixel_count",
-        "universe",
-        "universe_size",
-        "channel_offset",
-        "packet_priority",
-    )
 
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
@@ -89,7 +85,6 @@ class E131Device(NetworkedDevice):
                         priority=self.config.packet_priority,
                     )
             self._set_channel_layout()
-            self._built_settings = self._output_settings()
             if changed and self._requested:
                 self._replace(candidate)
                 if candidate is None:
@@ -181,7 +176,7 @@ class E131Device(NetworkedDevice):
         if candidate is not None:
             self._replace(candidate)
             if not self.is_active():
-                Device.activate(self)
+                LegacyDevice.activate(self)
 
     def activate(self) -> None:
         with self.device_lock:
@@ -200,14 +195,15 @@ class E131Device(NetworkedDevice):
             )
             self._replace(candidate)
             self._online = True
-            Device.activate(self)
+            LegacyDevice.activate(self)
 
     def deactivate(self) -> None:
         with self.device_lock:
             self._requested = False
             self._replace(None)
-            Device.deactivate(self)
+            LegacyDevice.deactivate(self)
 
+    @override
     def flush(self, data: NDArray[np.generic]) -> None:
         with self.device_lock:
             if self._sender is not None:

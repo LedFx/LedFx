@@ -28,7 +28,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_LEGACY, X_OMIT_DEFAULT, X_READONLY, Fps
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, SubVirtual
+from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice, SubVirtual
 from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.loop_thread import apply_if_current
 from ledfx.utils import AVAILABLE_FPS, async_fire_and_forget, generate_id
@@ -169,7 +169,7 @@ class LifxDetection:
     pixel_count: int | None = None
 
 
-class LifxDevice(NetworkedDevice):
+class LifxDevice(LegacyNetworkedDevice):
     """Unified LIFX device with auto-detection.
 
     Automatically detects device type (bulb, strip, matrix, or mirror) on
@@ -870,6 +870,7 @@ class LifxDevice(NetworkedDevice):
         except (LifxError, OSError) as e:
             _LOGGER.warning("LIFX %s: Light flush error: %s", self.config.name, e)
 
+    @override
     def flush(self, data):
         if self._animator:
             # Animation module (synchronous, high performance)

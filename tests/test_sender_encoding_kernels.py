@@ -1,6 +1,6 @@
 """Wire compatibility of optimized E1.31/OSC frame conversion."""
 
-from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -81,7 +81,7 @@ def test_e131_channels_offsets_and_untouched_slots(
     from ledfx_senders import E131Sender
 
     device = E131Device(
-        SimpleNamespace(),
+        MagicMock(),
         E131Device.config_model().model_validate(
             {
                 "name": "test",
@@ -131,7 +131,7 @@ def test_e131_real_packets_preserve_layout_and_library_validation(offset: int) -
 
     count = 171
     device = E131Device(
-        SimpleNamespace(),
+        MagicMock(),
         E131Device.config_model().model_validate(
             {
                 "name": "test",

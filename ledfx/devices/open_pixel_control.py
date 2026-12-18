@@ -1,11 +1,13 @@
 import logging
+from typing import Annotated
 
 import numpy as np
 from ledfx_senders import OPCSender
 from numpy.typing import NDArray
 from pydantic import Field
+from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED
+from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.native_packet import NativePacketDevice
@@ -17,13 +19,13 @@ class OpenPixelControl(NativePacketDevice):
     """OpenPixelControl device support"""
 
     class Config(NetworkedDevice.Config):
-        pixel_count: int = Field(
+        pixel_count: Annotated[int, OutputSetting()] = Field(
             1,
             description="Number of individual pixels",
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        channel: int = Field(
+        channel: Annotated[int, OutputSetting()] = Field(
             0,
             description="Channel to send pixel data",
             ge=0,
@@ -32,8 +34,6 @@ class OpenPixelControl(NativePacketDevice):
         )
 
     config = TypedConfig(Config)
-
-    OUTPUT_KEYS = ("ip_address", "pixel_count", "channel")
 
     def _validate_configuration(self) -> None:
         if not 1 <= self.config.pixel_count <= 21834:
@@ -46,6 +46,7 @@ class OpenPixelControl(NativePacketDevice):
             channel=self.config.channel,
         )
 
+    @override
     def flush(self, data: NDArray[np.generic]) -> None:
         with self.device_lock:
             if isinstance(self._sender, OPCSender):

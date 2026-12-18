@@ -1,13 +1,15 @@
 import logging
 from collections.abc import Callable
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field
+from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import override
 
 import ledfx.devices as device_api
+from ledfx.configuration.fields import OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, SubVirtual
+from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice, SubVirtual
 from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.e131 import E131Device
 from ledfx.devices.native_packet import NativePacketDevice
@@ -17,18 +19,15 @@ from ledfx.utils import WLED, wled_support_DDP
 _LOGGER = logging.getLogger(__name__)
 
 
-class WLEDDevice(NetworkedDevice):
+class WLEDDevice(LegacyNetworkedDevice):
     """
     Dedicated WLED device support
     This class fetches its config (px count, etc) from the WLED device
     at launch, and lets the user choose a sync mode to use.
     """
 
-    # The settings setup_subdevice copies into the sender.
-    OUTPUT_KEYS = ("sync_mode", "name", "ip_address", "pixel_count", "refresh_rate")
-
     class Config(NetworkedDevice.Config):
-        sync_mode: Literal["DDP", "UDP", "E131"] = Field(
+        sync_mode: Annotated[Literal["DDP", "UDP", "E131"], OutputSetting()] = Field(
             "DDP",
             description="Streaming protocol to WLED device. Recommended: DDP for 0.13 or later. Use UDP for older versions.",
         )
@@ -42,8 +41,16 @@ class WLEDDevice(NetworkedDevice):
             False, description="Import WLED segments into LedFx"
         )
         icon_name: str = Field("wled", description="Icon for the device*")
+        # Read from the device at setup, not set by the user: left out of
+        # the schema.
+        pixel_count: Annotated[SkipJsonSchema[int], OutputSetting()] = Field(1, ge=1)
 
     config = TypedConfig(Config)
+
+    @override
+    def _output_setting_names(self) -> frozenset[str]:
+        # Copied into the sender device's config (setup_subdevice).
+        return super()._output_setting_names() | {"name", "refresh_rate"}
 
     SYNC_MODES: ClassVar[dict[str, type[NativePacketDevice] | type[E131Device]]] = {
         "UDP": UDPRealtimeDevice,
@@ -111,7 +118,6 @@ class WLEDDevice(NetworkedDevice):
             old = self.subdevice
             self.subdevice = candidate
             self._generation += 1
-            self._built_settings = self._output_settings()
             if old is not None:
                 old.deactivate()
 
@@ -171,6 +177,7 @@ class WLEDDevice(NetworkedDevice):
         if success_callback is not None:
             success_callback()
 
+    @override
     def flush(self, data):
         with self.device_lock:
             if self.subdevice is not None:
