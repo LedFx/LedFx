@@ -164,8 +164,9 @@ def check_if_ip_is_broadcast(thisip: str) -> bool:
     Check if provided IP is the broadcast address of
     one of the network interfaces
 
-    On Windows neither psutil (7.2) nor netifaces2 before it reports a
-    broadcast address, so there this is always False.
+    Each interface's broadcast address is worked out from its address and
+    netmask, so the answer is the same on every OS: psutil reports none on
+    Windows. A broadcast address the OS reports counts too.
 
     Returns:
         True if IP is a broadcast address, False otherwise.
@@ -173,15 +174,34 @@ def check_if_ip_is_broadcast(thisip: str) -> bool:
     """
     try:
         interfaces = psutil.net_if_addrs()
-    except OSError as e:
+    except (OSError, RuntimeError) as e:  # psutil raises RuntimeError on Windows
         _LOGGER.warning("Unable to check if ip is a broadcast address: %s", e)
         return False
 
     for addresses in interfaces.values():
         for address in addresses:
-            if address.family == socket.AF_INET and address.broadcast == thisip:
+            if address.family != socket.AF_INET:
+                continue
+            if address.broadcast == thisip:
+                return True
+            if subnet_broadcast(address.address, address.netmask) == thisip:
                 return True
     return False
+
+
+def subnet_broadcast(address: str, netmask: str | None) -> str | None:
+    """The broadcast address of the IPv4 subnet address is on, or None when
+    it has none: no netmask, a loopback, a /31 or /32 (point-to-point) or an
+    address or netmask that does not parse."""
+    if netmask is None:
+        return None
+    try:
+        network = ipaddress.IPv4Interface(f"{address}/{netmask}").network
+    except ValueError:
+        return None
+    if network.is_loopback or network.prefixlen >= 31:
+        return None
+    return str(network.broadcast_address)
 
 
 class WLED:
