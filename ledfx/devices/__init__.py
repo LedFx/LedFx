@@ -1667,17 +1667,6 @@ class DeviceManager(RegistryLoader[Device]):
 
         return device
 
-    async def set_wleds_sync_mode(self, mode):
-        for device in self.values():
-            if (
-                device.type == "wled"
-                and device.pixel_count > 480
-                and device.config.sync_mode != mode
-            ):
-                device.wled.set_sync_mode(mode)
-                await device.wled.flush_sync_settings()
-                device.update_config({"sync_mode": mode})
-
     def generate_device_ip_tests(self, new_type, new_config, pre_device):
         """
         Generate tests to check if the devices are compatible with each other on a common IP

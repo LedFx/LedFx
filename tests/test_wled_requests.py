@@ -12,6 +12,7 @@ import requests
 from ledfx.devices import DeviceManager
 from ledfx.devices.wled import WLEDDevice
 from ledfx.utils import WLED
+from tests.test_utilities.device_output import device_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
@@ -130,3 +131,24 @@ async def test_a_wled_add_at_an_ipv6_address_gets_the_ipv4_guidance() -> None:
     with pytest.raises(ValueError, match="IPv4 addresses only"):
         await core.devices.add_new_device("wled", {"ip_address": "::1"})
     stop_virtuals(core)
+
+
+async def test_probing_a_wled_asks_only_for_its_info() -> None:
+    """Its sync settings (json/cfg) were read too, and nothing used them."""
+    requested: list[str] = []
+
+    def get(url: str, *, timeout: float) -> requests.Response:
+        requested.append(url)
+        return kitchen_reply(url, timeout=timeout)
+
+    # Never probed: initialising waits for the probe.
+    device = WLEDDevice(
+        device_core(),
+        WLEDDevice.Config.model_validate(
+            {"name": "kitchen", "ip_address": "127.0.0.1"}
+        ),
+    )
+    with patch("ledfx.utils.requests.get", side_effect=get):
+        await device.async_initialize()
+    assert requested == ["http://127.0.0.1/json/info"]
+    await device.async_shutdown()

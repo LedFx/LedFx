@@ -30,7 +30,7 @@ from ledfx.devices.udp import (
     check_udp_realtime_config,
     udp_realtime_sender,
 )
-from ledfx.utils import WLED, wled_support_DDP
+from ledfx.utils import WLED
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -165,22 +165,22 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         the device does not answer, or the preparation went stale
         meanwhile: the probe runs again before the next connect."""
         wled = WLED(address_text(destination))
-        wled_config = await wled.get_config()
-        led_info = wled_config["leds"]
+        try:
+            wled_config = await wled.get_config()
+            led_count = wled_config["leds"]["count"]
+            rgbw = wled_config["leds"]["rgbw"]
+        except (ValueError, KeyError, TypeError) as error:
+            # WLED._wled_request reports a failed request as ValueError; a
+            # reply without the LED info is a KeyError, and one of the
+            # wrong shape a TypeError. Not ready, not a bug: the probe is
+            # retried with backoff.
+            raise OutputNotReady(f"probing it failed: {error}") from error
         with self.device_lock:
             if not preparation.is_current():
                 raise OutputNotReady("superseded while probing")
             self.wled = wled
             # Not the firmware name: the stored name is the user's choice.
-            self._set_config_values(
-                pixel_count=led_info["count"], rgbw_led=led_info["rgbw"]
-            )
-        # Currently *assuming* that this PR gets released in 0.13
-        # https://github.com/Aircoookie/WLED/pull/1944
-        wled_build = wled_config["vid"]
-        if wled_support_DDP(wled_build):
-            _LOGGER.info("WLED Build Supports Sync Setting API: %s", wled_build)
-            await wled.get_sync_settings()
+            self._set_config_values(pixel_count=led_count, rgbw_led=rgbw)
 
     @override
     async def async_initialize(self) -> None:

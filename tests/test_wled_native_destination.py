@@ -2,13 +2,15 @@
 address its ip_address resolves to."""
 
 import asyncio
+import contextvars
 import logging
 import socket
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from ipaddress import IPv4Address
+from typing import TypeVarTuple
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
@@ -23,7 +25,10 @@ from tests.native_sender_helpers import (
     RecordingWLED,
     sender_that_receives,
 )
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_output import (
+    device_core,
+    settle,
+)
 from tests.test_utilities.fake_wled import WLEDInfo, fake_wled, wled_info
 
 MODES = ["UDP", "DDP", "E131"]
@@ -416,3 +421,107 @@ async def test_initialising_looks_the_address_up_once() -> None:
     ):
         await device.async_initialize()
     assert lookups == ["127.0.0.1"] and device.pixel_count == 3
+
+
+class UnreachableWLED:
+    """Stands in for ledfx.utils.WLED at an address nothing answers: each
+    probe fails as WLED._wled_request does, and its time is recorded."""
+
+    def __init__(self) -> None:
+        self.probe_times: list[float] = []
+
+    def __call__(self, address: str) -> MagicMock:
+        wled = fake_wled(1)
+        wled.get_config = AsyncMock(side_effect=self.refuse)
+        return wled
+
+    async def refuse(self) -> WLEDInfo:
+        self.probe_times.append(asyncio.get_running_loop().time())
+        raise ValueError("WLED 127.0.0.1: Failed to connect")
+
+
+CallbackArgs = TypeVarTuple("CallbackArgs")
+
+# Retry delays no other wait in these tests uses, so the waits the loop
+# is asked for can be told apart.
+DISTINCT_RETRY_DELAYS = (0.051, 0.102, 0.204)
+
+
+class RetryWaits:
+    """Records each wait of DISTINCT_RETRY_DELAYS the loop is asked for,
+    in order: the backoff as scheduled, whatever the scheduler's delays."""
+
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
+        self.waits: list[float] = []
+        self._call_later = loop.call_later
+
+    def call_later(
+        self,
+        delay: float,
+        callback: Callable[[*CallbackArgs], object],
+        *args: *CallbackArgs,
+        context: contextvars.Context | None = None,
+    ) -> asyncio.TimerHandle:
+        if delay in DISTINCT_RETRY_DELAYS:
+            self.waits.append(delay)
+        return self._call_later(delay, callback, *args, context=context)
+
+
+async def test_an_unreachable_wled_is_retried_less_often_and_warned_about_once(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "ledfx.devices.output_supervisor.RETRY_DELAYS", DISTINCT_RETRY_DELAYS
+    )
+    loop = asyncio.get_running_loop()
+    retry_waits = RetryWaits(loop)
+    monkeypatch.setattr(loop, "call_later", retry_waits.call_later)
+    device = wled("DDP")
+    unreachable = UnreachableWLED()
+    with (
+        patch("ledfx.devices.wled.WLED", side_effect=unreachable),
+        caplog.at_level(logging.DEBUG, logger="ledfx.devices"),
+    ):
+        device.activate()
+        async with asyncio.timeout(2):
+            while len(unreachable.probe_times) < 3:
+                await asyncio.sleep(0.01)
+        device.deactivate()
+        await settle(device)
+    # Each probe after the first waited longer than the one before it.
+    assert retry_waits.waits[:2] == [0.051, 0.102]
+    failures = [
+        record for record in caplog.records if "Failed to connect" in record.message
+    ]
+    warnings = [record for record in failures if record.levelno >= logging.WARNING]
+    assert len(warnings) == 1
+    # Not ready, not a bug: no traceback.
+    assert all(record.exc_info is None for record in failures)
+
+
+class MisshapenWLED:
+    """Stands in for ledfx.utils.WLED at a device whose json/info reply
+    has the wrong shape: its LED info is a list."""
+
+    def __call__(self, address: str) -> MagicMock:
+        wled = fake_wled(1)
+        wled.get_config = AsyncMock(return_value={"leds": [1, 2]})
+        return wled
+
+
+async def test_a_wled_whose_reply_has_the_wrong_shape_is_not_ready(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = wled("DDP")
+    with (
+        patch("ledfx.devices.wled.WLED", side_effect=MisshapenWLED()),
+        caplog.at_level(logging.WARNING, logger="ledfx.devices"),
+    ):
+        device.activate()
+        await settle(device)
+    [warning] = caplog.records
+    assert "probing it failed" in warning.getMessage()
+    # Not ready, not a bug: no traceback.
+    assert warning.exc_info is None
+    assert not device.online and wled_sender(device) is None
+    await device.async_shutdown()
