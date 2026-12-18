@@ -11,7 +11,7 @@ from ledfx.configuration.fields import X_REQUIRED, Fps
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice
 from ledfx.devices.addresses import Host
-from ledfx.devices.utils.socket_singleton import SocketSingleton
+from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket, UdpPortLease
 from ledfx.utils import AVAILABLE_FPS
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,7 +92,10 @@ class Govee(LegacyNetworkedDevice):
         _LOGGER.info("Govee %s deactivate", self.name)
         if self.udp_server is not None:
             self.send_deactivate()
-            self.udp_server.close()
+            if isinstance(self.udp_server, UdpPortLease):
+                self.udp_server.release()
+            else:
+                self.udp_server.close()
             # A second deactivate must not release the shared socket again.
             self.udp_server = None
         super().deactivate()
@@ -104,7 +107,7 @@ class Govee(LegacyNetworkedDevice):
             if self.config.ignore_status:
                 self.udp_server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             else:
-                self.udp_server = SocketSingleton(recv_port=self.recv_port)
+                self.udp_server = SharedUdpSocket.acquire(self.recv_port)
         except Exception as e:  # noqa: BLE001
             _LOGGER.error(
                 "Error creating UDP socket, try ignore status device setting %s",
