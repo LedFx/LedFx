@@ -55,7 +55,7 @@ class Textblock:
         self.ascent, self.descent = font.getmetrics()
         dummy_image = Image.new("L", (1, 1))
         dummy_draw = ImageDraw.Draw(dummy_image)
-        left, top, right, bottom = dummy_draw.textbbox((0, 0), text, font=font)  # noqa: RUF059
+        left, _, right, _ = dummy_draw.textbbox((0, 0), text, font=font)
         self.width = right - left
         self.height = self.descent + self.ascent
         self.w_width = self.width / (disp_size[0] / 2)
@@ -170,7 +170,7 @@ class Textblock:
 
                 if color is not None:
                     color_img = Image.new("RGBA", resized.size, color)
-                    r, g, b, a = color_img.split()  # noqa: RUF059
+                    r, g, b, _ = color_img.split()
                     resized = Image.merge("RGBA", (r, g, b, resized))
                 target.paste(resized, (x, y), resized)
 
