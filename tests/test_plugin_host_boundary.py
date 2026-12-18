@@ -58,12 +58,14 @@ from ledfx.plugin_host import DeviceHost, EffectHost
 from tests.test_utilities.boundary_scan import (
     ROOT,
     config_writes,
+    count_violations,
     is_core,
     is_private,
     is_virtual,
     last_name,
     load_allowlist,
     new_violations,
+    python_files,
     reached_from_core,
     stale_entries,
 )
@@ -179,17 +181,26 @@ def _plugin_code(source: str, rel: str) -> str:
     return ast.unparse(tree)
 
 
+def _host_for(path: str) -> type:
+    """The host the plugins in path receive."""
+    for directory, host in HOSTS.items():
+        if path.startswith(directory):
+            return host
+    raise ValueError(f"{path} is not plugin code")
+
+
+def violations_in_file(path: str, source: str) -> dict[str, int]:
+    """violations in the plugin code of a module under a HOSTS directory."""
+    return violations(_plugin_code(source, path), _host_for(path))
+
+
 @functools.cache  # the tree does not change during a run
 def scan() -> dict[str, int]:
     """``path:rule`` -> count for every violation in plugin code."""
-    out: dict[str, int] = {}
-    for directory, host in HOSTS.items():
-        for path in sorted((ROOT / directory).rglob("*.py")):
-            rel = path.relative_to(ROOT).as_posix()
-            code = _plugin_code(path.read_text("utf-8"), rel)
-            for rule, count in sorted(violations(code, host).items()):
-                out[f"{rel}:{rule}"] = count
-    return out
+    files: list[Path] = []
+    for directory in HOSTS:
+        files.extend(python_files(ROOT / directory))
+    return count_violations(files, violations_in_file)
 
 
 @pytest.mark.parametrize(

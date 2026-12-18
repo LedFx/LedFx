@@ -69,11 +69,13 @@ from tests.test_utilities.boundary_scan import (
     ROOT,
     SRC_DIR,
     V2_PREFIX,
+    count_violations,
     is_private,
     is_virtual,
     last_name,
     load_allowlist,
     new_violations,
+    python_files,
     stale_entries,
     writes_through,
 )
@@ -136,17 +138,17 @@ def violations(source: str) -> Counter[str]:
     return found
 
 
+def violations_in_file(path: str, source: str) -> Counter[str]:
+    """violations, except in an owner."""
+    if path in OWNERS:
+        return Counter()
+    return violations(source)
+
+
 @functools.cache  # the tree does not change during a run
 def scan() -> dict[str, int]:
     """``path:rule`` -> count for every violation under ledfx/."""
-    out: dict[str, int] = {}
-    for path in sorted(SRC_DIR.rglob("*.py")):
-        rel = path.relative_to(ROOT).as_posix()
-        if rel in OWNERS:
-            continue
-        for rule, count in sorted(violations(path.read_text("utf-8")).items()):
-            out[f"{rel}:{rule}"] = count
-    return out
+    return count_violations(python_files(SRC_DIR), violations_in_file)
 
 
 @pytest.mark.parametrize(

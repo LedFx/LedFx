@@ -7,15 +7,30 @@ and may only shrink: new_violations finds counts above it, stale_entries
 entries above the count. What every ratchet uses lives here:
 
 - paths: ROOT, SRC_DIR and V2_PREFIX;
+- scanning: python_files lists the files, count_violations counts them;
 - allowlists: load_allowlist, new_violations, stale_entries;
 - recognising the core: is_core, reached_from_core, getattr_const, and
   writes through its config (through_core_config, config_writes);
 - recognising a virtual: is_virtual, last_name;
 - writes through any chain (writes_through, MUTATORS), and is_private.
+
+Adding a ratchet, such as the threading one #2187 plans (no ``requests``,
+``time.sleep`` or ``threading.Timer`` in async code or plugins), takes a
+test module with:
+
+1. ``violations(source) -> Counter[str]``: an AST walk counting each
+   rule, built from the recognisers here;
+2. ``violations_in_file(path, source)``: that count for the files the
+   rules cover, and nothing for the rest (owners, other directories);
+3. ``scan()``, cached with functools.cache:
+   ``count_violations(python_files(SRC_DIR), violations_in_file)``;
+4. its allowlist, tests/<name>_allowlist.txt, which a ``__main__`` block
+   prints from scan(), and the tests: the rules on sample sources, no
+   new violations, and an allowlist that is not stale.
 """
 
 import ast
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,6 +56,25 @@ MUTATORS = frozenset(
         "reverse",
     }
 )
+
+
+def python_files(directory: Path) -> list[Path]:
+    """Every Python file under directory, in path order."""
+    return sorted(directory.rglob("*.py"))
+
+
+def count_violations(
+    files: Iterable[Path], violations_in_file: Callable[[str, str], Mapping[str, int]]
+) -> dict[str, int]:
+    """``path:rule`` -> count over files, each path relative to ROOT.
+    violations_in_file(path, source) counts one file's violations by rule."""
+    counts: dict[str, int] = {}
+    for file in files:
+        path = file.relative_to(ROOT).as_posix()
+        found = violations_in_file(path, file.read_text("utf-8"))
+        for rule, count in sorted(found.items()):
+            counts[f"{path}:{rule}"] = count
+    return counts
 
 
 def load_allowlist(path: Path) -> dict[str, int]:
