@@ -109,7 +109,9 @@ def test_the_first_subscriber_starts_the_one_source_and_later_ones_share_it(
         first = core.audio_service.subscribe(an_effect_callback)
         second = core.audio_service.subscribe(another_effect_callback)
 
-    sources.assert_called_once_with(core, core.config.audio.model_dump())
+    sources.assert_called_once_with(
+        core, core.config.audio.model_dump(), silence_observer=core.audio_service
+    )
     assert first is second is core.audio_service.source
     assert first.subscribe.call_args_list == [
         ((an_effect_callback,),),
@@ -146,6 +148,7 @@ def _silent_input(core: MagicMock) -> AudioInputSource:
     """An input source holding one silent sample, ready to pre-process."""
     source = object.__new__(AudioInputSource)
     source._ledfx = core
+    source._silence_observer = core.audio_service
     source._config = AudioConfig.model_validate({})
     source._raw_audio_sample = np.zeros(735, dtype=np.float32)
     source._volume_filter = ExpFilter(0.0, alpha_decay=0.99, alpha_rise=0.99)

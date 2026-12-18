@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.configuration.models import AudioConfig, LedFxConfig
-from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.audio import AudioInputSource, SilenceObserver
 from ledfx.events import Events, LedFxShutdownEvent
 from tests.test_utilities.fake_loop import FakeLoop
 
@@ -66,7 +66,7 @@ def source(
 ) -> Iterator[AudioInputSource]:
     monkeypatch.setattr(AudioInputSource, "update_config", keep_config)
     threads_before = set(threading.enumerate())
-    audio = AudioInputSource(core, {})
+    audio = AudioInputSource(core, {}, MagicMock(spec=SilenceObserver))
     audio.subscribe(an_effect_callback)
     core.loop.run_ready()
     yield audio

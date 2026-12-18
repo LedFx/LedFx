@@ -175,3 +175,10 @@ async def test_removing_the_server_closes_its_stream_for_good(
     assert opened_with(streams, "server_url") == [OLD_URL]
     streams.return_value.close.assert_called_once_with()
     assert not AudioInputSource.stream_active()
+
+
+async def test_the_stream_reports_to_the_audio_service(streams: MagicMock) -> None:
+    """Not to the core's silence scene, which it used to look up itself."""
+    core = make_core(always_on=True)
+
+    assert streams.call_args.kwargs["silence_observer"] is core.audio_service

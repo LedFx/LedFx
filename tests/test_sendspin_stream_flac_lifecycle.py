@@ -6,7 +6,6 @@ touch the decoder.
 """
 
 import uuid
-from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
@@ -135,7 +134,7 @@ class TestSendspinSilenceClassification:
         self, stream: "SendspinAudioStream"
     ):
         calls: list[tuple[str, str]] = []
-        stream._ledfx = SimpleNamespace(silence_scene=_SilenceSceneStub(calls))
+        stream._silence_observer = _SilenceSceneStub(calls)
         stream._sendspin_volume = 75
 
         stream._handle_sendspin_volume(None)
@@ -147,7 +146,7 @@ class TestSendspinSilenceClassification:
         self, stream: "SendspinAudioStream"
     ):
         calls: list[tuple[str, str]] = []
-        stream._ledfx = SimpleNamespace(silence_scene=_SilenceSceneStub(calls))
+        stream._silence_observer = _SilenceSceneStub(calls)
         stream._sendspin_volume = 75
 
         stream._handle_sendspin_volume(0)
@@ -160,7 +159,7 @@ class TestSendspinSilenceClassification:
     ):
         calls: list[tuple[str, str]] = []
         controller = _SilenceSceneStub(calls)
-        stream._ledfx = SimpleNamespace(silence_scene=controller)
+        stream._silence_observer = controller
         stream._expecting_audio = True
 
         msg = MagicMock()
@@ -174,7 +173,7 @@ class TestSendspinSilenceClassification:
     ):
         calls: list[tuple[str, str]] = []
         controller = _SilenceSceneStub(calls)
-        stream._ledfx = SimpleNamespace(silence_scene=controller)
+        stream._silence_observer = controller
         stream._expecting_audio = True
 
         stream._stream_end_handler(roles=None)
@@ -192,7 +191,7 @@ class TestSendspinSilenceClassification:
     ):
         calls: list[tuple[str, str]] = []
         controller = _SilenceSceneStub(calls)
-        stream._ledfx = SimpleNamespace(silence_scene=controller)
+        stream._silence_observer = controller
         stream._sendspin_disconnected = False
         stream._expecting_audio = False
         stream._report_sendspin_state("sendspin_connected")
@@ -209,7 +208,7 @@ class TestSendspinSilenceClassification:
     ):
         calls: list[tuple[str, str]] = []
         controller = _SilenceSceneStub(calls)
-        stream._ledfx = SimpleNamespace(silence_scene=controller)
+        stream._silence_observer = controller
         stream._expecting_audio = True
         for attribute, value, reason in (
             ("_sendspin_paused", True, "paused"),

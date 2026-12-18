@@ -95,6 +95,27 @@ def create_pitch(method: str, tolerance: float, *fft_params: int):
     return pitch
 
 
+class SilenceObserver(Protocol):
+    """Told every sample's volume, and what a Sendspin stream knows of its
+    playback, to notice silence. The audio service is the source's
+    observer and passes each report on to the core's
+    SilenceSceneController. Each method is safe from any thread: the audio
+    callback and the Sendspin stream's thread call them."""
+
+    def report_volume(self, volume: float | None) -> None:
+        """A sample's filtered volume."""
+        ...
+
+    def report_source_silence(self, reason: str) -> None:
+        """The source is silent whatever the samples say: playback paused,
+        muted or disconnected."""
+        ...
+
+    def report_source_unknown(self, reason: str) -> None:
+        """The source may be playing: go by the samples' volume again."""
+        ...
+
+
 class AudioInputSource:
     _audio_stream_active = False
     _audio = None
@@ -516,8 +537,11 @@ class AudioInputSource:
         devices = AudioInputSource.input_devices()
         return devices.get(index, "")
 
-    def __init__(self, ledfx, config):
+    def __init__(self, ledfx, config, silence_observer: SilenceObserver):
         self._ledfx = ledfx
+        # Told each sample's volume and a Sendspin stream's playback: the
+        # audio service, which creates the source.
+        self._silence_observer = silence_observer
         self.lock = threading.Lock()
         self._has_volume_measurement = False
         self._callbacks: list[Callable[[], None]] = []
@@ -920,6 +944,7 @@ class AudioInputSource:
                     self._audio_sample_callback,
                     instance_id=self._ledfx.config.instance_id,
                     ledfx=self._ledfx,
+                    silence_observer=self._silence_observer,
                 )
             else:
                 AudioInputSource._stream = self._audio.InputStream(
@@ -1248,7 +1273,7 @@ class AudioInputSource:
         # Calculate the frequency domain from the filtered data and
         # force all zeros when below the volume threshold
         volume = self._volume_filter.value
-        self._ledfx.audio_service.report_volume(volume)
+        self._silence_observer.report_volume(volume)
         if volume is not None and volume > self._config.min_volume:
             self._processed_audio_sample = self._raw_audio_sample
 
@@ -1480,8 +1505,8 @@ class AudioAnalysisSource(AudioInputSource):
         10000,
     ]
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, ledfx, config, silence_observer: SilenceObserver):
+        super().__init__(ledfx, config, silence_observer)
         self.initialise_analysis()
 
         # Subscribe functions to be run on every frame of audio

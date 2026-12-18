@@ -24,7 +24,11 @@ from typing import TYPE_CHECKING, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx.effects.audio import (
+    AudioAnalysisSource,
+    AudioInputSource,
+    SilenceObserver,
+)
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
@@ -47,15 +51,6 @@ class Spectrum(Protocol):
     @property
     def phas(self) -> NDArray[np.float32]:
         """The phase of each frequency bin."""
-        ...
-
-
-class SilenceObserver(Protocol):
-    """Told every sample's volume, to notice silence: the core's
-    SilenceSceneController."""
-
-    def report_volume(self, volume: float | None) -> None:
-        """Safe from any thread: the audio callback calls it."""
         ...
 
 
@@ -88,6 +83,21 @@ class AudioService:
         if observer is not None:
             observer.report_volume(volume)
 
+    def report_source_silence(self, reason: str) -> None:
+        """Tell the silence observer, if one is attached, that the source is
+        silent (a Sendspin stream paused, muted or disconnected). Safe from
+        any thread."""
+        observer = self._silence_observer
+        if observer is not None:
+            observer.report_source_silence(reason)
+
+    def report_source_unknown(self, reason: str) -> None:
+        """Tell the silence observer, if one is attached, to go by the
+        samples' volume again. Safe from any thread."""
+        observer = self._silence_observer
+        if observer is not None:
+            observer.report_source_unknown(reason)
+
     def subscribe(self, callback: AudioCallback) -> AudioAnalysisSource:
         """Call callback on every audio frame from now on, starting the
         source (and its stream) if need be. Returns the source, to read the
@@ -110,7 +120,9 @@ class AudioService:
         with self._source_lock:
             if self._source is None:
                 self._source = AudioAnalysisSource(
-                    self._core, self._core.config.audio.model_dump()
+                    self._core,
+                    self._core.config.audio.model_dump(),
+                    silence_observer=self,
                 )
             return self._source
 

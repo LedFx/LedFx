@@ -69,7 +69,9 @@ def test_always_on_with_a_sendspin_device_starts_the_source(
 
     core.audio_service.reconcile_sendspin_always_on()
 
-    sources.assert_called_once_with(core, core.config.audio.model_dump())
+    sources.assert_called_once_with(
+        core, core.config.audio.model_dump(), silence_observer=core.audio_service
+    )
     assert core.audio_service.source is sources.return_value
 
 

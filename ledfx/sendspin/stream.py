@@ -71,6 +71,20 @@ class _LedFxConfig(LedFxNowPlaying, Protocol):
     def config_dir(self) -> str: ...
 
 
+class SourceSilenceObserver(Protocol):
+    """Told what the stream knows of playback: the audio service, which
+    passes it to the silence scene. Called on the stream's thread."""
+
+    def report_source_silence(self, reason: str) -> None:
+        """Playback is silent whatever the samples say: paused, muted, at
+        volume 0 or disconnected."""
+        ...
+
+    def report_source_unknown(self, reason: str) -> None:
+        """Playback may be audible: go by the samples' volume again."""
+        ...
+
+
 class _FlacDecoder(Protocol):
     """Operations used from pyflac's decoder, which has no typed API."""
 
@@ -106,15 +120,19 @@ class SendspinAudioStream:
         ],
         instance_id: str = "",
         ledfx: _LedFxConfig | None = None,
+        silence_observer: SourceSilenceObserver | None = None,
     ) -> None:
         """Set up stream state; see the class docstring for the arguments.
 
         ``ledfx`` is optional and enables the Now Playing bridge.
+        ``silence_observer`` is told when playback is paused, muted or
+        disconnected, and when it may be audible again.
         """
         self.config = config
         self.callback = callback
         self._instance_id = instance_id
         self._ledfx = ledfx
+        self._silence_observer = silence_observer
         if not instance_id:
             raise ValueError("instance_id must be provided and non-empty")
 
@@ -679,8 +697,8 @@ class SendspinAudioStream:
         )
 
     def _report_sendspin_state(self, reason: str) -> None:
-        controller = getattr(self._ledfx, "silence_scene", None)
-        if controller is None:
+        observer = self._silence_observer
+        if observer is None:
             return
         if (
             self._sendspin_disconnected
@@ -688,14 +706,14 @@ class SendspinAudioStream:
             or self._sendspin_muted
             or self._sendspin_volume == 0
         ) or not self._expecting_audio:
-            controller.report_source_silence(reason)
+            observer.report_source_silence(reason)
         else:
             self._report_sendspin_unknown(reason)
 
     def _report_sendspin_unknown(self, reason: str) -> None:
-        controller = getattr(self._ledfx, "silence_scene", None)
-        if controller is not None:
-            controller.report_source_unknown(reason)
+        observer = self._silence_observer
+        if observer is not None:
+            observer.report_source_unknown(reason)
 
     def _handle_sendspin_volume(self, volume: int | None) -> None:
         if volume is None:

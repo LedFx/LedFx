@@ -64,6 +64,7 @@ def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
     )
     s = AudioAnalysisSource.__new__(AudioAnalysisSource)
     s._ledfx = fake_ledfx({})
+    s._silence_observer = s._ledfx.audio_service
     s._config = AudioConfig.model_validate({})
     s.initialise_analysis()
     # What _activate_inner sets up for a stream.
