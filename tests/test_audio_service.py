@@ -400,3 +400,55 @@ def test_a_config_applied_while_the_source_starts_reaches_it(core: MagicMock) ->
         building.loop_thread.join(timeout=5)
 
     building.source.update_config_in_turn.assert_called_once_with(accepted.model_dump())
+
+
+class DeviceChoiceWhileTheSourceStarts:
+    """Stands in for AudioAnalysisSource: while the first source is being
+    built, the user chooses a device from the loop, then the build ends by
+    storing the config it was built from, as update_config does."""
+
+    def __init__(self, core: MagicMock, device: int) -> None:
+        self.core = core
+        self.device = device
+        self.source = MagicMock(spec=AudioAnalysisSource)
+        self.loop_thread: threading.Thread | None = None
+
+    def __call__(
+        self,
+        core: MagicMock,
+        config: dict[str, object],
+        silence_observer: SilenceObserver,
+    ) -> MagicMock:
+        self.loop_thread = threading.Thread(
+            target=self.core.audio_service.select_device,
+            args=(self.device,),
+            daemon=True,
+        )
+        self.loop_thread.start()
+        self.loop_thread.join(timeout=0.2)
+        self.core.config.audio = AudioConfig.model_validate(config)
+        return self.source
+
+
+@pytest.mark.usefixtures("input_devices")
+def test_a_device_chosen_while_the_source_starts_reaches_it(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.audio_service.assert_loop_thread", no_loop_check)
+    building = DeviceChoiceWhileTheSourceStarts(core, device=2)
+
+    with patch("ledfx.audio_service.AudioAnalysisSource", building):
+        core.audio_service.subscribe(an_effect_callback)
+        assert building.loop_thread is not None
+        building.loop_thread.join(timeout=5)
+
+    [(chosen,)] = [
+        call.args for call in building.source.update_config_in_turn.mock_calls
+    ]
+    assert chosen["audio_device"] == 2
+    assert chosen["audio_device_name"] == "WEB AUDIO: phone"
+    assert core.config.audio.audio_device == 2
+
+
+def no_loop_check(loop: object) -> None:
+    """Stands in for assert_loop_thread: the test's loop thread is a thread."""
