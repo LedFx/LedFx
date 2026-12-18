@@ -1707,6 +1707,16 @@ class VirtualManager:
         """Toggle the global pause (the --pause-all flag and MQTT)."""
         self.set_paused(not self._paused)
 
+    def own_virtual(self, device_id: str) -> Virtual | None:
+        """The device's own virtual: the one whose is_device names the
+        device. Its id may differ from the device's ("kitchen-1" when a
+        virtual "kitchen" existed before the device). Safe from any thread:
+        it looks through a copy of the registry, taken in one step."""
+        for virtual in tuple(self._virtuals.values()):
+            if virtual.is_device == device_id:
+                return virtual
+        return None
+
     def get(self, virtual_id: str) -> Virtual | None:
         """The virtual with this id, or None.
 
@@ -2880,7 +2890,7 @@ class VirtualManager:
             target.force_frame(rgb)
             return
         for virtual in self.values():
-            if virtual.is_device == virtual.id:
+            if virtual.is_device:
                 virtual.force_frame(rgb)
 
     def set_calibration(self, virtual_id: VirtualIdStr, enabled: bool) -> None:
@@ -3106,7 +3116,11 @@ class VirtualManager:
         )
 
         for virtual in self.values():
-            virtual._streaming = virtual.id in active_devices and not virtual.active
+            # A device's own virtual is streamed to when another virtual
+            # uses its device. Its id may differ from the device's.
+            virtual._streaming = (
+                virtual.is_device in active_devices and not virtual.active
+            )
 
             _LOGGER.info(
                 "%-29s %-29s%-10s%-10s",

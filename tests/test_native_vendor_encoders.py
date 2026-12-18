@@ -353,13 +353,17 @@ def test_twinkly_activation_caches_gather_and_preserves_xled_owner() -> None:
         patch.object(NetworkedDevice, "activate"),
     ):
         device.activate()
-    # The 2x2 grid's rows go to the VirtualManager, which saves them.
+    # The 2x2 grid's rows go to the VirtualManager, which saves them, after
+    # the new size (4 LEDs, not one panel's 64).
     reports = [
         call.args[0]
         for call in core.events.fire_event.call_args_list
         if isinstance(call.args[0], DeviceGeometryChangedEvent)
     ]
-    assert [(event.device_id, event.rows) for event in reports] == [(device.id, 2)]
+    assert [(event.device_id, event.rows) for event in reports] == [
+        (device.id, None),
+        (device.id, 2),
+    ]
     gather = device._gather
     frame = np.array([[1, 2, 3], [4, 5, 6], [257, -1, 17], [10, 11, 12]])
     device.flush(frame)
@@ -378,6 +382,56 @@ def test_twinkly_activation_caches_gather_and_preserves_xled_owner() -> None:
         device.deactivate()
     ctrl.set_mode.assert_called_with("movie")
     assert device.ctrl is None and device._gather is None
+
+
+def test_twinkly_reports_a_detected_pixel_count_as_new_geometry() -> None:
+    """Bug fix (#2210): Twinkly stored the pixel count it detected without
+    update_config, so no geometry event fired and its own virtual kept the
+    old size. A later config update then put the panels' count back."""
+    from ledfx.devices import NetworkedDevice
+    from ledfx.devices.twinkly_squares import TwinklySquaresDevice
+
+    core = MagicMock()
+    device = TwinklySquaresDevice(
+        core,
+        TwinklySquaresDevice.Config.model_validate(
+            {"name": "test", "ip_address": "127.0.0.1", "panel_count": 1}
+        ),
+    )
+    assert device.pixel_count == 64
+    ctrl = MagicMock()
+    info = MagicMock()
+    info.__getitem__.return_value = 4
+    ctrl.get_device_info.return_value = info
+    ctrl.get_led_layout.return_value = {
+        "coordinates": [
+            {"x": 1, "y": 1},
+            {"x": -1, "y": -1},
+            {"x": -1, "y": 1},
+            {"x": 1, "y": -1},
+        ]
+    }
+    with (
+        patch(
+            "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
+        ),
+        patch.object(NetworkedDevice, "activate"),
+    ):
+        device.activate()
+    assert device.pixel_count == 4
+    reports = [
+        call.args[0]
+        for call in core.events.fire_event.call_args_list
+        if isinstance(call.args[0], DeviceGeometryChangedEvent)
+    ]
+    # The size change (rows None: fit the virtuals to the device), then the
+    # grid's rows for the own virtual.
+    assert [(event.device_id, event.rows) for event in reports] == [
+        (device.id, None),
+        (device.id, 2),
+    ]
+    device.update_config({"name": "renamed"})
+    assert device.pixel_count == 4
 
 
 @pytest.mark.parametrize("status", [302, 401, 403, 500])

@@ -261,8 +261,8 @@ class Device(BaseRegistry):
                 sampler = self._ledfx.preview_sampler
                 if sampler.wants(True, self.id):
                     # Copy before flush: some senders convert the frame in place.
-                    virtual = self._ledfx.virtuals.get(self.id)
-                    rows = virtual.rows if virtual else 1
+                    own_virtual = self._ledfx.virtuals.own_virtual(self.id)
+                    rows = own_virtual.rows if own_virtual else 1
                     sampler.submit(True, self.id, frame.copy(), rows)
                 self.flush(frame)
                 self._blackouts_sent = blackouts_in_frame
