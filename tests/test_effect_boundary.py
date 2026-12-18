@@ -76,6 +76,7 @@ import pytest
 from tests.test_utilities.boundary_scan import (
     MUTATORS,
     ROOT,
+    SCOPES,
     SRC_DIR,
     V2_PREFIX,
     bound_aliases,
@@ -151,6 +152,20 @@ def _through_active_effect(node: ast.expr) -> bool:
     return False
 
 
+def _through_virtual_private(node: ast.expr, aliases: frozenset[str]) -> bool:
+    """Is node a virtual's private attribute, or a chain below one
+    (``virtual._config["x"]``, ``virtual._x.y``)?"""
+    while isinstance(node, (ast.Attribute, ast.Subscript)):
+        if (
+            isinstance(node, ast.Attribute)
+            and is_private(node.attr)
+            and _is_virtual_or_alias(node.value, aliases)
+        ):
+            return True
+        node = node.value
+    return False
+
+
 def _setattr_target(node: ast.Call) -> ast.expr | None:
     """The object of ``setattr(obj, ...)`` or ``object.__setattr__(obj, ...)``."""
     is_setattr = isinstance(node.func, ast.Name) and node.func.id == "setattr"
@@ -183,11 +198,8 @@ def _rule(node: ast.AST, aliases: frozenset[str]) -> str | None:
             return "virtual-call"
         if node.func.attr == "update_config" and receiver == "active_effect":
             return "effect-config"
-        if (
-            node.func.attr in MUTATORS
-            and isinstance(receiver_node, ast.Attribute)
-            and is_private(receiver_node.attr)
-            and _is_virtual_or_alias(receiver_node.value, aliases)
+        if node.func.attr in MUTATORS and _through_virtual_private(
+            receiver_node, aliases
         ):
             return "private-write"
     if (
@@ -217,7 +229,7 @@ def _names_bound_in(scope: ast.AST) -> frozenset[str]:
         for node in own_nodes(scope)
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
     }
-    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
         arguments = scope.args
         parameters = [
             *arguments.posonlyargs,
@@ -233,19 +245,20 @@ def _names_bound_in(scope: ast.AST) -> frozenset[str]:
 def _count_rules(
     scope: ast.AST, inherited: frozenset[str], found: Counter[str]
 ) -> None:
-    """Count the rules scope's own nodes break, then each nested function's.
+    """Count the rules scope's own nodes break, then each nested scope's.
 
-    A function sees the virtual aliases of the functions around it (a
-    closure reads them), less the names it binds itself, plus its own."""
-    aliases = (inherited - _names_bound_in(scope)) | bound_aliases(
-        scope, _from_manager, own_nodes
-    )
+    A scope sees the virtual aliases of the scopes around it (a closure reads
+    them), less the names it binds itself, plus its own. A class body's
+    names are not seen by its methods."""
+    visible = inherited - _names_bound_in(scope)
+    aliases = bound_aliases(scope, _from_manager, own_nodes, visible)
+    nested_inherit = inherited if isinstance(scope, ast.ClassDef) else aliases
     for node in own_nodes(scope):
         rule = _rule(node, aliases)
         if rule is not None:
             found[rule] += 1
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            _count_rules(node, aliases, found)
+        if isinstance(node, SCOPES):
+            _count_rules(node, nested_inherit, found)
 
 
 def violations(source: str) -> Counter[str]:
@@ -393,6 +406,33 @@ def scan() -> dict[str, int]:
             {},
         ),
         ("def f():\n v = virtuals.get(i)\n def g(v):\n  v.activate()", {}),
+        (
+            "def f():\n v = virtuals.get(i)\n def g():\n  w = v\n  w.deactivate()",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n v = virtuals.get(i)\n def g(v=v.deactivate()):\n  pass",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n v = virtuals.get(i)\n @v.deactivate\n def g(v):\n  pass",
+            {},
+        ),
+        ("def f():\n v = virtuals.get(i)\n return lambda v: v.deactivate()", {}),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n def g():\n  [v for v in []]\n"
+                "  v.deactivate()"
+            ),
+            {"virtual-call": 1},
+        ),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n class C:\n  v = 1\n"
+                "  def m(self):\n   v.deactivate()"
+            ),
+            {"virtual-call": 1},
+        ),
         ("def f():\n v = self._ledfx.devices.get(i)\n v.activate()", {}),
         ("def f():\n for d in devices.values():\n  d.update_config(c)", {}),
         # effect-config: a store through the running effect
@@ -404,6 +444,8 @@ def scan() -> dict[str, int]:
         # private-write: a mutating call on a virtual's private state
         ("self._virtual._segments.append(s)", {"private-write": 1}),
         ("virtual._oneshots.clear()", {"private-write": 1}),
+        ("virtual._config['x'].append(v)", {"private-write": 1}),
+        ("virtual._x.y.update(z)", {"private-write": 1}),
         ("self._items.append(x)\ndevice._buf.append(x)\nvirtual._x.copy()", {}),
         # virtual-setattr: setattr on a virtual
         ("setattr(virtual, 'rows', 2)", {"virtual-setattr": 1}),

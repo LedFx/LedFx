@@ -193,14 +193,69 @@ def _write_targets(node: ast.AST) -> list[ast.expr]:
     return [leaf for t in targets for leaf in _flatten(t)]
 
 
+# The nodes that open a Python scope of their own.
+SCOPES = (
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.Lambda,
+    ast.ClassDef,
+    ast.ListComp,
+    ast.SetComp,
+    ast.DictComp,
+    ast.GeneratorExp,
+)
+Comprehension = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
+
+
+def outer_parts(scope: ast.AST) -> list[ast.AST]:
+    """The parts of a nested scope that run in the scope around it:
+    decorators, defaults, class bases, a comprehension's first iterable."""
+    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        defaults = [d for d in scope.args.kw_defaults if d is not None]
+        return [*scope.decorator_list, *scope.args.defaults, *defaults]
+    if isinstance(scope, ast.Lambda):
+        defaults = [d for d in scope.args.kw_defaults if d is not None]
+        return [*scope.args.defaults, *defaults]
+    if isinstance(scope, ast.ClassDef):
+        keywords = [k.value for k in scope.keywords]
+        return [*scope.decorator_list, *scope.bases, *keywords]
+    if isinstance(scope, Comprehension):
+        return [scope.generators[0].iter]
+    return []
+
+
+def inner_parts(scope: ast.AST) -> list[ast.AST]:
+    """The parts of scope that run in scope itself."""
+    if isinstance(scope, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef)):
+        return list(scope.body)
+    if isinstance(scope, ast.ClassDef):
+        return list(scope.body)
+    if isinstance(scope, ast.Lambda):
+        return [scope.body]
+    if isinstance(scope, Comprehension):
+        if isinstance(scope, ast.DictComp):
+            parts: list[ast.AST] = [scope.key, scope.value]
+        else:
+            parts = [scope.elt]
+        for index, generator in enumerate(scope.generators):
+            parts += [generator.target, *generator.ifs]
+            if index > 0:
+                parts.append(generator.iter)
+        return parts
+    return list(ast.iter_child_nodes(scope))
+
+
 def own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
-    """The nodes of scope, without the bodies of functions defined in it
-    (each is a scope of its own)."""
-    pending = list(ast.iter_child_nodes(scope))
+    """The nodes that run in scope itself. A nested scope (SCOPES) is
+    yielded, with the parts of it that run here (outer_parts), but not its
+    own nodes."""
+    pending = inner_parts(scope)
     while pending:
         node = pending.pop()
         yield node
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        if isinstance(node, SCOPES):
+            pending.extend(outer_parts(node))
+        else:
             pending.extend(ast.iter_child_nodes(node))
 
 
@@ -208,10 +263,12 @@ def bound_aliases(
     scope: ast.AST,
     through: Callable[[ast.expr, frozenset[str]], bool],
     walk: Callable[[ast.AST], Iterable[ast.AST]] = ast.walk,
+    known: frozenset[str] = frozenset(),
 ) -> frozenset[str]:
-    """Names bound inside scope to a chain ``through`` accepts. walk picks
-    the nodes: every node below scope (ast.walk), or own_nodes."""
-    found: set[str] = set()
+    """Names bound inside scope to a chain ``through`` accepts, with the
+    known aliases it starts from. walk picks the nodes: every node below
+    scope (ast.walk), or own_nodes."""
+    found: set[str] = set(known)
     while True:
         before = len(found)
         names = frozenset(found)
