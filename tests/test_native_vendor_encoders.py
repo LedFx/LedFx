@@ -306,9 +306,10 @@ def test_nanoleaf_mode_changes_close_only_owned_sessions_and_rollback_rest_failu
         device.update_config({"sync_mode": "TCP"})
         assert original.closed and device._sender is None and not unrelated.closed
         device.flush(np.array([[17, 34, 51]]))
-        assert (
-            rest.call_args.kwargs["json"]["write"]["animData"] == "1 7 1 17 34 51 0 0"
-        )
+        # The frame waits for the loop, which sends it off the render
+        # thread (tests/test_nanoleaf_tcp_flush.py).
+        rest.assert_not_called()
+        assert device._newest_tcp_frame == "1 7 1 17 34 51 0 0"
         rest.return_value = SimpleNamespace(status_code=400)
         with pytest.raises(OSError):
             device.update_config({"sync_mode": "UDP"})

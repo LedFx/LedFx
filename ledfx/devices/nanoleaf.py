@@ -4,6 +4,8 @@ import socket
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
+from functools import partial
 from typing import Literal
 
 import numpy as np
@@ -17,6 +19,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, resolve_destination
+from ledfx.loop_thread import apply_if_current, call_on_loop
 
 _LOGGER = logging.getLogger(__name__)
 # Every HTTP call to the panel has a timeout: without one an unreachable
@@ -25,6 +28,32 @@ REQUEST_TIMEOUT_S = 5.0
 
 LightPanelModel = "NL22"
 CanvasModel = "NL29"
+
+
+@dataclass
+class TcpFrame:
+    """A frame for a panel in TCP mode, and the device URL it goes to."""
+
+    url: str
+    anim_data: str
+
+
+def put_tcp_frame(url: str, anim_data: str) -> requests.Response:
+    """Send one frame to the panel as a custom animation. Blocking: run it
+    in the executor."""
+    return requests.put(
+        url + "/effects",
+        json={
+            "write": {
+                "command": "display",
+                "animType": "custom",
+                "loop": True,
+                "palette": [],
+                "animData": anim_data,
+            }
+        },
+        timeout=2.0,
+    )
 
 
 class NanoleafDevice(NetworkedDevice):
@@ -59,6 +88,11 @@ class NanoleafDevice(NetworkedDevice):
         self.status = {}
         self.device_lock = threading.RLock()
         self._generation = 0
+        # TCP mode: the newest frame not yet sent, and whether the loop is
+        # sending frames (one PUT at a time). Both guarded by device_lock.
+        self._newest_tcp_frame: str | None = None
+        self._sending_tcp_frames = False
+        self._tcp_sender_task: asyncio.Task[None] | None = None
 
     OUTPUT_KEYS = (
         "ip_address",
@@ -180,41 +214,93 @@ class NanoleafDevice(NetworkedDevice):
         if self._sender is not None:
             self._sender.send(data)
 
-    def write_tcp(self):
-        """Syncs the digital twin's changes to the real Nanoleaf device.
-
-        :returns: True if success, otherwise False
-        """
+    def _tcp_anim_data(self) -> str:
+        """The digital twin (status) as the panel's animData."""
         anim_data = str(len(self.status))
-
         for key, (r, g, b) in self.status.items():
             anim_data += f" {key!s} 1 {r} {g} {b} 0 0"
+        return anim_data
 
+    def _queue_tcp_frame(self, anim_data: str) -> None:
+        """Keep the newest frame for the loop to send, and start the loop
+        sending if it isn't already. The caller (the render thread's flush)
+        holds device_lock, and never waits on the network."""
+        self._newest_tcp_frame = anim_data
+        if self._sending_tcp_frames:
+            return  # the running sender takes this frame next
+        self._sending_tcp_frames = True
+        call_on_loop(self._ledfx.loop, self._start_tcp_sender)
+
+    def _start_tcp_sender(self) -> None:
+        """Loop only."""
+        self._tcp_sender_task = self._ledfx.loop.create_task(self._send_tcp_frames())
+        self._tcp_sender_task.add_done_callback(self._tcp_sender_done)
+
+    def _take_newest_tcp_frame(self) -> TcpFrame | None:
+        """The newest frame and where to send it, or None when no frame
+        waits. Then the sender stops, under the same lock the render thread
+        holds when it checks whether a sender is running."""
+        with self.device_lock:
+            anim_data = self._newest_tcp_frame
+            self._newest_tcp_frame = None
+            url = self.url(self.config.auth_token)
+            # A frame flushed before the device stopped or left TCP mode is
+            # not sent.
+            if anim_data is None or not self._still_sending_to(url):
+                self._sending_tcp_frames = False
+                return None
+            return TcpFrame(url=url, anim_data=anim_data)
+
+    def _still_sending_to(self, url: str) -> bool:
+        """Whether a reply from url still concerns this device: it is still
+        active, in TCP mode, at that address. The caller holds device_lock."""
+        return (
+            self.is_active()
+            and self.config.sync_mode == "TCP"
+            and self.url(self.config.auth_token) == url
+        )
+
+    async def _send_tcp_frames(self) -> None:
+        """Send the newest frame, one PUT at a time, until none waits.
+        Frames flushed while a PUT is in flight replace each other."""
         try:
-            response = requests.put(
-                self.url(self.config.auth_token) + "/effects",
-                json={
-                    "write": {
-                        "command": "display",
-                        "animType": "custom",
-                        "loop": True,
-                        "palette": [],
-                        "animData": anim_data,
-                    }
-                },
-                timeout=2.0,
-            )
-        except (ConnectTimeout, ReadTimeout) as e:
-            _LOGGER.warning(
-                "%s WriteTCP failure, Is Nanoleaf powered? %s", self.name, e
-            )
-            self.set_offline()
-            return
+            while True:
+                tcp_frame = self._take_newest_tcp_frame()
+                if tcp_frame is None:
+                    return
+                await apply_if_current(
+                    self._ledfx.loop.run_in_executor(
+                        self._ledfx.thread_executor,
+                        partial(put_tcp_frame, tcp_frame.url, tcp_frame.anim_data),
+                    ),
+                    lock=self.device_lock,
+                    is_current=partial(self._still_sending_to, tcp_frame.url),
+                    apply=self._check_tcp_reply,
+                    failure=requests.Timeout,
+                    on_failure=self._tcp_frame_timed_out,
+                )
+        except BaseException:
+            # Let the next flush start a new sender.
+            with self.device_lock:
+                self._sending_tcp_frames = False
+            raise
 
+    def _check_tcp_reply(self, response: requests.Response) -> None:
+        """The caller holds device_lock."""
         if response.status_code == 400:
             _LOGGER.warning("%s Bad Request Response", self.name)
             self.set_offline()
-            return
+
+    def _tcp_frame_timed_out(self, error: requests.Timeout) -> None:
+        """The caller holds device_lock."""
+        _LOGGER.warning(
+            "%s WriteTCP failure, Is Nanoleaf powered? %s", self.name, error
+        )
+        self.set_offline()
+
+    def _tcp_sender_done(self, task: asyncio.Task[None]) -> None:
+        if not task.cancelled() and (error := task.exception()) is not None:
+            _LOGGER.warning("%s WriteTCP failure: %s", self.name, error)
 
     def flush(self, data):
         with self.device_lock:
@@ -225,7 +311,7 @@ class NanoleafDevice(NetworkedDevice):
             for panel, col in zip(pixel_layout, data.astype(int).clip(0, 255)):
                 self.status[panel["panelId"]] = col.tolist()
             if self.config.sync_mode == "TCP":
-                self.write_tcp()
+                self._queue_tcp_frame(self._tcp_anim_data())
 
     def get_token(self):
         _LOGGER.info("acquiring nanoleaf auth token...")
