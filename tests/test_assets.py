@@ -185,7 +185,7 @@ class TestPathResolution:
 
     def test_path_traversal_with_valid_prefix_rejected(self, temp_config_dir):
         """Test that path traversal is rejected even with valid-looking prefix."""
-        is_valid, abs_path, error = resolve_safe_asset_path(  # noqa: RUF059
+        is_valid, abs_path, _ = resolve_safe_asset_path(
             temp_config_dir, "images/../../secrets.txt"
         )
         assert is_valid is False
@@ -215,9 +215,7 @@ class TestPathResolution:
 
     def test_whitespace_stripped(self, temp_config_dir):
         """Test that whitespace is stripped from paths."""
-        is_valid, abs_path, error = resolve_safe_asset_path(  # noqa: RUF059
-            temp_config_dir, "  icon.png  "
-        )
+        is_valid, abs_path, _ = resolve_safe_asset_path(temp_config_dir, "  icon.png  ")
         assert is_valid is True
         assert abs_path.endswith("icon.png")
 
@@ -440,7 +438,7 @@ class TestSaveAsset:
 
     def test_save_creates_parent_directories(self, temp_config_dir, sample_png_data):
         """Test that saving creates parent directories automatically."""
-        success, abs_path, error = save_asset(  # noqa: RUF059
+        success, abs_path, _ = save_asset(
             temp_config_dir,
             "deep/nested/path/image.png",
             sample_png_data,
@@ -540,9 +538,7 @@ class TestSaveAsset:
         assets_dir = get_assets_directory(temp_config_dir)
         ensure_assets_directory(temp_config_dir)
 
-        success, abs_path, error = save_asset(  # noqa: RUF059
-            temp_config_dir, "icon.png", sample_png_data
-        )
+        success, _, _ = save_asset(temp_config_dir, "icon.png", sample_png_data)
 
         assert success is True
 
@@ -791,7 +787,7 @@ class TestSecurityPatterns:
         """Test that unicode path traversal attempts are rejected."""
         # Unicode encoding of ../
         unicode_traversal = "\u002e\u002e\u002f\u002e\u002e\u002f"
-        success, _, error = save_asset(  # noqa: RUF059
+        success, _, _ = save_asset(
             temp_config_dir,
             f"{unicode_traversal}image.png",
             sample_png_data,
@@ -801,7 +797,7 @@ class TestSecurityPatterns:
     def test_mixed_separators(self, temp_config_dir, sample_png_data):
         """Test that mixed path separators are handled correctly."""
         # This should be normalized and accepted
-        success, abs_path, error = save_asset(  # noqa: RUF059
+        success, abs_path, _ = save_asset(
             temp_config_dir, "folder\\subfolder/image.png", sample_png_data
         )
         assert success is True
@@ -817,9 +813,7 @@ class TestSecurityPatterns:
         ]
 
         for path in dangerous_paths:
-            success, abs_path, error = save_asset(  # noqa: RUF059
-                temp_config_dir, path, sample_png_data
-            )
+            success, abs_path, _ = save_asset(temp_config_dir, path, sample_png_data)
             # Either rejected outright or resolved safely within assets
             if success:
                 # If accepted, must be within assets directory
@@ -830,9 +824,7 @@ class TestSecurityPatterns:
         """Test that extremely long paths are handled gracefully."""
         # Create a very long path
         long_path = "/".join(["folder"] * 100) + "/image.png"
-        success, abs_path, error = save_asset(  # noqa: RUF059
-            temp_config_dir, long_path, sample_png_data
-        )
+        success, _, error = save_asset(temp_config_dir, long_path, sample_png_data)
         # Should either succeed or fail gracefully (OS limits)
         # No crash or security issue
         assert success is True or error is not None

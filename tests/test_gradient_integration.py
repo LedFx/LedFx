@@ -196,7 +196,7 @@ class TestAssetGradientIntegration:
         image_data = img_bytes.getvalue()
 
         # Save as asset
-        success, abs_path, error = save_asset(  # noqa: RUF059
+        success, _, error = save_asset(
             config_dir=temp_assets_dir,
             relative_path="test.png",
             data=image_data,
