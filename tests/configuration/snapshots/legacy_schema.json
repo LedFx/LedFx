@@ -440,8 +440,8 @@
       "pyinfft"
      ],
      "title": "Pitch Method",
-     "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more.",
-     "default": "yinfft"
+     "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.",
+     "default": "pyinfft"
     },
     "onset_method": {
      "type": "string",

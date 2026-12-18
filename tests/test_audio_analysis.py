@@ -55,7 +55,7 @@ def test_onset_uses_its_own_short_window(monkeypatch: pytest.MonkeyPatch) -> Non
 
     assert built["onset"] == [("hfc", ONSET_WINDOW, HOP, MIC_RATE)]
     # Pitch and tempo keep the long window.
-    assert built["pitch"] == [("yinfft", FFT_SIZE, HOP, MIC_RATE)]
+    assert built["pitch"] == [("pyinfft", FFT_SIZE, HOP, MIC_RATE)]
     assert built["tempo"] == [("default", FFT_SIZE, HOP, MIC_RATE)]
     assert source._onset.get_threshold() == pytest.approx(ONSET_THRESHOLDS["hfc"])
 
