@@ -92,7 +92,7 @@ def test_sigterm_without_loop_signal_support_uses_signal_module(
     stop = MagicMock()
     monkeypatch.setattr(core, "stop", stop)
 
-    remove = core._install_sigterm_handler()
+    remove = core._install_stop_signal_handlers()
     handler = installed[0]
     assert callable(handler)
     handler(signal.SIGTERM, None)
