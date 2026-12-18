@@ -3,12 +3,8 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.utils import async_fire_and_forget, set_name_to_icon
-
-
-def handle_exception(future):
-    # Ignore exceptions, these will be raised when a device is found that already exists
-    future.exception()
+from ledfx.loop_thread import start_on_loop
+from ledfx.utils import set_name_to_icon
 
 
 class FindDevicesEndpoint(RestEndpoint):
@@ -40,11 +36,7 @@ class FindDevicesEndpoint(RestEndpoint):
             )
         set_name_to_icon(name_to_icon)
 
-        async_fire_and_forget(
-            self._ledfx.zeroconf.discover_wled_devices(),
-            loop=self._ledfx.loop,
-            exc_handler=handle_exception,
-        )
+        start_on_loop(self._ledfx.loop, self._ledfx.zeroconf.discover_wled_devices())
         return await self.request_success()
 
     async def get(self) -> web.Response:
@@ -54,9 +46,5 @@ class FindDevicesEndpoint(RestEndpoint):
         Returns:
             web.Response: The response object indicating the success of the request.
         """
-        async_fire_and_forget(
-            self._ledfx.zeroconf.discover_wled_devices(),
-            loop=self._ledfx.loop,
-            exc_handler=handle_exception,
-        )
+        start_on_loop(self._ledfx.loop, self._ledfx.zeroconf.discover_wled_devices())
         return await self.request_success()

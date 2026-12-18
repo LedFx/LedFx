@@ -15,7 +15,8 @@ from ledfx.configuration.plugin import PluginConfig, TypedConfig
 
 # from ledfx.events import Event
 from ledfx.integrations import Integration, Status
-from ledfx.utils import async_fire_and_forget, resolve_destination
+from ledfx.loop_thread import start_on_loop
+from ledfx.utils import resolve_destination
 
 # import time
 # import os
@@ -203,9 +204,7 @@ class QLC(Integration):
                     event_type,
                     event_filter,
                 )
-                async_fire_and_forget(
-                    self._send_payload(qlc_payload), loop=self._ledfx.loop
-                )
+                start_on_loop(self._ledfx.loop, self._send_payload(qlc_payload))
 
             return callback
 

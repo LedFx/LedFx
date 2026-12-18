@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import threading
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -270,26 +271,46 @@ async def test_mdns_skips_unresolved_services() -> None:
     runner = ZeroConfRunner(MagicMock())
     with (
         patch("ledfx.mdns_manager.AsyncServiceInfo") as info,
-        patch("ledfx.mdns_manager.async_fire_and_forget") as fire,
+        patch("ledfx.mdns_manager.start_on_loop") as start,
     ):
         info.return_value.async_request = AsyncMock(return_value=False)
         info.return_value.server = None
         await runner.add_wled_device(MagicMock(), "_wled._tcp.local.", "x")
-    fire.assert_not_called()
+    start.assert_not_called()
 
 
 async def test_mdns_keeps_a_service_known_only_by_hostname() -> None:
-    runner = ZeroConfRunner(MagicMock())
+    core = MagicMock()
+    runner = ZeroConfRunner(core)
     with (
         patch("ledfx.mdns_manager.AsyncServiceInfo") as info,
-        patch("ledfx.mdns_manager.async_fire_and_forget") as fire,
+        patch("ledfx.mdns_manager.start_on_loop") as start,
     ):
         # SRV answered, address records timed out: the hostname still resolves.
         info.return_value.async_request = AsyncMock(return_value=False)
         info.return_value.server = "wled-kitchen.local."
         await runner.add_wled_device(MagicMock(), "_wled._tcp.local.", "x")
-    fire.assert_called_once()
-    fire.call_args.args[0].close()  # the add_new_device coroutine was never awaited
+    start.assert_called_once()
+    loop, adding_the_device = start.call_args.args
+    assert loop is core.loop
+    core.devices.add_new_device = AsyncMock()
+    await adding_the_device
+    core.devices.add_new_device.assert_awaited_once_with(
+        "wled", {"ip_address": "wled-kitchen.local"}
+    )
+
+
+async def test_mdns_does_not_report_a_device_it_already_has(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    core = MagicMock()
+    core.devices.add_new_device = AsyncMock(
+        side_effect=ValueError("A device already uses wled-kitchen.local")
+    )
+    runner = ZeroConfRunner(core)
+    with caplog.at_level(logging.DEBUG, logger="ledfx.mdns_manager"):
+        await runner._add_found_device("wled-kitchen.local")
+    assert [record.levelno for record in caplog.records] == [logging.DEBUG]
 
 
 async def test_mdns_rescan_closes_the_previous_zeroconf() -> None:

@@ -288,13 +288,6 @@
       "severity": "error"
     },
     {
-      "column": 22,
-      "path": "ledfx/api/find_devices.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`handle_exception` is missing an annotation for parameter `future`",
-      "severity": "error"
-    },
-    {
       "column": 48,
       "path": "ledfx/api/find_lifx.py",
       "name": "implicit-any-parameter",
@@ -11656,13 +11649,6 @@
       "severity": "error"
     },
     {
-      "column": 21,
-      "path": "ledfx/effects/water.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `queue.Queue[Unknown]` is not assignable to parameter `queue` with type `asyncio.queues.Queue[Unknown]` in function `ledfx.utils.empty_queue`",
-      "severity": "error"
-    },
-    {
       "column": 28,
       "path": "ledfx/effects/water.py",
       "name": "bad-assignment",
@@ -13221,13 +13207,6 @@
       "path": "ledfx/mdns_manager.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_shutdown` is missing an annotation for parameter `e`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/mdns_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`handle_exception` is missing an annotation for parameter `future`",
       "severity": "error"
     },
     {
@@ -14918,13 +14897,6 @@
       "severity": "error"
     },
     {
-      "column": 39,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`async_fire_and_forget` is missing an annotation for parameter `exc_handler`",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -14943,13 +14915,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`async_fire_and_return` is missing an annotation for parameter `callback`",
-      "severity": "error"
-    },
-    {
-      "column": 43,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`async_fire_and_return` is missing an annotation for parameter `timeout`",
       "severity": "error"
     },
     {
@@ -15055,13 +15020,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`set_sync_mode` is missing an annotation for parameter `mode`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_T` for generic class `Queue[_T]`",
       "severity": "error"
     },
     {
@@ -15363,13 +15321,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `registry`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_modified` is missing an annotation for parameter `event`",
       "severity": "error"
     },
     {
