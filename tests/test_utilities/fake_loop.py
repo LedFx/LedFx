@@ -33,6 +33,10 @@ class FakeLoop:
         self._now = now
         self._timers: list[tuple[float, int, FakeTimer]] = []
         self._order = itertools.count()
+        # Work handed to an executor, in order; run_executor_jobs runs it.
+        self._executor_jobs: deque[tuple[Callable[..., object], tuple[object, ...]]] = (
+            deque()
+        )
 
     def time(self) -> float:
         return self._now
@@ -53,6 +57,32 @@ class FakeLoop:
         timer = FakeTimer(when, callback, args)
         heapq.heappush(self._timers, (when, next(self._order), timer))
         return timer
+
+    def call_later(
+        self, delay: float, callback: Callable[..., object], *args: object
+    ) -> FakeTimer:
+        return self.call_at(self._now + delay, callback, *args)
+
+    def run_in_executor(
+        self, executor: object, func: Callable[..., object], *args: object
+    ) -> None:
+        """Record blocking work as handed to an executor. It runs only when
+        run_executor_jobs runs it, so a test sees what reached the executor."""
+        self._executor_jobs.append((func, args))
+
+    @property
+    def executor_jobs(self) -> list[Callable[..., object]]:
+        """The work handed to an executor that has not run yet."""
+        return [func for func, _ in self._executor_jobs]
+
+    def run_executor_jobs(self) -> int:
+        """Run the work handed to an executor, in order."""
+        count = 0
+        while self._executor_jobs:
+            func, args = self._executor_jobs.popleft()
+            func(*args)
+            count += 1
+        return count
 
     @property
     def armed_timers(self) -> list[FakeTimer]:

@@ -74,6 +74,11 @@ RESERVED_IDS = frozenset({"oneshot", "force-color"})
 # The longest id VirtualManager.add makes (the v2 id parameters accept no more).
 MAX_ID_LENGTH = 128
 
+# How long Virtual.deactivate waits for the render thread to finish its
+# frame. The slowest frame rate sleeps 0.1 s between frames, so only a frame
+# stuck in a flush (a device that does not answer) takes this long.
+RENDER_THREAD_STOP_SECONDS = 1.0
+
 
 class EffectRejected(Conflict):
     """The virtual cannot run an effect (no segments, a device error)."""
@@ -901,7 +906,14 @@ class Virtual:
         self._active = False
         self._os_active = False
         if hasattr(self, "_thread"):
-            self._thread.join()
+            self._thread.join(timeout=RENDER_THREAD_STOP_SECONDS)
+            if self._thread.is_alive():
+                _LOGGER.warning(
+                    "Virtual %s: render thread did not stop within %.1f s; "
+                    "deactivating without it",
+                    self.id,
+                    RENDER_THREAD_STOP_SECONDS,
+                )
         self.deactivate_segments()
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
 
