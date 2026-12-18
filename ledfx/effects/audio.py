@@ -99,7 +99,6 @@ class AudioInputSource:
     _audio_stream_active = False
     _audio = None
     _stream = None
-    _callbacks: ClassVar[list[Callable[[], None]]] = []
     _audioWindowSize = 4
     _processed_audio_sample = None
     # Volume is 0 (silence) to 1. A start of -90 (dB, from before it was
@@ -521,8 +520,7 @@ class AudioInputSource:
         self._ledfx = ledfx
         self.lock = threading.Lock()
         self._has_volume_measurement = False
-        # We must not inherit legacy _callbacks from prior instances
-        self._callbacks = []
+        self._callbacks: list[Callable[[], None]] = []
         # The stream's deferred stop, armed when its last subscriber leaves
         # (_arm_idle_stop). Loop only.
         self._idle_stop: asyncio.TimerHandle | None = None
@@ -1053,6 +1051,13 @@ class AudioInputSource:
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
+    def release_unused_stream(self) -> None:
+        """Sendspin's always-on no longer holds the stream open: stop it now,
+        off the loop, if nothing but the analysis listens. Loop only."""
+        self._cancel_idle_stop()
+        if self._is_idle():
+            self._stop_if_idle(self._idle_period.current())
+
     def wants_stream(self) -> bool:
         """Whether something keeps the stream open: an effect listening, or
         Sendspin's always-on."""
@@ -1273,6 +1278,12 @@ class AudioInputSource:
         """The name of the device the open stream uses, or None."""
         with AudioInputSource._class_lock:
             return AudioInputSource._last_device_name
+
+    def measured_volume(self) -> float | None:
+        """The latest sample's filtered volume, or None before the first."""
+        if not self._has_volume_measurement:
+            return None
+        return self._volume_filter.value
 
     def volume(self, filtered=True):
         if filtered:
@@ -1913,16 +1924,7 @@ class AudioReactiveEffect(Effect):
     def activate(self, channel):
         _LOGGER.info("Activating AudioReactiveEffect.")
         super().activate(channel)
-
-        if not self._ledfx.audio or id(AudioAnalysisSource) != id(
-            self._ledfx.audio.__class__
-        ):
-            self._ledfx.audio = AudioAnalysisSource(
-                self._ledfx, self._ledfx.config.audio.model_dump()
-            )
-
-        self.audio = self._ledfx.audio
-        self._ledfx.audio.subscribe(self._audio_data_updated)
+        self.audio = self._ledfx.audio_service.subscribe(self._audio_data_updated)
 
     def deactivate(self):
         _LOGGER.info("Deactivating AudioReactiveEffect.")
@@ -1930,7 +1932,7 @@ class AudioReactiveEffect(Effect):
         self._active = False
 
         if self.audio:
-            self.audio.unsubscribe(self._audio_data_updated)
+            self._ledfx.audio_service.unsubscribe(self._audio_data_updated)
         self.audio = None
         self.clear_melbank_freq_props()
         super().deactivate()

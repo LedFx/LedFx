@@ -81,7 +81,7 @@ def make_core(always_on: bool) -> MagicMock:
     core.stopping = False
     core.load_sendspin_servers.side_effect = partial(load_servers, core)
     load_servers(core)
-    core.audio = AudioInputSource(core, core.config.audio.model_dump())
+    core.audio_service.reconcile_sendspin_always_on()  # as at startup
     return core
 
 
@@ -101,7 +101,7 @@ async def test_a_new_url_reopens_the_stream_an_effect_listens_to(
     streams: MagicMock,
 ) -> None:
     core = make_core(always_on=False)
-    core.audio.subscribe(an_effect_callback)
+    core.audio_service.subscribe(an_effect_callback)
     assert opened_with(streams, "server_url") == [OLD_URL]
 
     await put(core, "living-room", {"server_url": NEW_URL})
@@ -128,7 +128,7 @@ async def test_a_new_client_name_reopens_the_stream_under_that_name(
 ) -> None:
     """The name goes to the server when the stream connects."""
     core = make_core(always_on=False)
-    core.audio.subscribe(an_effect_callback)
+    core.audio_service.subscribe(an_effect_callback)
 
     await put(core, "living-room", {"client_name": "Lounge LEDs"})
 
@@ -140,7 +140,7 @@ async def test_saving_the_same_settings_leaves_the_stream_alone(
     streams: MagicMock,
 ) -> None:
     core = make_core(always_on=False)
-    core.audio.subscribe(an_effect_callback)
+    core.audio_service.subscribe(an_effect_callback)
 
     await put(core, "living-room", {"server_url": OLD_URL, "client_name": "LedFx"})
 
@@ -153,7 +153,7 @@ async def test_changing_another_server_leaves_the_stream_alone(
     streams: MagicMock,
 ) -> None:
     core = make_core(always_on=False)
-    core.audio.subscribe(an_effect_callback)
+    core.audio_service.subscribe(an_effect_callback)
 
     await put(core, "kitchen", {"server_url": NEW_URL})
 
@@ -165,7 +165,7 @@ async def test_removing_the_server_closes_its_stream_for_good(
     streams: MagicMock,
 ) -> None:
     core = make_core(always_on=True)
-    core.audio.subscribe(an_effect_callback)
+    core.audio_service.subscribe(an_effect_callback)
 
     _, response = await _call(
         SendspinServerEndpoint(core), "DELETE", {}, server_id="living-room"

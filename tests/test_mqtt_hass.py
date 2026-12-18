@@ -12,7 +12,7 @@ from ledfx.errors import SafeMode
 from ledfx.events import EffectSetEvent, Event, GlobalPauseEvent
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.virtuals import VirtualManager
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 from tests.test_utilities.mqtt_message import mqtt_message
 
 
@@ -175,24 +175,26 @@ def _choose_audio_device(integration: MQTT_HASS, name: str) -> None:
 
 def test_the_audio_selector_switches_to_the_named_device() -> None:
     ledfx = fake_ledfx({"audio": {"audio_device": 0}})
-    ledfx.audio = MagicMock(spec=AudioAnalysisSource)
+    source = MagicMock(spec=AudioAnalysisSource)
+    give_audio_source(ledfx, source)
 
     _choose_audio_device(_audio_selector(ledfx), "WEB AUDIO: phone")
 
     assert ledfx.config.audio.audio_device == 2
     assert ledfx.config.audio.audio_device_name == "WEB AUDIO: phone"
-    ledfx.audio.update_config.assert_called_once_with(ledfx.config.audio.model_dump())
+    source.update_config.assert_called_once_with(ledfx.config.audio.model_dump())
     ledfx.config_store.request_save.assert_called_once_with()
 
 
 def test_the_audio_selector_ignores_a_name_no_device_has() -> None:
     ledfx = fake_ledfx({"audio": {"audio_device": 0}})
-    ledfx.audio = MagicMock(spec=AudioAnalysisSource)
+    source = MagicMock(spec=AudioAnalysisSource)
+    give_audio_source(ledfx, source)
 
     _choose_audio_device(_audio_selector(ledfx), "ALSA: gone")
 
     assert ledfx.config.audio.audio_device == 0
-    ledfx.audio.update_config.assert_not_called()
+    source.update_config.assert_not_called()
     ledfx.config_store.request_save.assert_not_called()
 
 
@@ -202,13 +204,14 @@ def test_the_audio_selector_changes_nothing_in_safe_mode(
     """It changed the device in memory, as the API's selection now refuses to."""
     ledfx = fake_ledfx({"audio": {"audio_device": 0}})
     ledfx.config_store.error = "config.json is not valid JSON"
-    ledfx.audio = MagicMock(spec=AudioAnalysisSource)
+    source = MagicMock(spec=AudioAnalysisSource)
+    give_audio_source(ledfx, source)
 
     with caplog.at_level(logging.DEBUG):
         _choose_audio_device(_audio_selector(ledfx), "WEB AUDIO: phone")
 
     assert ledfx.config.audio.audio_device == 0
-    ledfx.audio.update_config.assert_not_called()
+    source.update_config.assert_not_called()
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
     assert any("safe mode" in r.getMessage() for r in caplog.records)
 
@@ -217,7 +220,6 @@ def test_the_audio_selector_stores_the_device_while_no_audio_runs() -> None:
     """It did nothing without a running source; the API's selection stores
     the device for the next source, and so does this one now."""
     ledfx = fake_ledfx({"audio": {"audio_device": 0}})
-    ledfx.audio = None
 
     _choose_audio_device(_audio_selector(ledfx), "ALSA: loopback")
 

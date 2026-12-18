@@ -26,7 +26,6 @@ from ledfx.playlists import PlaylistRecoveryCheckpoint
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
-    from ledfx.effects.audio import AudioAnalysisSource
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -67,7 +66,9 @@ class SilenceSceneController:
         self._operation: asyncio.Task[None] | None = None
         self._operation_lock = asyncio.Lock()
         self._monitoring = False
-        self._audio_source: AudioAnalysisSource | None = None
+        # Whether the controller listens to the audio, which keeps the
+        # stream open while the silence scene is enabled.
+        self._audio_subscribed = False
         self._override_active = False
         self._resume_after_activation = False
         self._journal: SilenceRecoverySnapshot | None = None
@@ -123,14 +124,9 @@ class SilenceSceneController:
                 False, self._last_reason or "audio_source_unavailable"
             )
             return
-        if self._ledfx.audio is not None and getattr(
-            self._ledfx.audio, "_has_volume_measurement", False
-        ):
-            volume = self._ledfx.audio.volume()
-            if volume is not None:
-                self._handle_activity(
-                    volume > self._ledfx.config.audio.min_volume, "audio"
-                )
+        volume = self._ledfx.audio_service.measured_volume()
+        if volume is not None:
+            self._handle_activity(volume > self._ledfx.config.audio.min_volume, "audio")
 
     def stop_monitoring(self) -> None:
         self._monitoring = False
@@ -138,33 +134,20 @@ class SilenceSceneController:
         self._release_audio_monitor()
 
     def _ensure_audio_monitor(self) -> None:
-        source = self._ledfx.audio
-        if source is None:
-            try:
-                from ledfx.effects.audio import AudioAnalysisSource
-
-                source = AudioAnalysisSource(
-                    self._ledfx, self._ledfx.config.audio.model_dump()
-                )
-                self._ledfx.audio = source
-            except Exception:
-                _LOGGER.exception("Could not start audio monitoring for silence scene")
-                return
-        if source is self._audio_source:
+        if self._audio_subscribed:
             return
-        self._release_audio_monitor()
         try:
-            source.subscribe(self._keep_audio_source_active)
+            self._ledfx.audio_service.subscribe(self._keep_audio_source_active)
         except Exception:
-            _LOGGER.exception("Could not subscribe to audio for silence monitoring")
+            _LOGGER.exception("Could not start audio monitoring for silence scene")
             return
-        self._audio_source = source
+        self._audio_subscribed = True
 
     def _release_audio_monitor(self) -> None:
-        if self._audio_source is None:
+        if not self._audio_subscribed:
             return
-        self._audio_source.unsubscribe(self._keep_audio_source_active)
-        self._audio_source = None
+        self._ledfx.audio_service.unsubscribe(self._keep_audio_source_active)
+        self._audio_subscribed = False
 
     def _keep_audio_source_active(self) -> None:
         pass
@@ -637,10 +620,11 @@ class SilenceSceneController:
             self._operation = None
 
     def _on_config_update(self, event: BaseConfigUpdateEvent) -> None:
-        if "audio" in event.config and self._ledfx.audio is not None:
+        if "audio" in event.config:
             self._last_reported_active = None
-            if getattr(self._ledfx.audio, "_has_volume_measurement", False):
-                self.report_volume(self._ledfx.audio.volume())
+            volume = self._ledfx.audio_service.measured_volume()
+            if volume is not None:
+                self.report_volume(volume)
         if "silence_scene" not in event.config:
             return
         self._cancel_timer()

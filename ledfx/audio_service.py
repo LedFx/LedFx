@@ -1,36 +1,37 @@
 """The audio service: one owner for the audio source (step 5, #2200).
 
-The core owns one AudioService. Effects read the audio state through its
-accessors (EffectHost.audio_service in ledfx/plugin_host.py) instead of
-the source's private attributes, and the audio callback reports each
-sample's volume to the silence observer the core attached here.
+The core owns one AudioService, and the service owns the one audio source.
+It creates the source when something first subscribes (an audio effect,
+the silence scene) or when Sendspin's always-on wants the stream open, and
+keeps it for the life of LedFx. Nothing else creates a source.
 
-Choosing the audio input device goes through select_device, which the
-v1 API and MQTT both call.
+Effects subscribe through the service and read the audio state through
+its accessors (EffectHost.audio_service in ledfx/plugin_host.py) instead
+of the source's private attributes. The audio callback and the Sendspin
+stream report to the silence observer the core attached here.
 
-It does not own the source's lifecycle yet. Four places still create the
-source and assign ``core.audio``: EffectRegistry.__init__,
-AudioReactiveEffect.activate, sendspin_eager_start and
-SilenceSceneController._ensure_audio_monitor. The service reads whatever
-source ``core.audio`` holds now. Moving those assignments here is the
-second part of #2200.
+Choosing the audio input device goes through select_device, which the v1
+API and MQTT both call.
 """
 
 from __future__ import annotations
 
 import logging
+import threading
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 from numpy.typing import NDArray
 
-from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.sendspin.config import is_always_on as is_sendspin_device
 
 if TYPE_CHECKING:
+    from ledfx.configuration.models import AudioConfig
     from ledfx.core import LedFxCore
-    from ledfx.effects.audio import AudioAnalysisSource
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,6 +59,10 @@ class SilenceObserver(Protocol):
         ...
 
 
+AudioCallback = Callable[[], None]
+"""Called on every audio frame, on the audio thread."""
+
+
 class AudioService:
     """The audio source's public face. Its accessors are safe from any
     thread: they read values the audio thread replaces whole."""
@@ -65,6 +70,11 @@ class AudioService:
     def __init__(self, core: LedFxCore) -> None:
         self._core = core
         self._silence_observer: SilenceObserver | None = None
+        self._source: AudioAnalysisSource | None = None
+        # Creating the source opens its stream. Effects subscribe from the
+        # loop and from render threads, so two first subscribers must not
+        # both create one.
+        self._source_lock = threading.Lock()
 
     def attach_silence_observer(self, observer: SilenceObserver) -> None:
         """Tell observer every sample's volume from now on. Loop only: the
@@ -77,6 +87,84 @@ class AudioService:
         observer = self._silence_observer
         if observer is not None:
             observer.report_volume(volume)
+
+    def subscribe(self, callback: AudioCallback) -> AudioAnalysisSource:
+        """Call callback on every audio frame from now on, starting the
+        source (and its stream) if need be. Returns the source, to read the
+        analysis from. Safe from any thread."""
+        source = self.start_source()
+        source.subscribe(callback)
+        return source
+
+    def unsubscribe(self, callback: AudioCallback) -> None:
+        """Stop calling callback. The stream closes a while after its last
+        subscriber leaves (AudioInputSource.unsubscribe). Safe from any
+        thread."""
+        source = self._source
+        if source is not None:
+            source.unsubscribe(callback)
+
+    def start_source(self) -> AudioAnalysisSource:
+        """The source, created from the audio config if there is none yet.
+        Safe from any thread: two first callers get the same source."""
+        with self._source_lock:
+            if self._source is None:
+                self._source = AudioAnalysisSource(
+                    self._core, self._core.config.audio.model_dump()
+                )
+            return self._source
+
+    def reconcile_sendspin_always_on(self) -> None:
+        """Keep the stream open while Sendspin's always-on asks for it, and
+        let it go when it no longer does. Loop only: startup, a change to
+        the Sendspin servers and a config change call it.
+
+        With always-on set and a Sendspin device chosen, the source starts
+        (or takes the config again) and opens its stream. With always-on
+        off, an open stream nothing listens to stops, off the loop.
+        """
+        config = self._core.config
+        if not config.sendspin_always_on:
+            source = self._source
+            if source is not None:
+                source.release_unused_stream()
+            return
+        if not self._sendspin_device_chosen(config.audio):
+            return
+        _LOGGER.info(
+            "Sendspin always-on: starting audio (device %s, name=%r)",
+            config.audio.audio_device,
+            config.audio.audio_device_name,
+        )
+        source = self._source
+        try:
+            if source is None:
+                self.start_source()
+            else:
+                source.update_config(config.audio.model_dump())
+        except Exception as exc:  # noqa: BLE001 - startup goes on without it
+            _LOGGER.warning("Sendspin always-on could not start audio: %s", exc)
+
+    @staticmethod
+    def _sendspin_device_chosen(audio: AudioConfig) -> bool:
+        """Whether the chosen input device is a Sendspin server: by name,
+        or by index for configs from before the name was stored. The name
+        goes first, as indexes move when the device list changes."""
+        return audio.audio_device_name.startswith("SENDSPIN:") or is_sendspin_device(
+            audio.audio_device,
+            AudioInputSource.query_devices,
+            AudioInputSource.query_hostapis,
+        )
+
+    def handle_device_list_change(self) -> None:
+        """The system's audio devices changed: refresh the list and, with a
+        source, find its device again and reopen its stream if it was open.
+        Loop only: the core's audio-hotplug monitor calls it."""
+        source = self._source
+        if source is None:
+            AudioInputSource.refresh_device_list()
+        else:
+            source.handle_device_list_change()
 
     def select_device(self, index: int) -> None:
         """Choose the audio input device: store its index and name, switch
@@ -143,8 +231,16 @@ class AudioService:
 
     @property
     def source(self) -> AudioAnalysisSource | None:
-        """The audio source now, or None until something starts one."""
-        return self._core.audio
+        """The audio source, or None until something starts one."""
+        return self._source
+
+    def measured_volume(self) -> float | None:
+        """The latest sample's filtered volume, or None before a source has
+        measured one."""
+        source = self._source
+        if source is None:
+            return None
+        return source.measured_volume()
 
     @property
     def min_volume(self) -> float:

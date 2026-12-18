@@ -4467,13 +4467,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/effects/audio.py",
-      "name": "read-only",
-      "concise_description": "Cannot set field `_callbacks`",
-      "severity": "error"
-    },
-    {
       "column": 28,
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-parameter",
@@ -18425,34 +18418,6 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`capture_update` is missing an annotation for parameter `self_ais`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`capture_update` is missing an annotation for parameter `cfg`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "bad-assignment",
-      "concise_description": "`(cfg: Unknown) -> None` is not assignable to attribute `update_config` with type `(config: Unknown) -> None`",
-      "severity": "error"
-    },
-    {
-      "column": 41,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "implicit-any-lambda",
-      "concise_description": "Type of lambda parameter `cfg` is unknown",
-      "severity": "error"
-    },
-    {
       "column": 68,
       "path": "tests/test_audio_device_persistence.py",
       "name": "implicit-any-parameter",
@@ -18730,13 +18695,6 @@
       "path": "tests/test_audio_device_persistence.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_delay_only_update_keeps_selected_device` is missing an annotation for parameter `mock_resolve`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "read-only",
-      "concise_description": "Cannot set field `_callbacks`",
       "severity": "error"
     },
     {

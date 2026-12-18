@@ -224,16 +224,14 @@ class ConfigEndpoint(RestEndpoint):
             setattr(cfg, name, getattr(candidate, name))
 
         try:
+            source = self._ledfx.audio_service.source
             if audio:
-                if getattr(self._ledfx, "audio", None) is not None:
-                    self._ledfx.audio.update_config(candidate.audio.model_dump())
+                if source is not None:
+                    source.update_config(candidate.audio.model_dump())
                 # Also with no audio running: a Sendspin device may need an eager start.
-                if hasattr(self._ledfx, "reconcile_sendspin_always_on_runtime"):
-                    self._ledfx.reconcile_sendspin_always_on_runtime(
-                        "audio_config_updated"
-                    )
-            if melbanks and getattr(self._ledfx, "audio", None) is not None:
-                self._ledfx.audio.melbanks.update_config(cfg.melbanks.model_dump())
+                self._ledfx.audio_service.reconcile_sendspin_always_on()
+            if melbanks and source is not None:
+                source.melbanks.update_config(cfg.melbanks.model_dump())
             self._ledfx.events.fire_event(
                 BaseConfigUpdateEvent(
                     {

@@ -217,6 +217,7 @@ def scan() -> dict[str, int]:
         # outside-host: a member the host does not offer
         ("x = self._ledfx.scenes", DeviceHost, {"outside-host": 1}),
         ("x = self._ledfx.audio", DeviceHost, {"outside-host": 1}),
+        ("x = self._ledfx.audio", EffectHost, {"outside-host": 1}),
         ("x = ledfx.preview_sampler", EffectHost, {"outside-host": 1}),
         (
             "x = self._ledfx.virtuals.check_and_deactivate_devices",
@@ -253,8 +254,8 @@ def scan() -> dict[str, int]:
         ("for i in self._ledfx.virtuals: pass", DeviceHost, {}),
         ("x = self._ledfx.devices.get(i)", EffectHost, {}),
         ("x = self._ledfx.colors.get_all(merged=False)", EffectHost, {}),
-        ("x = self._ledfx.config_dir\nx = self._ledfx.audio", EffectHost, {}),
-        ("self._ledfx.audio.subscribe(f)", EffectHost, {}),
+        ("x = self._ledfx.config_dir\nx = self._ledfx.audio_service", EffectHost, {}),
+        ("self._ledfx.audio_service.subscribe(f)", EffectHost, {}),
         ("x = self._ledfx.__class__", EffectHost, {}),
         (
             "self._ledfx = ledfx\nself._config = c\nx = self._virtual.name",

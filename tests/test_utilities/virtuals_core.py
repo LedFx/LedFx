@@ -23,7 +23,7 @@ from ledfx.preset_manager import PresetManager
 from ledfx.temporary_effects import TemporaryEffects
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 
 
 class FakeDevice:
@@ -104,14 +104,14 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
     the real VirtualManager (which builds its own TemporaryEffects).
 
     Its audio source is a stub of the class audio effects expect, or the
-    first one started would replace it with a real source that opens a
-    PortAudio stream: one stream for the whole run, which saves the config
-    whenever it opens and closes 5 s after its last effect ends."""
+    first audio effect would make the audio service start a real source
+    that opens a PortAudio stream: one stream for the whole run, which saves
+    the config whenever it opens and closes 5 s after its last effect ends."""
     ledfx.devices = FakeDeviceManager(
         FakeDevice(ledfx, "strip", 50), FakeDevice(ledfx, "matrix", 64)
     )
-    ledfx.effects = EffectRegistry(ledfx)  # sets ledfx.audio to None
-    ledfx.audio = MagicMock(spec=AudioAnalysisSource)
+    ledfx.effects = EffectRegistry(ledfx)
+    give_audio_source(ledfx, MagicMock(spec=AudioAnalysisSource))
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
     ledfx.presets = PresetManager(ledfx)
     ledfx.virtuals = VirtualManager(ledfx)

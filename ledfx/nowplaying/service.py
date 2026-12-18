@@ -558,10 +558,7 @@ class NowPlayingService:
 
     def _is_audio_active(self) -> bool:
         """Return True if the audio stream is active, False otherwise."""
-        audio = getattr(self._ledfx, "audio", None)
-        if audio is None:
-            return False
-        return getattr(audio, "_audio_stream_active", False)
+        return self._ledfx.audio_service.stream_active
 
     def _apply_track_text_to_virtuals(self) -> int:
         """Apply current track info as a Texter effect on target virtuals.
