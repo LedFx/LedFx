@@ -106,6 +106,47 @@ async def resolve_to_one_address(host: str, executor: Executor | None) -> IPv4Ad
     return IPv4Address("192.0.2.7")
 
 
+class LedCountReply:
+    """A WLED device's json/info reply, with the LED count given as JSON:
+    null from a device still starting up."""
+
+    def __init__(self, count_json: str) -> None:
+        self.count_json = count_json
+
+    def __call__(self, url: str, *, timeout: float) -> requests.Response:
+        reply = requests.Response()
+        reply.status_code = 200
+        reply._content = (
+            b'{"brand": "WLED", "name": "Kitchen", "mac": "aabbccddeeff",'
+            b' "vid": 2304090, "leds": {"count": '
+            + self.count_json.encode()
+            + b', "rgbw": false}}'
+        )
+        return reply
+
+
+# true: bool subclasses int, and the config would store it as 1.
+@pytest.mark.parametrize(
+    ("count_json", "reported"), [("null", "None"), ("true", "True")]
+)
+async def test_a_wled_that_reports_no_leds_is_not_added(
+    count_json: str, reported: str
+) -> None:
+    core = install_virtuals(fake_ledfx())
+    core.loop = asyncio.get_running_loop()
+    core.devices = DeviceManager(core)
+    with (
+        patch("ledfx.utils.requests.get", side_effect=LedCountReply(count_json)),
+        patch("ledfx.devices.look_up", side_effect=resolve_to_one_address),
+        patch.object(WLEDDevice, "async_initialize", AsyncMock()),
+        pytest.raises(ValueError, match=f"reported {reported} LEDs"),
+    ):
+        await core.devices.add_new_device("wled", {"ip_address": "192.0.2.7"})
+    assert list(core.devices.values()) == []
+    assert core.config.devices == []
+    stop_virtuals(core)
+
+
 async def test_a_wled_add_compares_the_host_as_it_is_stored() -> None:
     # "WLED.Local." and "wled.local" are one host: the second add is the
     # same device, even before either address was looked up by the device.

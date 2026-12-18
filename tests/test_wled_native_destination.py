@@ -529,6 +529,42 @@ async def test_a_wled_whose_reply_has_the_wrong_shape_is_not_ready(
     await device.async_shutdown()
 
 
+class ImpossibleLedCountWLED:
+    """Stands in for ledfx.utils.WLED at a device whose json/info reply
+    gives an LED count no strip can have."""
+
+    def __init__(self, led_count: int | None) -> None:
+        self.led_count = led_count
+
+    def __call__(self, address: str) -> MagicMock:
+        wled = fake_wled(1)
+        reply = {"name": "WLED", "leds": {"count": self.led_count, "rgbw": False}}
+        wled.get_config = AsyncMock(return_value=reply)
+        return wled
+
+
+# True: bool subclasses int, and a config would store it as 1.
+@pytest.mark.parametrize("led_count", [None, 0, True])
+async def test_a_wled_that_reports_no_leds_is_not_ready(
+    led_count: int | None, caplog: pytest.LogCaptureFixture
+) -> None:
+    device = RecordingWLED(device_core(), never_probed_config())
+    device._virtuals_objs = []
+    with (
+        patch("ledfx.devices.wled.WLED", side_effect=ImpossibleLedCountWLED(led_count)),
+        caplog.at_level(logging.WARNING, logger="ledfx.devices"),
+    ):
+        device.activate()
+        await settle(device)
+    [warning] = caplog.records
+    assert "probing it failed" in warning.getMessage()
+    # Not ready, not a bug: no traceback.
+    assert warning.exc_info is None
+    # Still never probed: it streams nothing, rather than to one LED.
+    assert not device.online and wled_sender(device) is None
+    await device.async_shutdown()
+
+
 class MovingHost:
     """A host name whose address the test moves, and the WLED devices
     found there: 5 LEDs at 127.0.0.1, 7 at 127.0.0.2. Records each
@@ -604,3 +640,29 @@ async def test_the_json_api_follows_a_new_address() -> None:
             await device.resolve_address()
         await device.wled.get_segments()
     assert recorder.addresses == ["wled-kitchen.local", "wled-hall.local", "127.0.0.2"]
+
+
+def never_probed_config() -> WLEDDevice.Config:
+    """A WLED device's config with no LED count: never probed."""
+    return WLEDDevice.Config.model_validate(
+        {"name": "wled", "ip_address": "127.0.0.1", "sync_mode": "DDP"}
+    )
+
+
+def test_a_wled_never_probed_stores_its_led_count_as_empty() -> None:
+    config = never_probed_config()
+    stored = config.as_dict()
+    assert stored["pixel_count"] is None
+    # Still unknown after the config is saved and loaded again (a rename
+    # while the device does not answer, then a restart).
+    renamed = WLEDDevice.Config.model_validate({**stored, "name": "renamed"})
+    assert renamed.pixel_count is None
+    device = WLEDDevice(MagicMock(), renamed)
+    # It streams one LED until a probe finds its count.
+    assert device.pixel_count == 1
+
+
+async def test_a_wled_never_probed_is_added_without_its_segments() -> None:
+    config = never_probed_config().model_copy(update={"create_segments": True})
+    device = WLEDDevice(device_core(), config)
+    assert await device.find_sub_virtuals() == []

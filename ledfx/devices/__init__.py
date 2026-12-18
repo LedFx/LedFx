@@ -1546,6 +1546,13 @@ class DeviceManager(RegistryLoader[Device]):
                 wled_name = wled_config['name']
             # fmt: on
             wled_count = led_info["count"]
+            if type(wled_count) is not int or wled_count < 1:
+                # A device still starting up can report no LEDs: there is
+                # nothing to add yet.
+                raise ValueError(
+                    f"WLED at {address_text(resolved_dest)} reported "
+                    f"{wled_count!r} LEDs; try again once it has started"
+                )
             wled_rgbmode = led_info["rgbw"]
             wled_build = wled_config["vid"]
 
@@ -1631,7 +1638,7 @@ class DeviceManager(RegistryLoader[Device]):
         if matrix_height > 1:
             virtual_config["rows"] = matrix_height
 
-        segments = [[device.id, 0, device_config["pixel_count"] - 1, False]]
+        segments = [[device.id, 0, device.pixel_count - 1, False]]
 
         # Create the virtual
         virtual = self._ledfx.virtuals.create(

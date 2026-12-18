@@ -97,7 +97,12 @@ def segmented_wled() -> WLEDDevice:
     """A WLED device that imports its segments, on the test's running
     loop."""
     config = WLEDDevice.Config.model_validate(
-        {"name": "wled", "ip_address": "127.0.0.1", "create_segments": True}
+        {
+            "name": "wled",
+            "ip_address": "127.0.0.1",
+            "pixel_count": 60,
+            "create_segments": True,
+        }
     )
     return WLEDDevice(device_core(), config)
 

@@ -350,7 +350,7 @@ def test_v3_does_not_mutate_its_input() -> None:
 
 def test_a_v2_config_migrates_to_v3() -> None:
     out = run_migrations({"schema_version": 2, "devices": [_e131("multicast")]})
-    assert out["schema_version"] == 3
+    assert out["schema_version"] == CURRENT_SCHEMA_VERSION
     assert out["devices"] == [
         {
             "id": "strip",
@@ -358,3 +358,16 @@ def test_a_v2_config_migrates_to_v3() -> None:
             "config": {"name": "Strip", "transmission": "multicast"},
         }
     ]
+
+
+def test_v4_keeps_every_stored_wled_led_count() -> None:
+    # Stored counts were probed (or read when the device was added), even
+    # a count of 1: none becomes unknown.
+    wled = {
+        "id": "kitchen",
+        "type": "wled",
+        "config": {"name": "Kitchen", "ip_address": "127.0.0.1", "pixel_count": 1},
+    }
+    out = run_migrations({"schema_version": 3, "devices": [wled]})
+    assert out["schema_version"] == 4
+    assert out["devices"] == [wled]

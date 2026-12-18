@@ -87,7 +87,7 @@ class UDPRealtimeMode(SyncMode):
         return UDPRealtimeDevice.Config(
             name=wled.name,
             ip_address=wled.ip_address,
-            pixel_count=wled.pixel_count,
+            pixel_count=wled.led_count(),
             refresh_rate=wled.refresh_rate,
             port=self.port,
             udp_packet_type=self.udp_packet_type,
@@ -120,7 +120,7 @@ class DDPMode(SyncMode):
         return DDPDevice.Config(
             name=wled.name,
             ip_address=wled.ip_address,
-            pixel_count=wled.pixel_count,
+            pixel_count=wled.led_count(),
             refresh_rate=wled.refresh_rate,
             port=self.port,
             destination_id=self.destination_id,
@@ -153,7 +153,7 @@ class E131Mode(SyncMode):
         return E131Device.Config(
             name=wled.name,
             ip_address=wled.ip_address,
-            pixel_count=wled.pixel_count,
+            pixel_count=wled.led_count(),
             refresh_rate=wled.refresh_rate,
             universe=self.universe,
             universe_size=self.universe_size,
@@ -224,9 +224,18 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             False, description="Import WLED segments into LedFx"
         )
         icon_name: str = Field("wled", description="Icon for the device*")
-        # Read from the device at setup, not set by the user: left out of
-        # the schema.
-        pixel_count: Annotated[SkipJsonSchema[int], OutputSetting()] = Field(1, ge=1)
+        # Read from the device by its probe, not set by the user: left out
+        # of the schema. None until a probe has found it.
+        pixel_count: Annotated[SkipJsonSchema[int | None], OutputSetting()] = Field(
+            None, ge=1
+        )
+
+        def led_count(self) -> int:
+            """The LED count to stream: the probed one, or 1 until a probe
+            finds it."""
+            if self.pixel_count is None:
+                return 1
+            return self.pixel_count
 
     config = TypedConfig(Config)
 
@@ -245,6 +254,11 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         if destination is None:
             return WLED(str(host))
         return WLED(address_text(destination))
+
+    @property
+    @override
+    def pixel_count(self) -> int:
+        return self.config.led_count()
 
     @override
     def _output_setting_names(self) -> frozenset[str]:
@@ -295,6 +309,10 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             # wrong shape a TypeError. Not ready, not a bug: the probe is
             # retried with backoff.
             raise OutputNotReady(f"probing it failed: {error}") from error
+        if type(led_count) is not int or led_count < 1:
+            # A device still starting up can report no LEDs. Keep the
+            # stored count, and probe again with backoff.
+            raise OutputNotReady(f"probing it failed: it reported {led_count!r} LEDs")
         with self.device_lock:
             if not preparation.is_current():
                 raise OutputNotReady("superseded while probing")
@@ -317,6 +335,12 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         device has more than one segment or is a matrix."""
         _LOGGER.debug("Doing post creation things for WLED...")
         sub_virtuals: list[SubVirtual] = []
+        if self.config.pixel_count is None:
+            _LOGGER.info(
+                "Device %s: its segments were not imported: it was never probed",
+                self.name,
+            )
+            return sub_virtuals
         if self.config.create_segments or self._ledfx.config.create_segments:
             try:
                 segments = await self.wled.get_segments()
