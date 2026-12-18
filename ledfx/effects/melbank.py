@@ -61,7 +61,7 @@ FREQUENCY_RANGES_SIMPLE = {
     HIGH_RANGE: FrequencyRange(MEL_MAX_FREQS[1], MEL_MAX_FREQS[2]),
 }
 
-# normalization="pcen" (aubio-ledfx 0.5.0+). aubio.pcen keeps librosa's defaults
+# normalization="pcen". aubio.pcen keeps librosa's defaults
 # (gain 0.98, bias 2, power 0.5), which assume int32-scaled audio; LedFx's
 # samples are in [-1, 1], so the band energies are scaled up first.
 PCEN_INPUT_SCALE = 2.0**31
@@ -112,7 +112,7 @@ def fill_empty_bands(coeffs: np.ndarray) -> np.ndarray:
 
 
 class _Pcen(Protocol):
-    """The part of aubio.pcen (aubio-ledfx 0.5.0+) that LedFx uses."""
+    """The part of aubio.pcen that LedFx uses."""
 
     n_channels: int
     hop_size: int
@@ -152,9 +152,6 @@ class MelbankProcessorConfig(MelbankConfig):
 
 class Melbank:
     """A single melbank"""
-
-    # One warning per process when pcen is asked for and aubio lacks it.
-    _pcen_fallback_warned = False
 
     def __init__(self, audio, config):
         """Initialize all the melbank related variables"""
@@ -430,18 +427,9 @@ class Melbank:
             self._setup_pcen(audio)
 
     def _setup_pcen(self, audio: object) -> None:
-        """Build this melbank's PCEN, or fall back to gain without aubio.pcen."""
-        pcen: Callable[[int, int, int], _Pcen] | None = getattr(aubio, "pcen", None)
-        if pcen is None:
-            self.normalization = "gain"
-            if not Melbank._pcen_fallback_warned:
-                Melbank._pcen_fallback_warned = True
-                _LOGGER.warning(
-                    "Melbank normalization 'pcen' needs aubio-ledfx 0.5.0 or "
-                    "later (installed: %s); using 'gain'.",
-                    getattr(aubio, "version", "unknown"),
-                )
-            return
+        """Build this melbank's PCEN."""
+        # pyrefly: ignore[missing-attribute]
+        pcen: Callable[[int, int, int], _Pcen] = aubio.pcen
         self._pcen = pcen(self._config.samples, _hop_size(audio), MIC_RATE)
         self._pcen.set_time_constant(self._config.pcen_time_constant)
         self._pcen_buffer = np.zeros(self._config.samples, dtype=np.float32)

@@ -244,7 +244,7 @@
       "pcen"
      ],
      "title": "Normalization",
-     "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible. pcen needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses gain.",
+     "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible.",
      "default": "gain"
     },
     "pcen_time_constant": {
@@ -440,7 +440,7 @@
       "pyinfft"
      ],
      "title": "Pitch Method",
-     "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. It needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses yinfft.",
+     "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more.",
      "default": "yinfft"
     },
     "onset_method": {
@@ -458,7 +458,7 @@
       "superflux"
      ],
      "title": "Onset Method",
-     "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc with onset_low_latency on. superflux needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a warning and uses hfc.",
+     "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc with onset_low_latency on.",
      "default": "hfc"
     },
     "onset_low_latency": {
@@ -469,7 +469,7 @@
       "off"
      ],
      "title": "Onset Low Latency",
-     "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner, but less accurate with methods other than superflux. auto: on for superflux, off for the other methods. Needs aubio-ledfx 0.5.0 or later; ignored with an older one.",
+     "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner, but less accurate with methods other than superflux. auto: on for superflux, off for the other methods.",
      "default": "auto"
     },
     "pitch_tolerance": {
@@ -490,7 +490,7 @@
       "custom"
      ],
      "title": "Tempo Range",
-     "description": "Tempo range of the music, so the beat is found at the right speed rather than at double or half speed. auto: aubio's default preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum and bass). custom: centred on tempo_bpm. Needs aubio-ledfx 0.5.0 or later; ignored with an older one.",
+     "description": "Tempo range of the music, so the beat is found at the right speed rather than at double or half speed. auto: aubio's default preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum and bass). custom: centred on tempo_bpm.",
      "default": "auto"
     },
     "tempo_bpm": {
@@ -508,7 +508,7 @@
       "phase"
      ],
      "title": "Beat Oscillator Source",
-     "description": "What moves the beat and bar oscillators that beat effects follow. beats: counts each beat the tempo tracker reports and runs on at the last tempo between them. phase: aubio's beat phase, updated every audio frame, which follows the music more closely between beats, but no longer starts each beat exactly when the tracker reports it, and after a drum fill can sit half a beat off for a few beats. Needs aubio-ledfx 0.5.0 or later; with an older one beats is used.",
+     "description": "What moves the beat and bar oscillators that beat effects follow. beats: counts each beat the tempo tracker reports and runs on at the last tempo between them. phase: aubio's beat phase, updated every audio frame, which follows the music more closely between beats, but no longer starts each beat exactly when the tracker reports it, and after a drum fill can sit half a beat off for a few beats.",
      "default": "beats"
     }
    },

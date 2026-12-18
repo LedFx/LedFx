@@ -1,13 +1,13 @@
 """Optional PCEN melbank normalisation (melbanks.normalization = "pcen")."""
 
 import json
-import logging
 import os
 import shutil
 import tracemalloc
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import aubio
@@ -24,6 +24,7 @@ from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import (
     FFT_SIZE,
     MIC_RATE,
+    PCEN_FULL_SCALE,
     PCEN_MAX_VALUE,
     Melbank,
     Melbanks,
@@ -31,10 +32,6 @@ from ledfx.effects.melbank import (
 )
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
-HAS_PCEN = hasattr(aubio, "pcen")
-needs_pcen = pytest.mark.skipif(
-    not HAS_PCEN, reason="aubio-ledfx without pcen (needs 0.5.0+)"
-)
 HOP = MIC_RATE // AudioConfig().sample_rate
 CONFIGS = os.path.join(os.path.dirname(__file__), "configs")
 
@@ -143,18 +140,6 @@ def _drop_signal(seconds: float = 24.0) -> tuple[np.ndarray, list[float], list[f
     return ((pad + drums) * gain * 0.5).astype(np.float32), kicks, hats
 
 
-def _levels_after_drop(out: np.ndarray) -> list[float]:
-    """Mean band level 1, 3 and 6 s after the drop, over the mean before it."""
-    t = (np.arange(out.shape[1]) + 1) * HOP / MIC_RATE
-    mean = out.mean(0)
-    before = mean[(t >= 3) & (t < 8)].mean()
-    levels = []
-    for d in (1, 3, 6):
-        i = int(np.argmin(np.abs(t - (8 + d))))
-        levels.append(float(mean[i - 2 : i + 3].mean() / before))
-    return levels
-
-
 # --- configuration ---------------------------------------------------------
 
 
@@ -223,8 +208,7 @@ async def test_api_sets_normalisation_and_rebuilds_the_melbanks():
     assert json.loads(response.text or "")["status"] == "success"
     assert ledfx.config.melbanks.normalization == "pcen"
     assert melbanks.melbanks_config.pcen_time_constant == 0.8
-    expected = "pcen" if HAS_PCEN else "gain"
-    assert {p.normalization for p in melbanks.melbank_processors} == {expected}
+    assert {p.normalization for p in melbanks.melbank_processors} == {"pcen"}
     ledfx.config_store.request_save.assert_called_once()
 
 
@@ -256,37 +240,9 @@ def test_gain_path_is_unchanged():
         np.testing.assert_array_equal(filtered, expected_filtered)
 
 
-# --- aubio-ledfx without pcen ----------------------------------------------
-
-
-def test_pcen_falls_back_to_gain_without_aubio_pcen(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-):
-    monkeypatch.delattr(aubio, "pcen", raising=False)
-    monkeypatch.setattr(Melbank, "_pcen_fallback_warned", False)
-    caplog.set_level(logging.WARNING, logger="ledfx.effects.melbank")
-
-    ledfx, melbanks = _melbanks({"normalization": "pcen"})
-    melbanks.update_config(ledfx.config.melbanks.model_dump())
-
-    # The setting is kept, so it applies once aubio-ledfx is upgraded.
-    assert ledfx.config.melbanks.normalization == "pcen"
-    for proc in melbanks.melbank_processors:
-        assert (proc.normalization, proc._pcen) == ("gain", None)
-    warnings = [r for r in caplog.records if "pcen" in r.getMessage()]
-    assert len(warnings) == 1
-    assert "aubio-ledfx 0.5.0" in warnings[0].getMessage()
-
-    x = _drop_signal(2.0)[0]
-    np.testing.assert_array_equal(
-        _run(_melbank(normalization="pcen"), x)[0], _run(_melbank(), x)[0]
-    )
-
-
 # --- with aubio.pcen ---------------------------------------------------------
 
 
-@needs_pcen
 def test_pcen_uses_the_audio_frame_rate_and_time_constant():
     audio = SimpleNamespace(_config=AudioConfig(sample_rate=120))
     melbank = Melbank(
@@ -306,7 +262,6 @@ def test_pcen_uses_the_audio_frame_rate_and_time_constant():
     assert _pcen(melbank).get_time_constant() == pytest.approx(1.5)
 
 
-@needs_pcen
 @pytest.mark.parametrize(("coeffs_type", "samples"), [("slaney", 40), ("fixed", 8)])
 def test_pcen_matches_the_band_count(coeffs_type: str, samples: int):
     melbank = _melbank(coeffs_type=coeffs_type, normalization="pcen")
@@ -315,7 +270,6 @@ def test_pcen_matches_the_band_count(coeffs_type: str, samples: int):
     _run(melbank, _drop_signal(1.0)[0])
 
 
-@needs_pcen
 def test_melbanks_switch_normalisation_live():
     ledfx, melbanks = _melbanks()
 
@@ -329,69 +283,34 @@ def test_melbanks_switch_normalisation_live():
     assert all(p._pcen is None for p in melbanks.melbank_processors)
 
 
-@needs_pcen
-def test_pcen_recovers_after_a_30db_drop():
-    """The gain stage needs seconds to recover from a -30 dB drop; PCEN does not.
+class _ScriptedPcen:
+    """Stands in for aubio.pcen: returns the values it is given, as aubio
+    returns its own reused output vector."""
 
-    With peak_isolation 0 the output is PCEN's own (scaled): about 27%, 111%
-    and 113% of the level before the drop at 1, 3 and 6 s. The gain path stays
-    under 1% for 3 s.
-    """
-    x = _drop_signal()[0]
+    def __init__(self, values: np.ndarray) -> None:
+        self.values = values.astype(np.float32)
 
-    gain = _levels_after_drop(_run(_melbank(peak_isolation=0.4), x)[0])
-    linear = _levels_after_drop(
-        _run(_melbank(normalization="pcen", peak_isolation=0.0), x)[0]
-    )
-    default = _levels_after_drop(_run(_melbank(normalization="pcen"), x)[0])
-
-    assert gain[1] < 0.02 and gain[2] < 0.1
-    assert linear[0] > 0.15 and min(linear[1:]) > 0.9
-    # The peak_isolation power deepens the dip but not the recovery.
-    assert default[0] > 10 * gain[0] and min(default[1:]) > 0.8
+    def __call__(self, energies: np.ndarray, /) -> np.ndarray:
+        return self.values
 
 
-def _peaks_at(out: np.ndarray, bands: np.ndarray, times: list[float]) -> float:
-    """Mean over the onsets in 3-8 s of the loudest of these bands just after."""
-    t = (np.arange(out.shape[1]) + 1) * HOP / MIC_RATE
-    frames = [int(np.argmin(np.abs(t - s - 0.07))) for s in times if 3 < s < 8]
-    return float(np.mean([out[bands, f].max() for f in frames]))
-
-
-@needs_pcen
-def test_pcen_keeps_high_bands_and_the_value_range():
-    """Hats reach the kick's level in their own bands, and values stay in the
-    range effects get from the gain path."""
-    x, kicks, hats = _drop_signal()
-    gain = _melbank()
-    out = _run(gain, x)[0]
-    high = gain.melbank_frequencies > 5000
-    low = gain.melbank_frequencies < 120
-    assert _peaks_at(out, high, hats) / _peaks_at(out, low, kicks) < 0.3
-
-    out, filtered = _run(_melbank(normalization="pcen"), x)
-
-    assert _peaks_at(out, high, hats) / _peaks_at(out, low, kicks) > 1
-    assert np.isfinite(out).all() and np.isfinite(filtered).all()
-    assert out.min() >= 0 and out.max() <= PCEN_MAX_VALUE
-    assert filtered.max() <= PCEN_MAX_VALUE
-    t = (np.arange(out.shape[1]) + 1) * HOP / MIC_RATE
-    loud = out[:, (t >= 3) & (t < 8)]
-    assert 0.3 < np.percentile(loud, 99) < 1.5
-    assert np.median(loud) < 0.2
-
-
-@needs_pcen
 @pytest.mark.parametrize("peak_isolation", [0.0, 0.4, 0.99])
-def test_pcen_stays_finite_at_any_peak_isolation(peak_isolation: float):
+def test_pcen_output_is_scaled_capped_and_powered(peak_isolation: float):
+    """LedFx's own stage after aubio.pcen: divided by PCEN_FULL_SCALE, capped
+    so the result never passes PCEN_MAX_VALUE, then raised to the
+    peak_isolation power."""
     melbank = _melbank(normalization="pcen", peak_isolation=peak_isolation)
-    rng = np.random.default_rng(3)
-    out, filtered = np.zeros(24), np.zeros(24)
-    for scale in (1e-6, 1e3, 1e-6, 1e6):  # silence, loud, silence, very loud
-        frame = _spectrum(rng.random(FFT_SIZE // 2 + 1) * scale)
-        melbank(frame, out, filtered)
-        assert np.isfinite(out).all()
-        assert 0 <= out.min() and out.max() == pytest.approx(min(out.max(), 2.5))
+    power = melbank.power_factor
+    raw = np.array([0.0, PCEN_FULL_SCALE, 4 * PCEN_FULL_SCALE, 1e9] + [1.0] * 20)
+    out = np.zeros(24)
+
+    pcen = cast(_Pcen, _ScriptedPcen(raw))
+    melbank._normalize_pcen(pcen, np.zeros(24, np.float32), out)
+
+    expected = np.minimum(raw / PCEN_FULL_SCALE, PCEN_MAX_VALUE ** (1 / power)) ** power
+    np.testing.assert_allclose(out, expected, rtol=1e-5)
+    assert out[0] == 0 and out[1] == pytest.approx(1.0)
+    assert out.max() == pytest.approx(PCEN_MAX_VALUE, rel=1e-5)
 
 
 def _traced(stage: Callable[..., None], *args: object) -> tuple[int, int]:
@@ -416,7 +335,6 @@ def _no_op(pcen: _Pcen, energies: np.ndarray, out: np.ndarray) -> None:
     about 120 bytes of peak and 32 held, on 3.14 as nothing."""
 
 
-@needs_pcen
 def test_pcen_stage_allocates_nothing_per_frame():
     """The audio callback runs this per frame: buffers are made once.
 

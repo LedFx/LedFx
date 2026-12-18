@@ -164,9 +164,7 @@ class AudioAnalysisConfig(LedFxModel):
         description=(
             "Method to detect pitch. pyinfft is the steadier, smoothed choice "
             "for music: it jumps between notes far less often, but takes a "
-            "few hundred milliseconds to follow a leap of an octave or more. "
-            "It needs aubio-ledfx 0.5.0 or later; with an older aubio-ledfx "
-            "LedFx logs a warning and uses yinfft."
+            "few hundred milliseconds to follow a leap of an octave or more."
         ),
     )
     # Hidden from every schema, as the legacy /api/schema always did: the UI would
@@ -189,9 +187,7 @@ class AudioAnalysisConfig(LedFxModel):
         description=(
             "Method used to detect onsets. superflux reports onsets sooner "
             "than hfc but misses more of them in full mixes; for faster onsets "
-            "on most music, use hfc with onset_low_latency on. superflux needs "
-            "aubio-ledfx 0.5.0 or later; with an older aubio-ledfx LedFx logs a "
-            "warning and uses hfc."
+            "on most music, use hfc with onset_low_latency on."
         ),
     )
     # A choice, not a bool: "auto" follows the method (on for superflux, off
@@ -201,8 +197,7 @@ class AudioAnalysisConfig(LedFxModel):
         description=(
             "Report each onset on the frame of its peak instead of waiting to "
             "confirm it: 40-60 ms sooner, but less accurate with methods other "
-            "than superflux. auto: on for superflux, off for the other methods. "
-            "Needs aubio-ledfx 0.5.0 or later; ignored with an older one."
+            "than superflux. auto: on for superflux, off for the other methods."
         ),
     )
     pitch_tolerance: CoercedFloat = Field(
@@ -221,8 +216,7 @@ class AudioAnalysisConfig(LedFxModel):
             "rather than at double or half speed. auto: aubio's default "
             "preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, "
             "downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum "
-            "and bass). custom: centred on tempo_bpm. Needs aubio-ledfx 0.5.0 "
-            "or later; ignored with an older one."
+            "and bass). custom: centred on tempo_bpm."
         ),
     )
     tempo_bpm: CoercedInt = Field(
@@ -242,8 +236,7 @@ class AudioAnalysisConfig(LedFxModel):
             "every audio frame, which follows the music more closely between "
             "beats, but no longer starts each beat exactly when the tracker "
             "reports it, and after a drum fill can sit half a beat off for a "
-            "few beats. Needs aubio-ledfx 0.5.0 or later; with an older one "
-            "beats is used."
+            "few beats."
         ),
     )
 
@@ -306,8 +299,7 @@ class MelbanksConfig(LedFxModel):
             "adapting gain shared by all bands (the default). pcen "
             "(experimental): per-channel energy normalisation, where each band "
             "adapts to its own level, so quiet passages and high bands stay "
-            "visible. pcen needs aubio-ledfx 0.5.0 or later; with an older "
-            "aubio-ledfx LedFx logs a warning and uses gain."
+            "visible."
         ),
     )
     pcen_time_constant: CoercedFloat = Field(
