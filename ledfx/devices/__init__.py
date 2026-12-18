@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import threading
-from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property, partial
@@ -98,6 +98,22 @@ def try_lock(lock: threading.RLock) -> Iterator[bool]:
             lock.release()
 
 
+@dataclass(frozen=True)
+class Preparation:
+    """One run of a device's prepare hook (Device._prepare,
+    AddressLookupDevice._prepare_at): for one open attempt, in one probe
+    generation. The hook stores what it found only while is_current(),
+    checked under device_lock: a deactivate, a config change or a new
+    address (_prepare_again) since it started makes it stale."""
+
+    attempt: OpenAttempt
+    # The probe generation the run started in.
+    probe: GenerationTicket
+
+    def is_current(self) -> bool:
+        return self.attempt.is_current() and self.probe.is_current()
+
+
 @dataclass
 class SubVirtual:
     """A part of a new device that gets a virtual of its own: a WLED
@@ -124,8 +140,9 @@ class Device(BaseRegistry, Generic[OutputT]):
     and flush sends through whatever output is open. A device implements
     the hooks, not the lifecycle:
 
-    - _prepare(attempt): probe the device before its first connect (its
-      type, its layout). Runs again only when asked to (_prepare_again).
+    - _prepare(preparation): probe the device before its first connect
+      (its type, its layout). Runs again only when asked to
+      (_prepare_again).
     - _connect(attempt): open the output, blocking calls in the executor
       (_run_blocking).
     - _disconnect(output): close an output _connect returned.
@@ -136,7 +153,9 @@ class Device(BaseRegistry, Generic[OutputT]):
 
     attempt is the open in flight (OpenAttempt): work that is slow, or
     that stores what it found after an await, checks attempt.is_current()
-    first. It goes stale on deactivate, a config change or shutdown.
+    first. It goes stale on deactivate, a config change or shutdown. A
+    prepare hook gets a Preparation instead, the attempt with the probe
+    generation it runs in, which also goes stale on _prepare_again.
 
     Failures: _prepare and _connect raise OutputNotReady when the device
     cannot be reached yet (retried with backoff), and OutputUnsupported
@@ -498,9 +517,9 @@ class Device(BaseRegistry, Generic[OutputT]):
 
     # Implemented by each device (see the class docstring).
 
-    async def _prepare(self, attempt: OpenAttempt) -> None:
+    async def _prepare(self, preparation: Preparation) -> None:
         """Probe the device before its first connect, and again after
-        _prepare_again. Store what it finds only while attempt
+        _prepare_again. Store what it finds only while preparation
         is_current(); otherwise, or if the device can't be probed, raise
         OutputNotReady, and it runs again before the next connect. Loop
         only."""
@@ -548,42 +567,38 @@ class Device(BaseRegistry, Generic[OutputT]):
     async def _open_output(self, attempt: OpenAttempt) -> OutputT:
         """Prepare the device if it is not yet, then connect. Loop only.
         AddressLookupDevice looks its address up first."""
-        await self._prepare_once(attempt, self._prepare, attempt)
+        await self._prepare_once(attempt)
         return await self._connect(attempt)
 
     @final
-    async def _prepare_once(
-        self,
-        attempt: OpenAttempt,
-        prepare: Callable[[*_Args], Awaitable[None]],
-        *args: *_Args,
-    ) -> None:
-        """Run the device's prepare hook, prepare(*args), unless it has
-        succeeded since the last _prepare_again. Raises OutputNotReady if
-        attempt went stale meanwhile (see _mark_prepared). Loop only."""
-        probe = self._probe_needed()
-        if probe is not None:
-            await prepare(*args)
-            self._mark_prepared(probe, attempt)
+    async def _prepare_once(self, attempt: OpenAttempt) -> None:
+        """Run _prepare, unless it has succeeded since the last
+        _prepare_again. Raises OutputNotReady if attempt went stale
+        meanwhile (see _mark_prepared). Loop only."""
+        preparation = self._preparation_needed(attempt)
+        if preparation is not None:
+            await self._prepare(preparation)
+            self._mark_prepared(preparation)
 
-    def _probe_needed(self) -> GenerationTicket | None:
-        """The probe generation to prepare in, or None if _prepare has
-        succeeded since the last _prepare_again."""
+    def _preparation_needed(self, attempt: OpenAttempt) -> Preparation | None:
+        """A preparation for attempt, in the probe generation now, or None
+        if the prepare hook has succeeded since the last _prepare_again."""
         with self.device_lock:
             if self._prepared_in is not None and self._prepared_in.is_current():
                 return None
-            return self._probe_generation.current()
+            return Preparation(attempt, self._probe_generation.current())
 
-    def _mark_prepared(self, probe: GenerationTicket, attempt: OpenAttempt) -> None:
-        """Record that _prepare succeeded in the probe generation probe:
-        still out of date if _prepare_again ran meanwhile. A config change
-        that the probe itself stored (a new LED count) does not make it
-        run again. Raises OutputNotReady if the attempt went stale
-        meanwhile, so it connects for no config it was not opened for:
-        the supervisor opens anew at once if output is still wanted."""
+    def _mark_prepared(self, preparation: Preparation) -> None:
+        """Record that the prepare hook succeeded in preparation's probe
+        generation: still out of date if _prepare_again ran meanwhile. A
+        config change that the probe itself stored (a new LED count) does
+        not make it run again. Raises OutputNotReady if the attempt went
+        stale meanwhile, so it connects for no config it was not opened
+        for: the supervisor opens anew at once if output is still
+        wanted."""
         with self.device_lock:
-            self._prepared_in = probe
-            if not attempt.is_current():
+            self._prepared_in = preparation.probe
+            if not preparation.attempt.is_current():
                 raise OutputNotReady("superseded while preparing")
 
     def _name_for_log(self) -> str:
@@ -820,7 +835,7 @@ class AddressLookupDevice(Device[OutputT]):
     Opening its output looks up its address (_address: a host name or an
     IP), unless a refresh has just done so, then prepares the device for
     the result and connects to it: a subclass implements
-    _prepare_at(destination, attempt) and _connect_to(destination,
+    _prepare_at(destination, preparation) and _connect_to(destination,
     attempt). _prepare and _connect are not used, and are final here so
     that nothing implements them by mistake. A device with no address to
     look up (E1.31 multicast) connects through _connect_without_address.
@@ -941,12 +956,24 @@ class AddressLookupDevice(Device[OutputT]):
                 if not attempt.is_current():
                     raise OutputNotReady("superseded while looking up the address")
                 self._destination = destination
-        await self._prepare_once(attempt, self._prepare_at, destination, attempt)
+        await self._prepare_at_once(destination, attempt)
         return await self._connect_to(destination, attempt)
 
     @final
+    async def _prepare_at_once(
+        self, destination: IPv4Address, attempt: OpenAttempt
+    ) -> None:
+        """Run _prepare_at for destination, unless it has succeeded since
+        the last _prepare_again. Raises OutputNotReady if attempt went
+        stale meanwhile (see _mark_prepared). Loop only."""
+        preparation = self._preparation_needed(attempt)
+        if preparation is not None:
+            await self._prepare_at(destination, preparation)
+            self._mark_prepared(preparation)
+
+    @final
     @override
-    async def _prepare(self, attempt: OpenAttempt) -> None:
+    async def _prepare(self, preparation: Preparation) -> None:
         """Not used: an AddressLookupDevice prepares in _prepare_at."""
         raise NotImplementedError("an AddressLookupDevice prepares in _prepare_at")
 
@@ -956,9 +983,11 @@ class AddressLookupDevice(Device[OutputT]):
         """Not used: an AddressLookupDevice connects in _connect_to."""
         raise NotImplementedError("an AddressLookupDevice connects in _connect_to")
 
-    async def _prepare_at(self, destination: IPv4Address, attempt: OpenAttempt) -> None:
+    async def _prepare_at(
+        self, destination: IPv4Address, preparation: Preparation
+    ) -> None:
         """Probe the device at destination, a looked-up address, before its
-        first connect. Loop only."""
+        first connect (see Device._prepare). Loop only."""
 
     async def _connect_to(
         self, destination: IPv4Address, attempt: OpenAttempt

@@ -9,7 +9,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, SubVirtual
+from ledfx.devices import NetworkedDevice, Preparation, SubVirtual
 from ledfx.devices.addresses import address_text
 from ledfx.devices.ddp import DDPDevice, check_ddp_config, ddp_sender
 from ledfx.devices.e131 import (
@@ -157,16 +157,18 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         output.close()
 
     @override
-    async def _prepare_at(self, destination: IPv4Address, attempt: OpenAttempt) -> None:
+    async def _prepare_at(
+        self, destination: IPv4Address, preparation: Preparation
+    ) -> None:
         """Read the LED count and colour mode from the device, and store
         them: a new LED count reopens the output. Raises OutputNotReady if
-        the device does not answer, or the attempt went stale meanwhile:
-        the probe runs again before the next connect."""
+        the device does not answer, or the preparation went stale
+        meanwhile: the probe runs again before the next connect."""
         wled = WLED(address_text(destination))
         wled_config = await wled.get_config()
         led_info = wled_config["leds"]
         with self.device_lock:
-            if not attempt.is_current():
+            if not preparation.is_current():
                 raise OutputNotReady("superseded while probing")
             self.wled = wled
             # Not the firmware name: the stored name is the user's choice.
@@ -196,7 +198,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             )
             return
         try:
-            await self._prepare_once(attempt, self._prepare_at, destination, attempt)
+            await self._prepare_at_once(destination, attempt)
         except OutputNotReady as reason:
             _LOGGER.info("Device %s: not probed: %s", self.name, reason)
 

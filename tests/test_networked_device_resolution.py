@@ -12,7 +12,7 @@ import numpy as np
 from numpy.typing import NDArray
 from typing_extensions import override
 
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import NetworkedDevice, Preparation
 from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.plugin_host import DeviceHost
 from ledfx.utils import BaseRegistry
@@ -44,7 +44,9 @@ class PlainNetworkedDevice(NetworkedDevice[AddressedOutput]):
         self.prepared = 0
 
     @override
-    async def _prepare_at(self, destination: IPv4Address, attempt: OpenAttempt) -> None:
+    async def _prepare_at(
+        self, destination: IPv4Address, preparation: Preparation
+    ) -> None:
         self.prepared += 1
 
     @override

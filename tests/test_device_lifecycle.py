@@ -15,7 +15,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import Device, LegacyDevice
+from ledfx.devices import Device, LegacyDevice, Preparation
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputLost,
@@ -77,7 +77,7 @@ class StripDevice(Device[RecordingOutput]):
         self.connect_errors: list[Exception] = []
 
     @override
-    async def _prepare(self, attempt: OpenAttempt) -> None:
+    async def _prepare(self, preparation: Preparation) -> None:
         self.steps.append("prepare")
         if self.prepare_errors:
             raise self.prepare_errors.pop(0)
