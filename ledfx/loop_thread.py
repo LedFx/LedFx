@@ -6,9 +6,10 @@ library, so any LedFx module can use it without an import cycle.
 """
 
 import asyncio
+import functools
 import logging
 import threading
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from contextlib import AbstractContextManager
 from typing import TypeVar, TypeVarTuple
 
@@ -17,6 +18,10 @@ _LOGGER = logging.getLogger(__name__)
 _Args = TypeVarTuple("_Args")
 _Result = TypeVar("_Result")
 _Failure = TypeVar("_Failure", bound=Exception)
+
+# Tasks started by start_on_loop that have not finished. asyncio keeps only
+# a weak reference to a task, so these hold them until they are done.
+_tasks_in_flight: set[asyncio.Task[object]] = set()
 
 
 def on_loop_thread(loop: asyncio.AbstractEventLoop) -> bool:
@@ -50,9 +55,9 @@ def call_on_loop(
     loop: asyncio.AbstractEventLoop,
     callback: Callable[[*_Args], object],
     *args: *_Args,
-) -> None:
+) -> bool:
     """Hand ``callback(*args)`` to ``loop``, which runs it on its own
-    thread. Safe from any thread.
+    thread. Safe from any thread. Returns whether the call was queued.
 
     The call is always queued with call_soon_threadsafe, even when the
     caller is already on the loop: it never runs inside the caller, so a
@@ -60,13 +65,16 @@ def call_on_loop(
     calls run in the order they were made. A loop that has not started
     yet runs the call once it starts.
 
-    If the loop is closed (shutdown), the call is dropped and logged at
-    debug: a foreign thread such as paho's must not die on the error.
+    If the loop is closed (shutdown), the call is dropped, logged at debug
+    and False is returned: a foreign thread such as paho's must not die on
+    the error.
     """
     try:
         loop.call_soon_threadsafe(callback, *args)
     except RuntimeError:  # the loop closed during shutdown
         _LOGGER.debug("Event loop closed; dropped %r", callback)
+        return False
+    return True
 
 
 class Generation:
@@ -105,6 +113,74 @@ class GenerationTicket:
     def is_current(self) -> bool:
         """Whether no newer generation has started since this one."""
         return self._generation.current() is self
+
+
+def start_on_loop(
+    loop: asyncio.AbstractEventLoop,
+    coroutine: Coroutine[object, object, object],
+) -> None:
+    """Run ``coroutine`` as a task on ``loop``, and forget it. Safe from any
+    thread.
+
+    The task is started through call_on_loop, so it never starts inside the
+    caller. It is kept until it finishes (asyncio itself keeps only a weak
+    reference to a task), and an exception it raises is logged at error
+    with the coroutine's name; a cancelled task is not logged. Its result is
+    dropped: a caller that needs the result or the exception awaits the
+    coroutine itself instead.
+
+    If the loop has closed (shutdown), the coroutine is closed unrun and
+    the call is logged at debug. That includes a loop that closes after
+    the check here, which refuses the hand-off.
+    """
+    if loop.is_closed():
+        _LOGGER.debug("Event loop closed; did not start %r", coroutine)
+        coroutine.close()
+        return
+    handed_to_the_loop = call_on_loop(loop, _start_task, loop, coroutine)
+    if not handed_to_the_loop:
+        coroutine.close()
+
+
+def _start_task(
+    loop: asyncio.AbstractEventLoop,
+    coroutine: Coroutine[object, object, object],
+) -> None:
+    """Loop only.
+
+    The task is let go of in two ways, as neither covers every task:
+    - it lets go of itself as its body ends (_run_then_let_go): a task
+      that stops its own loop, as LedFxCore.async_stop does, never gets
+      the loop iteration in which done callbacks run;
+    - a done callback lets go of it: a task cancelled before its first
+      step never enters its body.
+    """
+    task = loop.create_task(_run_then_let_go(coroutine))
+    _tasks_in_flight.add(task)
+    task.add_done_callback(functools.partial(_let_go, coroutine))
+
+
+def _let_go(
+    coroutine: Coroutine[object, object, object], task: asyncio.Task[None]
+) -> None:
+    """The done callback of each task start_on_loop starts. Closes the
+    coroutine too, in case the task was cancelled before it started it;
+    closing a finished coroutine does nothing."""
+    _tasks_in_flight.discard(task)
+    coroutine.close()
+
+
+async def _run_then_let_go(coroutine: Coroutine[object, object, object]) -> None:
+    """The body of each task start_on_loop starts: runs ``coroutine``, logs
+    what it raises (not a cancellation), and lets go of the task as it ends.
+    """
+    this_task = asyncio.current_task()
+    try:
+        await coroutine
+    except Exception:
+        _LOGGER.exception("%r failed", coroutine)
+    finally:
+        _tasks_in_flight.discard(this_task)
 
 
 async def apply_if_current(
