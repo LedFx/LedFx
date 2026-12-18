@@ -10,6 +10,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, Fps
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice
+from ledfx.devices.addresses import Host
 from ledfx.devices.utils.socket_singleton import SocketSingleton
 from ledfx.utils import AVAILABLE_FPS
 
@@ -26,7 +27,7 @@ class Govee(LegacyNetworkedDevice):
     """
 
     class Config(NetworkedDevice.Config):
-        ip_address: str = Field(
+        ip_address: Host = Field(
             description="Hostname or IP address of the device",
             json_schema_extra={X_REQUIRED: True},
         )

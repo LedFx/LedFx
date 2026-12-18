@@ -6,6 +6,7 @@ import asyncio
 import threading
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
+from ipaddress import IPv4Address
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -236,7 +237,7 @@ async def test_a_frame_waiting_when_the_address_changes_is_not_sent(
         await panel.wait_for_frames(1)
         await asyncio.sleep(0.05)
     assert panel.sent == [anim_data(1)]
-    assert panel.urls == [device.url(None, "127.0.0.1") + "/effects"]
+    assert panel.urls == [device.url(None, IPv4Address("127.0.0.1")) + "/effects"]
 
 
 @pytest.fixture

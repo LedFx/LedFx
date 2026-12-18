@@ -1,5 +1,6 @@
 """Regressions for changing a device's pixel count while LedFx runs."""
 
+from ipaddress import IPv4Address
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -22,7 +23,7 @@ def _e131(pixel_count: int) -> E131Device:
         {"name": "e131", "ip_address": "10.0.0.1", "pixel_count": pixel_count}
     )
     device = E131Device(ledfx, config)
-    device._destination = "10.0.0.1"
+    device._destination = IPv4Address("10.0.0.1")
     device._virtuals_objs = []
     return device
 
@@ -152,7 +153,7 @@ async def test_e131_ip_address_change_rebuilds_the_sender() -> None:
         assert device._destination is None
         await settle(device)
         assert old.closed and published_sender(device) is not None
-        assert device._destination == "10.0.0.2"
+        assert device._destination == IPv4Address("10.0.0.2")
         device.deactivate()
         await settle(device)
 
@@ -202,7 +203,7 @@ def test_networked_device_virtual_callbacks_run_after_publication_unlocks() -> N
         ),
     )
     d.__dict__["_id"] = "ddp"
-    d._destination = "127.0.0.1"
+    d._destination = IPv4Address("127.0.0.1")
     Device.activate(d)
 
     def assert_published_and_unlocked(event: Event) -> None:
@@ -235,17 +236,17 @@ def test_networked_device_failed_publication_restores_destination_and_config() -
             {"name": "DDP", "ip_address": "127.0.0.1", "pixel_count": 1}
         ),
     )
-    d._destination = "127.0.0.1"
+    d._destination = IPv4Address("127.0.0.1")
     d._virtuals_objs = []
     original = d._config
     with pytest.raises(ValueError):
         d.update_config({"pixel_count": 0, "ip_address": "127.0.0.2"})
-    assert d._destination == "127.0.0.1" and d._config is original
+    assert d._destination == IPv4Address("127.0.0.1") and d._config is original
     with (
         patch.object(DDPDevice, "config_updated", side_effect=OSError("setup failed")),
         pytest.raises(OSError),
     ):
         d.update_config({"pixel_count": 2, "ip_address": "127.0.0.2"})
-    assert d._destination == "127.0.0.1" and d._config is original
+    assert d._destination == IPv4Address("127.0.0.1") and d._config is original
     d.update_config({"pixel_count": 2})
-    assert d._destination == "127.0.0.1" and d.pixel_count == 2
+    assert d._destination == IPv4Address("127.0.0.1") and d.pixel_count == 2

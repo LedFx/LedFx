@@ -14407,27 +14407,6 @@
       "severity": "error"
     },
     {
-      "column": 47,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_destination` is missing an annotation for parameter `destination`",
-      "severity": "error"
-    },
-    {
-      "column": 60,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_destination` is missing an annotation for parameter `port`",
-      "severity": "error"
-    },
-    {
-      "column": 71,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_destination` is missing an annotation for parameter `timeout`",
-      "severity": "error"
-    },
-    {
       "column": 22,
       "path": "ledfx/utils.py",
       "name": "missing-attribute",

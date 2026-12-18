@@ -5,6 +5,7 @@ import logging
 import socket
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from ipaddress import IPv4Address
 from typing import TypeVar
 from unittest.mock import patch
 
@@ -18,6 +19,7 @@ from ledfx_senders import (
 )
 
 from ledfx.devices import Device
+from ledfx.devices.addresses import address_text
 from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.native_packet import (
     ConnectionlessOutput,
@@ -52,12 +54,12 @@ def device(cls: type[TDevice]) -> TDevice:
 
 def make_capture(
     d: DDPDevice | OpenPixelControl | OSCServerDevice | UDPRealtimeDevice,
-    destination: str,
+    destination: IPv4Address,
 ) -> DDPSender | OPCSender | PacedOutput[OSCSender] | PacedOutput[UDPRealtimeSender]:
     if isinstance(d, DDPDevice):
         return DDPSender._test_sender(
             d.pixel_count * 3,
-            destination=destination,
+            destination=address_text(destination),
             mode="capture",
             destination_id=d.config.destination_id,
             port=d.config.port,
@@ -65,7 +67,7 @@ def make_capture(
     if isinstance(d, OSCServerDevice):
         return PacedOutput(
             OSCSender._test_sender(
-                destination=destination,
+                destination=address_text(destination),
                 pixel_count=d.pixel_count,
                 path=d.config.path,
                 send_type=d.config.send_type,
@@ -76,7 +78,7 @@ def make_capture(
     if isinstance(d, UDPRealtimeDevice):
         return PacedOutput(
             UDPRealtimeSender._test_sender(
-                destination=destination,
+                destination=address_text(destination),
                 pixel_count=d.pixel_count,
                 packet_type=d.config.udp_packet_type,
                 timeout=d.config.timeout,
@@ -86,7 +88,10 @@ def make_capture(
             )
         )
     return OPCSender._test_sender(
-        d.pixel_count, destination=destination, mode="capture", channel=d.config.channel
+        d.pixel_count,
+        destination=address_text(destination),
+        mode="capture",
+        channel=d.config.channel,
     )
 
 
@@ -100,7 +105,7 @@ class CaptureSenders:
         self.device = device
 
     def make_sender(
-        self, destination: str
+        self, destination: IPv4Address
     ) -> (
         DDPSender | OPCSender | PacedOutput[OSCSender] | PacedOutput[UDPRealtimeSender]
     ):
@@ -227,12 +232,12 @@ async def test_pending_resolution_cannot_resurrect(
     d = device(cls)
     entered, release = asyncio.Event(), asyncio.Event()
 
-    async def resolve(*args: object) -> str:
+    async def resolve(*args: object) -> IPv4Address:
         entered.set()
         await release.wait()
-        return "127.0.0.1"
+        return IPv4Address("127.0.0.1")
 
-    with patch("ledfx.devices.resolve_destination", side_effect=resolve):
+    with patch("ledfx.devices.look_up", side_effect=resolve):
         d.activate()
         await entered.wait()
         d.deactivate()
@@ -424,7 +429,7 @@ async def test_unchanged_dns_preserves_native_sender_and_frame(
     pixels[:] = [[17, 34, 51]]
     d.flush(pixels)
     try:
-        with patch("ledfx.devices.resolve_destination", return_value="127.0.0.1"):
+        with patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")):
             await d.resolve_address()
             await settle(d)
         assert published_sender(d) is old and not old.closed
@@ -455,13 +460,13 @@ async def test_native_stateful_resolved_destination_change(
         pixels[:] = [[17, 34, 51]]
         try:
             with patch(
-                "ledfx.devices.resolve_destination",
-                return_value="127.0.0.2",
+                "ledfx.devices.look_up",
+                return_value=IPv4Address("127.0.0.2"),
             ):
                 await d.resolve_address()
                 await settle(d)
             assert old is not None and old.closed and published_sender(d) is not old
-            assert d._destination == "127.0.0.2"
+            assert d._destination == IPv4Address("127.0.0.2")
             assert d._pixels is pixels and d.is_active()
             np.testing.assert_array_equal(pixels, [[17, 34, 51]])
             d.flush(pixels)
@@ -484,7 +489,7 @@ async def test_osc_validation_closes_public_sender_without_publishing(
     public_factory = d._make_sender
     probes: list[PacedOutput[OSCSender]] = []
 
-    def make_probe(destination: str) -> PacedOutput[OSCSender]:
+    def make_probe(destination: IPv4Address) -> PacedOutput[OSCSender]:
         probe = public_factory(destination)
         probes.append(probe)
         return probe
@@ -576,14 +581,14 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline(
     try:
         with (
             patch(
-                "ledfx.devices.resolve_destination",
-                return_value="127.0.0.2",
+                "ledfx.devices.look_up",
+                return_value=IPv4Address("127.0.0.2"),
             ),
             patch.object(d, "_make_sender", side_effect=OSError("candidate failed")),
         ):
             await d.resolve_address()
             await settle(d)
-        assert d.destination == "127.0.0.2" and not d.online
+        assert d.destination == IPv4Address("127.0.0.2") and not d.online
         assert published_sender(d) is None and old is not None and old.closed
         assert d.is_activation_requested()
     finally:

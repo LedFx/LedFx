@@ -3,6 +3,7 @@
 import logging
 import time
 from collections.abc import Callable
+from ipaddress import IPv4Address
 from typing import Generic, Protocol
 
 import numpy as np
@@ -106,7 +107,7 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[FrameSenderT]]):
         """Raise ValueError if the config cannot build a sender. Called
         with device_lock held."""
 
-    def _make_sender(self, destination: str) -> FrameSenderT:
+    def _make_sender(self, destination: IPv4Address) -> FrameSenderT:
         """Build the sender for destination. Called with device_lock held,
         after _validate_configuration."""
         raise NotImplementedError
@@ -119,7 +120,7 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[FrameSenderT]]):
 
     @override
     async def _connect_to(
-        self, destination: str, attempt: OpenAttempt
+        self, destination: IPv4Address, attempt: OpenAttempt
     ) -> ConnectionlessOutput[FrameSenderT]:
         # Built from the config under device_lock: a config update changes
         # it under the same lock.

@@ -1,0 +1,206 @@
+"""A device's address: the host a user types, validated and normalised,
+and the IP address a lookup turns it into."""
+
+import socket
+import threading
+from concurrent.futures import Executor, ThreadPoolExecutor
+from ipaddress import IPv4Address
+from unittest.mock import patch
+
+import pytest
+from pydantic import TypeAdapter, ValidationError
+
+from ledfx.configuration.models import DeviceEntry
+from ledfx.devices import DeviceManager, LegacyNetworkedDevice, NetworkedDevice
+from ledfx.devices.addresses import Host, look_up
+from ledfx.devices.govee import Govee
+from ledfx.devices.hue import HueDevice
+from ledfx.devices.nanoleaf import NanoleafDevice
+from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.devices.wled import WLEDDevice
+from ledfx.devices.zengee import ZenggeDevice
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
+
+HOST = TypeAdapter(Host)
+
+
+@pytest.mark.parametrize(
+    ("typed", "stored"),
+    [
+        ("192.0.2.20", "192.0.2.20"),
+        ("wled-kitchen.local", "wled-kitchen.local"),
+        ("WLED-Kitchen.Local", "wled-kitchen.local"),
+        ("wled-kitchen.local.", "wled-kitchen.local"),
+        ("multicast", "multicast"),
+        ("wled_kitchen", "wled_kitchen"),
+    ],
+)
+def test_a_host_is_stored_normalised(typed: str, stored: str) -> None:
+    assert HOST.validate_python(typed) == stored
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "",
+        "http://192.0.2.20/",
+        "192.0.2.20:80",
+        "192.0.2.300",
+        "10.0.0",
+        "-wled.local",
+        "wled-.local",
+        "wled..local",
+        "wled kitchen",
+        "a" * 64 + ".local",
+    ],
+)
+def test_a_malformed_host_is_rejected(typed: str) -> None:
+    with pytest.raises(ValidationError):
+        HOST.validate_python(typed)
+
+
+@pytest.mark.parametrize("typed", ["::1", "FE80::0001", "fe80::1%eth0", "2001:db8::5"])
+def test_an_ipv6_address_is_refused(typed: str) -> None:
+    # Nothing LedFx sends with can reach one.
+    with pytest.raises(ValidationError, match="IPv4 addresses only"):
+        HOST.validate_python(typed)
+
+
+def test_a_host_is_a_string_in_the_schema_and_the_stored_config() -> None:
+    config = NetworkedDevice.Config.model_validate(
+        {"name": "strip", "ip_address": "WLED.local."}
+    )
+    assert config.model_dump()["ip_address"] == "wled.local"
+    schema = NetworkedDevice.Config.model_json_schema()
+    assert schema["properties"]["ip_address"]["type"] == "string"
+
+
+@pytest.mark.parametrize(
+    "device_class",
+    [WLEDDevice, HueDevice, Govee, NanoleafDevice, ZenggeDevice],
+)
+def test_a_stored_host_name_with_an_underscore_loads(
+    device_class: type[NetworkedDevice] | type[LegacyNetworkedDevice],
+) -> None:
+    stored = {"name": "kitchen", "ip_address": "wled_kitchen.local"}
+    if device_class is HueDevice:
+        stored |= {"group_name": "zone"}
+    config = device_class.config_model().model_validate(stored)
+    assert config.as_dict()["ip_address"] == "wled_kitchen.local"
+
+
+async def test_an_ip_address_is_not_looked_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    lookups: list[str] = []
+
+    def record(host: str, *args: object, **kwargs: object) -> None:
+        lookups.append(host)
+
+    monkeypatch.setattr(socket, "getaddrinfo", record)
+    assert await look_up("10.0.0.5", None) == IPv4Address("10.0.0.5")
+    assert lookups == []
+
+
+AddressInfo = tuple[socket.AddressFamily, socket.SocketKind, int, str, tuple[str, int]]
+
+
+async def test_a_host_name_resolves_to_its_ipv4_address(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    families: list[int] = []
+
+    def answer(host: str, port: None, family: int, type: int) -> list[AddressInfo]:
+        families.append(family)
+        return [(socket.AF_INET, socket.SOCK_DGRAM, 17, "", ("10.0.0.7", 0))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", answer)
+    address = await look_up("wled.local", None)
+    assert address == IPv4Address("10.0.0.7")
+    assert families == [socket.AF_INET]
+
+
+async def test_a_lookup_runs_in_the_executor_it_is_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    threads: list[str] = []
+
+    def answer(host: str, *args: object) -> list[AddressInfo]:
+        threads.append(threading.current_thread().name)
+        return [(socket.AF_INET, socket.SOCK_DGRAM, 17, "", ("10.0.0.7", 0))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", answer)
+    with ThreadPoolExecutor(thread_name_prefix="core-executor") as executor:
+        await look_up("wled.local", executor)
+    assert len(threads) == 1 and threads[0].startswith("core-executor")
+
+
+async def test_a_host_that_does_not_resolve_is_not_ready(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(host: str, *args: object, **kwargs: object) -> None:
+        raise socket.gaierror(socket.EAI_NONAME, "Name or service not known")
+
+    monkeypatch.setattr(socket, "getaddrinfo", fail)
+    with pytest.raises(OutputNotReady, match="wled.local"):
+        await look_up("wled.local", None)
+
+
+async def test_a_lookup_that_hangs_times_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    release = threading.Event()
+
+    def hang(host: str, *args: object) -> list[AddressInfo]:
+        release.wait(5)
+        return []
+
+    monkeypatch.setattr(socket, "getaddrinfo", hang)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        try:
+            with pytest.raises(OutputNotReady):
+                await look_up("wled.local", executor, timeout=0.05)
+        finally:
+            # The resolver call still holds the executor's thread.
+            release.set()
+
+
+@pytest.mark.parametrize(
+    ("stored", "normalised"),
+    [
+        ("Strip.Local.", "strip.local"),
+        ("strip.local", "strip.local"),
+        # Not a host the device could load: left for the user to see.
+        ("strip local", "strip local"),
+    ],
+)
+async def test_a_host_stored_before_it_was_normalised_is_saved_normalised(
+    stored: str, normalised: str
+) -> None:
+    core = install_virtuals(fake_ledfx())
+    core.devices = DeviceManager(core)
+    entry = DeviceEntry(
+        id="strip", type="ddp", config={"name": "strip", "ip_address": stored}
+    )
+    core.devices.create_from_config([entry])
+    assert entry.config["ip_address"] == normalised
+    stop_virtuals(core)
+
+
+async def test_adding_a_device_looks_up_its_host_normalised() -> None:
+    # A trailing dot could make a DNS search suffix resolve a different
+    # controller from the one the stored host names.
+    core = install_virtuals(fake_ledfx())
+    core.devices = DeviceManager(core)
+    looked_up: list[str] = []
+
+    async def resolve(host: str, executor: Executor | None) -> IPv4Address:
+        looked_up.append(host)
+        raise OutputNotReady(f"{host} does not resolve")
+
+    with (
+        patch("ledfx.devices.look_up", side_effect=resolve),
+        pytest.raises(ValueError, match="Could not resolve"),
+    ):
+        await core.devices.add_new_device(
+            "ddp", {"name": "strip", "ip_address": "Strip.Example.", "pixel_count": 1}
+        )
+    stop_virtuals(core)
+    assert looked_up == ["strip.example"]

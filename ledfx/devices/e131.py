@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from concurrent.futures import Executor
+from ipaddress import IPv4Address
 from typing import Annotated
 
 import numpy as np
@@ -13,7 +14,9 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
+from ledfx.devices.addresses import address_text
 from ledfx.devices.native_packet import ConnectionlessOutput, NativePacketDevice
+from ledfx.devices.output_supervisor import OpenAttempt
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -135,13 +138,41 @@ class E131Device(NativePacketDevice[E131Output]):
         super().config_updated(config)
         self._set_channel_layout()
 
+    # TEMPORARY, until the design for multicast in E1.31's config lands
+    # (see the device lifecycle ledger): the keyword "multicast" in
+    # ip_address is not an address. It skips the lookup, and E131Sender
+    # gets the keyword, which sends each universe to its own sACN group.
     @override
     def _needs_lookup(self, address: str) -> bool:
         """Multicast is a fixed sACN group, not an address to look up."""
         return address.lower() != "multicast"
 
     @override
-    def _make_sender(self, destination: str) -> E131Output:
+    async def _open_output(
+        self, attempt: OpenAttempt
+    ) -> ConnectionlessOutput[E131Output]:
+        with self.device_lock:
+            address = self.config.ip_address
+        if self._needs_lookup(address):
+            return await super()._open_output(attempt)
+        return self._connect_to_multicast()
+
+    def _connect_to_multicast(self) -> ConnectionlessOutput[E131Output]:
+        """The output to each universe's sACN multicast group."""
+        with self.device_lock:
+            self._validate_configuration()
+            output = start_e131_output(
+                e131_multicast_sender(self.config, self.name),
+                self._ledfx.loop,
+                self._ledfx.thread_executor,
+                self.name,
+            )
+        return ConnectionlessOutput(
+            output, self._supervisor.report_reachable, self.name
+        )
+
+    @override
+    def _make_sender(self, destination: IPv4Address) -> E131Output:
         return start_e131_output(
             e131_sender(self.config, destination, self.name),
             self._ledfx.loop,
@@ -170,14 +201,22 @@ def channel_layout(config: E131Device.Config) -> ChannelLayout:
 
 
 def e131_sender(
-    config: E131Device.Config, destination: str, source_name: str
+    config: E131Device.Config, destination: IPv4Address, source_name: str
 ) -> E131Sender:
-    # E131Sender recognises multicast in lower case only.
-    if destination.lower() == "multicast":
-        destination = "multicast"
     return E131Sender(
         channel_layout(config),
-        destination=destination,
+        destination=address_text(destination),
+        source_name=source_name,
+        priority=config.packet_priority,
+    )
+
+
+def e131_multicast_sender(config: E131Device.Config, source_name: str) -> E131Sender:
+    """A sender to each universe's sACN multicast group. TEMPORARY: see
+    E131Device._needs_lookup."""
+    return E131Sender(
+        channel_layout(config),
+        destination="multicast",
         source_name=source_name,
         priority=config.packet_priority,
     )

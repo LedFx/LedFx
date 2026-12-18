@@ -5,6 +5,7 @@ import logging
 import math
 from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field, replace
+from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Annotated, Literal, TypeVar, cast
 
 import numpy as np
@@ -18,6 +19,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices import LegacyDevice, LegacyNetworkedDevice, NetworkedDevice
+from ledfx.devices.addresses import Host, address_text
 from ledfx.loop_thread import GenerationTicket
 
 if TYPE_CHECKING:
@@ -29,7 +31,7 @@ _T = TypeVar("_T")
 
 @dataclass(frozen=True)
 class HueSettings:
-    destination: str
+    destination: IPv4Address
     bridge: str
     username: str = field(repr=False)
     psk_identity: bytes = field(repr=False)
@@ -90,7 +92,7 @@ class HueDevice(LegacyNetworkedDevice):
     """Publish a sender only after its zone and native connection succeed."""
 
     class Config(NetworkedDevice.Config):
-        ip_address: Annotated[str, OutputSetting()] = Field(
+        ip_address: Annotated[Host, OutputSetting()] = Field(
             description="Hostname or IP address of the Hue bridge",
             json_schema_extra={X_REQUIRED: True},
         )
@@ -193,7 +195,7 @@ class HueDevice(LegacyNetworkedDevice):
         return result
 
     @override
-    def _use_destination(self, destination: str) -> None:
+    def _use_destination(self, destination: IPv4Address) -> None:
         """Keep the resolved bridge address; activation publishes the rest.
         The caller holds device_lock."""
         self._destination = destination
@@ -228,7 +230,7 @@ class HueDevice(LegacyNetworkedDevice):
 
     def _sender_for_settings(self, settings: HueSettings) -> HueSender:
         return HueSender(
-            destination=settings.destination,
+            destination=address_text(settings.destination),
             psk_identity=settings.psk_identity,
             client_key=settings.client_key,
             entertainment_id=settings.entertainment_id,

@@ -1,4 +1,5 @@
 import logging
+from ipaddress import IPv4Address
 from typing import Annotated, Literal
 
 from ledfx_senders import OSCSender
@@ -8,6 +9,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
+from ledfx.devices.addresses import address_text
 from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,14 +57,14 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
     @override
     def _validate_configuration(self) -> None:
         # The public constructor validates native framing without sending a frame.
-        probe = self._make_sender("127.0.0.1")
+        probe = self._make_sender(IPv4Address("127.0.0.1"))
         probe.close()
 
     @override
-    def _make_sender(self, destination: str) -> PacedOutput[OSCSender]:
+    def _make_sender(self, destination: IPv4Address) -> PacedOutput[OSCSender]:
         return PacedOutput(
             OSCSender(
-                destination=destination,
+                destination=address_text(destination),
                 port=self.config.port,
                 pixel_count=self.config.pixel_count,
                 path=self.config.path,

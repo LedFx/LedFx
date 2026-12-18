@@ -2,7 +2,8 @@
 
 import asyncio
 import threading
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Executor, ThreadPoolExecutor
+from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -64,14 +65,12 @@ async def test_two_adds_of_one_wled_address_register_one_device() -> None:
         )
         return reply
 
-    async def resolve(
-        loop: asyncio.AbstractEventLoop, executor: ThreadPoolExecutor, address: str
-    ) -> str:
-        return address
+    async def resolve(host: str, executor: Executor | None) -> IPv4Address:
+        return IPv4Address(host)
 
     with (
         patch("ledfx.utils.requests.get", side_effect=get),
-        patch("ledfx.devices.resolve_destination", side_effect=resolve),
+        patch("ledfx.devices.look_up", side_effect=resolve),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
     ):
         outcomes = await asyncio.gather(

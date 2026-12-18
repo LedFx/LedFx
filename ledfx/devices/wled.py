@@ -1,4 +1,5 @@
 import logging
+from ipaddress import IPv4Address
 from typing import Annotated, ClassVar, Literal
 
 from ledfx_senders import DDPSender, UDPRealtimeSender
@@ -9,6 +10,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, SubVirtual
+from ledfx.devices.addresses import address_text
 from ledfx.devices.ddp import DDPDevice, check_ddp_config, ddp_sender
 from ledfx.devices.e131 import (
     E131Device,
@@ -135,7 +137,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             channel_layout(sender_config)
 
     @override
-    def _make_sender(self, destination: str) -> WLEDSender:
+    def _make_sender(self, destination: IPv4Address) -> WLEDSender:
         sender_config = self._sender_config()
         if isinstance(sender_config, UDPRealtimeDevice.Config):
             return PacedOutput(udp_realtime_sender(sender_config, destination))
@@ -155,12 +157,12 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         output.close()
 
     @override
-    async def _prepare_at(self, destination: str, attempt: OpenAttempt) -> None:
+    async def _prepare_at(self, destination: IPv4Address, attempt: OpenAttempt) -> None:
         """Read the LED count and colour mode from the device, and store
         them: a new LED count reopens the output. Raises OutputNotReady if
         the device does not answer, or the attempt went stale meanwhile:
         the probe runs again before the next connect."""
-        wled = WLED(destination)
+        wled = WLED(address_text(destination))
         wled_config = await wled.get_config()
         led_info = wled_config["leds"]
         with self.device_lock:

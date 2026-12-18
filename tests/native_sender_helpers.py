@@ -2,6 +2,7 @@
 packet instead of sending it, so a test can read what would go on the
 wire."""
 
+from ipaddress import IPv4Address
 from typing import TypeVar, overload
 
 from ledfx_senders import (
@@ -14,6 +15,7 @@ from ledfx_senders import (
 )
 from typing_extensions import override
 
+from ledfx.devices.addresses import address_text
 from ledfx.devices.artnet import ArtNetDevice
 from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.e131 import (
@@ -33,9 +35,9 @@ from tests.test_utilities.device_output import device_core, settle
 @BaseRegistry.no_registration
 class CaptureArtNet(ArtNetDevice):
     @override
-    def _make_sender(self, destination: str) -> ArtNetSender:
+    def _make_sender(self, destination: IPv4Address) -> ArtNetSender:
         return ArtNetSender._test_sender(
-            destination=destination,
+            destination=address_text(destination),
             port=self.config.port,
             universe=self.config.universe,
             packet_size=self.config.packet_size,
@@ -55,10 +57,10 @@ class CaptureArtNet(ArtNetDevice):
 @BaseRegistry.no_registration
 class CaptureOPC(OpenPixelControl):
     @override
-    def _make_sender(self, destination: str) -> OPCSender:
+    def _make_sender(self, destination: IPv4Address) -> OPCSender:
         return OPCSender._test_sender(
             self.config.pixel_count,
-            destination=destination,
+            destination=address_text(destination),
             channel=self.config.channel,
             mode="capture",
         )
@@ -67,10 +69,10 @@ class CaptureOPC(OpenPixelControl):
 @BaseRegistry.no_registration
 class CaptureOSC(OSCServerDevice):
     @override
-    def _make_sender(self, destination: str) -> PacedOutput[OSCSender]:
+    def _make_sender(self, destination: IPv4Address) -> PacedOutput[OSCSender]:
         return PacedOutput(
             OSCSender._test_sender(
-                destination=destination,
+                destination=address_text(destination),
                 port=self.config.port,
                 pixel_count=self.config.pixel_count,
                 path=self.config.path,
@@ -84,12 +86,12 @@ class CaptureOSC(OSCServerDevice):
 @BaseRegistry.no_registration
 class CaptureE131(E131Device):
     @override
-    def _make_sender(self, destination: str) -> E131Output:
+    def _make_sender(self, destination: IPv4Address) -> E131Output:
         return start_e131_output(
             E131Sender._test_sender(
                 channel_layout(self.config),
                 mode="capture",
-                destination=destination,
+                destination=address_text(destination),
                 source_name=self.name,
             ),
             self._ledfx.loop,

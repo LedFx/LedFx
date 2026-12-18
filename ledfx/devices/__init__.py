@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property, partial
+from ipaddress import IPv4Address
 from typing import (
     TYPE_CHECKING,
     Annotated,
@@ -36,6 +37,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import DeviceEntry, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.devices.addresses import Host, address_text, look_up, normalise_host
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputHooks,
@@ -63,7 +65,6 @@ from ledfx.utils import (
     generate_id,
     get_icon_name,
     is_gap_device,
-    resolve_destination,
     wled_support_DDP,
 )
 
@@ -807,7 +808,7 @@ class NetworkedDevice(Device[OutputT]):
     """
 
     class Config(Device.Config):
-        ip_address: Annotated[str, OutputSetting()] = Field(
+        ip_address: Annotated[Host, OutputSetting()] = Field(
             description="Hostname or IP address of the device",
             json_schema_extra={X_REQUIRED: True},
         )
@@ -819,7 +820,7 @@ class NetworkedDevice(Device[OutputT]):
         # What ip_address last resolved to, written by every lookup (the
         # one an open makes, and resolve_address). None before one succeeds,
         # and after the address changes. Guarded by device_lock.
-        self._destination: str | None = None
+        self._destination: IPv4Address | None = None
 
     async def async_initialize(self):
         await self.resolve_address()
@@ -848,7 +849,7 @@ class NetworkedDevice(Device[OutputT]):
         return True
 
     @property
-    def destination(self) -> str | None:
+    def destination(self) -> IPv4Address | None:
         """What the address last resolved to, or None until a lookup
         succeeds."""
         return self._destination
@@ -863,15 +864,22 @@ class NetworkedDevice(Device[OutputT]):
         if not self._needs_lookup(address):
             return
         await apply_if_current(
-            resolve_destination(self._ledfx.loop, self._ledfx.thread_executor, address),
+            self._look_up(address),
             lock=self.device_lock,
             is_current=config.is_current,
             apply=self._use_destination,
-            failure=ValueError,
+            failure=OutputNotReady,
             on_failure=self._mark_unresolved,
         )
 
-    def _use_destination(self, destination: str) -> None:
+    @final
+    async def _look_up(self, address: Host) -> IPv4Address:
+        """What address resolves to now, looked up in the core's executor.
+        The one lookup the device makes: an open and a refresh both use
+        it. Raises OutputNotReady if it does not resolve. Loop only."""
+        return await look_up(address, self._ledfx.thread_executor)
+
+    def _use_destination(self, destination: IPv4Address) -> None:
         """Act on a looked-up address. The caller holds device_lock."""
         _LOGGER.info("Device %s: Resolved destination to %s", self.name, destination)
         if destination != self._destination:
@@ -884,26 +892,19 @@ class NetworkedDevice(Device[OutputT]):
             self._supervisor.report_reachable(True)
         self._supervisor.retry_now()
 
-    def _mark_unresolved(self, error: ValueError) -> None:
+    def _mark_unresolved(self, error: OutputNotReady) -> None:
         """The address did not resolve. The caller holds device_lock."""
         _LOGGER.warning("Device %s: %s", self.name, error)
         self._supervisor.report_reachable(False)
 
-    async def _look_up_address(self) -> str:
+    async def _look_up_address(self) -> IPv4Address:
         """What ip_address resolves to now, for an open in flight. Unlike
         resolve_address, it publishes nothing and asks for no retry: the
         open that asked acts on the answer itself. Raises OutputNotReady if
         it does not resolve. Loop only."""
         with self.device_lock:
             address = self.config.ip_address
-        if not self._needs_lookup(address):
-            return address
-        try:
-            return await resolve_destination(
-                self._ledfx.loop, self._ledfx.thread_executor, address
-            )
-        except ValueError as error:
-            raise OutputNotReady(str(error)) from error
+        return await self._look_up(address)
 
     @override
     async def _open_output(self, attempt: OpenAttempt) -> OutputT:
@@ -920,7 +921,9 @@ class NetworkedDevice(Device[OutputT]):
         return await self._connect_to(destination, attempt)
 
     @final
-    async def _ensure_prepared_at(self, destination: str, attempt: OpenAttempt) -> None:
+    async def _ensure_prepared_at(
+        self, destination: IPv4Address, attempt: OpenAttempt
+    ) -> None:
         """Run _prepare_at for destination, unless it has succeeded since
         the last _prepare_again (a new address). Loop only."""
         probe = self._probe_needed()
@@ -928,12 +931,14 @@ class NetworkedDevice(Device[OutputT]):
             await self._prepare_at(destination, attempt)
             self._mark_prepared(probe, attempt)
 
-    async def _prepare_at(self, destination: str, attempt: OpenAttempt) -> None:
+    async def _prepare_at(self, destination: IPv4Address, attempt: OpenAttempt) -> None:
         """Probe the device at destination, a looked-up address, before its
         first connect. A networked device implements this, not _prepare.
         Loop only."""
 
-    async def _connect_to(self, destination: str, attempt: OpenAttempt) -> OutputT:
+    async def _connect_to(
+        self, destination: IPv4Address, attempt: OpenAttempt
+    ) -> OutputT:
         """Open the output to destination, a looked-up address. A networked
         device implements this, not _connect. Loop only."""
         raise NotImplementedError
@@ -991,7 +996,7 @@ class LegacyNetworkedDevice(LegacyDevice, NetworkedDevice):
 
     @property
     @override
-    def destination(self) -> str | None:
+    def destination(self) -> IPv4Address | None:
         if self._destination is None:
             _LOGGER.warning(
                 "Device %s: Searching for device... Is it online?", self.name
@@ -1035,27 +1040,25 @@ class LegacyNetworkedDevice(LegacyDevice, NetworkedDevice):
         if not self._needs_lookup(lookup.address):
             return
         resolved = await apply_if_current(
-            resolve_destination(
-                self._ledfx.loop, self._ledfx.thread_executor, lookup.address
-            ),
+            self._look_up(lookup.address),
             lock=self.device_lock,
             is_current=lookup.is_current,
             apply=self._use_destination,
-            failure=ValueError,
+            failure=OutputNotReady,
             on_failure=self._mark_unresolved,
         )
         if resolved and success_callback is not None:
             success_callback()
 
     @override
-    def _use_destination(self, destination: str) -> None:
+    def _use_destination(self, destination: IPv4Address) -> None:
         """Publish a resolved address. The caller holds device_lock."""
         self._destination = destination
         self._online = True
         _LOGGER.info("Device %s: Resolved destination to %s", self.name, destination)
 
     @override
-    def _mark_unresolved(self, error: ValueError) -> None:
+    def _mark_unresolved(self, error: OutputNotReady) -> None:
         self._online = False
         _LOGGER.warning("Device %s: %s", self.name, error)
 
@@ -1172,6 +1175,24 @@ def open_serial_port(com_port: str, baudrate: int) -> serial.Serial:
     return serial.Serial(com_port, baudrate, write_timeout=SERIAL_WRITE_TIMEOUT_S)
 
 
+def store_host_as_loaded(entry: DeviceEntry, device: Device) -> None:
+    """Store the host in entry as the device loaded it: one stored before
+    hosts were normalised ("Strip.Local.") is stored normalised
+    ("strip.local"), and written so at the next save. An add or an update
+    stores it normalised already. A stored host the device could not load
+    is left for the user to see."""
+    stored = entry.config.get("ip_address")
+    loaded = device.config.as_dict().get("ip_address")
+    if not isinstance(stored, str) or stored == loaded:
+        return
+    try:
+        normalised = normalise_host(stored)
+    except ValueError:
+        return
+    if normalised == loaded:
+        entry.config["ip_address"] = normalised
+
+
 class DeviceManager(RegistryLoader[Device]):
     """Thin wrapper around the device registry that manages devices"""
 
@@ -1186,7 +1207,7 @@ class DeviceManager(RegistryLoader[Device]):
         for device in config:
             _LOGGER.info("Loading device from config: %s", device)
             try:
-                self._ledfx.devices.create(
+                created = self._ledfx.devices.create(
                     id=device.id,
                     type=device.type,
                     config=device.config,
@@ -1197,6 +1218,10 @@ class DeviceManager(RegistryLoader[Device]):
             except Exception as e:  # noqa: BLE001
                 # be very prolific on ignoring devices if they are bad
                 _LOGGER.warning("Failed to load device %s: %s", device.id, e)
+                continue
+            # None for a type that is not registered, or a config held back.
+            if isinstance(created, Device):
+                store_host_as_loaded(device, created)
 
     @override
     def destroy(self, id: str) -> None:
@@ -1245,21 +1270,11 @@ class DeviceManager(RegistryLoader[Device]):
         except (KeyError, TypeError):
             raise ValueError(f"Unknown device type: {device_type}") from None
         # First, we try to make sure this device doesn't share a destination with any existing device
-        resolved_dest: str | None = None
+        resolved_dest: IPv4Address | None = None
         if device_config.get("ip_address") is not None:
             if not isinstance(device_config["ip_address"], str):
                 raise ValueError("ip_address must be a string")
             device_config["ip_address"] = clean_ip(device_config["ip_address"])
-            device_ip = device_config["ip_address"]
-            try:
-                resolved_dest = await resolve_destination(
-                    self._ledfx.loop, self._ledfx.thread_executor, device_ip
-                )
-            except ValueError:
-                _LOGGER.warning(
-                    "Discarding device %s as it could not be resolved.", device_ip
-                )
-                raise ValueError(f"Could not resolve {device_ip}") from None
             # The IP tests read type-specific keys (universe, port...), so give
             # them the validated config with its defaults. WLED fills its
             # config from the device below and only compares the address.
@@ -1268,7 +1283,16 @@ class DeviceManager(RegistryLoader[Device]):
                 if device_type == "wled"
                 else device_class.config_model().model_validate(device_config).as_dict()
             )
-
+            # The host as stored (normalised: no trailing dot), so the
+            # lookup and the comparison with stored hosts agree.
+            device_ip = checked["ip_address"]
+            try:
+                resolved_dest = await look_up(device_ip, self._ledfx.thread_executor)
+            except OutputNotReady:
+                _LOGGER.warning(
+                    "Discarding device %s as it could not be resolved.", device_ip
+                )
+                raise ValueError(f"Could not resolve {device_ip}") from None
             self._check_shared_address(device_type, checked, resolved_dest)
 
         # If WLED device, get all the necessary config from the device itself
@@ -1464,16 +1488,18 @@ class DeviceManager(RegistryLoader[Device]):
         self,
         new_type: str,
         new_config: dict[str, object],
-        resolved_dest: str | None,
+        resolved_dest: IPv4Address | None,
     ) -> None:
         """Raise ValueError if the new device may not share its address
         with a device already registered there (run_device_ip_tests)."""
         device_ip = new_config["ip_address"]
+        # A device configured by the address the new one resolves to.
+        resolved_text = None if resolved_dest is None else address_text(resolved_dest)
         for existing_device in self._ledfx.devices.values():
             existing_ip = getattr(existing_device.config, "ip_address", None)
             if existing_ip is not None and (
                 existing_ip == device_ip
-                or existing_ip == resolved_dest
+                or existing_ip == resolved_text
                 or resolved_dest == getattr(existing_device, "_destination", None)
             ):
                 self.run_device_ip_tests(new_type, new_config, existing_device)

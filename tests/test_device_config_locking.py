@@ -4,6 +4,7 @@ import asyncio
 import socket
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from ipaddress import IPv4Address
 from types import TracebackType
 from unittest.mock import MagicMock, patch
 
@@ -52,7 +53,7 @@ async def test_artnet_render_sends_while_configuration_waits_for_virtual() -> No
             ),
         )
         device.__dict__["_id"] = "device"
-        device._destination = "127.0.0.1"
+        device._destination = IPv4Address("127.0.0.1")
         device._virtuals_objs = []
         virtual = Virtual(core, VirtualConfig.model_validate({"name": "attached"}))
         virtual.__dict__["_id"] = "attached"

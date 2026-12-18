@@ -8,6 +8,7 @@ import threading
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
@@ -119,10 +120,10 @@ async def test_a_new_address_reopens_the_sender_there(mode: str) -> None:
         assert old is not None
         device.flush(np.ones((1, 3)))
         old_target.recvfrom(65535)
-        with patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"):
+        with patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")):
             await device.resolve_address()
             await settle(device)
-        assert device.destination == "127.0.0.2"
+        assert device.destination == IPv4Address("127.0.0.2")
         assert old.closed and wled_sender(device) is not old
         device.flush(np.full((1, 3), 2))
         assert new_target.recvfrom(65535)[0]
@@ -137,7 +138,7 @@ async def test_a_failed_reopen_retries_while_wanted(mode: str) -> None:
     old = wled_sender(device)
     assert old is not None
     with (
-        patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"),
+        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")),
         patch.object(device, "_make_sender", side_effect=OSError("candidate failed")),
     ):
         await device.resolve_address()
@@ -157,13 +158,13 @@ class HeldLookup:
         self.release = asyncio.Event()
         self.calls = 0
 
-    async def resolve(self, *args: object) -> str:
+    async def resolve(self, *args: object) -> IPv4Address:
         self.calls += 1
         if self.calls > 1:
-            return "127.0.0.1"
+            return IPv4Address("127.0.0.1")
         self.entered.set()
         await self.release.wait()
-        return "127.0.0.2"
+        return IPv4Address("127.0.0.2")
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -176,7 +177,7 @@ async def test_a_lookup_overtaken_by_a_change_opens_nothing_stale(
     await settle(device)
     old = wled_sender(device)
     lookup = HeldLookup()
-    with patch("ledfx.devices.resolve_destination", side_effect=lookup.resolve):
+    with patch("ledfx.devices.look_up", side_effect=lookup.resolve):
         pending = asyncio.create_task(device.resolve_address())
         await lookup.entered.wait()
         if change == "deactivate":
@@ -189,10 +190,13 @@ async def test_a_lookup_overtaken_by_a_change_opens_nothing_stale(
         await settle(device)
     if change == "deactivate":
         # Recorded, as the address did resolve there; nothing opens.
-        assert device.destination == "127.0.0.2" and wled_sender(device) is None
+        assert (
+            device.destination == IPv4Address("127.0.0.2")
+            and wled_sender(device) is None
+        )
     else:
         # A lookup for the config before the rename is dropped.
-        assert device.destination == "127.0.0.1"
+        assert device.destination == IPv4Address("127.0.0.1")
         assert wled_sender(device) is not old
     await device.async_shutdown()
 

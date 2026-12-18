@@ -1,6 +1,7 @@
 """Art-Net adapter ownership and transactional replacement."""
 
 import threading
+from ipaddress import IPv4Address
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -93,13 +94,13 @@ async def test_artnet_dns_transaction_success_and_failure() -> None:
     old = published_sender(device)
     assert old is not None
     try:
-        with patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"):
+        with patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")):
             await device.resolve_address()
             await settle(device)
 
         def take_lock() -> None:
             with device.device_lock:
-                assert device.destination == "127.0.0.2"
+                assert device.destination == IPv4Address("127.0.0.2")
 
         # The lookup and the reopen leave the lock free.
         with ThreadPoolExecutor(1) as pool:
@@ -112,8 +113,8 @@ async def test_artnet_dns_transaction_success_and_failure() -> None:
         # opened for an address the device no longer has.
         with (
             patch(
-                "ledfx.devices.resolve_destination",
-                return_value="127.0.0.3",
+                "ledfx.devices.look_up",
+                return_value=IPv4Address("127.0.0.3"),
             ),
             patch.object(
                 device, "_make_sender", side_effect=OSError("candidate failed")
@@ -121,7 +122,7 @@ async def test_artnet_dns_transaction_success_and_failure() -> None:
         ):
             await device.resolve_address()
             await settle(device)
-        assert device.destination == "127.0.0.3" and not device.online
+        assert device.destination == IPv4Address("127.0.0.3") and not device.online
         assert published_sender(device) is None and current.closed
     finally:
         device.deactivate()

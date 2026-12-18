@@ -8,6 +8,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice
+from ledfx.devices.addresses import Host
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -16,7 +17,7 @@ class ZenggeDevice(LegacyNetworkedDevice):
     """Zengge/MagicHome/FluxLED device support"""
 
     class Config(NetworkedDevice.Config):
-        ip_address: str = Field(
+        ip_address: Host = Field(
             description="Hostname or IP address of the device",
             json_schema_extra={X_REQUIRED: True},
         )

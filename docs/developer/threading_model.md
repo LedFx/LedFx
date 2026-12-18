@@ -89,11 +89,11 @@ while `ticket.is_current()`. `apply_if_current` is the way to do it:
 
 ```python
 resolved = await apply_if_current(
-    resolve_destination(self._ledfx.loop, self._ledfx.thread_executor, address),
+    look_up(address),
     lock=self.device_lock,
     is_current=ticket.is_current,
     apply=self._use_destination,  # runs under device_lock
-    failure=ValueError,
+    failure=OutputNotReady,
     on_failure=self._mark_unresolved,  # runs under device_lock
 )
 ```

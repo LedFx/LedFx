@@ -1,11 +1,13 @@
 """QLC+ integration connection lifecycle, with aiohttp mocked out."""
 
 import asyncio
+from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiohttp import WSServerHandshakeError
 
+from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.integrations import Status
 from ledfx.integrations.qlc import QLC, QLCWebsocketClient
 
@@ -71,11 +73,9 @@ async def test_unresolvable_host_warns_and_leaves_the_integration_disconnected(
 ) -> None:
     integration = make_qlc()
     integration._status = Status.CONNECTING
-    failure = ValueError("Failed to resolve destination not-a-host")
+    failure = OutputNotReady("not-a-host did not resolve")
 
-    with patch(
-        "ledfx.integrations.qlc.resolve_destination", AsyncMock(side_effect=failure)
-    ):
+    with patch("ledfx.integrations.qlc.look_up", AsyncMock(side_effect=failure)):
         await integration.connect()
 
     assert integration.status == Status.DISCONNECTED
@@ -107,13 +107,13 @@ async def test_delete_during_host_resolution_does_not_connect() -> None:
     resolving = asyncio.Event()
     release = asyncio.Event()
 
-    async def resolve(*_: object) -> str:
+    async def resolve(*_: object) -> IPv4Address:
         resolving.set()
         await release.wait()
-        return "127.0.0.1"
+        return IPv4Address("127.0.0.1")
 
     with (
-        patch("ledfx.integrations.qlc.resolve_destination", resolve),
+        patch("ledfx.integrations.qlc.look_up", resolve),
         patch("ledfx.integrations.qlc.QLCWebsocketClient") as client_cls,
     ):
         connecting = asyncio.create_task(integration.connect())
@@ -148,11 +148,11 @@ async def test_stale_resolution_failure_keeps_the_newer_status() -> None:
     integration = make_qlc()
     release = asyncio.Event()
 
-    async def resolve(*_: object) -> str:
+    async def resolve(*_: object) -> IPv4Address:
         await release.wait()
-        raise ValueError("Failed to resolve destination")
+        raise OutputNotReady("the host did not resolve")
 
-    with patch("ledfx.integrations.qlc.resolve_destination", resolve):
+    with patch("ledfx.integrations.qlc.look_up", resolve):
         stale = asyncio.create_task(integration.connect())
         await asyncio.sleep(0)
         integration._connect_generation += 1  # a newer attempt started...

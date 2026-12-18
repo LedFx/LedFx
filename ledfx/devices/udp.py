@@ -1,4 +1,5 @@
 import logging
+from ipaddress import IPv4Address
 from typing import Annotated
 
 from ledfx_senders import UDPRealtimeSender
@@ -8,6 +9,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
+from ledfx.devices.addresses import address_text
 from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
 
 _LOGGER = logging.getLogger(__name__)
@@ -70,7 +72,7 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
         check_udp_realtime_config(self.config)
 
     @override
-    def _make_sender(self, destination: str) -> PacedOutput[UDPRealtimeSender]:
+    def _make_sender(self, destination: IPv4Address) -> PacedOutput[UDPRealtimeSender]:
         return PacedOutput(udp_realtime_sender(self.config, destination))
 
 
@@ -90,10 +92,10 @@ def keepalive_interval(config: UDPRealtimeDevice.Config) -> float:
 
 
 def udp_realtime_sender(
-    config: UDPRealtimeDevice.Config, destination: str
+    config: UDPRealtimeDevice.Config, destination: IPv4Address
 ) -> UDPRealtimeSender:
     return UDPRealtimeSender(
-        destination=destination,
+        destination=address_text(destination),
         port=config.port,
         pixel_count=config.pixel_count,
         packet_type=config.udp_packet_type,

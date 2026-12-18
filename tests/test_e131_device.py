@@ -1,4 +1,5 @@
 import asyncio
+from ipaddress import IPv4Address
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -7,6 +8,7 @@ from ledfx_senders import E131Sender, Frame
 from ledfx_senders.e131 import ChannelLayout
 
 from ledfx.devices.e131 import E131Device
+from ledfx.devices.output_supervisor import OutputNotReady
 from tests.native_sender_helpers import published_sender
 from tests.test_utilities.device_output import device_core, settle
 
@@ -84,7 +86,8 @@ async def test_a_sender_that_cannot_be_built_takes_the_device_offline():
         {"universe_size": 512},
         {"channel_offset": 513},
         {"packet_priority": 150},
-        {"ip_address": "MULTICAST"},
+        # An IP literal is used as it is: no lookup.
+        {"ip_address": "127.0.0.1"},
     ],
 )
 async def test_output_changes_replace_sender_and_cid(
@@ -115,13 +118,13 @@ async def test_unresolved_reconfiguration_and_deactivation_cannot_resurrect():
     started = asyncio.Event()
     release = asyncio.Event()
 
-    async def resolve(*args: object) -> str:
+    async def resolve(*args: object) -> IPv4Address:
         started.set()
         await release.wait()
-        return "127.0.0.1"
+        return IPv4Address("127.0.0.1")
 
     with (
-        patch("ledfx.devices.resolve_destination", side_effect=resolve),
+        patch("ledfx.devices.look_up", side_effect=resolve),
         patch("ledfx.devices.e131.E131Sender", side_effect=capture) as factory,
     ):
         d.activate()
@@ -142,8 +145,8 @@ async def test_unresolved_layout_change_activates_latest_layout():
     d.update_config({"ip_address": "test.invalid"})
     with (
         patch(
-            "ledfx.devices.resolve_destination",
-            new=AsyncMock(return_value="127.0.0.1"),
+            "ledfx.devices.look_up",
+            new=AsyncMock(return_value=IPv4Address("127.0.0.1")),
         ),
         patch("ledfx.devices.e131.E131Sender", side_effect=capture),
     ):
@@ -337,8 +340,8 @@ async def test_resolution_failure_marks_current_device_offline():
     d = device()
     d.update_config({"ip_address": "invalid.example"})
     with patch(
-        "ledfx.devices.resolve_destination",
-        new=AsyncMock(side_effect=ValueError("DNS failed")),
+        "ledfx.devices.look_up",
+        new=AsyncMock(side_effect=OutputNotReady("DNS failed")),
     ):
         await d.resolve_address()
     assert not d.online and d._destination is None
@@ -419,7 +422,7 @@ async def test_live_dns_replacement_retargets_wire_and_releases_callback_lock() 
     d.update_config({"ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=capture),
-        patch("ledfx.devices.resolve_destination", return_value="127.0.0.1"),
+        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
         await settle(d)
@@ -432,13 +435,13 @@ async def test_live_dns_replacement_retargets_wire_and_releases_callback_lock() 
         def acquire_and_check() -> None:
             assert d.device_lock.acquire(timeout=1), "the lookup kept the lock"
             try:
-                assert d._destination == "127.0.0.2"
+                assert d._destination == IPv4Address("127.0.0.2")
                 assert published_sender(d) is not old and old.closed
             finally:
                 d.device_lock.release()
 
         try:
-            with patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"):
+            with patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")):
                 await d.resolve_address()
                 await settle(d)
             with ThreadPoolExecutor(max_workers=1) as executor:
@@ -463,7 +466,7 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline() -> N
     d.update_config({"ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=capture),
-        patch("ledfx.devices.resolve_destination", return_value="127.0.0.1"),
+        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
         await settle(d)
@@ -471,14 +474,14 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline() -> N
     assert old is not None
     try:
         with (
-            patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"),
+            patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")),
             patch(
                 "ledfx.devices.e131.E131Sender", side_effect=OSError("candidate failed")
             ),
         ):
             await d.resolve_address()
             await settle(d)
-        assert d.destination == "127.0.0.2" and not d.online
+        assert d.destination == IPv4Address("127.0.0.2") and not d.online
         assert published_sender(d) is None and old.closed and d.is_active()
         d.flush(np.array([[17, 34, 51]], dtype=float))
         assert old._engine.captures() == []
@@ -492,7 +495,7 @@ async def test_unchanged_dns_preserves_live_sender_and_frame_buffer() -> None:
     d.update_config({"ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=capture),
-        patch("ledfx.devices.resolve_destination", return_value="127.0.0.1"),
+        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
         await settle(d)
@@ -500,7 +503,7 @@ async def test_unchanged_dns_preserves_live_sender_and_frame_buffer() -> None:
     assert old is not None
     try:
         with (
-            patch("ledfx.devices.resolve_destination", return_value="127.0.0.1"),
+            patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
             patch("ledfx.devices.e131.E131Sender") as constructor,
         ):
             await d.resolve_address()
@@ -517,12 +520,12 @@ async def test_inactive_dns_only_caches_endpoint_until_activation() -> None:
     d = device()
     d.update_config({"ip_address": "fixture.local"})
     with (
-        patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"),
+        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")),
         patch("ledfx.devices.e131.E131Sender") as constructor,
     ):
         await d.resolve_address()
     constructor.assert_not_called()
-    assert d.destination == "127.0.0.2" and d.online
+    assert d.destination == IPv4Address("127.0.0.2") and d.online
     assert not d.is_active() and published_sender(d) is None
     assert not d.is_activation_requested()
 
@@ -534,19 +537,19 @@ async def test_public_dns_stale_completion_cannot_resurrect_deactivated_sender()
     d.update_config({"ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=capture),
-        patch("ledfx.devices.resolve_destination", return_value="127.0.0.1"),
+        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
         await settle(d)
     old = published_sender(d)
     assert old is not None
 
-    async def resolve(*args: object) -> str:
+    async def resolve(*args: object) -> IPv4Address:
         d.deactivate()
-        return "127.0.0.2"
+        return IPv4Address("127.0.0.2")
 
     with (
-        patch("ledfx.devices.resolve_destination", side_effect=resolve),
+        patch("ledfx.devices.look_up", side_effect=resolve),
         patch("ledfx.devices.e131.E131Sender") as constructor,
     ):
         await d.resolve_address()
@@ -554,5 +557,5 @@ async def test_public_dns_stale_completion_cannot_resurrect_deactivated_sender()
     constructor.assert_not_called()
     # The lookup still records what the address resolved to: it opens
     # nothing, as output is no longer wanted.
-    assert d.destination == "127.0.0.2" and published_sender(d) is None
+    assert d.destination == IPv4Address("127.0.0.2") and published_sender(d) is None
     assert old.closed and not d.is_active()

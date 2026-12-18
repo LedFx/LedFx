@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
+from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Annotated
 
 from ledfx_senders import ArtNetSender
@@ -10,6 +11,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import try_lock
+from ledfx.devices.addresses import address_text
 from ledfx.devices.native_packet import NativePacketDevice
 from ledfx.devices.utils.rgbw_conversion import RGB_MAPPING, WHITE_FUNCS_MAPPING
 from ledfx.utils import check_if_ip_is_broadcast, extract_uint8_seq
@@ -87,9 +89,9 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
         )
 
     @override
-    def _make_sender(self, destination: str) -> ArtNetSender:
+    def _make_sender(self, destination: IPv4Address) -> ArtNetSender:
         return ArtNetSender(
-            destination=destination,
+            destination=address_text(destination),
             port=self.config.port,
             universe=self.config.universe,
             packet_size=self.config.packet_size,
@@ -101,7 +103,7 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             post_amble=bytes(extract_uint8_seq(self.config.post_amble)),
             rgb_order=self.config.rgb_order,
             white_mode=self.config.white_mode,
-            broadcast=check_if_ip_is_broadcast(destination),
+            broadcast=check_if_ip_is_broadcast(address_text(destination)),
         )
 
     @override

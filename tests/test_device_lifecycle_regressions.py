@@ -5,6 +5,7 @@ import json
 import logging
 import socket
 import threading
+from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
@@ -95,9 +96,9 @@ def test_ip_change_forces_address_re_resolution() -> None:
         ),
     )
     device._virtuals_objs = []
-    device._destination = "10.0.0.1"
+    device._destination = IPv4Address("10.0.0.1")
     device.update_config({"pixel_count": 10})
-    assert device._destination == "10.0.0.1"
+    assert device._destination == IPv4Address("10.0.0.1")
     device.update_config({"ip_address": "10.0.0.2"})
     assert device._destination is None
 
@@ -114,12 +115,12 @@ def test_update_config_merges_into_model_and_keeps_stored_extras() -> None:
             }
         ),
     )
-    device._destination = "10.0.0.2"
+    device._destination = IPv4Address("10.0.0.2")
     device.update_config({"sync_mode": "UDP"})
     assert device.config.sync_mode == "UDP"
     assert device.config.name == "wled" and device.config.pixel_count == 20
     assert device.config.model_extra == {"rgbw_led": True}
-    assert device._destination == "10.0.0.2"
+    assert device._destination == IPv4Address("10.0.0.2")
 
 
 async def test_wled_reopens_its_sender_on_a_pixel_count_change() -> None:
@@ -298,7 +299,7 @@ def test_rejected_update_keeps_the_resolved_address() -> None:
             {"name": "DDP", "ip_address": "10.0.0.1"}
         ),
     )
-    device._destination = "10.0.0.1"
+    device._destination = IPv4Address("10.0.0.1")
     original = device._config
 
     def reject(configured_device: DDPDevice, config: object) -> None:
@@ -312,7 +313,7 @@ def test_rejected_update_keeps_the_resolved_address() -> None:
         pytest.raises(ValueError),
     ):
         device.update_config({"ip_address": "not an address"})
-    assert device._destination == "10.0.0.1" and device._config is original
+    assert device._destination == IPv4Address("10.0.0.1") and device._config is original
 
 
 async def test_mdns_skips_unresolved_services() -> None:
@@ -402,7 +403,7 @@ async def test_hue_publishes_only_after_native_candidate_connects() -> None:
     )
     device._ledfx.loop = asyncio.get_running_loop()
     device._ledfx.thread_executor = None
-    device._destination = "127.0.0.1"
+    device._destination = IPv4Address("127.0.0.1")
     sender = MagicMock()
     with (
         patch.object(device, "_zone_action", new=AsyncMock()),
@@ -499,7 +500,7 @@ def test_stale_initialization_update_preserves_current_destination() -> None:
     device._virtuals_objs = []
     old_config = device.config
     device.update_config({"ip_address": "10.0.0.2"})
-    device._destination = "10.0.0.2"
+    device._destination = IPv4Address("10.0.0.2")
     assert (
         device.update_config(
             {"ip_address": "10.0.0.1", "pixel_count": 99},
@@ -508,5 +509,5 @@ def test_stale_initialization_update_preserves_current_destination() -> None:
         is None
     )
     assert device.config.ip_address == "10.0.0.2"
-    assert device._destination == "10.0.0.2"
+    assert device._destination == IPv4Address("10.0.0.2")
     assert device.pixel_count != 99

@@ -4,11 +4,13 @@ the catch-all 202 or a 500, and a rejected request changes nothing."""
 import json
 import threading
 from functools import partial
+from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
+from icmplib import Host
 from pydantic import ValidationError
 
 import ledfx.devices.adalight
@@ -41,7 +43,9 @@ from ledfx.api.virtuals import VirtualsEndpoint
 from ledfx.configuration.models import Preset, Segment, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device, DeviceManager, SerialDevice
+from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.dummy import DummyDevice
+from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.effects import EffectRegistry
 from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
@@ -386,7 +390,10 @@ async def test_an_unresolvable_device_address_is_an_error_not_none(
     ledfx = fake_ledfx()
     devices = _devices(ledfx)
     with (
-        patch("ledfx.devices.resolve_destination", AsyncMock(side_effect=ValueError)),
+        patch(
+            "ledfx.devices.look_up",
+            AsyncMock(side_effect=OutputNotReady("nowhere did not resolve")),
+        ),
         pytest.raises(ValueError, match="Could not resolve nowhere"),
     ):
         await devices.add_new_device("dummy", {"name": "d", "ip_address": "nowhere"})
@@ -418,7 +425,7 @@ async def test_shared_ip_checks_use_config_defaults() -> None:
     devices._objects = {"old": existing}
     config = {"name": "New", "ip_address": "10.0.0.5", "pixel_count": 10}
     with (
-        patch("ledfx.devices.resolve_destination", AsyncMock(return_value="10.0.0.5")),
+        patch("ledfx.devices.look_up", AsyncMock(return_value=IPv4Address("10.0.0.5"))),
         pytest.raises(ValueError, match="starting universe with existing device Old"),
     ):
         await devices.add_new_device("e131", config)
@@ -451,6 +458,39 @@ async def test_ping_explains_a_device_without_an_address() -> None:
     ledfx.devices.get.return_value.config = object()
     _, response = await _call(PingEndpoint(ledfx), "GET", device_id="d1")
     assert _reason(response) == "Device d1 has no IP address"
+
+
+def _device_at(host: str) -> DDPDevice.Config:
+    return DDPDevice.Config.model_validate({"name": "strip", "ip_address": host})
+
+
+async def test_ping_answers_a_host_that_does_not_resolve() -> None:
+    ledfx = fake_ledfx()
+    ledfx.devices.get.return_value.config = _device_at("strip.invalid")
+    unresolved = OutputNotReady("strip.invalid did not resolve")
+    with (
+        patch("ledfx.api.ping.look_up", AsyncMock(side_effect=unresolved)),
+        patch("ledfx.api.ping.async_ping") as ping,
+    ):
+        status, response = await _call(PingEndpoint(ledfx), "GET", device_id="d1")
+    assert status == 200 and _reason(response) == "strip.invalid did not resolve"
+    ping.assert_not_called()
+
+
+async def test_ping_pings_the_address_a_host_resolves_to() -> None:
+    ledfx = fake_ledfx()
+    ledfx.devices.get.return_value.config = _device_at("strip.local")
+    resolved = IPv4Address("192.0.2.7")
+    answer = Host("192.0.2.7", 3, [1.0, 2.0, 3.0])
+    with (
+        patch("ledfx.api.ping.look_up", AsyncMock(return_value=resolved)),
+        patch("ledfx.api.ping.async_ping", AsyncMock(return_value=answer)) as ping,
+    ):
+        status, response = await _call(PingEndpoint(ledfx), "GET", device_id="d1")
+    assert status == 200 and response["avg_ping"] == 2.0
+    ping.assert_awaited_once_with(
+        address="192.0.2.7", count=10, privileged=False, timeout=0.5
+    )
 
 
 # Integrations

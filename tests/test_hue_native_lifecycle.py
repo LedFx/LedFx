@@ -4,6 +4,7 @@ import asyncio
 import logging
 import threading
 from collections.abc import AsyncIterator, Mapping
+from ipaddress import IPv4Address
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -22,6 +23,7 @@ from ledfx.devices.hue import (
     HueRetirement,
     HueSettings,
 )
+from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import GenerationTicket
 from ledfx.virtuals import Virtual
@@ -130,7 +132,7 @@ async def hue_device(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[HueFixtur
         ),
         config(),
     )
-    device._destination = "127.0.0.1"
+    device._destination = IPv4Address("127.0.0.1")
     actions: list[str] = []
     senders: list[ControlledSender] = []
     settings: list[HueSettings] = []
@@ -574,7 +576,7 @@ async def test_deactivate_during_address_resolution_never_starts_zone(
     async def resolve(*args: object, **kwargs: object) -> None:
         entered.set()
         await release.wait()
-        hue_device._destination = "127.0.0.1"
+        hue_device._destination = IPv4Address("127.0.0.1")
 
     hue_device._destination = None
     hue_device.senders.append(ControlledSender())
@@ -701,19 +703,19 @@ async def test_old_dns_result_does_not_replace_new_generation(
 ) -> None:
     entered, release = asyncio.Event(), asyncio.Event()
 
-    async def resolve(*args: object) -> str:
+    async def resolve(*args: object) -> IPv4Address:
         entered.set()
         await release.wait()
-        return "127.0.0.3"
+        return IPv4Address("127.0.0.3")
 
-    monkeypatch.setattr("ledfx.devices.resolve_destination", resolve)
+    monkeypatch.setattr("ledfx.devices.look_up", resolve)
     task = asyncio.create_task(hue_device.resolve_address())
     await entered.wait()
     hue_device.deactivate()
-    hue_device._destination = "127.0.0.2"
+    hue_device._destination = IPv4Address("127.0.0.2")
     release.set()
     await task
-    assert hue_device._destination == "127.0.0.2"
+    assert hue_device._destination == IPv4Address("127.0.0.2")
 
 
 def test_credentials_and_zone_metadata_persist_without_frontend_fields() -> None:
@@ -1241,10 +1243,10 @@ async def test_an_unresolved_bridge_address_is_logged(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    async def fail(*args: object) -> str:
-        raise ValueError("bridge.local does not resolve")
+    async def fail(*args: object) -> IPv4Address:
+        raise OutputNotReady("bridge.local does not resolve")
 
-    monkeypatch.setattr("ledfx.devices.resolve_destination", fail)
+    monkeypatch.setattr("ledfx.devices.look_up", fail)
     with caplog.at_level(logging.WARNING):
         await hue_device.resolve_address()
     assert not hue_device.online

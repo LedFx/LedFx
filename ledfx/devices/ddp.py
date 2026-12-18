@@ -1,4 +1,5 @@
 import logging
+from ipaddress import IPv4Address
 from typing import Annotated
 
 from ledfx_senders import DDPSender
@@ -8,6 +9,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
+from ledfx.devices.addresses import address_text
 from ledfx.devices.native_packet import NativePacketDevice
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,7 +50,7 @@ class DDPDevice(NativePacketDevice[DDPSender]):
         check_ddp_config(self.config)
 
     @override
-    def _make_sender(self, destination: str) -> DDPSender:
+    def _make_sender(self, destination: IPv4Address) -> DDPSender:
         return ddp_sender(self.config, destination)
 
 
@@ -61,10 +63,10 @@ def check_ddp_config(config: DDPDevice.Config) -> None:
         raise ValueError("DDP channel count exceeds offset range")
 
 
-def ddp_sender(config: DDPDevice.Config, destination: str) -> DDPSender:
+def ddp_sender(config: DDPDevice.Config, destination: IPv4Address) -> DDPSender:
     return DDPSender(
         config.pixel_count * 3,
-        destination=destination,
+        destination=address_text(destination),
         port=config.port,
         destination_id=config.destination_id,
     )
