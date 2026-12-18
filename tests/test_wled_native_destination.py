@@ -41,14 +41,14 @@ def probed_one_led() -> Iterator[None]:
         yield
 
 
-def wled(mode: str) -> RecordingWLED:
-    """A WLED device at 127.0.0.1 on the test's running loop."""
+def wled(mode: str, address: str = "127.0.0.1") -> RecordingWLED:
+    """A WLED device at address on the test's running loop."""
     device = RecordingWLED(
         device_core(),
         WLEDDevice.Config.model_validate(
             {
                 "name": "wled",
-                "ip_address": "127.0.0.1",
+                "ip_address": address,
                 "pixel_count": 1,
                 "sync_mode": mode,
             }
@@ -524,4 +524,56 @@ async def test_a_wled_whose_reply_has_the_wrong_shape_is_not_ready(
     # Not ready, not a bug: no traceback.
     assert warning.exc_info is None
     assert not device.online and wled_sender(device) is None
+    await device.async_shutdown()
+
+
+class MovingHost:
+    """A host name whose address the test moves, and the WLED devices
+    found there: 5 LEDs at 127.0.0.1, 7 at 127.0.0.2. Records each
+    address probed."""
+
+    def __init__(self) -> None:
+        self.address = IPv4Address("127.0.0.1")
+        self.probed: list[str] = []
+
+    async def look_up(self, *args: object) -> IPv4Address:
+        return self.address
+
+    def wled(self, address: str) -> MagicMock:
+        self.probed.append(address)
+        if address == "127.0.0.2":
+            return fake_wled(7)
+        return fake_wled(5)
+
+
+async def wait_for_led_count(device: WLEDDevice, led_count: int) -> None:
+    """Wait until a probe has stored led_count as the device's LED
+    count."""
+    async with asyncio.timeout(2):
+        while device.pixel_count != led_count:
+            await asyncio.sleep(0.01)
+
+
+@pytest.mark.parametrize("found_by", ["refresh", "reopen"])
+async def test_a_new_address_for_the_same_host_is_probed_again(found_by: str) -> None:
+    device = wled("DDP", address="wled-kitchen.local")
+    host = MovingHost()
+    with (
+        patch("ledfx.devices.look_up", side_effect=host.look_up),
+        patch("ledfx.devices.wled.WLED", side_effect=host.wled),
+    ):
+        device.activate()
+        await settle(device)
+        await wait_for_led_count(device, 5)
+        host.address = IPv4Address("127.0.0.2")
+        if found_by == "refresh":
+            await device.resolve_address()
+        else:
+            device.deactivate()
+            await settle(device)
+            device.activate()
+        await settle(device)
+        await wait_for_led_count(device, 7)
+    assert host.probed == ["127.0.0.1", "127.0.0.2"]
+    assert device.destination == IPv4Address("127.0.0.2")
     await device.async_shutdown()
