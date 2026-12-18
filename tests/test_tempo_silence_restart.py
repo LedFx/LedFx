@@ -6,6 +6,7 @@ depended on how many silent frames it had heard: the same clip on the rig
 scored a beat F-measure from 0.04 to 0.84 depending on that count alone.
 """
 
+import copy
 from typing import ClassVar
 
 import aubio
@@ -14,12 +15,19 @@ import pytest
 
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
-from ledfx.effects.audio import TEMPO_RESTART_SILENCE_S, AudioAnalysisSource
+from ledfx.effects.audio import (
+    TEMPO_RESTART_SILENCE_S,
+    AudioAnalysisSource,
+    AudioInputSource,
+)
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 HOP = MIC_RATE // 60
 RESTART_FRAMES = round(TEMPO_RESTART_SILENCE_S * 60)
+# The shared volume filter as a new process has it: test modules are imported
+# before any test feeds audio through it.
+_START_VOLUME_FILTER = copy.deepcopy(AudioInputSource._volume_filter)
 
 
 class _RecordingTempo:
@@ -51,6 +59,9 @@ def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
     feeds it, with a recording tempo tracker."""
     _RecordingTempo.made = []
     monkeypatch.setattr(audio_module.aubio, "tempo", _RecordingTempo)
+    monkeypatch.setattr(
+        AudioInputSource, "_volume_filter", copy.deepcopy(_START_VOLUME_FILTER)
+    )
     s = AudioAnalysisSource.__new__(AudioAnalysisSource)
     s._ledfx = fake_ledfx({})
     s._config = AudioConfig.model_validate({})
@@ -88,12 +99,13 @@ def _heard_the_music_only(tracker: _RecordingTempo, music: list[np.ndarray]) -> 
     )
 
 
-@pytest.mark.parametrize("silent_frames", [1, 37, RESTART_FRAMES, 600])
+@pytest.mark.parametrize("silent_frames", [0, 1, 37, RESTART_FRAMES, 600])
 def test_the_tracker_hears_the_music_from_its_first_frame(
     source: AudioAnalysisSource, silent_frames: int
 ) -> None:
-    """However long LedFx was silent before the music, the tracker that
-    follows the music has heard the music and nothing before it."""
+    """However long LedFx was silent before the music, none included (the
+    music is playing when LedFx starts), the tracker that follows the music
+    has heard the music and nothing before it."""
     music = _music(90)
     _play(source, _silence(silent_frames) + music)
 

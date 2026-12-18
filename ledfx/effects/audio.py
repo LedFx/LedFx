@@ -91,8 +91,10 @@ class AudioInputSource:
     _callbacks: ClassVar[list[Callable[[], None]]] = []
     _audioWindowSize = 4
     _processed_audio_sample = None
-    _volume = -90
-    _volume_filter = ExpFilter(-90, alpha_decay=0.99, alpha_rise=0.99)
+    # Volume is 0 (silence) to 1. A start of -90 (dB, from before it was
+    # scaled) kept the first frame's filtered volume below min_volume.
+    _volume = 0.0
+    _volume_filter = ExpFilter(0.0, alpha_decay=0.99, alpha_rise=0.99)
     _subscriber_threshold = 0
     _timer = None
     _last_active = None
