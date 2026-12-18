@@ -28,6 +28,7 @@ from tests.native_sender_helpers import (
 from tests.test_utilities.device_output import (
     device_core,
     settle,
+    use_fast_retries,
 )
 from tests.test_utilities.fake_wled import WLEDInfo, fake_wled, wled_info
 
@@ -52,6 +53,19 @@ def wled(mode: str, address: str = "127.0.0.1") -> RecordingWLED:
                 "pixel_count": 1,
                 "sync_mode": mode,
             }
+        ),
+    )
+    device._virtuals_objs = []
+    return device
+
+
+def never_probed_wled(mode: str = "DDP") -> RecordingWLED:
+    """A WLED device at 127.0.0.1 whose LED count was never probed: its
+    first open waits for its probe."""
+    device = RecordingWLED(
+        device_core(),
+        WLEDDevice.Config.model_validate(
+            {"name": "wled", "ip_address": "127.0.0.1", "sync_mode": mode}
         ),
     )
     device._virtuals_objs = []
@@ -514,7 +528,7 @@ class MisshapenWLED:
 async def test_a_wled_whose_reply_has_the_wrong_shape_is_not_ready(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    device = wled("DDP")
+    device = never_probed_wled()
     with (
         patch("ledfx.devices.wled.WLED", side_effect=MisshapenWLED()),
         caplog.at_level(logging.WARNING, logger="ledfx.devices"),
@@ -666,3 +680,164 @@ async def test_a_wled_never_probed_is_added_without_its_segments() -> None:
     config = never_probed_config().model_copy(update={"create_segments": True})
     device = WLEDDevice(device_core(), config)
     assert await device.find_sub_virtuals() == []
+
+
+PROBE_REFUSED_WARNING = (
+    "Device wled: preparing it failed: probing it failed: "
+    "WLED 127.0.0.1: Failed to connect"
+)
+
+
+class JSONAPIDown:
+    """Stands in for ledfx.utils.WLED at a device whose JSON API does not
+    answer the first refusals probes, then reports led_count LEDs.
+    Records the time of each probe."""
+
+    def __init__(self, refusals: int, led_count: int = 1) -> None:
+        self.refusals = refusals
+        self.led_count = led_count
+        self.probe_times: list[float] = []
+
+    def __call__(self, address: str) -> MagicMock:
+        wled = fake_wled(self.led_count)
+        wled.get_config = AsyncMock(side_effect=self.probe)
+        return wled
+
+    async def probe(self) -> WLEDInfo:
+        self.probe_times.append(asyncio.get_running_loop().time())
+        if len(self.probe_times) <= self.refusals:
+            raise ValueError("WLED 127.0.0.1: Failed to connect")
+        return wled_info(self.led_count)
+
+
+async def wait_until_online(device: WLEDDevice, online: bool) -> None:
+    async with asyncio.timeout(2):
+        while device.online != online:
+            await asyncio.sleep(0.01)
+
+
+def warnings_in(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno >= logging.WARNING
+    ]
+
+
+async def test_a_wled_with_a_stored_led_count_streams_and_is_offline_while_its_probe_fails(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_fast_retries(monkeypatch)
+    device = wled("DDP")
+    json_api = JSONAPIDown(refusals=2)
+    with (
+        patch("ledfx.devices.wled.WLED", side_effect=json_api),
+        caplog.at_level(logging.WARNING, logger="ledfx.devices"),
+    ):
+        device.activate()
+        await settle(device)
+        # It connects at once, from its stored LED count.
+        assert wled_sender(device) is not None
+        # Its UDP sends prove nothing: the failed probe shows it offline.
+        await wait_until_online(device, False)
+        assert wled_sender(device) is not None
+        await wait_until_online(device, True)
+    assert len(json_api.probe_times) == 3
+    assert warnings_in(caplog) == [PROBE_REFUSED_WARNING]
+    await device.async_shutdown()
+
+
+async def test_a_wled_that_is_switched_off_is_warned_about_once(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Its probe fails first; then, with a connected socket, its sends.
+    use_fast_retries(monkeypatch)
+    device = wled("DDP")
+    with (
+        patch("ledfx.devices.wled.WLED", side_effect=UnreachableWLED()),
+        caplog.at_level(logging.WARNING, logger="ledfx.devices"),
+    ):
+        device.activate()
+        await settle(device)
+        await wait_until_online(device, False)
+        [sender] = device.built
+        with patch.object(sender, "send", side_effect=OSError(113, "No route to host")):
+            device.flush(np.ones((1, 3)))
+            device.flush(np.ones((1, 3)))
+        await settle(device)
+    assert len(warnings_in(caplog)) == 1
+    assert "probing it failed" in warnings_in(caplog)[0]
+    assert not device.online
+    await device.async_shutdown()
+
+
+async def test_a_wled_whose_sends_fail_shows_offline(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = wled("DDP")
+    device.activate()
+    await settle(device)
+    await wait_until_online(device, True)
+    [sender] = device.built
+    with (
+        patch.object(
+            sender, "send", side_effect=ConnectionRefusedError(111, "refused")
+        ),
+        caplog.at_level(logging.WARNING, logger="ledfx.devices"),
+    ):
+        device.flush(np.ones((1, 3)))
+    assert not device.online
+    assert warnings_in(caplog) == ["Device wled: cannot send: [Errno 111] refused"]
+    await device.async_shutdown()
+
+
+async def test_an_idle_wled_is_probed_once_when_loaded_and_again_when_wanted(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_fast_retries(monkeypatch)
+    device = wled("DDP")
+    json_api = JSONAPIDown(refusals=1, led_count=4)
+    with (
+        patch("ledfx.devices.wled.WLED", side_effect=json_api),
+        caplog.at_level(logging.INFO, logger="ledfx.devices"),
+    ):
+        await device.async_initialize()
+        # Idle: nothing is failing to stream, so no warning.
+        assert len(json_api.probe_times) == 1
+        assert warnings_in(caplog) == []
+        assert "not probed" in caplog.text
+        device.activate()
+        await settle(device)
+        async with asyncio.timeout(2):
+            while device.pixel_count != 4:
+                await asyncio.sleep(0.01)
+    assert len(json_api.probe_times) == 2
+    await device.async_shutdown()
+
+
+async def test_a_never_probed_wled_waits_for_its_probe() -> None:
+    device = never_probed_wled()
+    with patch("ledfx.devices.wled.WLED", side_effect=UnreachableWLED()):
+        device.activate()
+        await settle(device)
+    assert device.built == [] and not device.online
+    await device.async_shutdown()
+
+
+async def test_deactivating_a_wled_stops_its_background_probe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A backoff no test waits out.
+    monkeypatch.setattr("ledfx.devices.output_supervisor.RETRY_DELAYS", (60.0,))
+    device = wled("DDP")
+    unreachable = UnreachableWLED()
+    with patch("ledfx.devices.wled.WLED", side_effect=unreachable):
+        device.activate()
+        await settle(device)
+        await wait_until_online(device, False)
+        device.deactivate()
+        await settle(device)
+    # Nothing is left to probe it again.
+    assert asyncio.all_tasks() == {asyncio.current_task()}
+    assert len(unreachable.probe_times) == 1
+    await device.async_shutdown()

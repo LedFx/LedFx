@@ -326,7 +326,11 @@ class Device(BaseRegistry, Generic[OutputT]):
     @override
     def _set_config_values(self, **changes: object) -> None:
         """Store values the device found out itself (a probed pixel count),
-        and reopen the output if one it was opened from changed."""
+        and reopen the output if one it was opened from changed. For every
+        device that probes (WLED, LIFX, Twinkly, E1.31's channel layout).
+        It does not refit the virtuals on the device: a device whose probe
+        can change its geometry fires DeviceGeometryChangedEvent itself,
+        outside device_lock, as WLED and LIFX do."""
         with self.device_lock:
             super()._set_config_values(**changes)
             self._apply_new_config()

@@ -35,6 +35,7 @@ from ledfx.devices.udp import (
     check_udp_realtime_config,
     udp_realtime_sender,
 )
+from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.utils import WLED
 
 _LOGGER = logging.getLogger(__name__)
@@ -295,9 +296,11 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         self, destination: IPv4Address, preparation: Preparation
     ) -> None:
         """Read the LED count and colour mode from the device, and store
-        them: a new LED count reopens the output. Raises OutputNotReady if
-        the device does not answer, or the preparation went stale
-        meanwhile: the probe runs again before the next connect."""
+        them: a new LED count reopens the output, and refits the virtuals
+        on the device. Raises OutputNotReady if the device does not answer,
+        or the preparation went stale meanwhile: the probe runs again,
+        before the next connect, or behind the output (see
+        _can_connect_before_preparing)."""
         wled = WLED(address_text(destination))
         try:
             wled_config = await wled.get_config()
@@ -316,14 +319,26 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         with self.device_lock:
             if not preparation.is_current():
                 raise OutputNotReady("superseded while probing")
+            led_count_changed = led_count != self.config.pixel_count
             # Not the firmware name: the stored name is the user's choice.
             self._set_config_values(pixel_count=led_count, rgbw_led=rgbw)
+        if led_count_changed:
+            # Outside device_lock: the virtuals take their own locks.
+            self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
+
+    @override
+    def _can_connect_before_preparing(self) -> bool:
+        """A device whose LED count is stored streams from it at once, and
+        is probed behind its output; one never probed waits for its
+        probe."""
+        return self.config.pixel_count is not None
 
     @override
     async def async_initialize(self) -> None:
         """Look the address up and probe the device when it is added or
         loaded, so its LED count is known before its virtuals are made. If
-        it does not answer, the first open probes it."""
+        it does not answer, that is logged at info (nothing is failing to
+        stream yet), and its first open probes it."""
         try:
             await self._prepare_after_adding()
         except OutputNotReady as reason:
