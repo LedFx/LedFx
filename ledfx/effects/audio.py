@@ -95,11 +95,31 @@ def create_pitch(method: str, tolerance: float, *fft_params: int):
     return pitch
 
 
+class SilenceObserver(Protocol):
+    """Told every sample's volume, and what a Sendspin stream knows of its
+    playback, to notice silence. The audio service is the source's
+    observer and passes each report on to the core's
+    SilenceSceneController. Each method is safe from any thread: the audio
+    callback and the Sendspin stream's thread call them."""
+
+    def report_volume(self, volume: float | None) -> None:
+        """A sample's filtered volume."""
+        ...
+
+    def report_source_silence(self, reason: str) -> None:
+        """The source is silent whatever the samples say: playback paused,
+        muted or disconnected."""
+        ...
+
+    def report_source_unknown(self, reason: str) -> None:
+        """The source may be playing: go by the samples' volume again."""
+        ...
+
+
 class AudioInputSource:
     _audio_stream_active = False
     _audio = None
     _stream = None
-    _callbacks: ClassVar[list[Callable[[], None]]] = []
     _audioWindowSize = 4
     _processed_audio_sample = None
     # Volume is 0 (silence) to 1. A start of -90 (dB, from before it was
@@ -517,12 +537,20 @@ class AudioInputSource:
         devices = AudioInputSource.input_devices()
         return devices.get(index, "")
 
-    def __init__(self, ledfx, config):
+    def __init__(self, ledfx, config, silence_observer: SilenceObserver):
         self._ledfx = ledfx
+        # Told each sample's volume and a Sendspin stream's playback: the
+        # audio service, which creates the source.
+        self._silence_observer = silence_observer
         self.lock = threading.Lock()
         self._has_volume_measurement = False
-        # We must not inherit legacy _callbacks from prior instances
-        self._callbacks = []
+        self._callbacks: list[Callable[[], None]] = []
+        # Whatever opens or closes the stream goes one at a time: a
+        # subscribe, the idle stop's decision and close, and the audio
+        # service's config and Sendspin server changes. So the stop never
+        # closes a stream a subscriber or a config change has just found
+        # open: they wait for the close, then open the stream again.
+        self._stream_lock = threading.Lock()
         # The stream's deferred stop, armed when its last subscriber leaves
         # (_arm_idle_stop). Loop only.
         self._idle_stop: asyncio.TimerHandle | None = None
@@ -917,6 +945,7 @@ class AudioInputSource:
                     self._audio_sample_callback,
                     instance_id=self._ledfx.config.instance_id,
                     ledfx=self._ledfx,
+                    silence_observer=self._silence_observer,
                 )
             else:
                 AudioInputSource._stream = self._audio.InputStream(
@@ -1038,10 +1067,11 @@ class AudioInputSource:
     def subscribe(self, callback):
         """Registers a callback with the input source. A stop armed when the
         last subscriber left is cancelled, on the loop."""
-        self._callbacks.append(callback)
-        self._idle_period.next()
-        if len(self._callbacks) > 0 and not AudioInputSource._audio_stream_active:
-            self.activate()
+        with self._stream_lock:
+            self._callbacks.append(callback)
+            self._idle_period.next()
+            if not AudioInputSource._audio_stream_active:
+                self.activate()
         call_on_loop(self._ledfx.loop, self._cancel_idle_stop)
 
     def unsubscribe(self, callback):
@@ -1052,6 +1082,35 @@ class AudioInputSource:
             self._callbacks.remove(callback)
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
+
+    def update_config_in_turn(self, config):
+        """update_config, in turn with subscribes and the idle stop: a stop
+        under way finishes first, so the stream is opened again if the new
+        config wants it. The audio service's way to change the config."""
+        with self._stream_lock:
+            self.update_config(config)
+
+    def reopen_stream(self) -> None:
+        """Close the stream and open it again if something still wants it
+        (an effect listening, or Sendspin's always-on), in turn with
+        subscribes and the idle stop. The stream reads its settings when
+        it opens."""
+        with self._stream_lock:
+            self.deactivate()
+            if self.wants_stream():
+                self.activate()
+
+    def close_stream(self) -> None:
+        """Close the stream, in turn with subscribes and the idle stop."""
+        with self._stream_lock:
+            self.deactivate()
+
+    def release_unused_stream(self) -> None:
+        """Sendspin's always-on no longer holds the stream open: stop it now,
+        off the loop, if nothing but the analysis listens. Loop only."""
+        self._cancel_idle_stop()
+        if self._is_idle():
+            self._stop_if_idle(self._idle_period.current())
 
     def wants_stream(self) -> bool:
         """Whether something keeps the stream open: an effect listening, or
@@ -1101,9 +1160,11 @@ class AudioInputSource:
     def _stop_if_still_idle(self, idle_period: GenerationTicket) -> None:
         """In the executor: check_and_deactivate, unless a subscribe or an
         unsubscribe has started a new idle period since the stop was queued
-        (the new one arms its own stop)."""
-        if idle_period.is_current():
-            self.check_and_deactivate()
+        (the new one arms its own stop). A subscribe or a config change
+        waits for the decision and the close."""
+        with self._stream_lock:
+            if idle_period.is_current():
+                self.check_and_deactivate()
 
     def _on_shutdown(self, event: LedFxShutdownEvent) -> None:
         """Loop only. An idle stream stops now instead of after the idle
@@ -1235,7 +1296,7 @@ class AudioInputSource:
         # Calculate the frequency domain from the filtered data and
         # force all zeros when below the volume threshold
         volume = self._volume_filter.value
-        self._ledfx.audio_service.report_volume(volume)
+        self._silence_observer.report_volume(volume)
         if volume is not None and volume > self._config.min_volume:
             self._processed_audio_sample = self._raw_audio_sample
 
@@ -1273,6 +1334,12 @@ class AudioInputSource:
         """The name of the device the open stream uses, or None."""
         with AudioInputSource._class_lock:
             return AudioInputSource._last_device_name
+
+    def measured_volume(self) -> float | None:
+        """The latest sample's filtered volume, or None before the first."""
+        if not self._has_volume_measurement:
+            return None
+        return self._volume_filter.value
 
     def volume(self, filtered=True):
         if filtered:
@@ -1461,8 +1528,8 @@ class AudioAnalysisSource(AudioInputSource):
         10000,
     ]
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, ledfx, config, silence_observer: SilenceObserver):
+        super().__init__(ledfx, config, silence_observer)
         self.initialise_analysis()
 
         # Subscribe functions to be run on every frame of audio
@@ -1913,16 +1980,7 @@ class AudioReactiveEffect(Effect):
     def activate(self, channel):
         _LOGGER.info("Activating AudioReactiveEffect.")
         super().activate(channel)
-
-        if not self._ledfx.audio or id(AudioAnalysisSource) != id(
-            self._ledfx.audio.__class__
-        ):
-            self._ledfx.audio = AudioAnalysisSource(
-                self._ledfx, self._ledfx.config.audio.model_dump()
-            )
-
-        self.audio = self._ledfx.audio
-        self._ledfx.audio.subscribe(self._audio_data_updated)
+        self.audio = self._ledfx.audio_service.subscribe(self._audio_data_updated)
 
     def deactivate(self):
         _LOGGER.info("Deactivating AudioReactiveEffect.")
@@ -1930,7 +1988,7 @@ class AudioReactiveEffect(Effect):
         self._active = False
 
         if self.audio:
-            self.audio.unsubscribe(self._audio_data_updated)
+            self._ledfx.audio_service.unsubscribe(self._audio_data_updated)
         self.audio = None
         self.clear_melbank_freq_props()
         super().deactivate()
@@ -1945,7 +2003,9 @@ class AudioReactiveEffect(Effect):
     def _audio_data_updated(self):
         self.melbank.cache_clear()
         with self.lock:
-            if self.is_active:
+            # A frame can arrive while activate is still subscribing: the
+            # source is stored once subscribe returns it.
+            if self.is_active and self.audio is not None:
                 self.audio_data_updated(self.audio)
 
     def audio_data_updated(self, data):

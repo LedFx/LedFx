@@ -20,7 +20,6 @@ from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
 from ledfx.effects import EffectRegistry
-from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.errors import SafeMode
 from ledfx.events import (
     AudioDeviceListChangedEvent,
@@ -40,7 +39,6 @@ from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.preview import PreviewSampler
 from ledfx.scenes import SceneManager
-from ledfx.sendspin.config import eager_start as sendspin_eager_start
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.utils import (
@@ -83,7 +81,6 @@ class LedFxCore:
         offline_mode=False,
     ):
 
-        self.audio: AudioAnalysisSource | None = None
         self.audio_service = AudioService(self)
         self.silence_scene: SilenceSceneController | None = None
         self.icon = icon
@@ -151,39 +148,15 @@ class LedFxCore:
         """
         Handles the update of the base configuration where there are specific things that need to be done.
 
-        Currently handles sendspin_always_on runtime updates (via centralized
-        reconcile logic). The preview sampler reads its settings live.
+        Currently hands sendspin_always_on changes to the audio service. The
+        preview sampler reads its settings live.
 
         Args:
             event (Event): The event that triggered the update - this will always be a BaseConfigUpdateEvent.
         """
         _LOGGER.debug("Handling base configuration update.")
         if "sendspin_always_on" in event.config:
-            self.reconcile_sendspin_always_on_runtime("base_config_update")
-
-    def reconcile_sendspin_always_on_runtime(self, trigger: str):
-        """Reconcile runtime Sendspin always-on behavior from current config.
-
-        This centralizes policy decisions so API/config/server hooks only need
-        to signal *when* to re-check, not duplicate *what* to do.
-        """
-        if self.config.sendspin_always_on:
-            _LOGGER.debug(
-                "sendspin reconcile (%s): always-on enabled, checking eager start.",
-                trigger,
-            )
-            try:
-                sendspin_eager_start(self)
-            except Exception as exc:  # noqa: BLE001
-                _LOGGER.warning("sendspin reconcile (%s) failed: %s", trigger, exc)
-            return
-
-        if hasattr(self, "audio") and self.audio is not None:
-            _LOGGER.debug(
-                "sendspin reconcile (%s): always-on disabled, checking deactivate.",
-                trigger,
-            )
-            self.audio.check_and_deactivate()
+            self.audio_service.reconcile_sendspin_always_on()
 
     def dev_enabled(self):
         return self.config.dev_mode
@@ -209,15 +182,10 @@ class LedFxCore:
         """
         Callback for audio-hotplug library when device changes detected.
 
-        Delegates all audio recovery logic to AudioInputSource.handle_device_list_change()
-        to keep audio lifecycle management in one place.
+        The audio service, which owns the source, refreshes the device list
+        and recovers the stream.
         """
-        # Let AudioInputSource handle the full lifecycle: stop, refresh, recover, restart
-        if hasattr(self, "audio") and self.audio:
-            self.audio.handle_device_list_change()
-        else:
-            # If no audio instance yet, just refresh the device list
-            AudioInputSource.refresh_device_list()
+        self.audio_service.handle_device_list_change()
 
         # Fire LedFx event for any listeners (e.g., websocket notifications)
         self.events.fire_event(AudioDeviceListChangedEvent())
@@ -259,9 +227,9 @@ class LedFxCore:
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("load_sendspin_servers: could not query devices: %s", exc)
 
-        # Runtime path: server changes can alter whether the configured
-        # Sendspin source is currently available.
-        self.reconcile_sendspin_always_on_runtime("sendspin_servers_loaded")
+        # Server changes can alter whether the configured Sendspin source is
+        # available now.
+        self.audio_service.reconcile_sendspin_always_on()
 
     def loop_exception_handler(self, loop, context):
         kwargs = {}

@@ -42,6 +42,7 @@ class _DummyLedFx:
         fake = fake_ledfx()
         self.config = fake.config
         self.config_store = fake.config_store
+        self.audio_service = fake.audio_service
         self.events = _DummyEvents()
         self.config_dir = config_dir
 
@@ -609,7 +610,7 @@ def ledfx_with_virtuals(tmp_path, monkeypatch):
         core.events.fired = list[object]()
         core.events.fire_event.side_effect = core.events.fired.append
         core.config_dir = str(tmp_path)
-        core.audio._audio_stream_active = True
+        monkeypatch.setattr(AudioInputSource, "_audio_stream_active", True)
         yield core
 
 
