@@ -1,6 +1,7 @@
 """AudioService (ledfx/audio_service.py): the audio source's public face."""
 
 import re
+import threading
 from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
@@ -11,7 +12,11 @@ import pytest
 from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import AudioConfig, MelbanksConfig
-from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx.effects.audio import (
+    AudioAnalysisSource,
+    AudioInputSource,
+    SilenceObserver,
+)
 from ledfx.effects.math import ExpFilter
 from ledfx.errors import Invalid, SafeMode
 from tests.test_api_validation_responses import _call, _reason
@@ -353,3 +358,45 @@ def test_a_removed_server_closes_its_stream(
     core.audio_service.close_sendspin_stream("kitchen")
 
     source.close_stream.assert_called_once_with()
+
+
+class ConfigChangeWhileTheSourceStarts:
+    """Stands in for AudioAnalysisSource: while the first source is being
+    built (from the config as it was), the API applies a new audio config
+    from the loop, then the build finishes."""
+
+    def __init__(self, core: MagicMock, accepted: AudioConfig) -> None:
+        self.core = core
+        self.accepted = accepted
+        self.source = MagicMock(spec=AudioAnalysisSource)
+        self.loop_thread: threading.Thread | None = None
+
+    def __call__(
+        self,
+        core: MagicMock,
+        config: dict[str, object],
+        silence_observer: SilenceObserver,
+    ) -> MagicMock:
+        self.loop_thread = threading.Thread(
+            target=self.core.audio_service.apply_audio_config,
+            args=(self.accepted,),
+            daemon=True,
+        )
+        self.loop_thread.start()
+        self.loop_thread.join(timeout=0.2)
+        return self.source
+
+
+def test_a_config_applied_while_the_source_starts_reaches_it(core: MagicMock) -> None:
+    accepted = AudioConfig.model_validate({"min_volume": 0.5})
+    building = ConfigChangeWhileTheSourceStarts(core, accepted)
+
+    with (
+        patch("ledfx.audio_service.AudioAnalysisSource", building),
+        patch.object(AudioService, "reconcile_sendspin_always_on"),
+    ):
+        core.audio_service.subscribe(an_effect_callback)
+        assert building.loop_thread is not None
+        building.loop_thread.join(timeout=5)
+
+    building.source.update_config_in_turn.assert_called_once_with(accepted.model_dump())

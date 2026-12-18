@@ -114,6 +114,13 @@ class AudioService:
         if source is not None:
             source.unsubscribe(callback)
 
+    def _finished_source(self) -> AudioAnalysisSource | None:
+        """The source, or None if there is none: a source being started on
+        another thread (from the config as it was) is waited for, so a
+        config change reaches it instead of being lost."""
+        with self._source_lock:
+            return self._source
+
     def start_source(self) -> AudioAnalysisSource:
         """The source, created from the audio config if there is none yet.
         Safe from any thread: two first callers get the same source."""
@@ -133,7 +140,7 @@ class AudioService:
 
         It takes the config the API accepted rather than reading the shared
         one, which a source starting meanwhile may have written over."""
-        source = self._source
+        source = self._finished_source()
         if source is not None:
             source.update_config_in_turn(audio.model_dump())
         self.reconcile_sendspin_always_on()
@@ -142,7 +149,7 @@ class AudioService:
         """The API stored new melbank settings: the source's melbanks are
         rebuilt with them. A source started later reads them itself. Loop
         only."""
-        source = self._source
+        source = self._finished_source()
         if source is not None:
             source.melbanks.update_config(melbanks.model_dump())
 
@@ -222,7 +229,7 @@ class AudioService:
                 "audio_device_name": self.device_name(device_index),
             }
         )
-        source = self.source
+        source = self._finished_source()
         if source is not None:
             source.update_config_in_turn(config.audio.model_dump())
         self._core.config_store.request_save()
