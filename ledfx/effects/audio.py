@@ -526,8 +526,9 @@ class AudioInputSource:
         # The stream's deferred stop, armed when its last subscriber leaves
         # (_arm_idle_stop). Loop only.
         self._idle_stop: asyncio.TimerHandle | None = None
-        # Each subscribe and unsubscribe starts a new idle period, so a stop
-        # still queued for the executor from an earlier one does nothing.
+        # Each subscribe and unsubscribe starts a new idle period, on the
+        # caller's thread, so a stop still queued for the executor from an
+        # earlier one does nothing.
         self._idle_period = Generation()
         self.update_config(config)
         self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
@@ -1038,6 +1039,7 @@ class AudioInputSource:
         """Registers a callback with the input source. A stop armed when the
         last subscriber left is cancelled, on the loop."""
         self._callbacks.append(callback)
+        self._idle_period.next()
         if len(self._callbacks) > 0 and not AudioInputSource._audio_stream_active:
             self.activate()
         call_on_loop(self._ledfx.loop, self._cancel_idle_stop)
@@ -1048,6 +1050,7 @@ class AudioInputSource:
         loop then arms the stream's stop, if nothing else listens."""
         if callback in self._callbacks:
             self._callbacks.remove(callback)
+        self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
     def _is_idle(self) -> bool:
@@ -1072,8 +1075,7 @@ class AudioInputSource:
             )
 
     def _cancel_idle_stop(self) -> None:
-        """Loop only. Also drops a stop already queued for the executor."""
-        self._idle_period.next()
+        """Loop only."""
         if self._idle_stop is not None:
             self._idle_stop.cancel()
             self._idle_stop = None
