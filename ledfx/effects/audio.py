@@ -91,8 +91,10 @@ class AudioInputSource:
     _callbacks: ClassVar[list[Callable[[], None]]] = []
     _audioWindowSize = 4
     _processed_audio_sample = None
-    _volume = -90
-    _volume_filter = ExpFilter(-90, alpha_decay=0.99, alpha_rise=0.99)
+    # Volume is 0 (silence) to 1. A start of -90 (dB, from before it was
+    # scaled) kept the first frame's filtered volume below min_volume.
+    _volume = 0.0
+    _volume_filter = ExpFilter(0.0, alpha_decay=0.99, alpha_rise=0.99)
     _subscriber_threshold = 0
     _timer = None
     _last_active = None
@@ -1224,6 +1226,10 @@ class AudioInputSource:
 AUBIO_DEFAULT_TEMPO_PRIOR_BPM = 120.0
 TEMPO_RANGE_BPM: dict[str, float] = {"slow": 90.0, "house": 128.0, "fast": 170.0}
 
+# Seconds of silence (volume at or below min_volume) after which the beat
+# tracker starts afresh with the next sound.
+TEMPO_RESTART_SILENCE_S = 1.0
+
 # Analysis settings a running analysis takes without being rebuilt. A rebuild
 # starts a new tempo tracker, which needs a few seconds to find the beat again.
 _LIVE_ANALYSIS_KEYS = frozenset({"tempo_range", "tempo_bpm", "beat_oscillator_source"})
@@ -1425,9 +1431,10 @@ class AudioAnalysisSource(AudioInputSource):
         )
 
         # pitch, tempo, onset
+        self._tempo_method = self._config.tempo_method
         try:
             # pyrefly: ignore[missing-attribute]
-            self._tempo = aubio.tempo(self._config.tempo_method, *fft_params)
+            self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         except RuntimeError as err:
             # tempo_method is free text, and aubio raises for a method it
             # does not know: keep the audio running on aubio's default.
@@ -1436,8 +1443,15 @@ class AudioAnalysisSource(AudioInputSource):
                 self._config.tempo_method,
                 err,
             )
+            self._tempo_method = "default"
             # pyrefly: ignore[missing-attribute]
-            self._tempo = aubio.tempo("default", *fft_params)
+            self._tempo = aubio.tempo(self._tempo_method, *fft_params)
+        # A new tracker waits for sound: it hears no silence before it.
+        self._tempo_waiting = True
+        self._silent_frames = 0
+        self._tempo_restart_frames = max(
+            1, round(TEMPO_RESTART_SILENCE_S * self._config.sample_rate)
+        )
         # Onsets use a short window of their own: with the 4096-sample one,
         # most onsets were reported more than 100 ms late. ONSET_THRESHOLDS
         # applies with aubio's default peak picker only; create_onset picks the
@@ -1576,11 +1590,45 @@ class AudioAnalysisSource(AudioInputSource):
             _LOGGER.warning("%s", e)
             return 0
 
+    def _restart_tempo(self):
+        """A new beat tracker, with the same method and prior, that waits for
+        sound."""
+        fft_params = (
+            self._config.fft_size,
+            MIC_RATE // self._config.sample_rate,
+            MIC_RATE,
+        )
+        # pyrefly: ignore[missing-attribute]
+        self._tempo = aubio.tempo(self._tempo_method, *fft_params)
+        apply_tempo_prior(self._tempo, self._config)
+        self._tempo_waiting = True
+
     @cache  # noqa: B019
     def bpm_beat_now(self):
         """
         Returns True if a beat is expected now based on BPM data
+
+        The tracker carries its state from frame to frame, so where it locks
+        on to the music depended on how many silent frames it had run on
+        before it: the same clip, after a different length of silence, was
+        tracked on the beat or off it. So a tracker hears no silence before
+        the sound it follows: a new one waits for sound, and after
+        TEMPO_RESTART_SILENCE_S of silence the tracker is replaced by a new
+        one. A shorter gap, a break in a song, keeps the beat it has found.
         """
+        volume = self._volume_filter.value
+        if volume is not None and volume > self._config.min_volume:
+            self._silent_frames = 0
+            self._tempo_waiting = False
+        else:
+            self._silent_frames += 1
+            if (
+                not self._tempo_waiting
+                and self._silent_frames >= self._tempo_restart_frames
+            ):
+                self._restart_tempo()
+            if self._tempo_waiting:
+                return False
         try:
             return bool(self._tempo(self.audio_sample(raw=True))[0])
         except ValueError as e:

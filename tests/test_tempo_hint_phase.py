@@ -21,6 +21,7 @@ from ledfx.effects.audio import (
     phase_oscillator_enabled,
     tempo_prior_bpm,
 )
+from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -86,11 +87,15 @@ def _source(**changes: object) -> AudioAnalysisSource:
     source._ledfx = fake_ledfx({})
     source._config = _config(**changes)
     source.initialise_analysis()
+    # Above min_volume, so the tracker runs on every frame: it waits out
+    # silence (tests/test_tempo_silence_restart.py).
+    source._volume_filter = ExpFilter(1.0, alpha_decay=0.99, alpha_rise=0.99)
     return source
 
 
 def _run(source: AudioAnalysisSource, frames: int) -> list[float]:
-    """The bar oscillator after each of frames silent audio frames."""
+    """The bar oscillator after each of frames audio frames, which the scripted
+    tracker hears as sound."""
     values = []
     for _ in range(frames):
         source._raw_audio_sample = np.zeros(HOP, dtype=np.float32)
