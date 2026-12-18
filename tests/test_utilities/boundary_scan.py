@@ -207,12 +207,31 @@ SCOPES = (
 Comprehension = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
 
 
+def parameters(arguments: ast.arguments) -> list[ast.arg]:
+    """Every parameter of a function or lambda."""
+    found = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]
+    if arguments.vararg is not None:
+        found.append(arguments.vararg)
+    if arguments.kwarg is not None:
+        found.append(arguments.kwarg)
+    return found
+
+
 def outer_parts(scope: ast.AST) -> list[ast.AST]:
     """The parts of a nested scope that run in the scope around it:
-    decorators, defaults, class bases, a comprehension's first iterable."""
+    decorators, defaults, annotations, class bases, a comprehension's first
+    iterable."""
     if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
         defaults = [d for d in scope.args.kw_defaults if d is not None]
-        return [*scope.decorator_list, *scope.args.defaults, *defaults]
+        annotations = [p.annotation for p in parameters(scope.args)]
+        if scope.returns is not None:
+            annotations.append(scope.returns)
+        return [
+            *scope.decorator_list,
+            *scope.args.defaults,
+            *defaults,
+            *[a for a in annotations if a is not None],
+        ]
     if isinstance(scope, ast.Lambda):
         defaults = [d for d in scope.args.kw_defaults if d is not None]
         return [*scope.args.defaults, *defaults]
@@ -238,7 +257,9 @@ def inner_parts(scope: ast.AST) -> list[ast.AST]:
         else:
             parts = [scope.elt]
         for index, generator in enumerate(scope.generators):
-            parts += [generator.target, *generator.ifs]
+            # The generator itself binds its target to its iterable
+            # (bound_aliases); own_nodes yields it without its children.
+            parts += [generator, generator.target, *generator.ifs]
             if index > 0:
                 parts.append(generator.iter)
         return parts
@@ -255,7 +276,9 @@ def own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
         yield node
         if isinstance(node, SCOPES):
             pending.extend(outer_parts(node))
-        else:
+        elif not isinstance(node, ast.comprehension):
+            # A generator's parts are in inner_parts: its first iterable
+            # runs in the scope around the comprehension.
             pending.extend(ast.iter_child_nodes(node))
 
 

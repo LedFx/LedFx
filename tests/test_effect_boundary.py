@@ -87,6 +87,7 @@ from tests.test_utilities.boundary_scan import (
     load_allowlist,
     new_violations,
     own_nodes,
+    parameters,
     python_files,
     stale_entries,
     writes_through,
@@ -222,23 +223,31 @@ def _rule(node: ast.AST, aliases: frozenset[str]) -> str | None:
     return None
 
 
+def _bound_name(node: ast.AST) -> str | None:
+    """The name node binds in its scope, if it binds one."""
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+        return node.id
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return node.name
+    if isinstance(node, ast.alias):
+        return node.asname or node.name.split(".")[0]
+    if isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+        return node.name
+    if isinstance(node, ast.MatchMapping):
+        return node.rest
+    return None
+
+
 def _names_bound_in(scope: ast.AST) -> frozenset[str]:
-    """The names scope binds itself: its parameters and its own stores."""
-    names = {
-        node.id
-        for node in own_nodes(scope)
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
-    }
+    """The names scope binds itself: its parameters, stores, definitions,
+    imports, exception and pattern captures."""
+    names: set[str] = set()
+    for node in own_nodes(scope):
+        name = _bound_name(node)
+        if name is not None:
+            names.add(name)
     if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-        arguments = scope.args
-        parameters = [
-            *arguments.posonlyargs,
-            *arguments.args,
-            *arguments.kwonlyargs,
-            arguments.vararg,
-            arguments.kwarg,
-        ]
-        names.update(p.arg for p in parameters if p is not None)
+        names.update(p.arg for p in parameters(scope.args))
     return frozenset(names)
 
 
@@ -419,6 +428,40 @@ def scan() -> dict[str, int]:
             {},
         ),
         ("def f():\n v = virtuals.get(i)\n return lambda v: v.deactivate()", {}),
+        ("def f(x: virtual.deactivate()):\n pass", {"virtual-call": 1}),
+        ("def f() -> virtual.deactivate():\n pass", {"virtual-call": 1}),
+        (
+            "def f():\n return [v.deactivate() for v in virtuals.values()]",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n return {v.deactivate() for v in virtuals.values()}",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n return (v.deactivate() for v in virtuals.values())",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n return {v.id: v.deactivate() for v in virtuals.values()}",
+            {"virtual-call": 1},
+        ),
+        ("[v.deactivate() for v in devices.values()]", {}),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n def g():\n  class v:\n   pass\n"
+                "  v.rows = 2"
+            ),
+            {},
+        ),
+        ("def f():\n v = virtuals.get(i)\n def g():\n  import v\n  v.activate()", {}),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n def g():\n  try:\n   pass\n"
+                "  except E as v:\n   v.activate()"
+            ),
+            {},
+        ),
         (
             (
                 "def f():\n v = virtuals.get(i)\n def g():\n  [v for v in []]\n"
