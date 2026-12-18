@@ -1,5 +1,6 @@
 """Actual adapter boundaries retain session ownership and validate before I/O."""
 
+import asyncio
 from ipaddress import IPv4Address
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -12,8 +13,10 @@ from ledfx.devices.adalight import AdalightOutput
 from ledfx.devices.govee import GoveeOutput
 from ledfx.devices.hue import HueOutput, HueSettings, HueZoneLease
 from ledfx.devices.nanoleaf import NanoleafDevice
+from ledfx.devices.twinkly_squares import TwinklySquaresDevice
 from ledfx.devices.zengee import ZenggeDevice
 from ledfx.events import DeviceGeometryChangedEvent
+from tests.test_utilities.device_output import device_core, settle
 
 
 def govee_output(sock: MagicMock) -> GoveeOutput:
@@ -313,49 +316,50 @@ def test_nanoleaf_mode_changes_close_only_owned_sessions_and_rollback_rest_failu
     unrelated.close()
 
 
-def test_twinkly_activation_caches_gather_and_preserves_xled_owner() -> None:
-    from ledfx.devices import NetworkedDevice
-    from ledfx.devices.twinkly_squares import TwinklySquaresDevice
+def twinkly_control(coordinates: list[dict[str, int]]) -> MagicMock:
+    """An xled HighControlInterface for a device with LEDs at coordinates."""
+    ctrl = MagicMock()
+    info = MagicMock()
+    info.__getitem__.return_value = len(coordinates)
+    ctrl.get_device_info.return_value = info
+    ctrl.get_led_layout.return_value = {"coordinates": coordinates}
+    return ctrl
 
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
+
+GRID_2X2 = [{"x": 1, "y": 1}, {"x": -1, "y": -1}, {"x": -1, "y": 1}, {"x": 1, "y": -1}]
+
+
+def twinkly_device() -> TwinklySquaresDevice:
     device = TwinklySquaresDevice(
-        core,
+        device_core(),
         TwinklySquaresDevice.Config.model_validate(
             {"name": "test", "ip_address": "127.0.0.1", "panel_count": 1}
         ),
     )
-    ctrl = MagicMock()
-    info = MagicMock()
-    info.__getitem__.return_value = 4
-    ctrl.get_device_info.return_value = info
-    ctrl.get_led_layout.return_value = {
-        "coordinates": [
-            {"x": 1, "y": 1},
-            {"x": -1, "y": -1},
-            {"x": -1, "y": 1},
-            {"x": 1, "y": -1},
-        ]
-    }
-    with (
-        patch(
-            "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
-        ),
-        patch.object(NetworkedDevice, "activate"),
-    ):
-        device.activate()
-    # The 2x2 grid's rows go to the VirtualManager, which saves them, after
-    # the new size (4 LEDs, not one panel's 64).
-    reports = [
-        call.args[0]
-        for call in core.events.fire_event.call_args_list
+    return device
+
+
+def geometry_reports(device: TwinklySquaresDevice) -> list[tuple[str, int | None]]:
+    fire_event = device._ledfx.events.fire_event
+    return [
+        (call.args[0].device_id, call.args[0].rows)
+        for call in fire_event.call_args_list
         if isinstance(call.args[0], DeviceGeometryChangedEvent)
     ]
-    assert [(event.device_id, event.rows) for event in reports] == [
-        (device.id, None),
-        (device.id, 2),
-    ]
-    gather = device._gather
+
+
+async def test_twinkly_streams_in_its_reported_led_order() -> None:
+    device = twinkly_device()
+    ctrl = twinkly_control(GRID_2X2)
+    with patch(
+        "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
+    ):
+        device.activate()
+        await settle(device)
+    # The 2x2 grid's rows go to the VirtualManager, which saves them, after
+    # the new size (4 LEDs, not one panel's 64).
+    assert geometry_reports(device) == [(device.id, None), (device.id, 2)]
+    ctrl.set_mode.assert_called_once_with("rt")
     frame = np.array([[1, 2, 3], [4, 5, 6], [257, -1, 17], [10, 11, 12]])
     device.flush(frame)
     received = ctrl.set_rt_frame_socket.call_args
@@ -363,77 +367,58 @@ def test_twinkly_activation_caches_gather_and_preserves_xled_owner() -> None:
     assert received.args[0].getvalue() == bytes(
         [4, 5, 6, 1, 255, 17, 1, 2, 3, 10, 11, 12]
     )
-    device.flush(frame)
-    assert device._gather is gather
-    assert device.ctrl is ctrl
     with pytest.raises(ValueError):
         device.flush(np.full((4, 3), np.nan))
-    assert ctrl.set_rt_frame_socket.call_count == 2
-    with patch.object(NetworkedDevice, "deactivate"):
-        device.deactivate()
+    assert ctrl.set_rt_frame_socket.call_count == 1
+    device.deactivate()
+    # No HTTP on the caller's thread: the loop switches the device back.
+    ctrl.set_mode.assert_called_once_with("rt")
+    await settle(device)
     ctrl.set_mode.assert_called_with("movie")
-    assert device.ctrl is None and device._gather is None
+    await device.async_shutdown()
 
 
-def test_twinkly_reports_a_detected_pixel_count_as_new_geometry() -> None:
+async def test_twinkly_reports_a_detected_pixel_count_as_new_geometry() -> None:
     """Bug fix (#2210): Twinkly stored the pixel count it detected without
     update_config, so no geometry event fired and its own virtual kept the
     old size. A later config update then put the panels' count back."""
-    from ledfx.devices import NetworkedDevice
-    from ledfx.devices.twinkly_squares import TwinklySquaresDevice
-
-    core = MagicMock()
-    device = TwinklySquaresDevice(
-        core,
-        TwinklySquaresDevice.Config.model_validate(
-            {"name": "test", "ip_address": "127.0.0.1", "panel_count": 1}
-        ),
-    )
+    device = twinkly_device()
     assert device.pixel_count == 64
-    ctrl = MagicMock()
-    info = MagicMock()
-    info.__getitem__.return_value = 4
-    ctrl.get_device_info.return_value = info
-    ctrl.get_led_layout.return_value = {
-        "coordinates": [
-            {"x": 1, "y": 1},
-            {"x": -1, "y": -1},
-            {"x": -1, "y": 1},
-            {"x": 1, "y": -1},
-        ]
-    }
-    with (
-        patch(
-            "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
-        ),
-        patch.object(NetworkedDevice, "activate"),
+    with patch(
+        "ledfx.devices.twinkly_squares.xled.HighControlInterface",
+        return_value=twinkly_control(GRID_2X2),
     ):
         device.activate()
+        await settle(device)
     assert device.pixel_count == 4
-    reports = [
-        call.args[0]
-        for call in core.events.fire_event.call_args_list
-        if isinstance(call.args[0], DeviceGeometryChangedEvent)
-    ]
-    # The size change (rows None: fit the virtuals to the device), then the
-    # grid's rows for the own virtual.
-    assert [(event.device_id, event.rows) for event in reports] == [
-        (device.id, None),
-        (device.id, 2),
-    ]
+    assert geometry_reports(device) == [(device.id, None), (device.id, 2)]
     device.update_config({"name": "renamed"})
     assert device.pixel_count == 4
+    await device.async_shutdown()
 
 
-def test_twinkly_saves_a_detected_pixel_count_in_the_stored_entry() -> None:
+async def test_twinkly_with_a_layout_collision_stays_offline() -> None:
+    device = twinkly_device()
+    ctrl = twinkly_control([{"x": 1, "y": 1}, {"x": 1, "y": 1}, {"x": -1, "y": -1}])
+    with patch(
+        "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
+    ):
+        device.activate()
+        await settle(device)
+    assert not device.online
+    ctrl.set_mode.assert_not_called()
+    await device.async_shutdown()
+
+
+async def test_twinkly_saves_a_detected_pixel_count_in_the_stored_entry() -> None:
     """The LED count Twinkly detects reaches the stored device entry, so it
     is saved, as well as the running config."""
     from ledfx.configuration.models import DeviceEntry
-    from ledfx.devices import NetworkedDevice
-    from ledfx.devices.twinkly_squares import TwinklySquaresDevice
     from tests.test_utilities.fake_ledfx import fake_ledfx
 
     core = fake_ledfx()
+    core.loop = asyncio.get_running_loop()
+    core.thread_executor = None
     stored = {
         "name": "squares",
         "ip_address": "127.0.0.1",
@@ -464,14 +449,15 @@ def test_twinkly_saves_a_detected_pixel_count_in_the_stored_entry() -> None:
         patch(
             "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
         ),
-        patch.object(NetworkedDevice, "activate"),
     ):
         device.activate()
+        await settle(device)
     assert device.pixel_count == 128
     entry = core.config_store.device_entry("squares")
     assert entry is not None
     assert entry.config["pixel_count"] == 128
     core.config_store.request_save.assert_called()
+    await device.async_shutdown()
 
 
 @pytest.mark.parametrize("status", [302, 401, 403, 500])
