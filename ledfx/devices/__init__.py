@@ -214,6 +214,7 @@ class Device(BaseRegistry, Generic[OutputT]):
                 open_output=self._open_output,
                 close_output=self._disconnect,
                 online_changed=self._announce_online_state,
+                interrupt_open=self._interrupt_open,
             ),
         )
 
@@ -573,6 +574,13 @@ class Device(BaseRegistry, Generic[OutputT]):
     def _announce_online_state(self) -> None:
         """Tell the frontend the device's online state may have changed."""
         self._ledfx.events.fire_event(DevicesUpdatedEvent(self.id))
+
+    def _interrupt_open(self) -> None:
+        """End an open in flight early, if it can be: a device whose
+        connect blocks for seconds (Hue's DTLS handshake) closes what it
+        is connecting. By default the open finishes, and its output is
+        closed unpublished. Called once per open that goes stale, on the
+        loop."""
 
     @property
     def name(self):

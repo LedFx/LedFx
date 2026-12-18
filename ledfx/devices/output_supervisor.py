@@ -139,6 +139,10 @@ class OutputHooks(Generic[OutputT]):
     close_output: Callable[[OutputT], Awaitable[None]]
     # Announce the device's new online state (DevicesUpdatedEvent).
     online_changed: Callable[[], None]
+    # The open in flight is no longer wanted: end it early if it can be
+    # (a connect that would block for seconds), or let it finish, as its
+    # result is dropped either way. Called once per open.
+    interrupt_open: Callable[[], None]
 
 
 @dataclass
@@ -426,10 +430,14 @@ class OutputSupervisor(Generic[OutputT]):
             call_on_loop(self._loop, finished.set)
 
     def _mark_attempt_stale(self) -> None:
-        """The open in flight, if any, is no longer what is wanted. The
-        caller holds the lock."""
-        if self._opening is not None:
-            self._opening.stale = True
+        """The open in flight, if any, is no longer what is wanted: mark
+        it stale, and the first time, ask the device to interrupt it (on
+        the loop, after the caller lets go of the lock). The caller holds
+        the lock."""
+        attempt = self._opening
+        if attempt is not None and not attempt.stale:
+            attempt.stale = True
+            call_on_loop(self._loop, self._hooks.interrupt_open)
 
     def _nudge(self) -> None:
         """Compare wanted with open, and act on any difference."""

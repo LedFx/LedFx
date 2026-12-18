@@ -59,6 +59,8 @@ class FakeDevice:
         self.most_steps_at_once = 0
         # Raised by the next announcement, to stand for a bug in a hook.
         self.announcement_error: Exception | None = None
+        # How many times an open in flight was asked to give up.
+        self.interruptions = 0
 
     def hooks(self) -> OutputHooks[FakeOutput]:
         return OutputHooks(
@@ -66,6 +68,7 @@ class FakeDevice:
             open_output=self.open_output,
             close_output=self.close_output,
             online_changed=self.online_changed,
+            interrupt_open=self.interrupt_open,
         )
 
     def device_name(self) -> str:
@@ -106,6 +109,9 @@ class FakeDevice:
         self.announcements += 1
         if self.announcement_error is not None:
             raise self.announcement_error
+
+    def interrupt_open(self) -> None:
+        self.interruptions += 1
 
 
 class RecordedRetries:
@@ -204,6 +210,35 @@ async def test_wanted_output_opens_and_unwanted_output_closes() -> None:
     await settle(supervisor)
     assert supervisor.output is None
     assert first.closed and len(device.opened) == 1
+
+
+@pytest.mark.parametrize("change", ["unwant", "config_changed", "shutdown"])
+async def test_an_open_that_goes_stale_is_interrupted_once(change: str) -> None:
+    device = FakeDevice()
+    device.gate = asyncio.Event()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await device.open_started.wait()
+    supervisor.want()  # still current: not interrupted
+    await asyncio.sleep(0)
+    assert device.interruptions == 0
+    shutting_down: asyncio.Task[None] | None = None
+    if change == "unwant":
+        supervisor.unwant()
+        supervisor.unwant()
+    elif change == "config_changed":
+        supervisor.config_changed()
+        supervisor.config_changed()
+    else:
+        shutting_down = asyncio.create_task(supervisor.shutdown(1))
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert device.interruptions == 1
+    device.gate.set()
+    if shutting_down is not None:
+        await shutting_down
+    await settle(supervisor)
+    assert device.opened[0].closed
 
 
 async def test_a_nudge_storm_runs_one_step_at_a_time() -> None:
