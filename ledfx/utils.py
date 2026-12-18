@@ -36,8 +36,8 @@ from platform import (
 # from asyncio import coroutines, ensure_future
 from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
 
-import netifaces
 import numpy as np
+import psutil
 import requests
 from dotenv import load_dotenv
 from PIL import Image, ImageFont
@@ -159,32 +159,29 @@ def get_local_ip():
             return "127.0.0.1"
 
 
-def check_if_ip_is_broadcast(thisip):
+def check_if_ip_is_broadcast(thisip: str) -> bool:
     """
     Check if provided IP is the broadcast address of
     one of the network interfaces
+
+    On Windows neither psutil (7.2) nor netifaces2 before it reports a
+    broadcast address, so there this is always False.
 
     Returns:
         True if IP is a broadcast address, False otherwise.
 
     """
     try:
-        # iterate over all interfaces
-        for iface in netifaces.interfaces():
-            iface = netifaces.ifaddresses(iface)
-            # iterate over all ipv4 address (if available) for this interface
-            if netifaces.AF_INET in iface:
-                for ip in iface[netifaces.AF_INET]:
-                    # check if a broadcast address is set and compare
-                    if "broadcast" in ip and ip["broadcast"] == thisip:
-                        return True
-
-        # no matching broadcast address found
-        return False
-
+        interfaces = psutil.net_if_addrs()
     except OSError as e:
         _LOGGER.warning("Unable to check if ip is a broadcast address: %s", e)
         return False
+
+    for addresses in interfaces.values():
+        for address in addresses:
+            if address.family == socket.AF_INET and address.broadcast == thisip:
+                return True
+    return False
 
 
 class WLED:
@@ -2307,8 +2304,6 @@ def get_sorted_physical_ips() -> list[str]:
     Logs interface decisions and IPs for triage.
     """
     try:
-        import psutil
-
         ip_usage_list = []
 
         # Heuristics for physical interfaces
