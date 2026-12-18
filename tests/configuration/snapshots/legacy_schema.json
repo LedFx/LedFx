@@ -1,392 +1,4 @@
 {
- "integrations": {
-  "mqtt": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Name of this integration instance and associated settings",
-      "default": "MQTT"
-     },
-     "topic": {
-      "type": "string",
-      "title": "Topic",
-      "description": "Description of this integration",
-      "default": ""
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "MQTT ip address",
-      "default": "127.0.0.1"
-     },
-     "port": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535,
-      "title": "Port",
-      "description": "MQTT port",
-      "default": 1883
-     },
-     "username": {
-      "type": "string",
-      "title": "Username",
-      "description": "MQTT username",
-      "default": ""
-     },
-     "password": {
-      "type": "string",
-      "title": "Password",
-      "description": "MQTT password",
-      "default": ""
-     }
-    },
-    "required": [
-     "name",
-     "topic",
-     "ip_address",
-     "port"
-    ]
-   },
-   "id": "mqtt",
-   "name": "MQTT",
-   "description": "MQTT Integration",
-   "beta": true
-  },
-  "mqtt_hass": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Name of this HomeAssistant instance",
-      "default": "Home Assistant"
-     },
-     "topic": {
-      "type": "string",
-      "title": "Topic",
-      "description": "HomeAssistant's discovery prefix",
-      "default": "homeassistant"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "MQTT ip address",
-      "default": "127.0.0.1"
-     },
-     "port": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535,
-      "title": "Port",
-      "description": "MQTT port",
-      "default": 1883
-     },
-     "username": {
-      "type": "string",
-      "title": "Username",
-      "description": "MQTT username",
-      "default": ""
-     },
-     "password": {
-      "type": "string",
-      "title": "Password",
-      "description": "MQTT password",
-      "default": ""
-     },
-     "description": {
-      "type": "string",
-      "title": "Description",
-      "description": "Internal Description",
-      "default": "MQTT Integration with auto-discovery"
-     }
-    },
-    "required": [
-     "name",
-     "topic",
-     "ip_address",
-     "port"
-    ]
-   },
-   "id": "mqtt_hass",
-   "name": "Home Assistant MQTT",
-   "description": "MQTT Integration for Home Assistant",
-   "beta": true
-  },
-  "qlc": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Name of this integration instance and associated settings",
-      "default": "QLC+"
-     },
-     "description": {
-      "type": "string",
-      "title": "Description",
-      "description": "Description of this integration",
-      "default": "Web Api Integration for Q Light Controller Plus"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "QLC+ ip address",
-      "default": "127.0.0.1"
-     },
-     "port": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535,
-      "title": "Port",
-      "description": "QLC+ port",
-      "default": 9999
-     }
-    },
-    "required": [
-     "name",
-     "description",
-     "ip_address",
-     "port"
-    ]
-   },
-   "id": "qlc",
-   "name": "QLC+",
-   "description": "Web Api Integration for Q Light Controller Plus",
-   "beta": false
-  },
-  "spotify": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Name of this integration instance and associated settings",
-      "default": "Spotify"
-     },
-     "description": {
-      "type": "string",
-      "title": "Description",
-      "description": "Description of this integration",
-      "default": "Activate scenes with Spotify"
-     }
-    },
-    "required": [
-     "name",
-     "description"
-    ]
-   },
-   "id": "spotify",
-   "name": "Spotify",
-   "description": "Activate scenes with Spotify Connect [BETA]. Requires Spotify Premium.",
-   "beta": false
-  }
- },
- "melbanks": {
-  "schema": {
-   "properties": {
-    "samples": {
-     "type": "integer",
-     "minimum": 0,
-     "maximum": 100,
-     "title": "Samples",
-     "default": 24
-    },
-    "peak_isolation": {
-     "type": "number",
-     "minimum": 0.0,
-     "maximum": 0.99,
-     "title": "Peak Isolation",
-     "default": 0.4
-    },
-    "coeffs_type": {
-     "type": "string",
-     "enum": [
-      "matt_mel",
-      "triangle",
-      "bark",
-      "mel",
-      "htk",
-      "scott",
-      "scott_mel"
-     ],
-     "title": "Coeffs Type",
-     "default": "matt_mel"
-    },
-    "max_frequencies": {
-     "type": "list",
-     "validators": [
-      {
-       "type": "integer",
-       "minimum": 0,
-       "maximum": 15000
-      }
-     ],
-     "title": "Max Frequencies",
-     "default": [
-      350,
-      2000,
-      15000
-     ]
-    },
-    "min_frequency": {
-     "type": "integer",
-     "minimum": 0,
-     "maximum": 15000,
-     "title": "Min Frequency",
-     "default": 20
-    },
-    "normalization": {
-     "type": "string",
-     "enum": [
-      "gain",
-      "pcen"
-     ],
-     "title": "Normalization",
-     "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible.",
-     "default": "gain"
-    },
-    "pcen_time_constant": {
-     "type": "number",
-     "minimum": 0.05,
-     "maximum": 10.0,
-     "title": "Pcen Time Constant",
-     "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
-     "default": 0.4
-    }
-   },
-   "permitted_keys": [
-    "max_frequencies",
-    "min_frequency",
-    "peak_isolation",
-    "coeffs_type",
-    "samples",
-    "normalization",
-    "pcen_time_constant"
-   ]
-  }
- },
- "virtuals": {
-  "schema": {
-   "properties": {
-    "name": {
-     "type": "string",
-     "title": "Name",
-     "description": "Friendly name for the device"
-    },
-    "mapping": {
-     "type": "string",
-     "enum": [
-      "span",
-      "copy"
-     ],
-     "title": "Mapping",
-     "description": "Span: Effect spans all segments. Copy: Effect copied on each segment",
-     "default": "span"
-    },
-    "complex_segments": {
-     "type": "boolean",
-     "title": "Complex Segments",
-     "description": "Use complex segment mapping mode for performance",
-     "default": false
-    },
-    "grouping": {
-     "type": "integer",
-     "minimum": 0,
-     "title": "Grouping",
-     "description": "Number of physical pixels to combine into larger virtual pixel groups",
-     "default": 1
-    },
-    "icon_name": {
-     "type": "string",
-     "title": "Icon Name",
-     "description": "Icon for the device*",
-     "default": "mdi:led-strip-variant"
-    },
-    "max_brightness": {
-     "type": "number",
-     "minimum": 0,
-     "maximum": 1,
-     "title": "Max Brightness",
-     "description": "Max brightness for the device",
-     "default": 1.0
-    },
-    "center_offset": {
-     "type": "integer",
-     "title": "Center Offset",
-     "description": "Number of pixels from the perceived center of the device",
-     "default": 0
-    },
-    "preview_only": {
-     "type": "boolean",
-     "title": "Preview Only",
-     "description": "Preview the pixels without updating the devices",
-     "default": false
-    },
-    "transition_time": {
-     "type": "number",
-     "minimum": 0,
-     "maximum": 5,
-     "title": "Transition Time",
-     "description": "Length of transition between effects",
-     "default": 0.4
-    },
-    "transition_mode": {
-     "type": "string",
-     "enum": [
-      "Add",
-      "Dissolve",
-      "Push",
-      "Slide",
-      "Iris",
-      "Through White",
-      "Through Black",
-      "None"
-     ],
-     "title": "Transition Mode",
-     "description": "Type of transition between effects",
-     "default": "Add"
-    },
-    "frequency_min": {
-     "type": "integer",
-     "minimum": 20,
-     "maximum": 15000,
-     "title": "Frequency Min",
-     "description": "Lowest frequency for this virtual's audio reactive effects",
-     "default": 20
-    },
-    "frequency_max": {
-     "type": "integer",
-     "minimum": 20,
-     "maximum": 15000,
-     "title": "Frequency Max",
-     "description": "Highest frequency for this virtual's audio reactive effects",
-     "default": 15000
-    },
-    "rows": {
-     "type": "integer",
-     "minimum": 1,
-     "title": "Rows",
-     "description": "Amount of rows. > 1 if this virtual is a matrix",
-     "default": 1
-    },
-    "rotate": {
-     "type": "integer",
-     "minimum": 0,
-     "maximum": 3,
-     "title": "Rotate",
-     "description": "90 Degree rotations",
-     "default": 0
-    }
-   },
-   "required": [
-    "name",
-    "mapping",
-    "grouping"
-   ]
-  }
- },
  "audio": {
   "schema": {
    "properties": {
@@ -524,6 +136,1477 @@
     "tempo_bpm",
     "beat_oscillator_source"
    ]
+  }
+ },
+ "core": {
+  "schema": {
+   "properties": {
+    "host": {
+     "type": "string",
+     "title": "Host",
+     "default": "0.0.0.0"
+    },
+    "hosts": {
+     "type": "array",
+     "title": "Hosts",
+     "default": []
+    },
+    "port": {
+     "type": "integer",
+     "title": "Port",
+     "default": 8888
+    },
+    "port_s": {
+     "type": "integer",
+     "title": "Port S",
+     "default": 8443
+    },
+    "dev_mode": {
+     "type": "boolean",
+     "title": "Dev Mode",
+     "default": false
+    },
+    "devices": {
+     "type": "array",
+     "title": "Devices",
+     "default": []
+    },
+    "virtuals": {
+     "type": "array",
+     "title": "Virtuals",
+     "default": []
+    },
+    "audio": {
+     "type": "dict",
+     "title": "Audio",
+     "default": {}
+    },
+    "melbank_collection": {
+     "type": "array",
+     "title": "Melbank Collection",
+     "default": []
+    },
+    "melbanks": {
+     "type": "dict",
+     "title": "Melbanks",
+     "default": {}
+    },
+    "ledfx_presets": {
+     "type": "dict",
+     "title": "Ledfx Presets",
+     "default": {}
+    },
+    "user_presets": {
+     "type": "dict",
+     "title": "User Presets",
+     "default": {}
+    },
+    "scenes": {
+     "type": "dict",
+     "title": "Scenes",
+     "default": {}
+    },
+    "playlists": {
+     "type": "dict",
+     "title": "Playlists",
+     "default": {}
+    },
+    "integrations": {
+     "type": "array",
+     "title": "Integrations",
+     "default": []
+    },
+    "transmission_mode": {
+     "type": "string",
+     "enum": [
+      "compressed",
+      "uncompressed"
+     ],
+     "title": "Transmission Mode",
+     "default": "compressed"
+    },
+    "visualisation_fps": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60,
+     "title": "Visualisation Fps",
+     "default": 30
+    },
+    "visualisation_maxlen": {
+     "type": "integer",
+     "minimum": 5,
+     "maximum": 65536,
+     "title": "Visualisation Maxlen",
+     "default": 81
+    },
+    "global_transitions": {
+     "type": "boolean",
+     "title": "Global Transitions",
+     "description": "Changes to any virtual's transitions apply to all other virtuals",
+     "default": true
+    },
+    "user_colors": {
+     "type": "dict",
+     "title": "User Colors",
+     "default": {}
+    },
+    "user_gradients": {
+     "type": "dict",
+     "title": "User Gradients",
+     "default": {}
+    },
+    "scan_on_startup": {
+     "type": "boolean",
+     "title": "Scan On Startup",
+     "default": false
+    },
+    "create_segments": {
+     "type": "boolean",
+     "title": "Create Segments",
+     "default": false
+    },
+    "flush_on_deactivate": {
+     "type": "boolean",
+     "title": "Flush On Deactivate",
+     "default": false
+    },
+    "wled_preferences": {
+     "type": "dict",
+     "title": "Wled Preferences",
+     "default": {}
+    },
+    "configuration_version": {
+     "type": "string",
+     "title": "Configuration Version",
+     "default": "2.3.6"
+    },
+    "global_brightness": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1.0,
+     "title": "Global Brightness",
+     "default": 1.0
+    },
+    "ui_brightness_boost": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1.0,
+     "title": "Ui Brightness Boost",
+     "default": 0.0
+    },
+    "startup_scene_id": {
+     "type": "string",
+     "title": "Startup Scene Id",
+     "default": ""
+    },
+    "startup_playlist_id": {
+     "type": "string",
+     "title": "Startup Playlist Id",
+     "default": ""
+    },
+    "lifx_broadcast_address": {
+     "type": "string",
+     "format": "ipv4",
+     "title": "Lifx Broadcast Address",
+     "default": "255.255.255.255"
+    },
+    "lifx_discovery_timeout": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 120,
+     "title": "Lifx Discovery Timeout",
+     "default": 30
+    },
+    "instance_id": {
+     "type": "string",
+     "title": "Instance Id",
+     "default": ""
+    },
+    "sendspin_servers": {
+     "type": "dict",
+     "title": "Sendspin Servers",
+     "default": {}
+    },
+    "sendspin_always_on": {
+     "type": "boolean",
+     "title": "Sendspin Always On",
+     "default": true
+    },
+    "now_playing": {
+     "type": "dict",
+     "title": "Now Playing",
+     "default": {}
+    },
+    "allowed_origins": {
+     "type": "list",
+     "validators": [
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Allowed Origins",
+     "description": "Extra web origins (e.g. \"https://ledfx.example.com\") allowed to use the API from a browser. \"*\" allows every origin",
+     "default": []
+    },
+    "allowed_hosts": {
+     "type": "list",
+     "validators": [
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Allowed Hosts",
+     "description": "Extra host names (e.g. \"ledfx.example.com\") that browsers may use to reach LedFx. \"*\" allows every name",
+     "default": []
+    },
+    "allow_null_origin": {
+     "type": "boolean",
+     "title": "Allow Null Origin",
+     "description": "Accept browser requests whose Origin is \"null\"",
+     "default": false
+    }
+   },
+   "permitted_keys": [
+    "host",
+    "port",
+    "port_s",
+    "dev_mode",
+    "scan_on_startup",
+    "create_segments",
+    "visualisation_fps",
+    "visualisation_maxlen",
+    "transmission_mode",
+    "global_transitions",
+    "global_brightness",
+    "melbank_collection",
+    "flush_on_deactivate",
+    "ui_brightness_boost",
+    "startup_scene_id",
+    "startup_playlist_id",
+    "lifx_broadcast_address",
+    "lifx_discovery_timeout",
+    "sendspin_always_on",
+    "allowed_origins",
+    "allowed_hosts",
+    "allow_null_origin"
+   ]
+  }
+ },
+ "devices": {
+  "adalight": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "com_port": {
+      "type": "string",
+      "enum": "<com_port>",
+      "title": "Com Port",
+      "description": "COM port for Adalight compatible device",
+      "default": "<com_port>"
+     },
+     "baudrate": {
+      "type": "integer",
+      "minimum": 115200,
+      "title": "Baudrate",
+      "description": "baudrate",
+      "default": 500000
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of individual pixels",
+      "default": 1
+     },
+     "color_order": {
+      "type": "string",
+      "enum": [
+       "RGB",
+       "RBG",
+       "GRB",
+       "BRG",
+       "GBR",
+       "BGR"
+      ],
+      "title": "Color Order",
+      "description": "Color order",
+      "default": "RGB"
+     }
+    },
+    "required": [
+     "name",
+     "com_port",
+     "baudrate",
+     "pixel_count",
+     "color_order"
+    ]
+   },
+   "id": "adalight"
+  },
+  "artnet": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of individual pixels",
+      "default": 1
+     },
+     "universe": {
+      "type": "integer",
+      "minimum": 0,
+      "title": "Universe",
+      "description": "DMX universe for the device",
+      "default": 0
+     },
+     "packet_size": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 512,
+      "title": "Packet Size",
+      "description": "Size of each DMX universe",
+      "default": 510
+     },
+     "pre_amble": {
+      "type": "string",
+      "title": "Pre Amble",
+      "description": "Channel bytes to insert before the RGB data",
+      "default": ""
+     },
+     "post_amble": {
+      "type": "string",
+      "title": "Post Amble",
+      "description": "Channel bytes to insert after the RGB data",
+      "default": ""
+     },
+     "pixels_per_device": {
+      "type": "integer",
+      "minimum": 0,
+      "title": "Pixels Per Device",
+      "description": "Number of pixels to consume per device. Pre and post ambles are repeated per device. By default (0) all pixels will be used by one instance",
+      "default": 0
+     },
+     "dmx_start_address": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 512,
+      "title": "Dmx Start Address",
+      "description": "The start address within the universe",
+      "default": 1
+     },
+     "even_packet_size": {
+      "type": "boolean",
+      "title": "Even Packet Size",
+      "description": "Whether to use even packet size",
+      "default": true
+     },
+     "rgb_order": {
+      "type": "string",
+      "enum": [
+       "RGB",
+       "RBG",
+       "GRB",
+       "GBR",
+       "BRG",
+       "BGR"
+      ],
+      "title": "Rgb Order",
+      "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
+      "default": "RGB"
+     },
+     "white_mode": {
+      "type": "string",
+      "enum": [
+       "None",
+       "Zero",
+       "Brighter",
+       "Accurate"
+      ],
+      "title": "White Mode",
+      "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
+      "default": "None"
+     },
+     "port": {
+      "type": "integer",
+      "title": "Port",
+      "description": "port",
+      "default": 6454
+     }
+    },
+    "required": [
+     "name",
+     "ip_address",
+     "pixel_count"
+    ]
+   },
+   "id": "artnet"
+  },
+  "ddp": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of individual pixels",
+      "default": 1
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "Port for the UDP device",
+      "default": 4048
+     },
+     "destination_id": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255,
+      "title": "Destination Id",
+      "description": "DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
+      "default": 1
+     }
+    },
+    "required": [
+     "name",
+     "ip_address",
+     "pixel_count",
+     "port"
+    ]
+   },
+   "id": "ddp"
+  },
+  "dummy": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of individual pixels",
+      "default": 1
+     }
+    },
+    "required": [
+     "name",
+     "pixel_count"
+    ]
+   },
+   "id": "dummy"
+  },
+  "e131": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of individual pixels",
+      "default": 1
+     },
+     "universe": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Universe",
+      "description": "DMX universe for the device",
+      "default": 1
+     },
+     "universe_size": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Universe Size",
+      "description": "Size of each DMX universe",
+      "default": 510
+     },
+     "channel_offset": {
+      "type": "integer",
+      "minimum": 0,
+      "title": "Channel Offset",
+      "description": "Channel offset within the DMX universe",
+      "default": 0
+     },
+     "packet_priority": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 200,
+      "title": "Packet Priority",
+      "description": "Priority given to the sACN packets for this device",
+      "default": 100
+     }
+    },
+    "required": [
+     "name",
+     "ip_address",
+     "pixel_count"
+    ]
+   },
+   "id": "e131"
+  },
+  "govee": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of segments (seen in app)",
+      "default": 1
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ignore_status": {
+      "type": "boolean",
+      "title": "Ignore Status",
+      "description": "Bypass check for device status check response on port 4003",
+      "default": false
+     },
+     "stretch_to_fit": {
+      "type": "boolean",
+      "title": "Stretch To Fit",
+      "description": "Some archane setting to make the pixel pattern stretch to fit the device",
+      "default": false
+     }
+    },
+    "required": [
+     "name",
+     "ip_address",
+     "pixel_count"
+    ]
+   },
+   "id": "govee"
+  },
+  "hue": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the Hue bridge"
+     },
+     "group_name": {
+      "type": "string",
+      "title": "Group Name",
+      "description": "Entertainment zone group name"
+     },
+     "udp_port": {
+      "type": "integer",
+      "title": "Udp Port",
+      "description": "port",
+      "default": 2100
+     }
+    },
+    "required": [
+     "name",
+     "ip_address",
+     "group_name"
+    ]
+   },
+   "id": "hue"
+  },
+  "launchpad": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of individual pixels",
+      "default": 81
+     },
+     "rows": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Rows",
+      "description": "Number of individual rows",
+      "default": 9
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "Icon for the device*",
+      "default": "launchpad"
+     },
+     "create_segments": {
+      "type": "boolean",
+      "title": "Create Segments",
+      "description": "Auto-Generate a virtual for each segments",
+      "default": false
+     },
+     "alpha_options": {
+      "type": "boolean",
+      "title": "Alpha Options",
+      "description": "Dark and dangerous features of the damned",
+      "default": false
+     },
+     "diag": {
+      "type": "boolean",
+      "title": "Diag",
+      "description": "enable timing diagnostics in logger",
+      "default": false
+     }
+    },
+    "required": [
+     "name",
+     "pixel_count",
+     "rows"
+    ]
+   },
+   "id": "launchpad"
+  },
+  "lifx": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of pixels (auto-detected on connect)",
+      "default": 1
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     }
+    },
+    "required": [
+     "name",
+     "ip_address"
+    ]
+   },
+   "id": "lifx"
+  },
+  "nanoleaf": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "port": {
+      "type": "integer",
+      "title": "Port",
+      "description": "port",
+      "default": 16021
+     },
+     "udp_port": {
+      "type": "integer",
+      "title": "Udp Port",
+      "description": "port",
+      "default": 60222
+     },
+     "auth_token": {
+      "type": "string",
+      "title": "Auth Token",
+      "description": "Auth token"
+     },
+     "sync_mode": {
+      "type": "string",
+      "enum": [
+       "TCP",
+       "UDP"
+      ],
+      "title": "Sync Mode",
+      "description": "Streaming protocol to Nanoleaf device",
+      "default": "UDP"
+     }
+    },
+    "required": [
+     "name",
+     "ip_address"
+    ]
+   },
+   "id": "nanoleaf"
+  },
+  "open_pixel_control": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of individual pixels",
+      "default": 1
+     },
+     "channel": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255,
+      "title": "Channel",
+      "description": "Channel to send pixel data",
+      "default": 0
+     }
+    },
+    "required": [
+     "name",
+     "ip_address",
+     "pixel_count",
+     "channel"
+    ]
+   },
+   "id": "open_pixel_control"
+  },
+  "openrgb": {
+   "schema": {
+    "properties": {
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "openrgb_id": {
+      "type": "integer",
+      "minimum": 0,
+      "title": "Openrgb Id",
+      "description": "ID of OpenRGB device (within OpenRGB).",
+      "default": 0
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of individual pixels",
+      "default": 1
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "Port for the UDP device",
+      "default": 6742
+     }
+    },
+    "required": [
+     "ip_address",
+     "name",
+     "openrgb_id",
+     "pixel_count",
+     "port"
+    ]
+   },
+   "id": "openrgb"
+  },
+  "osc": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "Port of the OSC server",
+      "default": 9000
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "The amount of channels OR if address_type == Three_addresses then this is the amount of RGB subsequent addresses (set to 3 if your addresses are defined like R,G,B,R,G,B)",
+      "default": 1
+     },
+     "send_type": {
+      "type": "string",
+      "enum": [
+       "One_Argument",
+       "Three_Arguments",
+       "Three_Addresses",
+       "All_To_One"
+      ],
+      "title": "Send Type",
+      "description": "One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]",
+      "default": "One_Argument"
+     },
+     "starting_addr": {
+      "type": "integer",
+      "minimum": 0,
+      "title": "Starting Addr",
+      "description": "Starting address/id of the OSC device",
+      "default": 0
+     },
+     "path": {
+      "type": "string",
+      "title": "Path",
+      "description": "The OSC Path to send to - Placeholders: {address} -> this will start at the starting_addr and count up",
+      "default": "/0/dmx/{address}"
+     }
+    },
+    "required": [
+     "name",
+     "ip_address",
+     "port",
+     "pixel_count",
+     "send_type",
+     "starting_addr",
+     "path"
+    ]
+   },
+   "id": "osc"
+  },
+  "rpi_ws281x": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of individual pixels",
+      "default": 1
+     },
+     "gpio_pin": {
+      "type": "string",
+      "enum": [
+       10,
+       12,
+       13,
+       18,
+       21
+      ],
+      "title": "Gpio Pin",
+      "description": "Raspberry Pi GPIO pin your LEDs are connected to",
+      "default": 10
+     },
+     "color_order": {
+      "type": "string",
+      "enum": [
+       "RGB",
+       "RBG",
+       "GRB",
+       "GBR",
+       "BRG",
+       "BGR"
+      ],
+      "title": "Color Order",
+      "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
+      "default": "RGB"
+     },
+     "white_mode": {
+      "type": "string",
+      "enum": [
+       "None",
+       "Zero",
+       "Brighter",
+       "Accurate"
+      ],
+      "title": "White Mode",
+      "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
+      "default": "None"
+     }
+    },
+    "required": [
+     "name",
+     "pixel_count",
+     "gpio_pin"
+    ]
+   },
+   "id": "rpi_ws281x"
+  },
+  "twinkly_squares": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "panel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Panel Count",
+      "description": "Number of 8x8 Twinkly Squares panels",
+      "default": 1
+     }
+    },
+    "required": [
+     "name",
+     "ip_address",
+     "panel_count"
+    ]
+   },
+   "id": "twinkly_squares"
+  },
+  "udp": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of individual pixels",
+      "default": 1
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "Port for the UDP device",
+      "default": 21324
+     },
+     "udp_packet_type": {
+      "type": "string",
+      "enum": [
+       "DRGB",
+       "WARLS",
+       "DRGBW",
+       "DNRGB",
+       "adaptive_smallest",
+       "RGB (HyperHDR)"
+      ],
+      "title": "Udp Packet Type",
+      "description": "RGB packet encoding",
+      "default": "DRGB"
+     },
+     "timeout": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255,
+      "title": "Timeout",
+      "description": "Seconds to wait after the last received packet to yield device control",
+      "default": 1
+     },
+     "minimise_traffic": {
+      "type": "boolean",
+      "title": "Minimise Traffic",
+      "description": "Won't send updates if nothing has changed on the LED device",
+      "default": true
+     }
+    },
+    "required": [
+     "name",
+     "ip_address",
+     "pixel_count",
+     "port",
+     "udp_packet_type"
+    ]
+   },
+   "id": "udp"
+  },
+  "wled": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "sync_mode": {
+      "type": "string",
+      "enum": [
+       "DDP",
+       "UDP",
+       "E131"
+      ],
+      "title": "Sync Mode",
+      "description": "Streaming protocol to WLED device. Recommended: DDP for 0.13 or later. Use UDP for older versions.",
+      "default": "DDP"
+     },
+     "timeout": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255,
+      "title": "Timeout",
+      "description": "Time between LedFx effect off and WLED effect activate",
+      "default": 1
+     },
+     "create_segments": {
+      "type": "boolean",
+      "title": "Create Segments",
+      "description": "Import WLED segments into LedFx",
+      "default": false
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "Icon for the device*",
+      "default": "wled"
+     }
+    },
+    "required": [
+     "name",
+     "ip_address"
+    ]
+   },
+   "id": "wled"
+  },
+  "zengee": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "pixel_count": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Pixel Count",
+      "description": "Number of individual pixels",
+      "default": 1
+     }
+    },
+    "required": [
+     "name",
+     "ip_address",
+     "pixel_count"
+    ]
+   },
+   "id": "zengee"
   }
  },
  "effects": {
@@ -2756,7 +3839,7 @@
       "maximum": 5,
       "title": "Peak Percent",
       "description": "Size of the tracer bar that follows a filtered value",
-      "default": 1.0
+      "default": 1
      },
      "peak_decay": {
       "type": "number",
@@ -9154,7 +10237,7 @@
       "maximum": 5,
       "title": "Peak Percent",
       "description": "% size of peak indicator that follows the filtered volume",
-      "default": 1.0
+      "default": 1
      },
      "max_volume": {
       "type": "number",
@@ -9572,6 +10655,190 @@
    ]
   }
  },
+ "integrations": {
+  "mqtt": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Name of this integration instance and associated settings",
+      "default": "MQTT"
+     },
+     "topic": {
+      "type": "string",
+      "title": "Topic",
+      "description": "Description of this integration",
+      "default": ""
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "MQTT ip address",
+      "default": "127.0.0.1"
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "MQTT port",
+      "default": 1883
+     },
+     "username": {
+      "type": "string",
+      "title": "Username",
+      "description": "MQTT username",
+      "default": ""
+     },
+     "password": {
+      "type": "string",
+      "title": "Password",
+      "description": "MQTT password",
+      "default": ""
+     }
+    },
+    "required": [
+     "name",
+     "topic",
+     "ip_address",
+     "port"
+    ]
+   },
+   "id": "mqtt",
+   "name": "MQTT",
+   "description": "MQTT Integration",
+   "beta": true
+  },
+  "mqtt_hass": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Name of this HomeAssistant instance",
+      "default": "Home Assistant"
+     },
+     "topic": {
+      "type": "string",
+      "title": "Topic",
+      "description": "HomeAssistant's discovery prefix",
+      "default": "homeassistant"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "MQTT ip address",
+      "default": "127.0.0.1"
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "MQTT port",
+      "default": 1883
+     },
+     "username": {
+      "type": "string",
+      "title": "Username",
+      "description": "MQTT username",
+      "default": ""
+     },
+     "password": {
+      "type": "string",
+      "title": "Password",
+      "description": "MQTT password",
+      "default": ""
+     },
+     "description": {
+      "type": "string",
+      "title": "Description",
+      "description": "Internal Description",
+      "default": "MQTT Integration with auto-discovery"
+     }
+    },
+    "required": [
+     "name",
+     "topic",
+     "ip_address",
+     "port"
+    ]
+   },
+   "id": "mqtt_hass",
+   "name": "Home Assistant MQTT",
+   "description": "MQTT Integration for Home Assistant",
+   "beta": true
+  },
+  "qlc": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Name of this integration instance and associated settings",
+      "default": "QLC+"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description",
+      "description": "Description of this integration",
+      "default": "Web Api Integration for Q Light Controller Plus"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "QLC+ ip address",
+      "default": "127.0.0.1"
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "QLC+ port",
+      "default": 9999
+     }
+    },
+    "required": [
+     "name",
+     "description",
+     "ip_address",
+     "port"
+    ]
+   },
+   "id": "qlc",
+   "name": "QLC+",
+   "description": "Web Api Integration for Q Light Controller Plus",
+   "beta": false
+  },
+  "spotify": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Name of this integration instance and associated settings",
+      "default": "Spotify"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description",
+      "description": "Description of this integration",
+      "default": "Activate scenes with Spotify"
+     }
+    },
+    "required": [
+     "name",
+     "description"
+    ]
+   },
+   "id": "spotify",
+   "name": "Spotify",
+   "description": "Activate scenes with Spotify Connect [BETA]. Requires Spotify Premium.",
+   "beta": false
+  }
+ },
  "melbank_collection": {
   "schema": {
    "properties": {
@@ -9601,257 +10868,207 @@
    ]
   }
  },
- "core": {
+ "melbanks": {
   "schema": {
    "properties": {
-    "host": {
-     "type": "string",
-     "title": "Host",
-     "default": "0.0.0.0"
-    },
-    "hosts": {
-     "type": "array",
-     "title": "Hosts",
-     "default": []
-    },
-    "port": {
+    "samples": {
      "type": "integer",
-     "title": "Port",
-     "default": 8888
+     "minimum": 0,
+     "maximum": 100,
+     "title": "Samples",
+     "default": 24
     },
-    "port_s": {
-     "type": "integer",
-     "title": "Port S",
-     "default": 8443
+    "peak_isolation": {
+     "type": "number",
+     "minimum": 0.0,
+     "maximum": 0.99,
+     "title": "Peak Isolation",
+     "default": 0.4
     },
-    "dev_mode": {
-     "type": "boolean",
-     "title": "Dev Mode",
-     "default": false
-    },
-    "devices": {
-     "type": "array",
-     "title": "Devices",
-     "default": []
-    },
-    "virtuals": {
-     "type": "array",
-     "title": "Virtuals",
-     "default": []
-    },
-    "audio": {
-     "type": "dict",
-     "title": "Audio",
-     "default": {}
-    },
-    "melbank_collection": {
-     "type": "array",
-     "title": "Melbank Collection",
-     "default": []
-    },
-    "melbanks": {
-     "type": "dict",
-     "title": "Melbanks",
-     "default": {}
-    },
-    "ledfx_presets": {
-     "type": "dict",
-     "title": "Ledfx Presets",
-     "default": {}
-    },
-    "user_presets": {
-     "type": "dict",
-     "title": "User Presets",
-     "default": {}
-    },
-    "scenes": {
-     "type": "dict",
-     "title": "Scenes",
-     "default": {}
-    },
-    "playlists": {
-     "type": "dict",
-     "title": "Playlists",
-     "default": {}
-    },
-    "integrations": {
-     "type": "array",
-     "title": "Integrations",
-     "default": []
-    },
-    "transmission_mode": {
+    "coeffs_type": {
      "type": "string",
      "enum": [
-      "compressed",
-      "uncompressed"
+      "matt_mel",
+      "triangle",
+      "bark",
+      "mel",
+      "htk",
+      "scott",
+      "scott_mel"
      ],
-     "title": "Transmission Mode",
-     "default": "compressed"
+     "title": "Coeffs Type",
+     "default": "matt_mel"
     },
-    "visualisation_fps": {
-     "type": "integer",
-     "minimum": 1,
-     "maximum": 60,
-     "title": "Visualisation Fps",
-     "default": 30
-    },
-    "visualisation_maxlen": {
-     "type": "integer",
-     "minimum": 5,
-     "maximum": 65536,
-     "title": "Visualisation Maxlen",
-     "default": 81
-    },
-    "global_transitions": {
-     "type": "boolean",
-     "title": "Global Transitions",
-     "description": "Changes to any virtual's transitions apply to all other virtuals",
-     "default": true
-    },
-    "user_colors": {
-     "type": "dict",
-     "title": "User Colors",
-     "default": {}
-    },
-    "user_gradients": {
-     "type": "dict",
-     "title": "User Gradients",
-     "default": {}
-    },
-    "scan_on_startup": {
-     "type": "boolean",
-     "title": "Scan On Startup",
-     "default": false
-    },
-    "create_segments": {
-     "type": "boolean",
-     "title": "Create Segments",
-     "default": false
-    },
-    "flush_on_deactivate": {
-     "type": "boolean",
-     "title": "Flush On Deactivate",
-     "default": false
-    },
-    "wled_preferences": {
-     "type": "dict",
-     "title": "Wled Preferences",
-     "default": {}
-    },
-    "configuration_version": {
-     "type": "string",
-     "title": "Configuration Version",
-     "default": "2.3.6"
-    },
-    "global_brightness": {
-     "type": "number",
-     "minimum": 0,
-     "maximum": 1.0,
-     "title": "Global Brightness",
-     "default": 1.0
-    },
-    "ui_brightness_boost": {
-     "type": "number",
-     "minimum": 0,
-     "maximum": 1.0,
-     "title": "Ui Brightness Boost",
-     "default": 0.0
-    },
-    "startup_scene_id": {
-     "type": "string",
-     "title": "Startup Scene Id",
-     "default": ""
-    },
-    "startup_playlist_id": {
-     "type": "string",
-     "title": "Startup Playlist Id",
-     "default": ""
-    },
-    "lifx_broadcast_address": {
-     "type": "string",
-     "format": "ipv4",
-     "title": "Lifx Broadcast Address",
-     "default": "255.255.255.255"
-    },
-    "lifx_discovery_timeout": {
-     "type": "integer",
-     "minimum": 1,
-     "maximum": 120,
-     "title": "Lifx Discovery Timeout",
-     "default": 30
-    },
-    "instance_id": {
-     "type": "string",
-     "title": "Instance Id",
-     "default": ""
-    },
-    "sendspin_servers": {
-     "type": "dict",
-     "title": "Sendspin Servers",
-     "default": {}
-    },
-    "sendspin_always_on": {
-     "type": "boolean",
-     "title": "Sendspin Always On",
-     "default": true
-    },
-    "now_playing": {
-     "type": "dict",
-     "title": "Now Playing",
-     "default": {}
-    },
-    "allowed_origins": {
+    "max_frequencies": {
      "type": "list",
      "validators": [
       {
-       "type": "string"
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 15000
       }
      ],
-     "title": "Allowed Origins",
-     "description": "Extra web origins (e.g. \"https://ledfx.example.com\") allowed to use the API from a browser. \"*\" allows every origin",
-     "default": []
+     "title": "Max Frequencies",
+     "default": [
+      350,
+      2000,
+      15000
+     ]
     },
-    "allowed_hosts": {
-     "type": "list",
-     "validators": [
-      {
-       "type": "string"
-      }
+    "min_frequency": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 15000,
+     "title": "Min Frequency",
+     "default": 20
+    },
+    "normalization": {
+     "type": "string",
+     "enum": [
+      "gain",
+      "pcen"
      ],
-     "title": "Allowed Hosts",
-     "description": "Extra host names (e.g. \"ledfx.example.com\") that browsers may use to reach LedFx. \"*\" allows every name",
-     "default": []
+     "title": "Normalization",
+     "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible.",
+     "default": "gain"
     },
-    "allow_null_origin": {
-     "type": "boolean",
-     "title": "Allow Null Origin",
-     "description": "Accept browser requests whose Origin is \"null\"",
-     "default": false
+    "pcen_time_constant": {
+     "type": "number",
+     "minimum": 0.05,
+     "maximum": 10.0,
+     "title": "Pcen Time Constant",
+     "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
+     "default": 0.4
     }
    },
    "permitted_keys": [
-    "host",
-    "port",
-    "port_s",
-    "dev_mode",
-    "scan_on_startup",
-    "create_segments",
-    "visualisation_fps",
-    "visualisation_maxlen",
-    "transmission_mode",
-    "global_transitions",
-    "global_brightness",
-    "melbank_collection",
-    "flush_on_deactivate",
-    "ui_brightness_boost",
-    "startup_scene_id",
-    "startup_playlist_id",
-    "lifx_broadcast_address",
-    "lifx_discovery_timeout",
-    "sendspin_always_on",
-    "allowed_origins",
-    "allowed_hosts",
-    "allow_null_origin"
+    "max_frequencies",
+    "min_frequency",
+    "peak_isolation",
+    "coeffs_type",
+    "samples",
+    "normalization",
+    "pcen_time_constant"
+   ]
+  }
+ },
+ "virtuals": {
+  "schema": {
+   "properties": {
+    "name": {
+     "type": "string",
+     "title": "Name",
+     "description": "Friendly name for the device"
+    },
+    "mapping": {
+     "type": "string",
+     "enum": [
+      "span",
+      "copy"
+     ],
+     "title": "Mapping",
+     "description": "Span: Effect spans all segments. Copy: Effect copied on each segment",
+     "default": "span"
+    },
+    "complex_segments": {
+     "type": "boolean",
+     "title": "Complex Segments",
+     "description": "Use complex segment mapping mode for performance",
+     "default": false
+    },
+    "grouping": {
+     "type": "integer",
+     "minimum": 0,
+     "title": "Grouping",
+     "description": "Number of physical pixels to combine into larger virtual pixel groups",
+     "default": 1
+    },
+    "icon_name": {
+     "type": "string",
+     "title": "Icon Name",
+     "description": "Icon for the device*",
+     "default": "mdi:led-strip-variant"
+    },
+    "max_brightness": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "title": "Max Brightness",
+     "description": "Max brightness for the device",
+     "default": 1.0
+    },
+    "center_offset": {
+     "type": "integer",
+     "title": "Center Offset",
+     "description": "Number of pixels from the perceived center of the device",
+     "default": 0
+    },
+    "preview_only": {
+     "type": "boolean",
+     "title": "Preview Only",
+     "description": "Preview the pixels without updating the devices",
+     "default": false
+    },
+    "transition_time": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 5,
+     "title": "Transition Time",
+     "description": "Length of transition between effects",
+     "default": 0.4
+    },
+    "transition_mode": {
+     "type": "string",
+     "enum": [
+      "Add",
+      "Dissolve",
+      "Push",
+      "Slide",
+      "Iris",
+      "Through White",
+      "Through Black",
+      "None"
+     ],
+     "title": "Transition Mode",
+     "description": "Type of transition between effects",
+     "default": "Add"
+    },
+    "frequency_min": {
+     "type": "integer",
+     "minimum": 20,
+     "maximum": 15000,
+     "title": "Frequency Min",
+     "description": "Lowest frequency for this virtual's audio reactive effects",
+     "default": 20
+    },
+    "frequency_max": {
+     "type": "integer",
+     "minimum": 20,
+     "maximum": 15000,
+     "title": "Frequency Max",
+     "description": "Highest frequency for this virtual's audio reactive effects",
+     "default": 15000
+    },
+    "rows": {
+     "type": "integer",
+     "minimum": 1,
+     "title": "Rows",
+     "description": "Amount of rows. > 1 if this virtual is a matrix",
+     "default": 1
+    },
+    "rotate": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 3,
+     "title": "Rotate",
+     "description": "90 Degree rotations",
+     "default": 0
+    }
+   },
+   "required": [
+    "name",
+    "mapping",
+    "grouping"
    ]
   }
  },
@@ -9987,1223 +11204,6 @@
     "dmx_address_start",
     "inactivity_timeout"
    ]
-  }
- },
- "devices": {
-  "adalight": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "com_port": {
-      "type": "string",
-      "enum": "<com_port>",
-      "title": "Com Port",
-      "description": "COM port for Adalight compatible device",
-      "default": "<com_port>"
-     },
-     "baudrate": {
-      "type": "integer",
-      "minimum": 115200,
-      "title": "Baudrate",
-      "description": "baudrate",
-      "default": 500000
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of individual pixels",
-      "default": 1
-     },
-     "color_order": {
-      "type": "string",
-      "enum": [
-       "RGB",
-       "RBG",
-       "GRB",
-       "BRG",
-       "GBR",
-       "BGR"
-      ],
-      "title": "Color Order",
-      "description": "Color order",
-      "default": "RGB"
-     }
-    },
-    "required": [
-     "name",
-     "com_port",
-     "baudrate",
-     "pixel_count",
-     "color_order"
-    ]
-   },
-   "id": "adalight"
-  },
-  "artnet": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of individual pixels",
-      "default": 1
-     },
-     "universe": {
-      "type": "integer",
-      "minimum": 0,
-      "title": "Universe",
-      "description": "DMX universe for the device",
-      "default": 0
-     },
-     "packet_size": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 512,
-      "title": "Packet Size",
-      "description": "Size of each DMX universe",
-      "default": 510
-     },
-     "pre_amble": {
-      "type": "string",
-      "title": "Pre Amble",
-      "description": "Channel bytes to insert before the RGB data",
-      "default": ""
-     },
-     "post_amble": {
-      "type": "string",
-      "title": "Post Amble",
-      "description": "Channel bytes to insert after the RGB data",
-      "default": ""
-     },
-     "pixels_per_device": {
-      "type": "integer",
-      "minimum": 0,
-      "title": "Pixels Per Device",
-      "description": "Number of pixels to consume per device. Pre and post ambles are repeated per device. By default (0) all pixels will be used by one instance",
-      "default": 0
-     },
-     "dmx_start_address": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 512,
-      "title": "Dmx Start Address",
-      "description": "The start address within the universe",
-      "default": 1
-     },
-     "even_packet_size": {
-      "type": "boolean",
-      "title": "Even Packet Size",
-      "description": "Whether to use even packet size",
-      "default": true
-     },
-     "rgb_order": {
-      "type": "string",
-      "enum": [
-       "RGB",
-       "RBG",
-       "GRB",
-       "GBR",
-       "BRG",
-       "BGR"
-      ],
-      "title": "Rgb Order",
-      "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
-      "default": "RGB"
-     },
-     "white_mode": {
-      "type": "string",
-      "enum": [
-       "None",
-       "Zero",
-       "Brighter",
-       "Accurate"
-      ],
-      "title": "White Mode",
-      "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
-      "default": "None"
-     },
-     "port": {
-      "type": "integer",
-      "title": "Port",
-      "description": "port",
-      "default": 6454
-     }
-    },
-    "required": [
-     "name",
-     "ip_address",
-     "pixel_count"
-    ]
-   },
-   "id": "artnet"
-  },
-  "ddp": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of individual pixels",
-      "default": 1
-     },
-     "port": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535,
-      "title": "Port",
-      "description": "Port for the UDP device",
-      "default": 4048
-     },
-     "destination_id": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 255,
-      "title": "Destination Id",
-      "description": "DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
-      "default": 1
-     }
-    },
-    "required": [
-     "name",
-     "ip_address",
-     "pixel_count",
-     "port"
-    ]
-   },
-   "id": "ddp"
-  },
-  "dummy": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of individual pixels",
-      "default": 1
-     }
-    },
-    "required": [
-     "name",
-     "pixel_count"
-    ]
-   },
-   "id": "dummy"
-  },
-  "e131": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of individual pixels",
-      "default": 1
-     },
-     "universe": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Universe",
-      "description": "DMX universe for the device",
-      "default": 1
-     },
-     "universe_size": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Universe Size",
-      "description": "Size of each DMX universe",
-      "default": 510
-     },
-     "channel_offset": {
-      "type": "integer",
-      "minimum": 0,
-      "title": "Channel Offset",
-      "description": "Channel offset within the DMX universe",
-      "default": 0
-     },
-     "packet_priority": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 200,
-      "title": "Packet Priority",
-      "description": "Priority given to the sACN packets for this device",
-      "default": 100
-     }
-    },
-    "required": [
-     "name",
-     "ip_address",
-     "pixel_count"
-    ]
-   },
-   "id": "e131"
-  },
-  "govee": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of segments (seen in app)",
-      "default": 1
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ignore_status": {
-      "type": "boolean",
-      "title": "Ignore Status",
-      "description": "Bypass check for device status check response on port 4003",
-      "default": false
-     },
-     "stretch_to_fit": {
-      "type": "boolean",
-      "title": "Stretch To Fit",
-      "description": "Some archane setting to make the pixel pattern stretch to fit the device",
-      "default": false
-     }
-    },
-    "required": [
-     "name",
-     "ip_address",
-     "pixel_count"
-    ]
-   },
-   "id": "govee"
-  },
-  "hue": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the Hue bridge"
-     },
-     "group_name": {
-      "type": "string",
-      "title": "Group Name",
-      "description": "Entertainment zone group name"
-     },
-     "udp_port": {
-      "type": "integer",
-      "title": "Udp Port",
-      "description": "port",
-      "default": 2100
-     }
-    },
-    "required": [
-     "name",
-     "ip_address",
-     "group_name"
-    ]
-   },
-   "id": "hue"
-  },
-  "launchpad": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of individual pixels",
-      "default": 81
-     },
-     "rows": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Rows",
-      "description": "Number of individual rows",
-      "default": 9
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "Icon for the device*",
-      "default": "launchpad"
-     },
-     "create_segments": {
-      "type": "boolean",
-      "title": "Create Segments",
-      "description": "Auto-Generate a virtual for each segments",
-      "default": false
-     },
-     "alpha_options": {
-      "type": "boolean",
-      "title": "Alpha Options",
-      "description": "Dark and dangerous features of the damned",
-      "default": false
-     },
-     "diag": {
-      "type": "boolean",
-      "title": "Diag",
-      "description": "enable timing diagnostics in logger",
-      "default": false
-     }
-    },
-    "required": [
-     "name",
-     "pixel_count",
-     "rows"
-    ]
-   },
-   "id": "launchpad"
-  },
-  "lifx": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of pixels (auto-detected on connect)",
-      "default": 1
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     }
-    },
-    "required": [
-     "name",
-     "ip_address"
-    ]
-   },
-   "id": "lifx"
-  },
-  "nanoleaf": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "port": {
-      "type": "integer",
-      "title": "Port",
-      "description": "port",
-      "default": 16021
-     },
-     "udp_port": {
-      "type": "integer",
-      "title": "Udp Port",
-      "description": "port",
-      "default": 60222
-     },
-     "auth_token": {
-      "type": "string",
-      "title": "Auth Token",
-      "description": "Auth token"
-     },
-     "sync_mode": {
-      "type": "string",
-      "enum": [
-       "TCP",
-       "UDP"
-      ],
-      "title": "Sync Mode",
-      "description": "Streaming protocol to Nanoleaf device",
-      "default": "UDP"
-     }
-    },
-    "required": [
-     "name",
-     "ip_address"
-    ]
-   },
-   "id": "nanoleaf"
-  },
-  "open_pixel_control": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of individual pixels",
-      "default": 1
-     },
-     "channel": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255,
-      "title": "Channel",
-      "description": "Channel to send pixel data",
-      "default": 0
-     }
-    },
-    "required": [
-     "name",
-     "ip_address",
-     "pixel_count",
-     "channel"
-    ]
-   },
-   "id": "open_pixel_control"
-  },
-  "openrgb": {
-   "schema": {
-    "properties": {
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "openrgb_id": {
-      "type": "integer",
-      "minimum": 0,
-      "title": "Openrgb Id",
-      "description": "ID of OpenRGB device (within OpenRGB).",
-      "default": 0
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of individual pixels",
-      "default": 1
-     },
-     "port": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535,
-      "title": "Port",
-      "description": "Port for the UDP device",
-      "default": 6742
-     }
-    },
-    "required": [
-     "ip_address",
-     "name",
-     "openrgb_id",
-     "pixel_count",
-     "port"
-    ]
-   },
-   "id": "openrgb"
-  },
-  "osc": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "port": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535,
-      "title": "Port",
-      "description": "Port of the OSC server",
-      "default": 9000
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "The amount of channels OR if address_type == Three_addresses then this is the amount of RGB subsequent addresses (set to 3 if your addresses are defined like R,G,B,R,G,B)",
-      "default": 1
-     },
-     "send_type": {
-      "type": "string",
-      "enum": [
-       "One_Argument",
-       "Three_Arguments",
-       "Three_Addresses",
-       "All_To_One"
-      ],
-      "title": "Send Type",
-      "description": "One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]",
-      "default": "One_Argument"
-     },
-     "starting_addr": {
-      "type": "integer",
-      "minimum": 0,
-      "title": "Starting Addr",
-      "description": "Starting address/id of the OSC device",
-      "default": 0
-     },
-     "path": {
-      "type": "string",
-      "title": "Path",
-      "description": "The OSC Path to send to - Placeholders: {address} -> this will start at the starting_addr and count up",
-      "default": "/0/dmx/{address}"
-     }
-    },
-    "required": [
-     "name",
-     "ip_address",
-     "port",
-     "pixel_count",
-     "send_type",
-     "starting_addr",
-     "path"
-    ]
-   },
-   "id": "osc"
-  },
-  "rpi_ws281x": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of individual pixels",
-      "default": 1
-     },
-     "gpio_pin": {
-      "type": "string",
-      "enum": [
-       10,
-       12,
-       13,
-       18,
-       21
-      ],
-      "title": "Gpio Pin",
-      "description": "Raspberry Pi GPIO pin your LEDs are connected to",
-      "default": 10
-     },
-     "color_order": {
-      "type": "string",
-      "enum": [
-       "RGB",
-       "RBG",
-       "GRB",
-       "GBR",
-       "BRG",
-       "BGR"
-      ],
-      "title": "Color Order",
-      "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
-      "default": "RGB"
-     },
-     "white_mode": {
-      "type": "string",
-      "enum": [
-       "None",
-       "Zero",
-       "Brighter",
-       "Accurate"
-      ],
-      "title": "White Mode",
-      "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
-      "default": "None"
-     }
-    },
-    "required": [
-     "name",
-     "pixel_count",
-     "gpio_pin"
-    ]
-   },
-   "id": "rpi_ws281x"
-  },
-  "twinkly_squares": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "panel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Panel Count",
-      "description": "Number of 8x8 Twinkly Squares panels",
-      "default": 1
-     }
-    },
-    "required": [
-     "name",
-     "ip_address",
-     "panel_count"
-    ]
-   },
-   "id": "twinkly_squares"
-  },
-  "udp": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of individual pixels",
-      "default": 1
-     },
-     "port": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65535,
-      "title": "Port",
-      "description": "Port for the UDP device",
-      "default": 21324
-     },
-     "udp_packet_type": {
-      "type": "string",
-      "enum": [
-       "DRGB",
-       "WARLS",
-       "DRGBW",
-       "DNRGB",
-       "adaptive_smallest",
-       "RGB (HyperHDR)"
-      ],
-      "title": "Udp Packet Type",
-      "description": "RGB packet encoding",
-      "default": "DRGB"
-     },
-     "timeout": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 255,
-      "title": "Timeout",
-      "description": "Seconds to wait after the last received packet to yield device control",
-      "default": 1
-     },
-     "minimise_traffic": {
-      "type": "boolean",
-      "title": "Minimise Traffic",
-      "description": "Won't send updates if nothing has changed on the LED device",
-      "default": true
-     }
-    },
-    "required": [
-     "name",
-     "ip_address",
-     "pixel_count",
-     "port",
-     "udp_packet_type"
-    ]
-   },
-   "id": "udp"
-  },
-  "wled": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "sync_mode": {
-      "type": "string",
-      "enum": [
-       "DDP",
-       "UDP",
-       "E131"
-      ],
-      "title": "Sync Mode",
-      "description": "Streaming protocol to WLED device. Recommended: DDP for 0.13 or later. Use UDP for older versions.",
-      "default": "DDP"
-     },
-     "timeout": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255,
-      "title": "Timeout",
-      "description": "Time between LedFx effect off and WLED effect activate",
-      "default": 1
-     },
-     "create_segments": {
-      "type": "boolean",
-      "title": "Create Segments",
-      "description": "Import WLED segments into LedFx",
-      "default": false
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "Icon for the device*",
-      "default": "wled"
-     }
-    },
-    "required": [
-     "name",
-     "ip_address"
-    ]
-   },
-   "id": "wled"
-  },
-  "zengee": {
-   "schema": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "title": "Name",
-      "description": "Friendly name for the device"
-     },
-     "icon_name": {
-      "type": "string",
-      "title": "Icon Name",
-      "description": "https://material-ui.com/components/material-icons/",
-      "default": "mdi:led-strip"
-     },
-     "center_offset": {
-      "type": "integer",
-      "title": "Center Offset",
-      "description": "Number of pixels from the perceived center of the device",
-      "default": 0
-     },
-     "refresh_rate": {
-      "type": "int",
-      "enum": "<fps>",
-      "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
-     },
-     "ip_address": {
-      "type": "string",
-      "title": "Ip Address",
-      "description": "Hostname or IP address of the device"
-     },
-     "pixel_count": {
-      "type": "integer",
-      "minimum": 1,
-      "title": "Pixel Count",
-      "description": "Number of individual pixels",
-      "default": 1
-     }
-    },
-    "required": [
-     "name",
-     "ip_address",
-     "pixel_count"
-    ]
-   },
-   "id": "zengee"
   }
  }
 }

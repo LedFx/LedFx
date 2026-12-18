@@ -90,8 +90,10 @@ def property_orders(payload: object, path: str = "") -> list[list[str]]:
     return orders
 
 
-def write_snapshot() -> None:
-    os.makedirs(os.path.dirname(SNAPSHOT), exist_ok=True)
-    with open(SNAPSHOT, "w", encoding="utf-8") as file:
+def write_snapshot(path: str = SNAPSHOT) -> None:
+    directory = os.path.dirname(path)
+    if directory:  # a bare file name is in the current directory
+        os.makedirs(directory, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as file:
         json.dump(normalise(render_legacy_schema()), file, indent=1)
         file.write("\n")
