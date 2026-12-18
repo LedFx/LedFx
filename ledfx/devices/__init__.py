@@ -839,7 +839,8 @@ class AddressLookupDevice(Device[OutputT]):
     attempt). _prepare and _connect are not used, and are final here so
     that nothing implements them by mistake. A device with no address to
     look up (E1.31 multicast) connects through _connect_without_address.
-    A change of address prepares the device again, and reopens its output.
+    A change of address, or a lookup that finds a new destination for the
+    same address, prepares the device again, and reopens its output.
     """
 
     def __init__(self, ledfx: "DeviceHost", config: PluginConfig) -> None:
@@ -926,6 +927,8 @@ class AddressLookupDevice(Device[OutputT]):
             # An output open, or opening, to the old address reopens to
             # this one, without looking it up again.
             self._refreshed_destination = destination
+            # The same host at a new address may be another device.
+            self._prepare_again()
             self._supervisor.config_changed()
         self._supervisor.report_lookup(found=True)
         self._supervisor.retry_now()
@@ -955,6 +958,9 @@ class AddressLookupDevice(Device[OutputT]):
                 # wish, that changed meanwhile: the supervisor opens anew.
                 if not attempt.is_current():
                     raise OutputNotReady("superseded while looking up the address")
+                if destination != self._destination:
+                    # The same host at a new address may be another device.
+                    self._prepare_again()
                 self._destination = destination
         await self._prepare_at_once(destination, attempt)
         return await self._connect_to(destination, attempt)

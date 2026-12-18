@@ -188,6 +188,57 @@ async def test_a_lookup_that_finds_a_new_address_reopens_the_output() -> None:
     await settle(device)
 
 
+async def test_a_refresh_that_finds_the_host_at_a_new_address_prepares_it_again() -> (
+    None
+):
+    device = plain_device("strip.local")
+    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.1")):
+        device.activate()
+        await settle(device)
+        # The same address again: nothing to probe again.
+        await device.resolve_address()
+        await settle(device)
+    assert device.prepared == 1
+    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.2")):
+        await device.resolve_address()
+        await settle(device)
+    # The host now answers at another IP, which may be another device.
+    assert device.prepared == 2
+    assert [output.destination for output in device.opened] == [
+        IPv4Address("10.0.0.1"),
+        IPv4Address("10.0.0.2"),
+    ]
+    device.deactivate()
+    await settle(device)
+
+
+async def test_a_reopen_that_finds_the_host_at_a_new_address_prepares_it_again() -> (
+    None
+):
+    device = plain_device("strip.local")
+    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.1")):
+        device.activate()
+        await settle(device)
+        device.deactivate()
+        await settle(device)
+        device.activate()
+        await settle(device)
+    assert device.prepared == 1
+    device.deactivate()
+    await settle(device)
+    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.2")):
+        device.activate()
+        await settle(device)
+    assert device.prepared == 2
+    assert [output.destination for output in device.opened] == [
+        IPv4Address("10.0.0.1"),
+        IPv4Address("10.0.0.1"),
+        IPv4Address("10.0.0.2"),
+    ]
+    device.deactivate()
+    await settle(device)
+
+
 async def test_a_lookup_overtaken_by_deactivate_does_not_connect() -> None:
     device = plain_device("strip.local")
     lookup_started, release_lookup = asyncio.Event(), asyncio.Event()
