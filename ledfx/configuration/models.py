@@ -223,7 +223,8 @@ class AudioAnalysisConfig(LedFxModel):
             "rather than at double or half speed. auto: aubio's default "
             "preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, "
             "downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum "
-            "and bass). custom: centred on tempo_bpm."
+            "and bass; pick it if drum and bass flashes at half speed on "
+            "auto). custom: centred on tempo_bpm."
         ),
     )
     tempo_bpm: CoercedInt = Field(

@@ -45,7 +45,7 @@ speed: 85 bpm hip-hop as 170, or 174 bpm drum and bass as 87.
 | `auto` (default) | 120 bpm | aubio's own preference; nothing is changed |
 | `slow` | 90 bpm | hip-hop, R&B, downtempo |
 | `house` | 128 bpm | house, techno |
-| `fast` | 170 bpm | drum and bass |
+| `fast` | 170 bpm | drum and bass; pick it if drum and bass flashes at half speed on `auto` |
 | `custom` | `tempo_bpm` (50-220) | anything else |
 
 A centre on the wrong side moves the error the other way: `fast` reads 90 bpm
