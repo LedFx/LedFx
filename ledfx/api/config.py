@@ -225,9 +225,9 @@ class ConfigEndpoint(RestEndpoint):
 
         try:
             if audio:
-                self._ledfx.audio_service.apply_audio_config()
+                self._ledfx.audio_service.apply_audio_config(candidate.audio)
             if melbanks:
-                self._ledfx.audio_service.apply_melbanks_config()
+                self._ledfx.audio_service.apply_melbanks_config(candidate.melbanks)
             self._ledfx.events.fire_event(
                 BaseConfigUpdateEvent(
                     {

@@ -34,7 +34,7 @@ from ledfx.loop_thread import assert_loop_thread
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
 
 if TYPE_CHECKING:
-    from ledfx.configuration.models import AudioConfig
+    from ledfx.configuration.models import AudioConfig, MelbanksConfig
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
@@ -126,22 +126,25 @@ class AudioService:
                 )
             return self._source
 
-    def apply_audio_config(self) -> None:
-        """The stored audio config changed: the source, if there is one,
+    def apply_audio_config(self, audio: AudioConfig) -> None:
+        """The API stored a new audio config: the source, if there is one,
         takes it, and Sendspin's always-on is checked again, as the device
-        may now be a Sendspin server. Loop only."""
+        may now be a Sendspin server. Loop only.
+
+        It takes the config the API accepted rather than reading the shared
+        one, which a source starting meanwhile may have written over."""
         source = self._source
         if source is not None:
-            source.update_config(self._core.config.audio.model_dump())
+            source.update_config(audio.model_dump())
         self.reconcile_sendspin_always_on()
 
-    def apply_melbanks_config(self) -> None:
-        """The stored melbank settings changed: the source's melbanks are
+    def apply_melbanks_config(self, melbanks: MelbanksConfig) -> None:
+        """The API stored new melbank settings: the source's melbanks are
         rebuilt with them. A source started later reads them itself. Loop
         only."""
         source = self._source
         if source is not None:
-            source.melbanks.update_config(self._core.config.melbanks.model_dump())
+            source.melbanks.update_config(melbanks.model_dump())
 
     def reconcile_sendspin_always_on(self) -> None:
         """Keep the stream open while Sendspin's always-on asks for it, and
