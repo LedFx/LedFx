@@ -950,15 +950,7 @@ class Virtual:
         if pixels is None:
             pixels = self.assembled_frame
 
-        # Where we update oneshots
-        oneshot_index = 0
-        while oneshot_index < len(self._oneshots):
-            oneshot = self._oneshots[oneshot_index]
-            oneshot.update()
-            if not oneshot.active:
-                self._oneshots.remove(oneshot)
-            else:
-                oneshot_index += 1
+        self._advance_oneshots()
 
         if self._config.mapping == "span":
             # In span mode we can calculate the final pixels once for all segments
@@ -1144,13 +1136,25 @@ class Virtual:
         oneshot.pixel_count = self.pixel_count
         oneshot.init()
         with self.lock:
-            running = sum(
-                1 for running_oneshot in self._oneshots if running_oneshot.active
-            )
-            if running >= MAX_ONESHOTS_PER_VIRTUAL:
+            # Without frames (paused, preview only) nothing else drops the
+            # flashes that have ended.
+            self._advance_oneshots()
+            if len(self._oneshots) >= MAX_ONESHOTS_PER_VIRTUAL:
                 return False
             self._oneshots.append(oneshot)
         return True
+
+    def _advance_oneshots(self) -> None:
+        """Bring each one-shot to now and drop those that have ended: their
+        envelope elapsed, or they were cleared. Call with self.lock held."""
+        oneshot_index = 0
+        while oneshot_index < len(self._oneshots):
+            oneshot = self._oneshots[oneshot_index]
+            oneshot.update()
+            if not oneshot.active:
+                self._oneshots.remove(oneshot)
+            else:
+                oneshot_index += 1
 
     @property
     def name(self):

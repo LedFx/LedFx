@@ -867,6 +867,27 @@ def test_a_virtual_runs_at_most_max_oneshots(ledfx: MagicMock) -> None:
     assert len(flashes(ledfx, "dj bird")) == 1
 
 
+def test_ended_flashes_free_their_place_without_a_frame(ledfx: MagicMock) -> None:
+    # No render thread here, as when rendering is paused: no frame advances
+    # the flashes, so add_oneshot must see that these have ended.
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    for _ in range(MAX_ONESHOTS_PER_VIRTUAL):
+        ledfx.virtuals.oneshot(BIRD, OneshotParams())  # a zero-length envelope
+    ledfx.virtuals.oneshot(BIRD, OneshotParams(hold_ms=60000))
+    assert len(ledfx.virtuals.get(BIRD).oneshots) == 1
+
+
+def test_cleared_flashes_do_not_pile_up_without_a_frame(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    params = OneshotParams(hold_ms=60000)
+    for _ in range(3):
+        for _ in range(MAX_ONESHOTS_PER_VIRTUAL):
+            ledfx.virtuals.oneshot(BIRD, params)
+        ledfx.virtuals.clear_oneshots(BIRD)
+    ledfx.virtuals.oneshot(BIRD, params)
+    assert len(ledfx.virtuals.get(BIRD).oneshots) == 1
+
+
 @pytest.mark.parametrize("brightness", [-0.1, 3, float("nan")])
 def test_oneshot_brightness_is_a_fraction(brightness: float) -> None:
     with pytest.raises(Invalid) as info:
