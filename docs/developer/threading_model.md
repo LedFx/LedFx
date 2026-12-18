@@ -122,6 +122,9 @@ only through these hooks:
   from `apply` or `on_failure`, propagates to the caller.
 - It returns whether the result was applied, so a caller runs its
   follow-up (a success callback) only then, outside the lock.
+- **A stale result that holds a resource** (an open socket or sender)
+  goes to `discard=`, when given, after the lock is released, so it can
+  be closed rather than leaked.
 - To start the work from another thread, hand it to the loop first (see
   [Crossing to the loop](#crossing-to-the-loop)), with the ticket read
   under the lock at that moment.

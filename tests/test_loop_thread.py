@@ -260,3 +260,77 @@ async def test_apply_if_current_raises_an_apply_error_without_reporting_it() -> 
             on_failure=state.report_failure,
         )
     assert state.reported_failures == []
+
+
+async def test_apply_if_current_discards_a_stale_result_after_the_lock() -> None:
+    # A stale result may hold a resource (an open socket or sender): the
+    # caller gets it back to close it, outside the owner's lock.
+    state = SupersedableState()
+    discarded: list[str] = []
+
+    def close_stale(result: str) -> None:
+        assert not state.lock.locked(), "a stale result is discarded after the lock"
+        discarded.append(result)
+
+    async def lookup_overtaken_by_a_config_change() -> str:
+        state.supersede()
+        return "stale sender"
+
+    started_in = state.generation.current()
+    applied = await apply_if_current(
+        lookup_overtaken_by_a_config_change(),
+        lock=state.lock,
+        is_current=started_in.is_current,
+        apply=state.record,
+        failure=ValueError,
+        on_failure=state.report_failure,
+        discard=close_stale,
+    )
+    assert applied is False
+    assert discarded == ["stale sender"]
+    assert state.applied == []
+
+
+async def test_apply_if_current_does_not_discard_a_current_result() -> None:
+    state = SupersedableState()
+    discarded: list[str] = []
+
+    async def lookup() -> str:
+        return "live sender"
+
+    started_in = state.generation.current()
+    applied = await apply_if_current(
+        lookup(),
+        lock=state.lock,
+        is_current=started_in.is_current,
+        apply=state.record,
+        failure=ValueError,
+        on_failure=state.report_failure,
+        discard=discarded.append,
+    )
+    assert applied is True
+    assert state.applied == ["live sender"]
+    assert discarded == []
+
+
+async def test_apply_if_current_does_not_discard_on_a_failure() -> None:
+    state = SupersedableState()
+    discarded: list[str] = []
+
+    async def lookup_failing_after_a_config_change() -> str:
+        state.supersede()
+        raise ValueError("DNS failed")
+
+    started_in = state.generation.current()
+    applied = await apply_if_current(
+        lookup_failing_after_a_config_change(),
+        lock=state.lock,
+        is_current=started_in.is_current,
+        apply=state.record,
+        failure=ValueError,
+        on_failure=state.report_failure,
+        discard=discarded.append,
+    )
+    assert applied is False
+    assert discarded == []
+    assert state.reported_failures == []

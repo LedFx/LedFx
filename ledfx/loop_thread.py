@@ -115,6 +115,7 @@ async def apply_if_current(
     apply: Callable[[_Result], None],
     failure: type[_Failure],
     on_failure: Callable[[_Failure], None],
+    discard: Callable[[_Result], None] | None = None,
 ) -> bool:
     """Await blocking work off the loop, then apply its outcome only if
     nothing superseded it meanwhile. Returns whether the result was applied.
@@ -134,11 +135,15 @@ async def apply_if_current(
     - The work returned and is still current: ``apply(result)``, True.
     - The work raised ``failure`` and is still current:
       ``on_failure(error)``, False.
-    - Otherwise the outcome is stale: it is dropped, False.
+    - Otherwise the outcome is stale: it is dropped, False. A stale
+      result is handed to ``discard``, when given, after the lock is
+      released, so a result that holds a resource (an open socket or
+      sender) can be closed. A stale failure is only dropped.
 
-    Any other exception from the work, and every exception from ``apply``
-    or ``on_failure``, propagates: a ``failure`` raised by ``apply`` is a
-    bug in applying, not a failed lookup, so it is not reported as one.
+    Any other exception from the work, and every exception from ``apply``,
+    ``on_failure`` or ``discard``, propagates: a ``failure`` raised by
+    ``apply`` is a bug in applying, not a failed lookup, so it is not
+    reported as one.
     """
     try:
         result = await work
@@ -148,7 +153,9 @@ async def apply_if_current(
                 on_failure(error)
         return False
     with lock:
-        if not is_current():
-            return False
-        apply(result)
-    return True
+        still_current = is_current()
+        if still_current:
+            apply(result)
+    if not still_current and discard is not None:
+        discard(result)
+    return still_current
