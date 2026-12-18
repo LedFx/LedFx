@@ -4,7 +4,10 @@ import asyncio
 import gc
 import threading
 import weakref
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import AsyncMock, MagicMock
+
+from typing_extensions import override
 
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
@@ -119,3 +122,64 @@ def test_a_stopped_core_is_not_kept_alive_by_its_shutdown_task() -> None:
     del core
     gc.collect()
     assert stopped_core() is None
+
+
+class _ExecutorThatAsksTheLoop(ThreadPoolExecutor):
+    """Its work waits for the loop to run a callback, which its shutdown
+    queues: the work can finish only if the loop keeps running while the
+    executor shuts down."""
+
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
+        super().__init__(max_workers=1)
+        self._loop = loop
+        self.loop_ran = threading.Event()
+        self.saw_loop_run: bool | None = None
+
+    def wait_for_the_loop(self) -> None:
+        self.saw_loop_run = self.loop_ran.wait(timeout=2)
+
+    @override
+    def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
+        self._loop.call_soon_threadsafe(self.loop_ran.set)
+        super().shutdown(wait, cancel_futures=cancel_futures)
+
+
+async def test_a_cancelled_shutdown_waits_for_the_executor_off_the_loop() -> None:
+    """Cancelled while the executor's work is still running, async_stop
+    still waits for it without joining on the loop: that work may need the
+    loop to finish."""
+    core = _core()
+    core.audio_device_monitor = None
+    loop = MagicMock()
+    core.loop = loop
+    executor = ThreadPoolExecutor(max_workers=1)
+    core.thread_executor = executor
+    released_by_the_loop = threading.Event()
+    work = executor.submit(released_by_the_loop.wait, 2)
+    stopping = asyncio.current_task()
+    assert stopping is not None
+    running_loop = asyncio.get_running_loop()
+    # By then async_stop waits for the executor to shut down.
+    running_loop.call_later(0.05, stopping.cancel)
+    running_loop.call_later(0.1, released_by_the_loop.set)
+
+    assert await core.async_stop(0) == 0
+
+    assert work.result() is True
+    loop.stop.assert_called_once_with()
+    stopping.uncancel()
+
+
+async def test_shutting_down_the_executor_does_not_block_the_loop() -> None:
+    core = _core()
+    core.audio_device_monitor = None
+    loop = MagicMock()
+    core.loop = loop
+    executor = _ExecutorThatAsksTheLoop(asyncio.get_running_loop())
+    core.thread_executor = executor
+    executor.submit(executor.wait_for_the_loop)
+
+    assert await core.async_stop(0) == 0
+
+    assert executor.saw_loop_run is True
+    loop.stop.assert_called_once_with()  # shutdown order kept: after the executor
