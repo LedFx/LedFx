@@ -30,6 +30,8 @@ from ledfx.events import (
 )
 from ledfx.http_manager import HttpServer
 from ledfx.integrations import IntegrationManager
+from ledfx.log_queue import LogQueue
+from ledfx.loop_thread import start_on_loop
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
@@ -41,9 +43,7 @@ from ledfx.scenes import SceneManager
 from ledfx.sendspin.config import eager_start as sendspin_eager_start
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.utils import (
-    RollingQueueHandler,
     UpdateChecker,
-    async_fire_and_forget,
     build_user_collections,
     currently_frozen,
     get_sorted_physical_ips,
@@ -126,7 +126,8 @@ class LedFxCore:
         if self.icon:
             self.setup_icon_menu()
 
-        self.setup_logqueue()
+        self.log_queue = LogQueue(self.loop)
+        self.log_queue.install()
         self.events = Events(self)
         self.setup_visualisation_events()
         self.events.add_listener(
@@ -316,16 +317,6 @@ class LedFxCore:
         """Create the sampler that turns frames into visualisation updates."""
         self.preview_sampler = PreviewSampler(self)
 
-    def setup_logqueue(self):
-        def log_filter(record):
-            return (record.name != "ledfx.api.log") and (record.levelno >= 20)
-
-        self.logqueue = asyncio.Queue(maxsize=100)
-        logqueue_handler = RollingQueueHandler(self.logqueue)
-        logqueue_handler.addFilter(log_filter)
-        root_logger = logging.getLogger()
-        root_logger.addHandler(logqueue_handler)
-
     def check_for_updates_from_tray(self) -> None:
         """Check for updates because the user chose it in the tray menu.
 
@@ -382,11 +373,11 @@ class LedFxCore:
             if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
                 self.icon.notify("Unable to get update information", "LedFx")
 
-    def _startup_done(self, task: asyncio.Task[None]) -> None:
-        if task.cancelled():
-            return
-        error = task.exception()
-        if error is not None:
+    async def _start_or_stop_on_failure(self, open_ui: bool, pause_all: bool) -> None:
+        """Start LedFx, and stop it with exit code 1 if starting fails."""
+        try:
+            await self.async_start(open_ui=open_ui, pause_all=pause_all)
+        except Exception as error:  # noqa: BLE001 - any startup failure stops LedFx
             self.loop_exception_handler(
                 self.loop, {"message": "LedFx startup failed", "exception": error}
             )
@@ -437,11 +428,7 @@ class LedFxCore:
         return remove
 
     def start(self, open_ui=False, pause_all=False):
-        async_fire_and_forget(
-            self.async_start(open_ui=open_ui, pause_all=pause_all),
-            self.loop,
-            exc_handler=self._startup_done,
-        )
+        start_on_loop(self.loop, self._start_or_stop_on_failure(open_ui, pause_all))
         remove_sigterm_handler = self._install_sigterm_handler()
 
         try:
@@ -531,9 +518,9 @@ class LedFxCore:
             self.open_ui()
 
         if self.config.scan_on_startup:
-            async_fire_and_forget(self.zeroconf.discover_wled_devices(), self.loop)
+            start_on_loop(self.loop, self.zeroconf.discover_wled_devices())
 
-        async_fire_and_forget(self.integrations.activate_integrations(), self.loop)
+        start_on_loop(self.loop, self.integrations.activate_integrations())
 
         if self.ci_testing:
             # Frozen/Docker jobs must load and exercise the shipped extension.
@@ -624,7 +611,7 @@ class LedFxCore:
                 )
 
     def stop(self, exit_code: int) -> None:
-        async_fire_and_forget(self.async_stop(exit_code), self.loop)
+        start_on_loop(self.loop, self.async_stop(exit_code))
 
     async def async_stop(self, exit_code):
         if not self.loop:
@@ -709,6 +696,7 @@ class LedFxCore:
             except Exception:  # must not skip loop.stop() below
                 _LOGGER.exception("Failed to flush config on shutdown")
             self.thread_executor.shutdown()
+            self.log_queue.remove()
             # Don't overwrite error exit code
             if self.exit_code != 1:
                 self.exit_code = exit_code

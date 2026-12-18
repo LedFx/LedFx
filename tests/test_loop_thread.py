@@ -1,18 +1,28 @@
 import asyncio
+import contextvars
+import gc
+import inspect
+import logging
 import threading
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
+from typing import TypeVarTuple
 
 import pytest
+from typing_extensions import override
 
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
+    _tasks_in_flight,
     apply_if_current,
     assert_loop_thread,
     call_on_loop,
     on_loop_thread,
+    start_on_loop,
 )
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
+
+_Args = TypeVarTuple("_Args")
 
 
 def test_assert_loop_thread_raises_off_the_running_loop() -> None:
@@ -83,9 +93,14 @@ def test_call_on_loop_drops_the_call_when_the_loop_is_closed(
     closed_loop.close()
     calls: list[str] = []
     with caplog.at_level("DEBUG", logger="ledfx.loop_thread"):
-        call_on_loop(closed_loop, calls.append, "ran")
+        queued = call_on_loop(closed_loop, calls.append, "ran")
+    assert queued is False
     assert calls == []
     assert any("Event loop closed" in record.getMessage() for record in caplog.records)
+
+
+async def test_call_on_loop_says_it_queued_the_call() -> None:
+    assert call_on_loop(asyncio.get_running_loop(), print) is True
 
 
 def test_a_new_generation_makes_earlier_tickets_stale() -> None:
@@ -334,3 +349,171 @@ async def test_apply_if_current_does_not_discard_on_a_failure() -> None:
     assert applied is False
     assert discarded == []
     assert state.reported_failures == []
+
+
+def test_start_on_loop_runs_the_coroutine_on_the_loop_thread() -> None:
+    ran_on_threads: list[int | None] = []
+    finished = threading.Event()
+
+    async def record_thread() -> None:
+        ran_on_threads.append(threading.get_ident())
+        finished.set()
+
+    with loop_running_in_another_thread() as running:
+        start_on_loop(running.loop, record_thread())
+        assert finished.wait(timeout=5)
+        loop_thread_id = running.thread.ident
+    assert ran_on_threads == [loop_thread_id]
+
+
+def test_start_on_loop_keeps_the_task_until_it_finishes() -> None:
+    """asyncio keeps only a weak reference to a task. A task that waits on
+    a future nothing else references is garbage, unless someone holds it."""
+    waiting = threading.Event()
+
+    async def wait_on_a_future_of_its_own() -> None:
+        never_set = asyncio.get_running_loop().create_future()
+        waiting.set()
+        await never_set
+
+    with loop_running_in_another_thread() as running:
+        start_on_loop(running.loop, wait_on_a_future_of_its_own())
+        assert waiting.wait(timeout=5)
+        gc.collect()
+
+        still_running = asyncio.run_coroutine_threadsafe(
+            _tasks_other_than_this_one(), running.loop
+        ).result(timeout=5)
+
+        assert len(still_running) == 1
+        asyncio.run_coroutine_threadsafe(
+            _cancel_and_wait(still_running), running.loop
+        ).result(timeout=5)
+
+
+async def _tasks_other_than_this_one() -> set[asyncio.Task[object]]:
+    return asyncio.all_tasks() - {asyncio.current_task()}
+
+
+async def _cancel_and_wait(tasks: set[asyncio.Task[object]]) -> None:
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def test_start_on_loop_logs_what_the_task_raised(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def fail() -> None:
+        raise LookupError("resolver broke")
+
+    start_on_loop(asyncio.get_running_loop(), fail())
+    for _ in range(3):  # hand-off, task step, done callback
+        await asyncio.sleep(0)
+
+    failures = [r for r in caplog.records if r.name == "ledfx.loop_thread"]
+    assert [r.levelno for r in failures] == [logging.ERROR]
+    assert "fail" in failures[0].getMessage()
+    assert failures[0].exc_info is not None
+    assert isinstance(failures[0].exc_info[1], LookupError)
+
+
+async def test_start_on_loop_does_not_log_a_cancelled_task(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def cancelled() -> None:
+        raise asyncio.CancelledError
+
+    start_on_loop(asyncio.get_running_loop(), cancelled())
+    for _ in range(3):
+        await asyncio.sleep(0)
+
+    assert not [r for r in caplog.records if r.name == "ledfx.loop_thread"]
+
+
+def test_start_on_loop_closes_the_coroutine_when_the_loop_is_closed() -> None:
+    async def never_runs() -> None:
+        raise AssertionError("ran on a closed loop")
+
+    closed_loop = asyncio.new_event_loop()
+    closed_loop.close()
+    coroutine = never_runs()
+
+    start_on_loop(closed_loop, coroutine)
+
+    # Closed, so Python does not warn that it was never awaited.
+    assert inspect.getcoroutinestate(coroutine) == inspect.CORO_CLOSED
+
+
+class LoopThatClosesAfterTheCheck(asyncio.SelectorEventLoop):
+    """Says it is open when first asked, then refuses the hand-off as
+    closed: the loop closed between start_on_loop's check and its hand-off.
+    """
+
+    asked_whether_closed = False
+
+    @override
+    def is_closed(self) -> bool:
+        if not self.asked_whether_closed:
+            self.asked_whether_closed = True
+            return False
+        return super().is_closed()
+
+    @override
+    def call_soon_threadsafe(
+        self,
+        callback: Callable[[*_Args], object],
+        *args: *_Args,
+        context: contextvars.Context | None = None,
+    ) -> asyncio.Handle:
+        raise RuntimeError("Event loop is closed")
+
+
+def test_start_on_loop_closes_the_coroutine_when_the_loop_closes_meanwhile() -> None:
+    async def never_runs() -> None:
+        raise AssertionError("ran on a closed loop")
+
+    closing_loop = LoopThatClosesAfterTheCheck()
+    coroutine = never_runs()
+    try:
+        start_on_loop(closing_loop, coroutine)
+    finally:
+        closing_loop.close()
+
+    assert inspect.getcoroutinestate(coroutine) == inspect.CORO_CLOSED
+
+
+def test_a_task_that_stops_its_own_loop_is_not_kept() -> None:
+    """As LedFxCore.async_stop does: the loop stops before a done callback
+    could run, so the task must let go of itself."""
+    loop = asyncio.new_event_loop()
+
+    async def stop_own_loop() -> None:
+        loop.stop()
+
+    start_on_loop(loop, stop_own_loop())
+    loop.run_forever()
+    loop.close()
+
+    assert [task for task in _tasks_in_flight if task.get_loop() is loop] == []
+
+
+async def test_a_task_cancelled_before_its_first_step_is_let_go() -> None:
+    """Cancelled before it ran, a task never enters its own body, so it
+    must still be let go of, and the coroutine it never started closed."""
+    loop = asyncio.get_running_loop()
+    never_started = asyncio.sleep(10)
+    start_on_loop(loop, never_started)
+    await asyncio.sleep(0)  # the hand-off has created the task
+    started = [task for task in _tasks_in_flight if task.get_loop() is loop]
+    assert len(started) == 1
+    task = started[0]
+    assert inspect.getcoroutinestate(never_started) == inspect.CORO_CREATED
+
+    task.cancel()
+    await asyncio.sleep(0)  # the cancelled task ends
+    await asyncio.sleep(0)  # its done callbacks run
+
+    assert task.cancelled()
+    assert [task for task in _tasks_in_flight if task.get_loop() is loop] == []
+    assert inspect.getcoroutinestate(never_started) == inspect.CORO_CLOSED

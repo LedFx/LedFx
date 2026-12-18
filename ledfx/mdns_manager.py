@@ -9,7 +9,7 @@ from zeroconf.asyncio import (
 )
 
 from ledfx.events import Event
-from ledfx.utils import async_fire_and_forget
+from ledfx.loop_thread import start_on_loop
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,7 +38,7 @@ class ZeroConfRunner:
         self._ledfx = ledfx
 
         def on_shutdown(e):
-            async_fire_and_forget(self.async_close(), self._ledfx.loop)
+            start_on_loop(self._ledfx.loop, self.async_close())
 
         self._ledfx.events.add_listener(on_shutdown, Event.LEDFX_SHUTDOWN)
 
@@ -59,14 +59,14 @@ class ZeroConfRunner:
             state_change (ServiceStateChange): The state change event.
         """
         # Schedule the coroutine to be run on the event loop
-        async_fire_and_forget(
+        start_on_loop(
+            self._ledfx.loop,
             self.async_on_service_state_change(
                 zeroconf=zeroconf,
                 service_type=service_type,
                 name=name,
                 state_change=state_change,
             ),
-            self._ledfx.loop,
         )
 
     async def async_on_service_state_change(
@@ -94,9 +94,8 @@ class ZeroConfRunner:
         if state_change is not ServiceStateChange.Added:
             return
 
-        async_fire_and_forget(
-            self.add_wled_device(zeroconf, service_type, name),
-            self._ledfx.loop,
+        start_on_loop(
+            self._ledfx.loop, self.add_wled_device(zeroconf, service_type, name)
         )
 
     async def add_wled_device(
@@ -120,18 +119,15 @@ class ZeroConfRunner:
             hostname = str(info.server).rstrip(".")
             _LOGGER.info("Found WLED device: %s", hostname)
 
-            device_type = "wled"
-            device_config = {"ip_address": hostname}
+            start_on_loop(self._ledfx.loop, self._add_found_device(hostname))
 
-            def handle_exception(future):
-                # Ignore exceptions, these will be raised when a device is found that already exists
-                future.exception()
-
-            async_fire_and_forget(
-                self._ledfx.devices.add_new_device(device_type, device_config),
-                loop=self._ledfx.loop,
-                exc_handler=handle_exception,
-            )
+    async def _add_found_device(self, hostname: str) -> None:
+        """Add the WLED device found at hostname. One LedFx already has,
+        or one it cannot reach, raises ValueError: that is no error here."""
+        try:
+            await self._ledfx.devices.add_new_device("wled", {"ip_address": hostname})
+        except ValueError as reason:
+            _LOGGER.debug("Not adding the WLED device at %s: %s", hostname, reason)
 
     async def discover_wled_devices(self) -> None:
         """

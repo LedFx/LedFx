@@ -288,13 +288,6 @@
       "severity": "error"
     },
     {
-      "column": 22,
-      "path": "ledfx/api/find_devices.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`handle_exception` is missing an annotation for parameter `future`",
-      "severity": "error"
-    },
-    {
       "column": 48,
       "path": "ledfx/api/find_lifx.py",
       "name": "implicit-any-parameter",
@@ -1657,13 +1650,6 @@
       "path": "ledfx/core.py",
       "name": "missing-attribute",
       "concise_description": "Object of class `NoneType` has no attribute `menu`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/core.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`log_filter` is missing an annotation for parameter `record`",
       "severity": "error"
     },
     {
@@ -11089,62 +11075,6 @@
       "severity": "error"
     },
     {
-      "column": 22,
-      "path": "ledfx/effects/utils/get_info.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`fetch_info` is missing an annotation for parameter `session`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/utils/get_info.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`fetch_info` is missing an annotation for parameter `ip_address`",
-      "severity": "error"
-    },
-    {
-      "column": 43,
-      "path": "ledfx/effects/utils/get_info.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`fetch_info` is missing an annotation for parameter `callback`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/effects/utils/get_info.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get_info_async` is missing an annotation for parameter `loop`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/effects/utils/get_info.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get_info_async` is missing an annotation for parameter `ip_address`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "ledfx/effects/utils/get_info.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get_info_async` is missing an annotation for parameter `callback`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/effects/utils/get_info.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_start_request` is missing an annotation for parameter `ip_address`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "ledfx/effects/utils/get_info.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_start_request` is missing an annotation for parameter `callback`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/utils/logsec_helper.py",
       "name": "implicit-any-parameter",
@@ -11191,13 +11121,6 @@
       "path": "ledfx/effects/utils/logsec_helper.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `effect`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "ledfx/effects/utils/logsec_helper.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`handle_info_response` is missing an annotation for parameter `data`",
       "severity": "error"
     },
     {
@@ -11723,13 +11646,6 @@
       "path": "ledfx/effects/water.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Water.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/effects/water.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `queue.Queue[Unknown]` is not assignable to parameter `queue` with type `asyncio.queues.Queue[Unknown]` in function `ledfx.utils.empty_queue`",
       "severity": "error"
     },
     {
@@ -13291,13 +13207,6 @@
       "path": "ledfx/mdns_manager.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_shutdown` is missing an annotation for parameter `e`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/mdns_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`handle_exception` is missing an annotation for parameter `future`",
       "severity": "error"
     },
     {
@@ -14988,13 +14897,6 @@
       "severity": "error"
     },
     {
-      "column": 39,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`async_fire_and_forget` is missing an annotation for parameter `exc_handler`",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -15013,13 +14915,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`async_fire_and_return` is missing an annotation for parameter `callback`",
-      "severity": "error"
-    },
-    {
-      "column": 43,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`async_fire_and_return` is missing an annotation for parameter `timeout`",
       "severity": "error"
     },
     {
@@ -15125,13 +15020,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`set_sync_mode` is missing an annotation for parameter `mode`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_T` for generic class `Queue[_T]`",
       "severity": "error"
     },
     {
@@ -15338,13 +15226,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/utils.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `RollingQueueHandler.enqueue` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
       "column": 23,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -15440,13 +15321,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `registry`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_modified` is missing an annotation for parameter `event`",
       "severity": "error"
     },
     {

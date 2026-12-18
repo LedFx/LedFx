@@ -1,10 +1,14 @@
 """LedFxCore.async_stop keeps the event loop responsive (#2032)."""
 
 import asyncio
+import gc
 import threading
+import weakref
 from unittest.mock import AsyncMock, MagicMock
 
 from ledfx.core import LedFxCore
+from ledfx.log_queue import LogQueue
+from ledfx.loop_thread import _tasks_in_flight
 
 
 def _core() -> LedFxCore:
@@ -19,7 +23,19 @@ def _core() -> LedFxCore:
     core.thread_executor = MagicMock()
     core.exit_code = None
     core.config_store = MagicMock()
+    core.log_queue = MagicMock(spec=LogQueue)
     return core
+
+
+async def test_stopping_removes_the_log_queue_handler() -> None:
+    core = _core()
+    core.audio_device_monitor = None
+    log_queue = MagicMock(spec=LogQueue)
+    core.log_queue = log_queue
+
+    await core.async_stop(4)
+
+    log_queue.remove.assert_called_once_with()
 
 
 class _SlowMonitor:
@@ -83,3 +99,23 @@ async def test_a_cancelled_shutdown_still_finishes_and_returns_the_exit_code() -
     thread_executor.shutdown.assert_called_once_with()
     loop.stop.assert_called_once_with()
     assert core.exit_code == 3
+
+
+def test_a_stopped_core_is_not_kept_alive_by_its_shutdown_task() -> None:
+    """An in-process restart stops the old core's loop and builds a new
+    core. async_stop stops the loop that runs it, so nothing may hold its
+    finished task, and with it the old core, after the loop has stopped."""
+    core = _core()
+    core.audio_device_monitor = None
+    loop = asyncio.new_event_loop()
+    core.loop = loop
+
+    core.stop(4)
+    loop.run_forever()
+    loop.close()
+
+    assert [task for task in _tasks_in_flight if task.get_loop() is loop] == []
+    stopped_core = weakref.ref(core)
+    del core
+    gc.collect()
+    assert stopped_core() is None
