@@ -396,12 +396,21 @@ class LedFxCore:
         _LOGGER.info("Received SIGTERM.")
         self.stop(6)
 
-    def _on_sigint(self) -> None:
+    def _on_sigint(self, received: int, frame: FrameType | None) -> None:
+        """Python runs this on the main thread, between two bytecodes of
+        whatever it was running."""
         if self.stopping:
-            # Ctrl-C again while stopping: give up on the clean stop, as a
-            # second Ctrl-C always has.
+            # Ctrl-C while stopping: give up on the clean stop, as a second
+            # Ctrl-C always has. Raised here, it also interrupts stop work
+            # that blocks the loop (the config flush, the executor shutdown).
             _LOGGER.warning("Received SIGINT while stopping: exiting now.")
             raise KeyboardInterrupt
+        # The stop runs on the loop, so no KeyboardInterrupt surfaces in
+        # whatever callback or task was running, which could swallow it and
+        # leave LedFx half-stopped (#2033).
+        self.loop.call_soon_threadsafe(self._stop_on_sigint)
+
+    def _stop_on_sigint(self) -> None:
         _LOGGER.info("Received SIGINT.")
         self.stop(2)
 
@@ -409,24 +418,40 @@ class LedFxCore:
         """Stop cleanly on SIGTERM (systemctl stop, docker stop, kill) and
         on SIGINT (Ctrl-C).
 
-        Handled here, Ctrl-C never surfaces as a KeyboardInterrupt inside
-        whatever callback or task happens to be running, which could
-        swallow it and leave LedFx half-stopped (#2033).
-
         Returns a function that restores the previous handlers.
         """
         remove_sigterm_handler = self._install_signal_handler(
             signal.SIGTERM, self._on_sigterm
         )
-        remove_sigint_handler = self._install_signal_handler(
-            signal.SIGINT, self._on_sigint
-        )
+        remove_sigint_handler = self._install_sigint_handler()
 
         def remove() -> None:
             remove_sigint_handler()
             remove_sigterm_handler()
 
         return remove
+
+    def _install_sigint_handler(self) -> Callable[[], None]:
+        """Handle Ctrl-C in _on_sigint, on every platform.
+
+        Not through the loop (add_signal_handler): a Ctrl-C during a stop
+        must interrupt stop work that blocks the loop.
+
+        Returns a function that restores the previous handler.
+        """
+        previous = signal.getsignal(signal.SIGINT)
+        try:
+            signal.signal(signal.SIGINT, self._on_sigint)
+        except ValueError:
+            # Only the main thread can handle signals; the tray runs LedFx
+            # in another thread.
+            return do_nothing
+
+        def restore() -> None:
+            if previous is not None:
+                signal.signal(signal.SIGINT, previous)
+
+        return restore
 
     def _install_signal_handler(
         self, signum: signal.Signals, on_signal: Callable[[], None]

@@ -9,12 +9,13 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import FrameType
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import requests
 
 from ledfx.core import LedFxCore
+from ledfx.log_queue import LogQueue
 from tests.test_utilities.consts import PortPicker
 
 # What signal.signal takes and signal.getsignal returns.
@@ -118,6 +119,55 @@ def test_a_second_sigint_while_stopping_exits_at_once(
             task.cancel()
         core.loop.close()
     assert stops == [2]
+
+
+def stoppable_core() -> LedFxCore:
+    """A bare core whose real async_stop runs, against mocks."""
+    core = bare_core()
+    core.events = MagicMock()
+    core.preview_sampler = MagicMock()
+    core.audio_device_monitor = None
+    core._smtc_now_playing = None
+    core._mpris_now_playing = None
+    core.http = MagicMock(stop=AsyncMock())
+    core.devices = MagicMock(async_shutdown_devices=AsyncMock())
+    core.thread_executor = MagicMock()
+    core.config_store = MagicMock()
+    core.log_queue = MagicMock(spec=LogQueue)
+    return core
+
+
+@posix_only
+def test_sigint_interrupts_stop_work_that_blocks_the_loop(
+    monkeypatch: pytest.MonkeyPatch, python_ctrl_c: SignalHandler
+) -> None:
+    # A stop that hangs in blocking work (here the config flush; the
+    # executor shutdown waits on running work too) never gives the loop a
+    # turn, so a Ctrl-C handled on the loop would wait for it.
+    core = stoppable_core()
+    flushed: list[str] = []
+
+    def blocking_flush() -> None:
+        os.kill(os.getpid(), signal.SIGINT)
+        time.sleep(0.5)
+        flushed.append("flushed")
+
+    async def start(open_ui: bool, pause_all: bool) -> None:
+        core.stop(6)
+
+    core.config_store.flush_sync = blocking_flush
+    monkeypatch.setattr(core, "async_start", start)
+    watchdog = core.loop.call_later(2, core.loop.stop)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            core.start()
+        assert signal.getsignal(signal.SIGINT) is python_ctrl_c
+    finally:
+        watchdog.cancel()
+        for task in asyncio.all_tasks(core.loop):
+            task.cancel()
+        core.loop.close()
+    assert flushed == []
 
 
 def test_keyboard_interrupt_without_a_sigint_handler_still_stops(
