@@ -1067,11 +1067,12 @@ class AudioInputSource:
         self._cancel_idle_stop()
         if not self._is_idle():
             return
+        idle_period = self._idle_period.current()
         if self._ledfx.stopping:
-            self._stop_if_idle()
+            self._stop_if_idle(idle_period)
         else:
             self._idle_stop = self._ledfx.loop.call_later(
-                STREAM_IDLE_SECONDS, self._stop_if_idle
+                STREAM_IDLE_SECONDS, self._stop_if_idle, idle_period
             )
 
     def _cancel_idle_stop(self) -> None:
@@ -1080,14 +1081,13 @@ class AudioInputSource:
             self._idle_stop.cancel()
             self._idle_stop = None
 
-    def _stop_if_idle(self) -> None:
-        """Loop only. Hands check_and_deactivate to the executor: closing a
-        stream blocks (a Sendspin stream waits for its thread to end)."""
+    def _stop_if_idle(self, idle_period: GenerationTicket) -> None:
+        """Loop only. Hands check_and_deactivate to the executor, for the
+        idle period the stop was armed in: closing a stream blocks (a
+        Sendspin stream waits for its thread to end)."""
         self._idle_stop = None
         self._ledfx.loop.run_in_executor(
-            self._ledfx.thread_executor,
-            self._stop_if_still_idle,
-            self._idle_period.current(),
+            self._ledfx.thread_executor, self._stop_if_still_idle, idle_period
         )
 
     def _stop_if_still_idle(self, idle_period: GenerationTicket) -> None:

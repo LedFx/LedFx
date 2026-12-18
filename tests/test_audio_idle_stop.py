@@ -148,6 +148,27 @@ def test_a_stop_still_queued_for_the_executor_spares_a_new_idle_window(
     stream.close.assert_called_once_with()
 
 
+def test_a_due_timer_that_runs_after_a_new_idle_period_spares_it(
+    source: AudioInputSource, core: FakeCore, stream: MagicMock
+) -> None:
+    source.unsubscribe(an_effect_callback)
+    core.loop.run_ready()
+    [stop] = core.loop.armed_timers
+
+    # An effect comes and goes, then the due timer runs before the loop
+    # gets to their hand-offs.
+    source.subscribe(an_effect_callback)
+    source.unsubscribe(an_effect_callback)
+    stop.callback(*stop.args)
+    stop.cancel()  # it has run: the fake loop must not run it again
+    core.loop.run_executor_jobs()
+
+    assert stream_is_open(stream)
+    core.loop.advance(5.0)
+    assert core.loop.run_executor_jobs() == 1
+    stream.close.assert_called_once_with()
+
+
 def test_an_unsubscribe_from_a_render_thread_arms_the_stop_on_the_loop(
     source: AudioInputSource, core: FakeCore
 ) -> None:
