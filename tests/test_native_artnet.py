@@ -88,12 +88,12 @@ async def test_artnet_dns_transaction_success_stale_and_failure() -> None:
     device._destination = "127.0.0.1"
     device.activate()
     old = device._sender
-    started_before = device._sender_generation.current()
+    lookup_started_before = device._address_lookup()
     old_online = device._online
     try:
         with (
             patch(
-                "ledfx.devices.native_packet.resolve_destination",
+                "ledfx.devices.resolve_destination",
                 return_value="127.0.0.2",
             ),
             patch.object(
@@ -106,7 +106,7 @@ async def test_artnet_dns_transaction_success_stale_and_failure() -> None:
         assert device._online == old_online
         assert device._sender is old and old is not None and not old.closed
         # The failed candidate superseded nothing: earlier work still applies.
-        assert started_before.is_current()
+        assert lookup_started_before.is_current()
         callback = MagicMock()
 
         def check_published() -> None:
@@ -118,24 +118,22 @@ async def test_artnet_dns_transaction_success_stale_and_failure() -> None:
                 pool.submit(take_lock).result(timeout=2)
 
         callback.side_effect = check_published
-        with patch(
-            "ledfx.devices.native_packet.resolve_destination", return_value="127.0.0.2"
-        ):
+        with patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"):
             await device.resolve_address(callback)
         assert old.closed and device._sender is not old
         callback.assert_called_once()
         # The new sender supersedes a lookup started for the old one: its
         # result is dropped.
-        assert not started_before.is_current()
+        assert not lookup_started_before.is_current()
         current = device._sender
         with (
             patch(
-                "ledfx.devices.native_packet.resolve_destination",
+                "ledfx.devices.resolve_destination",
                 return_value="127.0.0.3",
             ),
             patch.object(device, "_make_sender") as construct,
         ):
-            await device._resolve(device.config.ip_address, started_before, callback)
+            await device._resolve(lookup_started_before, callback)
         construct.assert_not_called()
         assert device._destination == "127.0.0.2" and device._sender is current
         callback.assert_called_once()

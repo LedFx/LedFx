@@ -71,30 +71,44 @@ deactivates it, or a newer lookup starts. A result for a superseded state
 must be dropped, not applied over the newer one.
 
 The owner keeps a `Generation` (`ledfx/loop_thread.py`), named for
-what it guards (`_sender_generation`, `_session_generation`), and calls
-its `next()`, under its lock, whenever it changes in a way that makes
-earlier work stale: a new sender, a deactivation, a new session. Work
-keeps the `GenerationTicket` of the generation it started in
-(`current()`), and its outcome is applied only while
-`ticket.is_current()`. `apply_if_current` is the way to do it:
+what it guards, and calls its `next()`, under its lock, whenever it
+changes in a way that makes earlier work stale: a new sender, a
+deactivation, a new session. Work keeps the `GenerationTicket` of the
+generation it started in (`current()`), and its outcome is applied only
+while `ticket.is_current()`. `apply_if_current` is the way to do it:
 
 ```python
-async def _resolve(self, address: str, ticket: GenerationTicket) -> None:
-    resolved = await apply_if_current(
-        resolve_destination(self._ledfx.loop, self._ledfx.thread_executor, address),
-        lock=self.device_lock,
-        is_current=lambda: self._lookup_is_current(address, ticket),
-        apply=self._use_destination,  # runs under device_lock
-        failure=ValueError,
-        on_failure=self._mark_unresolved,  # runs under device_lock
-    )
-
-
-def _lookup_is_current(self, address: str, ticket: GenerationTicket) -> bool:
-    return ticket.is_current() and address == self.config.ip_address
+resolved = await apply_if_current(
+    resolve_destination(self._ledfx.loop, self._ledfx.thread_executor, address),
+    lock=self.device_lock,
+    is_current=ticket.is_current,
+    apply=self._use_destination,  # runs under device_lock
+    failure=ValueError,
+    on_failure=self._mark_unresolved,  # runs under device_lock
+)
 ```
 
-Where the ticket is the only check, pass `is_current=ticket.is_current`.
+Address lookups already work this way for every `NetworkedDevice`
+(`ledfx/devices/__init__.py`): `resolve_address` snapshots an
+`AddressLookup` (the address and a ticket of `_output_generation`),
+and publishes its result only while `lookup.is_current()`: the output
+has not moved on and the address is unchanged. A device changes it
+only through these hooks:
+
+- `_destination_lock`: the lock publication holds (`device_lock` for
+  E1.31 and native packet devices, `_publication_lock` for Hue; the
+  base uses `Device.lock`).
+- `_needs_lookup(address)`: whether an address needs a lookup at all
+  (E1.31's `multicast` does not).
+- `_use_destination(destination)`: publish the result (the base sets
+  `_destination` and `_online`; E1.31 and native packet devices build
+  their sender too).
+- `_mark_unresolved(error)`: the lookup failed (the base goes offline
+  and logs a warning).
+- `_output_generation.next()`: called by the device when its output
+  changes (a new sender, a new Hue session), so lookups started for the
+  old one are dropped.
+- `_schedule_resolution()`: start a lookup from any thread.
 
 - **The work** is an awaitable already off the loop: a
   `loop.run_in_executor(executor, blocking_call)` future, or a coroutine
@@ -156,14 +170,12 @@ virtual.
   under a leaf lock; only the loop's `_tick` creates timers.
 - Hue (`ledfx/devices/hue.py`): `_schedule_activation` hands each
   activation to the loop with the ticket of its session
-  (`_session_generation`), and results from the executor are applied
-  only while that ticket is current. `resolve_address` uses
-  `apply_if_current`.
-- E1.31 (`ledfx/devices/e131.py`: `_resolve`, `_start_maintenance`) and
-  native packet devices (`ledfx/devices/native_packet.py`: `_resolve`):
-  work is handed to the loop with the ticket of the sender it started for
-  (`_sender_generation`), and `_resolve` applies its result with
-  `apply_if_current` under `device_lock`.
+  (`_output_generation`), and results from the executor are applied
+  only while that ticket is current.
+- E1.31 (`ledfx/devices/e131.py`: `_start_maintenance`): maintenance is
+  handed to the loop with the ticket of the sender it serves.
+- `NetworkedDevice.resolve_address` (`ledfx/devices/__init__.py`):
+  every networked device's address lookup, through `apply_if_current`.
 - `Integration._call_on_loop` (`ledfx/integrations/__init__.py`): paho
   callbacks hand their message to the loop and do nothing else.
 - `SilenceSceneController.report_volume` and the other `report_*` methods

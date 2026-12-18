@@ -5,7 +5,7 @@ import logging
 import math
 import threading
 from collections.abc import Callable, Coroutine, Generator, Mapping
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, ClassVar, Literal, TypeVar, cast
 
@@ -19,8 +19,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices import Device, NetworkedDevice
-from ledfx.loop_thread import Generation, GenerationTicket, apply_if_current
-from ledfx.utils import resolve_destination
+from ledfx.loop_thread import GenerationTicket
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -120,9 +119,9 @@ class HueDevice(NetworkedDevice):
         self._destination = None
         self._publication_lock = threading.RLock()
         self._lifecycle_lock = asyncio.Lock()
-        # Advanced by activate, deactivate and a sender failure: each starts a
-        # new streaming session, and work for an earlier session is stale.
-        self._session_generation = Generation()
+        # activate, deactivate and a sender failure each advance
+        # _output_generation (NetworkedDevice): each starts a new streaming
+        # session, and work for an earlier session is stale.
         self._requested = False
         # Session whose activation is running, so repeat activate() calls
         # during a multi-second zone start do not restart the zone.
@@ -191,34 +190,18 @@ class HueDevice(NetworkedDevice):
             raise asyncio.CancelledError
         return result
 
+    @property
     @override
-    async def resolve_address(
-        self, success_callback: Callable[[], None] | None = None
-    ) -> None:
-        with self._publication_lock:
-            bridge = self.config.ip_address
-            session = self._session_generation.current()
-        resolved = await apply_if_current(
-            resolve_destination(self._ledfx.loop, self._ledfx.thread_executor, bridge),
-            lock=self._publication_lock,
-            is_current=lambda: self._lookup_is_current(bridge, session),
-            apply=self._use_destination,
-            failure=ValueError,
-            on_failure=self._mark_unresolved,
-        )
-        if resolved and success_callback is not None:
-            success_callback()
+    def _destination_lock(self) -> AbstractContextManager[object, bool | None]:
+        return self._publication_lock
 
-    def _lookup_is_current(self, bridge: str, session: GenerationTicket) -> bool:
-        """Whether a lookup of bridge, started in session, may still be
-        applied: no newer session, and the bridge address unchanged."""
-        return session.is_current() and bridge == self.config.ip_address
-
+    @override
     def _use_destination(self, destination: str) -> None:
-        """Keep the resolved bridge address. The caller holds
-        _publication_lock."""
+        """Keep the resolved bridge address; activation publishes the rest.
+        The caller holds _publication_lock."""
         self._destination = destination
 
+    @override
     def _mark_unresolved(self, error: ValueError) -> None:
         """The bridge address did not resolve. The caller holds
         _publication_lock."""
@@ -337,7 +320,7 @@ class HueDevice(NetworkedDevice):
             ):
                 return
             self._requested = True
-            session = self._session_generation.next()
+            session = self._output_generation.next()
         self._schedule_activation(session)
 
     def _activation_in_progress(self) -> bool:
@@ -558,9 +541,9 @@ class HueDevice(NetworkedDevice):
     @override
     def deactivate(self) -> None:
         with self._publication_lock:
-            retiring = self._session_generation.current()
+            retiring = self._output_generation.current()
             self._requested = False
-            self._session_generation.next()
+            self._output_generation.next()
             sender, candidate, lease = self._sender, self._candidate, self._zone_lease
             self._sender = self._candidate = None
             self._zone_lease = None
@@ -576,7 +559,7 @@ class HueDevice(NetworkedDevice):
             raise TypeError("Hue frames must be numpy arrays")
         with self._publication_lock:
             sender = self._sender
-            session = self._session_generation.current()
+            session = self._output_generation.current()
         if sender is None:
             return
         try:
@@ -591,7 +574,7 @@ class HueDevice(NetworkedDevice):
             lease = self._zone_lease
             self._sender = None
             self._zone_lease = None
-            recovery_session = self._session_generation.next()
+            recovery_session = self._output_generation.next()
             self._online = False
             Device.deactivate(self)
             retirement = self._register_retirement_locked(lease, sender, None, session)

@@ -544,7 +544,7 @@ async def test_stale_failed_snapshot_cannot_invalidate_successor(
     await idle(hue_device)
     # A render thread sent through the first sender in its session, and
     # reports the failure only after the device was reactivated.
-    first_session = hue_device._session_generation.current()
+    first_session = hue_device._output_generation.current()
     hue_device.deactivate()
     hue_device.activate()
     await idle(hue_device)
@@ -694,7 +694,7 @@ async def test_old_dns_result_does_not_replace_new_generation(
         await release.wait()
         return "127.0.0.3"
 
-    monkeypatch.setattr("ledfx.devices.hue.resolve_destination", resolve)
+    monkeypatch.setattr("ledfx.devices.resolve_destination", resolve)
     task = asyncio.create_task(hue_device.resolve_address())
     await entered.wait()
     hue_device.deactivate()
@@ -1035,7 +1035,7 @@ async def test_duplicate_session_dispatch_cannot_replace_published_sender(
     hue_device.activate()
     await idle(hue_device)
     # The activation of the session already published runs a second time.
-    await hue_device._activate_session(hue_device._session_generation.current())
+    await hue_device._activate_session(hue_device._output_generation.current())
     assert hue_device._sender is first
     assert len(hue_device.snapshots) == 1
     assert hue_device.zone_actions == ["start"]

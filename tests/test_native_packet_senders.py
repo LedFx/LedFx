@@ -158,7 +158,7 @@ async def test_pending_resolution_cannot_resurrect(
         await release.wait()
         return "127.0.0.1"
 
-    with patch("ledfx.devices.native_packet.resolve_destination", side_effect=resolve):
+    with patch("ledfx.devices.resolve_destination", side_effect=resolve):
         d.activate()
         await entered.wait()
         d.deactivate()
@@ -328,19 +328,17 @@ async def test_unchanged_dns_preserves_native_sender_and_frame(
     with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
         d.activate()
     old, pixels = d._sender, d._pixels
-    started_before = d._sender_generation.current()
+    lookup_started_before = d._address_lookup()
     assert old is not None and pixels is not None
     pixels[:] = [[17, 34, 51]]
     d.flush(pixels)
     try:
-        with patch(
-            "ledfx.devices.native_packet.resolve_destination", return_value="127.0.0.1"
-        ):
+        with patch("ledfx.devices.resolve_destination", return_value="127.0.0.1"):
             await d.resolve_address()
         assert d._sender is old and not old.closed
         assert d._pixels is pixels
         # An unchanged address supersedes nothing: earlier work still applies.
-        assert started_before.is_current()
+        assert lookup_started_before.is_current()
         np.testing.assert_array_equal(pixels, [[17, 34, 51]])
         pixels[:] = [[18, 35, 52]]
         d.flush(pixels)
@@ -361,19 +359,19 @@ async def test_native_stateful_resolved_destination_change(
     with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
         d.activate()
         old, pixels = d._sender, d._pixels
-        started_before = d._sender_generation.current()
+        lookup_started_before = d._address_lookup()
         assert pixels is not None
         pixels[:] = [[17, 34, 51]]
         try:
             with patch(
-                "ledfx.devices.native_packet.resolve_destination",
+                "ledfx.devices.resolve_destination",
                 return_value="127.0.0.2",
             ):
                 await d.resolve_address()
             assert old is not None and old.closed and d._sender is not old
             assert d._destination == "127.0.0.2"
             # The new sender supersedes work started for the old one.
-            assert not started_before.is_current()
+            assert not lookup_started_before.is_current()
             assert d._pixels is pixels and d.is_active()
             np.testing.assert_array_equal(pixels, [[17, 34, 51]])
             d.flush(pixels)
@@ -469,12 +467,12 @@ async def test_resolved_candidate_failure_preserves_published_state(
     with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
         d.activate()
     old, online = d._sender, d._online
-    started_before = d._sender_generation.current()
+    lookup_started_before = d._address_lookup()
     callback = MagicMock()
     try:
         with (
             patch(
-                "ledfx.devices.native_packet.resolve_destination",
+                "ledfx.devices.resolve_destination",
                 return_value="127.0.0.2",
             ),
             patch.object(d, "_make_sender", side_effect=OSError("candidate failed")),
@@ -484,7 +482,7 @@ async def test_resolved_candidate_failure_preserves_published_state(
         assert d._destination == "127.0.0.1" and d._online == online
         assert d._sender is old and old is not None and not old.closed
         # The failed candidate superseded nothing: earlier work still applies.
-        assert started_before.is_current()
+        assert lookup_started_before.is_current()
         callback.assert_not_called()
     finally:
         d.deactivate()

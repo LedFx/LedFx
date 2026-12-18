@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
 from typing import TYPE_CHECKING
 
 from ledfx_senders import (
@@ -17,8 +17,7 @@ from ledfx_senders import (
 )
 from typing_extensions import override
 
-from ledfx.devices import Device, NetworkedDevice, resolve_destination
-from ledfx.loop_thread import Generation, GenerationTicket, apply_if_current
+from ledfx.devices import Device, NetworkedDevice
 from ledfx.utils import BaseRegistry
 
 if TYPE_CHECKING:
@@ -36,9 +35,6 @@ class NativePacketDevice(NetworkedDevice):
             ArtNetSender | DDPSender | OPCSender | OSCSender | UDPRealtimeSender | None
         ) = None
         self._destination = None
-        # Advanced whenever the published sender changes: a lookup started
-        # for an earlier sender is stale.
-        self._sender_generation = Generation()
         self._requested = False
 
     @override
@@ -66,7 +62,7 @@ class NativePacketDevice(NetworkedDevice):
     ) -> None:
         old = self._sender
         self._sender = candidate
-        self._sender_generation.next()
+        self._output_generation.next()
         if old is not None:
             old.close()
 
@@ -84,46 +80,14 @@ class NativePacketDevice(NetworkedDevice):
             if self._requested and candidate is None:
                 self._schedule_resolution()
 
-    def _schedule_resolution(self) -> None:
-        address = self.config.ip_address
-        ticket = self._sender_generation.current()
-        self._ledfx.loop.call_soon_threadsafe(
-            lambda: self._ledfx.loop.create_task(self._resolve(address, ticket))
-        )
+    @property
+    @override
+    def _destination_lock(self) -> AbstractContextManager[object, bool | None]:
+        return self.device_lock
 
     @override
-    async def resolve_address(
-        self, success_callback: Callable[[], object] | None = None
-    ) -> None:
-        with self.device_lock:
-            address = self.config.ip_address
-            ticket = self._sender_generation.current()
-        await self._resolve(address, ticket, success_callback)
-
-    async def _resolve(
-        self,
-        address: str,
-        ticket: GenerationTicket,
-        success_callback: Callable[[], object] | None = None,
-    ) -> None:
-        resolved = await apply_if_current(
-            resolve_destination(self._ledfx.loop, self._ledfx.thread_executor, address),
-            lock=self.device_lock,
-            is_current=lambda: self._lookup_is_current(address, ticket),
-            apply=self._use_destination,
-            failure=ValueError,
-            on_failure=self._mark_unresolved,
-        )
-        if resolved and success_callback is not None:
-            success_callback()
-
-    def _lookup_is_current(self, address: str, ticket: GenerationTicket) -> bool:
-        """Whether a lookup of address, started in ticket's generation, may
-        still be applied: no newer sender, and the address unchanged."""
-        return ticket.is_current() and address == self.config.ip_address
-
     def _use_destination(self, destination: str) -> None:
-        """Publish a resolved address, and a sender for it if one is wanted.
+        """Publish a resolved address, with a sender for it if one is wanted.
         The caller holds device_lock."""
         candidate = None
         if self._requested and (
@@ -133,17 +97,11 @@ class NativePacketDevice(NetworkedDevice):
             candidate = self._make_sender(destination)
         # Publish only after construction succeeds, keeping the live sender
         # and DNS metadata consistent on candidate failure.
-        self._destination = destination
-        self._online = True
+        super()._use_destination(destination)
         if candidate is not None:
             self._replace(candidate)
             if not self.is_active():
                 Device.activate(self)
-
-    def _mark_unresolved(self, error: ValueError) -> None:
-        """The address did not resolve. The caller holds device_lock."""
-        self._online = False
-        _LOGGER.warning("Device %s: %s", self.name, error)
 
     @override
     async def async_initialize(self) -> None:

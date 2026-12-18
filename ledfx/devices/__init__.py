@@ -2,11 +2,11 @@ import asyncio
 import logging
 import threading
 from abc import abstractmethod
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
 from functools import cached_property, partial
-from typing import Annotated, ClassVar
+from typing import TYPE_CHECKING, Annotated, ClassVar
 
 import numpy as np
 import serial
@@ -33,6 +33,7 @@ from ledfx.events import (
     DeviceUpdateEvent,
     Event,
 )
+from ledfx.loop_thread import Generation, GenerationTicket, apply_if_current
 from ledfx.utils import (
     AVAILABLE_FPS,
     WLED,
@@ -46,6 +47,9 @@ from ledfx.utils import (
     resolve_destination,
     wled_support_DDP,
 )
+
+if TYPE_CHECKING:
+    from ledfx.plugin_host import DeviceHost
 
 _LOGGER = logging.getLogger(__name__)
 _MISSING = object()  # a key absent from the stored config
@@ -471,6 +475,23 @@ class MidiDevice(Device):
     pass
 
 
+@dataclass
+class AddressLookup:
+    """A lookup of a device's address, started in one output generation."""
+
+    device: "NetworkedDevice"
+    address: str
+    started_in: GenerationTicket
+
+    def is_current(self) -> bool:
+        """Whether its result may still be published: the device's output
+        has not moved to a newer generation, and its address is unchanged.
+        The caller holds the device's _destination_lock."""
+        return self.started_in.is_current() and (
+            self.address == self.device.config.ip_address
+        )
+
+
 @BaseRegistry.no_registration
 class NetworkedDevice(Device):
     """
@@ -485,6 +506,12 @@ class NetworkedDevice(Device):
 
     config = TypedConfig(Config)
     _destination: str | None
+
+    def __init__(self, ledfx: "DeviceHost", config: PluginConfig) -> None:
+        super().__init__(ledfx, config)
+        # Advanced whenever the device's output changes (a new sender or
+        # session): a lookup started for an earlier output is stale.
+        self._output_generation = Generation()
 
     async def async_initialize(self):
         self._destination = None
@@ -505,24 +532,72 @@ class NetworkedDevice(Device):
                 self._destination = old_destination
             raise
 
-    async def resolve_address(self, success_callback=None):
-        try:
-            self._destination = await resolve_destination(
-                self._ledfx.loop,
-                self._ledfx.thread_executor,
-                self.config.ip_address,
-            )
-            _LOGGER.info(
-                "Device %s: Resolved destination to %s",
-                self.name,
-                self._destination,
-            )
-            self._online = True
-            if success_callback:
-                success_callback()
-        except ValueError as msg:
-            self._online = False
-            _LOGGER.warning("Device %s: %s", self.name, msg)
+    @property
+    def _destination_lock(self) -> AbstractContextManager[object, bool | None]:
+        """The lock held to publish a resolved address. A device that
+        publishes a sender with it returns the lock that guards the sender."""
+        return self.lock
+
+    def _needs_lookup(self, address: str) -> bool:
+        """Whether address must be resolved before use."""
+        return True
+
+    def _address_lookup(self) -> AddressLookup:
+        """A lookup of the current address, in the current output
+        generation. The caller holds _destination_lock."""
+        return AddressLookup(
+            self, self.config.ip_address, self._output_generation.current()
+        )
+
+    async def resolve_address(
+        self, success_callback: Callable[[], object] | None = None
+    ) -> None:
+        """Resolve the address off the loop and publish the result, unless
+        the address or the output changed meanwhile. Loop only."""
+        with self._destination_lock:
+            lookup = self._address_lookup()
+        await self._resolve(lookup, success_callback)
+
+    def _schedule_resolution(self) -> None:
+        """Start resolving the current address on the loop. Safe from any
+        thread; the caller holds _destination_lock."""
+        self._ledfx.loop.call_soon_threadsafe(
+            self._start_resolving, self._address_lookup()
+        )
+
+    def _start_resolving(self, lookup: AddressLookup) -> None:
+        self._ledfx.loop.create_task(self._resolve(lookup))
+
+    async def _resolve(
+        self,
+        lookup: AddressLookup,
+        success_callback: Callable[[], object] | None = None,
+    ) -> None:
+        if not self._needs_lookup(lookup.address):
+            return
+        resolved = await apply_if_current(
+            resolve_destination(
+                self._ledfx.loop, self._ledfx.thread_executor, lookup.address
+            ),
+            lock=self._destination_lock,
+            is_current=lookup.is_current,
+            apply=self._use_destination,
+            failure=ValueError,
+            on_failure=self._mark_unresolved,
+        )
+        if resolved and success_callback is not None:
+            success_callback()
+
+    def _use_destination(self, destination: str) -> None:
+        """Publish a resolved address. The caller holds _destination_lock."""
+        self._destination = destination
+        self._online = True
+        _LOGGER.info("Device %s: Resolved destination to %s", self.name, destination)
+
+    def _mark_unresolved(self, error: ValueError) -> None:
+        """The address did not resolve. The caller holds _destination_lock."""
+        self._online = False
+        _LOGGER.warning("Device %s: %s", self.name, error)
 
     def activate(self, *args, **kwargs):
         if self._destination is None:
