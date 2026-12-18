@@ -10,7 +10,7 @@ from ledfx_senders import HueSender, NanoleafSender
 
 from ledfx.devices.adalight import AdalightOutput
 from ledfx.devices.govee import Govee
-from ledfx.devices.hue import HueDevice
+from ledfx.devices.hue import HueOutput, HueSettings, HueZoneLease
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.zengee import ZenggeDevice
 from ledfx.events import DeviceGeometryChangedEvent
@@ -27,21 +27,17 @@ def govee_device(sock: MagicMock) -> Govee:
     return device
 
 
-def hue_device(sender: HueSender) -> HueDevice:
-    device = HueDevice(
-        MagicMock(),
-        HueDevice.Config.model_validate(
-            {
-                "name": "test",
-                "ip_address": "127.0.0.1",
-                "group_name": "test",
-                "entertainment_id": "00000000-0000-0000-0000-000000000000",
-                "channel_ids": [7],
-            }
-        ),
+def hue_output(sender: HueSender) -> HueOutput:
+    settings = HueSettings(
+        destination=IPv4Address("127.0.0.1"),
+        bridge="127.0.0.1",
+        username="user",
+        psk_identity=b"opaque",
+        client_key=b"key",
+        entertainment_id="00000000-0000-0000-0000-000000000000",
+        channel_ids=(7,),
     )
-    device._sender = sender
-    return device
+    return HueOutput(sender, HueZoneLease(settings))
 
 
 def rgb_order() -> str:
@@ -73,26 +69,24 @@ def test_hue_native_validation_preserves_nonfinite_error_precedence() -> None:
         entertainment_id="00000000-0000-0000-0000-000000000000",
         channel_ids=(7,),
     )
-    device = hue_device(sender)
+    output = hue_output(sender)
     try:
         with pytest.raises(OverflowError):
-            device.flush(np.array([[256, np.inf, 0]]))
-        assert device._sender is sender
+            output.send(np.array([[256, np.inf, 0]]))
         assert not sender.connected
     finally:
         sender.close()
 
 
-def test_hue_flush_passes_array_to_owned_sender() -> None:
+def test_hue_output_passes_the_array_to_its_sender() -> None:
     sender = MagicMock(spec=HueSender)
-    device = hue_device(sender)
+    output = hue_output(sender)
     frame = np.array([[17, 34, 51]])
-    device.flush(frame)
+    output.send(frame)
     sender.send.assert_called_once()
     assert sender.send.call_args.args[0] is frame
-    assert device._sender is sender
     with pytest.raises(TypeError, match="numpy"):
-        device.flush(bytes([1, 2, 3]))  # pyrefly: ignore[bad-argument-type]
+        output.send(bytes([1, 2, 3]))  # pyrefly: ignore[bad-argument-type]
 
 
 def test_zengge_converts_only_first_pixel() -> None:

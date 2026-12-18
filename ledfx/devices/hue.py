@@ -3,10 +3,11 @@
 import asyncio
 import logging
 import math
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from ipaddress import IPv4Address
-from typing import TYPE_CHECKING, Annotated, Literal, TypeVar, cast
+from typing import TYPE_CHECKING, Annotated, Literal, cast
 
 import numpy as np
 import requests
@@ -18,15 +19,32 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.devices import LegacyDevice, LegacyNetworkedDevice, NetworkedDevice
+from ledfx.devices import NetworkedDevice, Preparation
 from ledfx.devices.addresses import Host, address_text
-from ledfx.loop_thread import GenerationTicket
+from ledfx.devices.output_supervisor import (
+    OpenAttempt,
+    OutputLost,
+    OutputNotReady,
+    OutputUnsupported,
+)
+from ledfx.events import DeviceGeometryChangedEvent
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
-_T = TypeVar("_T")
+
+# Tries to stop a zone whose stop failed, before giving up for now.
+ZONE_STOP_TRIES = 3
+# The refresh rate a Hue is given when its zone is first discovered: an
+# entertainment stream takes no more. The user may change it after.
+FIRST_REFRESH_RATE = 30
+
+# The settings the bridge's DTLS identity (hue_application_id) belongs to:
+# a change to either makes the stored identity another's.
+IDENTITY_SETTINGS = frozenset({"ip_address", "username"})
+# The settings discovery reads: a change to any finds the zone again.
+DISCOVERY_SETTINGS = IDENTITY_SETTINGS | {"group_name"}
 
 
 @dataclass(frozen=True)
@@ -53,21 +71,65 @@ class HueControlSettings:
     application_id: str | None = field(repr=False)
 
 
+@dataclass(frozen=True)
+class HueCredentials:
+    """What pairing with the bridge gave the device."""
+
+    username: str = field(repr=False)
+    clientkey: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class HueZone:
+    """What discovery found: the entertainment zone, its channels and
+    their positions, and the DTLS identity of the username in use."""
+
+    entertainment_id: str
+    application_id: str = field(repr=False)
+    channel_ids: tuple[int, ...]
+    # Each channel's position in the zone, by channel id.
+    pixel_lights: dict[str, list[float]]
+    group_id: str
+
+
 @dataclass
 class HueZoneLease:
+    """An entertainment zone this device asked the bridge to start."""
+
     settings: HueSettings
-    session: GenerationTicket
+    # Set by the worker once the bridge accepted the start, even if its
+    # waiter was cancelled: the zone is then ours to stop.
     started: bool = False
 
 
-@dataclass
-class HueRetirement:
-    lease: HueZoneLease | None
-    sender: HueSender | None
-    candidate: HueSender | None
-    service: asyncio.Task[None] | None
-    recovery: asyncio.Task[None] | None
-    claimed: bool = False
+class HueRejected(Exception):
+    """The bridge refused a request: credentials it does not accept (HTTP
+    401 or 403), or a zone action it answered with errors. The same
+    request cannot succeed until the config changes."""
+
+
+class HueOutput:
+    """A DTLS stream to the bridge, in a started entertainment zone, and
+    the task that keeps the stream alive while it is open."""
+
+    def __init__(self, sender: HueSender, lease: HueZoneLease) -> None:
+        self.sender = sender
+        self.lease = lease
+        self.service: asyncio.Task[None] | None = None
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        if not isinstance(frame, np.ndarray):
+            raise TypeError("Hue frames must be numpy arrays")
+        try:
+            self.sender.send(frame)
+        except (OSError, ConnectionError, TimeoutError):
+            # Native errors can carry credentials: never interpolate them.
+            raise OutputLost("Hue stream failed") from None
+
+    def close(self) -> None:
+        """Close the stream only. HueDevice._disconnect also stops the
+        keepalive task first, and the zone after."""
+        self.sender.close()
 
 
 def _object(value: object) -> dict[str, object]:
@@ -88,15 +150,22 @@ def _text(value: object) -> str:
     return value
 
 
-class HueDevice(LegacyNetworkedDevice):
-    """Publish a sender only after its zone and native connection succeed."""
+class HueDevice(NetworkedDevice[HueOutput]):
+    """Stream to a Hue entertainment zone. Adding or loading the device
+    pairs it with the bridge (async_initialize). Before its first stream,
+    and after an address change, it checks the bridge and discovers the
+    zone (_prepare_at). The output opens once the zone has started and the
+    DTLS connection is up; it closes the connection, then stops the
+    zone."""
 
     class Config(NetworkedDevice.Config):
         ip_address: Annotated[Host, OutputSetting()] = Field(
             description="Hostname or IP address of the Hue bridge",
             json_schema_extra={X_REQUIRED: True},
         )
-        group_name: str = Field(
+        # The zone's id and channels are discovered from its name, so a
+        # new name reopens the output once they are found again.
+        group_name: Annotated[str, OutputSetting()] = Field(
             description="Entertainment zone group name",
             json_schema_extra={X_REQUIRED: True},
         )
@@ -128,77 +197,29 @@ class HueDevice(LegacyNetworkedDevice):
     def __init__(self, ledfx: "LedFxCore", config: PluginConfig) -> None:
         super().__init__(ledfx, config)
         self._device_type = "Hue"
-        # Serialises zone start, stop and retirement across their awaits on
-        # the loop. device_lock (NetworkedDevice) guards what render threads
-        # read; this one is never held by a render thread.
-        self._lifecycle_lock = asyncio.Lock()
-        # activate, deactivate and a sender failure each advance
-        # _output_generation (NetworkedDevice): each starts a new streaming
-        # session, and work for an earlier session is stale.
-        # Session whose activation is running, so repeat activate() calls
-        # during a multi-second zone start do not restart the zone.
-        self._activating: GenerationTicket | None = None
-        self._shutting_down = False
-        self._sender: HueSender | None = None
-        self._candidate: HueSender | None = None
-        self._zone_lease: HueZoneLease | None = None
+        # Zones whose stop failed: stopped before the next one starts, and
+        # at shutdown. Loop only.
         self._failed_leases: list[HueZoneLease] = []
-        self._pending_retirements: list[HueRetirement] = []
-        self._lifecycle_tasks: set[asyncio.Task[None]] = set()
-        self._service_task: asyncio.Task[None] | None = None
-        # Session the running service task serves.
-        self._service_session: GenerationTicket | None = None
-        self._service_tasks: set[asyncio.Task[None]] = set()
-        self._recovery_task: asyncio.Task[None] | None = None
-        self._online = False
+        # The sender whose DTLS connect is running, so a connect that is no
+        # longer wanted can be ended early (_interrupt_open). Guarded by
+        # device_lock.
+        self._connecting: HueSender | None = None
+        # Closes started by _interrupt_open, waited for at shutdown. Loop
+        # only.
+        self._interrupts: set[asyncio.Task[None]] = set()
 
+    @contextmanager
     @override
-    def config_updated(self, config: Config) -> None:
-        super().config_updated(config)
-        if self._output_changed():
-            requested = self._requested
-            self.deactivate()
-            if requested:
-                self.activate()
-
-    def _spawn(self, coroutine: Coroutine[object, object, None]) -> asyncio.Task[None]:
-        task = self._ledfx.loop.create_task(coroutine)
-        self._lifecycle_tasks.add(task)
-        task.add_done_callback(self._task_done)
-        return task
-
-    def _task_done(self, task: asyncio.Task[None]) -> None:
-        self._lifecycle_tasks.discard(task)
-        self._service_tasks.discard(task)
-        with self.device_lock:
-            if self._recovery_task is task:
-                self._recovery_task = None
-        if not task.cancelled() and task.exception() is not None:
-            # Native/control errors can carry credentials: never interpolate them.
-            _LOGGER.warning("Hue lifecycle operation failed")
-
-    async def _executor(self, function: Callable[[], _T]) -> _T:
-        future = self._ledfx.loop.run_in_executor(self._ledfx.thread_executor, function)
-        cancelled = False
-        while True:
-            try:
-                result = await asyncio.shield(future)
-                break
-            except asyncio.CancelledError:
-                # Repeated cancellation must not abandon an executor operation
-                # that can still acquire a remote zone after its waiter exits.
-                if future.cancelled():
-                    raise
-                cancelled = True
-        if cancelled:
-            raise asyncio.CancelledError
-        return result
-
-    @override
-    def _use_destination(self, destination: IPv4Address) -> None:
-        """Keep the resolved bridge address; activation publishes the rest.
-        The caller holds device_lock."""
-        self._destination = destination
+    def _config_update_context(self, changed: frozenset[str]) -> Iterator[None]:
+        """A new bridge, username or zone name discovers the zone again
+        before the next stream, and a new bridge or username drops the
+        stored DTLS identity, which belongs to the old one."""
+        with super()._config_update_context(changed):
+            yield
+            if changed & IDENTITY_SETTINGS and "hue_application_id" not in changed:
+                self._set_config_values(hue_application_id=None)
+            if changed & DISCOVERY_SETTINGS:
+                self._prepare_again()
 
     def _channel_ids(self) -> tuple[int, ...]:
         stored = self.config.as_dict()
@@ -212,11 +233,12 @@ class HueDevice(LegacyNetworkedDevice):
             raise ValueError("Invalid Hue channel mapping")
         return cast(tuple[int, ...], tuple(values))
 
-    def _settings_snapshot(self) -> HueSettings:
-        if self._destination is None:
-            raise ValueError("Hue bridge address has not been resolved")
+    def _settings_snapshot(self, destination: IPv4Address) -> HueSettings:
+        """The settings to stream with. Raises ValueError or TypeError
+        until the bridge is paired and the zone discovered. The caller
+        holds device_lock."""
         return HueSettings(
-            destination=self._destination,
+            destination=destination,
             bridge=self.config.ip_address,
             username=_text(self.config.as_dict().get("username")),
             psk_identity=_text(self.config.as_dict().get("hue_application_id")).encode(
@@ -241,6 +263,21 @@ class HueDevice(LegacyNetworkedDevice):
             close_timeout=settings.close_timeout,
         )
 
+    def _control_settings(self) -> HueControlSettings:
+        """The bridge and credentials the control plane uses now. The
+        caller holds device_lock: a worker never reads the live config."""
+        stored = self.config.as_dict()
+        username = stored.get("username")
+        clientkey = stored.get("clientkey")
+        application_id = stored.get("hue_application_id")
+        return HueControlSettings(
+            bridge=self.config.ip_address,
+            group_name=self.config.group_name,
+            username=_text(username) if username else None,
+            clientkey=_text(clientkey) if clientkey else None,
+            application_id=_text(application_id) if application_id else None,
+        )
+
     @staticmethod
     def _https_request(
         bridge: str,
@@ -261,6 +298,8 @@ class HueDevice(LegacyNetworkedDevice):
                 verify=False,
                 allow_redirects=False,
             )
+            if response.status_code in (401, 403):
+                raise HueRejected("Hue bridge refused the credentials")
             response.raise_for_status()
             if not 200 <= response.status_code < 300:
                 raise ConnectionError("Hue HTTPS request rejected")
@@ -269,390 +308,232 @@ class HueDevice(LegacyNetworkedDevice):
             # requests errors include the URL; v1 endpoints contain a credential.
             raise ConnectionError("Hue HTTPS request failed") from None
 
-    def _request_sync(
-        self,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        username = self.config.as_dict().get("username")
-        return self._https_request(
-            self.config.ip_address,
-            _text(username) if username else None,
-            method,
-            endpoint,
-            data,
-        )
-
-    async def _zone_action(
+    def _zone_action_sync(
         self, lease: HueZoneLease, action: Literal["start", "stop"]
     ) -> None:
         settings = lease.settings
         endpoint = (
             f"/clip/v2/resource/entertainment_configuration/{settings.entertainment_id}"
         )
-
-        def request() -> None:
-            response, _ = self._https_request(
-                settings.bridge, settings.username, "PUT", endpoint, {"action": action}
-            )
-            if _object(response).get("errors"):
-                raise ConnectionError("Hue zone action rejected")
-            # Record acquisition in the worker, even if the waiter was cancelled.
-            lease.started = action == "start"
-
-        await self._executor(request)
-
-    @override
-    def activate(self, *args: object, **kwargs: object) -> None:
-        with self.device_lock:
-            if (
-                self._shutting_down
-                or self._sender is not None
-                or self._activation_in_progress()
-            ):
-                return
-            self._requested = True
-            session = self._output_generation.next()
-        self._schedule_activation(session)
-
-    def _activation_in_progress(self) -> bool:
-        """Whether the current session's activation is running. The caller
-        holds device_lock."""
-        return self._activating is not None and self._activating.is_current()
-
-    def _schedule_activation(self, session: GenerationTicket) -> None:
-        self._ledfx.loop.call_soon_threadsafe(
-            lambda: self._spawn(self._activate_session(session))
+        response, _ = self._https_request(
+            settings.bridge, settings.username, "PUT", endpoint, {"action": action}
         )
+        try:
+            errors = _object(response).get("errors")
+        except TypeError:
+            # A reply Hue cannot use: as if the bridge did not answer.
+            raise ConnectionError("Hue zone action reply unexpected") from None
+        if errors:
+            raise HueRejected("Hue zone action rejected")
+        # Record the start in the worker, even if the waiter was cancelled.
+        lease.started = action == "start"
 
-    async def _retry_failed_cleanup(self) -> bool:
-        for lease in list(self._failed_leases):
-            for _ in range(3):
-                try:
-                    await self._zone_action(lease, "stop")
-                except Exception:  # noqa: BLE001 - contain arbitrary control-plane failures
-                    _LOGGER.warning("Hue zone cleanup retry failed")
-                    continue
-                self._failed_leases.remove(lease)
-                break
-            else:
+    async def _zone_action(
+        self, lease: HueZoneLease, action: Literal["start", "stop"]
+    ) -> None:
+        await self._run_blocking(self._zone_action_sync, lease, action)
+
+    async def _stop_failed_zones(self, attempt: OpenAttempt | None) -> bool:
+        """Stop the zones whose stop failed, trying each ZONE_STOP_TRIES
+        times. Whether all are stopped. Each is taken off the list while
+        its stop runs, and put back if it fails, so a shutdown and an open
+        never stop one zone twice. Given an open's attempt, it gives up
+        once the attempt goes stale. Loop only."""
+        while self._failed_leases:
+            lease = self._failed_leases.pop(0)
+            if not await self._stop_zone(lease, attempt):
+                self._failed_leases.append(lease)
                 return False
         return True
 
-    async def _activate_session(self, session: GenerationTicket) -> None:
-        with self.device_lock:
-            if session.is_current():
-                self._activating = session
-        try:
-            await self._activate_session_locked(session)
-        finally:
-            with self.device_lock:
-                if self._activating is session:
-                    self._activating = None
-
-    async def _activate_session_locked(self, session: GenerationTicket) -> None:
-        async with self._lifecycle_lock:
-            await self._drain_retirements()
-            with self.device_lock:
-                if (
-                    not session.is_current()
-                    or not self._requested
-                    or self._sender is not None
-                ):
-                    return
-            if not await self._retry_failed_cleanup():
-                return
-            with self.device_lock:
-                if (
-                    not session.is_current()
-                    or not self._requested
-                    or self._sender is not None
-                ):
-                    return
-            if self._destination is None:
-                await self.resolve_address()
-            with self.device_lock:
-                if (
-                    not session.is_current()
-                    or not self._requested
-                    or self._sender is not None
-                ):
-                    return
-                settings = self._settings_snapshot()
-            lease = HueZoneLease(settings, session)
-            candidate: HueSender | None = None
-            published = False
+    async def _stop_zone(
+        self, lease: HueZoneLease, attempt: OpenAttempt | None
+    ) -> bool:
+        """Try to stop one zone, up to ZONE_STOP_TRIES times. Whether it
+        stopped. Loop only."""
+        for _ in range(ZONE_STOP_TRIES):
+            if attempt is not None and not attempt.is_current():
+                return False
             try:
-                await self._zone_action(lease, "start")
-                candidate = self._sender_for_settings(settings)
-                with self.device_lock:
-                    current = session.is_current() and self._requested
-                    if current:
-                        self._candidate = candidate
-                if not current:
-                    return
-                future = self._ledfx.loop.run_in_executor(
-                    self._ledfx.thread_executor, candidate.connect
-                )
-                try:
-                    await asyncio.shield(future)
-                except asyncio.CancelledError:
-                    # The native close interrupts connect. Cancelling its asyncio
-                    # waiter alone would leave executor work running.
-                    interruption = self._spawn(
-                        self._interrupt_connect(candidate, future)
-                    )
-                    await self._await_owned(interruption)
-                    raise
-                with self.device_lock:
-                    if session.is_current() and self._requested:
-                        self._sender = candidate
-                        self._candidate = None
-                        self._zone_lease = lease
-                        self._online = True
-                        LegacyDevice.activate(self)
-                        published = True
-                if published:
-                    self._start_service(candidate, session)
-            finally:
-                if not published:
-                    with self.device_lock:
-                        if self._candidate is candidate:
-                            self._candidate = None
-                    await self._cleanup_session(lease, candidate)
-
-    async def _interrupt_connect(
-        self, candidate: HueSender, future: asyncio.Future[None]
-    ) -> None:
-        try:
-            await self._executor(candidate.close)
-        finally:
-            await asyncio.gather(future, return_exceptions=True)
-
-    async def _await_owned(self, task: asyncio.Task[None]) -> None:
-        cancelled = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                cancelled = True
-        task.result()
-        if cancelled:
-            raise asyncio.CancelledError
-
-    async def _cleanup_session(
-        self, lease: HueZoneLease, sender: HueSender | None
-    ) -> None:
-        async def cleanup() -> None:
-            if sender is not None:
-                try:
-                    await self._executor(sender.close)
-                except Exception:  # noqa: BLE001 - cleanup must outlive failed transports
-                    _LOGGER.warning("Hue sender close failed")
-            if lease.started:
-                try:
-                    await self._zone_action(lease, "stop")
-                except Exception:  # noqa: BLE001 - cleanup must outlive failed transports
-                    if lease not in self._failed_leases:
-                        self._failed_leases.append(lease)
-                    _LOGGER.warning("Hue zone cleanup failed")
-
-        await self._await_owned(self._spawn(cleanup()))
-
-    def _register_retirement_locked(
-        self,
-        lease: HueZoneLease | None,
-        sender: HueSender | None,
-        candidate: HueSender | None,
-        session: GenerationTicket,
-    ) -> HueRetirement:
-        # Ownership must be visible before publication invalidation releases its
-        # lock. Successor activation drains this record even if loop dispatch is
-        # delayed by the render thread.
-        service = self._service_task if self._service_session is session else None
-        if service is not None:
-            self._service_task = None
-            self._service_session = None
-        recovery = self._recovery_task
-        self._recovery_task = None
-        retirement = HueRetirement(lease, sender, candidate, service, recovery)
-        self._pending_retirements.append(retirement)
-        return retirement
-
-    @staticmethod
-    def _cancel_retired_tasks(retirement: HueRetirement) -> None:
-        for task in (retirement.service, retirement.recovery):
-            if task is not None:
-                task.cancel()
-
-    async def _finish_retirement(self, retirement: HueRetirement) -> None:
-        self._cancel_retired_tasks(retirement)
-        if retirement.candidate is not None:
-            await self._close_candidate(retirement.candidate)
-        if retirement.lease is not None:
-            await self._cleanup_session(retirement.lease, retirement.sender)
-
-    async def _drain_retirements(self) -> None:
-        # The caller owns _lifecycle_lock throughout every close/stop, preserving
-        # old rollback before successor zone start even under cancellation.
-        while True:
-            with self.device_lock:
-                if not self._pending_retirements:
-                    return
-                retirement = self._pending_retirements.pop(0)
-                retirement.claimed = True
-            await self._await_owned(self._spawn(self._finish_retirement(retirement)))
-
-    async def _retire_pending(self) -> None:
-        async with self._lifecycle_lock:
-            await self._drain_retirements()
-
-    def _queue_retirement(self, retirement: HueRetirement) -> None:
-        def retire() -> None:
-            with self.device_lock:
-                claimed = retirement.claimed
-            if claimed:
-                return
-            self._cancel_retired_tasks(retirement)
-            # Interrupt a connect that already owns the lifecycle lock. This
-            # close refers only to the captured candidate, never its successor.
-            if retirement.candidate is not None:
-                self._spawn(self._close_candidate(retirement.candidate))
-            self._spawn(self._retire_pending())
-
-        self._ledfx.loop.call_soon_threadsafe(retire)
-
-    async def _close_candidate(self, candidate: HueSender) -> None:
-        await self._executor(candidate.close)
+                await self._zone_action(lease, "stop")
+            except Exception:  # noqa: BLE001 - contain arbitrary control-plane failures
+                _LOGGER.warning("Hue zone cleanup retry failed")
+                continue
+            return True
+        return False
 
     @override
-    def is_activation_requested(self) -> bool:
+    async def _prepare_at(
+        self, destination: IPv4Address, preparation: Preparation
+    ) -> None:
+        """Check the bridge and discover the entertainment zone: its id,
+        its channels and their positions. A new channel count refits the
+        virtuals on the device. Raises OutputUnsupported until the device
+        is paired, or if the zone is missing or the bridge too old, and
+        OutputNotReady if the bridge does not answer."""
         with self.device_lock:
-            return self._requested
-
-    @override
-    def deactivate(self) -> None:
+            settings = self._control_settings()
+        if settings.username is None:
+            raise OutputUnsupported("Hue is not paired with its bridge")
+        try:
+            zone = await self._run_blocking(self._discover_zone, settings)
+        except HueRejected as rejection:
+            raise OutputUnsupported(str(rejection)) from None
+        except ValueError as problem:
+            # Messages written here, with no credential in them.
+            raise OutputUnsupported(str(problem)) from None
+        except (OSError, ConnectionError, TimeoutError, TypeError):
+            # Also a reply of a shape Hue cannot use (_object, _items).
+            raise OutputNotReady("Hue bridge did not answer its discovery") from None
         with self.device_lock:
-            retiring = self._output_generation.current()
-            self._requested = False
-            self._output_generation.next()
-            sender, candidate, lease = self._sender, self._candidate, self._zone_lease
-            self._sender = self._candidate = None
-            self._zone_lease = None
-            self._online = False
-            LegacyDevice.deactivate(self)
-            retirement = self._register_retirement_locked(
-                lease, sender, candidate, retiring
+            if not preparation.is_current():
+                raise OutputNotReady("superseded while discovering the Hue zone")
+            # None until the zone was first discovered.
+            stored_count = self.config.as_dict().get("pixel_count")
+            channel_count_changed = len(zone.channel_ids) != stored_count
+            if stored_count is None:
+                # Added just now: the user's own rate is kept after.
+                refresh_rate = FIRST_REFRESH_RATE
+            else:
+                refresh_rate = self.config.refresh_rate
+            self._set_config_values(
+                entertainment_id=zone.entertainment_id,
+                hue_application_id=zone.application_id,
+                channel_ids=zone.channel_ids,
+                pixel_count=len(zone.channel_ids),
+                pixel_lights=zone.pixel_lights,
+                group_id=zone.group_id,
+                refresh_rate=refresh_rate,
             )
-        self._queue_retirement(retirement)
+        if channel_count_changed:
+            # Outside device_lock: the virtuals take their own locks.
+            self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
+
+    def _zone_was_discovered(self) -> bool:
+        """Whether the config holds a zone discovered before: its channels,
+        and the channel count that matches them, from which a virtual can
+        be made. A count the client gave alone is not enough. Call it
+        holding device_lock."""
+        channel_ids = self.config.channel_ids
+        if not channel_ids:
+            return False
+        return self.config.as_dict().get("pixel_count") == len(channel_ids)
+
+    def _discover_zone(self, settings: HueControlSettings) -> HueZone:
+        """Check the bridge's firmware, then discover the zone. Runs in the
+        executor."""
+        self._check_hue_bridge(settings)
+        return self._discover(settings)
 
     @override
-    def flush(self, data: NDArray[np.generic]) -> None:
-        if not isinstance(data, np.ndarray):
-            raise TypeError("Hue frames must be numpy arrays")
+    async def _connect_to(
+        self, destination: IPv4Address, attempt: OpenAttempt
+    ) -> HueOutput:
+        """Start the zone, then connect the DTLS stream. A failure, or a
+        change of mind, on the way stops what was started."""
+        if not await self._stop_failed_zones(attempt):
+            raise OutputNotReady("an earlier Hue zone did not stop")
         with self.device_lock:
-            sender = self._sender
-            session = self._output_generation.current()
+            # Stopping the earlier zone can take seconds: don't start this
+            # one if the attempt went stale meanwhile.
+            if not attempt.is_current():
+                raise OutputNotReady("superseded while an earlier Hue zone stopped")
+            try:
+                settings = self._settings_snapshot(destination)
+            except (ValueError, TypeError):
+                # Until pairing stores the credentials and the zone. The
+                # error can quote a credential: never interpolate it.
+                raise OutputUnsupported("Hue is not paired with its bridge") from None
+        lease = HueZoneLease(settings)
+        sender: HueSender | None = None
+        try:
+            await self._zone_action(lease, "start")
+            with self.device_lock:
+                # The zone start can take seconds: don't connect if the
+                # attempt went stale meanwhile (deactivate, a config
+                # change, shutdown).
+                if not attempt.is_current():
+                    raise OutputNotReady("superseded while the Hue zone started")
+                sender = self._sender_for_settings(settings)
+                self._connecting = sender
+            try:
+                await self._run_blocking(sender.connect)
+            finally:
+                with self.device_lock:
+                    self._connecting = None
+        except HueRejected as rejection:
+            await self._stop_session(lease, sender)
+            raise OutputUnsupported(str(rejection)) from None
+        except (OSError, ConnectionError, TimeoutError):
+            await self._stop_session(lease, sender)
+            # Native and HTTPS errors can carry credentials.
+            raise OutputNotReady("Hue bridge did not start streaming") from None
+        except BaseException:
+            await self._stop_session(lease, sender)
+            raise
+        output = HueOutput(sender, lease)
+        output.service = asyncio.create_task(self._keep_alive(output))
+        return output
+
+    @override
+    def _interrupt_open(self) -> None:
+        """Close the sender whose DTLS connect is running: its connect
+        raises at once, and _connect_to stops the zone. Loop only."""
+        with self.device_lock:
+            sender = self._connecting
         if sender is None:
             return
-        try:
-            sender.send(data)
-        except (OSError, ConnectionError, TimeoutError):
-            self._sender_failed(sender, session)
+        closing = asyncio.create_task(self._run_blocking(sender.close))
+        self._interrupts.add(closing)
+        closing.add_done_callback(self._interrupts.discard)
 
-    def _sender_failed(self, sender: HueSender, session: GenerationTicket) -> None:
-        with self.device_lock:
-            if self._sender is not sender or not session.is_current():
-                return
-            lease = self._zone_lease
-            self._sender = None
-            self._zone_lease = None
-            recovery_session = self._output_generation.next()
-            self._online = False
-            LegacyDevice.deactivate(self)
-            retirement = self._register_retirement_locked(lease, sender, None, session)
-            recover = self._requested
-        self._queue_retirement(retirement)
-        if recover:
-            self._ledfx.loop.call_soon_threadsafe(
-                self._start_recovery, recovery_session
-            )
-
-    def _start_recovery(self, session: GenerationTicket) -> None:
-        with self.device_lock:
-            if not session.is_current() or not self._requested:
-                return
-            self._recovery_task = self._spawn(self._recover(session))
-
-    async def _recover(self, session: GenerationTicket) -> None:
-        for delay in (0.25, 0.5, 1.0):
-            await asyncio.sleep(delay)
-            with self.device_lock:
-                if not session.is_current() or not self._requested:
-                    return
-            try:
-                await self._activate_session(session)
-            except Exception:  # noqa: BLE001 - cleanup must outlive failed transports
-                _LOGGER.warning("Hue recovery attempt failed")
-            with self.device_lock:
-                if self._sender is not None:
-                    return
-
-    def _start_service(self, sender: HueSender, session: GenerationTicket) -> None:
-        task = self._ledfx.loop.create_task(self._service(sender, session))
-        self._service_tasks.add(task)
-        task.add_done_callback(self._task_done)
-        with self.device_lock:
-            current = self._sender is sender and session.is_current()
-            previous = self._service_task if current else None
-            if current:
-                self._service_task = task
-                self._service_session = session
-        if previous is not None:
-            previous.cancel()
-        if not current:
-            task.cancel()
-
-    def _stop_service(self) -> None:
-        with self.device_lock:
-            task = self._service_task
-            self._service_task = None
-            self._service_session = None
-        if task is not None:
-            task.cancel()
-
-    async def _service(self, sender: HueSender, session: GenerationTicket) -> None:
+    async def _keep_alive(self, output: HueOutput) -> None:
+        """Keep the stream alive every 0.1 s while it is open. The keepalive
+        is a DTLS send that can wait up to the send timeout, so it runs in
+        the executor, not on the loop."""
         while True:
             await asyncio.sleep(0.1)
-            with self.device_lock:
-                if self._sender is not sender or not session.is_current():
-                    return
             try:
-                sender.service()
+                await self._run_blocking(output.sender.service)
             except (OSError, ConnectionError, TimeoutError):
-                self._sender_failed(sender, session)
+                self._supervisor.report_lost(output, "Hue stream failed")
+                return
+            except Exception:
+                _LOGGER.exception("Device %s: the Hue keepalive failed", self.name)
+                self._supervisor.report_lost(output, "Hue keepalive failed")
                 return
 
     @override
-    async def _stop_output(self) -> None:
-        with self.device_lock:
-            self._shutting_down = True
-        self.deactivate()
+    async def _disconnect(self, output: HueOutput) -> None:
+        """Stop the keepalive, close the stream, then stop the zone."""
+        if output.service is not None:
+            output.service.cancel()
+            await asyncio.wait({output.service})
+        await self._stop_session(output.lease, output.sender)
+
+    async def _stop_session(
+        self, lease: HueZoneLease, sender: HueSender | None
+    ) -> None:
+        """Close the stream, then stop the zone if it started. A zone whose
+        stop fails is stopped before the next one starts. Loop only."""
+        if sender is not None:
+            try:
+                await self._run_blocking(sender.close)
+            except Exception:  # noqa: BLE001 - the zone must still stop
+                _LOGGER.warning("Hue sender close failed")
+        if lease.started:
+            try:
+                await self._zone_action(lease, "stop")
+            except Exception:  # noqa: BLE001 - retried before the next start
+                self._failed_leases.append(lease)
+                _LOGGER.warning("Hue zone cleanup failed")
 
     @override
     async def _drain(self) -> None:
-        # Flush callbacks queued from render threads before taking task snapshots.
-        await asyncio.sleep(0)
-        self._stop_service()
-        if self._service_tasks:
-            await asyncio.gather(*tuple(self._service_tasks), return_exceptions=True)
-        while self._lifecycle_tasks:
-            await asyncio.gather(*tuple(self._lifecycle_tasks), return_exceptions=True)
-            await asyncio.sleep(0)
-        async with self._lifecycle_lock:
-            await self._drain_retirements()
-            await self._retry_failed_cleanup()
+        if self._interrupts:
+            await asyncio.wait(set(self._interrupts))
+        await self._stop_failed_zones(None)
+        await super()._drain()
 
     def _control_request(
         self,
@@ -665,7 +546,10 @@ class HueDevice(LegacyNetworkedDevice):
             settings.bridge, settings.username, method, endpoint, data
         )
 
-    def _hue_register(self, settings: HueControlSettings) -> dict[str, object]:
+    def _hue_register(self, settings: HueControlSettings) -> HueCredentials | None:
+        """Pair with the bridge if the device has no credentials, or the
+        bridge revoked them: the new credentials, or None if the stored
+        ones stand. Runs in the executor."""
         if not settings.username or not settings.clientkey:
             response, _ = self._control_request(
                 settings,
@@ -680,24 +564,24 @@ class HueDevice(LegacyNetworkedDevice):
             if "success" not in result:
                 raise ValueError("Press the Hue Bridge Link Button and retry")
             credentials = _object(result["success"])
-            return {
-                "username": _text(credentials.get("username")),
-                "clientkey": _text(credentials.get("clientkey")),
-            }
+            return HueCredentials(
+                username=_text(credentials.get("username")),
+                clientkey=_text(credentials.get("clientkey")),
+            )
         response, _ = self._control_request(settings, "GET", f"api/{settings.username}")
         if isinstance(response, list) and any(
             "error" in _object(item) for item in _items(response)
         ):
             # The bridge revoked the stored credentials: pair again.
             return self._hue_register(replace(settings, username=None, clientkey=None))
-        return {}
+        return None
 
     def _check_hue_bridge(self, settings: HueControlSettings) -> None:
         response, _ = self._control_request(settings, "GET", "api/config")
         if int(_text(_object(response).get("swversion"))) < 1948086000:
             raise ValueError("Update the Hue Bridge firmware using the Hue App")
 
-    def _discover(self, settings: HueControlSettings) -> dict[str, object]:
+    def _discover(self, settings: HueControlSettings) -> HueZone:
         response, _ = self._control_request(
             settings, "GET", "/clip/v2/resource/entertainment_configuration"
         )
@@ -723,9 +607,10 @@ class HueDevice(LegacyNetworkedDevice):
             "GET",
             f"/clip/v2/resource/entertainment_configuration/{identifier}",
         )
-        channels = _items(
-            _object(_items(_object(response).get("data"))[0]).get("channels")
-        )
+        zone_data = _items(_object(response).get("data"))
+        if not zone_data:
+            raise TypeError("Unexpected Hue response")
+        channels = _items(_object(zone_data[0]).get("channels"))
         lights: dict[str, list[float]] = {}
         ids: list[int] = []
         for item in channels:
@@ -752,49 +637,60 @@ class HueDevice(LegacyNetworkedDevice):
         if not identity:
             _, headers = self._control_request(settings, "GET", "/auth/v1")
             identity = _text(headers.get("hue-application-id"))
-        return {
-            "entertainment_id": identifier,
-            "hue_application_id": identity,
-            "channel_ids": tuple(ids),
-            "pixel_count": len(ids),
-            "pixel_lights": lights,
-            "refresh_rate": 30,
-            "group_id": str(group.get("id_v1", "")).rsplit("/", 1)[-1],
-        }
-
-    def _initialize_control(self, settings: HueControlSettings) -> dict[str, object]:
-        credentials = self._hue_register(settings)
-        if credentials:
-            settings = replace(
-                settings,
-                username=_text(credentials.get("username")),
-                clientkey=_text(credentials.get("clientkey")),
-                # The application id belongs to the old username.
-                application_id=None,
-            )
-        self._check_hue_bridge(settings)
-        return credentials | self._discover(settings)
+        return HueZone(
+            entertainment_id=identifier,
+            application_id=identity,
+            channel_ids=tuple(ids),
+            pixel_lights=lights,
+            group_id=str(group.get("id_v1", "")).rsplit("/", 1)[-1],
+        )
 
     @override
     async def async_initialize(self) -> None:
-        # Capture before DNS/executor awaits: the registry already exposes this
-        # device to API updates. Never read live bridge credentials in a worker.
+        """Look the bridge up, then pair with it if the device has no
+        credentials, or the bridge revoked them. Pairing needs the
+        bridge's link button, so it runs when the device is added (failing
+        with ValueError until the button is pressed) or loaded, not on
+        every open. Then discover the zone, as the first open would:
+        adding a device whose zone is missing fails with ValueError, as it
+        did when discovery ran here, and so does adding one whose zone
+        could not be discovered (its bridge did not resolve or answer)
+        and that holds no zone discovered before."""
+        # First, so the bridge's address is known even if it does not
+        # answer: adding the same bridge again is then refused.
+        await self.resolve_address()
         with self.device_lock:
             owner = self.config
-            stored = owner.as_dict()
-            settings = HueControlSettings(
-                bridge=owner.ip_address,
-                group_name=owner.group_name,
-                username=_text(stored["username"]) if stored.get("username") else None,
-                clientkey=_text(stored["clientkey"])
-                if stored.get("clientkey")
-                else None,
-                application_id=(
-                    _text(stored["hue_application_id"])
-                    if stored.get("hue_application_id")
-                    else None
-                ),
+            settings = self._control_settings()
+            pairing_config = self._supervisor.config_ticket()
+        try:
+            credentials = await self._run_blocking(self._hue_register, settings)
+        except ConnectionError:
+            # The bridge did not answer: show the device offline until a
+            # lookup or an open reaches it. Unless its config changed
+            # meanwhile: the failure is then the old bridge's.
+            if pairing_config.is_current():
+                self._supervisor.report_lookup(found=False)
+            raise
+        if credentials is not None:
+            # The application id belongs to the old username.
+            self.update_config(
+                {
+                    "username": credentials.username,
+                    "clientkey": credentials.clientkey,
+                    "hue_application_id": None,
+                },
+                _expected_config=owner,
             )
-        await super().async_initialize()
-        result = await self._executor(lambda: self._initialize_control(settings))
-        self.update_config(result, _expected_config=owner)
+        try:
+            await self._prepare_after_adding()
+        except OutputNotReady as reason:
+            with self.device_lock:
+                discovered = self._zone_was_discovered()
+            if not discovered:
+                # Without the zone's channel count, no virtual can be made
+                # for the device: refuse it rather than add it half made.
+                raise ValueError(f"Hue zone not discovered: {reason}") from None
+            _LOGGER.info("Device %s: zone not discovered yet: %s", self.name, reason)
+        except OutputUnsupported as problem:
+            raise ValueError(str(problem)) from None

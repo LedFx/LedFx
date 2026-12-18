@@ -17,7 +17,6 @@ from ledfx.devices import Device, DeviceManager
 from ledfx.devices.artnet import ArtNetDevice
 from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.govee import Govee
-from ledfx.devices.hue import HueDevice
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.osc import OSCServerDevice
 from ledfx.devices.rpi_ws281x import RPI_WS281X
@@ -381,41 +380,6 @@ async def test_mdns_rescan_closes_the_previous_zeroconf() -> None:
     first_zc.async_close.assert_awaited_once()
     second_zc.async_close.assert_not_awaited()
     assert runner.aiozc is second_zc
-
-
-async def test_hue_publishes_only_after_native_candidate_connects() -> None:
-    device = HueDevice(
-        MagicMock(),
-        HueDevice.config_model().model_validate(
-            {
-                "name": "Hue",
-                "ip_address": "127.0.0.1",
-                "group_name": "Room",
-                "username": "user",
-                "clientkey": "11" * 16,
-                "hue_application_id": "opaque",
-                "pixel_count": 2,
-                "entertainment_id": "12345678-1234-1234-1234-123456789abc",
-                "channel_ids": [7, 12],
-            }
-        ),
-    )
-    device._ledfx.loop = asyncio.get_running_loop()
-    device._ledfx.thread_executor = None
-    device._destination = IPv4Address("127.0.0.1")
-    sender = MagicMock()
-    with (
-        patch.object(device, "_zone_action", new=AsyncMock()),
-        patch.object(device, "_sender_for_settings", return_value=sender),
-    ):
-        device.activate()
-        assert not device.is_active()
-        await asyncio.sleep(0)
-        await asyncio.gather(*tuple(device._lifecycle_tasks))
-        sender.connect.assert_called_once()
-        assert device._sender is sender
-        assert device.is_active()
-        await device.async_shutdown()
 
 
 def test_govee_second_deactivate_does_not_release_socket_again() -> None:
