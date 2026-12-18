@@ -114,6 +114,23 @@ class AudioService:
                 )
             return self._source
 
+    def apply_audio_config(self) -> None:
+        """The stored audio config changed: the source, if there is one,
+        takes it, and Sendspin's always-on is checked again, as the device
+        may now be a Sendspin server. Loop only."""
+        source = self._source
+        if source is not None:
+            source.update_config(self._core.config.audio.model_dump())
+        self.reconcile_sendspin_always_on()
+
+    def apply_melbanks_config(self) -> None:
+        """The stored melbank settings changed: the source's melbanks are
+        rebuilt with them. A source started later reads them itself. Loop
+        only."""
+        source = self._source
+        if source is not None:
+            source.melbanks.update_config(self._core.config.melbanks.model_dump())
+
     def reconcile_sendspin_always_on(self) -> None:
         """Keep the stream open while Sendspin's always-on asks for it, and
         let it go when it no longer does. Loop only: startup, a change to

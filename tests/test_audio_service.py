@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from ledfx.api.audio_devices import AudioDevicesEndpoint
+from ledfx.audio_service import AudioService
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.effects.math import ExpFilter
@@ -268,3 +269,47 @@ async def test_the_devices_endpoint_switches_to_the_chosen_device() -> None:
     assert ledfx.config.audio.audio_device_name == "WEB AUDIO: phone"
     source.update_config.assert_called_once_with(ledfx.config.audio.model_dump())
     ledfx.config_store.request_save.assert_called_once_with()
+
+
+# ---- the stored config changed: the source takes it ----
+
+
+def test_a_new_audio_config_reaches_the_source(core: MagicMock) -> None:
+    source = MagicMock(spec=AudioAnalysisSource)
+    give_audio_source(core, source)
+    core.config.audio = AudioConfig.model_validate({"min_volume": 0.5})
+
+    with patch.object(AudioService, "reconcile_sendspin_always_on") as reconcile:
+        core.audio_service.apply_audio_config()
+
+    source.update_config.assert_called_once_with(core.config.audio.model_dump())
+    reconcile.assert_called_once_with()
+
+
+def test_a_new_audio_config_without_a_source_may_start_sendspin(
+    core: MagicMock,
+) -> None:
+    """Always-on may want the stream for a newly chosen Sendspin device."""
+    with patch.object(AudioService, "reconcile_sendspin_always_on") as reconcile:
+        core.audio_service.apply_audio_config()
+
+    reconcile.assert_called_once_with()
+    assert core.audio_service.source is None
+
+
+def test_new_melbank_settings_rebuild_the_sources_melbanks(core: MagicMock) -> None:
+    source = MagicMock(spec=AudioAnalysisSource)
+    source.melbanks = MagicMock()
+    give_audio_source(core, source)
+
+    core.audio_service.apply_melbanks_config()
+
+    source.melbanks.update_config.assert_called_once_with(
+        core.config.melbanks.model_dump()
+    )
+
+
+def test_new_melbank_settings_without_a_source_wait_for_it(core: MagicMock) -> None:
+    core.audio_service.apply_melbanks_config()
+
+    assert core.audio_service.source is None
