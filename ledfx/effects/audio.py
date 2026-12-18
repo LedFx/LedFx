@@ -41,7 +41,7 @@ from ledfx.events import (
     Event,
     LedFxShutdownEvent,
 )
-from ledfx.loop_thread import call_on_loop
+from ledfx.loop_thread import Generation, GenerationTicket, call_on_loop
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
 
@@ -526,6 +526,9 @@ class AudioInputSource:
         # The stream's deferred stop, armed when its last subscriber leaves
         # (_arm_idle_stop). Loop only.
         self._idle_stop: asyncio.TimerHandle | None = None
+        # Each subscribe and unsubscribe starts a new idle period, so a stop
+        # still queued for the executor from an earlier one does nothing.
+        self._idle_period = Generation()
         self.update_config(config)
         self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
 
@@ -1069,7 +1072,8 @@ class AudioInputSource:
             )
 
     def _cancel_idle_stop(self) -> None:
-        """Loop only."""
+        """Loop only. Also drops a stop already queued for the executor."""
+        self._idle_period.next()
         if self._idle_stop is not None:
             self._idle_stop.cancel()
             self._idle_stop = None
@@ -1079,8 +1083,17 @@ class AudioInputSource:
         stream blocks (a Sendspin stream waits for its thread to end)."""
         self._idle_stop = None
         self._ledfx.loop.run_in_executor(
-            self._ledfx.thread_executor, self.check_and_deactivate
+            self._ledfx.thread_executor,
+            self._stop_if_still_idle,
+            self._idle_period.current(),
         )
+
+    def _stop_if_still_idle(self, idle_period: GenerationTicket) -> None:
+        """In the executor: check_and_deactivate, unless a subscribe or an
+        unsubscribe has started a new idle period since the stop was queued
+        (the new one arms its own stop)."""
+        if idle_period.is_current():
+            self.check_and_deactivate()
 
     def _on_shutdown(self, event: LedFxShutdownEvent) -> None:
         """Loop only. An idle stream stops now instead of after the idle

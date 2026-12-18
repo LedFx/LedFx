@@ -129,6 +129,25 @@ def test_a_resubscribe_inside_the_window_keeps_the_stream_open(
     assert stream_is_open(stream)
 
 
+def test_a_stop_still_queued_for_the_executor_spares_a_new_idle_window(
+    source: AudioInputSource, core: FakeCore, stream: MagicMock
+) -> None:
+    source.unsubscribe(an_effect_callback)
+    core.loop.advance(5.0)
+    assert len(core.loop.executor_jobs) == 1  # waiting for a free worker
+
+    # An effect comes and goes before the executor gets to the stop.
+    source.subscribe(an_effect_callback)
+    source.unsubscribe(an_effect_callback)
+    core.loop.run_ready()
+    core.loop.run_executor_jobs()
+
+    assert stream_is_open(stream)
+    core.loop.advance(5.0)
+    assert core.loop.run_executor_jobs() == 1
+    stream.close.assert_called_once_with()
+
+
 def test_an_unsubscribe_from_a_render_thread_arms_the_stop_on_the_loop(
     source: AudioInputSource, core: FakeCore
 ) -> None:
