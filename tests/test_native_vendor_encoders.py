@@ -14,7 +14,7 @@ from ledfx.devices.govee import GoveeOutput
 from ledfx.devices.hue import HueOutput, HueSettings, HueZoneLease
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.twinkly_squares import TwinklySquaresDevice
-from ledfx.devices.zengee import ZenggeDevice
+from ledfx.devices.zengee import ZenggeOutput
 from ledfx.events import DeviceGeometryChangedEvent
 from tests.test_utilities.device_output import device_core, settle
 
@@ -86,19 +86,13 @@ def test_hue_output_passes_the_array_to_its_sender() -> None:
 
 
 def test_zengge_converts_only_first_pixel() -> None:
-    class FirstPixelOnly:
-        def astype(self, dtype: object) -> np.ndarray:
-            raise AssertionError("whole-frame conversion")
-
-        def __getitem__(self, index: int) -> np.ndarray:
-            assert index == 0
-            return np.array([257.9, -1.9, 17.2])
-
-    frame = FirstPixelOnly()
-    device = object.__new__(ZenggeDevice)
-    device.bulb = MagicMock()
-    device.flush(frame)  # pyrefly: ignore[bad-argument-type]
-    device.bulb.setRgb.assert_called_once_with(1, 255, 17)
+    frame = MagicMock(spec=np.ndarray)
+    frame.astype.side_effect = AssertionError("whole-frame conversion")
+    frame.__getitem__.return_value = np.array([257.9, -1.9, 17.2])
+    bulb = MagicMock()
+    ZenggeOutput(bulb).send(frame)
+    frame.__getitem__.assert_called_once_with(0)
+    bulb.setRgb.assert_called_once_with(1, 255, 17)
 
 
 def test_nanoleaf_udp_uses_native_sender_and_rejects_short_frame() -> None:
