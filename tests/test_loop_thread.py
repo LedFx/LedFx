@@ -1,4 +1,7 @@
 import asyncio
+import gc
+import inspect
+import logging
 import threading
 from collections.abc import Awaitable
 
@@ -11,6 +14,7 @@ from ledfx.loop_thread import (
     assert_loop_thread,
     call_on_loop,
     on_loop_thread,
+    start_on_loop,
 )
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
@@ -334,3 +338,97 @@ async def test_apply_if_current_does_not_discard_on_a_failure() -> None:
     assert applied is False
     assert discarded == []
     assert state.reported_failures == []
+
+
+def test_start_on_loop_runs_the_coroutine_on_the_loop_thread() -> None:
+    ran_on_threads: list[int | None] = []
+    finished = threading.Event()
+
+    async def record_thread() -> None:
+        ran_on_threads.append(threading.get_ident())
+        finished.set()
+
+    with loop_running_in_another_thread() as running:
+        start_on_loop(running.loop, record_thread())
+        assert finished.wait(timeout=5)
+        loop_thread_id = running.thread.ident
+    assert ran_on_threads == [loop_thread_id]
+
+
+def test_start_on_loop_keeps_the_task_until_it_finishes() -> None:
+    """asyncio keeps only a weak reference to a task. A task that waits on
+    a future nothing else references is garbage, unless someone holds it."""
+    waiting = threading.Event()
+
+    async def wait_on_a_future_of_its_own() -> None:
+        never_set = asyncio.get_running_loop().create_future()
+        waiting.set()
+        await never_set
+
+    with loop_running_in_another_thread() as running:
+        start_on_loop(running.loop, wait_on_a_future_of_its_own())
+        assert waiting.wait(timeout=5)
+        gc.collect()
+
+        still_running = asyncio.run_coroutine_threadsafe(
+            _tasks_other_than_this_one(), running.loop
+        ).result(timeout=5)
+
+        assert len(still_running) == 1
+        asyncio.run_coroutine_threadsafe(
+            _cancel_and_wait(still_running), running.loop
+        ).result(timeout=5)
+
+
+async def _tasks_other_than_this_one() -> set[asyncio.Task[object]]:
+    return asyncio.all_tasks() - {asyncio.current_task()}
+
+
+async def _cancel_and_wait(tasks: set[asyncio.Task[object]]) -> None:
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def test_start_on_loop_logs_what_the_task_raised(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def fail() -> None:
+        raise LookupError("resolver broke")
+
+    start_on_loop(asyncio.get_running_loop(), fail())
+    for _ in range(3):  # hand-off, task step, done callback
+        await asyncio.sleep(0)
+
+    failures = [r for r in caplog.records if r.name == "ledfx.loop_thread"]
+    assert [r.levelno for r in failures] == [logging.ERROR]
+    assert "fail" in failures[0].getMessage()
+    assert failures[0].exc_info is not None
+    assert isinstance(failures[0].exc_info[1], LookupError)
+
+
+async def test_start_on_loop_does_not_log_a_cancelled_task(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def cancelled() -> None:
+        raise asyncio.CancelledError
+
+    start_on_loop(asyncio.get_running_loop(), cancelled())
+    for _ in range(3):
+        await asyncio.sleep(0)
+
+    assert not [r for r in caplog.records if r.name == "ledfx.loop_thread"]
+
+
+def test_start_on_loop_closes_the_coroutine_when_the_loop_is_closed() -> None:
+    async def never_runs() -> None:
+        raise AssertionError("ran on a closed loop")
+
+    closed_loop = asyncio.new_event_loop()
+    closed_loop.close()
+    coroutine = never_runs()
+
+    start_on_loop(closed_loop, coroutine)
+
+    # Closed, so Python does not warn that it was never awaited.
+    assert inspect.getcoroutinestate(coroutine) == inspect.CORO_CLOSED

@@ -8,7 +8,7 @@ library, so any LedFx module can use it without an import cycle.
 import asyncio
 import logging
 import threading
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from contextlib import AbstractContextManager
 from typing import TypeVar, TypeVarTuple
 
@@ -17,6 +17,10 @@ _LOGGER = logging.getLogger(__name__)
 _Args = TypeVarTuple("_Args")
 _Result = TypeVar("_Result")
 _Failure = TypeVar("_Failure", bound=Exception)
+
+# Tasks started by start_on_loop that have not finished. asyncio keeps only
+# a weak reference to a task, so these hold them until they are done.
+_tasks_in_flight: set[asyncio.Task[object]] = set()
 
 
 def on_loop_thread(loop: asyncio.AbstractEventLoop) -> bool:
@@ -105,6 +109,50 @@ class GenerationTicket:
     def is_current(self) -> bool:
         """Whether no newer generation has started since this one."""
         return self._generation.current() is self
+
+
+def start_on_loop(
+    loop: asyncio.AbstractEventLoop,
+    coroutine: Coroutine[object, object, object],
+) -> None:
+    """Run ``coroutine`` as a task on ``loop``, and forget it. Safe from any
+    thread.
+
+    The task is started through call_on_loop, so it never starts inside the
+    caller. It is kept until it finishes (asyncio itself keeps only a weak
+    reference to a task), and an exception it raises is logged at error
+    with the coroutine's name; a cancelled task is not logged. Its result is
+    dropped: a caller that needs the result or the exception awaits the
+    coroutine itself instead.
+
+    If the loop has closed (shutdown), the coroutine is closed unrun and
+    the call is logged at debug.
+    """
+    if loop.is_closed():
+        _LOGGER.debug("Event loop closed; did not start %r", coroutine)
+        coroutine.close()
+        return
+    call_on_loop(loop, _start_task, loop, coroutine)
+
+
+def _start_task(
+    loop: asyncio.AbstractEventLoop,
+    coroutine: Coroutine[object, object, object],
+) -> None:
+    """Loop only."""
+    task = loop.create_task(coroutine)
+    _tasks_in_flight.add(task)
+    task.add_done_callback(_task_finished)
+
+
+def _task_finished(task: asyncio.Task[object]) -> None:
+    """Loop only: the task is done."""
+    _tasks_in_flight.discard(task)
+    if task.cancelled():
+        return
+    error = task.exception()
+    if error is not None:
+        _LOGGER.error("%r failed", task.get_coro(), exc_info=error)
 
 
 async def apply_if_current(
