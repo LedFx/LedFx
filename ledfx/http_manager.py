@@ -35,6 +35,9 @@ class HttpServer:
         self.host = host
         self.port = port
         self.port_s = port_s
+        # Set by start(); None until then, so a stop before it has nothing
+        # to clean up (#2260).
+        self.runner: web.AppRunner | None = None
 
     def register_routes(self):
         self.api.register_routes(self.app)
@@ -98,21 +101,24 @@ class HttpServer:
         # load after this server is built (core.py), and the app freezes in
         # AppRunner.setup().
         mount_v2(self.app, self._ledfx)
-        self.runner = web.AppRunner(self.app)
-        await self.runner.setup()
+        runner = web.AppRunner(self.app)
+        self.runner = runner
+        await runner.setup()
 
         try:
-            await self.start_tcpsite()
+            await self.start_tcpsite(runner)
             if ssl_certs:
                 ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
                 ssl_context.load_cert_chain(*ssl_certs)
-                await self.start_tcpsite(ssl_context)
+                await self.start_tcpsite(runner, ssl_context)
         except OSError as error:
             self.handle_start_error(error)
 
-    async def start_tcpsite(self, ssl_context=None):
+    async def start_tcpsite(
+        self, runner: web.AppRunner, ssl_context: ssl.SSLContext | None = None
+    ) -> None:
         port = self.port_s if ssl_context else self.port
-        site = web.TCPSite(self.runner, self.host, port, ssl_context=ssl_context)
+        site = web.TCPSite(runner, self.host, port, ssl_context=ssl_context)
         await site.start()
         self.base_url = ("http{}://{}:{}").format(
             "s" if ssl_context else "", self.host, port
@@ -138,7 +144,10 @@ class HttpServer:
         self._ledfx.stop(1)
 
     async def stop(self):
+        if self.runner is None:
+            # Never started: aiohttp refuses to shut down an app that was
+            # never set up, and there is nothing to clean up (#2260).
+            return
         await self.app.shutdown()
-        if self.runner:
-            await self.runner.cleanup()
+        await self.runner.cleanup()
         await self.app.cleanup()

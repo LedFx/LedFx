@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 from typing_extensions import override
 
 from ledfx.core import LedFxCore
+from ledfx.http_manager import HttpServer
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import _tasks_in_flight
 
@@ -183,3 +184,15 @@ async def test_shutting_down_the_executor_does_not_block_the_loop() -> None:
 
     assert executor.saw_loop_run is True
     loop.stop.assert_called_once_with()  # shutdown order kept: after the executor
+
+
+async def test_a_stop_before_the_http_server_started_keeps_its_exit_code() -> None:
+    # Ctrl-C or SIGTERM during device setup stops LedFx before async_start
+    # reaches http.start(); that stop is not an error (#2260).
+    core = _core()
+    core.audio_device_monitor = None
+    core.http = HttpServer(MagicMock(), "127.0.0.1", 0, 0)
+
+    await core.async_stop(2)
+
+    assert core.exit_code == 2
