@@ -785,14 +785,7 @@ class DeviceManager(RegistryLoader[Device]):
                 else device_class.config_model().model_validate(device_config).as_dict()
             )
 
-            for existing_device in self._ledfx.devices.values():
-                existing_ip = getattr(existing_device.config, "ip_address", None)
-                if existing_ip is not None and (
-                    existing_ip == device_ip
-                    or existing_ip == resolved_dest
-                    or resolved_dest == getattr(existing_device, "_destination", None)
-                ):
-                    self.run_device_ip_tests(device_type, checked, existing_device)
+            self._check_shared_address(device_type, checked, resolved_dest)
 
         # If WLED device, get all the necessary config from the device itself
         if device_type == "wled":
@@ -800,6 +793,9 @@ class DeviceManager(RegistryLoader[Device]):
                 raise ValueError("WLED devices require an ip_address")
             wled = WLED(resolved_dest)
             wled_config = await wled.get_config()
+            # Another add of this address may have registered its device
+            # while this one waited for the reply.
+            self._check_shared_address(device_type, device_config, resolved_dest)
 
             led_info = wled_config["leds"]
             # If we've found the device via WLED scan, it won't have a custom name from the frontend
@@ -979,6 +975,24 @@ class DeviceManager(RegistryLoader[Device]):
             self.is_general_port_separated,
         ]:
             yield test(new_type, new_config, pre_device)
+
+    def _check_shared_address(
+        self,
+        new_type: str,
+        new_config: dict[str, object],
+        resolved_dest: str | None,
+    ) -> None:
+        """Raise ValueError if the new device may not share its address
+        with a device already registered there (run_device_ip_tests)."""
+        device_ip = new_config["ip_address"]
+        for existing_device in self._ledfx.devices.values():
+            existing_ip = getattr(existing_device.config, "ip_address", None)
+            if existing_ip is not None and (
+                existing_ip == device_ip
+                or existing_ip == resolved_dest
+                or resolved_dest == getattr(existing_device, "_destination", None)
+            ):
+                self.run_device_ip_tests(new_type, new_config, existing_device)
 
     def run_device_ip_tests(self, new_type, new_config, pre_device):
         """
