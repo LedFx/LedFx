@@ -22,11 +22,11 @@ An AST walk over ledfx/** counts, per file:
   the rule does not depend on what the receiver is called; a non-virtual
   (an integration) is pinned in the allowlist;
 - entry-write: a store (``del`` and augmented stores too) or a mutating call
-  (``MUTATORS`` of test_config_boundary) through a virtual's ``.entry``:
+  (``MUTATORS`` of boundary_scan) through a virtual's ``.entry``:
   ``virtual.entry.effect = ...``, ``virtual.entry.effects.pop(...)``, or the
   same through a name bound in the same function by ``x = virtual.entry``
-  (the alias walk of test_config_boundary). The manager saves what it stores;
-  a write behind it is lost, or saved half done;
+  (the alias walk of boundary_scan.writes_through). The manager saves what
+  it stores; a write behind it is lost, or saved half done;
 - private-write: ``<virtual>._name = ...`` (a private store of a Virtual, such
   as ``_segments``, ``_active_effect`` or ``_config``) for a virtual receiver;
 - effect-config: ``.update_config(`` on a receiver whose last name is
@@ -65,13 +65,17 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_config_boundary import (
+from tests.test_utilities.boundary_scan import (
     ROOT,
     SRC_DIR,
     V2_PREFIX,
-    _is_private,
+    count_violations,
+    is_private,
+    is_virtual,
+    last_name,
     load_allowlist,
     new_violations,
+    python_files,
     stale_entries,
     writes_through,
 )
@@ -92,28 +96,11 @@ VIRTUAL_CALLS = frozenset(
 )
 
 
-def _tail(node: ast.expr) -> str | None:
-    """The last name of ``a.b.c`` (``c``) or ``c``; None for a call or subscript."""
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return None
-
-
-def _is_virtual(node: ast.expr) -> bool:
-    """A name containing "virtual" (not the manager), or ``virtuals.get(...)``."""
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-        return _tail(node.func.value) == "virtuals"
-    tail = (_tail(node) or "").lower()
-    return "virtual" in tail and tail != "virtuals"
-
-
 def _through_entry(node: ast.expr, aliases: frozenset[str] = frozenset()) -> bool:
     """Is node a virtual's ``.entry``, an alias of it, or a chain below either?"""
     while True:
         if isinstance(node, ast.Attribute):
-            if node.attr == "entry" and _is_virtual(node.value):
+            if node.attr == "entry" and is_virtual(node.value):
                 return True
             node = node.value
         elif isinstance(node, ast.Subscript):
@@ -130,12 +117,12 @@ def violations(source: str) -> Counter[str]:
         found["entry-write"] = entry_writes
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            receiver = _tail(node.func.value)
+            receiver = last_name(node.func.value)
             if node.func.attr == "create" and receiver == "effects":
                 found["effects-create"] += 1
             elif node.func.attr in EFFECT_CALLS and receiver != "virtuals":
                 found["effect-call"] += 1
-            elif node.func.attr in VIRTUAL_CALLS and _is_virtual(node.func.value):
+            elif node.func.attr in VIRTUAL_CALLS and is_virtual(node.func.value):
                 found["virtual-call"] += 1
             elif node.func.attr == "update_config" and receiver == "active_effect":
                 found["effect-config"] += 1
@@ -144,24 +131,24 @@ def violations(source: str) -> Counter[str]:
                 isinstance(node.value, ast.Name) and node.value.id == "self"
             ):
                 found["active-write"] += 1
-            elif node.attr == "rows" and _is_virtual(node.value):
+            elif node.attr == "rows" and is_virtual(node.value):
                 found["virtual-rows"] += 1
-            elif _is_private(node.attr) and _is_virtual(node.value):
+            elif is_private(node.attr) and is_virtual(node.value):
                 found["private-write"] += 1
     return found
+
+
+def violations_in_file(path: str, source: str) -> Counter[str]:
+    """violations, except in an owner."""
+    if path in OWNERS:
+        return Counter()
+    return violations(source)
 
 
 @functools.cache  # the tree does not change during a run
 def scan() -> dict[str, int]:
     """``path:rule`` -> count for every violation under ledfx/."""
-    out: dict[str, int] = {}
-    for path in sorted(SRC_DIR.rglob("*.py")):
-        rel = path.relative_to(ROOT).as_posix()
-        if rel in OWNERS:
-            continue
-        for rule, count in sorted(violations(path.read_text("utf-8")).items()):
-            out[f"{rel}:{rule}"] = count
-    return out
+    return count_violations(python_files(SRC_DIR), violations_in_file)
 
 
 @pytest.mark.parametrize(

@@ -13,7 +13,7 @@ it names are in `ledfx/loop_thread.py`.
 | Render threads | One per active virtual: `Virtual.thread_function` in `ledfx/virtuals.py`, started by `Virtual.activate` as thread `Virtual: <id>` | Produce frames only: assemble the effect, flush it to the devices, submit previews. |
 | Audio producers | The PortAudio callback, `AudioInputSource._audio_sample_callback` in `ledfx/effects/audio.py`; or the Sendspin stream's own thread and loop in `ledfx/sendspin/stream.py` | Analyse audio and notify subscribers (`_invoke_callbacks`). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
 | Foreign library threads | paho (`client.loop_start()` in `ledfx/integrations/mqtt.py` and `mqtt_hass.py`), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`), `threading.Timer` (`ledfx/virtuals.py`, `ledfx/effects/audio.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
-| Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, DNS, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check). |
+| Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, DNS, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
 
 ## Crossing to the loop
 
@@ -53,6 +53,81 @@ can use it:
   `fn` always runs after the caller returns to the loop, so a caller
   holding a lock or iterating a list is never re-entered, and calls run
   in the order they were made. `Integration._call_on_loop` uses it.
+- `Generation`: `next()` starts a new generation and returns its
+  `GenerationTicket`; `current()` reads the ticket in progress without
+  advancing; `ticket.is_current()` says whether no newer generation has
+  started. See the next section.
+- `apply_if_current(work, lock=, is_current=, apply=, failure=,
+  on_failure=)`: awaits blocking work handed to the executor, then
+  applies its outcome under the owner's lock only if it is still current.
+  See the next section.
+
+## Blocking I/O off the loop
+
+Blocking work (DNS, HTTP, a socket handshake, a file) runs in the
+executor, and its result is applied on the loop. Between the two, the
+state the work was for can change: the user edits the device's address,
+deactivates it, or a newer lookup starts. A result for a superseded state
+must be dropped, not applied over the newer one.
+
+The owner keeps a `Generation` (`ledfx/loop_thread.py`), named for
+what it guards, and calls its `next()`, under its lock, whenever it
+changes in a way that makes earlier work stale: a new sender, a
+deactivation, a new session. Work keeps the `GenerationTicket` of the
+generation it started in (`current()`), and its outcome is applied only
+while `ticket.is_current()`. `apply_if_current` is the way to do it:
+
+```python
+resolved = await apply_if_current(
+    resolve_destination(self._ledfx.loop, self._ledfx.thread_executor, address),
+    lock=self.device_lock,
+    is_current=ticket.is_current,
+    apply=self._use_destination,  # runs under device_lock
+    failure=ValueError,
+    on_failure=self._mark_unresolved,  # runs under device_lock
+)
+```
+
+Address lookups already work this way for every `NetworkedDevice`
+(`ledfx/devices/__init__.py`): `resolve_address` snapshots an
+`AddressLookup` (the address and a ticket of `_output_generation`),
+and publishes its result only while `lookup.is_current()`: the output
+has not moved on and the address is unchanged. A device changes it
+only through these hooks:
+
+- `_destination_lock`: the lock publication holds (`device_lock` for
+  E1.31 and native packet devices, `_publication_lock` for Hue; the
+  base uses `Device.lock`).
+- `_needs_lookup(address)`: whether an address needs a lookup at all
+  (E1.31's `multicast` does not).
+- `_use_destination(destination)`: publish the result (the base sets
+  `_destination` and `_online`; E1.31 and native packet devices build
+  their sender too).
+- `_mark_unresolved(error)`: the lookup failed (the base goes offline
+  and logs a warning).
+- `_output_generation.next()`: called by the device when its output
+  changes (a new sender, a new Hue session), so lookups started for the
+  old one are dropped.
+- `_schedule_resolution()`: start a lookup from any thread.
+
+- **The work** is an awaitable already off the loop: a
+  `loop.run_in_executor(executor, blocking_call)` future, or a coroutine
+  that awaits one. It runs without the lock, so a render thread is never
+  kept waiting on the network.
+- **The check and the change** happen together under the owner's lock:
+  `is_current()` and then `apply(result)`, or `on_failure(error)` when
+  the work raised `failure`. Nothing can supersede the outcome between
+  them. A stale outcome, result or failure, is dropped.
+- **Errors surface.** Any other exception from the work, and any exception
+  from `apply` or `on_failure`, propagates to the caller.
+- It returns whether the result was applied, so a caller runs its
+  follow-up (a success callback) only then, outside the lock.
+- **A stale result that holds a resource** (an open socket or sender)
+  goes to `discard=`, when given, after the lock is released, so it can
+  be closed rather than leaked.
+- To start the work from another thread, hand it to the loop first (see
+  [Crossing to the loop](#crossing-to-the-loop)), with the ticket read
+  under the lock at that moment.
 
 ## Lock order
 
@@ -97,13 +172,13 @@ virtual.
 - `PreviewSampler` (`ledfx/preview.py`): render threads submit copies
   under a leaf lock; only the loop's `_tick` creates timers.
 - Hue (`ledfx/devices/hue.py`): `_schedule_activation` hands each
-  activation to the loop, and results from the executor are applied
-  only if the generation they started with is still current.
-- E1.31 (`ledfx/devices/e131.py`: `_resolve`, `_start_maintenance`) and
-  native packet devices (`ledfx/devices/native_packet.py`: `_resolve`):
-  work is handed to the loop with the generation it started with, and
-  its result is applied under `device_lock` only if that generation is
-  still current.
+  activation to the loop with the ticket of its session
+  (`_output_generation`), and results from the executor are applied
+  only while that ticket is current.
+- E1.31 (`ledfx/devices/e131.py`: `_start_maintenance`): maintenance is
+  handed to the loop with the ticket of the sender it serves.
+- `NetworkedDevice.resolve_address` (`ledfx/devices/__init__.py`):
+  every networked device's address lookup, through `apply_if_current`.
 - `Integration._call_on_loop` (`ledfx/integrations/__init__.py`): paho
   callbacks hand their message to the loop and do nothing else.
 - `SilenceSceneController.report_volume` and the other `report_*` methods

@@ -101,7 +101,7 @@ async def test_unresolved_reconfiguration_and_deactivation_cannot_resurrect():
         return "127.0.0.1"
 
     with (
-        patch("ledfx.devices.e131.resolve_destination", side_effect=resolve),
+        patch("ledfx.devices.resolve_destination", side_effect=resolve),
         patch("ledfx.devices.e131.E131Sender", side_effect=capture) as factory,
     ):
         d.activate()
@@ -125,7 +125,7 @@ async def test_unresolved_layout_change_activates_latest_layout():
     d._ledfx.loop = asyncio.get_running_loop()
     with (
         patch(
-            "ledfx.devices.e131.resolve_destination",
+            "ledfx.devices.resolve_destination",
             new=AsyncMock(return_value="127.0.0.1"),
         ),
         patch("ledfx.devices.e131.E131Sender", side_effect=capture),
@@ -147,13 +147,16 @@ def test_stale_maintenance_start_cannot_cancel_replacement():
     d = device()
     with patch("ledfx.devices.e131.E131Sender", side_effect=capture):
         d.activate()
-        old, generation = d._sender, d._generation
+        # The loop has not yet run the maintenance start queued for the
+        # first sender when a config change replaces that sender.
+        queued_for_first_sender = d._ledfx.loop.call_soon_threadsafe.call_args
         d.update_config({"pixel_count": 2})
         current = d._sender
         assert current is not None
         task = MagicMock()
         with patch.object(d, "_maintenance_task", task):
-            d._start_maintenance(old, generation)
+            start_maintenance, first_sender, first_ticket = queued_for_first_sender.args
+            start_maintenance(first_sender, first_ticket)
             assert d._maintenance_task is task
             task.cancel.assert_not_called()
         d.deactivate()
@@ -306,7 +309,7 @@ async def test_resolution_failure_marks_current_device_offline():
     d = device()
     d.update_config({"ip_address": "invalid.example"})
     with patch(
-        "ledfx.devices.e131.resolve_destination",
+        "ledfx.devices.resolve_destination",
         new=AsyncMock(side_effect=ValueError("DNS failed")),
     ):
         await d.resolve_address()
@@ -406,9 +409,7 @@ async def test_live_dns_replacement_retargets_wire_and_releases_callback_lock() 
 
         completed = MagicMock(side_effect=callback)
         try:
-            with patch(
-                "ledfx.devices.e131.resolve_destination", return_value="127.0.0.2"
-            ):
+            with patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"):
                 await d.resolve_address(completed)
             completed.assert_called_once()
             current = d._sender
@@ -434,12 +435,12 @@ async def test_dns_failed_candidate_keeps_live_sender_and_metadata(
         d.activate()
     old = d._sender
     assert old is not None
-    generation = d._generation
+    lookup_started_before = d._address_lookup()
     d._online = False
     completed = MagicMock()
     try:
         with (
-            patch("ledfx.devices.e131.resolve_destination", return_value="127.0.0.2"),
+            patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"),
             patch(
                 "ledfx.devices.e131.E131Sender", side_effect=OSError("candidate failed")
             ),
@@ -448,11 +449,12 @@ async def test_dns_failed_candidate_keeps_live_sender_and_metadata(
             if resolver == "public":
                 await d.resolve_address(completed)
             else:
-                await d._resolve(d.config.ip_address, generation, completed)
+                await d._resolve(lookup_started_before, completed)
         completed.assert_not_called()
         assert d._destination == "127.0.0.1" and not d._online
         assert d._sender is old and not old.closed and d.is_active()
-        assert d._generation == generation
+        # The failed candidate superseded nothing: earlier work still applies.
+        assert lookup_started_before.is_current()
         d.flush(np.array([[17, 34, 51]], dtype=float))
         assert old._engine.captures()[0][1] == "127.0.0.1:5568"
     finally:
@@ -465,17 +467,20 @@ async def test_unchanged_dns_preserves_live_sender_and_frame_buffer() -> None:
     d._destination = "127.0.0.1"
     with patch("ledfx.devices.e131.E131Sender", side_effect=capture):
         d.activate()
-    old, pixels, generation = d._sender, d._pixels, d._generation
+    old, pixels = d._sender, d._pixels
+    lookup_started_before = d._address_lookup()
     assert old is not None
     try:
         with (
-            patch("ledfx.devices.e131.resolve_destination", return_value="127.0.0.1"),
+            patch("ledfx.devices.resolve_destination", return_value="127.0.0.1"),
             patch("ledfx.devices.e131.E131Sender") as constructor,
         ):
             await d.resolve_address()
         constructor.assert_not_called()
         assert d._sender is old and not old.closed
-        assert d._pixels is pixels and d._generation == generation
+        assert d._pixels is pixels
+        # An unchanged address supersedes nothing: earlier work still applies.
+        assert lookup_started_before.is_current()
     finally:
         d.deactivate()
 
@@ -484,7 +489,7 @@ async def test_inactive_dns_only_caches_endpoint_until_activation() -> None:
     d = device()
     d.update_config({"ip_address": "fixture.local"})
     with (
-        patch("ledfx.devices.e131.resolve_destination", return_value="127.0.0.2"),
+        patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"),
         patch("ledfx.devices.e131.E131Sender") as constructor,
     ):
         await d.resolve_address()
@@ -510,7 +515,7 @@ async def test_public_dns_stale_completion_cannot_resurrect_deactivated_sender()
 
     completed = MagicMock()
     with (
-        patch("ledfx.devices.e131.resolve_destination", side_effect=resolve),
+        patch("ledfx.devices.resolve_destination", side_effect=resolve),
         patch("ledfx.devices.e131.E131Sender") as constructor,
     ):
         await d.resolve_address(completed)

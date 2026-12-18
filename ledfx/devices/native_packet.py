@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
 from typing import TYPE_CHECKING
 
 from ledfx_senders import (
@@ -17,7 +17,7 @@ from ledfx_senders import (
 )
 from typing_extensions import override
 
-from ledfx.devices import Device, NetworkedDevice, resolve_destination
+from ledfx.devices import Device, NetworkedDevice
 from ledfx.utils import BaseRegistry
 
 if TYPE_CHECKING:
@@ -35,7 +35,6 @@ class NativePacketDevice(NetworkedDevice):
             ArtNetSender | DDPSender | OPCSender | OSCSender | UDPRealtimeSender | None
         ) = None
         self._destination = None
-        self._generation = 0
         self._requested = False
 
     @override
@@ -63,7 +62,7 @@ class NativePacketDevice(NetworkedDevice):
     ) -> None:
         old = self._sender
         self._sender = candidate
-        self._generation += 1
+        self._output_generation.next()
         if old is not None:
             old.close()
 
@@ -81,55 +80,28 @@ class NativePacketDevice(NetworkedDevice):
             if self._requested and candidate is None:
                 self._schedule_resolution()
 
-    def _schedule_resolution(self) -> None:
-        address, generation = self.config.ip_address, self._generation
-        self._ledfx.loop.call_soon_threadsafe(
-            lambda: self._ledfx.loop.create_task(self._resolve(address, generation))
-        )
+    @property
+    @override
+    def _destination_lock(self) -> AbstractContextManager[object, bool | None]:
+        return self.device_lock
 
     @override
-    async def resolve_address(
-        self, success_callback: Callable[[], object] | None = None
-    ) -> None:
-        with self.device_lock:
-            address, generation = self.config.ip_address, self._generation
-        await self._resolve(address, generation, success_callback)
-
-    async def _resolve(
-        self,
-        address: str,
-        generation: int,
-        success_callback: Callable[[], object] | None = None,
-    ) -> None:
-        try:
-            destination = await resolve_destination(
-                self._ledfx.loop, self._ledfx.thread_executor, address
-            )
-        except ValueError as error:
-            with self.device_lock:
-                if generation == self._generation and address == self.config.ip_address:
-                    self._online = False
-                    _LOGGER.warning("Device %s: %s", self.name, error)
-            return
-        with self.device_lock:
-            if generation != self._generation or address != self.config.ip_address:
-                return
-            candidate = None
-            if self._requested and (
-                self._sender is None or destination != self._destination
-            ):
-                self._validate_configuration()
-                candidate = self._make_sender(destination)
-            # Publish only after construction succeeds, keeping the live sender
-            # and DNS metadata consistent on candidate failure.
-            self._destination = destination
-            self._online = True
-            if candidate is not None:
-                self._replace(candidate)
-                if not self.is_active():
-                    Device.activate(self)
-        if success_callback is not None:
-            success_callback()
+    def _use_destination(self, destination: str) -> None:
+        """Publish a resolved address, with a sender for it if one is wanted.
+        The caller holds device_lock."""
+        candidate = None
+        if self._requested and (
+            self._sender is None or destination != self._destination
+        ):
+            self._validate_configuration()
+            candidate = self._make_sender(destination)
+        # Publish only after construction succeeds, keeping the live sender
+        # and DNS metadata consistent on candidate failure.
+        super()._use_destination(destination)
+        if candidate is not None:
+            self._replace(candidate)
+            if not self.is_active():
+                Device.activate(self)
 
     @override
     async def async_initialize(self) -> None:

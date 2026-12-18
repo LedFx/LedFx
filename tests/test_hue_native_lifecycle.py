@@ -21,6 +21,7 @@ from ledfx.devices.hue import (
     HueRetirement,
     HueSettings,
 )
+from ledfx.loop_thread import GenerationTicket
 from ledfx.virtuals import Virtual
 
 ZONE = "12345678-1234-1234-1234-123456789abc"
@@ -529,7 +530,7 @@ async def test_idle_service_and_recovery_are_bounded(hue_device: HueFixture) -> 
     await idle(hue_device)
     assert len(hue_device.snapshots) == 4
     assert hue_device._sender is None
-    assert hue_device._recovery_generation is None
+    assert hue_device._recovery_task is None
     await asyncio.sleep(0.3)
     assert len(hue_device.snapshots) == 4
 
@@ -541,11 +542,13 @@ async def test_stale_failed_snapshot_cannot_invalidate_successor(
     hue_device.senders.extend([first, second])
     hue_device.activate()
     await idle(hue_device)
-    generation = hue_device._generation
+    # A render thread sent through the first sender in its session, and
+    # reports the failure only after the device was reactivated.
+    first_session = hue_device._output_generation.current()
     hue_device.deactivate()
     hue_device.activate()
     await idle(hue_device)
-    hue_device._sender_failed(cast(HueSender, first), generation)
+    hue_device._sender_failed(cast(HueSender, first), first_session)
     await idle(hue_device)
     assert hue_device._sender is second
     assert hue_device.zone_actions == ["start", "stop", "start"]
@@ -691,7 +694,7 @@ async def test_old_dns_result_does_not_replace_new_generation(
         await release.wait()
         return "127.0.0.3"
 
-    monkeypatch.setattr("ledfx.devices.hue.resolve_destination", resolve)
+    monkeypatch.setattr("ledfx.devices.resolve_destination", resolve)
     task = asyncio.create_task(hue_device.resolve_address())
     await entered.wait()
     hue_device.deactivate()
@@ -1001,11 +1004,11 @@ async def test_activation_keeps_caller_generation_across_delayed_dispatch(
     paused, release = threading.Event(), threading.Event()
     original = hue_device._schedule_activation
 
-    def dispatch(generation: int) -> None:
+    def dispatch(session: GenerationTicket) -> None:
         if threading.current_thread() is not threading.main_thread():
             paused.set()
             assert release.wait(2)
-        original(generation)
+        original(session)
 
     monkeypatch.setattr(hue_device, "_schedule_activation", dispatch)
     caller = asyncio.create_task(asyncio.to_thread(hue_device.activate))
@@ -1024,14 +1027,15 @@ async def test_activation_keeps_caller_generation_across_delayed_dispatch(
     assert hue_device.zone_actions == ["start", "stop"]
 
 
-async def test_duplicate_generation_dispatch_cannot_replace_published_sender(
+async def test_duplicate_session_dispatch_cannot_replace_published_sender(
     hue_device: HueFixture,
 ) -> None:
     first, unexpected = ControlledSender(), ControlledSender()
     hue_device.senders.extend([first, unexpected])
     hue_device.activate()
     await idle(hue_device)
-    await hue_device._activate_generation(hue_device._generation)
+    # The activation of the session already published runs a second time.
+    await hue_device._activate_session(hue_device._output_generation.current())
     assert hue_device._sender is first
     assert len(hue_device.snapshots) == 1
     assert hue_device.zone_actions == ["start"]

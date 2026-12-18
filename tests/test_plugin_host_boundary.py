@@ -55,17 +55,20 @@ from typing_extensions import get_protocol_members, is_protocol
 
 import ledfx.plugin_host
 from ledfx.plugin_host import DeviceHost, EffectHost
-from tests.test_config_boundary import (
+from tests.test_utilities.boundary_scan import (
     ROOT,
-    _config_writes,
-    _is_core,
-    _is_private,
-    _reached_from_core,
+    config_writes,
+    count_violations,
+    is_core,
+    is_private,
+    is_virtual,
+    last_name,
     load_allowlist,
     new_violations,
+    python_files,
+    reached_from_core,
     stale_entries,
 )
-from tests.test_effect_boundary import _is_virtual, _tail
 
 ALLOWLIST = Path(__file__).with_name("plugin_host_boundary_allowlist.txt")
 # Directory -> the host its plugins receive.
@@ -107,7 +110,7 @@ def lookup_members(host: type, member: str) -> frozenset[str] | None:
 def _owned_elsewhere(node: ast.expr) -> bool:
     """Is node an object another component owns: the core or anything
     reached from it, a virtual, or the audio source?"""
-    return _reached_from_core(node) or _is_virtual(node) or _tail(node) in AUDIO_NAMES
+    return reached_from_core(node) or is_virtual(node) or last_name(node) in AUDIO_NAMES
 
 
 def _called(tree: ast.AST) -> set[int]:
@@ -140,22 +143,22 @@ def violations(source: str, host: type) -> dict[str, int]:
     def count(rule: str) -> None:
         found[rule] = found.get(rule, 0) + 1
 
-    if config_writes := _config_writes(tree):
-        found["config-write"] = config_writes
+    if writes_to_config := config_writes(tree):
+        found["config-write"] = writes_to_config
     for node in ast.walk(tree):
         if not isinstance(node, ast.Attribute) or node.attr.startswith("__"):
             continue
         if node.attr == "config_store":
             count("config-store")
-        elif _is_private(node.attr):
+        elif is_private(node.attr):
             if _owned_elsewhere(node.value):
                 count("private")
-        elif _is_core(node.value):
+        elif is_core(node.value):
             if (rule := _core_member_rule(node, host, called)) is not None:
                 count(rule)
         elif (
             isinstance(node.value, ast.Attribute)
-            and _is_core(node.value.value)
+            and is_core(node.value.value)
             and node.value.attr in host_members(host)
         ):
             lookup = lookup_members(host, node.value.attr)
@@ -178,17 +181,26 @@ def _plugin_code(source: str, rel: str) -> str:
     return ast.unparse(tree)
 
 
+def _host_for(path: str) -> type:
+    """The host the plugins in path receive."""
+    for directory, host in HOSTS.items():
+        if path.startswith(directory):
+            return host
+    raise ValueError(f"{path} is not plugin code")
+
+
+def violations_in_file(path: str, source: str) -> dict[str, int]:
+    """violations in the plugin code of a module under a HOSTS directory."""
+    return violations(_plugin_code(source, path), _host_for(path))
+
+
 @functools.cache  # the tree does not change during a run
 def scan() -> dict[str, int]:
     """``path:rule`` -> count for every violation in plugin code."""
-    out: dict[str, int] = {}
-    for directory, host in HOSTS.items():
-        for path in sorted((ROOT / directory).rglob("*.py")):
-            rel = path.relative_to(ROOT).as_posix()
-            code = _plugin_code(path.read_text("utf-8"), rel)
-            for rule, count in sorted(violations(code, host).items()):
-                out[f"{rel}:{rule}"] = count
-    return out
+    files: list[Path] = []
+    for directory in HOSTS:
+        files.extend(python_files(ROOT / directory))
+    return count_violations(files, violations_in_file)
 
 
 @pytest.mark.parametrize(
