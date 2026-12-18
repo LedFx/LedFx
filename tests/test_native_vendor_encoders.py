@@ -9,22 +9,15 @@ import pytest
 from ledfx_senders import HueSender, NanoleafSender
 
 from ledfx.devices.adalight import AdalightOutput
-from ledfx.devices.govee import Govee
+from ledfx.devices.govee import GoveeOutput
 from ledfx.devices.hue import HueOutput, HueSettings, HueZoneLease
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.zengee import ZenggeDevice
 from ledfx.events import DeviceGeometryChangedEvent
 
 
-def govee_device(sock: MagicMock) -> Govee:
-    device = Govee(
-        MagicMock(),
-        Govee.Config.model_validate(
-            {"name": "test", "ip_address": "127.0.0.1", "pixel_count": 1}
-        ),
-    )
-    device.udp_server = sock
-    return device
+def govee_output(sock: MagicMock) -> GoveeOutput:
+    return GoveeOutput(sock, "127.0.0.1", stretch_to_fit=False)
 
 
 def hue_output(sender: HueSender) -> HueOutput:
@@ -54,9 +47,9 @@ def test_adalight_adapter_preserves_inclusive_count() -> None:
 
 def test_govee_invalid_frame_never_reaches_shared_socket() -> None:
     sink = MagicMock()
-    device = govee_device(sink)
+    output = govee_output(sink)
     with pytest.raises(ValueError):
-        device.flush(np.array([[1, 2, np.nan]]))
+        output.send(np.array([[1, 2, np.nan]]))
     sink.sendto.assert_not_called()
     sink.send.assert_not_called()
 
@@ -165,13 +158,13 @@ def test_nanoleaf_failed_replacement_preserves_live_sender() -> None:
 
 def test_govee_real_flush_keeps_shared_socket_owner() -> None:
     sink = MagicMock()
-    device = govee_device(sink)
-    device.flush(np.array([[17, 34, 51]], dtype=np.uint8))
+    output = govee_output(sink)
+    output.send(np.array([[17, 34, 51]], dtype=np.uint8))
     sink.sendto.assert_called_once_with(
         b'{"msg": {"cmd": "razer", "data": {"pt": "uwD6sAABESIz8A=="}}}',
         ("127.0.0.1", 4003),
     )
-    assert device.udp_server is sink
+    sink.release.assert_not_called()
 
 
 async def test_nanoleaf_dns_failure_stale_result_and_callback_ownership() -> None:
