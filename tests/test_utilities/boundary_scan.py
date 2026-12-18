@@ -30,7 +30,7 @@ test module with:
 """
 
 import ast
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -193,15 +193,29 @@ def _write_targets(node: ast.AST) -> list[ast.expr]:
     return [leaf for t in targets for leaf in _flatten(t)]
 
 
+def own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
+    """The nodes of scope, without the bodies of functions defined in it
+    (each is a scope of its own)."""
+    pending = list(ast.iter_child_nodes(scope))
+    while pending:
+        node = pending.pop()
+        yield node
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            pending.extend(ast.iter_child_nodes(node))
+
+
 def bound_aliases(
-    scope: ast.AST, through: Callable[[ast.expr, frozenset[str]], bool]
+    scope: ast.AST,
+    through: Callable[[ast.expr, frozenset[str]], bool],
+    walk: Callable[[ast.AST], Iterable[ast.AST]] = ast.walk,
 ) -> frozenset[str]:
-    """Names bound inside scope to a chain ``through`` accepts."""
+    """Names bound inside scope to a chain ``through`` accepts. walk picks
+    the nodes: every node below scope (ast.walk), or own_nodes."""
     found: set[str] = set()
     while True:
         before = len(found)
         names = frozenset(found)
-        for n in ast.walk(scope):
+        for n in walk(scope):
             if isinstance(n, ast.Assign) and through(n.value, names):
                 found.update(t.id for t in n.targets if isinstance(t, ast.Name))
             elif (

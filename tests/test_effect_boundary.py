@@ -85,6 +85,7 @@ from tests.test_utilities.boundary_scan import (
     last_name,
     load_allowlist,
     new_violations,
+    own_nodes,
     python_files,
     stale_entries,
     writes_through,
@@ -140,6 +141,16 @@ def _is_virtual_or_alias(node: ast.expr, aliases: frozenset[str]) -> bool:
     return is_virtual(node) or (isinstance(node, ast.Name) and node.id in aliases)
 
 
+def _through_active_effect(node: ast.expr) -> bool:
+    """Is node ``<x>.active_effect`` or a chain below it (``.config.speed``,
+    ``.config["speed"]``)?"""
+    while isinstance(node, (ast.Attribute, ast.Subscript)):
+        if isinstance(node, ast.Attribute) and node.attr == "active_effect":
+            return True
+        node = node.value
+    return False
+
+
 def _setattr_target(node: ast.Call) -> ast.expr | None:
     """The object of ``setattr(obj, ...)`` or ``object.__setattr__(obj, ...)``."""
     is_setattr = isinstance(node.func, ast.Name) and node.func.id == "setattr"
@@ -179,14 +190,18 @@ def _rule(node: ast.AST, aliases: frozenset[str]) -> str | None:
             and _is_virtual_or_alias(receiver_node.value, aliases)
         ):
             return "private-write"
+    if (
+        isinstance(node, ast.Subscript)
+        and isinstance(node.ctx, ast.Store)
+        and _through_active_effect(node.value)
+    ):
+        return "effect-config"
     if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store):
         if node.attr == "active" and not (
             isinstance(node.value, ast.Name) and node.value.id == "self"
         ):
             return "active-write"
-        if last_name(node.value) == "active_effect" and isinstance(
-            node.value, ast.Attribute
-        ):
+        if _through_active_effect(node.value):
             return "effect-config"
         if node.attr == "rows" and _is_virtual_or_alias(node.value, aliases):
             return "virtual-rows"
@@ -195,25 +210,51 @@ def _rule(node: ast.AST, aliases: frozenset[str]) -> str | None:
     return None
 
 
+def _names_bound_in(scope: ast.AST) -> frozenset[str]:
+    """The names scope binds itself: its parameters and its own stores."""
+    names = {
+        node.id
+        for node in own_nodes(scope)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+    }
+    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        arguments = scope.args
+        parameters = [
+            *arguments.posonlyargs,
+            *arguments.args,
+            *arguments.kwonlyargs,
+            arguments.vararg,
+            arguments.kwarg,
+        ]
+        names.update(p.arg for p in parameters if p is not None)
+    return frozenset(names)
+
+
+def _count_rules(
+    scope: ast.AST, inherited: frozenset[str], found: Counter[str]
+) -> None:
+    """Count the rules scope's own nodes break, then each nested function's.
+
+    A function sees the virtual aliases of the functions around it (a
+    closure reads them), less the names it binds itself, plus its own."""
+    aliases = (inherited - _names_bound_in(scope)) | bound_aliases(
+        scope, _from_manager, own_nodes
+    )
+    for node in own_nodes(scope):
+        rule = _rule(node, aliases)
+        if rule is not None:
+            found[rule] += 1
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _count_rules(node, aliases, found)
+
+
 def violations(source: str) -> Counter[str]:
     """Rule name -> number of violations in source."""
     found = Counter[str]()
     tree = ast.parse(source)
     if entry_writes := writes_through(tree, _through_entry):
         found["entry-write"] = entry_writes
-    # Each node counts once, under the rule it breaks with its function's
-    # aliases (a node inside a function is walked again with them).
-    rules: dict[int, str] = {}
-    scopes: list[tuple[ast.AST, frozenset[str]]] = [(tree, frozenset())]
-    for fn in ast.walk(tree):
-        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            scopes.append((fn, bound_aliases(fn, _from_manager)))
-    for scope, aliases in scopes:
-        for node in ast.walk(scope):
-            rule = _rule(node, aliases)
-            if rule is not None:
-                rules[id(node)] = rule
-    found.update(rules.values())
+    _count_rules(tree, frozenset(), found)
     return found
 
 
@@ -339,11 +380,26 @@ def scan() -> dict[str, int]:
         ("def f():\n v = virtuals.get(i)\n w = v\n w.rows = 2", {"virtual-rows": 1}),
         # ... but not in another function, or from another manager
         ("def f():\n v = virtuals.get(i)\ndef g():\n v.deactivate()", {}),
+        # a nested function reads its outer function's alias, unless it rebinds it
+        (
+            "def f():\n v = virtuals.get(i)\n def g():\n  v.deactivate()",
+            {"virtual-call": 1},
+        ),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n def g():\n  v = devices.get(j)\n"
+                "  v.activate()"
+            ),
+            {},
+        ),
+        ("def f():\n v = virtuals.get(i)\n def g(v):\n  v.activate()", {}),
         ("def f():\n v = self._ledfx.devices.get(i)\n v.activate()", {}),
         ("def f():\n for d in devices.values():\n  d.update_config(c)", {}),
         # effect-config: a store through the running effect
         ("virtual.active_effect.config = c", {"effect-config": 1}),
         ("self._virtual.active_effect.speed += 1", {"effect-config": 1}),
+        ("virtual.active_effect.config.speed = 1", {"effect-config": 1}),
+        ("virtual.active_effect.config['speed'] = 1", {"effect-config": 1}),
         ("x = virtual.active_effect.config\nself.active_effect = e", {}),
         # private-write: a mutating call on a virtual's private state
         ("self._virtual._segments.append(s)", {"private-write": 1}),
