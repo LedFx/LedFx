@@ -4,9 +4,7 @@ in the hierarchy hears about it exactly once, however deep the hierarchy."""
 
 from unittest.mock import MagicMock
 
-import numpy as np
 import pytest
-from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
@@ -30,10 +28,6 @@ class GrandparentDevice(Device):
     def config_updated(self, config: PluginConfig) -> None:
         super().config_updated(config)
         self.heard.append("grandparent")
-
-    @override
-    def flush(self, data: NDArray[np.generic]) -> None:
-        pass
 
 
 @BaseRegistry.no_registration

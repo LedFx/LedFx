@@ -356,7 +356,7 @@ def test_osc_device_deactivates_twice() -> None:
     with patch.object(Device, "deactivate"):
         device.deactivate()
         device.deactivate()
-    assert not device.is_activation_requested()
+    assert not device.is_active()
 
 
 async def test_wled_sync_mode_change_opens_the_new_sender() -> None:

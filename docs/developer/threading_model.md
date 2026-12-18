@@ -275,10 +275,10 @@ virtual.
   then each listener runs on the loop through `call_soon_threadsafe`.
 - `PreviewSampler` (`ledfx/preview.py`): render threads submit copies
   under a leaf lock; only the loop's `_tick` creates timers.
-- Hue (`ledfx/devices/hue.py`): `_schedule_activation` hands each
-  activation to the loop with the ticket of its session
-  (`_output_generation`), and results from the executor are applied
-  only while that ticket is current.
+- Hue (`ledfx/devices/hue.py`): `_connect_to` starts the entertainment
+  zone in the executor, then connects only while its `OpenAttempt` is
+  current: a deactivate or config change during a zone start that takes
+  seconds stops the zone instead of streaming to it.
 - `OutputSupervisor` (`ledfx/devices/output_supervisor.py`): the one
   place a device's output is opened and closed, on the loop; see
   [Device output](#device-output).
