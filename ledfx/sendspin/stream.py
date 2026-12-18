@@ -1152,10 +1152,15 @@ class SendspinAudioStream:
             _disconnect_event = asyncio.Event()
 
             def _disconnect_handler() -> None:
-                _LOGGER.warning(
-                    "Sendspin server disconnected (id=%s), triggering reconnect",
-                    id(self),
-                )
+                if self._active:
+                    _LOGGER.warning(
+                        "Sendspin server disconnected (id=%s), triggering reconnect",
+                        id(self),
+                    )
+                else:
+                    # LedFx closed the stream: the client's own disconnect
+                    # tells this listener too.
+                    _LOGGER.debug("Sendspin connection closed (id=%s)", id(self))
                 if self._has_connected:
                     self._sendspin_disconnected = True
                     self._expecting_audio = False
