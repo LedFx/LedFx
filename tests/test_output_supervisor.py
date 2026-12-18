@@ -1,0 +1,865 @@
+"""The output supervisor converges a device's output on what it wants."""
+
+import asyncio
+import logging
+import threading
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+import pytest
+from numpy.typing import NDArray
+from typing_extensions import override
+
+from ledfx.devices.output_supervisor import (
+    RUN_CONTINUES_S,
+    OpenAttempt,
+    OutputHooks,
+    OutputNotReady,
+    OutputSupervisor,
+    OutputUnsupported,
+)
+
+FAST_RETRIES = (0.05, 0.1, 0.2)
+# Long enough that no test sees an output stay healthy unless it waits.
+SLOW_HEALTHY_S = 60.0
+
+
+class FakeOutput:
+    def __init__(self, number: int) -> None:
+        self.number = number
+        self.closed = False
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        pass
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class FakeDevice:
+    """Records what the supervisor asks of a device. Each open waits for
+    a test to allow it when gated, and can be made to fail."""
+
+    def __init__(self) -> None:
+        self.name = "fake"
+        self.opened: list[FakeOutput] = []
+        self.closed: list[FakeOutput] = []
+        self.announcements = 0
+        self.open_errors: list[Exception] = []
+        self.gate: asyncio.Event | None = None
+        # Whether closing an output lets the loop run other work.
+        self.close_yields = True
+        self.open_started = asyncio.Event()
+        self.steps_running = 0
+        self.open_times: list[float] = []
+        # What happened, in order: "open 1", "close 1".
+        self.history: list[str] = []
+        self.most_steps_at_once = 0
+        # Raised by the next announcement, to stand for a bug in a hook.
+        self.announcement_error: Exception | None = None
+
+    def hooks(self) -> OutputHooks[FakeOutput]:
+        return OutputHooks(
+            device_name=self.device_name,
+            open_output=self.open_output,
+            close_output=self.close_output,
+            online_changed=self.online_changed,
+        )
+
+    def device_name(self) -> str:
+        return self.name
+
+    def _enter_step(self) -> None:
+        self.steps_running += 1
+        self.most_steps_at_once = max(self.most_steps_at_once, self.steps_running)
+
+    async def open_output(self, attempt: OpenAttempt) -> FakeOutput:
+        self._enter_step()
+        try:
+            self.open_times.append(asyncio.get_running_loop().time())
+            self.open_started.set()
+            if self.gate is not None:
+                await self.gate.wait()
+            if self.open_errors:
+                raise self.open_errors.pop(0)
+            output = FakeOutput(len(self.opened) + 1)
+            self.opened.append(output)
+            self.history.append(f"open {output.number}")
+            return output
+        finally:
+            self.steps_running -= 1
+
+    async def close_output(self, output: FakeOutput) -> None:
+        self._enter_step()
+        try:
+            if self.close_yields:
+                await asyncio.sleep(0)
+            output.closed = True
+            self.closed.append(output)
+            self.history.append(f"close {output.number}")
+        finally:
+            self.steps_running -= 1
+
+    def online_changed(self) -> None:
+        self.announcements += 1
+        if self.announcement_error is not None:
+            raise self.announcement_error
+
+
+class RecordedRetries:
+    """Schedules a supervisor's retries as loop.call_later does, and
+    records the delay each was scheduled after: a test checks the delays
+    asked for, not how long a busy machine took to run them."""
+
+    def __init__(self) -> None:
+        self.delays: list[float] = []
+        self.timers: list[asyncio.TimerHandle] = []
+
+    def call_later(
+        self, delay: float, callback: Callable[[], None]
+    ) -> asyncio.TimerHandle:
+        self.delays.append(delay)
+        timer = asyncio.get_running_loop().call_later(delay, callback)
+        self.timers.append(timer)
+        return timer
+
+
+class HeldRetries(RecordedRetries):
+    """Records each retry's delay as RecordedRetries does, but runs none
+    until the test calls release(): a test can check the state between a
+    failure and its retry without racing the retry."""
+
+    # In effect never: release() runs a held retry.
+    HOLD_S = 3600.0
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.held: list[tuple[asyncio.TimerHandle, Callable[[], None]]] = []
+
+    @override
+    def call_later(
+        self, delay: float, callback: Callable[[], None]
+    ) -> asyncio.TimerHandle:
+        self.delays.append(delay)
+        timer = asyncio.get_running_loop().call_later(self.HOLD_S, callback)
+        self.timers.append(timer)
+        self.held.append((timer, callback))
+        return timer
+
+    def release(self) -> None:
+        """Run every held retry the supervisor has not cancelled."""
+        held = self.held
+        self.held = []
+        for timer, callback in held:
+            if not timer.cancelled():
+                timer.cancel()
+                callback()
+
+
+def make_supervisor(
+    device: FakeDevice,
+    healthy_after: float = SLOW_HEALTHY_S,
+    run_continues: float = RUN_CONTINUES_S,
+    retries: RecordedRetries | None = None,
+) -> OutputSupervisor[FakeOutput]:
+    if retries is None:
+        retries = RecordedRetries()
+    return OutputSupervisor(
+        asyncio.get_running_loop(),
+        device.hooks(),
+        retry_delays=FAST_RETRIES,
+        healthy_after=healthy_after,
+        run_continues=run_continues,
+        call_later=retries.call_later,
+    )
+
+
+async def settle(supervisor: OutputSupervisor[FakeOutput]) -> None:
+    """Wait until the supervisor has nothing left to do right now."""
+    for _ in range(50):
+        await asyncio.sleep(0)
+    assert await supervisor.wait_until_idle(timeout=1)
+
+
+async def wait_for_opens(device: FakeDevice, count: int) -> None:
+    """Wait until the supervisor has tried to open count times."""
+    async with asyncio.timeout(3):
+        while len(device.open_times) < count:
+            await asyncio.sleep(0.005)
+
+
+async def test_wanted_output_opens_and_unwanted_output_closes() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+
+    supervisor.want()
+    await settle(supervisor)
+    first = device.opened[0]
+    assert supervisor.output is first
+    assert supervisor.online and device.announcements == 1
+
+    supervisor.unwant()
+    await settle(supervisor)
+    assert supervisor.output is None
+    assert first.closed and len(device.opened) == 1
+
+
+async def test_a_nudge_storm_runs_one_step_at_a_time() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for _ in range(200):
+            pool.submit(supervisor.want)
+            pool.submit(supervisor.retry_now)
+    await settle(supervisor)
+    assert len(device.opened) == 1
+    assert device.most_steps_at_once == 1
+
+
+async def test_open_and_close_never_overlap() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    for _ in range(20):
+        supervisor.want()
+        supervisor.config_changed()
+        supervisor.unwant()
+        supervisor.want()
+    await settle(supervisor)
+    assert device.most_steps_at_once == 1
+    assert len(device.opened) - len(device.closed) == 1
+    assert supervisor.output is device.opened[-1]
+
+
+async def let_the_gated_open_finish(
+    device: FakeDevice, supervisor: OutputSupervisor[FakeOutput]
+) -> None:
+    await asyncio.sleep(0)
+    assert device.gate is not None
+    device.gate.set()
+    await settle(supervisor)
+
+
+async def test_an_open_overtaken_by_a_config_change_is_closed_not_published() -> None:
+    device = FakeDevice()
+    device.gate = asyncio.Event()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await device.open_started.wait()
+
+    supervisor.config_changed()
+    await let_the_gated_open_finish(device, supervisor)
+
+    assert device.opened[0].closed
+    # Opened again for the new config, and only that one is published.
+    assert supervisor.output is device.opened[1] and not device.opened[1].closed
+
+
+async def test_an_open_overtaken_by_unwant_is_closed_not_published() -> None:
+    device = FakeDevice()
+    device.gate = asyncio.Event()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await device.open_started.wait()
+
+    supervisor.unwant()
+    await let_the_gated_open_finish(device, supervisor)
+
+    assert device.opened[0].closed
+    assert supervisor.output is None and len(device.opened) == 1
+
+
+async def test_config_change_replaces_the_open_output() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    old = device.opened[0]
+
+    supervisor.config_changed()
+    await settle(supervisor)
+    assert old.closed and supervisor.output is device.opened[1]
+
+
+async def test_not_ready_retries_with_growing_capped_delays() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("refused")] * 4
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await wait_for_opens(device, 5)
+    await settle(supervisor)
+    # The delays asked for, not the wall-clock gaps (a timer can run up to
+    # one clock tick early): the last delay repeats instead of doubling
+    # again (0.4 s).
+    assert retries.delays == [0.05, 0.1, 0.2, 0.2]
+    assert supervisor.output is device.opened[0]
+    assert supervisor.online and len(device.open_times) == 5
+
+
+async def test_a_config_change_resets_the_backoff() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("refused")] * 2
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await wait_for_opens(device, 3)
+    await settle(supervisor)
+    assert supervisor.output is not None
+
+    device.open_errors = [OutputNotReady("refused")]
+    supervisor.config_changed()
+    await wait_for_opens(device, 5)
+    await settle(supervisor)
+    # Back to the first delay (0.05 s), not the third (0.2 s).
+    assert retries.delays == [0.05, 0.1, 0.05]
+    assert supervisor.output is device.opened[-1]
+
+
+async def lose_each_output(
+    device: FakeDevice, supervisor: OutputSupervisor[FakeOutput], count: int
+) -> None:
+    """Report each of the next count outputs lost as soon as it opens."""
+    for _ in range(count):
+        await wait_for_opens(device, len(device.open_times) + 1)
+        await settle(supervisor)
+        supervisor.report_lost(device.opened[-1], "send failed")
+
+
+async def test_outputs_lost_again_and_again_back_off() -> None:
+    # An output that opens and is lost at once is retried like one that
+    # never opens: 0.05, 0.1, then 0.2 s apart.
+    device = FakeDevice()
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await lose_each_output(device, supervisor, 3)
+    await wait_for_opens(device, 4)
+    assert retries.delays == list(FAST_RETRIES)
+
+
+async def test_only_the_first_loss_in_a_row_is_a_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    with caplog.at_level(logging.DEBUG, logger="ledfx.devices.output_supervisor"):
+        supervisor.want()
+        await lose_each_output(device, supervisor, 3)
+        await wait_for_opens(device, 4)
+    losses = [record.levelno for record in caplog.records if "lost" in record.message]
+    assert losses == [logging.WARNING, logging.DEBUG, logging.DEBUG]
+
+
+async def test_a_failed_reopen_after_a_quiet_loss_warns(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # The window keeps a connection that keeps dropping quiet, but only the
+    # loss itself: if the device then stays down, that is news.
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("starting up")]
+    supervisor = make_supervisor(device, healthy_after=0.05, run_continues=60.0)
+    with caplog.at_level(logging.DEBUG, logger="ledfx.devices.output_supervisor"):
+        supervisor.want()
+        await wait_for_opens(device, 2)
+        await settle(supervisor)
+        await asyncio.sleep(0.1)  # longer than healthy_after
+        device.open_errors = [OutputNotReady("down"), OutputNotReady("still down")]
+        supervisor.report_lost(device.opened[-1], "connection reset")
+        await wait_for_opens(device, 5)
+    logged = [(record.levelno, record.message) for record in caplog.records]
+    assert logged == [
+        (logging.WARNING, "Device fake: opening its output failed: starting up"),
+        (logging.DEBUG, "Device fake: output lost: connection reset"),
+        (logging.WARNING, "Device fake: opening its output failed: down"),
+        (logging.DEBUG, "Device fake: opening its output failed: still down"),
+    ]
+
+
+async def test_an_output_that_stays_open_resets_the_backoff() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("refused")] * 2
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, healthy_after=0.05, retries=retries)
+    supervisor.want()
+    await wait_for_opens(device, 3)
+    await settle(supervisor)
+    await asyncio.sleep(0.1)  # longer than healthy_after
+
+    supervisor.report_lost(device.opened[-1], "send failed")
+    await wait_for_opens(device, 4)
+    # Back to the first delay (0.05 s), not the third (0.2 s).
+    assert retries.delays == [0.05, 0.1, 0.05]
+
+
+async def test_not_ready_keeps_the_device_wanted_while_offline() -> None:
+    device = FakeDevice()
+    device.gate = asyncio.Event()
+    device.open_errors = [OutputNotReady("dns")]
+    # Held, so the retry cannot open before the checks below.
+    supervisor = make_supervisor(device, retries=HeldRetries())
+    supervisor.want()
+    device.gate.set()
+    await settle(supervisor)
+    assert supervisor.wanted and not supervisor.online
+    assert supervisor.output is None
+
+
+async def test_unexpected_errors_are_logged_and_retried(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    device.open_errors = [RuntimeError("bug")]
+    supervisor = make_supervisor(device)
+    with caplog.at_level(logging.WARNING):
+        supervisor.want()
+        await wait_for_opens(device, 2)
+        await settle(supervisor)
+    assert "opening its output failed" in caplog.text
+    assert caplog.records[0].exc_info is not None
+    assert supervisor.output is device.opened[0]
+
+
+async def test_unsupported_waits_for_a_config_change() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputUnsupported("no direct mode")]
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await asyncio.sleep(0.3)  # longer than any retry delay
+    await settle(supervisor)
+    supervisor.want()
+    await settle(supervisor)
+    assert len(device.open_times) == 1 and not supervisor.online
+
+    supervisor.config_changed()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[0]
+
+
+async def test_unwant_stops_retrying_and_want_starts_afresh() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("refused")]
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    supervisor.unwant()
+    await asyncio.sleep(0.3)  # longer than any retry delay
+    await settle(supervisor)
+    assert device.opened == [] and len(device.open_times) == 1
+
+    supervisor.want()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[0]
+
+
+async def test_a_loss_reported_behind_a_queued_runner_still_backs_off() -> None:
+    device = FakeDevice()
+    retries = HeldRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await wait_for_opens(device, 1)
+    await settle(supervisor)
+    # A close that never waits: nothing else runs between it and the
+    # runner's next step.
+    device.close_yields = False
+    # A nudge starts a runner, queued on the loop before the loss is.
+    supervisor.want()
+    await asyncio.sleep(0)
+    supervisor.report_lost(device.opened[-1], "send failed")
+    await settle(supervisor)
+    # The reopen waits for its backoff, held here.
+    assert len(device.open_times) == 1
+    retries.release()
+    await wait_for_opens(device, 2)
+
+
+async def test_a_lost_output_is_closed_and_reopened() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    lost = device.opened[0]
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(supervisor.report_lost, lost, "send failed")
+    assert supervisor.output is None and not supervisor.online
+    await wait_for_opens(device, 2)
+    await settle(supervisor)
+    assert lost.closed and supervisor.output is device.opened[1]
+    assert supervisor.online
+
+
+async def test_a_report_about_an_old_output_is_ignored() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    old = device.opened[0]
+    supervisor.config_changed()
+    await settle(supervisor)
+
+    supervisor.report_lost(old, "late report")
+    await settle(supervisor)
+    assert supervisor.output is device.opened[1] and supervisor.online
+    assert len(device.opened) == 2
+
+
+async def test_shutdown_closes_and_never_reopens() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+
+    await supervisor.shutdown(timeout=1)
+    assert device.opened[0].closed and supervisor.output is None
+    supervisor.want()
+    await settle(supervisor)
+    assert len(device.opened) == 1
+    # Not wanted either: nothing would ever open it.
+    assert not supervisor.wanted
+
+
+async def test_shutdown_gives_up_after_its_timeout(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    device.gate = asyncio.Event()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await device.open_started.wait()
+    await supervisor.shutdown(timeout=0.01)
+    assert "did not close" in caplog.text
+    device.gate.set()
+    await settle(supervisor)
+    assert device.opened[0].closed and supervisor.output is None
+
+
+async def test_a_hook_bug_is_logged_and_the_next_nudge_recovers(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    device.announcement_error = RuntimeError("bug")
+    supervisor.want()
+    await settle(supervisor)
+    assert "output supervisor failed" in caplog.text
+    device.announcement_error = None
+
+    supervisor.unwant()
+    await settle(supervisor)
+    assert device.opened[0].closed and supervisor.output is None
+
+
+async def test_an_out_of_date_output_closes_before_its_replacement_opens() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    supervisor.config_changed()
+    await settle(supervisor)
+    assert device.history == ["open 1", "close 1", "open 2"]
+
+
+async def test_an_out_of_date_output_gets_no_frames() -> None:
+    # Frames rendered for the new config would not fit it.
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    device.gate = asyncio.Event()
+    supervisor.config_changed()
+    assert supervisor.output is None
+    device.gate.set()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[1]
+
+
+async def test_retry_now_skips_the_wait() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("refused")] * 3
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await wait_for_opens(device, 3)
+    await settle(supervisor)
+    # The next attempt would wait 0.2 s.
+    supervisor.retry_now()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[0]
+    # It opened without waiting: the retry scheduled was cancelled.
+    assert retries.delays == [0.05, 0.1, 0.2]
+    assert retries.timers[-1].cancelled()
+
+
+async def test_the_config_ticket_goes_stale_on_a_config_change() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    ticket = supervisor.config_ticket()
+    assert ticket.is_current()
+    supervisor.config_changed()
+    assert not ticket.is_current()
+
+
+async def test_only_the_first_failure_in_a_row_is_a_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # A port in use fails every retry: one warning, then debug lines.
+    device = FakeDevice()
+    device.open_errors = [OSError("address in use")] * 3
+    supervisor = make_supervisor(device)
+    with caplog.at_level(logging.DEBUG, logger="ledfx.devices.output_supervisor"):
+        supervisor.want()
+        await wait_for_opens(device, 4)
+        await settle(supervisor)
+    failures = [record for record in caplog.records if "failed" in record.message]
+    assert [record.levelno for record in failures] == [
+        logging.WARNING,
+        logging.DEBUG,
+        logging.DEBUG,
+    ]
+    assert supervisor.output is device.opened[0]
+
+
+async def test_reachability_shows_online_and_keeps_the_output_open() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    output = device.opened[0]
+    announced = device.announcements
+
+    supervisor.report_reachable(False)
+    supervisor.report_reachable(False)
+    await settle(supervisor)
+    assert not supervisor.online and device.announcements == announced + 1
+    # The output stays open and published: only the peer is silent.
+    assert supervisor.output is output and not output.closed
+
+    supervisor.report_reachable(True)
+    await settle(supervisor)
+    assert supervisor.online and device.announcements == announced + 2
+
+
+async def test_a_new_output_starts_online() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    supervisor.report_reachable(False)
+    supervisor.config_changed()
+    await settle(supervisor)
+    assert supervisor.online
+
+
+async def test_an_expected_failure_is_logged_without_a_traceback(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("refused")]
+    supervisor = make_supervisor(device)
+    with caplog.at_level(logging.WARNING):
+        supervisor.want()
+        await settle(supervisor)
+    failures = [record for record in caplog.records if "failed" in record.message]
+    assert len(failures) == 1 and failures[0].exc_info is None
+
+
+async def test_status_reads_do_not_wait_for_a_frame_being_sent() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    sending = threading.Event()
+    sent = threading.Event()
+
+    def send_slowly() -> None:
+        with supervisor.sending():
+            sending.set()
+            sent.wait(2)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(send_slowly)
+        assert sending.wait(1)
+        started = time.monotonic()
+        try:
+            assert supervisor.online and supervisor.wanted
+            assert supervisor.output is device.opened[0]
+        finally:
+            sent.set()
+    assert time.monotonic() - started < 0.5
+
+
+async def test_an_output_closes_only_after_the_frame_being_sent() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    output = device.opened[0]
+    sending = threading.Event()
+    closed_during_send: list[bool] = []
+
+    def send_slowly() -> None:
+        with supervisor.sending() as sending_to:
+            assert sending_to is output
+            sending.set()
+            time.sleep(0.1)
+            closed_during_send.append(output.closed)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        send = pool.submit(send_slowly)
+        assert sending.wait(1)
+        supervisor.unwant()
+        await settle(supervisor)
+        send.result(timeout=1)
+    assert closed_during_send == [False] and output.closed
+
+
+async def test_a_send_after_the_output_is_unpublished_gets_none() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    supervisor.unwant()
+    await settle(supervisor)
+    with supervisor.sending() as sending_to:
+        assert sending_to is None
+    assert device.opened[0].closed
+
+
+async def test_an_open_unwanted_and_wanted_again_is_not_published() -> None:
+    # Its result belongs to a wish that was withdrawn: a new open starts.
+    device = FakeDevice()
+    device.gate = asyncio.Event()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await device.open_started.wait()
+    supervisor.unwant()
+    supervisor.want()
+    device.gate.set()
+    await wait_for_opens(device, 2)
+    await settle(supervisor)
+    assert device.opened[0].closed
+    assert supervisor.output is device.opened[1]
+
+
+async def test_a_stale_open_that_fails_is_not_counted(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    device.gate = asyncio.Event()
+    device.open_errors = [OutputNotReady("gave up")]
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    with caplog.at_level(logging.DEBUG, logger="ledfx.devices.output_supervisor"):
+        supervisor.want()
+        await device.open_started.wait()
+        supervisor.config_changed()
+        device.gate.set()
+        await wait_for_opens(device, 2)
+        await settle(supervisor)
+    # No warning, and the next open started at once, not after a delay.
+    assert not [
+        record for record in caplog.records if record.levelno >= logging.WARNING
+    ]
+    assert retries.delays == []
+    assert supervisor.output is device.opened[0] and supervisor.online
+
+
+async def test_a_lookup_leaves_a_published_output_online() -> None:
+    # The frames the output sends say whether the device answers.
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    supervisor.report_lookup(found=False)
+    await settle(supervisor)
+    assert supervisor.online
+
+
+async def test_a_failed_lookup_shows_an_unopened_device_offline_until_one_succeeds() -> (
+    None
+):
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.report_lookup(found=False)
+    await settle(supervisor)
+    assert not supervisor.online
+    supervisor.report_lookup(found=True)
+    await settle(supervisor)
+    assert supervisor.online
+    # The same while the device is wanted and its open is still in flight:
+    # nothing is published yet, so the lookups are the news of the device.
+    device.gate = asyncio.Event()
+    supervisor.want()
+    await device.open_started.wait()
+    supervisor.report_lookup(found=False)
+    assert not supervisor.online
+    supervisor.report_lookup(found=True)
+    assert supervisor.online
+    device.gate.set()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[0]
+
+
+async def test_a_good_lookup_clears_only_an_offline_a_lookup_set() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("refused")]
+    # Held, so the retry cannot open before the checks below.
+    supervisor = make_supervisor(device, retries=HeldRetries())
+    supervisor.want()
+    await settle(supervisor)
+    assert not supervisor.online
+    # The address resolves, but the device still refuses: offline stays.
+    supervisor.report_lookup(found=True)
+    await settle(supervisor)
+    assert not supervisor.online
+    # Before the open is retried, a lookup fails and then succeeds: the
+    # device was already offline because its open failed, and nothing
+    # since says it answers.
+    supervisor.report_lookup(found=False)
+    supervisor.report_lookup(found=True)
+    assert not supervisor.online
+
+
+async def test_no_send_starts_once_output_is_no_longer_wanted() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[0]
+    # Before the loop runs the close, a send is already refused.
+    supervisor.unwant()
+    with supervisor.sending() as output:
+        assert output is None
+    assert supervisor.output is None
+    await settle(supervisor)
+
+
+async def test_a_good_lookup_clears_an_offline_a_failed_lookup_set() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.report_lookup(found=False)
+    await settle(supervisor)
+    assert not supervisor.online
+    supervisor.report_lookup(found=True)
+    assert supervisor.online
+
+
+async def test_an_output_lost_soon_after_it_counted_healthy_is_not_warned_again(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # A connection that drops a little after the healthy time, every time,
+    # is one run of failures, not a new one each time.
+    device = FakeDevice()
+    supervisor = make_supervisor(device, healthy_after=0.05)
+    with caplog.at_level(logging.DEBUG, logger="ledfx.devices.output_supervisor"):
+        supervisor.want()
+        for opens in range(1, 4):
+            await wait_for_opens(device, opens)
+            await settle(supervisor)
+            await asyncio.sleep(0.1)  # longer than healthy_after
+            supervisor.report_lost(device.opened[-1], "connection reset")
+        await wait_for_opens(device, 4)
+    losses = [record.levelno for record in caplog.records if "lost" in record.message]
+    assert losses == [logging.WARNING, logging.DEBUG, logging.DEBUG]
