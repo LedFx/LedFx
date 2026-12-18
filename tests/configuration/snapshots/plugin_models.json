@@ -9512,6 +9512,96 @@
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps"
+   },
+   "serial": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "description": "Device serial (detected)",
+    "readOnly": true,
+    "title": "Serial",
+    "x-ledfx-legacy": {
+     "omit": true
+    },
+    "x-ledfx-omit-default": true
+   },
+   "lifx_class": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "description": "lifx-async device class (detected)",
+    "readOnly": true,
+    "title": "Lifx Class",
+    "x-ledfx-legacy": {
+     "omit": true
+    },
+    "x-ledfx-omit-default": true
+   },
+   "lifx_type": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "description": "Light, strip, matrix or mirror (detected)",
+    "readOnly": true,
+    "title": "Lifx Type",
+    "x-ledfx-legacy": {
+     "omit": true
+    },
+    "x-ledfx-omit-default": true
+   },
+   "matrix_width": {
+    "anyOf": [
+     {
+      "type": "integer"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "description": "Matrix width (detected)",
+    "readOnly": true,
+    "title": "Matrix Width",
+    "x-ledfx-legacy": {
+     "omit": true
+    },
+    "x-ledfx-omit-default": true
+   },
+   "matrix_height": {
+    "anyOf": [
+     {
+      "type": "integer"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "description": "Matrix height (detected)",
+    "readOnly": true,
+    "title": "Matrix Height",
+    "x-ledfx-legacy": {
+     "omit": true
+    },
+    "x-ledfx-omit-default": true
    }
   },
   "required": [

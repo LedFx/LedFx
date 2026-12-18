@@ -4152,69 +4152,6 @@
       "severity": "error"
     },
     {
-      "column": 22,
-      "path": "ledfx/devices/utils/socket_singleton.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__new__` is missing an annotation for parameter `recv_port`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/utils/socket_singleton.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `recv_port`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/utils/socket_singleton.py",
-      "name": "unsupported-operation",
-      "concise_description": "`+=` is not supported between `SocketSingleton` and `Literal[1]`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/devices/utils/socket_singleton.py",
-      "name": "unsupported-operation",
-      "concise_description": "`-=` is not supported between `SocketSingleton` and `Literal[1]`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/devices/utils/socket_singleton.py",
-      "name": "unsupported-operation",
-      "concise_description": "`<=` is not supported between `SocketSingleton` and `Literal[0]`",
-      "severity": "error"
-    },
-    {
-      "column": 22,
-      "path": "ledfx/devices/utils/socket_singleton.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`sendto` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/devices/utils/socket_singleton.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`sendto` is missing an annotation for parameter `address`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/utils/socket_singleton.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`recvfrom` is missing an annotation for parameter `buffer_size`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/devices/utils/socket_singleton.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`settimeout` is missing an annotation for parameter `timeout`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/devices/wled.py",
       "name": "implicit-any-parameter",

@@ -46,6 +46,11 @@ class VirtualLookup(Protocol):
         """The virtual with this id, or None. Safe from any thread."""
         ...
 
+    def own_virtual(self, device_id: str, /) -> Virtual | None:
+        """The device's own virtual (its is_device names the device), or
+        None. Safe from any thread."""
+        ...
+
     def values(self) -> Iterable[Virtual]:
         """Every virtual. Loop only: the loop adds and removes them."""
         ...

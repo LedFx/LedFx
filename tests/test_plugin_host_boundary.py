@@ -282,7 +282,12 @@ def test_the_allowed_members_come_from_the_protocols() -> None:
         "config",
         "virtuals",
     }
-    assert lookup_members(DeviceHost, "virtuals") == {"get", "values", "__iter__"}
+    assert lookup_members(DeviceHost, "virtuals") == {
+        "get",
+        "own_virtual",
+        "values",
+        "__iter__",
+    }
     assert lookup_members(EffectHost, "devices") == {"get"}
     assert lookup_members(EffectHost, "loop") is None
 
