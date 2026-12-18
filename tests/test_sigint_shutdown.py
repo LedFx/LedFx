@@ -6,7 +6,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 from types import FrameType
 from unittest.mock import AsyncMock, MagicMock
@@ -16,10 +16,8 @@ import requests
 
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
+from ledfx.signal_handlers import InstalledSignalHandler, SignalHandler, restore_all
 from tests.test_utilities.consts import PortPicker
-
-# What signal.signal takes and signal.getsignal returns.
-SignalHandler = Callable[[int, FrameType | None], object] | int | signal.Handlers | None
 
 posix_only = pytest.mark.skipif(
     sys.platform == "win32", reason="os.kill(SIGINT) needs a console on Windows"
@@ -181,9 +179,6 @@ def test_keyboard_interrupt_without_a_sigint_handler_still_stops(
     async def start(open_ui: bool, pause_all: bool) -> None:
         raise KeyboardInterrupt
 
-    def no_handlers() -> Callable[[], None]:
-        return do_nothing
-
     monkeypatch.setattr(core, "async_start", start)
     monkeypatch.setattr(core, "async_stop", recorder.stop)
     monkeypatch.setattr(core, "_install_stop_signal_handlers", no_handlers)
@@ -196,8 +191,9 @@ def test_keyboard_interrupt_without_a_sigint_handler_still_stops(
     assert recorder.exit_codes == [2]
 
 
-def do_nothing() -> None:
-    pass
+def no_handlers() -> list[InstalledSignalHandler]:
+    """_install_stop_signal_handlers off the main thread."""
+    return []
 
 
 @pytest.mark.parametrize(
@@ -228,7 +224,7 @@ def test_without_loop_signal_support_the_signal_module_stops_on_the_loop(
     stop = MagicMock()
     monkeypatch.setattr(core, "stop", stop)
 
-    remove = core._install_stop_signal_handlers()
+    handlers = core._install_stop_signal_handlers()
     handler = installed[signum][0]
     assert callable(handler)
     handler(signum, None)
@@ -237,7 +233,7 @@ def test_without_loop_signal_support_the_signal_module_stops_on_the_loop(
     callback()
     stop.assert_called_once_with(exit_code)
 
-    remove()
+    restore_all(handlers)
     assert installed[signal.SIGTERM][-1] is previous
     assert installed[signal.SIGINT][-1] is previous
 

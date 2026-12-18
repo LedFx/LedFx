@@ -6,7 +6,6 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Callable
 from pathlib import Path
 from types import FrameType
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -16,11 +15,9 @@ import requests
 
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
+from ledfx.signal_handlers import SignalHandler, restore_all
 from ledfx.silence_scene import StartupRecoveryOutcome
 from tests.test_utilities.consts import PortPicker
-
-# What signal.signal takes and signal.getsignal returns.
-SignalHandler = Callable[[int, FrameType | None], object] | int | signal.Handlers | None
 
 posix_only = pytest.mark.skipif(
     sys.platform == "win32", reason="os.kill(SIGTERM) terminates at once on Windows"
@@ -92,7 +89,7 @@ def test_sigterm_without_loop_signal_support_uses_signal_module(
     stop = MagicMock()
     monkeypatch.setattr(core, "stop", stop)
 
-    remove = core._install_stop_signal_handlers()
+    handlers = core._install_stop_signal_handlers()
     handler = installed[0]
     assert callable(handler)
     handler(signal.SIGTERM, None)
@@ -101,7 +98,7 @@ def test_sigterm_without_loop_signal_support_uses_signal_module(
     callback()
     stop.assert_called_once_with(6)
 
-    remove()
+    restore_all(handlers)
     assert installed[-1] is previous
 
 

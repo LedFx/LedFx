@@ -41,6 +41,7 @@ from ledfx.preset_manager import PresetManager
 from ledfx.preview import PreviewSampler
 from ledfx.scenes import SceneManager
 from ledfx.sendspin.config import eager_start as sendspin_eager_start
+from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.utils import (
     UpdateChecker,
@@ -55,10 +56,6 @@ _LOGGER = logging.getLogger(__name__)
 
 if currently_frozen():
     warnings.filterwarnings("ignore")
-
-
-def do_nothing() -> None:
-    """A signal handler remover for when no handler was installed."""
 
 
 class LedFxCore:
@@ -414,87 +411,64 @@ class LedFxCore:
         _LOGGER.info("Received SIGINT.")
         self.stop(2)
 
-    def _install_stop_signal_handlers(self) -> Callable[[], None]:
+    def _install_stop_signal_handlers(self) -> list[InstalledSignalHandler]:
         """Stop cleanly on SIGTERM (systemctl stop, docker stop, kill) and
         on SIGINT (Ctrl-C).
 
-        Returns a function that restores the previous handlers.
+        Returns the handlers installed, for restore_all. Off the main thread
+        (the tray runs LedFx in another thread) none can be.
         """
-        remove_sigterm_handler = self._install_signal_handler(
-            signal.SIGTERM, self._on_sigterm
-        )
-        remove_sigint_handler = self._install_sigint_handler()
+        installed: list[InstalledSignalHandler] = []
+        sigterm_handler = self._install_signal_handler(signal.SIGTERM, self._on_sigterm)
+        if sigterm_handler is not None:
+            installed.append(sigterm_handler)
+        sigint_handler = self._install_sigint_handler()
+        if sigint_handler is not None:
+            installed.append(sigint_handler)
+        return installed
 
-        def remove() -> None:
-            remove_sigint_handler()
-            remove_sigterm_handler()
-
-        return remove
-
-    def _install_sigint_handler(self) -> Callable[[], None]:
+    def _install_sigint_handler(self) -> InstalledSignalHandler | None:
         """Handle Ctrl-C in _on_sigint, on every platform.
 
         Not through the loop (add_signal_handler): a Ctrl-C during a stop
         must interrupt stop work that blocks the loop.
 
-        Returns a function that restores the previous handler.
+        None when LedFx is not in the main thread.
         """
         previous = signal.getsignal(signal.SIGINT)
         try:
             signal.signal(signal.SIGINT, self._on_sigint)
-        except ValueError:
-            # Only the main thread can handle signals; the tray runs LedFx
-            # in another thread.
-            return do_nothing
-
-        def restore() -> None:
-            if previous is not None:
-                signal.signal(signal.SIGINT, previous)
-
-        return restore
+        except ValueError:  # not the main thread
+            return None
+        return InstalledSignalHandler(signal.SIGINT, previous)
 
     def _install_signal_handler(
         self, signum: signal.Signals, on_signal: Callable[[], None]
-    ) -> Callable[[], None]:
+    ) -> InstalledSignalHandler | None:
         """Run on_signal on the loop when signum arrives.
 
-        Returns a function that restores the previous handler.
+        None when LedFx is not in the main thread.
         """
         previous = signal.getsignal(signum)
-
-        def restore() -> None:
-            if previous is not None:
-                signal.signal(signum, previous)
-
         try:
             self.loop.add_signal_handler(signum, on_signal)
         except NotImplementedError:
             # Windows event loops have no add_signal_handler.
-            def on_signal_in_main_thread(
-                received: int, frame: FrameType | None
-            ) -> None:
-                self.loop.call_soon_threadsafe(on_signal)
-
             try:
-                signal.signal(signum, on_signal_in_main_thread)
+                signal.signal(signum, RunOnLoop(self.loop, on_signal).handle)
             except ValueError:  # not the main thread
-                return do_nothing
-            return restore
+                return None
+            return InstalledSignalHandler(signum, previous)
         except (RuntimeError, ValueError):
             # Only the main thread can handle signals; the tray runs LedFx
             # in another thread.
             _LOGGER.debug("No %s handler: LedFx is not in the main thread", signum.name)
-            return do_nothing
-
-        def remove() -> None:
-            self.loop.remove_signal_handler(signum)
-            restore()
-
-        return remove
+            return None
+        return InstalledSignalHandler(signum, previous, self.loop)
 
     def start(self, open_ui=False, pause_all=False):
         start_on_loop(self.loop, self._start_or_stop_on_failure(open_ui, pause_all))
-        remove_signal_handlers = self._install_stop_signal_handlers()
+        signal_handlers = self._install_stop_signal_handlers()
 
         try:
             self.loop.run_forever()
@@ -511,7 +485,7 @@ class LedFxCore:
             # LedFx will cleanly shutdown.
             self.loop.run_until_complete(self.async_stop(exit_code=1))
         finally:
-            remove_signal_handlers()
+            restore_all(signal_handlers)
             self.loop.stop()
 
         return self.exit_code
