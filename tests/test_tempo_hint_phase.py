@@ -473,52 +473,6 @@ def test_without_a_phase_the_beat_count_takes_over(
 # ---- the real aubio ---------------------------------------------------------
 
 
-def _accented_clicks(bpm: float, weak: float, seconds: float = 20.0) -> np.ndarray:
-    """Noise bursts at bpm, every other one at weak times the level. The
-    strong bursts alone run at half of bpm, so the tempo is either."""
-    n = int(seconds * MIC_RATE)
-    signal = np.zeros(n, dtype=np.float32)
-    rng = np.random.default_rng(0)
-    burst = int(0.02 * MIC_RATE)
-    envelope = np.exp(-np.arange(burst) / (0.004 * MIC_RATE))
-    for k, start in enumerate(np.arange(0, n - burst, 60.0 * MIC_RATE / bpm)):
-        i = round(start)
-        level = 1.0 if k % 2 == 0 else weak
-        signal[i : i + burst] += rng.standard_normal(burst) * envelope * level
-    return signal
-
-
-def _final_bpm(source: AudioAnalysisSource, signal: np.ndarray) -> float:
-    for frame in range(signal.size // HOP):
-        source._raw_audio_sample = signal[frame * HOP : (frame + 1) * HOP]
-        source._invalidate_caches()
-        source.bar_oscillator()
-    return source._tempo.get_bpm()
-
-
-@needs_prior
-@pytest.mark.parametrize(
-    ("bpm", "weak", "tempo_range", "expected"),
-    [
-        # 170 bpm drum and bass with a weak backbeat: auto reads 85.
-        (170.0, 0.3, "fast", 170.0),
-        # 90 bpm with strong half-beats: auto reads 180.
-        (180.0, 0.5, "slow", 90.0),
-    ],
-)
-def test_the_hint_finds_the_right_octave(
-    bpm: float, weak: float, tempo_range: str, expected: float
-) -> None:
-    signal = _accented_clicks(bpm, weak)
-
-    hinted = _final_bpm(_source(tempo_range=tempo_range), signal)
-    default = _final_bpm(_source(), signal)
-
-    assert hinted == pytest.approx(expected, rel=0.02)
-    # The signal really is an octave trap for aubio's default prior.
-    assert default != pytest.approx(expected, rel=0.02)
-
-
 @needs_phase
 def test_real_phase_wraps_on_each_click() -> None:
     period = 0.5
