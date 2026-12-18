@@ -184,6 +184,9 @@ def check_if_ip_is_broadcast(thisip: str) -> bool:
                 continue
             if address.broadcast == thisip:
                 return True
+            # A point-to-point link names its peer and has no broadcast.
+            if address.ptp is not None:
+                continue
             if subnet_broadcast(address.address, address.netmask) == thisip:
                 return True
     return False

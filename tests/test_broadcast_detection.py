@@ -45,6 +45,10 @@ LINUX = {
     "tun0": [
         Address(socket.AF_INET, "10.8.0.6", "255.255.255.255", None, "10.8.0.5"),
     ],
+    # A /30 point-to-point link: its subnet has a broadcast address, the link not.
+    "tun1": [
+        Address(socket.AF_INET, "10.9.0.6", "255.255.255.252", None, "10.9.0.5"),
+    ],
 }
 
 MACOS = {
@@ -106,6 +110,7 @@ class FakeInterfaces:
         (MACOS, "198.51.100.255", False),
         (MACOS, "100.64.0.1", False),
         (LINUX, "10.8.0.6", False),
+        (LINUX, "10.9.0.7", False),
         (LINUX, "127.255.255.255", False),
         (WINDOWS, "198.51.100.255", True),
         (WINDOWS, "198.51.100.10", False),
@@ -122,6 +127,7 @@ class FakeInterfaces:
         "macos-other-subnet",
         "macos-ptp-peer",
         "linux-ptp-own-address",
+        "linux-ptp-30",
         "linux-loopback",
         "windows-broadcast",
         "windows-own-address",
