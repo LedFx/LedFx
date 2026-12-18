@@ -780,10 +780,12 @@ class SendspinAudioStream:
         self._last_delivery = at
 
     def _deliver_silence_if_quiet(self, now: float) -> None:
-        """Hand LedFx a sub-chunk of silence if no audio has reached it for
-        two sub-chunk periods (paused, stopped, or between connections)."""
+        """Hand LedFx a sub-chunk of silence if audio has reached it before
+        but not for two sub-chunk periods (paused, stopped, or between
+        connections). Before the first audio there is no frame to hold, and
+        the silence scene keeps the volume unknown."""
         last = self._last_delivery
-        if last is not None and now - last < 2 * self._sub_chunk_period():
+        if last is None or now - last < 2 * self._sub_chunk_period():
             return
         self._deliver(np.zeros(_SUB_CHUNK_SAMPLES, dtype=np.float32))
 

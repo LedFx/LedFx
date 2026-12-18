@@ -2,19 +2,22 @@
 
 A microphone in a quiet room still delivers samples, so effects fade out.
 A paused, stopped or reconnecting Sendspin stream delivered nothing, and
-effects held their last frame. The stream now hands LedFx silence, one
-sub-chunk per sub-chunk period, whenever no audio has been delivered for
-two periods.
+effects held their last frame. Once audio has reached LedFx, the stream
+now hands LedFx silence, one sub-chunk per sub-chunk period, whenever no
+audio has been delivered for two periods. Before the first audio there is
+no frame to hold, and no measurement either: the silence scene keeps an
+unreachable server's volume unknown.
 """
 
 from __future__ import annotations
 
-import asyncio
 from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
+
+from ledfx.sendspin import stream as stream_module
 
 if TYPE_CHECKING:
     from ledfx.sendspin.stream import SendspinAudioStream
@@ -59,15 +62,12 @@ def stream(delivered: Delivered) -> SendspinAudioStream:
     return stream
 
 
-def test_with_no_audio_yet_it_delivers_a_sub_chunk_of_silence(
+def test_before_any_audio_it_delivers_nothing(
     stream: SendspinAudioStream, delivered: Delivered
 ) -> None:
     stream._deliver_silence_if_quiet(now=100.0)
 
-    [block] = delivered.blocks
-    assert block.dtype == np.float32
-    assert block.shape == (800,)
-    assert not block.any()
+    assert delivered.blocks == []
 
 
 def test_audio_delivered_within_two_periods_is_left_alone(
@@ -87,16 +87,37 @@ def test_silence_follows_once_audio_stops_for_two_periods(
 
     stream._deliver_silence_if_quiet(now=100.0 + 2.1 * PERIOD)
 
-    assert len(delivered.blocks) == 1
+    [block] = delivered.blocks
+    assert block.dtype == np.float32
+    assert block.shape == (800,)
+    assert not block.any()
 
 
-async def test_the_feed_runs_at_the_sub_chunk_rate_while_the_stream_is_open(
-    stream: SendspinAudioStream, delivered: Delivered
+class FivePeriods:
+    """Stands in for asyncio.sleep in the stream module: keeps each sleep
+    asked for, and closes the stream after the fifth."""
+
+    def __init__(self, stream: SendspinAudioStream) -> None:
+        self.stream = stream
+        self.sleeps: list[float] = []
+
+    async def __call__(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        if len(self.sleeps) == 5:
+            self.stream._active = False
+
+
+async def test_the_feed_checks_once_a_period_while_the_stream_is_open(
+    stream: SendspinAudioStream,
+    delivered: Delivered,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    feed = asyncio.create_task(stream._feed_silence())
-    await asyncio.sleep(10 * PERIOD)
-    stream._active = False
-    await asyncio.wait_for(feed, timeout=1.0)
+    stream._audio_delivered(at=0.0)  # long ago: the feed is due every period
+    periods = FivePeriods(stream)
+    monkeypatch.setattr(stream_module.asyncio, "sleep", periods)
 
-    assert 5 <= len(delivered.blocks) <= 12
+    await stream._feed_silence()
+
+    assert periods.sleeps == pytest.approx([PERIOD] * 5)
+    assert len(delivered.blocks) == 5
     assert not any(block.any() for block in delivered.blocks)
