@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import math
 import queue
@@ -34,12 +35,22 @@ from ledfx.configuration.models import AudioConfig, replace_model
 from ledfx.effects import Effect
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import MIC_RATE, Melbanks
-from ledfx.events import AudioDeviceChangeEvent, AudioSourceErrorEvent, Event
+from ledfx.events import (
+    AudioDeviceChangeEvent,
+    AudioSourceErrorEvent,
+    Event,
+    LedFxShutdownEvent,
+)
+from ledfx.loop_thread import call_on_loop
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
 
 # Sendspin server configurations discovered or configured
 SENDSPIN_SERVERS = {}
+
+# How long the audio stream stays open after its last subscriber leaves, so
+# changing an audio effect does not close and reopen the device.
+STREAM_IDLE_SECONDS = 5.0
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,7 +107,6 @@ class AudioInputSource:
     _volume = 0.0
     _volume_filter = ExpFilter(0.0, alpha_decay=0.99, alpha_rise=0.99)
     _subscriber_threshold = 0
-    _timer = None
     _last_active = None
     # Track device by name, not index (indices can change)
     _last_device_name = None
@@ -513,16 +523,11 @@ class AudioInputSource:
         self._has_volume_measurement = False
         # We must not inherit legacy _callbacks from prior instances
         self._callbacks = []
+        # The stream's deferred stop, armed when its last subscriber leaves
+        # (_arm_idle_stop). Loop only.
+        self._idle_stop: asyncio.TimerHandle | None = None
         self.update_config(config)
-
-        def shutdown_event(e):
-            # We give the rest of LedFx a second to shutdown before we deactivate the audio subsystem.
-            # This is to prevent LedFx hanging on shutdown if the audio subsystem is still running while
-            # effects are being unloaded. This is a bit hacky but it works.
-            self._timer = threading.Timer(0.5, self.check_and_deactivate)
-            self._timer.start()
-
-        self._ledfx.events.add_listener(shutdown_event, Event.LEDFX_SHUTDOWN)
+        self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
 
     def _resolve_device_from_name(self):
         """
@@ -1027,38 +1032,69 @@ class AudioInputSource:
         return result
 
     def subscribe(self, callback):
-        """Registers a callback with the input source"""
+        """Registers a callback with the input source. A stop armed when the
+        last subscriber left is cancelled, on the loop."""
         self._callbacks.append(callback)
         if len(self._callbacks) > 0 and not AudioInputSource._audio_stream_active:
             self.activate()
-        if self._timer is not None:
-            self._timer.cancel()
-            self._timer = None
+        call_on_loop(self._ledfx.loop, self._cancel_idle_stop)
 
     def unsubscribe(self, callback):
-        """Unregisters a callback with the input source"""
+        """Unregisters a callback with the input source. Safe from any
+        thread: a render thread lets go of a transition's old effect. The
+        loop then arms the stream's stop, if nothing else listens."""
         if callback in self._callbacks:
             self._callbacks.remove(callback)
-        if (
+        call_on_loop(self._ledfx.loop, self._arm_idle_stop)
+
+    def _is_idle(self) -> bool:
+        """Whether the stream is open with no subscriber but the analysis."""
+        return (
             len(self._callbacks) <= self._subscriber_threshold
             and AudioInputSource._audio_stream_active
-        ):
-            if self._timer is not None:
-                self._timer.cancel()
-            self._timer = threading.Timer(5.0, self.check_and_deactivate)
-            self._timer.start()
+        )
+
+    def _arm_idle_stop(self) -> None:
+        """Loop only. If the stream is idle, stop it STREAM_IDLE_SECONDS from
+        now, or at once while LedFx is stopping. Replaces a stop already
+        armed."""
+        self._cancel_idle_stop()
+        if not self._is_idle():
+            return
+        if self._ledfx.stopping:
+            self._stop_if_idle()
+        else:
+            self._idle_stop = self._ledfx.loop.call_later(
+                STREAM_IDLE_SECONDS, self._stop_if_idle
+            )
+
+    def _cancel_idle_stop(self) -> None:
+        """Loop only."""
+        if self._idle_stop is not None:
+            self._idle_stop.cancel()
+            self._idle_stop = None
+
+    def _stop_if_idle(self) -> None:
+        """Loop only. Hands check_and_deactivate to the executor: closing a
+        stream blocks (a Sendspin stream waits for its thread to end)."""
+        self._idle_stop = None
+        self._ledfx.loop.run_in_executor(
+            self._ledfx.thread_executor, self.check_and_deactivate
+        )
+
+    def _on_shutdown(self, event: LedFxShutdownEvent) -> None:
+        """Loop only. An idle stream stops now instead of after the idle
+        window; effects that let go of the stream later in the shutdown
+        stop it at once too (_arm_idle_stop)."""
+        self._arm_idle_stop()
 
     def check_and_deactivate(self):
-        if self._timer is not None:
-            self._timer.cancel()
-        self._timer = None
+        """Stop the stream if nothing but the analysis listens and Sendspin's
+        always-on does not keep it open. Blocks while the stream closes."""
         if self._should_always_keep_active():
             _LOGGER.debug("Sendspin always-on active, skipping deactivate")
             return
-        if (
-            len(self._callbacks) <= self._subscriber_threshold
-            and AudioInputSource._audio_stream_active
-        ):
+        if self._is_idle():
             self.deactivate()
 
     def get_device_index_by_name(self, device_name: str):

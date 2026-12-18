@@ -12,7 +12,7 @@ it names are in `ledfx/loop_thread.py`.
 | Main loop | `LedFxCore.loop` (`ledfx/core.py`): the API, WebSocket clients, integrations' handlers, timers | The registries (virtuals, devices, effects, scenes, integrations), `ConfigStore.data`, the Virtual and Device lifecycle (create, activate, update, delete), every asyncio object, and the now-playing state. |
 | Render threads | One per active virtual: `Virtual.thread_function` in `ledfx/virtuals.py`, started by `Virtual.activate` as thread `Virtual: <id>` | Produce frames only: assemble the effect, flush it to the devices, submit previews. |
 | Audio producers | The PortAudio callback, `AudioInputSource._audio_sample_callback` in `ledfx/effects/audio.py`; or the Sendspin stream's own thread and loop in `ledfx/sendspin/stream.py` | Analyse audio and notify subscribers (`_invoke_callbacks`). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
-| Foreign library threads | paho (`client.loop_start()` in `ledfx/integrations/mqtt.py` and `mqtt_hass.py`), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`), `threading.Timer` (`ledfx/virtuals.py`, `ledfx/effects/audio.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
+| Foreign library threads | paho (`client.loop_start()` in `ledfx/integrations/mqtt.py` and `mqtt_hass.py`), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
 | Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, DNS, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
 
 ## Crossing to the loop
@@ -194,3 +194,7 @@ virtual.
 - `SilenceSceneController.report_volume` and the other `report_*` methods
   (`ledfx/silence_scene.py`): the audio thread records a classification
   change and hands it to the loop's `_handle_activity`.
+- `AudioInputSource.unsubscribe` (`ledfx/effects/audio.py`): safe from
+  any thread; it hands the stream's idle stop to the loop, which arms it
+  with `call_later` (5 s, or at once while LedFx is stopping) and hands
+  the blocking stream close to the executor.
