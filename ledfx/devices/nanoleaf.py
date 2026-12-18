@@ -110,13 +110,50 @@ async def put_udp_command(
         return response.status
 
 
-def tcp_anim_data(panel_ids: tuple[int, ...], frame: NDArray[np.generic]) -> str:
-    """A frame as the animData of a one-step custom animation: each panel's
-    colour, in layout order."""
-    colours = frame.astype(int).clip(0, 255)
+def check_nanoleaf_layout(version: int, panel_ids: tuple[int, ...]) -> None:
+    """Refuse a layout NanoleafSender refuses: a version other than 1 or 2,
+    no panels, more than one datagram holds, a repeated panel ID, or one
+    out of the version's range."""
+    if type(version) is not int or version not in MOST_PANELS:
+        raise ValueError("version must be 1 or 2")
+    if not isinstance(panel_ids, tuple):
+        raise TypeError("panel_ids must be an immutable tuple")
+    if not 1 <= len(panel_ids) <= MOST_PANELS[version]:
+        raise ValueError("panel IDs must be unique and fit one datagram")
+    if len(set(panel_ids)) != len(panel_ids):
+        raise ValueError("panel IDs must be unique and fit one datagram")
+    highest_id = 255 if version == 1 else 65535
+    for panel_id in panel_ids:
+        if type(panel_id) is not int:
+            raise TypeError("panel ID must be an int")
+        if not 0 <= panel_id <= highest_id:
+            raise ValueError(f"panel ID must be between 0 and {highest_id}")
+
+
+def encode_nanoleaf_anim_data(
+    frame: NDArray[np.generic], version: int, panel_ids: tuple[int, ...]
+) -> str:
+    """A frame as the animData of a one-step custom animation, as TCP mode
+    sends it: "<panels> <id> 1 <r> <g> <b> 0 0 ..." in panel_ids order.
+
+    Colours convert as NanoleafSender converts them for UDP: levels clamp
+    to 0..255, then truncate, so a huge level is 255, not 0; a NaN or
+    infinite level, a layout it refuses or a frame that does not fit the
+    layout is a ValueError (TypeError for a wrong type). It matches
+    ledfx_senders.encoders.encode_nanoleaf_anim_data (ledfx-senders#47),
+    which replaces it once LedFx pins a release with it."""
+    check_nanoleaf_layout(version, panel_ids)
+    if frame.shape != (len(panel_ids), 3):
+        raise ValueError("RGB shape must match every configured panel")
+    if frame.dtype.kind not in "buif":
+        raise ValueError("unsupported channel dtype")
+    if not np.isfinite(frame).all():
+        raise ValueError("nonfinite channel level")
+    # Wide enough for every level; astype truncates toward zero.
+    levels = np.clip(np.asarray(frame, dtype=np.longdouble), 0, 255).astype(np.int64)
     steps = [
         f" {panel_id} 1 {red} {green} {blue} 0 0"
-        for panel_id, (red, green, blue) in zip(panel_ids, colours.tolist())
+        for panel_id, (red, green, blue) in zip(panel_ids, levels.tolist())
     ]
     return str(len(steps)) + "".join(steps)
 
@@ -142,12 +179,15 @@ class NanoleafTcpOutput:
         self,
         session: aiohttp.ClientSession,
         url: str,
+        version: int,
         panel_ids: tuple[int, ...],
         loop: asyncio.AbstractEventLoop,
         attempt: OpenAttempt,
     ) -> None:
         self.session = session
         self.url = url
+        # Of the UDP protocol: it sets the panel IDs a layout may have.
+        self.version = version
         self.panel_ids = panel_ids
         self._loop = loop
         # The open it was made for: stale once the config changes, though
@@ -164,9 +204,10 @@ class NanoleafTcpOutput:
         self.sending: asyncio.Task[None] | None = None
 
     def send(self, frame: NDArray[np.generic]) -> None:
-        tcp_frame = TcpFrame(
-            anim_data=tcp_anim_data(self.panel_ids, frame), is_black=not frame.any()
-        )
+        # A frame it refuses raises here, on the render thread, as
+        # NanoleafSender.send does in UDP mode.
+        anim_data = encode_nanoleaf_anim_data(frame, self.version, self.panel_ids)
+        tcp_frame = TcpFrame(anim_data=anim_data, is_black=not frame.any())
         with self._lock:
             if self._closed:
                 return
@@ -314,10 +355,12 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             panel_ids = self._panel_ids()
             version = self._udp_version()
             udp_port = self.config.udp_port
+        if not panel_ids:
+            raise OutputNotReady("setup has not read the panel layout yet")
         session = self._http()
         if sync_mode == "TCP":
             output = NanoleafTcpOutput(
-                session, url, panel_ids, self._ledfx.loop, attempt
+                session, url, version, panel_ids, self._ledfx.loop, attempt
             )
             output.sending = self._ledfx.loop.create_task(self._send_tcp_frames(output))
             return output

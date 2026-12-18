@@ -315,6 +315,7 @@ async def test_a_lit_frame_taken_after_the_output_went_stale_is_dropped() -> Non
         output = NanoleafTcpOutput(
             session,
             "http://127.0.0.1:16021/api/v1/token",
+            2,
             (7,),
             asyncio.get_running_loop(),
             attempt,
