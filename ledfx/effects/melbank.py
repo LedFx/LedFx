@@ -466,8 +466,18 @@ class Melbank:
 
         pcen = self._pcen
         if pcen is not None:
-            # Each band is normalised by its own recent level: no shared gain.
+            # PCEN: each band is normalised by its own recent level.
             self._normalize_pcen(pcen, energies, filter_banks)
+            # PCEN alone reads a loud band about as high as a quiet one, so
+            # loud bands lose their height and the lows lose the pulse the
+            # volume beat reads (#2250). Each band takes the larger of PCEN
+            # and the gain path below: loud bands read as they do with gain,
+            # quiet bands and quiet passages keep PCEN's level.
+            gain_path = np.power(energies, self.power_factor, dtype=np.float64)
+            gain = self.mel_gain.update(np.max(fast_blur_array(gain_path, sigma=1.0)))
+            if gain > 0:
+                gain_path /= gain
+            np.maximum(filter_banks, gain_path, out=filter_banks)
         else:
             filter_banks[:] = energies
             np.power(
