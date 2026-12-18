@@ -15,7 +15,12 @@ from numpy.typing import NDArray
 
 from ledfx.devices.nanoleaf import NanoleafDevice, encode_nanoleaf_anim_data
 from tests.test_utilities.device_output import device_core, settle
-from tests.test_utilities.fake_nanoleaf import TOKEN, FakeNanoleaf, running_nanoleaf
+from tests.test_utilities.fake_nanoleaf import (
+    TOKEN,
+    CaptureNanoleafSenders,
+    FakeNanoleaf,
+    running_nanoleaf,
+)
 
 
 def udp_rgb(frame: NDArray[np.number], panel_ids: tuple[int, ...]) -> bytes:
@@ -124,32 +129,9 @@ def test_a_frame_that_does_not_fit_the_layout_is_refused(
         encode_nanoleaf_anim_data(frame, 2, (1, 2))
 
 
-class CaptureSenders:
-    """Builds NanoleafSenders that capture their datagrams."""
-
-    def __init__(self) -> None:
-        self.senders: list[NanoleafSender] = []
-
-    def sender(
-        self, *, destination: str, port: int, version: int, panel_ids: tuple[int, ...]
-    ) -> NanoleafSender:
-        sender = NanoleafSender._test_sender(
-            destination=destination,
-            port=port,
-            version=version,
-            panel_ids=panel_ids,
-            mode="capture",
-        )
-        self.senders.append(sender)
-        return sender
-
-    def datagrams(self) -> int:
-        return sum(len(sender._engine.captures()) for sender in self.senders)
-
-
 @asynccontextmanager
 async def streaming_panel(
-    sync_mode: str, capture: CaptureSenders
+    sync_mode: str, capture: CaptureNanoleafSenders
 ) -> AsyncIterator[tuple[FakeNanoleaf, NanoleafDevice]]:
     async with running_nanoleaf() as panel:
         config = NanoleafDevice.Config.model_validate(
@@ -174,7 +156,7 @@ async def streaming_panel(
 
 @pytest.mark.parametrize("sync_mode", ["TCP", "UDP"])
 async def test_a_nan_frame_is_refused_alike_in_both_modes(sync_mode: str) -> None:
-    capture = CaptureSenders()
+    capture = CaptureNanoleafSenders()
     async with streaming_panel(sync_mode, capture) as (panel, device):
         with pytest.raises(ValueError):
             device.flush(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, np.nan]]))

@@ -4,12 +4,19 @@ streaming and TCP frames reuse one connection, which closes when the
 output stops."""
 
 import asyncio
+from unittest.mock import patch
 
 import numpy as np
+import pytest
 
 from ledfx.devices.nanoleaf import NanoleafDevice
 from tests.test_utilities.device_output import device_core, settle
-from tests.test_utilities.fake_nanoleaf import FakeNanoleaf, running_nanoleaf
+from tests.test_utilities.fake_nanoleaf import (
+    TOKEN,
+    CaptureNanoleafSenders,
+    FakeNanoleaf,
+    running_nanoleaf,
+)
 
 PANELS = {
     "layout": {
@@ -83,3 +90,30 @@ async def test_the_streaming_command_goes_through_the_session() -> None:
         assert len(panel.connections) == 1
         await device.async_shutdown()
         await wait_until_closed(panel)
+
+
+@pytest.mark.parametrize(
+    ("model", "named_port", "streams_to"),
+    [
+        # A v1 panel (Light Panels) names its stream port in its reply.
+        ("NL22", 60300, 60300),
+        # A v2 panel names none: the configured udp_port.
+        ("NL29", 60300, 60222),
+        # Nor does a v1 reply without the port.
+        ("NL22", None, 60222),
+    ],
+)
+async def test_udp_streams_to_the_port_the_panel_names(
+    model: str, named_port: int | None, streams_to: int
+) -> None:
+    capture = CaptureNanoleafSenders()
+    async with running_nanoleaf({"model": model, "panelLayout": PANELS}) as panel:
+        panel.stream_port = named_port
+        device = nanoleaf(panel, auth_token=TOKEN, sync_mode="UDP")
+        with patch("ledfx.devices.nanoleaf.NanoleafSender", side_effect=capture.sender):
+            await device.async_initialize()
+            await settle(device)
+            assert device.online
+            await device.async_shutdown()
+    assert capture.ports == [streams_to]
+    assert device.config.udp_port == 60222

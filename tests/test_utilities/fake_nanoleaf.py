@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import pytest
 from aiohttp import web
+from ledfx_senders import NanoleafSender
 
 TOKEN = "token"
 # A second address the panel answers at, for a device that moves.
@@ -46,7 +47,8 @@ class FakeNanoleaf:
         self.commands: list[str] = []
         self.command_status = 200
         self.frame_status = 200
-        self.stream_port = V1_STREAM_PORT
+        # None: a v1 reply that names no port.
+        self.stream_port: int | None = V1_STREAM_PORT
         # Cleared, a frame waits for it before the panel takes it.
         self.release_frames = asyncio.Event()
         self.release_frames.set()
@@ -120,6 +122,8 @@ class FakeNanoleaf:
         self.history.append("command")
         if self.command_status != 200:
             return web.Response(status=self.command_status)
+        if write["extControlVersion"] == "v1" and self.stream_port is None:
+            return web.json_response({"streamControlProtocol": "udp"})
         if write["extControlVersion"] == "v1":
             return web.json_response(
                 {
@@ -173,3 +177,30 @@ def require_moved_address(panel: FakeNanoleaf) -> None:
     can't answer there (macOS has only 127.0.0.1)."""
     if not panel.answers_at_moved_address:
         pytest.skip(f"{MOVED_ADDRESS} is not a local address here")
+
+
+class CaptureNanoleafSenders:
+    """Builds Nanoleaf senders that capture their datagrams, in place of
+    NanoleafSender: patch ledfx.devices.nanoleaf.NanoleafSender with
+    side_effect=capture.sender."""
+
+    def __init__(self) -> None:
+        self.senders: list[NanoleafSender] = []
+        self.ports: list[int] = []
+
+    def sender(
+        self, *, destination: str, port: int, version: int, panel_ids: tuple[int, ...]
+    ) -> NanoleafSender:
+        sender = NanoleafSender._test_sender(
+            destination=destination,
+            port=port,
+            version=version,
+            panel_ids=panel_ids,
+            mode="capture",
+        )
+        self.senders.append(sender)
+        self.ports.append(port)
+        return sender
+
+    def datagrams(self) -> int:
+        return sum(len(sender._engine.captures()) for sender in self.senders)

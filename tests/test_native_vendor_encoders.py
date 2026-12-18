@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
-from ledfx_senders import HueSender, NanoleafSender
+from ledfx_senders import HueSender
 
 from ledfx.devices.adalight import AdalightOutput
 from ledfx.devices.addresses import Host
@@ -23,6 +23,7 @@ from tests.test_utilities.device_output import device_core, settle
 from tests.test_utilities.fake_nanoleaf import (
     MOVED_ADDRESS,
     TOKEN,
+    CaptureNanoleafSenders,
     FakeNanoleaf,
     require_moved_address,
     running_nanoleaf,
@@ -103,27 +104,6 @@ def test_zengge_converts_only_first_pixel() -> None:
     ZenggeOutput(bulb).send(frame)
     frame.__getitem__.assert_called_once_with(0)
     bulb.setRgb.assert_called_once_with(1, 255, 17)
-
-
-class CaptureNanoleafSenders:
-    """Builds Nanoleaf senders that capture their datagrams, in place of
-    NanoleafSender."""
-
-    def __init__(self) -> None:
-        self.senders: list[NanoleafSender] = []
-
-    def sender(
-        self, *, destination: str, port: int, version: int, panel_ids: tuple[int, ...]
-    ) -> NanoleafSender:
-        sender = NanoleafSender._test_sender(
-            destination=destination,
-            port=port,
-            version=version,
-            panel_ids=panel_ids,
-            mode="capture",
-        )
-        self.senders.append(sender)
-        return sender
 
 
 class FakeDns:
@@ -450,10 +430,10 @@ async def test_nanoleaf_rejected_streaming_command_closes_its_sender(
                 dns.answers["panel.local"] = IPv4Address(MOVED_ADDRESS)
                 await device.resolve_address()
             await settle(device)
-        # Break-before-make: the old session closed for the new address, and
-        # the rejected one is closed too. Still wanted: it retries.
-        candidate = capture.senders[1]
-        assert original.closed and candidate.closed
+        # Break-before-make: the old session closed for the new address,
+        # and no sender is built for a refused command. Still wanted: it
+        # retries.
+        assert original.closed and len(capture.senders) == 1
         assert not device.online and device.is_activation_requested()
         assert device.destination == IPv4Address(MOVED_ADDRESS)
         await device.async_shutdown()
