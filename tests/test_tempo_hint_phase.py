@@ -43,6 +43,7 @@ class _FakeTempo:
         self.phases: list[float] = []
         self.phase = 0.0
         self.phase_calls = 0
+        self.advance_calls: list[float] = []
 
     def __call__(self, sample: object) -> list[float]:
         if self.phases:
@@ -61,6 +62,12 @@ class _FakeTempo:
 
     def get_prior(self) -> float:
         return self.prior[0]
+
+    def set_phase_advance_ms(self, advance_ms: float) -> int:
+        if not 0 <= advance_ms <= 200:
+            raise ValueError("error running aubio_tempo_set_phase_advance_ms")
+        self.advance_calls.append(advance_ms)
+        return 0
 
     def get_prior_width(self) -> float:
         return self.prior[1]
@@ -112,6 +119,7 @@ def test_defaults_leave_aubio_alone() -> None:
     assert config.tempo_range == "auto"
     assert config.tempo_bpm == 120
     assert config.beat_oscillator_source == "beats"
+    assert config.beat_advance_ms == 26
     assert tempo_prior_bpm(config) is None
 
 
@@ -141,6 +149,8 @@ def test_tempo_bpm_is_ignored_unless_custom() -> None:
         {"tempo_bpm": 221},
         {"beat_oscillator_source": "pulse"},
         {"beat_oscillator_source": True},
+        {"beat_advance_ms": -1},
+        {"beat_advance_ms": 201},
     ],
 )
 def test_bad_values_are_rejected(changes: dict[str, object]) -> None:
@@ -149,7 +159,12 @@ def test_bad_values_are_rejected(changes: dict[str, object]) -> None:
 
 
 def test_the_new_settings_are_settable_through_the_api() -> None:
-    for key in ("tempo_range", "tempo_bpm", "beat_oscillator_source"):
+    for key in (
+        "tempo_range",
+        "tempo_bpm",
+        "beat_oscillator_source",
+        "beat_advance_ms",
+    ):
         assert key in PERMITTED_KEYS["audio"]
 
 
@@ -454,3 +469,54 @@ def test_real_tracker_keeps_aubios_fast_response() -> None:
     for changes in variants:
         tempo = _source(**changes)._tempo
         assert tempo.get_fast_response() == stock.get_fast_response()
+
+
+# ---- the beat advance -------------------------------------------------------
+
+
+@pytest.mark.parametrize("advance", [0, 26, 200])
+def test_the_advance_goes_to_the_tracker(
+    monkeypatch: pytest.MonkeyPatch, advance: int
+) -> None:
+    _use(monkeypatch)
+    tempo = _FakeTempo()
+    apply_tempo_prior(tempo, _config(beat_advance_ms=advance))
+    assert tempo.advance_calls == [advance]
+
+
+def test_analysis_sets_the_advance_on_its_tracker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _use(monkeypatch)
+    assert _source()._tempo.advance_calls == [26]
+    assert _source(beat_advance_ms=40)._tempo.advance_calls == [40]
+
+
+def test_an_advance_change_keeps_the_running_tracker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = _live_source(monkeypatch)
+    tracker = source._tempo
+
+    source.update_config({"beat_advance_ms": 15})
+
+    assert source._tempo is tracker
+    assert tracker.advance_calls == [26, 15]
+
+
+def test_a_restarted_tracker_keeps_the_advance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _use(monkeypatch)
+    source = _source(beat_advance_ms=40)
+    old = source._tempo
+
+    source._restart_tempo()
+
+    assert source._tempo is not old
+    assert source._tempo.advance_calls == [40]
+
+
+def test_real_tracker_takes_the_advance() -> None:
+    assert _source()._tempo.get_phase_advance_ms() == pytest.approx(26)
+    assert _source(beat_advance_ms=0)._tempo.get_phase_advance_ms() == 0
