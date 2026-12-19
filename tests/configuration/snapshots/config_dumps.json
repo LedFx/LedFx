@@ -1,6 +1,6 @@
 {
  "hammer_test.json": {
-  "config": "62b28f9e9e21b34e2a85fbe7402babf117e4fd175e0fdd41459ac5e956736b45",
+  "config": "83509193925482ba5e4fa17ab84a247f1b815bb48c392a8a525975b9371cc148",
   "devices:dummy": "bcf581b4520b86559a50b19a7ba172334a69eca2690767593eb8d2d450a99496",
   "effects:bar": "de367a677852817e54405b68ebfbba2e3f174949ebc46dda5d81456a319cdb62",
   "effects:blade_power_plus": "165dc846064d012220274fbf1f27a97f3899d2fe366dfd29be0fc6c1fa7003b4",
@@ -42,7 +42,7 @@
   "effects:rain": "ba104a5e072e85f6eee8efc668248c77b949585ba576d5977ba45cb789d0acab",
   "effects:rainbow": "9cade092193ad8e75d73cda05bac3728b377fec2bed9f17ff9d1a114ac233119",
   "effects:random_flash": "276523c5c31b3698afc755f5893b6a45b8ff52a06628f2d49136216bd22d25d3",
-  "effects:real_strobe": "7d89c048a77280096a3e1afc1a0b45ba252581d0435ff2872f503764b257a353",
+  "effects:real_strobe": "79c55fa163be0ddb8027ff1427ccf96172e3559fdc535bd7f279c82dbd900265",
   "effects:scan": "e74d72c65f1d5c5df218f7384a334aeb225a1f69fc0ccaa3ad5130c98506e11d",
   "effects:scan_and_flare": "2774938e364306f9799d7f5665bbedbc5f502435763d6f1ba8dba3ebe1452f26",
   "effects:scan_multi": "ea62313ea4c350b46a2fbbce3759a449888adb99504879318bff406b760c8043",
@@ -58,7 +58,7 @@
   "effects:wavelength": "2dc96e796b1107024e025a66e30cd490d1d7ff45907c34cf104d420913aadca1"
  },
  "remapping_config.json": {
-  "config": "98e5972f3ea991d85a05bb7c0c2213bd13586f80b1ec156909637a09df567f0a",
+  "config": "0bb2d2ffee5aab20bbc6eaf138325a9ac940385c6ab71118aa00b975d1307200",
   "devices:dummy": "3b7f2904bcb88bd368804044573af75b29280f39ea251d9685608a64b240108b",
   "effects:bar": "de367a677852817e54405b68ebfbba2e3f174949ebc46dda5d81456a319cdb62",
   "effects:blade_power_plus": "165dc846064d012220274fbf1f27a97f3899d2fe366dfd29be0fc6c1fa7003b4",
@@ -100,7 +100,7 @@
   "effects:rain": "d4a487e8e34074c823ae76e59ff951396baba800200de59e9b704b244708187a",
   "effects:rainbow": "9cade092193ad8e75d73cda05bac3728b377fec2bed9f17ff9d1a114ac233119",
   "effects:random_flash": "276523c5c31b3698afc755f5893b6a45b8ff52a06628f2d49136216bd22d25d3",
-  "effects:real_strobe": "7d89c048a77280096a3e1afc1a0b45ba252581d0435ff2872f503764b257a353",
+  "effects:real_strobe": "79c55fa163be0ddb8027ff1427ccf96172e3559fdc535bd7f279c82dbd900265",
   "effects:scan": "e74d72c65f1d5c5df218f7384a334aeb225a1f69fc0ccaa3ad5130c98506e11d",
   "effects:scan_and_flare": "c1ebf94ce4e8327d2fb937fa7af5137ca6ffe9353ecb6c395569d9ae9a4f4432",
   "effects:scan_multi": "ea62313ea4c350b46a2fbbce3759a449888adb99504879318bff406b760c8043",
@@ -116,7 +116,7 @@
   "effects:wavelength": "2dc96e796b1107024e025a66e30cd490d1d7ff45907c34cf104d420913aadca1"
  },
  "scenes_playlists.json": {
-  "config": "dbf5df00192c82bc68bd6d4c923417a52880bbe4f6c832a505f2d6321d5f3a00",
+  "config": "ccd5bfe1e3a3f7f4ab6414990f35779bb74bc1b2b6a1c9865b8b5df746403b8e",
   "devices:dummy": "21c33690a617a361d7a66af13bc06f910d3189a7ec0a7bfa64f1615920d021cb",
   "effects:equalizer2d": "86d575bd397a74a70e0ca81de506ba6276e62203efc0c88381c105132b06da55",
   "effects:noise2d": "7527693d8ed51498cf1cdcbe0db275219af7f04db76bf90d68c5a452290ed9a1",
@@ -174,7 +174,7 @@
   "integrations:spotify": "0e29a8f9ef663205de8f0b9233fa1adc47ae94531a86dee2f8735ca0054e3e67"
  },
  "virtuals_remapping_hell.json": {
-  "config": "e7b0a1e6b4076f082efe408077774e361c2c59c8003fa0e8bbace94d5dbd60b7",
+  "config": "3aa81b1089ae2f6a7e0bbbec30ac7ea61eee776fdc67cfe20dd1ec1b008dce10",
   "devices:dummy": "d0c74c8dd0c5b3cf4b19d8b2d761ceddedb7df41da507e1022b4e293a9af1a0c",
   "effects:bar": "de367a677852817e54405b68ebfbba2e3f174949ebc46dda5d81456a319cdb62",
   "effects:blade_power_plus": "165dc846064d012220274fbf1f27a97f3899d2fe366dfd29be0fc6c1fa7003b4",
@@ -216,7 +216,7 @@
   "effects:rain": "d4a487e8e34074c823ae76e59ff951396baba800200de59e9b704b244708187a",
   "effects:rainbow": "e6fc04176ed51ba864fa1ed7e9af61d5b3b15963731b5dab7fd3ed59c41395db",
   "effects:random_flash": "276523c5c31b3698afc755f5893b6a45b8ff52a06628f2d49136216bd22d25d3",
-  "effects:real_strobe": "7d89c048a77280096a3e1afc1a0b45ba252581d0435ff2872f503764b257a353",
+  "effects:real_strobe": "79c55fa163be0ddb8027ff1427ccf96172e3559fdc535bd7f279c82dbd900265",
   "effects:scan": "e74d72c65f1d5c5df218f7384a334aeb225a1f69fc0ccaa3ad5130c98506e11d",
   "effects:scan_and_flare": "2774938e364306f9799d7f5665bbedbc5f502435763d6f1ba8dba3ebe1452f26",
   "effects:scan_multi": "ea62313ea4c350b46a2fbbce3759a449888adb99504879318bff406b760c8043",
