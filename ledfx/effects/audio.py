@@ -1487,6 +1487,19 @@ def low_latency_threshold(method: str, window: int) -> float | None:
     return LOW_LATENCY_THRESHOLDS[nearest].get(method)
 
 
+# Methods that keep aubio's default peak picker on "auto", as aubio-ledfx
+# 0.6.0 does (src/onset/onset.c, aubio_onset_set_default_parameters): the
+# low-latency picker gained nothing for energy and wphase. Every other method
+# gets the low-latency picker; with it, hfc at LedFx's settings went from F
+# 0.28 to 0.68 (within 50 ms) on 45 annotated recordings (LedFx#2242).
+DEFAULT_PICKER_METHODS = frozenset({"energy", "wphase"})
+
+
+def low_latency_on_auto(method: str) -> bool:
+    """Whether "auto" runs method with the low-latency peak picker."""
+    return method not in DEFAULT_PICKER_METHODS
+
+
 def create_onset(
     method: str,
     low_latency: str,
@@ -1495,8 +1508,8 @@ def create_onset(
     samplerate: int,
     thresholds: Mapping[str, float] | None = None,
 ):
-    """aubio's onset detector for method, with the low-latency peak picker set
-    when low_latency is "on" or "off" ("auto" keeps the method's default).
+    """aubio's onset detector for method, with the low-latency peak picker on
+    or off as low_latency says ("auto": low_latency_on_auto).
 
     With the low-latency picker on, the threshold comes from
     LOW_LATENCY_THRESHOLDS for the method actually built and its window. With
@@ -1508,9 +1521,7 @@ def create_onset(
     onset = aubio.onset(method, window, hop, samplerate)
     # set_low_latency resets the threshold and delay to the mode's defaults.
     if low_latency == "auto":
-        # On for superflux, off for the rest, whichever way aubio's own
-        # default goes (aubio-ledfx 0.6 turned it on for every method).
-        on = method == "superflux"
+        on = low_latency_on_auto(method)
         if bool(onset.get_low_latency()) != on:
             onset.set_low_latency(int(on))
     else:

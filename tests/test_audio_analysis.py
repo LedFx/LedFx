@@ -57,16 +57,19 @@ def test_onset_uses_its_own_short_window(monkeypatch: pytest.MonkeyPatch) -> Non
     # Pitch and tempo keep the long window.
     assert built["pitch"] == [("pyinfft", FFT_SIZE, HOP, MIC_RATE)]
     assert built["tempo"] == [("default", FFT_SIZE, HOP, MIC_RATE)]
-    assert source._onset.get_threshold() == pytest.approx(ONSET_THRESHOLDS["hfc"])
+    # hfc on "auto" runs the low-latency picker, with its threshold for the window.
+    assert source._onset.get_threshold() == pytest.approx(
+        LOW_LATENCY_THRESHOLDS[ONSET_WINDOW]["hfc"]
+    )
 
 
 @pytest.mark.parametrize("method", ["phase", "wphase", "specdiff"])
 def test_onset_methods_without_a_retuned_threshold_keep_aubios(
     monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
-    source, _ = _analysis(monkeypatch, onset_method=method)
+    source, _ = _analysis(monkeypatch, onset_method=method, onset_low_latency="off")
 
-    # aubio's threshold for its default picker, which "auto" keeps for them.
+    # aubio's threshold for its default picker.
     stock = aubio.onset(method, ONSET_WINDOW, HOP, MIC_RATE)
     stock.set_low_latency(0)
     default = stock.get_threshold()
@@ -78,7 +81,7 @@ def test_onset_methods_without_a_retuned_threshold_keep_aubios(
 def test_onset_threshold_is_set_per_method(
     monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
-    source, _ = _analysis(monkeypatch, onset_method=method)
+    source, _ = _analysis(monkeypatch, onset_method=method, onset_low_latency="off")
 
     assert source._onset.get_threshold() == pytest.approx(ONSET_THRESHOLDS[method])
 
@@ -98,7 +101,7 @@ def test_short_window_reports_onsets_sooner() -> None:
 
     def latencies(window: int, threshold: float | None) -> list[float]:
         onset = aubio.onset("hfc", window, HOP, MIC_RATE)
-        onset.set_low_latency(0)  # LedFx's picker for hfc on "auto"
+        onset.set_low_latency(0)  # the picker ONSET_THRESHOLDS is for
         if threshold is not None:
             onset.set_threshold(threshold)
         found = []
@@ -193,7 +196,9 @@ def test_onset_threshold_follows_the_peak_picker(method: str, low_latency: str) 
 
     onset = source._onset
     window = SUPERFLUX_MIN_WINDOW if method == "superflux" else ONSET_WINDOW
-    picker_on = low_latency == "on" or (low_latency == "auto" and method == "superflux")
+    picker_on = low_latency == "on" or (
+        low_latency == "auto" and method not in {"energy", "wphase"}
+    )
     stock = aubio.onset(method, window, HOP, MIC_RATE)
     stock.set_low_latency(int(picker_on))
     chosen = (LOW_LATENCY_THRESHOLDS[window] if picker_on else ONSET_THRESHOLDS).get(
