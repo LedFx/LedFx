@@ -12,12 +12,15 @@ from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 
 # What can fire a strobe, and the audio accessor that reports it.
-Trigger = Literal["volume beat", "tempo beat", "onset", "kick", "snare", "hi-hat"]
+Trigger = Literal[
+    "volume beat", "tempo beat", "onset", "kick", "kick (filtered)", "snare", "hi-hat"
+]
 TRIGGER_ACCESSORS: dict[str, str] = {
     "volume beat": "volume_beat_now",
     "tempo beat": "bpm_beat_now",
     "onset": "onset",
     "kick": "kick_now",
+    "kick (filtered)": "kick_filtered_now",
     "snare": "snare_now",
     "hi-hat": "hat_now",
 }
@@ -26,7 +29,9 @@ TRIGGER_HELP = (
     "tempo beat: the beat tracker's beats, steady on the tempo; "
     "onset: any new note or hit; "
     "kick, snare, hi-hat: that drum's hits (on dense music the bassline "
-    "also fires kick)"
+    "also fires kick); "
+    "kick (filtered): kick hits only, ignoring bass notes (about 33 ms later "
+    "than kick)"
 )
 
 

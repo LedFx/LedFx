@@ -1433,8 +1433,10 @@ def onset_window(hop: int) -> int:
 # aubio.drums (aubio-ledfx 0.6.0): kick, snare and hi-hat hits on each frame,
 # tuned at 30 kHz, hop 500 and a 1024-point window on the raw (not
 # pre-emphasised) signal, so it has a phase vocoder of its own at the onset
-# window. Its output: a hit's strength for the kick, snare and hi-hat (0 for no
-# hit), then each band's onset over its recent mean (about 1 when steady).
+# window. LedFx runs do_kick, which also takes the hop's samples: its kick
+# classifier tells a kick drum from a bass note, 2 hops after the hit. drums()
+# gives the kick, snare and hi-hat hit strengths (0 for no hit), then each
+# band's onset over its recent mean (about 1 when steady).
 DRUMS_OUTPUTS = 6
 # The detector runs only while an effect reads it: dropped after this long
 # with no read, so it costs nothing when no effect uses it.
@@ -1534,7 +1536,17 @@ class _PhaseVocoder(Protocol):
 
 
 class _DrumsDetector(Protocol):
-    def __call__(self, spectrum: object, /) -> np.ndarray: ...
+    """The part of aubio.drums LedFx uses."""
+
+    def do_kick(self, spectrum: object, samples: np.ndarray, /) -> np.ndarray: ...
+    def get_kick(self) -> float: ...
+    def get_snare(self) -> float: ...
+    def get_hat(self) -> float: ...
+    def get_kick_flux(self) -> float: ...
+    def get_snare_flux(self) -> float: ...
+    def get_hat_flux(self) -> float: ...
+    def get_filtered_kick(self) -> float: ...
+    def get_kick_probability(self) -> float: ...
 
 
 class AudioAnalysisSource(AudioInputSource):
@@ -1719,7 +1731,7 @@ class AudioAnalysisSource(AudioInputSource):
 
         self.pitch.cache_clear()
         self.onset.cache_clear()
-        self._drums_values.cache_clear()
+        self._drums_step.cache_clear()
         self.bpm_beat_now.cache_clear()
         self.volume_beat_now.cache_clear()
         self.bar_oscillator.cache_clear()
@@ -1788,40 +1800,78 @@ class AudioAnalysisSource(AudioInputSource):
             self._drums = None
             self._drums_pvoc = None
             return
-        self._drums_values()
+        self._drums_step()
 
     @cache  # noqa: B019
-    def _drums_values(self) -> np.ndarray:
+    def _drums_step(self) -> bool:
+        """Run the drums detector on this frame's raw sample, once a frame:
+        its spectrum, and the samples themselves for the kick classifier.
+        Whether it ran; its getters then read this frame's values."""
         drums, pvoc = self._drums, self._drums_pvoc
         if drums is None or pvoc is None:
-            return np.zeros(DRUMS_OUTPUTS, dtype=np.float32)
+            return False
+        sample = self.audio_sample(raw=True)
         try:
-            return drums(pvoc(self.audio_sample(raw=True)))
+            drums.do_kick(pvoc(sample), sample)
         except ValueError as e:
             _LOGGER.warning("%s", e)
-            return np.zeros(DRUMS_OUTPUTS, dtype=np.float32)
+            return False
+        return True
 
-    def drums(self) -> np.ndarray:
-        """This frame's aubio.drums output: the kick, snare and hi-hat hit
-        strengths (0 for no hit), then the three bands' continuous levels.
-        The first read starts the detector."""
+    def _read_drums(self) -> "_DrumsDetector | None":
+        """The drums detector after this frame's step, or None if the step
+        failed. The first read starts the detector."""
         if self._drums is None:
             self._build_drums()
         self._drums_idle_frames = 0
-        return self._drums_values()
+        return self._drums if self._drums_step() else None
+
+    def drums(self) -> np.ndarray:
+        """This frame's kick, snare and hi-hat hit strengths (0 for no hit),
+        then the three bands' continuous levels (about 1 when steady)."""
+        drums = self._read_drums()
+        if drums is None:
+            return np.zeros(DRUMS_OUTPUTS, dtype=np.float32)
+        return np.array(
+            [
+                drums.get_kick(),
+                drums.get_snare(),
+                drums.get_hat(),
+                drums.get_kick_flux(),
+                drums.get_snare_flux(),
+                drums.get_hat_flux(),
+            ],
+            dtype=np.float32,
+        )
 
     def kick_now(self) -> bool:
         """Whether aubio heard a kick on this frame. On dense music the
-        bassline moves the kick band too."""
-        return bool(self.drums()[0])
+        bassline moves the kick band too: see kick_filtered_now()."""
+        drums = self._read_drums()
+        return drums is not None and drums.get_kick() > 0
+
+    def kick_filtered_now(self) -> bool:
+        """Whether aubio's classifier judged a kick hit a kick drum, not a
+        bass note. It reports the hit of 2 frames ago (get_kick_delay()):
+        about 33 ms later than kick_now()."""
+        drums = self._read_drums()
+        return drums is not None and drums.get_filtered_kick() > 0
+
+    def kick_probability(self) -> float:
+        """For the kick hit of 2 frames ago, the probability that it was a
+        kick drum and not a bass note; 0 if that frame had none."""
+        drums = self._read_drums()
+        return float(drums.get_kick_probability()) if drums is not None else 0.0
 
     def snare_now(self) -> bool:
         """Whether aubio heard a snare (or a clap, tom or rim shot)."""
-        return bool(self.drums()[1])
+        drums = self._read_drums()
+        return drums is not None and drums.get_snare() > 0
 
     def hat_now(self) -> bool:
         """Whether aubio heard a hi-hat or cymbal."""
-        return bool(self.drums()[2])
+        drums = self._read_drums()
+        return drums is not None and drums.get_hat() > 0
 
     @cache  # noqa: B019
     def bpm_beat_now(self):

@@ -20865,12 +20865,13 @@
           },
           "bass_strobe_trigger": {
             "default": "volume beat",
-            "description": "What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick)",
+            "description": "What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
             "enum": [
               "volume beat",
               "tempo beat",
               "onset",
               "kick",
+              "kick (filtered)",
               "snare",
               "hi-hat"
             ],
@@ -20972,12 +20973,13 @@
           },
           "strobe_trigger": {
             "default": "onset",
-            "description": "What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick)",
+            "description": "What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
             "enum": [
               "volume beat",
               "tempo beat",
               "onset",
               "kick",
+              "kick (filtered)",
               "snare",
               "hi-hat"
             ],
@@ -21035,12 +21037,13 @@
           },
           "bass_strobe_trigger": {
             "default": "volume beat",
-            "description": "What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick)",
+            "description": "What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
             "enum": [
               "volume beat",
               "tempo beat",
               "onset",
               "kick",
+              "kick (filtered)",
               "snare",
               "hi-hat"
             ],
@@ -21142,12 +21145,13 @@
           },
           "strobe_trigger": {
             "default": "onset",
-            "description": "What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick)",
+            "description": "What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
             "enum": [
               "volume beat",
               "tempo beat",
               "onset",
               "kick",
+              "kick (filtered)",
               "snare",
               "hi-hat"
             ],
@@ -21206,12 +21210,13 @@
           },
           "bass_strobe_trigger": {
             "default": "volume beat",
-            "description": "What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick)",
+            "description": "What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
             "enum": [
               "volume beat",
               "tempo beat",
               "onset",
               "kick",
+              "kick (filtered)",
               "snare",
               "hi-hat"
             ],
@@ -21313,12 +21318,13 @@
           },
           "strobe_trigger": {
             "default": "onset",
-            "description": "What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick)",
+            "description": "What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
             "enum": [
               "volume beat",
               "tempo beat",
               "onset",
               "kick",
+              "kick (filtered)",
               "snare",
               "hi-hat"
             ],
