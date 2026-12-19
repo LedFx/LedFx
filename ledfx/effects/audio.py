@@ -7,7 +7,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Mapping
 from functools import cache, cached_property, lru_cache
-from typing import Any, ClassVar, Protocol, cast
+from typing import Any, ClassVar, Protocol
 
 import aubio
 import numpy as np
@@ -1373,23 +1373,13 @@ def tempo_prior_bpm(config: AudioConfig) -> float | None:
     return TEMPO_RANGE_BPM[config.tempo_range]
 
 
-class _TempoPrior(Protocol):
-    """The part of aubio.tempo that sets the tempo prior and the beat advance."""
-
-    def get_prior(self) -> float: ...
-    def get_prior_width(self) -> float: ...
-    def set_prior(self, centre_bpm: float, width: float) -> object: ...
-    def set_phase_advance_ms(self, advance_ms: float) -> object: ...
-
-
-def apply_tempo_prior(tracker: object, config: AudioConfig) -> None:
+def apply_tempo_prior(tempo: aubio.tempo, config: AudioConfig) -> None:
     """Centre the tracker's tempo prior on config's tempo range. aubio takes a
     new prior while it tracks, from its next tempo estimate. A fresh tracker
     on "auto" is left alone; one with another centre goes back to aubio's
     120 bpm. Also moves the tracker's beats and phase earlier by
     config.beat_advance_ms, for the time the LEDs take to show them."""
     centre = tempo_prior_bpm(config)
-    tempo = cast(_TempoPrior, tracker)
     tempo.set_phase_advance_ms(config.beat_advance_ms)
     if centre is None:
         centre = AUBIO_DEFAULT_TEMPO_PRIOR_BPM
@@ -1764,7 +1754,8 @@ class AudioAnalysisSource(AudioInputSource):
             if self._tempo_waiting:
                 return False
         try:
-            return bool(self._tempo(self.audio_sample(raw=True))[0])
+            self._tempo(self.audio_sample(raw=True))
+            return self._tempo.is_beat()
         except ValueError as e:
             _LOGGER.warning("%s", e)
             return False
