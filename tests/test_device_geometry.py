@@ -23,6 +23,7 @@ from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_lifx import a_matrix_on_the_network, tile
 from tests.test_utilities.fake_wled import fake_wled
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -142,12 +143,14 @@ async def test_a_lifx_matrix_height_becomes_its_virtuals_saved_rows(
 ) -> None:
     """Behaviour change: LIFX set its virtual's rows but never asked for a
     save, so they reached the config file only if something else saved."""
-    device = object.__new__(LifxDevice)
+    config = LifxDevice.Config.model_validate(
+        {"name": "lamp matrix", "ip_address": "127.0.0.1"}
+    )
+    device = LifxDevice(ledfx, config)
     device.__dict__["_id"] = "lamp"
-    device._ledfx = ledfx
-    device._matrix_height = 8
     ledfx.config_store.request_save.reset_mock()
-    device._report_matrix_rows()
+    with a_matrix_on_the_network([tile(0.0)]):
+        await device.async_initialize()
     await let_listeners_run()
     assert own_virtual(ledfx).config.rows == 8
     stored = ledfx.config_store.virtual_entry("lamp")

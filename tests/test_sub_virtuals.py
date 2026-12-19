@@ -17,6 +17,7 @@ from ledfx.errors import NotFound
 from tests.test_api_validation_responses import _devices
 from tests.test_utilities.device_output import device_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_lifx import a_mirror_on_the_network
 from tests.test_utilities.fake_wled import fake_wled
 from tests.test_utilities.virtuals_core import (
     entry_ids,
@@ -138,25 +139,23 @@ async def test_a_wled_that_does_not_answer_is_added_without_its_segments(
 
 
 async def test_a_lifx_mirror_has_a_part_for_each_ring_not_yet_made() -> None:
-    device = object.__new__(LifxDevice)
-    device._config = LifxDevice.config_model().model_construct(name="Mirror")
-    device._lifx_type = "mirror"
-    device._zone_count = 50
-    device._front_zone_count = 25
-    device._ledfx = MagicMock()
-    device._ledfx.virtuals.get.return_value = None
+    core = device_core()
+    config = LifxDevice.Config.model_validate(
+        {"name": "Mirror", "ip_address": "127.0.0.1"}
+    )
+    device = LifxDevice(core, config)
+    with a_mirror_on_the_network():
+        await device.async_initialize()
     assert await device.find_sub_virtuals() == [
         SubVirtual("Front", "mdi:mirror", [(0, 24)], rows=1),
         SubVirtual("Back", "mdi:mirror", [(25, 49)], rows=1),
     ]
 
-    def only_front_exists(virtual_id: str) -> MagicMock | None:
-        return MagicMock() if virtual_id == "mirror-front" else None
-
-    device._ledfx.virtuals.get.side_effect = only_front_exists
+    core.virtuals["mirror-front"] = MagicMock()
     assert await device.find_sub_virtuals() == [
         SubVirtual("Back", "mdi:mirror", [(25, 49)], rows=1)
     ]
+    await device.async_shutdown()
 
 
 async def test_a_device_has_no_parts_by_default() -> None:

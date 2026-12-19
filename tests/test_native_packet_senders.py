@@ -184,7 +184,7 @@ async def test_a_sender_that_cannot_be_built_takes_the_device_offline(
         await settle(d)
     assert d.pixel_count == 2
     assert sender_that_receives(d, senders.built) is None and current.closed
-    assert not d.online and d.is_activation_requested()
+    assert not d.online and d.is_active()
     d.deactivate()
     await settle(d)
 
@@ -555,7 +555,7 @@ async def test_osc_validation_closes_public_sender_without_publishing(
     ):
         d._validate_configuration()
     assert len(probes) == 1 and probes[0].sender.closed
-    assert not d.is_activation_requested()
+    assert not d.is_active()
 
 
 @pytest.mark.parametrize("path", ["missing-leading-slash", "/invalid\0path"])
@@ -653,7 +653,7 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline(
             and old is not None
             and old.closed
         )
-        assert d.is_activation_requested()
+        assert d.is_active()
     finally:
         d.deactivate()
         await settle(d)

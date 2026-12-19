@@ -135,7 +135,7 @@ async def test_an_unresolved_address_is_retried_while_wanted() -> None:
         device.activate()
         await settle(device)
     assert device.opened == [] and not device.online
-    assert device.is_activation_requested()
+    assert device.is_active()
     # A lookup that finds the device retries at once, without the backoff.
     with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.1")):
         await device.resolve_address()

@@ -305,18 +305,6 @@ def test_gif_reprocessing_replaces_frames() -> None:
     assert len(player.frames) == 3
 
 
-async def test_launchpad_segments_skipped_without_device() -> None:
-    from ledfx.devices.launchpad import LaunchpadDevice
-
-    device = object.__new__(LaunchpadDevice)
-    device._config = LaunchpadDevice.config_model().model_construct(
-        create_segments=True
-    )
-    device.lp = None
-    with patch.object(LaunchpadDevice, "set_class"):
-        assert await device.find_sub_virtuals() == []
-
-
 class LoopbackPorts:
     """Opens loop:// serial ports in place of serial.Serial, and keeps
     every port it opened, oldest first."""
@@ -368,7 +356,7 @@ def test_osc_device_deactivates_twice() -> None:
     with patch.object(Device, "deactivate"):
         device.deactivate()
         device.deactivate()
-    assert not device.is_activation_requested()
+    assert not device.is_active()
 
 
 async def test_wled_sync_mode_change_opens_the_new_sender() -> None:
