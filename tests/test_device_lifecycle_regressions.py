@@ -140,7 +140,7 @@ async def test_wled_reopens_its_sender_on_a_pixel_count_change() -> None:
     ):
         receiver.bind(("127.0.0.1", 0))
         receiver.settimeout(1)
-        device.device_configs["DDP"]["port"] = receiver.getsockname()[1]
+        device.sync_modes.ddp.port = receiver.getsockname()[1]
         device.activate()
         await settle(device)
         [old] = device.built

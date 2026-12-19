@@ -326,7 +326,11 @@ class Device(BaseRegistry, Generic[OutputT]):
     @override
     def _set_config_values(self, **changes: object) -> None:
         """Store values the device found out itself (a probed pixel count),
-        and reopen the output if one it was opened from changed."""
+        and reopen the output if one it was opened from changed. For every
+        device that probes (WLED, LIFX, Twinkly, E1.31's channel layout).
+        It does not refit the virtuals on the device: a device whose probe
+        can change its geometry fires DeviceGeometryChangedEvent itself,
+        outside device_lock, as WLED and LIFX do."""
         with self.device_lock:
             super()._set_config_values(**changes)
             self._apply_new_config()
@@ -1546,6 +1550,13 @@ class DeviceManager(RegistryLoader[Device]):
                 wled_name = wled_config['name']
             # fmt: on
             wled_count = led_info["count"]
+            if type(wled_count) is not int or wled_count < 1:
+                # A device still starting up can report no LEDs: there is
+                # nothing to add yet.
+                raise ValueError(
+                    f"WLED at {address_text(resolved_dest)} reported "
+                    f"{wled_count!r} LEDs; try again once it has started"
+                )
             wled_rgbmode = led_info["rgbw"]
             wled_build = wled_config["vid"]
 
@@ -1631,7 +1642,7 @@ class DeviceManager(RegistryLoader[Device]):
         if matrix_height > 1:
             virtual_config["rows"] = matrix_height
 
-        segments = [[device.id, 0, device_config["pixel_count"] - 1, False]]
+        segments = [[device.id, 0, device.pixel_count - 1, False]]
 
         # Create the virtual
         virtual = self._ledfx.virtuals.create(
@@ -1666,17 +1677,6 @@ class DeviceManager(RegistryLoader[Device]):
         self._ledfx.config_store.request_save()
 
         return device
-
-    async def set_wleds_sync_mode(self, mode):
-        for device in self.values():
-            if (
-                device.type == "wled"
-                and device.pixel_count > 480
-                and device.config.sync_mode != mode
-            ):
-                device.wled.set_sync_mode(mode)
-                await device.wled.flush_sync_settings()
-                device.update_config({"sync_mode": mode})
 
     def generate_device_ip_tests(self, new_type, new_config, pre_device):
         """

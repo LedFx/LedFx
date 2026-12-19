@@ -14,13 +14,11 @@ class WLEDInfo(TypedDict):
 
     name: str
     leds: LedInfo
-    vid: int
 
 
 def wled_info(led_count: int, rgbw: bool = False) -> WLEDInfo:
-    """The info a WLED device with led_count LEDs reports: a build
-    without the sync settings API."""
-    return {"name": "WLED", "leds": {"count": led_count, "rgbw": rgbw}, "vid": 1}
+    """The info a WLED device with led_count LEDs reports."""
+    return {"name": "WLED", "leds": {"count": led_count, "rgbw": rgbw}}
 
 
 def fake_wled(led_count: int, rgbw: bool = False) -> MagicMock:
@@ -28,6 +26,5 @@ def fake_wled(led_count: int, rgbw: bool = False) -> MagicMock:
     return_value=fake_wled(...). It reports wled_info(led_count, rgbw)."""
     wled = MagicMock()
     wled.get_config = AsyncMock(return_value=wled_info(led_count, rgbw))
-    wled.get_sync_settings = AsyncMock()
     wled.get_segments = AsyncMock(return_value=[])
     return wled

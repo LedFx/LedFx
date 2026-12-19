@@ -207,19 +207,18 @@ def subnet_broadcast(address: str, netmask: str | None) -> str | None:
     return str(network.broadcast_address)
 
 
+# Seconds to wait for a WLED's JSON API: an ESP8266 on a busy network can
+# take over a second to answer.
+WLED_INFO_TIMEOUT_S = 3.0
+
+
 class WLED:
     """
     A collection of WLED helper functions
     """
 
-    SYNC_MODES: ClassVar[dict[str, int]] = {"DDP": 4048, "E131": 5568, "ARTNET": 6454}
-
     def __init__(self, ip_address):
         self.ip_address = ip_address
-        self.reboot_flag = False
-
-    async def get_sync_settings(self):
-        self.sync_settings = await WLED._get_sync_settings(self.ip_address)
 
     @staticmethod
     async def _wled_request(method, ip_address, endpoint, timeout=0.5, **kwargs):
@@ -239,26 +238,6 @@ class WLED:
 
         return response
 
-    @staticmethod
-    async def _get_sync_settings(ip_address):
-        response = await WLED._wled_request(requests.get, ip_address, "json/cfg")
-        return response.json()
-
-    async def flush_sync_settings(self):
-        """
-        JSON API call to flush wled sync settings to the device. Will reboot if required.
-        """
-        # {'rb': True} must be sent to the '/state' endpoint
-        # if self.reboot_flag:
-        #     self.sync_settings["rb"] = True
-        await WLED._wled_request(
-            requests.post,
-            self.ip_address,
-            "json/cfg",
-            data=self.sync_settings,
-        )
-        self.reboot_flag = False
-
     async def get_config(self):
         """
             Uses a JSON API call to determine if the device is WLED or WLED compatible
@@ -270,7 +249,10 @@ class WLED:
             config: dict, with all wled configuration info
         """
         _LOGGER.info("WLED %s: Attempting to contact device...", self.ip_address)
-        response = await WLED._wled_request(requests.get, self.ip_address, "json/info")
+        # Read here, so a test can shorten it.
+        response = await WLED._wled_request(
+            requests.get, self.ip_address, "json/info", timeout=WLED_INFO_TIMEOUT_S
+        )
 
         wled_config = response.json()
 
@@ -365,126 +347,6 @@ class WLED:
         )
 
         _LOGGER.info("WLED %s: Set brightness to %s.", self.ip_address, brightness)
-
-    def enable_realtime_gamma(self):
-        """
-        Updates internal sync settings to enable realtime gamma
-
-        {"if": {"live": {"no-gc": True|False}}}
-        """
-
-        self.sync_settings["if"]["live"]["no-gc"] = False
-
-        _LOGGER.info("WLED %s: Enabled realtime gamma correction", self.ip_address)
-
-    def force_max_brightness(self):
-        """
-        Updates internal sync settings to enable "Force Max Brightness"
-
-        {"if": {"live": {"maxbri": True|False}}}
-        """
-        self.sync_settings["if"]["live"]["maxbri"] = True
-
-        _LOGGER.info("WLED %s: Enabled force max brightness", self.ip_address)
-
-    def multirgb_dmx_mode(self):
-        """
-        Updates DMX mode to "Multi RGB"
-
-        {"if": {"live": {"dmx": {"mode": 0-6}}}}
-        """
-        self.sync_settings["if"]["live"]["dmx"]["mode"] = 4
-
-        _LOGGER.info("WLED %s: Enabled Multi RGB", self.ip_address)
-
-    def first_universe(self):
-        """
-        Updates first universe to "1"
-
-        {"if": {"live": {"dmx": {"uni": 1}}}}
-        """
-        self.sync_settings["if"]["live"]["dmx"]["uni"] = 1
-
-        _LOGGER.info("WLED %s: Set first Universe = 1", self.ip_address)
-
-    def first_dmx_address(self):
-        """
-        Updates first dmx address to "1"
-
-        {"if": {"live": {"dmx": {"addr": 1}}}}
-        """
-        self.sync_settings["if"]["live"]["dmx"]["addr"] = 1
-
-        _LOGGER.info("WLED %s: Set first DMX address = 1", self.ip_address)
-
-    def get_inactivity_timeout(self):
-        """
-        Get inactivity timeout from internal sync settings
-
-        {"if": {"live": {"timeout": 25(2.5s)}}}
-        """
-        return self.sync_settings["if"]["live"]["timeout"]
-
-    def set_inactivity_timeout(self, timeout=2.5):
-        """
-        Updates internal sync settings to set timeout for wled effect virtual after ledfx streaming finishes
-
-        Args:
-            timeout: int/float, seconds
-        """
-        tout = self.sync_settings["if"]["live"]["timeout"]
-        if tout * 10 == timeout:
-            return
-
-        self.sync_settings["if"]["live"]["timeout"] = timeout * 10
-
-        _LOGGER.info("Set WLED device at %s timeout to %ss", self.ip_address, timeout)
-
-    def set_sync_mode(self, mode):
-        """
-        Updates internal sync settings to set sync mode
-
-        Args:
-            mode: str, in ["ddp", "e131", "artnet" or "udp"]
-        """
-        mode = mode.upper()
-
-        # Not an assert: python-for-android compiles with -OO, which strips
-        # asserts, and an unknown mode then failed later as a bare KeyError.
-        if mode not in WLED.SYNC_MODES:
-            raise ValueError(
-                f"Invalid WLED sync mode '{mode}', expected one of "
-                f"{sorted(WLED.SYNC_MODES)}"
-            )
-
-        if mode == "udp":
-            # if realtime udp is already enabled, we're good to go
-            if self.sync_settings["if"]["live"]["en"]:
-                return
-            else:
-                self.sync_settings["if"]["live"]["en"] = True
-
-        else:
-            # make sure the mode isn't already set, if so no need to go on.
-            # for clarity, this is a reverse dict lookup
-            if mode == self.get_sync_mode():
-                return
-            port = WLED.SYNC_MODES[mode]
-            self.sync_settings["if"]["live"]["port"] = port
-
-        self.reboot_flag = True
-
-        _LOGGER.info("Set WLED device at %s to sync mode '%s'", self.ip_address, mode)
-
-    def get_sync_mode(self):
-        """
-        Reverse dict lookup of current sync mode by port
-
-        {"if": {"live": {"port": 5568|6454|4048}}}
-        """
-        sync_port = self.sync_settings["if"]["live"]["port"]
-
-        return next(key for key, value in WLED.SYNC_MODES.items() if value == sync_port)
 
     async def reboot(self):
         """

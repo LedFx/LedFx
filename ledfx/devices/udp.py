@@ -1,6 +1,6 @@
 import logging
 from ipaddress import IPv4Address
-from typing import Annotated
+from typing import Annotated, Literal, get_args
 
 from ledfx_senders import UDPRealtimeSender
 from pydantic import Field
@@ -15,14 +15,16 @@ from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
 _LOGGER = logging.getLogger(__name__)
 
 RGB_HYPERHDR_PACKET = "RGB (HyperHDR)"
-SUPPORTED_PACKETS = [
+# The packet encodings the UDP realtime sender supports.
+UDPPacketType = Literal[
     "DRGB",
     "WARLS",
     "DRGBW",
     "DNRGB",
     "adaptive_smallest",
-    RGB_HYPERHDR_PACKET,
+    "RGB (HyperHDR)",
 ]
+SUPPORTED_PACKETS: list[str] = list(get_args(UDPPacketType))
 
 
 class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
