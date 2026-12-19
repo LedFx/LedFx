@@ -29,7 +29,6 @@ from ledfx.effects.melbank import (
     PCEN_MAX_VALUE,
     Melbank,
     Melbanks,
-    _Pcen,
 )
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 
@@ -60,18 +59,18 @@ def _melbanks(melbanks: dict[str, object] | None = None):
 def _biquad(
     coeffs: tuple[float, float, float, float, float],
 ) -> Callable[[np.ndarray], np.ndarray]:
-    biquad = aubio.digital_filter(3)  # pyrefly: ignore[missing-attribute]
+    biquad = aubio.digital_filter(3)
     biquad.set_biquad(*coeffs)
     return biquad
 
 
-def _spectrum(norm: np.ndarray) -> object:
-    frame = aubio.cvec(FFT_SIZE)  # pyrefly: ignore[missing-attribute]
+def _spectrum(norm: np.ndarray) -> aubio.cvec:
+    frame = aubio.cvec(FFT_SIZE)
     frame.norm[:] = norm.astype(np.float32)
     return frame
 
 
-def _pcen(melbank: Melbank) -> _Pcen:
+def _pcen(melbank: Melbank) -> aubio.pcen:
     assert melbank._pcen is not None
     return melbank._pcen
 
@@ -79,7 +78,7 @@ def _pcen(melbank: Melbank) -> _Pcen:
 def _frames(x: np.ndarray) -> Iterator[object]:
     """LedFx's analysis chain up to the melbanks: matt_mel pre-emphasis, pvoc."""
     pre_emphasis = _biquad((0.8268, -1.6536, 0.8268, -1.6536, 0.6536))
-    pvoc = aubio.pvoc(FFT_SIZE, HOP)  # pyrefly: ignore[missing-attribute]
+    pvoc = aubio.pvoc(FFT_SIZE, HOP)
     for k in range(len(x) // HOP):
         yield pvoc(pre_emphasis(x[k * HOP : (k + 1) * HOP]))
 
@@ -307,7 +306,7 @@ def test_pcen_output_is_scaled_capped_and_powered(peak_isolation: float):
     raw = np.array([0.0, PCEN_FULL_SCALE, 4 * PCEN_FULL_SCALE, 1e9] + [1.0] * 20)
     out = np.zeros(24)
 
-    pcen = cast(_Pcen, _ScriptedPcen(raw))
+    pcen = cast(aubio.pcen, _ScriptedPcen(raw))
     melbank._normalize_pcen(pcen, np.zeros(24, np.float32), out)
 
     expected = np.minimum(raw / PCEN_FULL_SCALE, PCEN_MAX_VALUE ** (1 / power)) ** power
@@ -333,7 +332,7 @@ def _traced(stage: Callable[..., None], *args: object) -> tuple[int, int]:
     return peak - start, current - start
 
 
-def _no_op(pcen: _Pcen, energies: np.ndarray, out: np.ndarray) -> None:
+def _no_op(pcen: aubio.pcen, energies: np.ndarray, out: np.ndarray) -> None:
     """The measuring loop alone: on Python 3.11-3.13 its own ints show up as
     about 120 bytes of peak and 32 held, on 3.14 as nothing."""
 
