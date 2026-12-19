@@ -1,11 +1,14 @@
 """Real Strobe's trigger choices: which audio accessor fires each strobe."""
 
+import json
 import typing
+from pathlib import Path
 
 import numpy as np
 import pytest
 from pydantic import ValidationError
 
+from ledfx.configuration.store import ConfigStore
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.real_strobe import TRIGGER_ACCESSORS, Strobe, Trigger
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -49,25 +52,50 @@ def test_every_trigger_choice_has_an_accessor() -> None:
         assert callable(getattr(AudioAnalysisSource, accessor))
 
 
-def test_defaults_keep_the_volume_beat_and_onset() -> None:
+def test_new_effects_fire_on_tempo_beats_and_onsets() -> None:
     config = Strobe.Config()
-    assert config.bass_strobe_trigger == "volume beat"
+    assert config.bass_strobe_trigger == "tempo beat"
     assert config.strobe_trigger == "onset"
     effect = _strobe()
-    assert effect.bass_strobe_trigger == "volume_beat_now"
+    assert effect.bass_strobe_trigger == "bpm_beat_now"
     assert effect.strobe_trigger == "onset"
 
 
-def test_a_saved_config_without_triggers_behaves_as_before() -> None:
-    effect = _strobe(bass_strobe_decay_rate=0.3, strobe_width=48)
-    analysis = _Analysis("volume_beat_now")
-    effect.audio_data_updated(analysis)
+def _saved_strobe(tmp_path: Path, config: dict[str, object]) -> Strobe:
+    """The Real Strobe a virtual saved with config by a schema 2 build runs
+    after this build loads config.json."""
+    virtual: dict[str, object] = {
+        "id": "v",
+        "config": {"name": "V"},
+        "effect": {"type": "real_strobe", "config": config},
+    }
+    (tmp_path / "config.json").write_text(
+        json.dumps({"schema_version": 2, "virtuals": [virtual]})
+    )
+    entry = ConfigStore.load(str(tmp_path)).data.virtuals[0].effect
+    assert entry is not None and entry.type == "real_strobe"
+    return _strobe(**entry.config)
+
+
+def test_an_effect_saved_before_the_triggers_keeps_the_volume_beat(
+    tmp_path: Path,
+) -> None:
+    saved: dict[str, object] = {"bass_strobe_decay_rate": 0.3, "strobe_width": 48}
+
+    effect = _saved_strobe(tmp_path, saved)
+    assert effect.config.bass_strobe_trigger == "volume beat"
+    effect.audio_data_updated(_Analysis("volume_beat_now"))
     assert _fired(effect) == (True, False)
 
-    effect = _strobe(bass_strobe_decay_rate=0.3, strobe_width=48)
-    analysis = _Analysis("onset")
-    effect.audio_data_updated(analysis)
+    effect = _saved_strobe(tmp_path, saved)
+    effect.audio_data_updated(_Analysis("bpm_beat_now", "onset"))
     assert _fired(effect) == (False, True)
+
+
+@pytest.mark.parametrize("stored", ["tempo beat", "kick (filtered)", "volume beat"])
+def test_a_saved_trigger_is_kept(tmp_path: Path, stored: str) -> None:
+    effect = _saved_strobe(tmp_path, {"bass_strobe_trigger": stored})
+    assert effect.config.bass_strobe_trigger == stored
 
 
 @pytest.mark.parametrize(("choice", "accessor"), TRIGGER_ACCESSORS.items())

@@ -9,6 +9,7 @@ import copy
 from collections.abc import Callable
 
 from ledfx.configuration.migrations.legacy import legacy_to_v1
+from ledfx.configuration.migrations.real_strobe import keep_real_strobe_trigger
 from ledfx.configuration.migrations.v2 import v1_to_v2
 
 Migration = Callable[[dict[str, object]], dict[str, object]]
@@ -17,6 +18,8 @@ Migration = Callable[[dict[str, object]], dict[str, object]]
 MIGRATIONS: list[tuple[int, Migration]] = [
     (1, legacy_to_v1),
     (2, v1_to_v2),
+    # 3 and 4 are taken by the networked-device work (#2222, #2227).
+    (5, keep_real_strobe_trigger),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1][0]
 
