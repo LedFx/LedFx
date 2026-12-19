@@ -1213,6 +1213,31 @@ def test_discovery_rejects_non_numeric_channel_positions(
         device._discover(settings)
 
 
+@pytest.mark.parametrize("axis", ["x", "y", "z"])
+def test_discovery_rejects_non_numeric_positions_on_every_axis(
+    monkeypatch: pytest.MonkeyPatch, axis: str
+) -> None:
+    device = HueDevice(MagicMock(), config())
+
+    def request(
+        settings: HueControlSettings,
+        method: str,
+        endpoint: str,
+        data: dict[str, object] | None = None,
+    ) -> tuple[object, Mapping[str, str]]:
+        if endpoint.endswith(ZONE):
+            position = {"x": 0, "y": 0, "z": 0} | {axis: float("nan")}
+            return {
+                "data": [{"channels": [{"channel_id": 7, "position": position}]}]
+            }, {}
+        return {"data": [{"id": ZONE, "metadata": {"name": "Room"}}]}, {}
+
+    monkeypatch.setattr(device, "_control_request", request)
+    settings = HueControlSettings("127.0.0.1", "Room", "user", "11" * 16, "app")
+    with pytest.raises(TypeError, match="Invalid Hue channel position"):
+        device._discover(settings)
+
+
 def test_config_update_log_omits_credentials(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -1428,6 +1453,29 @@ def test_position_order_keeps_bridge_order_without_usable_positions(
         config(pixel_count=3, channel_ids=[0, 1, 2], **changes),
     )
     assert device._channel_ids() == (0, 1, 2)
+
+
+@pytest.mark.parametrize("axis", [0, 1, 2])
+@pytest.mark.parametrize(
+    "bad", [None, "1.5", True, float("nan"), float("inf"), float("-inf")]
+)
+def test_position_order_keeps_bridge_order_for_an_unusable_value_on_any_axis(
+    axis: int, bad: object
+) -> None:
+    point: list[object] = [0.0, 0.5, 0.0]
+    point[axis] = bad
+    assert channel_order(
+        pixel_order="position", pixel_lights={**POSITIONS, "2": point}
+    ) == (0, 1, 2, 3)
+
+
+def test_position_order_accepts_integer_positions() -> None:
+    assert channel_order(
+        pixel_order="position",
+        channel_ids=[0, 1, 2],
+        pixel_count=3,
+        pixel_lights={"0": [1, 0, 0], "1": [-1, 0, 0], "2": [0, 0, 0]},
+    ) == (1, 2, 0)
 
 
 def test_position_order_applies_to_legacy_configs_without_channel_ids() -> None:

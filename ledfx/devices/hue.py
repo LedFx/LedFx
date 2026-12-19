@@ -87,6 +87,13 @@ def _text(value: object) -> str:
     return value
 
 
+def _finite_number(value: object) -> float | None:
+    """The value as a float, or None unless it is a finite int or float."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(value) else None
+
+
 def _order_by_position(
     channel_ids: tuple[int, ...], pixel_lights: object
 ) -> tuple[int, ...]:
@@ -104,15 +111,9 @@ def _order_by_position(
         point = lights.get(str(channel_id))
         if not isinstance(point, (list, tuple)) or len(point) != 3:
             return channel_ids
-        axes = cast(list[object] | tuple[object, ...], point)
-        if any(
-            isinstance(axis, bool)
-            or not isinstance(axis, (int, float))
-            or not math.isfinite(axis)
-            for axis in axes
-        ):
+        x, y, z = (_finite_number(axis) for axis in point)
+        if x is None or y is None or z is None:
             return channel_ids
-        x, y, z = (float(cast(float, axis)) for axis in axes)
         positions[channel_id] = (x, y, z)
     return tuple(
         sorted(channel_ids, key=lambda channel_id: (*positions[channel_id], channel_id))
@@ -800,14 +801,10 @@ class HueDevice(NetworkedDevice):
             position = _object(channel.get("position"))
             point: list[float] = []
             for axis in ("x", "y", "z"):
-                value = position.get(axis)
-                if (
-                    isinstance(value, bool)
-                    or not isinstance(value, (int, float))
-                    or not math.isfinite(value)
-                ):
+                value = _finite_number(position.get(axis))
+                if value is None:
                     raise TypeError("Invalid Hue channel position")
-                point.append(float(value))
+                point.append(value)
             lights[str(channel_id)] = point
         if not 1 <= len(ids) <= 256 or len(set(ids)) != len(ids):
             raise ValueError("Invalid Hue channel mapping")
