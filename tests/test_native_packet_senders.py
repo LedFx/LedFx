@@ -399,7 +399,7 @@ async def test_wled_delegates_to_native_ddp_loopback():
     ):
         receiver.bind(("127.0.0.1", 0))
         receiver.settimeout(1)
-        d.device_configs["DDP"]["port"] = receiver.getsockname()[1]
+        d.sync_modes.ddp.port = receiver.getsockname()[1]
         d.activate()
         await settle(d)
         d.flush(np.ones((481, 3)))
@@ -444,7 +444,7 @@ async def test_wled_udp_uses_native_sender_and_full_static_refresh() -> None:
     ):
         receiver.bind(("127.0.0.1", 0))
         receiver.settimeout(1)
-        d.device_configs["UDP"]["port"] = receiver.getsockname()[1]
+        d.sync_modes.udp.port = receiver.getsockname()[1]
         d.activate()
         await settle(d)
         # Only around the sends: the patch replaces time.monotonic for every

@@ -12,6 +12,7 @@ import requests
 from ledfx.devices import DeviceManager
 from ledfx.devices.wled import WLEDDevice
 from ledfx.utils import WLED
+from tests.test_utilities.device_output import device_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
@@ -105,6 +106,47 @@ async def resolve_to_one_address(host: str, executor: Executor | None) -> IPv4Ad
     return IPv4Address("192.0.2.7")
 
 
+class LedCountReply:
+    """A WLED device's json/info reply, with the LED count given as JSON:
+    null from a device still starting up."""
+
+    def __init__(self, count_json: str) -> None:
+        self.count_json = count_json
+
+    def __call__(self, url: str, *, timeout: float) -> requests.Response:
+        reply = requests.Response()
+        reply.status_code = 200
+        reply._content = (
+            b'{"brand": "WLED", "name": "Kitchen", "mac": "aabbccddeeff",'
+            b' "vid": 2304090, "leds": {"count": '
+            + self.count_json.encode()
+            + b', "rgbw": false}}'
+        )
+        return reply
+
+
+# true: bool subclasses int, and the config would store it as 1.
+@pytest.mark.parametrize(
+    ("count_json", "reported"), [("null", "None"), ("true", "True")]
+)
+async def test_a_wled_that_reports_no_leds_is_not_added(
+    count_json: str, reported: str
+) -> None:
+    core = install_virtuals(fake_ledfx())
+    core.loop = asyncio.get_running_loop()
+    core.devices = DeviceManager(core)
+    with (
+        patch("ledfx.utils.requests.get", side_effect=LedCountReply(count_json)),
+        patch("ledfx.devices.look_up", side_effect=resolve_to_one_address),
+        patch.object(WLEDDevice, "async_initialize", AsyncMock()),
+        pytest.raises(ValueError, match=f"reported {reported} LEDs"),
+    ):
+        await core.devices.add_new_device("wled", {"ip_address": "192.0.2.7"})
+    assert list(core.devices.values()) == []
+    assert core.config.devices == []
+    stop_virtuals(core)
+
+
 async def test_a_wled_add_compares_the_host_as_it_is_stored() -> None:
     # "WLED.Local." and "wled.local" are one host: the second add is the
     # same device, even before either address was looked up by the device.
@@ -130,3 +172,53 @@ async def test_a_wled_add_at_an_ipv6_address_gets_the_ipv4_guidance() -> None:
     with pytest.raises(ValueError, match="IPv4 addresses only"):
         await core.devices.add_new_device("wled", {"ip_address": "::1"})
     stop_virtuals(core)
+
+
+async def test_probing_a_wled_asks_only_for_its_info() -> None:
+    """Its sync settings (json/cfg) were read too, and nothing used them."""
+    requested: list[str] = []
+
+    def get(url: str, *, timeout: float) -> requests.Response:
+        requested.append(url)
+        return kitchen_reply(url, timeout=timeout)
+
+    # Never probed: initialising waits for the probe.
+    device = WLEDDevice(
+        device_core(),
+        WLEDDevice.Config.model_validate(
+            {"name": "kitchen", "ip_address": "127.0.0.1"}
+        ),
+    )
+    with patch("ledfx.utils.requests.get", side_effect=get):
+        await device.async_initialize()
+    assert requested == ["http://127.0.0.1/json/info"]
+    await device.async_shutdown()
+
+
+def no_nodes_reply(url: str, *, timeout: float) -> requests.Response:
+    reply = requests.Response()
+    reply.status_code = 200
+    reply._content = b'{"nodes": []}'
+    return reply
+
+
+async def test_a_wled_that_was_never_probed_still_answers_for_its_nodes() -> None:
+    """The add endpoint asks a new WLED for its nodes. If the device's own
+    probe had failed, its JSON API helper was None there."""
+    requested: list[str] = []
+
+    def get(url: str, *, timeout: float) -> requests.Response:
+        requested.append(url)
+        return no_nodes_reply(url, timeout=timeout)
+
+    device = WLEDDevice(
+        device_core(),
+        WLEDDevice.Config.model_validate(
+            {"name": "kitchen", "ip_address": "wled-kitchen.local", "pixel_count": 30}
+        ),
+    )
+    with patch("ledfx.utils.requests.get", side_effect=get):
+        nodes = await device.wled.get_nodes()
+    assert nodes == {"nodes": []}
+    assert requested == ["http://wled-kitchen.local/json/nodes"]
+    await device.async_shutdown()

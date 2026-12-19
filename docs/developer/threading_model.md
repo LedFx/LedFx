@@ -184,7 +184,10 @@ on the loop. The device never opens or closes it itself.
   though its output stays published and streaming; it is retried with
   the supervisor's backoff, and the first probe that answers shows the
   device online again. A probe that stores a new value (an LED count)
-  reopens the output.
+  reopens the output. WLED probes every 30 s (the environment variable
+  `LEDFX_WLED_PROBE_PERIOD_S` sets another period), and waits up to
+  `WLED_INFO_TIMEOUT_S` (3 s) for each reply: an ESP8266 on a busy
+  network can take over a second to answer.
 - **Connectionless outputs.** A UDP sender has no connection to lose.
   `ConnectionlessOutput` (`ledfx/devices/native_packet.py`) keeps it
   published when a send fails, and reports only the change: offline at
