@@ -326,6 +326,10 @@ class OutputSupervisor(Generic[OutputT]):
         # RUN_CONTINUES_S: a reopen that then fails is warned about.
         self._loss_was_quiet = False
         self._retry: asyncio.TimerHandle | None = None
+        # The published output that counts as healthy once it has stayed
+        # published for healthy_after, and the timer that checks it.
+        self._healthy_candidate: OutputT | None = None
+        self._healthy_timer: asyncio.TimerHandle | None = None
         # A loss reported, whose backoff is not scheduled yet: nothing
         # reopens until it is (_lost_on_loop).
         self._loss_pending = False
@@ -747,9 +751,7 @@ class OutputSupervisor(Generic[OutputT]):
                     self._to_close.append(output)
             if current:
                 self._loss_was_quiet = False
-                self._loop.call_later(
-                    self._healthy_after, self._forget_failures_if_still_open, output
-                )
+                self._check_healthy_later(output)
                 self._start_background_prepare(attempt, after_a_loss)
             # Published offline after a loss while already offline: no
             # change to announce until a frame goes through
@@ -874,6 +876,26 @@ class OutputSupervisor(Generic[OutputT]):
         background_prepare.cancel()
         # Waits without raising its cancellation here.
         await asyncio.wait({background_prepare})
+
+    def _check_healthy_later(self, output: OutputT) -> None:
+        """Forget the failures before output if it is still published
+        healthy_after seconds from now. Through the injected scheduler,
+        as retries are. Loop only."""
+        if self._healthy_timer is not None:
+            # A newer output: the one it checked is no longer published.
+            self._healthy_timer.cancel()
+        self._healthy_candidate = output
+        self._healthy_timer = self._call_later(
+            self._healthy_after, self._healthy_after_passed
+        )
+
+    def _healthy_after_passed(self) -> None:
+        """The healthy_after timer ran out: check the output it watched."""
+        output = self._healthy_candidate
+        self._healthy_candidate = None
+        self._healthy_timer = None
+        if output is not None:
+            self._forget_failures_if_still_open(output)
 
     def _forget_failures_if_still_open(self, output: OutputT) -> None:
         """output has stayed published for healthy_after seconds: the

@@ -24,7 +24,7 @@ from ledfx.devices.output_supervisor import (
 
 FAST_RETRIES = (0.05, 0.1, 0.2)
 # Long enough that no test sees an output stay healthy unless it waits.
-SLOW_HEALTHY_S = 60.0
+SLOW_HEALTHY_S = 600.0
 
 
 class FakeOutput:
@@ -158,18 +158,35 @@ class FakeDevice:
 class RecordedRetries:
     """Schedules a supervisor's retries as loop.call_later does, and
     records the delay each was scheduled after: a test checks the delays
-    asked for, not how long a busy machine took to run them."""
+    asked for, not how long a busy machine took to run them.
+
+    The supervisor also schedules its healthy check (healthy_after)
+    through it: that is recorded in healthy_checks, and the other waits
+    in delays."""
 
     def __init__(self) -> None:
         self.delays: list[float] = []
+        self.healthy_checks: list[float] = []
         self.timers: list[asyncio.TimerHandle] = []
+        # The supervisor's healthy_after, which make_supervisor sets: a
+        # wait that long is its healthy check. Tests give it a value no
+        # other wait has.
+        self.healthy_after: float | None = None
+
+    def record(self, delay: float, timer: asyncio.TimerHandle) -> None:
+        """Record a wait in delays and timers, or the healthy check in
+        healthy_checks."""
+        if delay == self.healthy_after:
+            self.healthy_checks.append(delay)
+        else:
+            self.delays.append(delay)
+            self.timers.append(timer)
 
     def call_later(
         self, delay: float, callback: Callable[[], None]
     ) -> asyncio.TimerHandle:
-        self.delays.append(delay)
         timer = asyncio.get_running_loop().call_later(delay, callback)
-        self.timers.append(timer)
+        self.record(delay, timer)
         return timer
 
 
@@ -189,9 +206,8 @@ class HeldRetries(RecordedRetries):
     def call_later(
         self, delay: float, callback: Callable[[], None]
     ) -> asyncio.TimerHandle:
-        self.delays.append(delay)
         timer = asyncio.get_running_loop().call_later(self.HOLD_S, callback)
-        self.timers.append(timer)
+        self.record(delay, timer)
         self.held.append((timer, callback))
         return timer
 
@@ -214,6 +230,7 @@ def make_supervisor(
 ) -> OutputSupervisor[FakeOutput]:
     if retries is None:
         retries = RecordedRetries()
+    retries.healthy_after = healthy_after
     return OutputSupervisor(
         asyncio.get_running_loop(),
         device.hooks(),
@@ -372,6 +389,19 @@ async def test_config_change_replaces_the_open_output() -> None:
     assert old.closed and supervisor.output is device.opened[1]
 
 
+async def test_the_healthy_check_is_scheduled_through_the_injected_scheduler() -> None:
+    device = FakeDevice()
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await wait_for_opens(device, 1)
+    await settle(supervisor)
+    # Once it has stayed published this long, the failures before it are
+    # forgotten.
+    assert retries.healthy_checks == [SLOW_HEALTHY_S]
+    assert retries.delays == []
+
+
 async def test_not_ready_retries_with_growing_capped_delays() -> None:
     device = FakeDevice()
     device.open_errors = [OutputNotReady("refused")] * 4
@@ -471,7 +501,8 @@ async def test_an_output_that_stays_open_resets_the_backoff() -> None:
     device = FakeDevice()
     device.open_errors = [OutputNotReady("refused")] * 2
     retries = RecordedRetries()
-    supervisor = make_supervisor(device, healthy_after=0.05, retries=retries)
+    # Unlike any retry delay, so the healthy check is told apart.
+    supervisor = make_supervisor(device, healthy_after=0.08, retries=retries)
     supervisor.want()
     await wait_for_opens(device, 3)
     await settle(supervisor)
