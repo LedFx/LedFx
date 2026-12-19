@@ -4481,27 +4481,6 @@
       "severity": "error"
     },
     {
-      "column": 29,
-      "path": "ledfx/effects/audio.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `digital_filter` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/audio.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `pvoc` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/effects/audio.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `cvec` in module `aubio`",
-      "severity": "error"
-    },
-    {
       "column": 32,
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-attribute",
@@ -7932,111 +7911,6 @@
       "severity": "error"
     },
     {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 18,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `meltohz` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 18,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `meltohz` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 18,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `meltohz` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
       "column": 32,
       "path": "ledfx/effects/melbank.py",
       "name": "implicit-any-parameter",
@@ -8053,13 +7927,6 @@
     {
       "column": 31,
       "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
       "name": "implicit-any-parameter",
       "concise_description": "`hertz_to_matt` is missing an annotation for parameter `freq`",
       "severity": "error"
@@ -8069,27 +7936,6 @@
       "path": "ledfx/effects/melbank.py",
       "name": "implicit-any-parameter",
       "concise_description": "`matt_to_hertz` is missing an annotation for parameter `matt`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
       "severity": "error"
     },
     {

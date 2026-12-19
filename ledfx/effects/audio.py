@@ -86,7 +86,6 @@ MAX_MIDI = 108
 
 def create_pitch(method: str, tolerance: float, *fft_params: int):
     """aubio's pitch detector for method, reporting MIDI note numbers."""
-    # pyrefly: ignore[missing-attribute]
     pitch = aubio.pitch(method, *fft_params)
     pitch.set_unit("midi")
     # pyinfft has no tolerance (get_tolerance() returns 1); setting one is
@@ -133,6 +132,8 @@ class AudioInputSource:
     _device_list_cache = None  # Cache for device list
     _class_lock = threading.Lock()  # Class-level lock for shared state
     _activating = False  # Re-entry guard for activate()
+    # Set when a stream starts; the analysis runs without one when it is None.
+    pre_emphasis: aubio.digital_filter | None
 
     @staticmethod
     def refresh_device_list():
@@ -1517,10 +1518,15 @@ def create_onset(
     """
     if method == "superflux":
         window = max(window, SUPERFLUX_MIN_WINDOW)
-    # pyrefly: ignore[missing-attribute]
     onset = aubio.onset(method, window, hop, samplerate)
-    if low_latency != "auto":
-        # Resets the threshold and delay to the mode's defaults.
+    # set_low_latency resets the threshold and delay to the mode's defaults.
+    if low_latency == "auto":
+        # On for superflux, off for the rest, whichever way aubio's own
+        # default goes (aubio-ledfx 0.6 turned it on for every method).
+        on = method == "superflux"
+        if bool(onset.get_low_latency()) != on:
+            onset.set_low_latency(int(on))
+    else:
         onset.set_low_latency(int(low_latency == "on"))
     if onset.get_low_latency():
         threshold = low_latency_threshold(method, window)
@@ -1595,7 +1601,6 @@ class AudioAnalysisSource(AudioInputSource):
         # pitch, tempo, onset
         self._tempo_method = self._config.tempo_method
         try:
-            # pyrefly: ignore[missing-attribute]
             self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         except RuntimeError as err:
             # tempo_method is free text, and aubio raises for a method it
@@ -1606,7 +1611,6 @@ class AudioAnalysisSource(AudioInputSource):
                 err,
             )
             self._tempo_method = "default"
-            # pyrefly: ignore[missing-attribute]
             self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         # A new tracker waits for sound: it hears no silence before it.
         self._tempo_waiting = True
@@ -1763,7 +1767,6 @@ class AudioAnalysisSource(AudioInputSource):
             MIC_RATE // self._config.sample_rate,
             MIC_RATE,
         )
-        # pyrefly: ignore[missing-attribute]
         self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         apply_tempo_prior(self._tempo, self._config)
         self._tempo_waiting = True

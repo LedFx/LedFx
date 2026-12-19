@@ -2,9 +2,7 @@ import logging
 
 # import time
 from collections import namedtuple
-from collections.abc import Callable
 from math import log
-from typing import Protocol
 
 import aubio
 import numpy as np
@@ -109,20 +107,6 @@ def fill_empty_bands(coeffs: np.ndarray) -> np.ndarray:
             t = (row - low) / (high - low)
             coeffs[row] = (1 - t) * coeffs[low] + t * coeffs[high]
     return empty
-
-
-class _Pcen(Protocol):
-    """The part of aubio.pcen that LedFx uses."""
-
-    n_channels: int
-    hop_size: int
-    samplerate: int
-
-    def __call__(self, energies: np.ndarray, /) -> np.ndarray: ...
-
-    def set_time_constant(self, time_constant: float, /) -> None: ...
-
-    def get_time_constant(self) -> float: ...
 
 
 def _hop_size(audio: object) -> int:
@@ -421,16 +405,14 @@ class Melbank:
         self.common_filter = ExpFilter(alpha_decay=0.99, alpha_rise=0.01)
         self.diff_filter = ExpFilter(alpha_decay=0.15, alpha_rise=0.99)
 
-        self._pcen: _Pcen | None = None
+        self._pcen: aubio.pcen | None = None
         self.normalization: str = self._config.normalization
         if self.normalization == "pcen":
             self._setup_pcen(audio)
 
     def _setup_pcen(self, audio: object) -> None:
         """Build this melbank's PCEN."""
-        # pyrefly: ignore[missing-attribute]
-        pcen: Callable[[int, int, int], _Pcen] = aubio.pcen
-        self._pcen = pcen(self._config.samples, _hop_size(audio), MIC_RATE)
+        self._pcen = aubio.pcen(self._config.samples, _hop_size(audio), MIC_RATE)
         self._pcen.set_time_constant(self._config.pcen_time_constant)
         self._pcen_buffer = np.zeros(self._config.samples, dtype=np.float32)
         self._pcen_power = np.array(self.power_factor, dtype=np.float64)
@@ -441,7 +423,7 @@ class Melbank:
         )
 
     def _normalize_pcen(
-        self, pcen: _Pcen, energies: np.ndarray, filter_banks: np.ndarray
+        self, pcen: aubio.pcen, energies: np.ndarray, filter_banks: np.ndarray
     ) -> None:
         """PCEN, then the peak_isolation power, written into filter_banks.
 
