@@ -61,6 +61,16 @@ class FakeDevice:
         self.announcement_error: Exception | None = None
         # How many times an open in flight was asked to give up.
         self.interruptions = 0
+        # Whether each open connects first, and has the supervisor prepare
+        # the device once the output is published.
+        self.prepare_after_publishing = False
+        # Raised, in order, by the background prepares.
+        self.prepare_errors: list[BaseException] = []
+        # Loop time of each background prepare.
+        self.prepare_times: list[float] = []
+        # Set while a background prepare waits for it, when given.
+        self.prepare_gate: asyncio.Event | None = None
+        self.prepares_cancelled = 0
 
     def hooks(self) -> OutputHooks[FakeOutput]:
         return OutputHooks(
@@ -69,6 +79,7 @@ class FakeDevice:
             close_output=self.close_output,
             online_changed=self.online_changed,
             interrupt_open=self.interrupt_open,
+            prepare_published=self.prepare_published,
         )
 
     def device_name(self) -> str:
@@ -87,6 +98,8 @@ class FakeDevice:
                 await self.gate.wait()
             if self.open_errors:
                 raise self.open_errors.pop(0)
+            if self.prepare_after_publishing:
+                attempt.prepare_after_publishing()
             output = FakeOutput(len(self.opened) + 1)
             self.opened.append(output)
             self.history.append(f"open {output.number}")
@@ -112,6 +125,17 @@ class FakeDevice:
 
     def interrupt_open(self) -> None:
         self.interruptions += 1
+
+    async def prepare_published(self, attempt: OpenAttempt) -> None:
+        self.prepare_times.append(asyncio.get_running_loop().time())
+        try:
+            if self.prepare_gate is not None:
+                await self.prepare_gate.wait()
+        except asyncio.CancelledError:
+            self.prepares_cancelled += 1
+            raise
+        if self.prepare_errors:
+            raise self.prepare_errors.pop(0)
 
 
 class RecordedRetries:
@@ -168,6 +192,7 @@ def make_supervisor(
     device: FakeDevice,
     healthy_after: float = SLOW_HEALTHY_S,
     run_continues: float = RUN_CONTINUES_S,
+    retry_delays: tuple[float, ...] = FAST_RETRIES,
     retries: RecordedRetries | None = None,
 ) -> OutputSupervisor[FakeOutput]:
     if retries is None:
@@ -175,7 +200,7 @@ def make_supervisor(
     return OutputSupervisor(
         asyncio.get_running_loop(),
         device.hooks(),
-        retry_delays=FAST_RETRIES,
+        retry_delays=retry_delays,
         healthy_after=healthy_after,
         run_continues=run_continues,
         call_later=retries.call_later,
@@ -194,6 +219,19 @@ async def wait_for_opens(device: FakeDevice, count: int) -> None:
     async with asyncio.timeout(3):
         while len(device.open_times) < count:
             await asyncio.sleep(0.005)
+
+
+async def wait_for_prepares(device: FakeDevice, count: int) -> None:
+    """Wait until the supervisor has prepared in the background count
+    times."""
+    async with asyncio.timeout(3):
+        while len(device.prepare_times) < count:
+            await asyncio.sleep(0.005)
+
+
+def other_tasks() -> set[asyncio.Task[object]]:
+    """The tasks still pending on the loop, but the test's own."""
+    return asyncio.all_tasks() - {asyncio.current_task()}
 
 
 async def test_wanted_output_opens_and_unwanted_output_closes() -> None:
@@ -664,14 +702,14 @@ async def test_reachability_shows_online_and_keeps_the_output_open() -> None:
     output = device.opened[0]
     announced = device.announcements
 
-    supervisor.report_reachable(False)
-    supervisor.report_reachable(False)
+    supervisor.report_unreachable("host unreachable")
+    supervisor.report_unreachable("host unreachable")
     await settle(supervisor)
     assert not supervisor.online and device.announcements == announced + 1
     # The output stays open and published: only the peer is silent.
     assert supervisor.output is output and not output.closed
 
-    supervisor.report_reachable(True)
+    supervisor.report_reachable()
     await settle(supervisor)
     assert supervisor.online and device.announcements == announced + 2
 
@@ -681,7 +719,7 @@ async def test_a_new_output_starts_online() -> None:
     supervisor = make_supervisor(device)
     supervisor.want()
     await settle(supervisor)
-    supervisor.report_reachable(False)
+    supervisor.report_unreachable("host unreachable")
     supervisor.config_changed()
     await settle(supervisor)
     assert supervisor.online
@@ -898,3 +936,187 @@ async def test_an_output_lost_soon_after_it_counted_healthy_is_not_warned_again(
         await wait_for_opens(device, 4)
     losses = [record.levelno for record in caplog.records if "lost" in record.message]
     assert losses == [logging.WARNING, logging.DEBUG, logging.DEBUG]
+
+
+async def test_an_output_that_connects_first_is_prepared_once_published() -> None:
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[0]
+    assert len(device.prepare_times) == 1
+    assert supervisor.online
+
+
+async def test_an_output_that_prepared_first_is_not_prepared_again() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[0]
+    assert device.prepare_times == []
+
+
+async def test_a_failing_background_prepare_backs_off_and_warns_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_errors = [OutputNotReady("no answer")] * 3
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    with caplog.at_level(logging.DEBUG):
+        supervisor.want()
+        await wait_for_prepares(device, 4)
+        await settle(supervisor)
+    # Waited through the injected scheduler, as a failed open's retry is.
+    assert retries.delays == list(FAST_RETRIES)
+    warnings = [
+        record for record in caplog.records if record.levelno == logging.WARNING
+    ]
+    assert [record.getMessage() for record in warnings] == [
+        "Device fake: preparing it failed: no answer"
+    ]
+    # The output stayed published throughout. The device showed offline
+    # from the first failure, and online again once a prepare succeeded.
+    assert supervisor.output is device.opened[0] and len(device.opened) == 1
+    assert supervisor.online and device.announcements == 3
+
+
+async def test_a_bug_in_the_background_prepare_is_logged_with_its_traceback_and_retried(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_errors = [TypeError("list indices must be integers")]
+    supervisor = make_supervisor(device)
+    with caplog.at_level(logging.WARNING):
+        supervisor.want()
+        await wait_for_prepares(device, 2)
+        await settle(supervisor)
+    [record] = caplog.records
+    assert record.exc_info is not None and record.exc_info[0] is TypeError
+    assert supervisor.output is device.opened[0] and supervisor.online
+
+
+@pytest.mark.parametrize("change", ["unwant", "lost", "shutdown"])
+async def test_the_background_prepare_stops_with_its_output(change: str) -> None:
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_errors = [OutputNotReady("no answer")]
+    # A backoff no test waits out.
+    supervisor = make_supervisor(device, retry_delays=(60.0,))
+    supervisor.want()
+    await wait_for_prepares(device, 1)
+    await settle(supervisor)
+    if change == "unwant":
+        supervisor.unwant()
+    elif change == "lost":
+        device.open_errors = [OutputNotReady("gone")] * 5
+        supervisor.report_lost(device.opened[0], "gone")
+    else:
+        await supervisor.shutdown(1)
+    await settle(supervisor)
+    assert device.opened[0].closed
+    # Nothing is left waiting out the backoff to prepare again; a lost
+    # output only waits to reopen.
+    assert other_tasks() == set()
+    assert len(device.prepare_times) == 1
+
+
+async def test_a_background_prepare_in_flight_is_cancelled_when_unwanted() -> None:
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_gate = asyncio.Event()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await wait_for_prepares(device, 1)
+    supervisor.unwant()
+    await settle(supervisor)
+    assert device.prepares_cancelled == 1
+    assert device.opened[0].closed
+    assert other_tasks() == set()
+
+
+def warnings_in(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno == logging.WARNING
+    ]
+
+
+async def test_a_failed_send_after_a_failed_background_prepare_is_not_warned_again(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # A powered-off device: its probe fails first, then its sends.
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_errors = [OutputNotReady("no answer")]
+    supervisor = make_supervisor(device, retry_delays=(60.0,))
+    with caplog.at_level(logging.WARNING):
+        supervisor.want()
+        await wait_for_prepares(device, 1)
+        await settle(supervisor)
+        supervisor.report_unreachable("host unreachable")
+        await settle(supervisor)
+    assert warnings_in(caplog) == ["Device fake: preparing it failed: no answer"]
+    assert not supervisor.online
+    await supervisor.shutdown(1)
+
+
+async def test_a_failed_background_prepare_after_a_failed_send_is_not_warned_again(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_gate = asyncio.Event()
+    device.prepare_errors = [OutputNotReady("no answer")]
+    supervisor = make_supervisor(device, retry_delays=(60.0,))
+    with caplog.at_level(logging.WARNING):
+        supervisor.want()
+        await wait_for_prepares(device, 1)
+        supervisor.report_unreachable("host unreachable")
+        device.prepare_gate.set()
+        await settle(supervisor)
+    assert warnings_in(caplog) == ["Device fake: cannot send: host unreachable"]
+    await supervisor.shutdown(1)
+
+
+async def test_a_background_prepare_that_keeps_failing_is_warned_once_across_re_wants(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_errors = [OutputNotReady("no answer")] * 3
+    supervisor = make_supervisor(device, retry_delays=(60.0,))
+    with caplog.at_level(logging.WARNING):
+        for wanted_times in range(1, 4):
+            supervisor.want()
+            await wait_for_prepares(device, wanted_times)
+            await settle(supervisor)
+            supervisor.unwant()
+            await settle(supervisor)
+    assert warnings_in(caplog) == ["Device fake: preparing it failed: no answer"]
+
+
+async def test_trouble_after_a_quiet_spell_is_warned_about_again(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device, run_continues=0.05)
+    supervisor.want()
+    await settle(supervisor)
+    with caplog.at_level(logging.WARNING):
+        supervisor.report_unreachable("first")
+        supervisor.report_reachable()
+        supervisor.report_unreachable("within the spell")
+        supervisor.report_reachable()
+        await asyncio.sleep(0.06)
+        supervisor.report_unreachable("after it")
+        await settle(supervisor)
+    assert warnings_in(caplog) == [
+        "Device fake: cannot send: first",
+        "Device fake: cannot send: after it",
+    ]

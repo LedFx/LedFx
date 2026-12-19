@@ -21,8 +21,8 @@ behind the supervisor's own lock, which it never holds while it calls
 the device: reading them never waits for a frame being sent.
 
 Online means the device answers. Publishing an output sets it; a failed
-open, a lost output, or report_reachable(False) (a peer that stopped
-taking frames) clears it. An address lookup made outside an open (a
+open, a lost output, or report_unreachable (a peer that stopped taking
+frames) clears it. An address lookup made outside an open (a
 refresh) counts only while no output is published (report_lookup):
 while one is, the frames it sends are the better evidence.
 
@@ -37,6 +37,19 @@ Opening can fail:
   again until its config changes.
 - Anything else is a bug: logged with its traceback, and retried like
   OutputNotReady.
+
+A device can open its output before preparing it, from what its config
+holds (OpenAttempt.prepare_after_publishing): once the output is
+published, the supervisor prepares it in the background, with the same
+backoff, warning about the first failure in a row only.
+
+Trouble behind a published output, a failed send or background
+prepare, is warned about at most once every RUN_CONTINUES_S, whichever
+reports it first: a device that is switched off fails both, and the
+log gets one warning, not one from each. That changes
+neither the output nor online: the output's own sends say whether the
+device answers. The background prepare stops when the output is
+unpublished (unwanted, lost, out of date, or shut down).
 
 An output that stops working once open (report_lost) is closed and
 reopened with the same backoff. The count of failures in a row is
@@ -143,6 +156,11 @@ class OutputHooks(Generic[OutputT]):
     # (a connect that would block for seconds), or let it finish, as its
     # result is dropped either way. Called once per open.
     interrupt_open: Callable[[], None]
+    # Prepare the device behind an output already published, for the
+    # attempt that opened it without preparing first
+    # (OpenAttempt.prepare_after_publishing). Raise OutputNotReady to be
+    # tried again after a backoff.
+    prepare_published: Callable[["OpenAttempt"], Awaitable[None]]
 
 
 @dataclass
@@ -169,10 +187,33 @@ class OpenAttempt:
         self.ticket = ticket
         # Set under the supervisor's lock.
         self.stale = False
+        # Whether the device connected without preparing first: the
+        # supervisor prepares it once the output is published.
+        self.prepares_after_publishing = False
 
     def is_current(self) -> bool:
         """Whether what the attempt opens or finds may still be used."""
         return not self.stale and self.ticket.is_current()
+
+    def prepare_after_publishing(self) -> None:
+        """Called by the device while it opens: it connects from what its
+        config already holds, without preparing first. Once the output is
+        published, the supervisor prepares the device in the background
+        (OutputHooks.prepare_published), retrying with backoff while the
+        output stays published."""
+        self.prepares_after_publishing = True
+
+
+class _Wakeup:
+    """The future a wait (OutputSupervisor._wait) awaits, and the timer
+    callback that completes it."""
+
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
+        self.woken: asyncio.Future[None] = loop.create_future()
+
+    def wake(self) -> None:
+        if not self.woken.done():
+            self.woken.set_result(None)
 
 
 class OutputSupervisor(Generic[OutputT]):
@@ -183,7 +224,7 @@ class OutputSupervisor(Generic[OutputT]):
         self,
         loop: asyncio.AbstractEventLoop,
         hooks: OutputHooks[OutputT],
-        retry_delays: Sequence[float] = RETRY_DELAYS,
+        retry_delays: Sequence[float] | None = None,
         healthy_after: float = HEALTHY_AFTER_S,
         run_continues: float = RUN_CONTINUES_S,
         call_later: Callable[[float, Callable[[], None]], asyncio.TimerHandle]
@@ -191,11 +232,16 @@ class OutputSupervisor(Generic[OutputT]):
     ) -> None:
         self._loop = loop
         self._hooks = hooks
-        # Schedules each retry: loop.call_later, unless a test records the
-        # delays asked for.
+        # Schedules each retry, and times each wait between background
+        # prepares (_wait): loop.call_later, unless a test records or holds
+        # the delays asked for.
         if call_later is None:
             call_later = loop.call_later
         self._call_later = call_later
+        # RETRY_DELAYS, read here rather than bound as a default, so a test
+        # can set it for the devices it builds.
+        if retry_delays is None:
+            retry_delays = RETRY_DELAYS
         self._retry_delays = tuple(retry_delays)
         self._healthy_after = healthy_after
         self._run_continues_s = run_continues
@@ -239,6 +285,12 @@ class OutputSupervisor(Generic[OutputT]):
         # A loss reported, whose backoff is not scheduled yet: nothing
         # reopens until it is (_lost_on_loop).
         self._loss_pending = False
+        # The background prepare of the published output, while it runs
+        # (_keep_preparing).
+        self._background_prepare: asyncio.Task[None] | None = None
+        # Loop time of the last warning about a published output's trouble
+        # (_warn_about_trouble), or None. Guarded by the lock.
+        self._trouble_warned_at: float | None = None
         # The config generation that raised OutputUnsupported.
         self._unsupported_ticket: GenerationTicket | None = None
 
@@ -332,10 +384,20 @@ class OutputSupervisor(Generic[OutputT]):
             self._loss_pending = True
         call_on_loop(self._loop, self._lost_on_loop, reason)
 
-    def report_reachable(self, reachable: bool) -> None:
-        """Whether the open output's peer answers: a connectionless output
-        whose sends fail, or succeed again. The output stays open either
-        way; the device shows online or offline."""
+    def report_unreachable(self, reason: str) -> None:
+        """A send on the open output failed, and the output stays open (a
+        connectionless output whose peer stopped taking frames): show the
+        device offline. Warned about once with the output's other trouble
+        (_warn_about_trouble). Safe from any thread."""
+        self._warn_about_trouble(f"cannot send: {reason}", error=None)
+        self._set_reachable(False)
+
+    def report_reachable(self) -> None:
+        """The open output's peer takes frames again: show the device
+        online. Safe from any thread."""
+        self._set_reachable(True)
+
+    def _set_reachable(self, reachable: bool) -> None:
         with self._lock:
             self._offline_by_lookup = False
             if reachable == self._online:
@@ -527,6 +589,9 @@ class OutputSupervisor(Generic[OutputT]):
                 attempt = OpenAttempt(ticket)
                 self._opening = attempt
         if to_close:
+            # The output closing was the published one, or a stale one
+            # opened while none was: either way none is published now.
+            await self._stop_background_prepare()
             await self._wait_for_sends()
             for output in to_close:
                 await self._close(output)
@@ -583,11 +648,99 @@ class OutputSupervisor(Generic[OutputT]):
                 self._loop.call_later(
                     self._healthy_after, self._forget_failures_if_still_open, output
                 )
+                if attempt.prepares_after_publishing:
+                    self._background_prepare = self._loop.create_task(
+                        self._keep_preparing(attempt)
+                    )
         if current:
             self._hooks.online_changed()
         # Whatever happened, look again: a stale result is waiting to close,
         # or what is wanted changed while the output opened.
         self._dirty = True
+
+    async def _keep_preparing(self, attempt: OpenAttempt) -> None:
+        """Prepare the device behind its published output until that
+        succeeds, backing off between tries as a failed open does. A
+        failure shows the device offline, and the success after it online
+        again; the output stays published throughout. The first failure
+        in a row is warned about (_warn_about_trouble) and the rest log
+        at debug; a failure other than OutputNotReady is a bug, logged
+        with its traceback, and retried too. Cancelled when the output is
+        unpublished. Loop only."""
+        failures = 0
+        while attempt.is_current():
+            try:
+                await self._hooks.prepare_published(attempt)
+            except OutputNotReady as reason:
+                bug = None
+                what = f"preparing it failed: {reason}"
+            except Exception as error:  # noqa: BLE001 - a bug, retried
+                bug = error
+                what = "preparing it failed"
+            else:
+                if failures > 0:
+                    # It answers again.
+                    self._set_reachable(True)
+                return
+            if not attempt.is_current():
+                # Failed for being superseded: the output is closing.
+                return
+            # Its output may still take frames, but nothing says the device
+            # answers (a UDP send to a device that is off succeeds).
+            self._set_reachable(False)
+            if failures == 0:
+                self._warn_about_trouble(what, error=bug)
+            else:
+                _LOGGER.debug(
+                    "Device %s: %s", self._hooks.device_name(), what, exc_info=bug
+                )
+            delay = self._retry_delays[min(failures, len(self._retry_delays) - 1)]
+            failures += 1
+            await self._wait(delay)
+
+    async def _wait(self, delay: float) -> None:
+        """Wait delay seconds, timed by the scheduler the supervisor was
+        given (call_later). Loop only."""
+        wakeup = _Wakeup(self._loop)
+        timer = self._call_later(delay, wakeup.wake)
+        try:
+            await wakeup.woken
+        finally:
+            timer.cancel()
+
+    def _warn_about_trouble(self, what: str, error: Exception | None) -> None:
+        """Log trouble behind a published output: a send that failed
+        (report_unreachable), or the first failure of a background
+        prepare. One device that stops answering trips both, and every
+        re-want starts a new background prepare, so this warns only if
+        no such trouble was warned about in the last run_continues
+        seconds, whichever reported it; otherwise it logs at debug. error,
+        if given, is a bug: logged with its traceback. Safe from any
+        thread."""
+        now = self._loop.time()
+        with self._lock:
+            last_warning = self._trouble_warned_at
+            warn = last_warning is None or now - last_warning >= self._run_continues_s
+            if warn:
+                self._trouble_warned_at = now
+        _LOGGER.log(
+            logging.WARNING if warn else logging.DEBUG,
+            "Device %s: %s",
+            self._hooks.device_name(),
+            what,
+            exc_info=error,
+        )
+
+    async def _stop_background_prepare(self) -> None:
+        """Cancel the background prepare, if one runs, and wait for it to
+        end. Loop only."""
+        background_prepare = self._background_prepare
+        self._background_prepare = None
+        if background_prepare is None:
+            return
+        background_prepare.cancel()
+        # Waits without raising its cancellation here.
+        await asyncio.wait({background_prepare})
 
     def _forget_failures_if_still_open(self, output: OutputT) -> None:
         """output has stayed published for healthy_after seconds: the

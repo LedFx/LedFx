@@ -2,7 +2,6 @@
 
 import logging
 import time
-from collections.abc import Callable
 from ipaddress import IPv4Address
 from typing import Generic, Protocol
 
@@ -54,21 +53,31 @@ class FrameSender(Protocol):
 FrameSenderT = TypeVar("FrameSenderT", bound=FrameSender)
 
 
+class PeerReports(Protocol):
+    """Where a ConnectionlessOutput reports whether its peer takes frames:
+    the device's OutputSupervisor."""
+
+    def report_unreachable(self, reason: str) -> None: ...
+
+    def report_reachable(self) -> None: ...
+
+
 class ConnectionlessOutput(Generic[FrameSenderT]):
     """The output of a sender over UDP, which has no connection to lose: a
     failed send means only that the device cannot be reached now. It keeps
-    sending, and reports each change: offline, with one warning, at the
-    first send that fails, and online at the first one that succeeds
-    again. Nothing is logged for the failures in between."""
+    sending, and reports each change: unreachable at the first send that
+    fails (the supervisor shows the device offline, and warns), and
+    reachable at the first one that succeeds again. Nothing is reported
+    for the failures in between."""
 
     def __init__(
         self,
         sender: FrameSenderT,
-        report_reachable: Callable[[bool], None],
+        peer_reports: PeerReports,
         device_name: str,
     ) -> None:
         self.sender = sender
-        self._report_reachable = report_reachable
+        self._peer_reports = peer_reports
         self._device_name = device_name
         # Whether the last send failed.
         self.failing = False
@@ -78,14 +87,13 @@ class ConnectionlessOutput(Generic[FrameSenderT]):
             self.sender.send(frame)
         except OSError as error:
             if not self.failing:
-                _LOGGER.warning("Device %s: cannot send: %s", self._device_name, error)
                 self.failing = True
-                self._report_reachable(False)
+                self._peer_reports.report_unreachable(str(error))
             return
         if self.failing:
             _LOGGER.info("Device %s: sending again", self._device_name)
             self.failing = False
-            self._report_reachable(True)
+            self._peer_reports.report_reachable()
 
     def close(self) -> None:
         self.sender.close()
@@ -132,6 +140,4 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[FrameSenderT]]):
                 # A config that can never build a sender (one stored before
                 # the check): retrying it would fail the same way.
                 raise OutputUnsupported(str(error)) from error
-        return ConnectionlessOutput(
-            sender, self._supervisor.report_reachable, self.name
-        )
+        return ConnectionlessOutput(sender, self._supervisor, self.name)

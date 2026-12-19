@@ -142,7 +142,9 @@ class Device(BaseRegistry, Generic[OutputT]):
 
     - _prepare(preparation): probe the device before its first connect
       (its type, its layout). Runs again only when asked to
-      (_prepare_again).
+      (_prepare_again). A device that can connect from what its config
+      holds (_can_connect_before_preparing) is prepared in the background
+      once its output is published instead.
     - _connect(attempt): open the output, blocking calls in the executor
       (_run_blocking).
     - _disconnect(output): close an output _connect returned.
@@ -164,7 +166,8 @@ class Device(BaseRegistry, Generic[OutputT]):
     bug, logged with its traceback. Once open, an output's send raises
     OutputLost when a connection-oriented output stopped working; a
     connectionless (UDP) one keeps sending and reports whether its peer
-    answers (report_reachable). No output catches and logs every frame.
+    answers (report_unreachable, report_reachable). No output catches and
+    logs every frame.
 
     The supervisor holds the output state (wanted, the published output,
     online); the device reads it from there. activate, deactivate, flush,
@@ -245,6 +248,7 @@ class Device(BaseRegistry, Generic[OutputT]):
                 close_output=self._disconnect,
                 online_changed=self._announce_online_state,
                 interrupt_open=self._interrupt_open,
+                prepare_published=self._prepare_published,
             ),
         )
 
@@ -567,8 +571,36 @@ class Device(BaseRegistry, Generic[OutputT]):
     async def _open_output(self, attempt: OpenAttempt) -> OutputT:
         """Prepare the device if it is not yet, then connect. Loop only.
         AddressLookupDevice looks its address up first."""
-        await self._prepare_once(attempt)
+        if not self._put_off_preparing(attempt):
+            await self._prepare_once(attempt)
         return await self._connect(attempt)
+
+    def _can_connect_before_preparing(self) -> bool:
+        """Whether an open may connect before the prepare hook has run,
+        from what the config already holds (a WLED's stored LED count).
+        The supervisor then prepares the device in the background once
+        the output is published. By default, no: the device is prepared
+        first. Called with device_lock held."""
+        return False
+
+    @final
+    def _put_off_preparing(self, attempt: OpenAttempt) -> bool:
+        """Whether this open connects without preparing first: the device
+        needs preparing, and can connect before it is. If so, attempt asks
+        the supervisor to prepare it once the output is published. Loop
+        only."""
+        with self.device_lock:
+            if not self._can_connect_before_preparing():
+                return False
+            if self._preparation_needed(attempt) is None:
+                return False
+        attempt.prepare_after_publishing()
+        return True
+
+    async def _prepare_published(self, attempt: OpenAttempt) -> None:
+        """Prepare the device behind the output attempt published
+        (OutputHooks.prepare_published). Loop only."""
+        await self._prepare_once(attempt)
 
     @final
     async def _prepare_once(self, attempt: OpenAttempt) -> None:
@@ -962,8 +994,22 @@ class AddressLookupDevice(Device[OutputT]):
                     # The same host at a new address may be another device.
                     self._prepare_again()
                 self._destination = destination
-        await self._prepare_at_once(destination, attempt)
+        if not self._put_off_preparing(attempt):
+            await self._prepare_at_once(destination, attempt)
         return await self._connect_to(destination, attempt)
+
+    @override
+    async def _prepare_published(self, attempt: OpenAttempt) -> None:
+        """Prepare the device at the destination its published output was
+        opened to: a new destination makes attempt stale. Loop only."""
+        with self.device_lock:
+            if not attempt.is_current():
+                raise OutputNotReady("superseded before preparing")
+            destination = self._destination
+        if destination is None:
+            # Opened without an address (E1.31 multicast): nothing to probe.
+            return
+        await self._prepare_at_once(destination, attempt)
 
     @final
     async def _prepare_at_once(

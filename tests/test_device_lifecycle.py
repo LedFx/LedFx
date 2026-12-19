@@ -24,7 +24,11 @@ from ledfx.devices.output_supervisor import (
 )
 from ledfx.plugin_host import DeviceHost
 from ledfx.utils import BaseRegistry
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_output import (
+    device_core,
+    settle,
+    use_fast_retries,
+)
 
 # Seconds a test waits for the first retry, which comes after 1 s.
 RETRY_WAIT_S = 3
@@ -75,12 +79,18 @@ class StripDevice(Device[RecordingOutput]):
         self.opened: list[RecordingOutput] = []
         self.prepare_errors: list[Exception] = []
         self.connect_errors: list[Exception] = []
+        # Whether it connects before preparing, from its stored config.
+        self.connects_before_preparing = False
 
     @override
     async def _prepare(self, preparation: Preparation) -> None:
         self.steps.append("prepare")
         if self.prepare_errors:
             raise self.prepare_errors.pop(0)
+
+    @override
+    def _can_connect_before_preparing(self) -> bool:
+        return self.connects_before_preparing
 
     @override
     async def _connect(self, attempt: OpenAttempt) -> RecordingOutput:
@@ -263,6 +273,38 @@ async def test_a_failed_prepare_takes_the_device_offline_and_is_retried() -> Non
             await asyncio.sleep(0.01)
     await settle(device)
     assert device.steps == ["prepare", "prepare", "connect 1"] and device.online
+
+
+async def test_a_device_that_connects_first_streams_and_is_offline_while_its_prepare_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_fast_retries(monkeypatch)
+    device = strip()
+    device.connects_before_preparing = True
+    device.prepare_errors = [OutputNotReady("no answer")] * 2
+    device.activate()
+    await settle(device)
+    assert device.steps[:2] == ["connect 1", "prepare"]
+    device.flush(frame())
+    assert len(device.opened[0].frames) == 1
+    async with asyncio.timeout(RETRY_WAIT_S):
+        # Its sends go out, but nothing says the device answers.
+        while device.online:
+            await asyncio.sleep(0.01)
+        while device.steps.count("prepare") < 3:
+            await asyncio.sleep(0.01)
+        while not device.online:
+            await asyncio.sleep(0.01)
+    assert len(device.opened) == 1
+    # Prepared now: the next open neither prepares nor waits for it.
+    device.deactivate()
+    await settle(device)
+    device.activate()
+    await settle(device)
+    assert device.steps[-1] == "connect 2"
+    assert device.steps.count("prepare") == 3
+    device.deactivate()
+    await settle(device)
 
 
 async def test_a_lost_output_is_closed_and_reopened() -> None:

@@ -5,8 +5,21 @@ import asyncio
 from typing import Protocol
 from unittest.mock import MagicMock
 
+import pytest
+
 # Seconds a test waits for a supervisor to settle before it fails.
 SETTLE_TIMEOUT_S = 2.0
+# Retry delays short enough for a test to wait out, growing as the real
+# ones do.
+FAST_RETRY_DELAYS = (0.05, 0.1, 0.2)
+
+
+def use_fast_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Have the devices built from here on retry their output (and their
+    background prepare) after FAST_RETRY_DELAYS, not after seconds."""
+    monkeypatch.setattr(
+        "ledfx.devices.output_supervisor.RETRY_DELAYS", FAST_RETRY_DELAYS
+    )
 
 
 def device_core() -> MagicMock:

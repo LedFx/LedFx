@@ -218,9 +218,7 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
         # it under the same lock.
         with self.device_lock:
             sender = self._make_sender(destination)
-        return ConnectionlessOutput(
-            sender, self._supervisor.report_reachable, self.name
-        )
+        return ConnectionlessOutput(sender, self._supervisor, self.name)
 
     def _make_sender(self, destination: IPv4Address | None) -> E131Output:
         """Build the serviced sender to destination, or with None to each
