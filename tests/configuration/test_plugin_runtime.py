@@ -284,7 +284,7 @@ async def test_wled_boot_keeps_the_stored_custom_name() -> None:
     from unittest.mock import AsyncMock, MagicMock, patch
 
     from ledfx.configuration.store import ConfigStore
-    from ledfx.devices import Device, NetworkedDevice
+    from ledfx.devices import Device
     from ledfx.utils import RegistryLoader
 
     config = {"name": "My Strip", "ip_address": "10.0.0.2", "pixel_count": 10}
@@ -299,11 +299,7 @@ async def test_wled_boot_keeps_the_stored_custom_name() -> None:
     wled.get_config = AsyncMock(
         return_value={"name": "WLED-ABC", "leds": {"count": 50, "rgbw": True}, "vid": 1}
     )
-    with (
-        patch("ledfx.devices.wled.WLED", return_value=wled),
-        patch.object(NetworkedDevice, "async_initialize", AsyncMock()),
-    ):
-        device._destination = "10.0.0.2"
+    with patch("ledfx.devices.wled.WLED", return_value=wled):
         await device.async_initialize()
 
     saved = json.loads(ConfigStore.serialise(ledfx.config_store))

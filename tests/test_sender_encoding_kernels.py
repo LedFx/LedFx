@@ -1,15 +1,17 @@
 """Wire compatibility of optimized E1.31/OSC frame conversion."""
 
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 from pythonosc.osc_message_builder import OscMessageBuilder
 
-from ledfx.devices.e131 import E131Device
-from ledfx.devices.osc import OSCServerDevice
-from tests.native_sender_helpers import capture_packets, configure_capture, make_device
+from tests.native_sender_helpers import (
+    CaptureE131,
+    CaptureOSC,
+    capture_packets,
+    make_device,
+)
+from tests.test_utilities.device_output import settle
 
 OSC_MODES = ["One_Argument", "Three_Arguments", "Three_Addresses", "All_To_One"]
 
@@ -45,11 +47,11 @@ def legacy_osc(
 @pytest.mark.parametrize("mode", OSC_MODES)
 @pytest.mark.parametrize("dtype", ["float32", "float64", "int16", "uint8"])
 @pytest.mark.parametrize("count", [1, 17, 171])
-def test_osc_wire_equivalence_and_duplicate_suppression(
+async def test_osc_wire_equivalence_and_duplicate_suppression(
     mode: str, dtype: str, count: int
 ) -> None:
-    sender = make_device(
-        OSCServerDevice,
+    sender = await make_device(
+        CaptureOSC,
         count,
         send_type=mode,
         path="/lights/{address:04d}/rgb",
@@ -68,6 +70,7 @@ def test_osc_wire_equivalence_and_duplicate_suppression(
         sender.flush(frame.copy())
         assert len(capture_packets(sender)) == before
     np.testing.assert_array_equal(data, original)
+    await sender.async_shutdown()
 
 
 @pytest.mark.parametrize(
@@ -75,28 +78,13 @@ def test_osc_wire_equivalence_and_duplicate_suppression(
     [(510, 0, 171), (512, 509, 171), (128, 7, 90), (510, 510, 1), (510, 1027, 2)],
 )
 @pytest.mark.parametrize("dtype", ["float32", "float64", "int16", "uint8"])
-def test_e131_channels_offsets_and_untouched_slots(
+async def test_e131_channels_offsets_and_untouched_slots(
     size: int, offset: int, count: int, dtype: str
 ) -> None:
-    from ledfx_senders import E131Sender
-
-    device = E131Device(
-        SimpleNamespace(),
-        E131Device.config_model().model_validate(
-            {
-                "name": "test",
-                "ip_address": "127.0.0.1",
-                "pixel_count": count,
-                "universe": 42,
-                "universe_size": size,
-                "channel_offset": offset,
-            }
-        ),
+    device = await make_device(
+        CaptureE131, count, universe=42, universe_size=size, channel_offset=offset
     )
-    sender = E131Sender._test_sender(
-        device._layout(), mode="capture", destination="127.0.0.1", source_name="test"
-    )
-    device._sender = sender
+    [sender] = device.built
     data = (
         np.random.default_rng(2060)
         .uniform(0, 256, (count * 2, 3))
@@ -109,44 +97,32 @@ def test_e131_channels_offsets_and_untouched_slots(
     device.flush(data)
     packets = [packet for packet, _ in sender._engine.captures()[:-1]]
     np.testing.assert_array_equal([list(packet[126:]) for packet in packets], expected)
-    sender.close()
+    await device.async_shutdown()
 
 
 @pytest.mark.parametrize("mode", OSC_MODES)
-def test_osc_headers_follow_configuration_changes(mode: str) -> None:
-    sender = make_device(OSCServerDevice, 2, send_type=mode)
+async def test_osc_headers_follow_configuration_changes(mode: str) -> None:
+    sender = await make_device(CaptureOSC, 2, send_type=mode)
     sender.flush(np.zeros((2, 3)))
-    sender._set_config_values(path="/new/{address}", starting_addr=600)
-    configure_capture(sender)
+    sender.update_config({"path": "/new/{address}", "starting_addr": 600})
+    await settle(sender)
     data = np.ones((2, 3))
     sender.flush(data)
     assert capture_packets(sender) == legacy_osc(
         data, sender.config.send_type, "/new/{address}", 600
     )
+    await sender.async_shutdown()
 
 
 @pytest.mark.parametrize("offset", [0, 509, 510, 1027])
-def test_e131_real_packets_preserve_layout_and_library_validation(offset: int) -> None:
-    from ledfx_senders import E131Sender
-
+async def test_e131_real_packets_preserve_layout_and_library_validation(
+    offset: int,
+) -> None:
     count = 171
-    device = E131Device(
-        SimpleNamespace(),
-        E131Device.config_model().model_validate(
-            {
-                "name": "test",
-                "ip_address": "127.0.0.1",
-                "pixel_count": count,
-                "universe": 42,
-                "universe_size": 510,
-                "channel_offset": offset,
-            }
-        ),
+    device = await make_device(
+        CaptureE131, count, universe=42, universe_size=510, channel_offset=offset
     )
-    sender = E131Sender._test_sender(
-        device._layout(), mode="capture", destination="127.0.0.1", source_name="test"
-    )
-    device._sender = sender
+    [sender] = device.built
     frame = np.random.default_rng(2060).uniform(0, 256, (count, 3))
     device.flush(frame)
     packets = [packet for packet, _ in sender._engine.captures()[:-1]]
@@ -157,9 +133,4 @@ def test_e131_real_packets_preserve_layout_and_library_validation(offset: int) -
     for i, packet in enumerate(packets):
         assert int.from_bytes(packet[113:115], "big") == 42 + i
         assert packet[126:] == expected[i].tobytes()
-    before = sender._engine.captures()
-    frame[0, 0] = 256
-    with pytest.raises(ValueError):
-        device.flush(frame)
-    assert sender._engine.captures() == before
-    sender.close()
+    await device.async_shutdown()

@@ -6,6 +6,7 @@ import asyncio
 import threading
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
+from ipaddress import IPv4Address
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -108,6 +109,12 @@ async def wait_until(condition: Callable[[], bool]) -> None:
             await asyncio.sleep(0.01)
 
 
+async def wait_until_offline(device: NanoleafDevice) -> None:
+    async with asyncio.timeout(2):
+        while device.online:
+            await asyncio.sleep(0.01)
+
+
 def flush_on_a_render_thread(device: NanoleafDevice, red: int) -> threading.Thread:
     render = threading.Thread(target=device.flush, args=(frame(red),), name="render")
     render.start()
@@ -167,7 +174,7 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
 
     with patch("ledfx.devices.nanoleaf.requests.put", side_effect=put):
         flush_on_a_render_thread(device, 9).join(2)
-        await wait_until(lambda: not device.is_online())
+        await wait_until_offline(device)
     assert not device.is_active()
     fired_events = [call.args[0] for call in core.events.fire_event.call_args_list]
     assert any(isinstance(event, DevicesUpdatedEvent) for event in fired_events)
@@ -212,7 +219,7 @@ async def test_a_failure_from_before_a_reactivation_leaves_the_device_online(
         assert sender is not None
         await asyncio.wait_for(sender, 2)
     assert device.is_active()
-    assert device.is_online()
+    assert device.online
 
 
 async def test_a_frame_waiting_when_the_address_changes_is_not_sent(
@@ -230,7 +237,7 @@ async def test_a_frame_waiting_when_the_address_changes_is_not_sent(
         await panel.wait_for_frames(1)
         await asyncio.sleep(0.05)
     assert panel.sent == [anim_data(1)]
-    assert panel.urls == [device.url(None, "127.0.0.1") + "/effects"]
+    assert panel.urls == [device.url(None, IPv4Address("127.0.0.1")) + "/effects"]
 
 
 @pytest.fixture

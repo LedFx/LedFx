@@ -1,24 +1,26 @@
 import asyncio
 import logging
 import socket
-import threading
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import Literal
+from ipaddress import IPv4Address
+from typing import Annotated, Literal
 
 import numpy as np
 import requests
 from ledfx_senders import NanoleafSender
 from numpy.typing import NDArray
 from pydantic import Field
+from pydantic.json_schema import SkipJsonSchema
 from requests import ConnectTimeout, ReadTimeout
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED
+from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, resolve_destination
+from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice
+from ledfx.devices.addresses import Host, address_text, look_up
+from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.loop_thread import GenerationTicket, apply_if_current, call_on_loop
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,7 +64,7 @@ def put_tcp_frame(url: str, anim_data: str) -> requests.Response:
     )
 
 
-class NanoleafDevice(NetworkedDevice):
+class NanoleafDevice(LegacyNetworkedDevice):
     """
     Dedicated Nanoleaf device support
     This class fetches its config (px count, etc) from the Nanoleaf device
@@ -70,18 +72,27 @@ class NanoleafDevice(NetworkedDevice):
     """
 
     class Config(NetworkedDevice.Config):
-        ip_address: str = Field(
+        ip_address: Annotated[Host, OutputSetting()] = Field(
             description="Hostname or IP address of the device",
             json_schema_extra={X_REQUIRED: True},
         )
-        port: int = Field(16021, description="port")
-        udp_port: int = Field(60222, description="port")
-        auth_token: str | None = Field(
+        port: Annotated[int, OutputSetting()] = Field(16021, description="port")
+        udp_port: Annotated[int, OutputSetting()] = Field(60222, description="port")
+        auth_token: Annotated[str | None, OutputSetting()] = Field(
             None, description="Auth token", json_schema_extra={X_OMIT_DEFAULT: True}
         )
-        sync_mode: Literal["TCP", "UDP"] = Field(
+        sync_mode: Annotated[Literal["TCP", "UDP"], OutputSetting()] = Field(
             "UDP", description="Streaming protocol to Nanoleaf device"
         )
+        # Read from the device at setup, not set by the user: left out of
+        # the schema.
+        model: Annotated[SkipJsonSchema[str | None], OutputSetting()] = Field(
+            None, json_schema_extra={X_OMIT_DEFAULT: True}
+        )
+        pixel_layout: Annotated[
+            SkipJsonSchema[list[dict[str, int]] | None], OutputSetting()
+        ] = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+        pixel_count: Annotated[SkipJsonSchema[int], OutputSetting()] = Field(1, ge=1)
 
     config = TypedConfig(Config)
 
@@ -92,7 +103,6 @@ class NanoleafDevice(NetworkedDevice):
         super().__init__(ledfx, config)
         self._device_type = "Nanoleaf"
         self.status = {}
-        self.device_lock = threading.RLock()
         self._generation = 0
         # TCP mode: the newest frame not yet sent, and whether the loop is
         # sending frames (one PUT at a time). Both guarded by device_lock.
@@ -100,31 +110,18 @@ class NanoleafDevice(NetworkedDevice):
         self._sending_tcp_frames = False
         self._tcp_sender_task: asyncio.Task[None] | None = None
 
-    OUTPUT_KEYS = (
-        "ip_address",
-        "port",
-        "auth_token",
-        "sync_mode",
-        "udp_port",
-        "model",
-        "pixel_layout",
-        "pixel_count",
-    )
-
-    @contextmanager
-    def _config_update_context(self, config: dict[str, object]) -> Iterator[None]:
-        with self.device_lock, super()._config_update_context(config):
-            yield
-
     def config_updated(self, config):
+        super().config_updated(config)
         with self.device_lock:
             if self._output_changed():
                 self._replace_output()
-                self._built_settings = self._output_settings()
                 super().activate()
 
-    def url(self, token: str | None, destination: str | None = None) -> str:
-        return f"http://{destination or self.config.ip_address}:{self.config.port}/api/v1/{token}"
+    def url(self, token: str | None, destination: IPv4Address | None = None) -> str:
+        host = (
+            self.config.ip_address if destination is None else address_text(destination)
+        )
+        return f"http://{host}:{self.config.port}/api/v1/{token}"
 
     @override
     async def resolve_address(
@@ -133,10 +130,8 @@ class NanoleafDevice(NetworkedDevice):
         with self.device_lock:
             address, generation = self.config.ip_address, self._generation
         try:
-            destination = await resolve_destination(
-                self._ledfx.loop, self._ledfx.thread_executor, address
-            )
-        except ValueError as error:
+            destination = await look_up(address, self._ledfx.thread_executor)
+        except OutputNotReady as error:
             with self.device_lock:
                 if generation == self._generation and address == self.config.ip_address:
                     self._online = False
@@ -157,15 +152,18 @@ class NanoleafDevice(NetworkedDevice):
     def setup_subdevice(self):
         self.activate()
 
-    def _replace_output(self, destination: str | None = None) -> None:
-        destination = destination or socket.gethostbyname(self.config.ip_address)
+    def _replace_output(self, destination: IPv4Address | None = None) -> None:
+        if destination is None:
+            # Blocking, on the loop: track A moves it off.
+            destination = IPv4Address(socket.gethostbyname(self.config.ip_address))
         candidate = None
         if self.config.sync_mode == "UDP":
-            version = 1 if getattr(self.config, "model") == LightPanelModel else 2  # noqa: B009 - stored extra
-            pixel_layout = getattr(self.config, "pixel_layout")  # noqa: B009 - stored extra
+            version = 1 if self.config.model == LightPanelModel else 2
+            # Empty until setup reads the layout from the device.
+            pixel_layout = self.config.pixel_layout or []
             panel_ids = tuple(panel["panelId"] for panel in pixel_layout)
             candidate = NanoleafSender(
-                destination=destination,
+                destination=address_text(destination),
                 port=self.config.udp_port,
                 version=version,
                 panel_ids=panel_ids,
@@ -318,7 +316,7 @@ class NanoleafDevice(NetworkedDevice):
             _LOGGER.warning("%s WriteTCP failure: %s", self.name, error)
 
     @override
-    async def async_shutdown(self) -> None:
+    async def _drain(self) -> None:
         """Send the last frame, the black one the virtuals flushed at
         shutdown, before the core stops the executor."""
         # Let a sender queued by that flush start.
@@ -332,7 +330,8 @@ class NanoleafDevice(NetworkedDevice):
             if self.config.sync_mode == "UDP":
                 self.write_udp(data)
                 return
-            pixel_layout = getattr(self.config, "pixel_layout")  # noqa: B009 - stored extra
+            # Empty until setup reads the layout from the device.
+            pixel_layout = self.config.pixel_layout or []
             for panel, col in zip(pixel_layout, data.astype(int).clip(0, 255)):
                 self.status[panel["panelId"]] = col.tolist()
             if self.config.sync_mode == "TCP":

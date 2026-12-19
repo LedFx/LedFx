@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 
 import pytest
@@ -10,6 +11,7 @@ from ledfx.configuration.migrations import (
 )
 from ledfx.configuration.migrations.legacy import LEGACY_EFFECT_IDS, legacy_to_v1
 from ledfx.configuration.migrations.v2 import SCENE_FIELDS
+from ledfx.configuration.migrations.v3 import v2_to_v3
 from ledfx.configuration.models import Scene
 
 LEGACY_DIR = os.path.join(os.path.dirname(__file__), "legacy")
@@ -171,7 +173,7 @@ def test_v2_drops_runtime_keys() -> None:
     out = run_migrations(
         {"schema_version": 1, "hosts": ["1.2.3.4"], "ledfx_presets": {}, "port": 1}
     )
-    assert out == {"schema_version": 2, "port": 1}
+    assert out == {"schema_version": CURRENT_SCHEMA_VERSION, "port": 1}
 
 
 def test_v2_scene_fields_match_the_scene_model() -> None:
@@ -232,3 +234,127 @@ def test_v2_strips_and_logs_triggers_without_a_spotify_entry(
     }
     assert out["integrations"] == []
     assert "abc-1000" in caplog.text
+
+
+def _e131(address: object) -> dict[str, object]:
+    return {
+        "id": "strip",
+        "type": "e131",
+        "config": {"name": "Strip", "ip_address": address},
+    }
+
+
+@pytest.mark.parametrize(
+    ("address", "migrated"),
+    [
+        ("multicast", {"name": "Strip", "transmission": "multicast"}),
+        (" MultiCast ", {"name": "Strip", "transmission": "multicast"}),
+        ("239.255.0.1", {"name": "Strip", "transmission": "multicast"}),
+        ("239.255.255.255", {"name": "Strip", "transmission": "multicast"}),
+        (
+            "192.0.2.5",
+            {"name": "Strip", "transmission": "unicast", "ip_address": "192.0.2.5"},
+        ),
+        # A fixed group outside sACN's 239.255.0.0/16 keeps its one
+        # destination: multicast would send to the sACN groups instead.
+        (
+            "239.0.0.1",
+            {"name": "Strip", "transmission": "unicast", "ip_address": "239.0.0.1"},
+        ),
+        (
+            "239.1.2.3",
+            {"name": "Strip", "transmission": "unicast", "ip_address": "239.1.2.3"},
+        ),
+        (
+            "224.0.0.5",
+            {"name": "Strip", "transmission": "unicast", "ip_address": "224.0.0.5"},
+        ),
+        (
+            "wled-kitchen.local",
+            {
+                "name": "Strip",
+                "transmission": "unicast",
+                "ip_address": "wled-kitchen.local",
+            },
+        ),
+        # Spaces are dropped for unicast too: a Host refuses them.
+        (
+            " 192.0.2.5 ",
+            {"name": "Strip", "transmission": "unicast", "ip_address": "192.0.2.5"},
+        ),
+    ],
+)
+def test_v3_gives_e131_devices_a_transmission(
+    address: str, migrated: dict[str, object]
+) -> None:
+    out = v2_to_v3({"devices": [_e131(address)]})
+    assert out["devices"] == [{"id": "strip", "type": "e131", "config": migrated}]
+
+
+@pytest.mark.parametrize("address", ["239.255.0.1", "239.255.255.255"])
+def test_v3_logs_a_multicast_address_it_replaces(
+    address: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO):
+        v2_to_v3({"devices": [_e131(address)]})
+    assert address in caplog.text and "multicast" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"name": "Strip", "transmission": "multicast"},
+        {"name": "Strip", "transmission": "unicast", "ip_address": "192.0.2.5"},
+        # A multicast config that kept the unicast address it had.
+        {"name": "Strip", "transmission": "multicast", "ip_address": "192.0.2.5"},
+    ],
+)
+def test_v3_leaves_an_entry_that_has_a_transmission_alone(
+    config: dict[str, object],
+) -> None:
+    entry = {"id": "strip", "type": "e131", "config": config}
+    assert v2_to_v3({"devices": [entry]}) == {"devices": [entry]}
+
+
+@pytest.mark.parametrize("address", ["multicast", "239.1.2.3", "192.0.2.5"])
+def test_v3_twice_is_v3_once(address: str) -> None:
+    once = v2_to_v3({"devices": [_e131(address)]})
+    assert v2_to_v3(once) == once
+
+
+def test_new_format_entries_without_a_schema_version_keep_their_transmission() -> None:
+    # An import file written by hand, or by a client that drops the
+    # version: it counts as the oldest schema and runs every step.
+    entry = {
+        "id": "strip",
+        "type": "e131",
+        "config": {"name": "Strip", "transmission": "multicast"},
+    }
+    out = run_migrations({"devices": [entry]})
+    assert out["devices"] == [entry]
+
+
+def test_v3_leaves_other_devices_and_malformed_entries_alone() -> None:
+    wled = {"id": "w", "type": "wled", "config": {"ip_address": "multicast"}}
+    no_config = {"id": "e", "type": "e131"}
+    raw: dict[str, object] = {"devices": ["junk", wled, no_config], "port": 1}
+    assert v2_to_v3(raw) == raw
+
+
+def test_v3_does_not_mutate_its_input() -> None:
+    raw: dict[str, object] = {"devices": [_e131("multicast")]}
+    before = json.dumps(raw, sort_keys=True)
+    v2_to_v3(raw)
+    assert json.dumps(raw, sort_keys=True) == before
+
+
+def test_a_v2_config_migrates_to_v3() -> None:
+    out = run_migrations({"schema_version": 2, "devices": [_e131("multicast")]})
+    assert out["schema_version"] == 3
+    assert out["devices"] == [
+        {
+            "id": "strip",
+            "type": "e131",
+            "config": {"name": "Strip", "transmission": "multicast"},
+        }
+    ]

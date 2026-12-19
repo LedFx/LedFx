@@ -510,37 +510,6 @@ def empty_queue(pending: queue.Queue[QueuedItem]) -> None:
         pending.task_done()
 
 
-async def resolve_destination(loop, executor, destination, port=7777, timeout=3):
-    """Uses asyncio's non blocking DNS funcs to attempt domain lookup
-
-    Args:
-        loop: ledfx event loop (ledfx.loop)
-        executor: ledfx executor (ledfx.thread_executor)
-        destination (string): The domain name to be resolved.
-        timeout, optional (int/float): timeout for the operation
-
-    Returns:
-        On success: string containing the resolved IP address.
-        On failure: boolean false.
-    """
-    try:
-        ipaddress.ip_address(destination)
-        return destination
-
-    except ValueError:
-        cleaned_dest = destination.rstrip(".")
-        try:
-            dest = await loop.run_in_executor(
-                executor, socket.gethostbyname, cleaned_dest
-            )
-            _LOGGER.debug("Resolved %s to %s", cleaned_dest, dest)
-            return dest
-            # dest = await loop.getaddrinfo(cleaned_dest, port)
-            # return dest[0][4][0]
-        except socket.gaierror:
-            raise ValueError(f"Failed to resolve destination {cleaned_dest}")
-
-
 def read_ledfx_dotenv():
     """
     Loads the environment variables from the ledfx.env file.

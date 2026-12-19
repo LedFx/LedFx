@@ -1660,38 +1660,10 @@
       "severity": "error"
     },
     {
-      "column": 25,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
       "column": 28,
       "path": "ledfx/devices/__init__.py",
       "name": "no-matching-overload",
       "concise_description": "No matching overload found for function `numpy._core.numeric.roll` called with arguments: (Unknown | None, Unknown, axis=Literal[0])",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
       "severity": "error"
     },
     {
@@ -1706,13 +1678,6 @@
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`_cleanup_virtual_from_scenes` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`sub_v` is missing an annotation for parameter `name`",
       "severity": "error"
     },
     {
@@ -1734,13 +1699,6 @@
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`resolve_address` is missing an annotation for parameter `success_callback`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/__init__.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `NetworkedDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
@@ -1769,27 +1727,6 @@
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 23,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/__init__.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `SerialDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/__init__.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `SerialDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
@@ -2052,20 +1989,6 @@
       "severity": "error"
     },
     {
-      "column": 21,
-      "path": "ledfx/devices/adalight.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/devices/adalight.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `write`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/devices/ddp.py",
       "name": "implicit-any-parameter",
@@ -2077,13 +2000,6 @@
       "path": "ledfx/devices/ddp.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/ddp.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `DDPDevice.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
@@ -2112,27 +2028,6 @@
       "path": "ledfx/devices/e131.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/e131.py",
-      "name": "bad-override",
-      "concise_description": "Class member `E131Device.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/e131.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `E131Device.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/e131.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `E131Device.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
@@ -3782,20 +3677,6 @@
     },
     {
       "column": 9,
-      "path": "ledfx/devices/open_pixel_control.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenPixelControl.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/open_pixel_control.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenPixelControl.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
       "path": "ledfx/devices/openrgb.py",
       "name": "bad-override",
       "concise_description": "Class member `OpenRGB.CONFIG_SCHEMA` overrides parent class `NetworkedDevice` in an inconsistent manner",
@@ -4058,69 +3939,6 @@
       "path": "ledfx/devices/wled.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/devices/wled.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "bad-override",
-      "concise_description": "Class member `WLEDDevice.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.resolve_address` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/wled.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.add_postamble` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.async_initialize` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
@@ -14586,27 +14404,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`resolve_destination` is missing an annotation for parameter `executor`",
-      "severity": "error"
-    },
-    {
-      "column": 47,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_destination` is missing an annotation for parameter `destination`",
-      "severity": "error"
-    },
-    {
-      "column": 60,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_destination` is missing an annotation for parameter `port`",
-      "severity": "error"
-    },
-    {
-      "column": 71,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_destination` is missing an annotation for parameter `timeout`",
       "severity": "error"
     },
     {

@@ -86,7 +86,9 @@ class SchemaEndpoint(RestEndpoint):
         if not schemas:
             schemas = self.VALID_SCHEMAS
 
-        for schema in schemas:
+        # In a fixed order: a set's order changes with the hash seed, so the
+        # response's key order changed from one run to the next.
+        for schema in sorted(schemas):
             if schema == "devices":
                 response["devices"] = {}
                 # Generate all the device schema

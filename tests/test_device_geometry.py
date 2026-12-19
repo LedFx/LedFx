@@ -16,7 +16,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
-from ledfx.devices import Device
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.lifx import LifxDevice
 from ledfx.events import DeviceGeometryChangedEvent, Event
@@ -59,7 +58,7 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     stop_virtuals(core)
 
 
-def lamp(core: MagicMock) -> Device:
+def lamp(core: MagicMock) -> DummyDevice:
     device = core.devices.get(LAMP)
     assert isinstance(device, DummyDevice)
     return device

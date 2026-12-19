@@ -3,22 +3,23 @@
 import asyncio
 import logging
 import math
-import threading
-from collections.abc import Callable, Coroutine, Generator, Mapping
-from contextlib import AbstractContextManager, contextmanager
+from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, ClassVar, Literal, TypeVar, cast
+from ipaddress import IPv4Address
+from typing import TYPE_CHECKING, Annotated, Literal, TypeVar, cast
 
 import numpy as np
 import requests
 from ledfx_senders import HueSender
 from numpy.typing import NDArray
 from pydantic import Field
+from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED
+from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.devices import Device, NetworkedDevice
+from ledfx.devices import LegacyDevice, LegacyNetworkedDevice, NetworkedDevice
+from ledfx.devices.addresses import Host, address_text
 from ledfx.loop_thread import GenerationTicket
 
 if TYPE_CHECKING:
@@ -30,7 +31,7 @@ _T = TypeVar("_T")
 
 @dataclass(frozen=True)
 class HueSettings:
-    destination: str
+    destination: IPv4Address
     bridge: str
     username: str = field(repr=False)
     psk_identity: bytes = field(repr=False)
@@ -87,11 +88,11 @@ def _text(value: object) -> str:
     return value
 
 
-class HueDevice(NetworkedDevice):
+class HueDevice(LegacyNetworkedDevice):
     """Publish a sender only after its zone and native connection succeed."""
 
     class Config(NetworkedDevice.Config):
-        ip_address: str = Field(
+        ip_address: Annotated[Host, OutputSetting()] = Field(
             description="Hostname or IP address of the Hue bridge",
             json_schema_extra={X_REQUIRED: True},
         )
@@ -99,30 +100,41 @@ class HueDevice(NetworkedDevice):
             description="Entertainment zone group name",
             json_schema_extra={X_REQUIRED: True},
         )
-        udp_port: int = Field(2100, description="port")
+        udp_port: Annotated[int, OutputSetting()] = Field(2100, description="port")
+        # Written by the bridge setup (registration and the entertainment
+        # zone), not by the user: left out of the schema.
+        username: Annotated[SkipJsonSchema[str | None], OutputSetting()] = Field(
+            None, json_schema_extra={X_OMIT_DEFAULT: True}
+        )
+        clientkey: Annotated[SkipJsonSchema[str | None], OutputSetting()] = Field(
+            None, json_schema_extra={X_OMIT_DEFAULT: True}
+        )
+        hue_application_id: Annotated[SkipJsonSchema[str | None], OutputSetting()] = (
+            Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+        )
+        entertainment_id: Annotated[SkipJsonSchema[str | None], OutputSetting()] = (
+            Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+        )
+        channel_ids: Annotated[
+            SkipJsonSchema[tuple[int, ...] | None], OutputSetting()
+        ] = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+        # Each channel's position in the zone, by channel id.
+        pixel_lights: Annotated[
+            SkipJsonSchema[dict[str, list[float]] | None], OutputSetting()
+        ] = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
 
     config = TypedConfig(Config)
-    OUTPUT_KEYS: ClassVar[tuple[str, ...]] = (
-        "ip_address",
-        "udp_port",
-        "username",
-        "clientkey",
-        "hue_application_id",
-        "entertainment_id",
-        "channel_ids",
-        "pixel_lights",
-    )
 
     def __init__(self, ledfx: "LedFxCore", config: PluginConfig) -> None:
         super().__init__(ledfx, config)
         self._device_type = "Hue"
-        self._destination = None
-        self._publication_lock = threading.RLock()
+        # Serialises zone start, stop and retirement across their awaits on
+        # the loop. device_lock (NetworkedDevice) guards what render threads
+        # read; this one is never held by a render thread.
         self._lifecycle_lock = asyncio.Lock()
         # activate, deactivate and a sender failure each advance
         # _output_generation (NetworkedDevice): each starts a new streaming
         # session, and work for an earlier session is stale.
-        self._requested = False
         # Session whose activation is running, so repeat activate() calls
         # during a multi-second zone start do not restart the zone.
         self._activating: GenerationTicket | None = None
@@ -140,20 +152,12 @@ class HueDevice(NetworkedDevice):
         self._recovery_task: asyncio.Task[None] | None = None
         self._online = False
 
-    @contextmanager
-    @override
-    def _config_update_context(
-        self, config: dict[str, object]
-    ) -> Generator[None, None, None]:
-        with self._publication_lock, super()._config_update_context(config):
-            yield
-
     @override
     def config_updated(self, config: Config) -> None:
+        super().config_updated(config)
         if self._output_changed():
             requested = self._requested
             self.deactivate()
-            self._built_settings = self._output_settings()
             if requested:
                 self.activate()
 
@@ -166,7 +170,7 @@ class HueDevice(NetworkedDevice):
     def _task_done(self, task: asyncio.Task[None]) -> None:
         self._lifecycle_tasks.discard(task)
         self._service_tasks.discard(task)
-        with self._publication_lock:
+        with self.device_lock:
             if self._recovery_task is task:
                 self._recovery_task = None
         if not task.cancelled() and task.exception() is not None:
@@ -190,22 +194,11 @@ class HueDevice(NetworkedDevice):
             raise asyncio.CancelledError
         return result
 
-    @property
     @override
-    def _destination_lock(self) -> AbstractContextManager[object, bool | None]:
-        return self._publication_lock
-
-    @override
-    def _use_destination(self, destination: str) -> None:
+    def _use_destination(self, destination: IPv4Address) -> None:
         """Keep the resolved bridge address; activation publishes the rest.
-        The caller holds _publication_lock."""
+        The caller holds device_lock."""
         self._destination = destination
-
-    @override
-    def _mark_unresolved(self, error: ValueError) -> None:
-        """The bridge address did not resolve. The caller holds
-        _publication_lock."""
-        self._online = False
 
     def _channel_ids(self) -> tuple[int, ...]:
         stored = self.config.as_dict()
@@ -237,7 +230,7 @@ class HueDevice(NetworkedDevice):
 
     def _sender_for_settings(self, settings: HueSettings) -> HueSender:
         return HueSender(
-            destination=settings.destination,
+            destination=address_text(settings.destination),
             psk_identity=settings.psk_identity,
             client_key=settings.client_key,
             entertainment_id=settings.entertainment_id,
@@ -312,7 +305,7 @@ class HueDevice(NetworkedDevice):
 
     @override
     def activate(self, *args: object, **kwargs: object) -> None:
-        with self._publication_lock:
+        with self.device_lock:
             if (
                 self._shutting_down
                 or self._sender is not None
@@ -325,7 +318,7 @@ class HueDevice(NetworkedDevice):
 
     def _activation_in_progress(self) -> bool:
         """Whether the current session's activation is running. The caller
-        holds _publication_lock."""
+        holds device_lock."""
         return self._activating is not None and self._activating.is_current()
 
     def _schedule_activation(self, session: GenerationTicket) -> None:
@@ -348,20 +341,20 @@ class HueDevice(NetworkedDevice):
         return True
 
     async def _activate_session(self, session: GenerationTicket) -> None:
-        with self._publication_lock:
+        with self.device_lock:
             if session.is_current():
                 self._activating = session
         try:
             await self._activate_session_locked(session)
         finally:
-            with self._publication_lock:
+            with self.device_lock:
                 if self._activating is session:
                     self._activating = None
 
     async def _activate_session_locked(self, session: GenerationTicket) -> None:
         async with self._lifecycle_lock:
             await self._drain_retirements()
-            with self._publication_lock:
+            with self.device_lock:
                 if (
                     not session.is_current()
                     or not self._requested
@@ -370,7 +363,7 @@ class HueDevice(NetworkedDevice):
                     return
             if not await self._retry_failed_cleanup():
                 return
-            with self._publication_lock:
+            with self.device_lock:
                 if (
                     not session.is_current()
                     or not self._requested
@@ -379,7 +372,7 @@ class HueDevice(NetworkedDevice):
                     return
             if self._destination is None:
                 await self.resolve_address()
-            with self._publication_lock:
+            with self.device_lock:
                 if (
                     not session.is_current()
                     or not self._requested
@@ -393,7 +386,7 @@ class HueDevice(NetworkedDevice):
             try:
                 await self._zone_action(lease, "start")
                 candidate = self._sender_for_settings(settings)
-                with self._publication_lock:
+                with self.device_lock:
                     current = session.is_current() and self._requested
                     if current:
                         self._candidate = candidate
@@ -412,19 +405,19 @@ class HueDevice(NetworkedDevice):
                     )
                     await self._await_owned(interruption)
                     raise
-                with self._publication_lock:
+                with self.device_lock:
                     if session.is_current() and self._requested:
                         self._sender = candidate
                         self._candidate = None
                         self._zone_lease = lease
                         self._online = True
-                        Device.activate(self)
+                        LegacyDevice.activate(self)
                         published = True
                 if published:
                     self._start_service(candidate, session)
             finally:
                 if not published:
-                    with self._publication_lock:
+                    with self.device_lock:
                         if self._candidate is candidate:
                             self._candidate = None
                     await self._cleanup_session(lease, candidate)
@@ -504,7 +497,7 @@ class HueDevice(NetworkedDevice):
         # The caller owns _lifecycle_lock throughout every close/stop, preserving
         # old rollback before successor zone start even under cancellation.
         while True:
-            with self._publication_lock:
+            with self.device_lock:
                 if not self._pending_retirements:
                     return
                 retirement = self._pending_retirements.pop(0)
@@ -517,7 +510,7 @@ class HueDevice(NetworkedDevice):
 
     def _queue_retirement(self, retirement: HueRetirement) -> None:
         def retire() -> None:
-            with self._publication_lock:
+            with self.device_lock:
                 claimed = retirement.claimed
             if claimed:
                 return
@@ -535,12 +528,12 @@ class HueDevice(NetworkedDevice):
 
     @override
     def is_activation_requested(self) -> bool:
-        with self._publication_lock:
+        with self.device_lock:
             return self._requested
 
     @override
     def deactivate(self) -> None:
-        with self._publication_lock:
+        with self.device_lock:
             retiring = self._output_generation.current()
             self._requested = False
             self._output_generation.next()
@@ -548,16 +541,17 @@ class HueDevice(NetworkedDevice):
             self._sender = self._candidate = None
             self._zone_lease = None
             self._online = False
-            Device.deactivate(self)
+            LegacyDevice.deactivate(self)
             retirement = self._register_retirement_locked(
                 lease, sender, candidate, retiring
             )
         self._queue_retirement(retirement)
 
+    @override
     def flush(self, data: NDArray[np.generic]) -> None:
         if not isinstance(data, np.ndarray):
             raise TypeError("Hue frames must be numpy arrays")
-        with self._publication_lock:
+        with self.device_lock:
             sender = self._sender
             session = self._output_generation.current()
         if sender is None:
@@ -568,7 +562,7 @@ class HueDevice(NetworkedDevice):
             self._sender_failed(sender, session)
 
     def _sender_failed(self, sender: HueSender, session: GenerationTicket) -> None:
-        with self._publication_lock:
+        with self.device_lock:
             if self._sender is not sender or not session.is_current():
                 return
             lease = self._zone_lease
@@ -576,7 +570,7 @@ class HueDevice(NetworkedDevice):
             self._zone_lease = None
             recovery_session = self._output_generation.next()
             self._online = False
-            Device.deactivate(self)
+            LegacyDevice.deactivate(self)
             retirement = self._register_retirement_locked(lease, sender, None, session)
             recover = self._requested
         self._queue_retirement(retirement)
@@ -586,7 +580,7 @@ class HueDevice(NetworkedDevice):
             )
 
     def _start_recovery(self, session: GenerationTicket) -> None:
-        with self._publication_lock:
+        with self.device_lock:
             if not session.is_current() or not self._requested:
                 return
             self._recovery_task = self._spawn(self._recover(session))
@@ -594,14 +588,14 @@ class HueDevice(NetworkedDevice):
     async def _recover(self, session: GenerationTicket) -> None:
         for delay in (0.25, 0.5, 1.0):
             await asyncio.sleep(delay)
-            with self._publication_lock:
+            with self.device_lock:
                 if not session.is_current() or not self._requested:
                     return
             try:
                 await self._activate_session(session)
             except Exception:  # noqa: BLE001 - cleanup must outlive failed transports
                 _LOGGER.warning("Hue recovery attempt failed")
-            with self._publication_lock:
+            with self.device_lock:
                 if self._sender is not None:
                     return
 
@@ -609,7 +603,7 @@ class HueDevice(NetworkedDevice):
         task = self._ledfx.loop.create_task(self._service(sender, session))
         self._service_tasks.add(task)
         task.add_done_callback(self._task_done)
-        with self._publication_lock:
+        with self.device_lock:
             current = self._sender is sender and session.is_current()
             previous = self._service_task if current else None
             if current:
@@ -621,7 +615,7 @@ class HueDevice(NetworkedDevice):
             task.cancel()
 
     def _stop_service(self) -> None:
-        with self._publication_lock:
+        with self.device_lock:
             task = self._service_task
             self._service_task = None
             self._service_session = None
@@ -631,7 +625,7 @@ class HueDevice(NetworkedDevice):
     async def _service(self, sender: HueSender, session: GenerationTicket) -> None:
         while True:
             await asyncio.sleep(0.1)
-            with self._publication_lock:
+            with self.device_lock:
                 if self._sender is not sender or not session.is_current():
                     return
             try:
@@ -641,10 +635,13 @@ class HueDevice(NetworkedDevice):
                 return
 
     @override
-    async def async_shutdown(self) -> None:
-        with self._publication_lock:
+    async def _stop_output(self) -> None:
+        with self.device_lock:
             self._shutting_down = True
         self.deactivate()
+
+    @override
+    async def _drain(self) -> None:
         # Flush callbacks queued from render threads before taking task snapshots.
         await asyncio.sleep(0)
         self._stop_service()
@@ -782,7 +779,7 @@ class HueDevice(NetworkedDevice):
     async def async_initialize(self) -> None:
         # Capture before DNS/executor awaits: the registry already exposes this
         # device to API updates. Never read live bridge credentials in a worker.
-        with self._publication_lock:
+        with self.device_lock:
             owner = self.config
             stored = owner.as_dict()
             settings = HueControlSettings(

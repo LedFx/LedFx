@@ -123,6 +123,7 @@ class LaunchpadDevice(MidiDevice):
         self._device_type = "Launchpad"
         _LOGGER.info("Launchpad device created")
 
+    @override
     def flush(self, data):
         success = self.lp.flush(data, self.config.alpha_options, self.config.diag)
         if not success:

@@ -1,5 +1,6 @@
 """Actual adapter boundaries retain session ownership and validate before I/O."""
 
+from ipaddress import IPv4Address
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -7,7 +8,7 @@ import numpy as np
 import pytest
 from ledfx_senders import HueSender, NanoleafSender
 
-from ledfx.devices.adalight import AdalightDevice
+from ledfx.devices.adalight import AdalightOutput
 from ledfx.devices.govee import Govee
 from ledfx.devices.hue import HueDevice
 from ledfx.devices.nanoleaf import NanoleafDevice
@@ -43,13 +44,16 @@ def hue_device(sender: HueSender) -> HueDevice:
     return device
 
 
+def rgb_order() -> str:
+    return "RGB"
+
+
 def test_adalight_adapter_preserves_inclusive_count() -> None:
-    device = object.__new__(AdalightDevice)
-    device.serial = MagicMock()
-    device.color_order = "RGB"
-    device.flush(np.array([[1, 2, 3]]))
-    device.serial.write.assert_called_once_with(b"Ada\0\0\x55\1\2\3")
-    assert isinstance(device.serial.write.call_args.args[0], bytes)
+    port = MagicMock()
+    output = AdalightOutput(port, rgb_order)
+    output.send(np.array([[1, 2, 3]]))
+    port.write.assert_called_once_with(b"Ada\0\0\x55\1\2\3")
+    assert isinstance(port.write.call_args.args[0], bytes)
 
 
 def test_govee_invalid_frame_never_reaches_shared_socket() -> None:
@@ -103,7 +107,7 @@ def test_zengge_converts_only_first_pixel() -> None:
     frame = FirstPixelOnly()
     device = object.__new__(ZenggeDevice)
     device.bulb = MagicMock()
-    device.flush(frame)
+    device.flush(frame)  # pyrefly: ignore[bad-argument-type]
     device.bulb.setRgb.assert_called_once_with(1, 255, 17)
 
 
@@ -120,7 +124,7 @@ def test_nanoleaf_udp_uses_native_sender_and_rejects_short_frame() -> None:
             "pixel_count": 2,
         }
     )
-    device = NanoleafDevice(SimpleNamespace(), config)
+    device = NanoleafDevice(MagicMock(), config)
     device._sender = native
     device.flush(np.array([[17, 34, 51], [68, 85, 102]]))
     assert native._engine.captures()[0][0] == bytes.fromhex(
@@ -149,7 +153,7 @@ def test_nanoleaf_failed_replacement_preserves_live_sender() -> None:
         destination="127.0.0.1", port=60222, version=1, panel_ids=(7,), mode="capture"
     )
     device._sender = original
-    device._destination = "127.0.0.1"
+    device._destination = IPv4Address("127.0.0.1")
     with (
         patch(
             "ledfx.devices.nanoleaf.requests.put",
@@ -196,14 +200,14 @@ async def test_nanoleaf_dns_failure_stale_result_and_callback_ownership() -> Non
         destination="127.0.0.1", port=60222, version=1, panel_ids=(7,), mode="capture"
     )
     device._sender = original
-    device._destination = "127.0.0.1"
+    device._destination = IPv4Address("127.0.0.1")
     device._active = True
     try:
         with (
-            patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"),
+            patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")),
             patch(
-                "ledfx.devices.nanoleaf.resolve_destination",
-                return_value="127.0.0.2",
+                "ledfx.devices.nanoleaf.look_up",
+                return_value=IPv4Address("127.0.0.2"),
                 create=True,
             ),
             patch(
@@ -213,23 +217,23 @@ async def test_nanoleaf_dns_failure_stale_result_and_callback_ownership() -> Non
             pytest.raises(OSError, match="candidate failed"),
         ):
             await device.resolve_address()
-        assert device._destination == "127.0.0.1"
+        assert device._destination == IPv4Address("127.0.0.1")
         assert device._sender is original and not original.closed
 
-        async def stale(*args: object) -> str:
+        async def stale(*args: object) -> IPv4Address:
             device.deactivate()
-            return "127.0.0.3"
+            return IPv4Address("127.0.0.3")
 
         with (
-            patch("ledfx.devices.resolve_destination", side_effect=stale),
+            patch("ledfx.devices.look_up", side_effect=stale),
             patch(
-                "ledfx.devices.nanoleaf.resolve_destination",
+                "ledfx.devices.nanoleaf.look_up",
                 side_effect=stale,
                 create=True,
             ),
         ):
             await device.resolve_address()
-        assert device._destination == "127.0.0.1"
+        assert device._destination == IPv4Address("127.0.0.1")
         assert device._sender is None and original.closed
         finished = threading.Event()
 
@@ -244,15 +248,15 @@ async def test_nanoleaf_dns_failure_stale_result_and_callback_ownership() -> Non
             worker.join(2)
 
         with (
-            patch("ledfx.devices.resolve_destination", return_value="127.0.0.4"),
+            patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.4")),
             patch(
-                "ledfx.devices.nanoleaf.resolve_destination",
-                return_value="127.0.0.4",
+                "ledfx.devices.nanoleaf.look_up",
+                return_value=IPv4Address("127.0.0.4"),
                 create=True,
             ),
         ):
             await device.resolve_address(callback)
-        assert device._destination == "127.0.0.4" and finished.is_set()
+        assert device._destination == IPv4Address("127.0.0.4") and finished.is_set()
     finally:
         device.deactivate()
 
@@ -294,7 +298,7 @@ def test_nanoleaf_mode_changes_close_only_owned_sessions_and_rollback_rest_failu
         return candidate
 
     device._sender = original
-    device._destination = "127.0.0.1"
+    device._destination = IPv4Address("127.0.0.1")
     with (
         patch.object(device, "_virtuals_objs", list[object]()),
         patch("ledfx.devices.nanoleaf.NanoleafSender", side_effect=create),
@@ -509,7 +513,9 @@ async def test_nanoleaf_rejected_rest_never_replaces_healthy_session(
     candidate = NanoleafSender._test_sender(
         destination="127.0.0.2", port=60222, version=1, panel_ids=(7,), mode="capture"
     )
-    device._sender, device._destination, device._online = original, "127.0.0.1", True
+    device._sender = original
+    device._destination = IPv4Address("127.0.0.1")
+    device._online = True
     generation = device._generation
     try:
         with (
@@ -520,7 +526,7 @@ async def test_nanoleaf_rejected_rest_never_replaces_healthy_session(
                 return_value=SimpleNamespace(status_code=status),
             ),
             patch(
-                "ledfx.devices.nanoleaf.resolve_destination", return_value="127.0.0.2"
+                "ledfx.devices.nanoleaf.look_up", return_value=IPv4Address("127.0.0.2")
             ),
             pytest.raises(OSError, match="activation"),
         ):
@@ -529,7 +535,9 @@ async def test_nanoleaf_rejected_rest_never_replaces_healthy_session(
             else:
                 await device.resolve_address()
         assert candidate.closed and not original.closed
-        assert device._sender is original and device._destination == "127.0.0.1"
+        assert device._sender is original and device._destination == IPv4Address(
+            "127.0.0.1"
+        )
         assert device.config.ip_address == "127.0.0.1" and device._online
         assert device._generation == generation
         device.flush(np.array([[17, 34, 51]]))

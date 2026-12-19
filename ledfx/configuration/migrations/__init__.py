@@ -10,6 +10,7 @@ from collections.abc import Callable
 
 from ledfx.configuration.migrations.legacy import legacy_to_v1
 from ledfx.configuration.migrations.v2 import v1_to_v2
+from ledfx.configuration.migrations.v3 import v2_to_v3
 
 Migration = Callable[[dict[str, object]], dict[str, object]]
 
@@ -17,6 +18,7 @@ Migration = Callable[[dict[str, object]], dict[str, object]]
 MIGRATIONS: list[tuple[int, Migration]] = [
     (1, legacy_to_v1),
     (2, v1_to_v2),
+    (3, v2_to_v3),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1][0]
 

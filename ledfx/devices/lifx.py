@@ -28,7 +28,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_LEGACY, X_OMIT_DEFAULT, X_READONLY, Fps
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, SubVirtual
+from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice, SubVirtual
 from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.loop_thread import apply_if_current
 from ledfx.utils import AVAILABLE_FPS, async_fire_and_forget, generate_id
@@ -169,7 +169,7 @@ class LifxDetection:
     pixel_count: int | None = None
 
 
-class LifxDevice(NetworkedDevice):
+class LifxDevice(LegacyNetworkedDevice):
     """Unified LIFX device with auto-detection.
 
     Automatically detects device type (bulb, strip, matrix, or mirror) on
@@ -268,11 +268,11 @@ class LifxDevice(NetworkedDevice):
     async def _detect_device_type(self) -> None:
         """Detect the LIFX device's type, size and serial, and save them, unless
         the device's address changed while it was being read."""
-        with self._destination_lock:
+        with self.device_lock:
             lookup = self._address_lookup()
         await apply_if_current(
             self._read_device_type(lookup.address),
-            lock=self._destination_lock,
+            lock=self.device_lock,
             is_current=lookup.is_current,
             apply=self._use_detection,
             failure=LifxError,
@@ -405,7 +405,7 @@ class LifxDevice(NetworkedDevice):
 
     def _use_detection(self, detection: LifxDetection | None) -> None:
         """Take on what the device reported, and save it. The caller holds
-        _destination_lock."""
+        device_lock."""
         if detection is None:
             return
         self._lifx_type = detection.lifx_type
@@ -441,7 +441,7 @@ class LifxDevice(NetworkedDevice):
             self._set_config_values(pixel_count=detection.pixel_count)
 
     def _detection_failed(self, error: LifxError) -> None:
-        """The caller holds _destination_lock."""
+        """The caller holds device_lock."""
         _LOGGER.warning("LIFX %s: Detection failed: %s", self.config.name, error)
 
     @override
@@ -870,6 +870,7 @@ class LifxDevice(NetworkedDevice):
         except (LifxError, OSError) as e:
             _LOGGER.warning("LIFX %s: Light flush error: %s", self.config.name, e)
 
+    @override
     def flush(self, data):
         if self._animator:
             # Animation module (synchronous, high performance)

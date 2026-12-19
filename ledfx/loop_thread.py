@@ -212,7 +212,7 @@ async def apply_if_current(
 
     ``work`` is the blocking part, already handed to the executor: a
     ``loop.run_in_executor(executor, blocking_call)`` future, or a coroutine
-    that awaits one (``resolve_destination``). It is awaited without
+    that awaits one (``look_up`` in ledfx/devices/addresses.py). It is awaited without
     ``lock``, so no render thread or other caller waits on the network or
     the disk.
 

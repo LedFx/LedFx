@@ -1,8 +1,10 @@
 """Native Hue publication and bounded control-plane ownership."""
 
 import asyncio
+import logging
 import threading
 from collections.abc import AsyncIterator, Mapping
+from ipaddress import IPv4Address
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -21,6 +23,7 @@ from ledfx.devices.hue import (
     HueRetirement,
     HueSettings,
 )
+from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import GenerationTicket
 from ledfx.virtuals import Virtual
@@ -129,7 +132,7 @@ async def hue_device(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[HueFixtur
         ),
         config(),
     )
-    device._destination = "127.0.0.1"
+    device._destination = IPv4Address("127.0.0.1")
     actions: list[str] = []
     senders: list[ControlledSender] = []
     settings: list[HueSettings] = []
@@ -338,10 +341,13 @@ def test_https_request_is_bounded(failure: Exception) -> None:
 
 
 async def test_default_device_shutdown_is_noop() -> None:
-    from ledfx.devices.ddp import DDPDevice
+    from ledfx.devices.dummy import DummyDevice
+    from tests.test_utilities.device_output import device_core
 
-    device = object.__new__(DDPDevice)
-    device._active = False
+    device = DummyDevice(
+        device_core(),
+        DummyDevice.Config.model_validate({"name": "dummy", "pixel_count": 1}),
+    )
     await device.async_shutdown()
 
 
@@ -363,7 +369,13 @@ async def test_core_drains_hue_before_global_cancellation(
         shutdown_finished.append(True)
 
     registry = MagicMock()
-    registry.values.return_value = [SimpleNamespace(async_shutdown=shutdown)]
+    registry.values.return_value = [
+        SimpleNamespace(
+            name="hue",
+            async_shutdown=shutdown,
+            SHUTDOWN_TIMEOUT_S=HueDevice.SHUTDOWN_TIMEOUT_S,
+        )
+    ]
     core = object.__new__(LedFxCore)
     core.loop = MagicMock()
     core.events = MagicMock()
@@ -564,7 +576,7 @@ async def test_deactivate_during_address_resolution_never_starts_zone(
     async def resolve(*args: object, **kwargs: object) -> None:
         entered.set()
         await release.wait()
-        hue_device._destination = "127.0.0.1"
+        hue_device._destination = IPv4Address("127.0.0.1")
 
     hue_device._destination = None
     hue_device.senders.append(ControlledSender())
@@ -691,19 +703,19 @@ async def test_old_dns_result_does_not_replace_new_generation(
 ) -> None:
     entered, release = asyncio.Event(), asyncio.Event()
 
-    async def resolve(*args: object) -> str:
+    async def resolve(*args: object) -> IPv4Address:
         entered.set()
         await release.wait()
-        return "127.0.0.3"
+        return IPv4Address("127.0.0.3")
 
-    monkeypatch.setattr("ledfx.devices.resolve_destination", resolve)
+    monkeypatch.setattr("ledfx.devices.look_up", resolve)
     task = asyncio.create_task(hue_device.resolve_address())
     await entered.wait()
     hue_device.deactivate()
-    hue_device._destination = "127.0.0.2"
+    hue_device._destination = IPv4Address("127.0.0.2")
     release.set()
     await task
-    assert hue_device._destination == "127.0.0.2"
+    assert hue_device._destination == IPv4Address("127.0.0.2")
 
 
 def test_credentials_and_zone_metadata_persist_without_frontend_fields() -> None:
@@ -723,7 +735,8 @@ def test_credentials_and_zone_metadata_persist_without_frontend_fields() -> None
     assert stored["username"] == "user"
     assert stored["clientkey"] == "11" * 16
     assert stored["hue_application_id"] == "opaque-application"
-    assert stored["channel_ids"] == [7, 12]
+    # Declared as a tuple, which Hue writes: stored JSON holds a list.
+    assert stored["channel_ids"] == (7, 12)
 
 
 def test_https_errors_do_not_expose_credentials() -> None:
@@ -1059,7 +1072,8 @@ async def test_initialization_does_not_publish_replaced_bridge_results(
         config(username=None, clientkey=None, hue_application_id=None),
     )
     device.__dict__["_id"] = "hue"
-    core.devices.get.return_value = device
+    core.devices = DeviceManager(core)
+    core.devices._objects = {"hue": device}
     monkeypatch.setattr(HueDevice, "_virtuals_objs", property(_no_virtuals))
     entered, release = threading.Event(), threading.Event()
     calls: list[tuple[str, str | None, str]] = []
@@ -1223,3 +1237,18 @@ def test_config_update_log_omits_credentials(
     assert "clientkey" in caplog.text
     assert "secret-user" not in caplog.text
     assert "ab" * 16 not in caplog.text
+
+
+async def test_an_unresolved_bridge_address_is_logged(
+    hue_device: HueFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def fail(*args: object) -> IPv4Address:
+        raise OutputNotReady("bridge.local does not resolve")
+
+    monkeypatch.setattr("ledfx.devices.look_up", fail)
+    with caplog.at_level(logging.WARNING):
+        await hue_device.resolve_address()
+    assert not hue_device.online
+    assert "bridge.local does not resolve" in caplog.text
