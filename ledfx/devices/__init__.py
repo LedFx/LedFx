@@ -649,9 +649,15 @@ class Device(BaseRegistry, Generic[OutputT]):
         """A preparation for attempt, in the probe generation now, or None
         if the prepare hook has succeeded since the last _prepare_again."""
         with self.device_lock:
-            if self._prepared_in is not None and self._prepared_in.is_current():
+            if self._is_prepared():
                 return None
             return Preparation(attempt, self._probe_generation.current())
+
+    def _is_prepared(self) -> bool:
+        """Whether the prepare hook has succeeded since the last
+        _prepare_again."""
+        with self.device_lock:
+            return self._prepared_in is not None and self._prepared_in.is_current()
 
     def _mark_prepared(self, preparation: Preparation) -> None:
         """Record that the prepare hook succeeded in preparation's probe
@@ -976,6 +982,32 @@ class AddressLookupDevice(Device[OutputT]):
             failure=OutputNotReady,
             on_failure=self._mark_unresolved,
         )
+
+    @final
+    async def _prepare_after_adding(self) -> None:
+        """Look the address up and prepare the device there, as its first
+        open would: for async_initialize, so that what the prepare hook
+        finds (an LED count, a zone) is known before the device's
+        virtuals are made. Raises OutputNotReady if the address does not
+        resolve or the hook is not ready, and OutputUnsupported as the
+        hook does.
+
+        A value the hook stores can reopen the output, which makes this
+        preparation's own attempt stale: that is no failure, as long as
+        the device is still prepared in the probe generation the hook ran
+        in (no new address came meanwhile). Loop only."""
+        await self.resolve_address()
+        with self.device_lock:
+            # After the lookup, which reopens the output to a new address.
+            attempt = OpenAttempt(self._supervisor.config_ticket())
+            destination = self.destination
+        if destination is None:
+            raise OutputNotReady("its address did not resolve")
+        try:
+            await self._prepare_at_once(destination, attempt)
+        except OutputNotReady:
+            if not self._is_prepared():
+                raise
 
     @final
     async def _look_up(self, address: Host) -> IPv4Address:

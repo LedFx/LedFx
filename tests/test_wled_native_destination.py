@@ -386,6 +386,22 @@ async def test_a_probe_overtaken_by_an_address_change_is_dropped(wanted: bool) -
     await device.async_shutdown()
 
 
+async def test_a_probe_at_load_that_finds_a_new_led_count_is_not_a_failure(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Storing the probed count reopens any output: that must not count as
+    # superseding the probe that found it.
+    device = wled("DDP")
+    with (
+        patch("ledfx.devices.wled.WLED", return_value=fake_wled(3)),
+        caplog.at_level(logging.INFO, logger="ledfx.devices"),
+    ):
+        await device.async_initialize()
+    assert device.pixel_count == 3
+    assert "not probed" not in caplog.text
+    await device.async_shutdown()
+
+
 async def test_initialising_looks_the_address_up_once() -> None:
     device = wled("DDP")
     lookups: list[str] = []
