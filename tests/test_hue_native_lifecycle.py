@@ -1297,6 +1297,92 @@ async def test_new_device_keeps_position_order_after_discovery(
     assert device._channel_ids() == (1, 3, 2, 0)
 
 
+async def test_partial_update_keeps_channel_order_on_upgraded_device(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # An upgraded device has no stored pixel_order. update_config merges a
+    # partial change onto the stored config, so an unrelated key must not
+    # re-derive the order and move the device off its bridge order.
+    device = HueFixture(
+        MagicMock(
+            loop=asyncio.get_running_loop(), thread_executor=None, virtuals=MagicMock()
+        ),
+        HueDevice.Config.model_validate(
+            {
+                **NEW_DEVICE,
+                "entertainment_id": ZONE,
+                "pixel_count": 4,
+                "channel_ids": [0, 1, 2, 3],
+                "pixel_lights": POSITIONS,
+            }
+        ),
+    )
+    monkeypatch.setattr(HueDevice, "_virtuals_objs", property(_no_virtuals))
+    assert device.config.pixel_order == "channel"
+    device.update_config({"udp_port": 2101})
+    assert device.config.udp_port == 2101
+    assert device.config.pixel_order == "channel"
+    assert device._channel_ids() == (0, 1, 2, 3)
+
+
+@pytest.mark.parametrize("entertainment_id", [None, ""])
+def test_unpaired_devices_default_to_position_order(
+    entertainment_id: str | None,
+) -> None:
+    # A device that never discovered a zone has no working order to preserve,
+    # so an empty entertainment_id must not count as an upgraded device.
+    saved = HueDevice.Config.model_validate(
+        {**NEW_DEVICE, "entertainment_id": entertainment_id}
+    )
+    assert saved.pixel_order == "position"
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected_order", "expected_channels"),
+    [
+        # Saved before pixel_order existed: stays on bridge order.
+        ({"entertainment_id": ZONE}, "channel", (0, 1, 2, 3)),
+        # Saved with an explicit choice: kept.
+        (
+            {"entertainment_id": ZONE, "pixel_order": "position"},
+            "position",
+            (1, 3, 2, 0),
+        ),
+        ({"entertainment_id": ZONE, "pixel_order": "channel"}, "channel", (0, 1, 2, 3)),
+        # Added but never paired: sorts by position.
+        ({}, "position", (1, 3, 2, 0)),
+    ],
+)
+def test_saved_devices_load_through_the_registry_with_their_order(
+    stored: dict[str, object],
+    expected_order: str,
+    expected_channels: tuple[int, ...],
+) -> None:
+    # The startup path: a raw config.json device entry goes through the real
+    # manager (DeviceEntry -> DeviceManager.create_from_config -> create).
+    from tests.test_utilities.fake_ledfx import fake_ledfx
+
+    entry = {
+        "id": "hue-room",
+        "type": "hue",
+        "config": {
+            **NEW_DEVICE,
+            "pixel_count": 4,
+            "channel_ids": [0, 1, 2, 3],
+            "pixel_lights": POSITIONS,
+            **stored,
+        },
+    }
+    ledfx = fake_ledfx({"devices": [entry]})
+    ledfx.devices = registry = DeviceManager(ledfx)
+    registry.create_from_config(ledfx.config.devices)
+
+    device = registry.get_device("hue-room")
+    assert isinstance(device, HueDevice)
+    assert device.config.pixel_order == expected_order
+    assert device._channel_ids() == expected_channels
+
+
 def test_position_order_sorts_left_to_right_then_by_depth() -> None:
     assert channel_order(pixel_order="position") == (1, 3, 2, 0)
 
