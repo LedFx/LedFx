@@ -1,18 +1,24 @@
 import logging
 from typing import Annotated, Literal
 
+import numpy as np
+from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import LegacyDevice
+from ledfx.devices import Device
+from ledfx.devices.output_supervisor import (
+    OpenAttempt,
+    OutputLost,
+    OutputUnsupported,
+)
 from ledfx.devices.utils.rgbw_conversion import (
     RGB_MAPPING,
     WHITE_FUNCS_MAPPING,
     OutputMode,
 )
-from ledfx.utils import BaseRegistry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,17 +34,76 @@ except ImportError:
     rpi_supported = False
 
 
-# This wrapper is required to prevent config_update lifecycle breakage
-# You cannot inherit from Device directly
-@BaseRegistry.no_registration
-class DeviceWrapper(LegacyDevice):
-    pass
+# The strip's timing, as in the rpi-ws281x library's example:
+# https://github.com/rpi-ws281x/rpi-ws281x-python/blob/50cc48bbb5d6ab2d205e58606892514a29571f5e/examples/strandtest.py#L20
+LED_FREQ_HZ = 800000
+LED_DMA = 10
+LED_BRIGHTNESS = 255
+LED_INVERT = False
 
 
-class RPI_WS281X(DeviceWrapper):
+def rgb_colour(colour: NDArray[np.generic]) -> int:
+    """A 24-bit colour: R, G, B."""
+    return (round(colour[0]) << 16) | (round(colour[1]) << 8) | round(colour[2])
+
+
+def rgbw_colour(colour: NDArray[np.generic]) -> int:
+    """A 32-bit colour: W, R, G, B."""
+    return (
+        (round(colour[3]) << 24)
+        | (round(colour[0]) << 16)
+        | (round(colour[1]) << 8)
+        | round(colour[2])
+    )
+
+
+def free_strip(strip: "PixelStrip") -> None:
+    """Free a begun strip's DMA channel and its memory now, rather than
+    at exit.
+
+    rpi-ws281x has no public close: from 4.3.0 (the pinned minimum) to
+    5.0.0 (the locked version), PixelStrip registers its private _cleanup
+    to run at exit, and it is called here. Only for a strip that began:
+    after a failed ws2811_init, ws2811_fini dereferences NULL on every
+    path. This is the only call to it; check it again when the library
+    is upgraded."""
+    strip._cleanup()
+
+
+class Ws281xOutput:
+    """A begun PixelStrip: each frame is mapped to its colour order and
+    white mode, and shown."""
+
+    def __init__(
+        self, strip: "PixelStrip", output_mode: OutputMode, rgbw: bool
+    ) -> None:
+        self.strip = strip
+        self.output_mode = output_mode
+        self.rgbw = rgbw
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        data = self.output_mode.apply(frame)
+        for index, colour in enumerate(data):
+            if self.rgbw:
+                self.strip.setPixelColor(index, rgbw_colour(colour))
+            else:
+                self.strip.setPixelColor(index, rgb_colour(colour))
+        try:
+            self.strip.show()
+        except RuntimeError as error:
+            # ws2811_render failed: the supervisor frees the strip and
+            # begins a new one, with backoff.
+            raise OutputLost(str(error)) from error
+
+    def close(self) -> None:
+        """Free the strip's DMA channel, so the next strip can begin."""
+        free_strip(self.strip)
+
+
+class RPI_WS281X(Device[Ws281xOutput]):
     """RPi WS281X/SK6812 device support"""
 
-    class Config(DeviceWrapper.Config):
+    class Config(Device.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(
             1,
             description="Number of individual pixels",
@@ -65,83 +130,41 @@ class RPI_WS281X(DeviceWrapper):
 
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
-        self.LED_FREQ_HZ = 800000
-        self.LED_DMA = 10
-        self.LED_BRIGHTNESS = 255
-        self.LED_INVERT = False
-        self.LED_CHANNEL = 0
         self._device_type = "RPi_WS281X"
-        self.color_order = self.config.color_order
-        self.white_mode = self.config.white_mode or "None"
-        self.output_mode = OutputMode(self.color_order, self.white_mode)
-        self.activate()
-
-    def config_updated(self, config):
-        super().config_updated(config)
-        if not self._output_changed():
-            return
-        self.color_order = self.config.color_order
-        self.white_mode = self.config.white_mode or "None"
-        self.output_mode = OutputMode(self.color_order, self.white_mode)
-        self.deactivate()
-        self.activate()
-
-    def activate(self):
-        if not rpi_supported:
-            _LOGGER.warning("Unable to load ws281x module - are you on a Raspberry Pi?")
-            self.set_offline()
-            return
-
-        # following configuration is based on the example from the rpi-ws281x library
-        # https://github.com/rpi-ws281x/rpi-ws281x-python/blob/50cc48bbb5d6ab2d205e58606892514a29571f5e/examples/strandtest.py#L20
-        self.LED_CHANNEL = 1 if self.config.gpio_pin == 13 else 0
-
-        if self.white_mode == "None":  # RGB strip
-            strip_type = WS2811_STRIP_RGB
-        else:  # RGBW strip
-            strip_type = SK6812_STRIP_RGBW
-
-        self.strip = PixelStrip(
-            self.pixel_count,
-            self.config.gpio_pin,
-            self.LED_FREQ_HZ,
-            self.LED_DMA,
-            self.LED_INVERT,
-            self.LED_BRIGHTNESS,
-            self.LED_CHANNEL,
-            strip_type,
-        )
-
-        self.strip.begin()
-        super().activate()
-
-    def deactivate(self):
-        super().deactivate()
 
     @override
-    def flush(self, data):
-        """Flush LED data to the strip"""
-
-        # Apply color mapping function
-        data = self.output_mode.apply(data)
-
-        # Switch between 24bit (RGB) and 32bit (RGBW) output
-        if self.white_mode == "None":
-            # RGB: R, G, B
-            def color_func(c):
-                return (round(c[0]) << 16) | (round(c[1]) << 8) | round(c[2])
-
+    async def _connect(self, attempt: OpenAttempt) -> Ws281xOutput:
+        """Begin a strip for the config, off the loop. Break-before-make:
+        the old strip has freed the DMA channel before this begins."""
+        if not rpi_supported:
+            raise OutputUnsupported(
+                "Unable to load ws281x module - are you on a Raspberry Pi?"
+            )
+        white_mode = self.config.white_mode or "None"
+        rgbw = white_mode != "None"
+        if rgbw:
+            strip_type = SK6812_STRIP_RGBW
         else:
-            # RGBW: W, R, G, B
-            def color_func(c):
-                return (
-                    (round(c[3]) << 24)
-                    | (round(c[0]) << 16)
-                    | (round(c[1]) << 8)
-                    | round(c[2])
-                )
-
-        for idx, color in enumerate(data):
-            self.strip.setPixelColor(idx, color_func(color))
-
-        self.strip.show()
+            strip_type = WS2811_STRIP_RGB
+        strip = PixelStrip(
+            self.pixel_count,
+            self.config.gpio_pin,
+            LED_FREQ_HZ,
+            LED_DMA,
+            LED_INVERT,
+            LED_BRIGHTNESS,
+            1 if self.config.gpio_pin == 13 else 0,
+            strip_type,
+        )
+        try:
+            await self._run_blocking(strip.begin)
+        except RuntimeError as error:
+            # ws2811_init failed: no root, a pin the board cannot drive,
+            # the onboard audio holding the PWM, or not a Raspberry Pi it
+            # knows. None clears by retrying. The strip is not freed:
+            # after a failed begin, freeing dereferences NULL on every
+            # path (free_strip). Some paths leak the device struct and
+            # the mailbox fd, once per config, as nothing can free them.
+            raise OutputUnsupported(str(error)) from error
+        output_mode = OutputMode(self.config.color_order, white_mode)
+        return Ws281xOutput(strip, output_mode, rgbw)

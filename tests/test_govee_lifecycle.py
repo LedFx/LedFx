@@ -131,7 +131,7 @@ async def test_govee_that_does_not_answer_stays_offline_and_lets_go(
     with govee_sockets(sockets):
         device.activate()
         await settle(device)
-    assert not device.online and device.is_activation_requested()
+    assert not device.online and device.is_active()
     assert sockets.shared.commands() == ["devStatus"]
     assert sockets.shared.releases == 1
     await device.async_shutdown()

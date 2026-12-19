@@ -434,6 +434,6 @@ async def test_nanoleaf_rejected_streaming_command_closes_its_sender(
         # and no sender is built for a refused command. Still wanted: it
         # retries.
         assert original.closed and len(capture.senders) == 1
-        assert not device.online and device.is_activation_requested()
+        assert not device.online and device.is_active()
         assert device.destination == IPv4Address(MOVED_ADDRESS)
         await device.async_shutdown()

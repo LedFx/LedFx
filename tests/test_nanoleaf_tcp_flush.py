@@ -161,7 +161,7 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
         flush_on_a_render_thread(device, 9).join(2)
         await wait_until_offline(device)
     # Still wanted: the output reopens with backoff.
-    assert device.is_activation_requested()
+    assert device.is_active()
     fired_events = [call.args[0] for call in core.events.fire_event.call_args_list]
     assert any(isinstance(event, DevicesUpdatedEvent) for event in fired_events)
 
@@ -193,7 +193,7 @@ async def test_a_failure_from_before_a_reactivation_leaves_the_device_online(
         await settle(device)
         device.activate()
         await settle(device)
-    assert device.is_activation_requested()
+    assert device.is_active()
     assert device.online
 
 
