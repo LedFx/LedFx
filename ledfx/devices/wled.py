@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import math
+import os
 from abc import ABC, abstractmethod
 from concurrent.futures import Executor
 from dataclasses import dataclass, field
@@ -39,6 +41,37 @@ from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.utils import WLED
 
 _LOGGER = logging.getLogger(__name__)
+
+# Seconds between probes of a WLED device while it streams: one that was
+# given a new LED count is refitted, and one whose HTTP API stops
+# answering shows offline.
+WLED_PROBE_PERIOD_S = 30.0
+# Names seconds to use instead of WLED_PROBE_PERIOD_S: the test rig
+# probes more often, to see a new LED count within seconds.
+PROBE_PERIOD_VARIABLE = "LEDFX_WLED_PROBE_PERIOD_S"
+
+
+def wled_probe_period() -> float:
+    """The seconds between probes of a streaming WLED device: those
+    LEDFX_WLED_PROBE_PERIOD_S gives, if it gives a positive, finite
+    number, else WLED_PROBE_PERIOD_S."""
+    text = os.environ.get(PROBE_PERIOD_VARIABLE)
+    if text is None:
+        return WLED_PROBE_PERIOD_S
+    try:
+        seconds = float(text)
+    except ValueError:
+        seconds = 0.0
+    if not (seconds > 0 and math.isfinite(seconds)):
+        _LOGGER.warning(
+            "%s=%r is not a positive, finite number of seconds: probing every %s s",
+            PROBE_PERIOD_VARIABLE,
+            text,
+            WLED_PROBE_PERIOD_S,
+        )
+        return WLED_PROBE_PERIOD_S
+    return seconds
+
 
 # What a WLED device streams through, by sync mode.
 WLEDSender = PacedOutput[UDPRealtimeSender] | DDPSender | E131Output
@@ -325,6 +358,13 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         if led_count_changed:
             # Outside device_lock: the virtuals take their own locks.
             self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
+
+    @override
+    def _probe_period(self) -> float | None:
+        """A streaming WLED is probed every wled_probe_period(): a new
+        LED count refits its virtuals, and one whose HTTP API stops
+        answering (within WLED_INFO_TIMEOUT_S) shows offline."""
+        return wled_probe_period()
 
     @override
     def _can_connect_before_preparing(self) -> bool:

@@ -3,6 +3,8 @@ address its ip_address resolves to."""
 
 import asyncio
 import contextvars
+import io
+import json
 import logging
 import socket
 import threading
@@ -15,11 +17,18 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
+import requests
 from ledfx_senders import DDPSender, E131Sender
 from ledfx_senders.e131 import ChannelLayout
 
-from ledfx.devices.wled import WLEDDevice
+from ledfx.devices.wled import (
+    PROBE_PERIOD_VARIABLE,
+    WLED_PROBE_PERIOD_S,
+    WLEDDevice,
+    wled_probe_period,
+)
 from ledfx.events import Event
+from ledfx.utils import WLED
 from tests.native_sender_helpers import (
     NativeSender,
     RecordingWLED,
@@ -33,6 +42,13 @@ from tests.test_utilities.device_output import (
 from tests.test_utilities.fake_wled import WLEDInfo, fake_wled, wled_info
 
 MODES = ["UDP", "DDP", "E131"]
+
+
+@pytest.fixture(autouse=True)
+def default_probe_period(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The probe period the tests set, not one inherited from the
+    environment the tests run in."""
+    monkeypatch.delenv(PROBE_PERIOD_VARIABLE, raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -840,4 +856,163 @@ async def test_deactivating_a_wled_stops_its_background_probe(
     # Nothing is left to probe it again.
     assert asyncio.all_tasks() == {asyncio.current_task()}
     assert len(unreachable.probe_times) == 1
+    await device.async_shutdown()
+
+
+class ScriptedJSONAPI:
+    """Stands in for ledfx.utils.WLED at a device whose JSON API answers
+    each probe as scripted, in order: an LED count, or None for a probe
+    that gets no answer. The last answer repeats."""
+
+    def __init__(self, answers: list[int | None]) -> None:
+        self.answers = answers
+        self.probes = 0
+
+    def __call__(self, address: str) -> MagicMock:
+        wled = fake_wled(1)
+        wled.get_config = AsyncMock(side_effect=self.probe)
+        return wled
+
+    async def probe(self) -> WLEDInfo:
+        answer = self.answers[min(self.probes, len(self.answers) - 1)]
+        self.probes += 1
+        if answer is None:
+            raise ValueError("WLED 127.0.0.1: Failed to connect")
+        return wled_info(answer)
+
+
+async def wait_for_probes(json_api: ScriptedJSONAPI, count: int) -> None:
+    async with asyncio.timeout(2):
+        while json_api.probes < count:
+            await asyncio.sleep(0.01)
+
+
+async def test_a_streaming_wled_is_refitted_when_its_led_count_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Reflashed or reconfigured at the same address, it is probed again
+    # while it streams: nothing else would notice.
+    monkeypatch.setattr("ledfx.devices.wled.WLED_PROBE_PERIOD_S", 0.05)
+    device = wled("DDP")
+    json_api = ScriptedJSONAPI([1, 1, 3])
+    with patch("ledfx.devices.wled.WLED", side_effect=json_api):
+        device.activate()
+        await settle(device)
+        first = wled_sender(device)
+        assert first is not None
+        await wait_for_led_count(device, 3)
+        await settle(device)
+    assert first.closed and wled_sender(device) is not None
+    [refit] = [
+        call.args[0]
+        for call in device._ledfx.events.fire_event.call_args_list
+        if call.args[0].event_type == Event.DEVICE_GEOMETRY_CHANGED
+    ]
+    assert refit.device_id == device.id
+    await device.async_shutdown()
+
+
+async def test_an_idle_wled_is_probed_again_as_soon_as_it_is_wanted() -> None:
+    # Probed when loaded, then reflashed with more LEDs while idle: the
+    # first stream must not wait a probe period to notice.
+    device = wled("DDP")
+    json_api = ScriptedJSONAPI([1, 3])
+    with patch("ledfx.devices.wled.WLED", side_effect=json_api):
+        await device.async_initialize()
+        assert device.pixel_count == 1
+        device.activate()
+        await wait_for_led_count(device, 3)
+    await device.async_shutdown()
+
+
+async def test_a_streaming_wled_is_offline_while_its_probe_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_fast_retries(monkeypatch)
+    monkeypatch.setattr("ledfx.devices.wled.WLED_PROBE_PERIOD_S", 0.05)
+    device = wled("DDP")
+    json_api = ScriptedJSONAPI([1, None, 1])
+    with patch("ledfx.devices.wled.WLED", side_effect=json_api):
+        device.activate()
+        await settle(device)
+        streaming = wled_sender(device)
+        assert streaming is not None and device.online
+        await wait_until_online(device, False)
+        # It still streams: only its HTTP API stopped answering.
+        assert wled_sender(device) is streaming
+        await wait_until_online(device, True)
+    assert wled_sender(device) is streaming
+    await device.async_shutdown()
+
+
+def test_the_wled_probe_period_can_be_set_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert wled_probe_period() == WLED_PROBE_PERIOD_S
+    monkeypatch.setenv("LEDFX_WLED_PROBE_PERIOD_S", "2.5")
+    assert wled_probe_period() == 2.5
+    monkeypatch.setenv("LEDFX_WLED_PROBE_PERIOD_S", "soon")
+    with caplog.at_level(logging.WARNING, logger="ledfx.devices.wled"):
+        assert wled_probe_period() == WLED_PROBE_PERIOD_S
+    assert "LEDFX_WLED_PROBE_PERIOD_S" in caplog.text
+
+
+@pytest.mark.parametrize("never", ["inf", "1e309", "nan"])
+def test_a_wled_probe_period_that_never_comes_is_not_used(
+    monkeypatch: pytest.MonkeyPatch, never: str
+) -> None:
+    # An infinite wait would stop the probes for good.
+    monkeypatch.setenv("LEDFX_WLED_PROBE_PERIOD_S", never)
+    assert wled_probe_period() == WLED_PROBE_PERIOD_S
+
+
+def json_reply(body: object) -> requests.Response:
+    """A 200 reply whose body is body as JSON, set through Response's
+    public raw stream, which content reads."""
+    reply = requests.Response()
+    reply.status_code = 200
+    reply.raw = io.BytesIO(json.dumps(body).encode())
+    return reply
+
+
+# How long the slow WLED below takes to answer json/info: an ESP8266 on a
+# busy network can take this long.
+SLOW_REPLY_S = 1.0
+
+
+class SlowJSONAPI:
+    """Stands in for requests.get at a WLED whose JSON API answers, but
+    only after SLOW_REPLY_S: a request that waits less times out."""
+
+    def __init__(self, led_count: int) -> None:
+        self.led_count = led_count
+        self.timeouts: list[float] = []
+
+    def get(self, url: str, *, timeout: float) -> requests.Response:
+        self.timeouts.append(timeout)
+        if timeout < SLOW_REPLY_S:
+            raise requests.Timeout(f"no reply within {timeout} s")
+        info = {**wled_info(self.led_count), "brand": "WLED"}
+        return json_reply(info)
+
+
+async def test_a_wled_that_answers_slowly_is_probed_and_stays_online(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    json_api = SlowJSONAPI(led_count=3)
+    monkeypatch.setattr("ledfx.utils.requests.get", json_api.get)
+    device = wled("DDP")
+    # The real JSON API helper, in place of the module's fake, over the
+    # slow requests.get. Patched for the test alone: the fake is put back
+    # after it.
+    with patch("ledfx.devices.wled.WLED", WLED):
+        await device.async_initialize()
+        assert device.pixel_count == 3
+        device.activate()
+        async with asyncio.timeout(2):
+            # Probed again as it is wanted: that probe answers too.
+            while len(json_api.timeouts) < 2:
+                await asyncio.sleep(0.01)
+        await settle(device)
+        assert device.online
     await device.async_shutdown()

@@ -207,6 +207,11 @@ def subnet_broadcast(address: str, netmask: str | None) -> str | None:
     return str(network.broadcast_address)
 
 
+# Seconds to wait for a WLED's JSON API: an ESP8266 on a busy network can
+# take over a second to answer.
+WLED_INFO_TIMEOUT_S = 3.0
+
+
 class WLED:
     """
     A collection of WLED helper functions
@@ -244,7 +249,10 @@ class WLED:
             config: dict, with all wled configuration info
         """
         _LOGGER.info("WLED %s: Attempting to contact device...", self.ip_address)
-        response = await WLED._wled_request(requests.get, self.ip_address, "json/info")
+        # Read here, so a test can shorten it.
+        response = await WLED._wled_request(
+            requests.get, self.ip_address, "json/info", timeout=WLED_INFO_TIMEOUT_S
+        )
 
         wled_config = response.json()
 
