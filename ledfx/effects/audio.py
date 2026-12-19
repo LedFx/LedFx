@@ -1537,24 +1537,6 @@ def create_onset(
     return onset
 
 
-class _PhaseVocoder(Protocol):
-    def __call__(self, sample: np.ndarray, /) -> object: ...
-
-
-class _DrumsDetector(Protocol):
-    """The part of aubio.drums LedFx uses."""
-
-    def do_kick(self, spectrum: object, samples: np.ndarray, /) -> np.ndarray: ...
-    def get_kick(self) -> float: ...
-    def get_snare(self) -> float: ...
-    def get_hat(self) -> float: ...
-    def get_kick_flux(self) -> float: ...
-    def get_snare_flux(self) -> float: ...
-    def get_hat_flux(self) -> float: ...
-    def get_filtered_kick(self) -> float: ...
-    def get_kick_probability(self) -> float: ...
-
-
 class AudioAnalysisSource(AudioInputSource):
     # some frequency constants
     # beat, bass, mids, high
@@ -1566,8 +1548,8 @@ class AudioAnalysisSource(AudioInputSource):
     ]
     # aubio's drums detector and its phase vocoder: None until an effect
     # reads drums(), and again once none has for DRUMS_IDLE_S.
-    _drums: "_DrumsDetector | None"
-    _drums_pvoc: "_PhaseVocoder | None"
+    _drums: aubio.drums | None
+    _drums_pvoc: aubio.pvoc | None
 
     def __init__(self, ledfx, config, silence_observer: SilenceObserver):
         super().__init__(ledfx, config, silence_observer)
@@ -1778,9 +1760,7 @@ class AudioAnalysisSource(AudioInputSource):
         its own at the onset window, for the raw sample."""
         hop = MIC_RATE // self._config.sample_rate
         window = onset_window(hop)
-        # pyrefly: ignore[missing-attribute]
         self._drums_pvoc = aubio.pvoc(window, hop)
-        # pyrefly: ignore[missing-attribute]
         self._drums = aubio.drums(window, hop, MIC_RATE)
         self._drums_idle_frames = 0
 
@@ -1821,7 +1801,7 @@ class AudioAnalysisSource(AudioInputSource):
             return False
         return True
 
-    def _read_drums(self) -> "_DrumsDetector | None":
+    def _read_drums(self) -> aubio.drums | None:
         """The drums detector after this frame's step, or None if the step
         failed. The first read starts the detector."""
         if self._drums is None:

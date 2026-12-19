@@ -282,5 +282,4 @@ def test_drums_runs_through_the_installed_aubio() -> None:
         assert isinstance(source.kick_now(), bool)
         assert isinstance(source.kick_filtered_now(), bool)
         assert 0.0 <= source.kick_probability() <= 1.0
-    # pyrefly: ignore[missing-attribute]
     assert isinstance(source._drums, aubio.drums)
