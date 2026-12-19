@@ -45,7 +45,7 @@ def _melbank(
 
 def _run(melbank: Melbank, signal: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Feed signal through pvoc and the melbank; return both outputs per frame."""
-    pvoc = aubio.pvoc(FFT_SIZE, HOP)  # pyrefly: ignore[missing-attribute]
+    pvoc = aubio.pvoc(FFT_SIZE, HOP)
     n = melbank._config.samples
     filter_banks, filtered = np.zeros(n), np.zeros(n)
     raw: list[np.ndarray] = []
