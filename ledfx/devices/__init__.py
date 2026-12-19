@@ -390,8 +390,7 @@ class Device(BaseRegistry, Generic[OutputT]):
 
     def is_activation_requested(self) -> bool:
         """Whether output is wanted: unused virtual output must deactivate
-        this device. The same as is_active; Hue, not yet on the lifecycle,
-        answers differently."""
+        this device. The same as is_active."""
         return self._supervisor.wanted
 
     def update_pixels(self, virtual_id, data):
