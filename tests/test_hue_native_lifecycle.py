@@ -1469,6 +1469,37 @@ def test_position_order_keeps_bridge_order_for_an_unusable_value_on_any_axis(
     ) == (0, 1, 2, 3)
 
 
+def test_position_order_fallback_warns_once_per_device(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = HueDevice(
+        MagicMock(),
+        config(
+            pixel_count=4,
+            channel_ids=[0, 1, 2, 3],
+            pixel_lights={**POSITIONS, "2": None},
+            pixel_order="position",
+        ),
+    )
+    with caplog.at_level("WARNING", logger="ledfx.devices.hue"):
+        assert device._channel_ids() == (0, 1, 2, 3)
+        assert device._channel_ids() == (0, 1, 2, 3)
+    warnings = [r for r in caplog.records if "no usable light positions" in r.message]
+    assert len(warnings) == 1
+
+
+@pytest.mark.parametrize(
+    ("pixel_order", "pixel_lights"),
+    [("position", POSITIONS), ("channel", {**POSITIONS, "2": None})],
+)
+def test_no_fallback_warning_when_positions_are_used_or_not_wanted(
+    caplog: pytest.LogCaptureFixture, pixel_order: str, pixel_lights: object
+) -> None:
+    with caplog.at_level("WARNING", logger="ledfx.devices.hue"):
+        channel_order(pixel_order=pixel_order, pixel_lights=pixel_lights)
+    assert "no usable light positions" not in caplog.text
+
+
 def test_position_order_accepts_integer_positions() -> None:
     assert channel_order(
         pixel_order="position",

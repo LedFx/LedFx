@@ -46,7 +46,7 @@ update never rearranges a working setup. Set **Pixel Order** to `position`
 on those devices to use the layout.
 
 If the positions stored for the device are missing or unusable, LedFx
-falls back to the channel order.
+falls back to the channel order and logs a warning.
 
 LedFx reads the Entertainment area's lights and positions when it starts
 and when you add the device. Saving the device in LedFx does not read them

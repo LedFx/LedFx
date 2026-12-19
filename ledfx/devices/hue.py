@@ -96,24 +96,24 @@ def _finite_number(value: object) -> float | None:
 
 def _order_by_position(
     channel_ids: tuple[int, ...], pixel_lights: object
-) -> tuple[int, ...]:
+) -> tuple[int, ...] | None:
     """Sort channels by their Entertainment-area position: x, then y, then z.
 
     The bridge numbers channels in the order lights were added to the area, so
-    that order rarely matches the layout. Ties keep channel order. If any
-    channel has no usable stored position, keep the bridge order unchanged.
+    that order rarely matches the layout. Ties keep channel order. Returns None
+    if any channel has no usable stored position.
     """
     if not isinstance(pixel_lights, Mapping):
-        return channel_ids
+        return None
     lights = cast(Mapping[str, object], pixel_lights)
     positions: dict[int, tuple[float, float, float]] = {}
     for channel_id in channel_ids:
         point = lights.get(str(channel_id))
         if not isinstance(point, (list, tuple)) or len(point) != 3:
-            return channel_ids
+            return None
         x, y, z = (_finite_number(axis) for axis in point)
         if x is None or y is None or z is None:
-            return channel_ids
+            return None
         positions[channel_id] = (x, y, z)
     return tuple(
         sorted(channel_ids, key=lambda channel_id: (*positions[channel_id], channel_id))
@@ -196,6 +196,8 @@ class HueDevice(NetworkedDevice):
         self._service_tasks: set[asyncio.Task[None]] = set()
         self._recovery_task: asyncio.Task[None] | None = None
         self._online = False
+        # Warn once per device when pixel_order="position" cannot be used.
+        self._warned_position_fallback = False
 
     @contextmanager
     @override
@@ -277,7 +279,15 @@ class HueDevice(NetworkedDevice):
                 raise ValueError("Invalid Hue channel mapping")
             ids = cast(tuple[int, ...], tuple(values))
         if self.config.pixel_order == "position":
-            return _order_by_position(ids, stored.get("pixel_lights"))
+            ordered = _order_by_position(ids, stored.get("pixel_lights"))
+            if ordered is not None:
+                return ordered
+            if not self._warned_position_fallback:
+                self._warned_position_fallback = True
+                _LOGGER.warning(
+                    "Hue device %s has no usable light positions; using channel order",
+                    self.name,
+                )
         return ids
 
     def _settings_snapshot(self) -> HueSettings:
