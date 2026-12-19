@@ -91,7 +91,11 @@ def _finite_number(value: object) -> float | None:
     """The value as a float, or None unless it is a finite int or float."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return float(value) if math.isfinite(value) else None
+    try:
+        number = float(value)
+    except OverflowError:  # an int too large for a float
+        return None
+    return number if math.isfinite(number) else None
 
 
 def _order_by_position(

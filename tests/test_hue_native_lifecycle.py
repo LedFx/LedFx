@@ -1188,7 +1188,9 @@ async def test_rejected_credentials_pair_again(
     await device.async_shutdown()
 
 
-@pytest.mark.parametrize("bad", [None, "1.5", True, float("nan"), float("inf")])
+@pytest.mark.parametrize(
+    "bad", [None, "1.5", True, float("nan"), float("inf"), 10**309]
+)
 def test_discovery_rejects_non_numeric_channel_positions(
     monkeypatch: pytest.MonkeyPatch, bad: object
 ) -> None:
@@ -1457,7 +1459,7 @@ def test_position_order_keeps_bridge_order_without_usable_positions(
 
 @pytest.mark.parametrize("axis", [0, 1, 2])
 @pytest.mark.parametrize(
-    "bad", [None, "1.5", True, float("nan"), float("inf"), float("-inf")]
+    "bad", [None, "1.5", True, float("nan"), float("inf"), float("-inf"), 10**309]
 )
 def test_position_order_keeps_bridge_order_for_an_unusable_value_on_any_axis(
     axis: int, bad: object
