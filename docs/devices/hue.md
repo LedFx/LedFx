@@ -30,8 +30,27 @@ in the Hue app and that its name matches.
 
 ## Pixels
 
-The device has one pixel per channel of the Entertainment area, in the
-order the bridge lists them. LedFx sends 30 frames a second.
+The device has one pixel per channel of the Entertainment area. LedFx
+sends 30 frames a second. The **Pixel Order** setting (`pixel_order` in
+the config) decides which light each pixel drives:
+
+- `position` (the default for new devices) orders the lights by where you
+  placed them in the Entertainment area in the Hue app: left to right by
+  x, then by y for lights at the same x, then by z. Lights at exactly the
+  same position are ordered by channel number.
+- `channel` follows the order the lights were added to the area, which is
+  rarely the order they sit in the room.
+
+Devices already set up before this setting existed keep `channel`, so an
+update never rearranges a working setup. Set **Pixel Order** to `position`
+on those devices to use the layout.
+
+If the positions stored for the device are missing or unusable, LedFx
+falls back to the channel order.
+
+LedFx reads the Entertainment area's lights and positions when it starts
+and when you add the device. Saving the device in LedFx does not read them
+again. After you add, remove or move lights in the Hue app, restart LedFx.
 
 ## Pairing again
 
