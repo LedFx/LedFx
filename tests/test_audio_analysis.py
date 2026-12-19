@@ -66,8 +66,10 @@ def test_onset_methods_without_a_retuned_threshold_keep_aubios(
 ) -> None:
     source, _ = _analysis(monkeypatch, onset_method=method)
 
-    # pyrefly: ignore[missing-attribute]
-    default = aubio.onset(method, ONSET_WINDOW, HOP, MIC_RATE).get_threshold()
+    # aubio's threshold for its default picker, which "auto" keeps for them.
+    stock = aubio.onset(method, ONSET_WINDOW, HOP, MIC_RATE)
+    stock.set_low_latency(0)
+    default = stock.get_threshold()
     assert method not in ONSET_THRESHOLDS
     assert source._onset.get_threshold() == pytest.approx(default)
 
@@ -95,8 +97,8 @@ def test_short_window_reports_onsets_sooner() -> None:
     signal = signal.astype(np.float32)
 
     def latencies(window: int, threshold: float | None) -> list[float]:
-        # pyrefly: ignore[missing-attribute]
         onset = aubio.onset("hfc", window, HOP, MIC_RATE)
+        onset.set_low_latency(0)  # LedFx's picker for hfc on "auto"
         if threshold is not None:
             onset.set_threshold(threshold)
         found = []
@@ -192,7 +194,7 @@ def test_onset_threshold_follows_the_peak_picker(method: str, low_latency: str) 
     onset = source._onset
     window = SUPERFLUX_MIN_WINDOW if method == "superflux" else ONSET_WINDOW
     picker_on = low_latency == "on" or (low_latency == "auto" and method == "superflux")
-    stock = aubio.onset(method, window, HOP, MIC_RATE)  # pyrefly: ignore[missing-attribute]
+    stock = aubio.onset(method, window, HOP, MIC_RATE)
     stock.set_low_latency(int(picker_on))
     chosen = (LOW_LATENCY_THRESHOLDS[window] if picker_on else ONSET_THRESHOLDS).get(
         method, stock.get_threshold()
@@ -217,7 +219,7 @@ def test_every_new_option_runs_through_the_installed_aubio(
         tempo_range="fast",
         beat_oscillator_source="phase",
     )
-    pvoc = aubio.pvoc(FFT_SIZE, HOP)  # pyrefly: ignore[missing-attribute]
+    pvoc = aubio.pvoc(FFT_SIZE, HOP)
     monkeypatch.setattr(source, "volume", lambda filtered=True: 1.0)
     rng = np.random.default_rng(0)
 

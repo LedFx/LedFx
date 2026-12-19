@@ -3,6 +3,7 @@
 import re
 import threading
 from collections.abc import Iterator
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import aubio
@@ -33,14 +34,14 @@ class _BeatTracker:
         return 0.75
 
 
-SPECTRUM = aubio.cvec(1024)  # pyrefly: ignore[missing-attribute]
+SPECTRUM = aubio.cvec(1024)
 
 
 def _source(min_volume: float) -> AudioAnalysisSource:
     """An analysis source that never opens a stream (no __init__)."""
     source = object.__new__(AudioAnalysisSource)
     source._config = AudioConfig.model_validate({"min_volume": min_volume})
-    source._tempo = _BeatTracker()
+    source._tempo = cast(aubio.tempo, _BeatTracker())
     source._frequency_domain = SPECTRUM
     return source
 

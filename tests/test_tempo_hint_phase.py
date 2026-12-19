@@ -82,6 +82,12 @@ def _config(**changes: object) -> AudioConfig:
     return AudioConfig.model_validate(changes)
 
 
+def _fake(source: AudioAnalysisSource) -> _FakeTempo:
+    """The source's tracker, which _use made a _FakeTempo."""
+    assert isinstance(source._tempo, _FakeTempo)
+    return source._tempo
+
+
 def _source(**changes: object) -> AudioAnalysisSource:
     source = AudioAnalysisSource.__new__(AudioAnalysisSource)
     source._ledfx = fake_ledfx({})
@@ -217,8 +223,8 @@ def test_analysis_applies_the_range_to_its_tracker(
 ) -> None:
     _use(monkeypatch)
     source = _source(tempo_range="house")
-    assert source._tempo.params == FFT_PARAMS
-    assert source._tempo.prior_calls == [(128.0, 1.0)]
+    assert _fake(source).params == FFT_PARAMS
+    assert _fake(source).prior_calls == [(128.0, 1.0)]
 
 
 # ---- live changes -----------------------------------------------------------
@@ -243,7 +249,7 @@ def test_a_range_change_keeps_the_running_tracker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source = _live_source(monkeypatch)
-    tracker = source._tempo
+    tracker = _fake(source)
 
     source.update_config({"tempo_range": "fast"})
     source.update_config({"tempo_range": "custom", "tempo_bpm": 95})
@@ -256,7 +262,7 @@ def test_an_oscillator_source_change_keeps_the_running_tracker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source = _live_source(monkeypatch)
-    tracker = source._tempo
+    tracker = _fake(source)
 
     source.update_config({"beat_oscillator_source": "phase"})
 
@@ -271,13 +277,13 @@ def test_other_changes_still_rebuild_the_analysis(
     monkeypatch: pytest.MonkeyPatch, changes: dict[str, object]
 ) -> None:
     source = _live_source(monkeypatch)
-    tracker = source._tempo
+    tracker = _fake(source)
 
     source.update_config(changes)
 
     assert source._tempo is not tracker
     if changes:
-        assert source._tempo.prior_calls == [(170.0, 1.0)]
+        assert _fake(source).prior_calls == [(170.0, 1.0)]
 
 
 # ---- the bar and beat oscillators -------------------------------------------
@@ -291,12 +297,12 @@ def test_phase_follows_the_setting() -> None:
 def test_beats_mode_never_reads_the_phase(monkeypatch: pytest.MonkeyPatch) -> None:
     _use(monkeypatch)
     source = _source()
-    source._tempo.beats = [False, True, False, True]
-    source._tempo.phases = [0.3, 0.6, 0.9, 0.2]
+    _fake(source).beats = [False, True, False, True]
+    _fake(source).phases = [0.3, 0.6, 0.9, 0.2]
 
     values = _run(source, 4)
 
-    assert source._tempo.phase_calls == 0
+    assert _fake(source).phase_calls == 0
     # Each reported beat starts the next one exactly.
     assert values[1] == 1
     assert values[3] == 2
@@ -305,7 +311,7 @@ def test_beats_mode_never_reads_the_phase(monkeypatch: pytest.MonkeyPatch) -> No
 def _phase_source(monkeypatch: pytest.MonkeyPatch, phases: Iterable[float]):
     _use(monkeypatch)
     source = _source(beat_oscillator_source="phase")
-    source._tempo.phases = list(phases)
+    _fake(source).phases = list(phases)
     return source
 
 
@@ -315,7 +321,7 @@ def test_phase_drives_the_oscillator_and_counts_its_wraps(
     phases = [0.2, 0.5, 0.8, 0.1, 0.4, 0.7, 0.05, 0.35, 0.7, 0.95, 0.3, 0.6, 0.9, 0.2]
     source = _phase_source(monkeypatch, phases)
     # Reported beats no longer move the count.
-    source._tempo.beats = [True] * len(phases)
+    _fake(source).beats = [True] * len(phases)
 
     values = _run(source, len(phases))
 
@@ -408,7 +414,7 @@ def test_without_a_phase_the_beat_count_takes_over(
 ) -> None:
     # No tempo yet (phase and pulse 0), then a phase, then silence again.
     source = _phase_source(monkeypatch, [0.0, 0.0, 0.25, 0.5, 0.0, 0.0])
-    source._tempo.beats = [False, True, False, False, False, True]
+    _fake(source).beats = [False, True, False, False, False, True]
 
     values = _run(source, 6)
 
@@ -445,7 +451,7 @@ def test_real_tracker_takes_each_preset(
 
 def test_real_tracker_keeps_aubios_fast_response() -> None:
     """LedFx leaves fast_response to aubio, whichever way its default goes."""
-    stock = aubio.tempo("default", *FFT_PARAMS)  # pyrefly: ignore[missing-attribute]
+    stock = aubio.tempo("default", *FFT_PARAMS)
 
     variants: list[dict[str, object]] = [
         {},
