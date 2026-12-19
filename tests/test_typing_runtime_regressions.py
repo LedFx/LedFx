@@ -284,20 +284,23 @@ def test_number_switching_from_time_to_bpm_formats_a_number() -> None:
 
 
 def test_gif_reprocessing_replaces_frames() -> None:
+    import io
+
     from PIL import Image
 
     from ledfx.effects.gifplayer import GifPlayer
+
+    encoded = io.BytesIO()
+    frames = [Image.new("RGB", (8, 8), (shade, 0, 0)) for shade in (0, 99, 199)]
+    frames[0].save(encoded, format="GIF", save_all=True, append_images=frames[1:])
+    gif = Image.open(encoded)
 
     player = object.__new__(GifPlayer)
     player.frames = []
     player.r_width, player.r_height = 4, 2
     player.resize_method = Image.Resampling.NEAREST
     for _ in range(2):
-        gif = Image.new("RGBA", (8, 8))
-        player.gif = MagicMock(
-            size=gif.size, n_frames=3, convert=MagicMock(return_value=gif)
-        )
-        player.process_gif()
+        player.process_gif(gif)
     assert len(player.frames) == 3
 
 
@@ -377,10 +380,9 @@ def test_wled_sync_mode_change_activates_new_subdevice() -> None:
 
 async def test_unconnected_mqtt_hass_can_be_deleted() -> None:
     from ledfx.integrations.mqtt_hass import MQTT_HASS
+    from tests.test_utilities.fake_ledfx import fake_ledfx
 
-    integration = object.__new__(MQTT_HASS)
-    integration._active = False
-    integration._client = None
+    integration = MQTT_HASS(fake_ledfx(), MQTT_HASS.Config(name="ha"), False, {})
     await integration.on_delete()
 
 

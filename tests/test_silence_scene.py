@@ -47,27 +47,21 @@ class _Events:
         yield
 
 
-class _AudioSource:
+class _AudioService:
+    """Stands in for the core's audio service: keeps its subscribers, and
+    has measured no volume yet."""
+
     def __init__(self) -> None:
-        self._has_volume_measurement = False
-        self._subscriber_threshold = 1
-        self._callbacks: list[Callable[[], None]] = [self._analysis_callback]
-        self.active = True
-
-    def _analysis_callback(self) -> None:
-        pass
-
-    def volume(self) -> float | None:
-        return None
+        self.subscribers: list[Callable[[], None]] = []
 
     def subscribe(self, callback: Callable[[], None]) -> None:
-        self._callbacks.append(callback)
-        self.active = True
+        self.subscribers.append(callback)
 
     def unsubscribe(self, callback: Callable[[], None]) -> None:
-        self._callbacks.remove(callback)
-        if len(self._callbacks) <= self._subscriber_threshold:
-            self.active = False
+        self.subscribers.remove(callback)
+
+    def measured_volume(self) -> float | None:
+        return None
 
 
 class _Playlists:
@@ -144,7 +138,7 @@ async def controller_core(tmp_path: Path) -> tuple[SimpleNamespace, Path]:
     core = SimpleNamespace(
         config_dir=str(tmp_path),
         config=config,
-        audio=_AudioSource(),
+        audio_service=_AudioService(),
         loop=asyncio.get_running_loop(),
         events=_Events(),
         playlists=_Playlists(),
@@ -178,7 +172,7 @@ async def core_with_real_scenes(tmp_path: Path) -> MagicMock:
     ledfx.config_dir = str(tmp_path)
     ledfx.loop = asyncio.get_running_loop()
     ledfx.events = Events(ledfx)
-    ledfx.audio = _AudioSource()
+    ledfx.audio_service = _AudioService()
     ledfx.playlists = _Playlists()
     ledfx.virtuals = _VirtualManager()
     ledfx.scenes = SceneManager(ledfx)
@@ -212,27 +206,21 @@ async def test_deleting_the_active_silence_scene_through_v1_restores(
     controller.stop_monitoring()
 
 
-def test_audio_monitor_keeps_source_alive_after_effect_unsubscribes(
+def test_audio_monitor_listens_while_monitoring(
     controller_core: tuple[SimpleNamespace, Path],
 ):
+    """Its subscription keeps the stream open after the effects let go."""
     core, _journal_path = controller_core
     controller = SilenceSceneController(cast(LedFxCore, core))
-    audio = core.audio
+    audio = core.audio_service
     controller.start_monitoring()
+    controller.start_monitoring()  # a second start subscribes once
 
-    def effect_callback() -> None:
-        pass
-
-    audio.subscribe(effect_callback)
-    audio.unsubscribe(effect_callback)
-
-    assert audio.active is True
-    assert controller._keep_audio_source_active in audio._callbacks
+    assert audio.subscribers == [controller._keep_audio_source_active]
 
     controller.stop_monitoring()
 
-    assert audio.active is False
-    assert controller._keep_audio_source_active not in audio._callbacks
+    assert audio.subscribers == []
 
 
 @pytest.mark.asyncio

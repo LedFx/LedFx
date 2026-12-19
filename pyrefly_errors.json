@@ -883,13 +883,6 @@
       "severity": "error"
     },
     {
-      "column": 20,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 26,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-attribute",
@@ -946,59 +939,10 @@
       "severity": "error"
     },
     {
-      "column": 34,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_name_exists` is missing an annotation for parameter `name`",
-      "severity": "error"
-    },
-    {
-      "column": 40,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_name_exists` is missing an annotation for parameter `exclude_uuid`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `dict[str, dict[str, Any]]`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `dict[str, dict[str, Any]]`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_client_info_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
-      "severity": "error"
-    },
-    {
       "column": 48,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`update_client_info_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `dict[str, dict[str, Any]]`",
       "severity": "error"
     },
     {
@@ -1034,34 +978,6 @@
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`broadcast_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 53,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
-      "severity": "error"
-    },
-    {
-      "column": 69,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `sender_uuid` with type `str` in function `WebsocketConnection._filter_targets`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `sender_uuid` with type `str` in function `ledfx.events.ClientBroadcastEvent.__init__`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
       "severity": "error"
     },
     {
@@ -1146,13 +1062,6 @@
       "path": "ledfx/api/websocket.py",
       "name": "bad-argument-type",
       "concise_description": "Argument `list[Any]` is not assignable to parameter `shape` with type `tuple[Unknown, ...]` in function `ledfx.events.FrontendVisualiserDataEvent.__init__`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `client_id` with type `str` in function `ledfx.events.FrontendVisualiserDataEvent.__init__`",
       "severity": "error"
     },
     {
@@ -4558,13 +4467,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/effects/audio.py",
-      "name": "read-only",
-      "concise_description": "Cannot set field `_callbacks`",
-      "severity": "error"
-    },
-    {
       "column": 28,
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-parameter",
@@ -6966,41 +6868,6 @@
       "severity": "error"
     },
     {
-      "column": 46,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `size`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of type `Image | ImageFile | None` has no attribute `n_frames`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `seek`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `convert`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `close`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/glitch.py",
       "name": "missing-override-decorator",
@@ -7512,52 +7379,10 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "ledfx/effects/imagespin.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `rotate`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/imagespin.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `thumbnail`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/imagespin.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Image | ImageFile | Unknown | None` is not assignable to parameter `im` with type `Image | float | str | tuple[float, ...]` in function `PIL.Image.Image.paste`",
-      "severity": "error"
-    },
-    {
-      "column": 41,
-      "path": "ledfx/effects/imagespin.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `width`",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "ledfx/effects/imagespin.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `height`",
-      "severity": "error"
-    },
-    {
       "column": 5,
       "path": "ledfx/effects/keybeat2d.py",
       "name": "bad-override",
       "concise_description": "Class member `Keybeat2d.HIDDEN_KEYS` overrides parent class `GifBase` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 16,
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
       "severity": "error"
     },
     {
@@ -7593,27 +7418,6 @@
       "path": "ledfx/effects/keybeat2d.py",
       "name": "implicit-any-parameter",
       "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 47,
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Image | ImageFile | None` is not assignable to parameter `im` with type `Image` in function `PIL.ImageSequence.Iterator.__init__`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `close`",
       "severity": "error"
     },
     {
@@ -12300,13 +12104,6 @@
       "severity": "error"
     },
     {
-      "column": 35,
-      "path": "ledfx/http_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`start_tcpsite` is missing an annotation for parameter `ssl_context`",
-      "severity": "error"
-    },
-    {
       "column": 34,
       "path": "ledfx/http_manager.py",
       "name": "implicit-any-parameter",
@@ -12398,66 +12195,10 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 22,
       "path": "ledfx/integrations/mqtt.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `flags`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `rc`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `msg`",
       "severity": "error"
     },
     {
@@ -12500,13 +12241,6 @@
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
       "severity": "error"
     },
     {
@@ -12559,24 +12293,10 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
       "column": 34,
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_connect` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `flags`",
       "severity": "error"
     },
     {
@@ -12622,24 +12342,10 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
       "column": 34,
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_message` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `msg`",
       "severity": "error"
     },
     {
@@ -15655,13 +15361,6 @@
     {
       "column": 45,
       "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`open_gif` is missing an annotation for parameter `config_dir`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "ledfx/utils.py",
       "name": "bad-argument-type",
       "concise_description": "Argument `str | None` is not assignable to parameter `resolved_path` with type `str` in function `_validate_and_open_image`",
       "severity": "error"
@@ -17134,20 +16833,6 @@
       "path": "tests/test_api_assets.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_thumbnail_get_all_parameters` is missing an annotation for parameter `sample_animated_gif_bytes`",
-      "severity": "error"
-    },
-    {
-      "column": 56,
-      "path": "tests/test_api_assets_cached_urls.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_download_uncached_url_returns_error` is missing an annotation for parameter `mock_urlopen`",
-      "severity": "error"
-    },
-    {
-      "column": 57,
-      "path": "tests/test_api_assets_cached_urls.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_thumbnail_uncached_url_returns_error` is missing an annotation for parameter `mock_urlopen`",
       "severity": "error"
     },
     {
@@ -18726,34 +18411,6 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`capture_update` is missing an annotation for parameter `self_ais`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`capture_update` is missing an annotation for parameter `cfg`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "bad-assignment",
-      "concise_description": "`(cfg: Unknown) -> None` is not assignable to attribute `update_config` with type `(config: Unknown) -> None`",
-      "severity": "error"
-    },
-    {
-      "column": 41,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "implicit-any-lambda",
-      "concise_description": "Type of lambda parameter `cfg` is unknown",
-      "severity": "error"
-    },
-    {
       "column": 68,
       "path": "tests/test_audio_device_persistence.py",
       "name": "implicit-any-parameter",
@@ -19031,13 +18688,6 @@
       "path": "tests/test_audio_device_persistence.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_delay_only_update_keeps_selected_device` is missing an annotation for parameter `mock_resolve`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "read-only",
-      "concise_description": "Cannot set field `_callbacks`",
       "severity": "error"
     },
     {
@@ -23003,31 +22653,10 @@
       "severity": "error"
     },
     {
-      "column": 44,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_name_exists_empty` is missing an annotation for parameter `websocket_connection`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_name_exists_found` is missing an annotation for parameter `websocket_connection`",
-      "severity": "error"
-    },
-    {
       "column": 51,
       "path": "tests/test_websocket_clients.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_name_exists_exclude_self` is missing an annotation for parameter `websocket_connection`",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_update_metadata` is missing an annotation for parameter `websocket_connection`",
       "severity": "error"
     },
     {
@@ -23322,13 +22951,6 @@
       "path": "tests/test_websocket_clients.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_concurrent_metadata_updates` is missing an annotation for parameter `mock_ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_concurrent_name_checks` is missing an annotation for parameter `mock_ledfx`",
       "severity": "error"
     }
   ]

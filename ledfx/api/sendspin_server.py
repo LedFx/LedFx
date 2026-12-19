@@ -2,72 +2,21 @@
 
 import logging
 from json import JSONDecodeError
-from typing import Protocol
 
 from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
 from ledfx.configuration.models import SendspinServerConfig
-from ledfx.effects.audio import AudioInputSource
 from ledfx.sendspin.config import validate_sendspin_server_url
 
 _LOGGER = logging.getLogger(__name__)
-
-
-class _AudioController(Protocol):
-    """Audio source operations used to restart an active Sendspin stream."""
-
-    def activate(self) -> None: ...
-
-    def deactivate(self) -> None: ...
-
-
-class _LedFxWithAudio(Protocol):
-    """LedFx state needed to synchronize a configured Sendspin server."""
-
-    @property
-    def audio(self) -> _AudioController | None: ...
 
 
 def _sendspin_available():
     from ledfx.sendspin import SENDSPIN_AVAILABLE
 
     return SENDSPIN_AVAILABLE
-
-
-def _sync_active_stream(
-    ledfx: _LedFxWithAudio, server_id: str, *, restart: bool
-) -> None:
-    """Stop (and optionally restart) the audio stream if it is using *server_id*.
-
-    Called after a sendspin server config is updated or deleted so the live
-    SendspinAudioStream reflects the new state instead of keeping an obsolete
-    connection open.
-
-    Args:
-        ledfx: The LedFx core instance.
-        server_id: The sendspin server key that was changed/removed.
-        restart: If True, re-activate the stream after stopping it (used for
-                 PUT when server_url changed); if False just stop it (DELETE).
-    """
-    audio = ledfx.audio
-    if audio is None:
-        return
-
-    active_name = AudioInputSource.active_device_name()
-    if active_name != f"SENDSPIN: {server_id}":
-        return
-
-    _LOGGER.info("Sendspin server '%s' changed; stopping active stream.", server_id)
-    audio.deactivate()
-
-    if restart and AudioInputSource._callbacks:
-        _LOGGER.info(
-            "Restarting audio stream with updated Sendspin server '%s'.",
-            server_id,
-        )
-        audio.activate()
 
 
 class SendspinServerEndpoint(RestEndpoint):
@@ -116,11 +65,12 @@ class SendspinServerEndpoint(RestEndpoint):
         except ValidationError as err:
             return await self.validation_error(err)
         servers[server_id] = new
-        url_changed = new.server_url != old.server_url
 
         self._ledfx.config_store.request_save()
         self._ledfx.load_sendspin_servers()
-        _sync_active_stream(self._ledfx, server_id, restart=url_changed)
+        if new != old:
+            # The stream reads its server's settings when it opens.
+            self._ledfx.audio_service.restart_sendspin_stream(server_id)
 
         return await self.request_success(
             type="success",
@@ -142,7 +92,7 @@ class SendspinServerEndpoint(RestEndpoint):
 
         self._ledfx.config_store.request_save()
         self._ledfx.load_sendspin_servers()
-        _sync_active_stream(self._ledfx, server_id, restart=False)
+        self._ledfx.audio_service.close_sendspin_stream(server_id)
 
         return await self.request_success(
             type="success",

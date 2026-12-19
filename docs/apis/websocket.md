@@ -139,20 +139,20 @@ sequenceDiagram
     Client->>WebSocketMgr: Establish WebSocket connection
     WebSocketMgr->>WebSocketMgr: Extract client IP from request.remote
     WebSocketMgr->>WebSocketMgr: Generate UUID for client
-    WebSocketMgr->>WebSocketMgr: Store UUID to IP mapping thread-safe with map_lock
+    WebSocketMgr->>WebSocketMgr: Store UUID to IP mapping (loop only, no lock needed)
     WebSocketMgr-->>Client: Send JSON {event_type: client_id, client_id: UUID}
     WebSocketMgr->>EventSystem: Fire ClientConnectedEvent(UUID, IP)
 
     Note over Client,EventSystem: Client List Retrieval
     Client->>ClientEndpoint: GET /api/clients
-    ClientEndpoint->>WebSocketMgr: get_all_clients()
-    WebSocketMgr->>WebSocketMgr: Return copy of ip_uid_map thread-safe
+    ClientEndpoint->>WebSocketMgr: get_all_clients_metadata()
+    WebSocketMgr->>WebSocketMgr: Return copy of client metadata
     WebSocketMgr-->>ClientEndpoint: UUID to IP mapping dictionary
     ClientEndpoint-->>Client: HTTP 200 with result client_list
 
     Note over Client,EventSystem: WebSocket Disconnection Flow
     Client->>WebSocketMgr: Close WebSocket connection
-    WebSocketMgr->>WebSocketMgr: Remove UUID from ip_uid_map thread-safe with map_lock
+    WebSocketMgr->>WebSocketMgr: Remove UUID from ip_uid_map (loop only, no lock needed)
     WebSocketMgr->>EventSystem: Fire ClientDisconnectedEvent(UUID, IP)
 ```
 

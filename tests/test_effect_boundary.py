@@ -32,16 +32,24 @@ An AST walk over ledfx/** counts, per file:
 - effect-config: ``.update_config(`` on a receiver whose last name is
   ``active_effect``: it changes the running effect with no history and no save;
 - virtual-rows: ``<virtual>.rows = ...``: the setter rewrites the virtual's
-  config and its entry.
+  config and its entry;
+- virtual-setattr: ``setattr(<virtual>, ...)`` or
+  ``object.__setattr__(<virtual>, ...)``: any of the writes above, by name.
 
-Known limits (not detected): a Virtual under a name without "virtual"
-(``v.deactivate()``) for the rules that use the receiver rule, ``getattr``/
-``setattr``, an alias of a bound method (``f = virtual.set_effect``), and an
-entry alias across functions, bound by ``:=``, ``with`` or an annotated or
-tuple assignment, or by a ``for`` over a call or a literal
-(``for e in virtual.entry.effects.values()``; a ``for`` over the chain itself
-is followed). The effect-call rule needs no name: anything not called on
-``virtuals`` counts.
+A name bound in the same function to a virtual the manager handed out
+(``v = virtuals.get(i)``, ``virtuals.get_or_raise(i)``, ``for v in
+virtuals.values()``, or a copy of such a name) counts as a virtual receiver.
+A store through ``<x>.active_effect`` counts as effect-config, and a mutating
+call (``MUTATORS``) on a virtual's private attribute as private-write.
+
+Known limits (not detected): a Virtual under a name without "virtual" that
+the manager did not hand out in the same function (a parameter ``v``, or a
+``for vid, v in virtuals.items()``), ``getattr``, an alias of a bound method
+(``f = virtual.set_effect``), and an entry alias across functions, bound by
+``:=``, ``with`` or an annotated or tuple assignment, or by a ``for`` over a
+call or a literal (``for e in virtual.entry.effects.values()``; a ``for`` over
+the chain itself is followed). The effect-call rule needs no name: anything
+not called on ``virtuals`` counts.
 
 The only owner is ledfx/virtuals.py (the manager and Virtual itself). Device
 lifecycle code (ledfx/devices/*) is not an owner.
@@ -66,15 +74,20 @@ from pathlib import Path
 import pytest
 
 from tests.test_utilities.boundary_scan import (
+    MUTATORS,
     ROOT,
+    SCOPES,
     SRC_DIR,
     V2_PREFIX,
+    bound_aliases,
     count_violations,
     is_private,
     is_virtual,
     last_name,
     load_allowlist,
     new_violations,
+    own_nodes,
+    parameters,
     python_files,
     stale_entries,
     writes_through,
@@ -83,6 +96,8 @@ from tests.test_utilities.boundary_scan import (
 ALLOWLIST = Path(__file__).with_name("effect_boundary_allowlist.txt")
 OWNERS = {"ledfx/virtuals.py": "the manager and Virtual"}
 EFFECT_CALLS = frozenset({"set_effect", "clear_effect", "update_effect_config"})
+# The manager's methods that hand out a Virtual (values: an iterable of them).
+MANAGER_LOOKUPS = frozenset({"get", "get_or_raise", "values"})
 VIRTUAL_CALLS = frozenset(
     {
         "activate",
@@ -109,32 +124,159 @@ def _through_entry(node: ast.expr, aliases: frozenset[str] = frozenset()) -> boo
             return isinstance(node, ast.Name) and node.id in aliases
 
 
+def _from_manager(node: ast.expr, names: frozenset[str]) -> bool:
+    """Is node a virtual the manager handed out (``virtuals.get(...)``,
+    ``virtuals.get_or_raise(...)``, an item of ``virtuals.values()``), or a
+    name in names bound to one?"""
+    if isinstance(node, ast.Name):
+        return node.id in names
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in MANAGER_LOOKUPS
+        and last_name(node.func.value) == "virtuals"
+    )
+
+
+def _is_virtual_or_alias(node: ast.expr, aliases: frozenset[str]) -> bool:
+    """The receiver rule, plus names bound to a virtual in the same function."""
+    return is_virtual(node) or (isinstance(node, ast.Name) and node.id in aliases)
+
+
+def _through_active_effect(node: ast.expr) -> bool:
+    """Is node ``<x>.active_effect`` or a chain below it (``.config.speed``,
+    ``.config["speed"]``)?"""
+    while isinstance(node, (ast.Attribute, ast.Subscript)):
+        if isinstance(node, ast.Attribute) and node.attr == "active_effect":
+            return True
+        node = node.value
+    return False
+
+
+def _through_virtual_private(node: ast.expr, aliases: frozenset[str]) -> bool:
+    """Is node a virtual's private attribute, or a chain below one
+    (``virtual._config["x"]``, ``virtual._x.y``)?"""
+    while isinstance(node, (ast.Attribute, ast.Subscript)):
+        if (
+            isinstance(node, ast.Attribute)
+            and is_private(node.attr)
+            and _is_virtual_or_alias(node.value, aliases)
+        ):
+            return True
+        node = node.value
+    return False
+
+
+def _setattr_target(node: ast.Call) -> ast.expr | None:
+    """The object of ``setattr(obj, ...)`` or ``object.__setattr__(obj, ...)``."""
+    is_setattr = isinstance(node.func, ast.Name) and node.func.id == "setattr"
+    is_object_setattr = (
+        isinstance(node.func, ast.Attribute)
+        and node.func.attr == "__setattr__"
+        and last_name(node.func.value) == "object"
+    )
+    if (is_setattr or is_object_setattr) and node.args:
+        return node.args[0]
+    return None
+
+
+def _rule(node: ast.AST, aliases: frozenset[str]) -> str | None:
+    """The rule node breaks, if any, with aliases as virtuals."""
+    if isinstance(node, ast.Call):
+        target = _setattr_target(node)
+        if target is not None and _is_virtual_or_alias(target, aliases):
+            return "virtual-setattr"
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        receiver_node = node.func.value
+        receiver = last_name(receiver_node)
+        if node.func.attr == "create" and receiver == "effects":
+            return "effects-create"
+        if node.func.attr in EFFECT_CALLS and receiver != "virtuals":
+            return "effect-call"
+        if node.func.attr in VIRTUAL_CALLS and _is_virtual_or_alias(
+            receiver_node, aliases
+        ):
+            return "virtual-call"
+        if node.func.attr == "update_config" and receiver == "active_effect":
+            return "effect-config"
+        if node.func.attr in MUTATORS and _through_virtual_private(
+            receiver_node, aliases
+        ):
+            return "private-write"
+    if (
+        isinstance(node, ast.Subscript)
+        and isinstance(node.ctx, ast.Store)
+        and _through_active_effect(node.value)
+    ):
+        return "effect-config"
+    if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store):
+        if node.attr == "active" and not (
+            isinstance(node.value, ast.Name) and node.value.id == "self"
+        ):
+            return "active-write"
+        if _through_active_effect(node.value):
+            return "effect-config"
+        if node.attr == "rows" and _is_virtual_or_alias(node.value, aliases):
+            return "virtual-rows"
+        if is_private(node.attr) and _is_virtual_or_alias(node.value, aliases):
+            return "private-write"
+    return None
+
+
+def _bound_name(node: ast.AST) -> str | None:
+    """The name node binds in its scope, if it binds one."""
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+        return node.id
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return node.name
+    if isinstance(node, ast.alias):
+        return node.asname or node.name.split(".")[0]
+    if isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+        return node.name
+    if isinstance(node, ast.MatchMapping):
+        return node.rest
+    return None
+
+
+def _names_bound_in(scope: ast.AST) -> frozenset[str]:
+    """The names scope binds itself: its parameters, stores, definitions,
+    imports, exception and pattern captures."""
+    names: set[str] = set()
+    for node in own_nodes(scope):
+        name = _bound_name(node)
+        if name is not None:
+            names.add(name)
+    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        names.update(p.arg for p in parameters(scope.args))
+    return frozenset(names)
+
+
+def _count_rules(
+    scope: ast.AST, inherited: frozenset[str], found: Counter[str]
+) -> None:
+    """Count the rules scope's own nodes break, then each nested scope's.
+
+    A scope sees the virtual aliases of the scopes around it (a closure reads
+    them), less the names it binds itself, plus its own. A class body's
+    names are not seen by its methods."""
+    visible = inherited - _names_bound_in(scope)
+    aliases = bound_aliases(scope, _from_manager, own_nodes, visible)
+    nested_inherit = inherited if isinstance(scope, ast.ClassDef) else aliases
+    for node in own_nodes(scope):
+        rule = _rule(node, aliases)
+        if rule is not None:
+            found[rule] += 1
+        if isinstance(node, SCOPES):
+            _count_rules(node, nested_inherit, found)
+
+
 def violations(source: str) -> Counter[str]:
     """Rule name -> number of violations in source."""
     found = Counter[str]()
     tree = ast.parse(source)
     if entry_writes := writes_through(tree, _through_entry):
         found["entry-write"] = entry_writes
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            receiver = last_name(node.func.value)
-            if node.func.attr == "create" and receiver == "effects":
-                found["effects-create"] += 1
-            elif node.func.attr in EFFECT_CALLS and receiver != "virtuals":
-                found["effect-call"] += 1
-            elif node.func.attr in VIRTUAL_CALLS and is_virtual(node.func.value):
-                found["virtual-call"] += 1
-            elif node.func.attr == "update_config" and receiver == "active_effect":
-                found["effect-config"] += 1
-        elif isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store):
-            if node.attr == "active" and not (
-                isinstance(node.value, ast.Name) and node.value.id == "self"
-            ):
-                found["active-write"] += 1
-            elif node.attr == "rows" and is_virtual(node.value):
-                found["virtual-rows"] += 1
-            elif is_private(node.attr) and is_virtual(node.value):
-                found["private-write"] += 1
+    _count_rules(tree, frozenset(), found)
     return found
 
 
@@ -243,6 +385,124 @@ def scan() -> dict[str, int]:
         ("self._virtual.rows += 1", {"virtual-rows": 1}),
         ("self.rows = 3\nself.rows = virtual.config.rows", {}),
         ("x = virtual.rows\nmatrix.rows = 2", {}),
+        # a name bound in the same function to a virtual the manager handed out
+        ("def f():\n v = virtuals.get(i)\n v.deactivate()", {"virtual-call": 1}),
+        (
+            "def f():\n v = self._ledfx.virtuals.get_or_raise(i)\n v.update_config(c)",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n for v in virtuals.values():\n  v.update_config(c)",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n for v in self._ledfx.virtuals.values():\n  v._segments = s",
+            {"private-write": 1},
+        ),
+        ("def f():\n v = virtuals.get(i)\n w = v\n w.rows = 2", {"virtual-rows": 1}),
+        # ... but not in another function, or from another manager
+        ("def f():\n v = virtuals.get(i)\ndef g():\n v.deactivate()", {}),
+        # a nested function reads its outer function's alias, unless it rebinds it
+        (
+            "def f():\n v = virtuals.get(i)\n def g():\n  v.deactivate()",
+            {"virtual-call": 1},
+        ),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n def g():\n  v = devices.get(j)\n"
+                "  v.activate()"
+            ),
+            {},
+        ),
+        ("def f():\n v = virtuals.get(i)\n def g(v):\n  v.activate()", {}),
+        (
+            "def f():\n v = virtuals.get(i)\n def g():\n  w = v\n  w.deactivate()",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n v = virtuals.get(i)\n def g(v=v.deactivate()):\n  pass",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n v = virtuals.get(i)\n @v.deactivate\n def g(v):\n  pass",
+            {},
+        ),
+        ("def f():\n v = virtuals.get(i)\n return lambda v: v.deactivate()", {}),
+        (
+            "def f():\n v: Virtual = virtuals.get(i)\n w: Virtual = v\n w.deactivate()",
+            {"virtual-call": 1},
+        ),
+        ("def f():\n v: Virtual\n v.deactivate()", {}),
+        ("def f(x: virtual.deactivate()):\n pass", {"virtual-call": 1}),
+        ("def f() -> virtual.deactivate():\n pass", {"virtual-call": 1}),
+        (
+            "def f():\n return [v.deactivate() for v in virtuals.values()]",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n return {v.deactivate() for v in virtuals.values()}",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n return (v.deactivate() for v in virtuals.values())",
+            {"virtual-call": 1},
+        ),
+        (
+            "def f():\n return {v.id: v.deactivate() for v in virtuals.values()}",
+            {"virtual-call": 1},
+        ),
+        ("[v.deactivate() for v in devices.values()]", {}),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n def g():\n  class v:\n   pass\n"
+                "  v.rows = 2"
+            ),
+            {},
+        ),
+        ("def f():\n v = virtuals.get(i)\n def g():\n  import v\n  v.activate()", {}),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n def g():\n  try:\n   pass\n"
+                "  except E as v:\n   v.activate()"
+            ),
+            {},
+        ),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n def g():\n  [v for v in []]\n"
+                "  v.deactivate()"
+            ),
+            {"virtual-call": 1},
+        ),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n class C:\n  v = 1\n"
+                "  def m(self):\n   v.deactivate()"
+            ),
+            {"virtual-call": 1},
+        ),
+        ("def f():\n v = self._ledfx.devices.get(i)\n v.activate()", {}),
+        ("def f():\n for d in devices.values():\n  d.update_config(c)", {}),
+        # effect-config: a store through the running effect
+        ("virtual.active_effect.config = c", {"effect-config": 1}),
+        ("self._virtual.active_effect.speed += 1", {"effect-config": 1}),
+        ("virtual.active_effect.config.speed = 1", {"effect-config": 1}),
+        ("virtual.active_effect.config['speed'] = 1", {"effect-config": 1}),
+        ("x = virtual.active_effect.config\nself.active_effect = e", {}),
+        # private-write: a mutating call on a virtual's private state
+        ("self._virtual._segments.append(s)", {"private-write": 1}),
+        ("virtual._oneshots.clear()", {"private-write": 1}),
+        ("virtual._config['x'].append(v)", {"private-write": 1}),
+        ("virtual._x.y.update(z)", {"private-write": 1}),
+        ("self._items.append(x)\ndevice._buf.append(x)\nvirtual._x.copy()", {}),
+        # virtual-setattr: setattr on a virtual
+        ("setattr(virtual, 'rows', 2)", {"virtual-setattr": 1}),
+        ("object.__setattr__(self._virtual, '_config', c)", {"virtual-setattr": 1}),
+        (
+            "def f():\n v = virtuals.get(i)\n setattr(v, 'active', True)",
+            {"virtual-setattr": 1},
+        ),
+        ("setattr(device, 'x', 1)\nsetattr(self, 'x', 1)", {}),
     ],
 )
 def test_rules(source: str, expected: dict[str, int]) -> None:

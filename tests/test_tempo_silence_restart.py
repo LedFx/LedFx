@@ -67,6 +67,7 @@ def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
     )
     s = AudioAnalysisSource.__new__(AudioAnalysisSource)
     s._ledfx = fake_ledfx({})
+    s._silence_observer = s._ledfx.audio_service
     s._config = AudioConfig.model_validate({})
     s.initialise_analysis()
     # What _activate_inner sets up for a stream.
@@ -76,8 +77,9 @@ def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
     s._phase_vocoder = aubio.pvoc(FFT_SIZE, HOP)
     # pyrefly: ignore[missing-attribute]
     s._frequency_domain_null = aubio.cvec(FFT_SIZE)
-    # The analysis callback that runs the tracker on every frame.
-    # pyrefly: ignore[read-only]
+    # The analysis callback that runs the tracker on every frame. It returns
+    # the bar phase, which the source drops.
+    # pyrefly: ignore[bad-assignment]
     s._callbacks = [s.bar_oscillator]
     return s
 

@@ -27,7 +27,6 @@ def _endpoint(
 ) -> tuple[ConfigEndpoint, MagicMock]:
     ledfx = fake_ledfx(config)
     ledfx.hosts = ["10.0.0.2"]
-    ledfx.audio = None
     return ConfigEndpoint(ledfx), ledfx
 
 

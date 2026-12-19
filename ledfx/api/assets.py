@@ -80,7 +80,7 @@ class AssetsEndpoint(RestEndpoint):
             )
 
         # Save the asset
-        success, abs_path, error = assets.save_asset(  # noqa: RUF059
+        success, _, error = assets.save_asset(
             self._ledfx.config_dir,
             asset_path,
             file_data,

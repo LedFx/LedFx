@@ -299,7 +299,6 @@ async def test_colors_delete_still_takes_a_list() -> None:
 async def test_a_get_body_may_still_be_a_list() -> None:
     ledfx = fake_ledfx()
     ledfx.hosts = ["10.0.0.2"]
-    ledfx.audio = None
     status, response = await _call(ConfigEndpoint(ledfx), "GET", ["global_brightness"])
     assert status == 200 and set(response) == {"global_brightness"}
 

@@ -797,6 +797,16 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", f"{BIRD}/effects/delete", {"type": "singleColor"}),
         ("GET", f"{BIRD}/effects", None),
     ],
+    # A virtual runs at most MAX_ONESHOTS_PER_VIRTUAL flashes (2 here); the
+    # flash for every virtual passes a full one over.
+    "oneshot_cap": [
+        ("POST", f"{BIRD}/effects", SINGLE),
+        *[
+            ("POST", f"{V}_tools/dj%20bird", {"tool": "oneshot", "hold": 60000})
+            for _ in range(3)
+        ],
+        ("POST", f"{V}_tools", {"tool": "oneshot", "hold": 60000}),
+    ],
     # A generated id is cut to 128 characters (a longer one cannot be addressed
     # in v2).
     "long_names": [
@@ -867,6 +877,8 @@ async def test_v1_virtuals_family_is_unchanged(
         gap = FakeDevice(ledfx, "gap-1", 10)
         gap.type = "dummy"
         ledfx.devices._objects["gap-1"] = gap
+    if name == "oneshot_cap":
+        monkeypatch.setattr("ledfx.virtuals.MAX_ONESHOTS_PER_VIRTUAL", 2)
     if name == "effect_typing":
         # A stored config that no longer validates.
         entry = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird")).entry

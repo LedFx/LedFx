@@ -173,14 +173,28 @@ def _let_go(
 async def _run_then_let_go(coroutine: Coroutine[object, object, object]) -> None:
     """The body of each task start_on_loop starts: runs ``coroutine``, logs
     what it raises (not a cancellation), and lets go of the task as it ends.
+    A KeyboardInterrupt or SystemExit it raises ends the loop's run, as it
+    does from any callback.
     """
     this_task = asyncio.current_task()
     try:
         await coroutine
     except Exception:
         _LOGGER.exception("%r failed", coroutine)
+    except (KeyboardInterrupt, SystemExit) as interrupt:
+        # Raised out of the task, it would end the loop's run, but leave
+        # an exception on the task that nothing retrieves: asyncio logs
+        # "Task exception was never retrieved" for it. Raised from a
+        # callback it ends the run alone.
+        asyncio.get_running_loop().call_soon(_raise_interrupt, interrupt)
     finally:
         _tasks_in_flight.discard(this_task)
+
+
+def _raise_interrupt(interrupt: KeyboardInterrupt | SystemExit) -> None:
+    """Loop only. Ends the run of the loop with the interrupt, as one
+    raised by any callback does."""
+    raise interrupt
 
 
 async def apply_if_current(

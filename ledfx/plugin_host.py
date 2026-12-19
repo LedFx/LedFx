@@ -13,12 +13,10 @@ tests/test_plugin_host_boundary.py keeps plugins to these members: it
 reads them from the Protocols and counts every use outside them.
 
 The plugins' ``ledfx`` argument is not typed with these Protocols yet.
-Typing it would make pyrefly reject code that still does what a host must
-not allow, so it waits until these sites move to their owners:
-- step 5 (#2200, one owner for the audio source):
-  ``AudioReactiveEffect.activate`` assigns ``core.audio``.
-The tests that set attributes through ``device._ledfx`` then build their
-fake core before the device instead.
+No plugin code needs more than its host any more (the last site, an audio
+effect assigning ``core.audio``, went with #2200), so what is left is
+the tests that set attributes through ``device._ledfx``: they build
+their fake core before the device instead once it is typed.
 """
 
 from __future__ import annotations
@@ -32,7 +30,7 @@ from ledfx.configuration.models import LedFxConfig
 from ledfx.events import Events
 
 if TYPE_CHECKING:
-    from ledfx.audio_service import Spectrum
+    from ledfx.audio_service import AudioCallback, Spectrum
     from ledfx.devices import Device
     from ledfx.effects.audio import AudioAnalysisSource
     from ledfx.preview import PreviewSampler
@@ -79,8 +77,18 @@ class ColorLookup(Protocol):
         ...
 
 
-class AudioLookup(Protocol):
-    """The AudioService's read-only accessors. Safe from any thread."""
+class AudioFeed(Protocol):
+    """The AudioService as effects use it: subscribe to the audio frames,
+    and read the analysis. Safe from any thread."""
+
+    def subscribe(self, callback: AudioCallback) -> AudioAnalysisSource:
+        """Call callback on every audio frame, starting the source if need
+        be. Returns the source, to read the analysis from."""
+        ...
+
+    def unsubscribe(self, callback: AudioCallback) -> None:
+        """Stop calling callback."""
+        ...
 
     @property
     def min_volume(self) -> float:
@@ -168,13 +176,9 @@ class EffectHost(Protocol):
         ...
 
     @property
-    def audio(self) -> AudioAnalysisSource | None:
-        """The audio source audio-reactive effects subscribe to, if any."""
-        ...
-
-    @property
-    def audio_service(self) -> AudioLookup:
-        """The audio readings: min volume, tempo, the stream and its device."""
+    def audio_service(self) -> AudioFeed:
+        """The audio frames to subscribe to, and the readings: min volume,
+        tempo, the stream and its device."""
         ...
 
     @property

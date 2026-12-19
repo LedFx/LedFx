@@ -12,7 +12,7 @@ it names are in `ledfx/loop_thread.py`.
 | Main loop | `LedFxCore.loop` (`ledfx/core.py`): the API, WebSocket clients, integrations' handlers, timers | The registries (virtuals, devices, effects, scenes, integrations), `ConfigStore.data`, the Virtual and Device lifecycle (create, activate, update, delete), every asyncio object, and the now-playing state. |
 | Render threads | One per active virtual: `Virtual.thread_function` in `ledfx/virtuals.py`, started by `Virtual.activate` as thread `Virtual: <id>` | Produce frames only: assemble the effect, flush it to the devices, submit previews. |
 | Audio producers | The PortAudio callback, `AudioInputSource._audio_sample_callback` in `ledfx/effects/audio.py`; or the Sendspin stream's own thread and loop in `ledfx/sendspin/stream.py` | Analyse audio and notify subscribers (`_invoke_callbacks`). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
-| Foreign library threads | paho (`client.loop_start()` in `ledfx/integrations/mqtt.py` and `mqtt_hass.py`), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
+| Foreign library threads | paho (`MqttClient` in `ledfx/integrations/mqtt.py`, used by the MQTT and MQTT_HASS integrations), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
 | Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, DNS, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
 
 ## Crossing to the loop
@@ -56,7 +56,7 @@ can use it:
   never runs `fn` inline, even when the caller is already on the loop:
   `fn` always runs after the caller returns to the loop, so a caller
   holding a lock or iterating a list is never re-entered, and calls run
-  in the order they were made. `Integration._call_on_loop` uses it.
+  in the order they were made. `MqttClient` uses it for paho's callbacks.
 - `Generation`: `next()` starts a new generation and returns its
   `GenerationTicket`; `current()` reads the ticket in progress without
   advancing; `ticket.is_current()` says whether no newer generation has
@@ -189,8 +189,23 @@ virtual.
   handed to the loop with the ticket of the sender it serves.
 - `NetworkedDevice.resolve_address` (`ledfx/devices/__init__.py`):
   every networked device's address lookup, through `apply_if_current`.
-- `Integration._call_on_loop` (`ledfx/integrations/__init__.py`): paho
-  callbacks hand their message to the loop and do nothing else.
+- `ImageAsset` (`ledfx/effects/utils/image_asset.py`): the image
+  effects ask for their image when they first render, the executor reads
+  it (and makes Keybeat2d's frames), and the loop hands it to the effect
+  under `Effect.lock` while the request is current; a superseded load is
+  closed. The effect draws nothing until its first image arrives.
+- `MqttClient` (`ledfx/integrations/mqtt.py`): paho's `on_connect` and
+  `on_message` hand the client and its data to the loop and do nothing
+  else. The loop drops a call from a client that is no longer the current
+  one: each client started gets a ticket, and a stop or a newer start
+  ends it. A client is stopped (`disconnect`, then `loop_stop`, which
+  joins paho's thread) on a daemon thread of its own, not the executor:
+  exit waits for the executor's work, and a client still trying to reach
+  an unreachable broker would hold exit up. `IntegrationManager.remove`
+  unregisters an integration and drops its stored entry before anything
+  awaits, then awaits its `deactivate_and_wait` and its `on_delete`:
+  nothing can switch it back on while it stops, and one added meanwhile
+  under the freed id keeps its own entry.
 - `SilenceSceneController.report_volume` and the other `report_*` methods
   (`ledfx/silence_scene.py`): the audio thread records a classification
   change and hands it to the loop's `_handle_activity`.

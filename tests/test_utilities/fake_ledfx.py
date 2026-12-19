@@ -1,11 +1,12 @@
 """A MagicMock LedFx core backed by a real typed config and a mocked store."""
 
 from functools import partial
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
+from ledfx.effects.audio import AudioAnalysisSource
 
 
 def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
@@ -37,6 +38,16 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.config_store.transaction.side_effect = partial(
         ConfigStore.transaction, ledfx.config_store
     )
-    # The real audio service, over whatever ledfx.audio a test sets.
+    # The real audio service, with no source until a test gives it one
+    # (give_audio_source) or something subscribes.
     ledfx.audio_service = AudioService(ledfx)
     return ledfx
+
+
+def give_audio_source(ledfx: MagicMock, source: AudioAnalysisSource) -> None:
+    """Make source the audio service's source: the service starts it as an
+    audio effect's subscribe would, with source standing in for the
+    AudioAnalysisSource it creates (a real one opens a PortAudio stream).
+    Once per service: the service keeps its source for good."""
+    with patch("ledfx.audio_service.AudioAnalysisSource", return_value=source):
+        ledfx.audio_service.start_source()

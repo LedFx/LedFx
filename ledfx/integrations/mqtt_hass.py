@@ -19,6 +19,7 @@ from ledfx.effects.audio import AudioInputSource
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import EffectSetEvent, Event
 from ledfx.integrations import Integration
+from ledfx.integrations.mqtt import MqttClient
 from ledfx.presets import ledfx_presets
 
 _LOGGER = logging.getLogger(__name__)
@@ -95,7 +96,7 @@ class MQTT_HASS(Integration):
 
         self._ledfx = ledfx
         self._config = config
-        self._client = None
+        self._mqtt = MqttClient(ledfx.loop, self._handle_connect, self._handle_message)
         self._data = []
         self._listeners = []
 
@@ -147,11 +148,11 @@ class MQTT_HASS(Integration):
             ),
         )
 
-    def on_connect(self, client, userdata, flags, rc):
-        """paho network thread: hand the connect event to the event loop."""
-        self._call_on_loop(self._handle_connect, client, rc)
-
-    def _handle_connect(self, client, rc):
+    def _handle_connect(self, client: mqtt.Client) -> None:
+        """Loop only: the client connected to the broker."""
+        # paho reconnects on its own and reports each connection: replace
+        # the listeners rather than add another set.
+        self._remove_listeners()
         total_pixels = 0
         for device in self._ledfx.devices.values():
             total_pixels += device.pixel_count
@@ -403,10 +404,6 @@ class MQTT_HASS(Integration):
             client.subscribe(f"{self.config.topic}/light/{virtual.id}/set")
         client.publish("ledfx/state", "HomeAssistant initialized")
 
-    def on_message(self, client, userdata, msg):
-        """paho network thread: hand the message to the event loop."""
-        self._call_on_loop(self._handle_message, msg)
-
     @contextmanager
     def _refusals(self, what: str) -> Iterator[None]:
         """Log a refused change instead of raising: safe mode quietly, a typed
@@ -431,10 +428,9 @@ class MQTT_HASS(Integration):
             _LOGGER.warning("Could not change the %s: %s", what, err)
             return None
 
-    def _handle_message(self, msg):
-        client = self._client
-        if client is None:
-            return
+    def _handle_message(self, client: mqtt.Client, msg: mqtt.MQTTMessage) -> None:
+        """Loop only: a message from the current client, which replies go
+        through."""
         _LOGGER.debug(
             "MQTT-Message incoming: \n[MQTT    ] Topic: %s\n[MQTT    ] Payload: %s",
             msg.topic,
@@ -710,55 +706,59 @@ class MQTT_HASS(Integration):
 
     # Clean up HomeAssistant
     async def on_delete(self):
-        # Never connected (e.g. created inactive): nothing to clean up in HA.
-        if self._client is None:
+        """Clear LedFx's discovery entries from Home Assistant. The manager
+        has deactivated the integration first, so this connects again, only
+        to publish the clean-up."""
+        if not self._mqtt.has_connected:
+            return  # never connected (e.g. created inactive): nothing in HA
+        client = await self._mqtt.connect_to_publish(
+            self.config.ip_address,
+            self.config.port,
+            self.config.username,
+            self.config.password,
+        )
+        if client is None:
+            _LOGGER.warning(
+                "Could not reach the MQTT broker at %s to remove LedFx "
+                "from Home Assistant",
+                self.config.ip_address,
+            )
             return
-        self._client.publish(
-            f"{self.config.topic}/light/ledfxscene/config", json.dumps({})
-        )
-        self._client.publish(
-            f"{self.config.topic}/light/ledfxtransition/config",
-            json.dumps({}),
-        )
-        self._client.publish(
-            f"{self.config.topic}/select/ledfxaudio/config", json.dumps({})
-        )
-        self._client.publish(
-            f"{self.config.topic}/select/ledfxsceneselect/config",
-            json.dumps({}),
-        )
-        self._client.publish(
-            f"{self.config.topic}/select/ledfxtransitiontype/config",
-            json.dumps({}),
-        )
-        self._client.publish(
-            f"{self.config.topic}/number/ledfxtransitiontime/config",
-            json.dumps({}),
-        )
-        self._client.publish(
-            f"{self.config.topic}/sensor/ledfxpixelsensor/config",
-            json.dumps({}),
-        )
-        self._client.publish(
-            f"{self.config.topic}/switch/ledfxplay/config", json.dumps({})
-        )
+        for config_topic in (
+            "light/ledfxscene",
+            "light/ledfxtransition",
+            "select/ledfxaudio",
+            "select/ledfxsceneselect",
+            "select/ledfxtransitiontype",
+            "number/ledfxtransitiontime",
+            "sensor/ledfxpixelsensor",
+            "switch/ledfxplay",
+        ):
+            client.publish(f"{self.config.topic}/{config_topic}/config", json.dumps({}))
         for virtual in self._ledfx.virtuals.values():
-            self._client.publish(
+            client.publish(
                 f"{self.config.topic}/light/{virtual.id}/config",
                 json.dumps({}),
             )
+        # paho sends the queued messages before its disconnect.
+        await self._mqtt.stop()
 
-    async def on_disconnect(self):
+    def _remove_listeners(self) -> None:
         for remove_listener in self._listeners:
             remove_listener()
         self._listeners = []
 
+    async def disconnect(self, msg: str | None = None) -> None:
+        self._remove_listeners()
+        no_newer_activation = await self._mqtt.stop()
+        if no_newer_activation:
+            await super().disconnect(msg)
+
     async def connect(self):
-        client = mqtt.Client()
-        client.on_connect = self.on_connect
-        client.on_message = self.on_message
-        self._client = client
-        if self.config.username is not None:
-            client.username_pw_set(self.config.username, password=self.config.password)
-        client.connect_async(self.config.ip_address, self.config.port, 60)
-        client.loop_start()
+        self._remove_listeners()  # connecting again replaces the client
+        await self._mqtt.connect(
+            self.config.ip_address,
+            self.config.port,
+            self.config.username,
+            self.config.password,
+        )
