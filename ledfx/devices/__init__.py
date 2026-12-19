@@ -1,18 +1,27 @@
 import asyncio
 import logging
 import threading
-from abc import abstractmethod
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import AbstractContextManager, contextmanager, nullcontext
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property, partial
-from typing import TYPE_CHECKING, Annotated, ClassVar
+from ipaddress import IPv4Address
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    ClassVar,
+    Generic,
+    TypeVar,
+    TypeVarTuple,
+    final,
+)
 
 import numpy as np
 import serial
 import serial.tools.list_ports
 from ledfx_senders.e131_packet import DEFAULT_PORT
-from pydantic import Field
+from numpy.typing import NDArray
+from pydantic import Field, TypeAdapter
 from typing_extensions import override
 
 from ledfx.configuration.fields import (
@@ -22,10 +31,22 @@ from ledfx.configuration.fields import (
     EnumSource,
     Fps,
     FromSource,
+    OutputSetting,
+    output_setting_fields,
     register_enum_source,
 )
 from ledfx.configuration.models import DeviceEntry, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.devices.addresses import Host, address_text, look_up, normalise_host
+from ledfx.devices.output_supervisor import (
+    OpenAttempt,
+    OutputHooks,
+    OutputLost,
+    OutputNotReady,
+    OutputSupervisor,
+    OutputT,
+    OutputUnsupported,
+)
 from ledfx.events import (
     DeviceCreatedEvent,
     DeviceGeometryChangedEvent,
@@ -33,7 +54,12 @@ from ledfx.events import (
     DeviceUpdateEvent,
     Event,
 )
-from ledfx.loop_thread import Generation, GenerationTicket, apply_if_current
+from ledfx.loop_thread import (
+    Generation,
+    GenerationTicket,
+    apply_if_current,
+    start_on_loop,
+)
 from ledfx.utils import (
     AVAILABLE_FPS,
     WLED,
@@ -44,7 +70,6 @@ from ledfx.utils import (
     generate_id,
     get_icon_name,
     is_gap_device,
-    resolve_destination,
     wled_support_DDP,
 )
 
@@ -52,7 +77,46 @@ if TYPE_CHECKING:
     from ledfx.plugin_host import DeviceHost
 
 _LOGGER = logging.getLogger(__name__)
+
+# The result and the arguments of a call _run_blocking runs.
+_T = TypeVar("_T")
+_Args = TypeVarTuple("_Args")
+# Checks a device's new config, (device id, old config, new config), before
+# update_config stores it, and refuses it by raising ValueError.
+ConfigCheck = Callable[[str, PluginConfig | None, PluginConfig], None]
+# Validates a host on its own, as add_new_device does for WLED.
+_HOST: TypeAdapter[Host] = TypeAdapter(Host)
 _MISSING = object()  # a key absent from the stored config
+# Seconds a write to a serial port may block before it fails.
+SERIAL_WRITE_TIMEOUT_S = 1.0
+
+
+@contextmanager
+def try_lock(lock: threading.RLock) -> Iterator[bool]:
+    """Hold lock if it is free now, without waiting. Yields whether it was;
+    releases it on exit if so."""
+    acquired = lock.acquire(blocking=False)
+    try:
+        yield acquired
+    finally:
+        if acquired:
+            lock.release()
+
+
+@dataclass(frozen=True)
+class Preparation:
+    """One run of a device's prepare hook (Device._prepare,
+    AddressLookupDevice._prepare_at): for one open attempt, in one probe
+    generation. The hook stores what it found only while is_current(),
+    checked under device_lock: a deactivate, a config change or a new
+    address (_prepare_again) since it started makes it stale."""
+
+    attempt: OpenAttempt
+    # The probe generation the run started in.
+    probe: GenerationTicket
+
+    def is_current(self) -> bool:
+        return self.attempt.is_current() and self.probe.is_current()
 
 
 @dataclass
@@ -71,7 +135,54 @@ class SubVirtual:
 
 
 @BaseRegistry.no_registration
-class Device(BaseRegistry):
+class Device(BaseRegistry, Generic[OutputT]):
+    """A device LedFx sends frames to, through one output of type OutputT.
+
+    The output lifecycle is the same for every device. activate and
+    deactivate only say whether output is wanted; an OutputSupervisor
+    (ledfx/devices/output_supervisor.py) opens and closes the output on
+    the event loop, retrying with backoff while the device is unreachable,
+    and flush sends through whatever output is open. A device implements
+    the hooks, not the lifecycle:
+
+    - _prepare(preparation): probe the device before its first connect
+      (its type, its layout). Runs again only when asked to
+      (_prepare_again). A device that can connect from what its config
+      holds (_can_connect_before_preparing) is prepared in the background
+      once its output is published instead. A device with a probe period
+      (_probe_period) is probed again every period while its output is
+      published, at once after a loss, and again each time output is
+      wanted after it was not.
+    - _connect(attempt): open the output, blocking calls in the executor
+      (_run_blocking).
+    - _disconnect(output): close an output _connect returned.
+    - _drain(): wait for the device's own background work at shutdown.
+    - Config fields marked OutputSetting: the output is opened from them,
+      and a change to one reopens it. A device whose output also depends
+      on an inherited field adds it in _output_setting_names.
+
+    attempt is the open in flight (OpenAttempt): work that is slow, or
+    that stores what it found after an await, checks attempt.is_current()
+    first. It goes stale on deactivate, a config change or shutdown. A
+    prepare hook gets a Preparation instead, the attempt with the probe
+    generation it runs in, which also goes stale on _prepare_again.
+
+    Failures: _prepare and _connect raise OutputNotReady when the device
+    cannot be reached yet (retried with backoff), and OutputUnsupported
+    when the config can never work (bad settings, refused credentials, a
+    missing driver: retried after a config change). Anything else is a
+    bug, logged with its traceback. Once open, an output's send raises
+    OutputLost when a connection-oriented output stopped working; a
+    connectionless (UDP) one keeps sending and reports whether its peer
+    answers (report_unreachable, report_reachable). No output catches and
+    logs every frame.
+
+    The supervisor holds the output state (wanted, the published output,
+    online); the device reads it from there. activate, deactivate, flush,
+    online, is_active, async_shutdown and _stop_output are the template:
+    devices do not override them.
+    """
+
     class Config(PluginConfig):
         name: str = Field(
             description="Friendly name for the device",
@@ -92,13 +203,22 @@ class Device(BaseRegistry):
             description="Target rate that pixels are sent to the device",
         )
 
+        def multicast_universes(self) -> frozenset[int]:
+            """The sACN universes the device sends to their multicast
+            groups: none, except for an E1.31 device set to multicast."""
+            return frozenset()
+
     config = TypedConfig(Config)
 
-    _active = False
-    # Config keys the running output is built from. config_updated hooks
-    # rebuild only when one changes: a rebuild blanks or drops the output.
-    OUTPUT_KEYS: ClassVar[tuple[str, ...]] = ()
-    _built_settings: tuple[object, ...] | None = None
+    # The config the running output was opened from: its output settings
+    # (_output_setting_names) are compared with the current config's.
+    # Written when the device is built and when a config change is applied.
+    _built_from: PluginConfig | None = None
+    # Seconds async_shutdown waits for the output to close.
+    OUTPUT_CLOSE_TIMEOUT_S: ClassVar[float] = 4.0
+    # Seconds the whole of async_shutdown may take (closing the output,
+    # then draining) before the device manager gives up on the device.
+    SHUTDOWN_TIMEOUT_S: ClassVar[float] = 5.0
 
     def __init__(self, ledfx, config):
         self._ledfx = ledfx
@@ -111,24 +231,52 @@ class Device(BaseRegistry):
         # how many of those the last frame sent by update_pixels included.
         self._blackouts = 0
         self._blackouts_sent = 0
-        self._online = True
         self.lock = threading.Lock()
-        self._built_settings = self._output_settings()
-
-    def __del__(self):
-        if self._active:
-            self.deactivate()
+        self._built_from = self.config
+        # Held while a frame is sent and while the config changes, so no
+        # frame is sent from, and no output opens for, a half-applied
+        # config. An output closes only after the sends using it finish
+        # (the supervisor counts them in sending()). The output state is
+        # the supervisor's, behind its own lock: reading it never waits for
+        # a send.
+        self.device_lock = threading.RLock()
+        # Whether _prepare succeeded, so _connect may run.
+        # Advanced by _prepare_again: what _prepare found out is out of
+        # date (a new address).
+        self._probe_generation = Generation()
+        # The probe generation _prepare last succeeded in, if any.
+        self._prepared_in: GenerationTicket | None = None
+        # Holds the output state: whether output is wanted, the published
+        # output, and whether the device is online.
+        self._supervisor: OutputSupervisor[OutputT] = OutputSupervisor(
+            ledfx.loop,
+            OutputHooks(
+                device_name=self._name_for_log,
+                open_output=self._open_output,
+                close_output=self._disconnect,
+                online_changed=self._announce_online_state,
+                interrupt_open=self._interrupt_open,
+                prepare_published=self._prepare_published,
+                probe_period=self._probe_period,
+                probe_published=self._probe_published,
+            ),
+        )
 
     def update_config(
         self,
         config: Mapping[str, object],
         *,
         runtime: bool = False,
+        before_applying: ConfigCheck | None = None,
         _expected_config: PluginConfig | None = None,
     ) -> None:
         """runtime=True for API writes: also check the live choices (serial ports)
         this update changes. Unchanged ones are not rechecked, as a port may be
-        unplugged, and the frontend sends the whole stored config back."""
+        unplugged, and the frontend sends the whole stored config back.
+
+        before_applying(device id, old config, new config) runs once the
+        new config is validated, before it is stored, and refuses it by
+        raising ValueError."""
         # Only publication/output replacement belongs under device locks.
         # Virtual callbacks can join rendering or acquire Virtual.lock.
         with self.lock:
@@ -137,40 +285,33 @@ class Device(BaseRegistry):
             # the running output. Virtual callbacks remain outside both locks.
             if _expected_config is not None and old_config is not _expected_config:
                 return
-            with self._config_update_context(dict(config)):
-                stored = (
-                    old_config.as_dict()
-                    if old_config is not None
-                    else dict[str, object]()
-                )
-                changed = frozenset(
-                    k for k, v in config.items() if stored.get(k, _MISSING) != v
-                )
+            stored = (
+                old_config.as_dict() if old_config is not None else dict[str, object]()
+            )
+            changed = frozenset(
+                k for k, v in config.items() if stored.get(k, _MISSING) != v
+            )
+            with self._config_update_context(changed):
                 context = {**RUNTIME_CONTEXT, "fields": changed} if runtime else None
                 config = stored | dict(config)
 
                 validated_config = (
                     type(self).config_model().model_validate(config, context=context)
                 )
+                if before_applying is not None:
+                    before_applying(self.id, old_config, validated_config)
                 self._config = validated_config
 
-                # Iterate all the base classes and check to see if there is a custom
-                # implementation of config updates. If to notify the base class.
-                valid_classes = list(type(self).__bases__)
-                valid_classes.append(type(self))
+                # Each override passes the config on with super(), so every
+                # class in the hierarchy hears about it once.
                 try:
-                    for base in valid_classes:
-                        if "config_updated" in vars(base):  # base's own override
-                            base.config_updated(self, validated_config)
+                    self.config_updated(validated_config)
                 except Exception:
                     # The update failed; keep the config the device is running with.
                     self._config = old_config
                     raise
 
-                # The pixel buffer is sized on activate; resize a live one here so
-                # segment writes and clears match the new pixel count.
-                if self._pixels is not None and len(self._pixels) != self.pixel_count:
-                    self._pixels = np.zeros((self.pixel_count, 3))
+                self._apply_new_config()
 
         # Names only: configs can hold credentials such as a Hue DTLS key.
         _LOGGER.info(
@@ -182,51 +323,89 @@ class Device(BaseRegistry):
         # fit_to_device): segments, refresh rate, a rebuilt output.
         self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
 
-    def _config_update_context(
-        self, config: dict[str, object]
-    ) -> AbstractContextManager[None]:
-        """Output ownership/rollback boundary, excluding virtual callbacks."""
-        return nullcontext()
+    @override
+    def _set_config_values(self, **changes: object) -> None:
+        """Store values the device found out itself (a probed pixel count),
+        and reopen the output if one it was opened from changed."""
+        with self.device_lock:
+            super()._set_config_values(**changes)
+            self._apply_new_config()
+
+    def _apply_new_config(self) -> None:
+        """Bring the output and the pixel buffer up to the config just
+        stored. The caller holds device_lock."""
+        # Reopen the output when a setting it was opened from changed.
+        # Under device_lock: from here on, the open output gets no frames,
+        # which are rendered for the new config.
+        if self._output_changed():
+            self._built_from = self.config
+            self._supervisor.config_changed()
+        # The pixel buffer is sized on activate; resize a live one here so
+        # segment writes and clears match the new pixel count.
+        if self._pixels is not None and len(self._pixels) != self.pixel_count:
+            self._pixels = np.zeros((self.pixel_count, 3))
+
+    @contextmanager
+    def _config_update_context(self, changed: frozenset[str]) -> Iterator[None]:
+        """Output ownership/rollback boundary, excluding virtual callbacks:
+        the config changes under device_lock, so no output opens or sends
+        from a half-applied config. changed holds the keys the update
+        writes a new value to. An override wraps this one."""
+        with self.device_lock:
+            yield
 
     def config_updated(self, config):
-        """
-        to be reimplemented by child classes
-        """
+        """The device's config changed to config (already self.config).
+        An override rebuilds what the change affects, and calls
+        super().config_updated(config) first."""
 
-    def _output_settings(self) -> tuple[object, ...]:
-        # Some keys (pixel_count) are stored extras, so read each one by name.
-        return tuple(getattr(self.config, key, None) for key in self.OUTPUT_KEYS)
+    def _output_setting_names(self) -> frozenset[str]:
+        """The names of the config fields the output is opened from: those
+        marked OutputSetting. A device whose output also depends on an
+        inherited field adds its name in an override."""
+        return frozenset(output_setting_fields(type(self.config)))
 
     def _output_changed(self) -> bool:
-        return self._output_settings() != self._built_settings
+        """Whether an output setting differs from the config the running
+        output was opened from."""
+        built_from = self._built_from
+        if built_from is None:
+            return True
+        names = set(self._output_setting_names())
+        settings_now = self.config.model_dump(include=names)
+        return settings_now != built_from.model_dump(include=names)
 
     @property
     def pixel_count(self):
         return int(getattr(self.config, "pixel_count"))  # noqa: B009 - declared by subclasses
 
-    def is_active(self):
-        return self._active
+    def is_active(self) -> bool:
+        """Whether output is wanted (activate), whether or not it has
+        opened yet: frames are rendered for the device meanwhile."""
+        return self._supervisor.wanted
 
     def is_activation_requested(self) -> bool:
-        """Whether unused virtual output must deactivate this device."""
-        return self.is_active()
-
-    def is_online(self):
-        return self._online
+        """Whether output is wanted: unused virtual output must deactivate
+        this device. The same as is_active; Hue, not yet on the lifecycle,
+        answers differently."""
+        return self._supervisor.wanted
 
     def update_pixels(self, virtual_id, data):
-        # update each segment from this virtual
-        if not self._active:
+        # Read once: a deactivate on another thread may drop the buffer
+        # after the check.
+        frame_buffer = self._pixels
+        if not self.is_active() or frame_buffer is None:
             _LOGGER.warning("Cannot update pixels of inactive device %s", self.name)
             return
 
+        # update each segment from this virtual
         for item in data:
             if len(item) == 2:
                 # New scatter mode: (pixels, dst_indices)
                 pixels, dst_indices = item
                 if pixels.shape[0] != 0:
                     try:
-                        self._pixels[dst_indices] = pixels
+                        frame_buffer[dst_indices] = pixels
                     except (IndexError, ValueError, TypeError) as e:
                         _LOGGER.warning(
                             "Device %s: scatter assignment failed - "
@@ -243,9 +422,9 @@ class Device(BaseRegistry):
                 # protect against an empty race condition
                 if pixels.shape[0] != 0 and (
                     np.shape(pixels) == (3,)
-                    or np.shape(self._pixels[start : end + 1]) == np.shape(pixels)
+                    or np.shape(frame_buffer[start : end + 1]) == np.shape(pixels)
                 ):
-                    self._pixels[start : end + 1] = pixels
+                    frame_buffer[start : end + 1] = pixels
 
         # Only the priority virtual should flush to prevent multiple virtuals
         # from fighting over the device buffer
@@ -284,29 +463,228 @@ class Device(BaseRegistry):
             frame = np.roll(frame, self.config.center_offset, axis=0)
         return frame
 
-    def activate(self):
-        self._pixels = np.zeros((self.pixel_count, 3))
-        self._active = True
+    def activate(self) -> None:
+        """Want output. The supervisor opens it on the loop: frames sent
+        before it opens are dropped. Safe from any thread."""
+        # The buffer frames are assembled in exists while output is wanted:
+        # both change under device_lock, so a deactivate on another thread
+        # cannot come between them. want only queues work on the loop.
+        with self.device_lock:
+            self._pixels = np.zeros((self.pixel_count, 3))
+            if not self._supervisor.wanted and self._probe_period() is not None:
+                # A device probed while it streams may have changed while
+                # it was not wanted (a reflashed WLED): probe it again
+                # before, or behind, its next output.
+                self._prepare_again()
+            self._supervisor.want()
 
-    def deactivate(self):
-        self._pixels = None
-        self._active = False
-        # self.flush(np.zeros((self.pixel_count, 3)))
+    def deactivate(self) -> None:
+        """Close the output, on the loop. Safe from any thread."""
+        with self.device_lock:
+            self._supervisor.unwant()
+            self._pixels = None
 
+    def flush(self, data: NDArray[np.generic]) -> None:
+        """Send a frame through the published output. The frame is dropped
+        while none is open for the current config. Holding device_lock
+        while sending keeps the config from changing under the frame; the
+        supervisor does not close the output until the send has finished."""
+        with self._locked_for_sending() as locked:
+            if not locked:
+                return
+            with self._supervisor.sending() as output:
+                if output is None:
+                    return
+                try:
+                    output.send(data)
+                except OutputLost as error:
+                    self._supervisor.report_lost(output, str(error))
+
+    async def wait_until_output_settles(self, timeout: float) -> bool:
+        """Wait, at most timeout seconds, until the output has done what
+        was last asked of it: opened, closed, or failed and is waiting to
+        retry. Returns whether it got there. Loop only."""
+        return await self._supervisor.wait_until_idle(timeout)
+
+    @contextmanager
+    def _locked_for_sending(self) -> Iterator[bool]:
+        """Hold device_lock for one send; yields whether it is held. A
+        device that would rather drop a frame than wait yields False while
+        another thread holds it."""
+        with self.device_lock:
+            yield True
+
+    def _prepare_again(self) -> None:
+        """Run _prepare before the next connect: what it probed may have
+        changed (a new address). The caller holds device_lock."""
+        self._probe_generation.next()
+
+    @final
     async def async_shutdown(self) -> None:
-        """Drain device-owned work before the core stops its executor."""
+        """Stop the device's output, then drain its background work, before
+        the core stops its executor. Loop only.
 
-    def set_offline(self):
-        self.deactivate()
-        self._online = False
+        Subclasses override the two steps, not this method, so the order
+        holds for every device and no override has to chain to super()."""
+        await self._stop_output()
+        await self._drain()
+
+    async def _stop_output(self) -> None:
+        """Stop wanting output, and wait for the supervisor to close it.
+        Called first by async_shutdown. Loop only."""
+        await self._supervisor.shutdown(self.OUTPUT_CLOSE_TIMEOUT_S)
+
+    # Implemented by each device (see the class docstring).
+
+    async def _prepare(self, preparation: Preparation) -> None:
+        """Probe the device before its first connect, and again after
+        _prepare_again. Store what it finds only while preparation
+        is_current(); otherwise, or if the device can't be probed, raise
+        OutputNotReady, and it runs again before the next connect. Loop
+        only."""
+
+    async def _connect(self, attempt: OpenAttempt) -> OutputT:
+        """Open the output. Loop only."""
+        raise NotImplementedError
+
+    async def _disconnect(self, output: OutputT) -> None:
+        """Close an output _connect returned. Loop only."""
+        output.close()
+
+    async def _drain(self) -> None:
+        """Wait for the device's own background work (service tasks, cleanup
+        retries). Called last by async_shutdown, once _stop_output has
+        returned, which it does at its timeout with the output maybe
+        still closing: this must not rely on the output being closed.
+        Loop only."""
+
+    async def _run_blocking(
+        self, function: Callable[[*_Args], _T], *args: *_Args
+    ) -> _T:
+        """Run function(*args) in the executor, and return its result. A
+        waiter cancelled meanwhile still waits for the call to finish, then
+        is cancelled: the call may change the device (start a stream, open
+        a port), and what runs after the cancel must see that. Loop only."""
+        call = self._ledfx.loop.run_in_executor(
+            self._ledfx.thread_executor, function, *args
+        )
+        cancelled = False
+        while True:
+            try:
+                result = await asyncio.shield(call)
+                break
+            except asyncio.CancelledError:
+                if call.cancelled():
+                    raise
+                cancelled = True
+        if cancelled:
+            raise asyncio.CancelledError
+        return result
+
+    # Called by the supervisor (OutputHooks).
+
+    async def _open_output(self, attempt: OpenAttempt) -> OutputT:
+        """Prepare the device if it is not yet, then connect. Loop only.
+        AddressLookupDevice looks its address up first."""
+        if not self._put_off_preparing(attempt):
+            await self._prepare_once(attempt)
+        return await self._connect(attempt)
+
+    def _can_connect_before_preparing(self) -> bool:
+        """Whether an open may connect before the prepare hook has run,
+        from what the config already holds (a WLED's stored LED count).
+        The supervisor then prepares the device in the background once
+        the output is published. By default, no: the device is prepared
+        first. Called with device_lock held."""
+        return False
+
+    @final
+    def _put_off_preparing(self, attempt: OpenAttempt) -> bool:
+        """Whether this open connects without preparing first: the device
+        needs preparing, and can connect before it is. If so, attempt asks
+        the supervisor to prepare it once the output is published. Loop
+        only."""
+        with self.device_lock:
+            if not self._can_connect_before_preparing():
+                return False
+            if self._preparation_needed(attempt) is None:
+                return False
+        attempt.prepare_after_publishing()
+        return True
+
+    async def _prepare_published(self, attempt: OpenAttempt) -> None:
+        """Prepare the device behind the output attempt published
+        (OutputHooks.prepare_published). Loop only."""
+        await self._prepare_once(attempt)
+
+    def _probe_period(self) -> float | None:
+        """Seconds between probes of the device while its output is
+        published, to notice behind the output that it changed (a new
+        LED count) or stopped answering; it is also probed at once after
+        a loss, and again each time output is wanted after it was not.
+        None, the default: it is prepared only until that first succeeds.
+        Any thread."""
+        return None
+
+    @final
+    async def _probe_published(self, attempt: OpenAttempt) -> None:
+        """Run the prepare hook again behind the output attempt published,
+        whether or not it has succeeded (OutputHooks.probe_published).
+        Loop only."""
+        with self.device_lock:
+            self._prepare_again()
+        await self._prepare_published(attempt)
+
+    @final
+    async def _prepare_once(self, attempt: OpenAttempt) -> None:
+        """Run _prepare, unless it has succeeded since the last
+        _prepare_again. Raises OutputNotReady if attempt went stale
+        meanwhile (see _mark_prepared). Loop only."""
+        preparation = self._preparation_needed(attempt)
+        if preparation is not None:
+            await self._prepare(preparation)
+            self._mark_prepared(preparation)
+
+    def _preparation_needed(self, attempt: OpenAttempt) -> Preparation | None:
+        """A preparation for attempt, in the probe generation now, or None
+        if the prepare hook has succeeded since the last _prepare_again."""
+        with self.device_lock:
+            if self._is_prepared():
+                return None
+            return Preparation(attempt, self._probe_generation.current())
+
+    def _is_prepared(self) -> bool:
+        """Whether the prepare hook has succeeded since the last
+        _prepare_again."""
+        with self.device_lock:
+            return self._prepared_in is not None and self._prepared_in.is_current()
+
+    def _mark_prepared(self, preparation: Preparation) -> None:
+        """Record that the prepare hook succeeded in preparation's probe
+        generation: still out of date if _prepare_again ran meanwhile. A
+        config change that the probe itself stored (a new LED count) does
+        not make it run again. Raises OutputNotReady if the attempt went
+        stale meanwhile, so it connects for no config it was not opened
+        for: the supervisor opens anew at once if output is still
+        wanted."""
+        with self.device_lock:
+            self._prepared_in = preparation.probe
+            if not preparation.attempt.is_current():
+                raise OutputNotReady("superseded while preparing")
+
+    def _name_for_log(self) -> str:
+        return self.name
+
+    def _announce_online_state(self) -> None:
+        """Tell the frontend the device's online state may have changed."""
         self._ledfx.events.fire_event(DevicesUpdatedEvent(self.id))
 
-    @abstractmethod
-    def flush(self, data):
-        """
-        Flushes the provided data to the device. This abstract method must be
-        overwritten by the device implementation.
-        """
+    def _interrupt_open(self) -> None:
+        """End an open in flight early, if it can be: a device whose
+        connect blocks for seconds (Hue's DTLS handshake) closes what it
+        is connecting. By default the open finishes, and its output is
+        closed unpublished. Called once per open that goes stale, on the
+        loop."""
 
     @property
     def name(self):
@@ -365,11 +743,11 @@ class Device(BaseRegistry):
         return [virtual.id for virtual in self._virtuals_objs if virtual.active]
 
     @property
-    def online(self):
-        """
-        bool indicator of online status
-        """
-        return self._online
+    def online(self) -> bool:
+        """Whether the device answers: an output opened, or its address
+        resolved, since it last failed. Never waits for a frame being
+        sent."""
+        return self._supervisor.online
 
     @cached_property
     def virtuals(self):
@@ -457,8 +835,7 @@ class Device(BaseRegistry):
     def invalidate_cached_props(self):
         # invalidate cached properties
         for prop in ["priority_virtual", "_virtuals_objs", "virtuals"]:
-            if hasattr(self, prop):
-                delattr(self, prop)
+            self.__dict__.pop(prop, None)
 
     async def find_sub_virtuals(self) -> list[SubVirtual]:
         """The parts of this new device that get a virtual of their own.
@@ -471,96 +848,380 @@ class Device(BaseRegistry):
 
 
 @BaseRegistry.no_registration
-class MidiDevice(Device):
+class LegacyDevice(Device):
+    """TEMPORARY: Device as it was before the output lifecycle, for the
+    devices not moved onto it yet. Removed once the last one moves.
+
+    Such a device opens and closes its output in its own activate and
+    deactivate, and sends in its own flush; each method here restores the
+    behaviour those overrides build on. Its output state is its own:
+    _active (activated) and _online, which its overrides write.
+    """
+
+    _active = False
+    _online = True
+
+    def __del__(self):
+        if self._active:
+            self.deactivate()
+
+    @override
+    def is_active(self) -> bool:
+        return self._active
+
+    @property
+    @override
+    def online(self) -> bool:
+        return self._online
+
+    @override
+    def activate(self) -> None:
+        self._pixels = np.zeros((self.pixel_count, 3))
+        self._active = True
+
+    @override
+    def deactivate(self) -> None:
+        self._pixels = None
+        self._active = False
+
+    @override
+    def is_activation_requested(self) -> bool:
+        return self.is_active()
+
+    def set_offline(self) -> None:
+        """Stop sending, and show offline."""
+        self.deactivate()
+        self._online = False
+        self._ledfx.events.fire_event(DevicesUpdatedEvent(self.id))
+
+
+@BaseRegistry.no_registration
+class MidiDevice(LegacyDevice):
     pass
+
+
+@BaseRegistry.no_registration
+class AddressLookupDevice(Device[OutputT]):
+    """A device reached over the network at an address it looks up.
+    Opening its output looks up its address (_address: a host name or an
+    IP), unless a refresh has just done so, then prepares the device for
+    the result and connects to it: a subclass implements
+    _prepare_at(destination, preparation) and _connect_to(destination,
+    attempt). _prepare and _connect are not used, and are final here so
+    that nothing implements them by mistake. A device with no address to
+    look up (E1.31 multicast) connects through _connect_without_address.
+    A change of address, or a lookup that finds a new destination for the
+    same address, prepares the device again, and reopens its output.
+    """
+
+    def __init__(self, ledfx: "DeviceHost", config: PluginConfig) -> None:
+        super().__init__(ledfx, config)
+        # What the address last resolved to, written by every lookup (the
+        # one an open makes, and resolve_address). None before one succeeds,
+        # after the address changes, and while there is no address to look
+        # up. Guarded by device_lock.
+        self._destination: IPv4Address | None = None
+        # A new destination a refresh (resolve_address) found, for the
+        # next open to connect to without looking it up again. Guarded by
+        # device_lock.
+        self._refreshed_destination: IPv4Address | None = None
+
+    async def async_initialize(self):
+        await self.resolve_address()
+
+    def _address(self) -> Host | None:
+        """The address to look up, or None if the output needs none. Called
+        with device_lock held."""
+        raise NotImplementedError
+
+    def _address_settings(self) -> frozenset[str]:
+        """The config fields _address reads."""
+        raise NotImplementedError
+
+    @contextmanager
+    @override
+    def _config_update_context(self, changed: frozenset[str]) -> Iterator[None]:
+        with super()._config_update_context(changed):
+            old_address = self._address()
+            old_destination = self._destination
+            if changed & self._address_settings():
+                # Maybe not the new address's: config_updated must not use
+                # it (a legacy device activates there).
+                self._destination = None
+            try:
+                yield
+            finally:
+                if self._address() == old_address:
+                    # Rejected, or no change of address.
+                    self._destination = old_destination
+            if self._address() != old_address:
+                # The new address may be another device.
+                self._refreshed_destination = None
+                self._prepare_again()
+
+    @property
+    def destination(self) -> IPv4Address | None:
+        """What the address last resolved to, or None until a lookup
+        succeeds."""
+        return self._destination
+
+    async def resolve_address(self) -> None:
+        """Look the address up again now (a refresh). A new result reopens
+        the output to it; a wanted output that is failing is retried at
+        once. Loop only."""
+        with self.device_lock:
+            address = self._address()
+            config = self._supervisor.config_ticket()
+        if address is None:
+            return
+        await apply_if_current(
+            self._look_up(address),
+            lock=self.device_lock,
+            is_current=config.is_current,
+            apply=self._use_destination,
+            failure=OutputNotReady,
+            on_failure=self._mark_unresolved,
+        )
+
+    @final
+    async def _prepare_after_adding(self) -> None:
+        """Look the address up and prepare the device there, as its first
+        open would: for async_initialize, so that what the prepare hook
+        finds (an LED count, a zone) is known before the device's
+        virtuals are made. Raises OutputNotReady if the address does not
+        resolve or the hook is not ready, and OutputUnsupported as the
+        hook does.
+
+        A value the hook stores can reopen the output, which makes this
+        preparation's own attempt stale: that is no failure, as long as
+        the device is still prepared in the probe generation the hook ran
+        in (no new address came meanwhile). Loop only."""
+        await self.resolve_address()
+        with self.device_lock:
+            # After the lookup, which reopens the output to a new address.
+            attempt = OpenAttempt(self._supervisor.config_ticket())
+            destination = self.destination
+        if destination is None:
+            raise OutputNotReady("its address did not resolve")
+        try:
+            await self._prepare_at_once(destination, attempt)
+        except OutputNotReady:
+            if not self._is_prepared():
+                raise
+
+    @final
+    async def _look_up(self, address: Host) -> IPv4Address:
+        """What address resolves to now, looked up in the core's executor.
+        The one lookup the device makes: an open and a refresh both use
+        it. Raises OutputNotReady if it does not resolve. Loop only."""
+        return await look_up(address, self._ledfx.thread_executor)
+
+    def _use_destination(self, destination: IPv4Address) -> None:
+        """Act on what a refresh found. The caller holds device_lock."""
+        _LOGGER.info("Device %s: Resolved destination to %s", self.name, destination)
+        if destination != self._destination:
+            self._destination = destination
+            # An output open, or opening, to the old address reopens to
+            # this one, without looking it up again.
+            self._refreshed_destination = destination
+            # The same host at a new address may be another device.
+            self._prepare_again()
+            self._supervisor.config_changed()
+        self._supervisor.report_lookup(found=True)
+        self._supervisor.retry_now()
+
+    def _mark_unresolved(self, error: OutputNotReady) -> None:
+        """A refresh did not find the address. The caller holds
+        device_lock."""
+        _LOGGER.warning("Device %s: %s", self.name, error)
+        self._supervisor.report_lookup(found=False)
+
+    @final
+    @override
+    async def _open_output(self, attempt: OpenAttempt) -> OutputT:
+        """Look the address up, unless a refresh has just found it, then
+        prepare the device for it if it is not yet, and connect to it.
+        Loop only."""
+        with self.device_lock:
+            address = self._address()
+            destination = self._refreshed_destination
+            self._refreshed_destination = None
+        if address is None:
+            return await self._connect_without_address(attempt)
+        if destination is None:
+            destination = await self._look_up(address)
+            with self.device_lock:
+                # Don't keep or use an address looked up for a config, or a
+                # wish, that changed meanwhile: the supervisor opens anew.
+                if not attempt.is_current():
+                    raise OutputNotReady("superseded while looking up the address")
+                if destination != self._destination:
+                    # The same host at a new address may be another device.
+                    self._prepare_again()
+                self._destination = destination
+        if not self._put_off_preparing(attempt):
+            await self._prepare_at_once(destination, attempt)
+        return await self._connect_to(destination, attempt)
+
+    @override
+    async def _prepare_published(self, attempt: OpenAttempt) -> None:
+        """Prepare the device at the destination its published output was
+        opened to: a new destination makes attempt stale. Loop only."""
+        with self.device_lock:
+            if not attempt.is_current():
+                raise OutputNotReady("superseded before preparing")
+            destination = self._destination
+        if destination is None:
+            # Opened without an address (E1.31 multicast): nothing to probe.
+            return
+        await self._prepare_at_once(destination, attempt)
+
+    @final
+    async def _prepare_at_once(
+        self, destination: IPv4Address, attempt: OpenAttempt
+    ) -> None:
+        """Run _prepare_at for destination, unless it has succeeded since
+        the last _prepare_again. Raises OutputNotReady if attempt went
+        stale meanwhile (see _mark_prepared). Loop only."""
+        preparation = self._preparation_needed(attempt)
+        if preparation is not None:
+            await self._prepare_at(destination, preparation)
+            self._mark_prepared(preparation)
+
+    @final
+    @override
+    async def _prepare(self, preparation: Preparation) -> None:
+        """Not used: an AddressLookupDevice prepares in _prepare_at."""
+        raise NotImplementedError("an AddressLookupDevice prepares in _prepare_at")
+
+    @final
+    @override
+    async def _connect(self, attempt: OpenAttempt) -> OutputT:
+        """Not used: an AddressLookupDevice connects in _connect_to."""
+        raise NotImplementedError("an AddressLookupDevice connects in _connect_to")
+
+    async def _prepare_at(
+        self, destination: IPv4Address, preparation: Preparation
+    ) -> None:
+        """Probe the device at destination, a looked-up address, before its
+        first connect (see Device._prepare). Loop only."""
+
+    async def _connect_to(
+        self, destination: IPv4Address, attempt: OpenAttempt
+    ) -> OutputT:
+        """Open the output to destination, a looked-up address. Loop
+        only."""
+        raise NotImplementedError
+
+    async def _connect_without_address(self, attempt: OpenAttempt) -> OutputT:
+        """Open the output when _address is None: no lookup is needed (E1.31
+        multicast). By default there is no output without an address.
+        Loop only."""
+        raise OutputUnsupported("no address is configured")
+
+
+@BaseRegistry.no_registration
+class NetworkedDevice(AddressLookupDevice[OutputT]):
+    """A device reached at the address in its config (ip_address)."""
+
+    class Config(Device.Config):
+        ip_address: Annotated[Host, OutputSetting()] = Field(
+            description="Hostname or IP address of the device",
+            json_schema_extra={X_REQUIRED: True},
+        )
+
+    config = TypedConfig(Config)
+
+    @override
+    def _address(self) -> Host:
+        return self.config.ip_address
+
+    @override
+    def _address_settings(self) -> frozenset[str]:
+        return frozenset({"ip_address"})
 
 
 @dataclass
 class AddressLookup:
-    """A lookup of a device's address, started in one output generation."""
+    """A lookup of a device's address, started in one output generation.
+    Used by LegacyNetworkedDevice only."""
 
-    device: "NetworkedDevice"
+    device: "LegacyNetworkedDevice"
     address: str
     started_in: GenerationTicket
 
     def is_current(self) -> bool:
         """Whether its result may still be published: the device's output
         has not moved to a newer generation, and its address is unchanged.
-        The caller holds the device's _destination_lock."""
+        The caller holds the device's device_lock."""
         return self.started_in.is_current() and (
             self.address == self.device.config.ip_address
         )
 
 
 @BaseRegistry.no_registration
-class NetworkedDevice(Device):
-    """
-    Networked device, handles resolving IP
-    """
+class LegacyNetworkedDevice(LegacyDevice, NetworkedDevice):
+    """TEMPORARY: NetworkedDevice as it was before the output lifecycle,
+    for the networked devices not moved onto it yet. Removed, with
+    LegacyDevice, once the last one moves.
 
-    class Config(Device.Config):
-        ip_address: str = Field(
-            description="Hostname or IP address of the device",
-            json_schema_extra={X_REQUIRED: True},
-        )
-
-    config = TypedConfig(Config)
-    _destination: str | None
+    activate does the setup itself and, until the address resolves,
+    resolves it and calls activate again.
+    """
 
     def __init__(self, ledfx: "DeviceHost", config: PluginConfig) -> None:
         super().__init__(ledfx, config)
+        # Whether output is wanted (activate) or not (deactivate).
+        self._requested = False
         # Advanced whenever the device's output changes (a new sender or
         # session): a lookup started for an earlier output is stale.
         self._output_generation = Generation()
 
-    async def async_initialize(self):
-        self._destination = None
-        await self.resolve_address()
-
-    @contextmanager
-    def _config_update_context(self, config: dict[str, object]) -> Iterator[None]:
-        old_config = self._config
-        old_destination = getattr(self, "_destination", None)
-        old_ip = getattr(old_config, "ip_address", None)
-        if config.get("ip_address", old_ip) != old_ip:
-            self._destination = None
-        try:
-            with super()._config_update_context(config):
-                yield
-        except Exception:
-            if self._config is old_config:
-                self._destination = old_destination
-            raise
+    @override
+    def activate(self, *args, **kwargs):
+        if self._destination is None:
+            msg = f"Device {self.name}: Failed to activate, is it online?"
+            _LOGGER.warning(msg)
+            callback = partial(self.activate, *args, **kwargs)
+            async_fire_and_forget(
+                self.resolve_address(success_callback=callback),
+                loop=self._ledfx.loop,
+            )
+        else:
+            self._online = True
+            LegacyDevice.activate(self)
 
     @property
-    def _destination_lock(self) -> AbstractContextManager[object, bool | None]:
-        """The lock held to publish a resolved address. A device that
-        publishes a sender with it returns the lock that guards the sender."""
-        return self.lock
-
-    def _needs_lookup(self, address: str) -> bool:
-        """Whether address must be resolved before use."""
-        return True
+    @override
+    def destination(self) -> IPv4Address | None:
+        if self._destination is None:
+            _LOGGER.warning(
+                "Device %s: Searching for device... Is it online?", self.name
+            )
+            async_fire_and_forget(self.resolve_address(), loop=self._ledfx.loop)
+            return None
+        return self._destination
 
     def _address_lookup(self) -> AddressLookup:
         """A lookup of the current address, in the current output
-        generation. The caller holds _destination_lock."""
+        generation. The caller holds device_lock."""
         return AddressLookup(
             self, self.config.ip_address, self._output_generation.current()
         )
 
+    @override
     async def resolve_address(
         self, success_callback: Callable[[], object] | None = None
     ) -> None:
         """Resolve the address off the loop and publish the result, unless
         the address or the output changed meanwhile. Loop only."""
-        with self._destination_lock:
+        with self.device_lock:
             lookup = self._address_lookup()
         await self._resolve(lookup, success_callback)
 
     def _schedule_resolution(self) -> None:
         """Start resolving the current address on the loop. Safe from any
-        thread; the caller holds _destination_lock."""
+        thread; the caller holds device_lock."""
         self._ledfx.loop.call_soon_threadsafe(
             self._start_resolving, self._address_lookup()
         )
@@ -573,55 +1234,80 @@ class NetworkedDevice(Device):
         lookup: AddressLookup,
         success_callback: Callable[[], object] | None = None,
     ) -> None:
-        if not self._needs_lookup(lookup.address):
-            return
         resolved = await apply_if_current(
-            resolve_destination(
-                self._ledfx.loop, self._ledfx.thread_executor, lookup.address
-            ),
-            lock=self._destination_lock,
+            self._look_up(lookup.address),
+            lock=self.device_lock,
             is_current=lookup.is_current,
             apply=self._use_destination,
-            failure=ValueError,
+            failure=OutputNotReady,
             on_failure=self._mark_unresolved,
         )
         if resolved and success_callback is not None:
             success_callback()
 
-    def _use_destination(self, destination: str) -> None:
-        """Publish a resolved address. The caller holds _destination_lock."""
+    @override
+    def _use_destination(self, destination: IPv4Address) -> None:
+        """Publish a resolved address. The caller holds device_lock."""
         self._destination = destination
         self._online = True
         _LOGGER.info("Device %s: Resolved destination to %s", self.name, destination)
 
-    def _mark_unresolved(self, error: ValueError) -> None:
-        """The address did not resolve. The caller holds _destination_lock."""
+    @override
+    def _mark_unresolved(self, error: OutputNotReady) -> None:
         self._online = False
         _LOGGER.warning("Device %s: %s", self.name, error)
 
-    def activate(self, *args, **kwargs):
-        if self._destination is None:
-            msg = f"Device {self.name}: Failed to activate, is it online?"
-            _LOGGER.warning(msg)
-            callback = partial(self.activate, *args, **kwargs)
-            async_fire_and_forget(
-                self.resolve_address(success_callback=callback),
-                loop=self._ledfx.loop,
-            )
-        else:
-            self._online = True
-            super().activate(*args, **kwargs)
 
-    @property
-    def destination(self):
-        if self._destination is None:
-            _LOGGER.warning(
-                "Device %s: Searching for device... Is it online?", self.name
-            )
-            async_fire_and_forget(self.resolve_address(), loop=self._ledfx.loop)
-            return
-        else:
-            return self._destination
+# Shutdowns that outlived their device's SHUTDOWN_TIMEOUT_S, by the name
+# of their device: held so they are not garbage collected while they run
+# on.
+_shutdowns_left_running: dict[asyncio.Task[None], str] = {}
+
+
+def _shutdown_left_running_finished(shutdown: asyncio.Task[None]) -> None:
+    """Forget a shutdown that outlived its deadline, now it has finished,
+    and log the failure it ended in, naming its device."""
+    device_name = _shutdowns_left_running.pop(shutdown)
+    if shutdown.cancelled():
+        return
+    error = shutdown.exception()
+    if error is not None:
+        _LOGGER.warning(
+            "Device %s: async shutdown failed after it was left running",
+            device_name,
+            exc_info=error,
+        )
+
+
+async def shut_down(device: Device) -> None:
+    """Shut device down, giving up after its SHUTDOWN_TIMEOUT_S, and
+    logging a failure: the other devices still shut down.
+
+    A shutdown that runs over is left running, not cancelled: a blocking
+    call in it (_run_blocking) cannot be cut short, and would hold up a
+    cancel just as long. The core's executor still waits for such a call
+    when it shuts down."""
+    shutdown = asyncio.create_task(device.async_shutdown())
+    finished, _ = await asyncio.wait({shutdown}, timeout=device.SHUTDOWN_TIMEOUT_S)
+    if shutdown not in finished:
+        _shutdowns_left_running[shutdown] = device.name
+        shutdown.add_done_callback(_shutdown_left_running_finished)
+        _LOGGER.warning(
+            "Device %s: shutdown did not finish within %s s; left running",
+            device.name,
+            device.SHUTDOWN_TIMEOUT_S,
+        )
+        return
+    error = shutdown.exception()
+    if error is not None:
+        _LOGGER.warning("Device %s: async shutdown failed", device.name, exc_info=error)
+
+
+def looked_up_destination(device: Device) -> IPv4Address | None:
+    """What device's address last resolved to, if it looks one up."""
+    if isinstance(device, AddressLookupDevice):
+        return device.destination
+    return None
 
 
 def available_com_ports() -> list[str]:
@@ -642,14 +1328,19 @@ register_enum_source(
 
 
 @BaseRegistry.no_registration
-class SerialDevice(Device):
+class SerialDevice(Device[OutputT]):
+    """A device on a serial port. Its output is opened from the port: a
+    subclass builds it (_make_output)."""
+
     class Config(Device.Config):
-        com_port: Annotated[str, FromSource("com_ports", legacy=True)] = Field(
+        com_port: Annotated[
+            str, FromSource("com_ports", legacy=True), OutputSetting()
+        ] = Field(
             "",
             description="COM port for Adalight compatible device",
             json_schema_extra={X_REQUIRED: True},
         )
-        baudrate: int = Field(
+        baudrate: Annotated[int, OutputSetting()] = Field(
             500000,
             description="baudrate",
             ge=115200,
@@ -658,32 +1349,50 @@ class SerialDevice(Device):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
-        self.serial = None
-        self.baudrate = self.config.baudrate
-        self.com_port = self.config.com_port
-
-    def activate(self):
+    @override
+    async def _connect(self, attempt: OpenAttempt) -> OutputT:
+        with self.device_lock:
+            com_port = self.config.com_port
+            baudrate = self.config.baudrate
+        if not com_port:
+            raise OutputUnsupported("no serial port is selected")
         try:
-            if self.serial and self.serial.is_open:
-                return
+            port = await self._run_blocking(open_serial_port, com_port, baudrate)
+        except serial.SerialException as error:
+            raise OutputNotReady(
+                f"Serial error on {com_port}: {error}. Please ensure your device "
+                "is connected, functioning and the correct COM port is selected."
+            ) from error
+        return self._make_output(port)
 
-            self.serial = serial.Serial(self.com_port, self.baudrate)
-            if self.serial.is_open:
-                super().activate()
-                self._online = True
+    def _make_output(self, port: serial.Serial) -> OutputT:
+        """Build the output that sends through the open port."""
+        raise NotImplementedError
 
-        except serial.SerialException:
-            _LOGGER.warning(
-                "Serial Error: Please ensure your device is connected, functioning and the correct COM port is selected."
-            )
-            self.set_offline()
 
-    def deactivate(self):
-        super().deactivate()
-        if self.serial:
-            self.serial.close()
+def open_serial_port(com_port: str, baudrate: int) -> serial.Serial:
+    """Open com_port. A write that blocks for SERIAL_WRITE_TIMEOUT_S
+    raises (serial.SerialTimeoutException) instead of hanging: a stuck port
+    then reports its output lost rather than holding the send lock."""
+    return serial.Serial(com_port, baudrate, write_timeout=SERIAL_WRITE_TIMEOUT_S)
+
+
+def store_host_as_loaded(entry: DeviceEntry, device: Device) -> None:
+    """Store the host in entry as the device loaded it: one stored before
+    hosts were normalised ("Strip.Local.") is stored normalised
+    ("strip.local"), and written so at the next save. An add or an update
+    stores it normalised already. A stored host the device could not load
+    is left for the user to see."""
+    stored = entry.config.get("ip_address")
+    loaded = device.config.as_dict().get("ip_address")
+    if not isinstance(stored, str) or stored == loaded:
+        return
+    try:
+        normalised = normalise_host(stored)
+    except ValueError:
+        return
+    if normalised == loaded:
+        entry.config["ip_address"] = normalised
 
 
 class DeviceManager(RegistryLoader[Device]):
@@ -700,7 +1409,7 @@ class DeviceManager(RegistryLoader[Device]):
         for device in config:
             _LOGGER.info("Loading device from config: %s", device)
             try:
-                self._ledfx.devices.create(
+                created = self._ledfx.devices.create(
                     id=device.id,
                     type=device.type,
                     config=device.config,
@@ -711,11 +1420,22 @@ class DeviceManager(RegistryLoader[Device]):
             except Exception as e:  # noqa: BLE001
                 # be very prolific on ignoring devices if they are bad
                 _LOGGER.warning("Failed to load device %s: %s", device.id, e)
+                continue
+            # None for a type that is not registered, or a config held back.
+            if isinstance(created, Device):
+                store_host_as_loaded(device, created)
+        self._log_shared_multicast_universes()
 
     @override
     def destroy(self, id: str) -> None:
+        """Remove the device, and shut it down: once it leaves the
+        registry nothing else would stop its output or its background
+        work (a probe retrying with backoff)."""
+        device = self.get(id)
         super().destroy(id)
         self._ledfx.preview_sampler.forget(True, id)
+        if isinstance(device, Device):
+            start_on_loop(self._ledfx.loop, shut_down(device))
 
     def deactivate_devices(self):
         for device in self.values():
@@ -728,11 +1448,9 @@ class DeviceManager(RegistryLoader[Device]):
         return None
 
     async def async_shutdown_devices(self) -> None:
-        for device in self.values():
-            try:
-                await device.async_shutdown()
-            except Exception:  # noqa: BLE001 - drain the other devices too
-                _LOGGER.warning("Device async shutdown failed")
+        """Shut every device down at once. Each gets up to its own
+        SHUTDOWN_TIMEOUT_S: together, not one after another."""
+        await asyncio.gather(*(shut_down(device) for device in list(self.values())))
 
     async def async_initialize_devices(self):
         tasks = [
@@ -760,38 +1478,55 @@ class DeviceManager(RegistryLoader[Device]):
             device_class = self.get_class(device_type)
         except (KeyError, TypeError):
             raise ValueError(f"Unknown device type: {device_type}") from None
-        # First, we try to make sure this device doesn't share a destination with any existing device
-        resolved_dest: str | None = None
         if device_config.get("ip_address") is not None:
             if not isinstance(device_config["ip_address"], str):
                 raise ValueError("ip_address must be a string")
             device_config["ip_address"] = clean_ip(device_config["ip_address"])
-            device_ip = device_config["ip_address"]
+        # Validated before anything is decided from it, so a bad config is
+        # explained by the validator (an old client's "multicast" address
+        # gets the transmission setting's guidance). WLED's config is filled
+        # in from the device below, and validated then.
+        validated = (
+            None
+            if device_type == "wled"
+            else device_class.Config.model_validate(device_config)
+        )
+        if validated is None and device_config.get("ip_address") is not None:
+            # WLED's address alone, then: the lookup and the comparison with
+            # stored hosts below use it normalised, and an IPv6 address gets
+            # the IPv4-only guidance.
+            device_config["ip_address"] = _HOST.validate_python(
+                device_config["ip_address"]
+            )
+        # First, we try to make sure this device doesn't share a destination with any existing device
+        resolved_dest: IPv4Address | None = None
+        if validated is not None and validated.multicast_universes():
+            # No address: its universes are what may clash.
+            self._refuse_universes_in_use(
+                validated.multicast_universes(), device_id=None
+            )
+        elif device_config.get("ip_address") is not None:
+            # The IP tests read type-specific keys (universe, port...), so give
+            # them the validated config with its defaults. WLED fills its
+            # config from the device below and only compares the address.
+            checked = device_config if validated is None else validated.as_dict()
+            # The host as stored (normalised: no trailing dot), so the
+            # lookup and the comparison with stored hosts agree.
+            device_ip = checked["ip_address"]
             try:
-                resolved_dest = await resolve_destination(
-                    self._ledfx.loop, self._ledfx.thread_executor, device_ip
-                )
-            except ValueError:
+                resolved_dest = await look_up(device_ip, self._ledfx.thread_executor)
+            except OutputNotReady:
                 _LOGGER.warning(
                     "Discarding device %s as it could not be resolved.", device_ip
                 )
                 raise ValueError(f"Could not resolve {device_ip}") from None
-            # The IP tests read type-specific keys (universe, port...), so give
-            # them the validated config with its defaults. WLED fills its
-            # config from the device below and only compares the address.
-            checked = (
-                device_config
-                if device_type == "wled"
-                else device_class.config_model().model_validate(device_config).as_dict()
-            )
-
             self._check_shared_address(device_type, checked, resolved_dest)
 
         # If WLED device, get all the necessary config from the device itself
         if device_type == "wled":
             if resolved_dest is None:
                 raise ValueError("WLED devices require an ip_address")
-            wled = WLED(resolved_dest)
+            wled = WLED(address_text(resolved_dest))
             wled_config = await wled.get_config()
             # Another add of this address may have registered its device
             # while this one waited for the reply.
@@ -980,19 +1715,92 @@ class DeviceManager(RegistryLoader[Device]):
         self,
         new_type: str,
         new_config: dict[str, object],
-        resolved_dest: str | None,
+        resolved_dest: IPv4Address | None,
     ) -> None:
         """Raise ValueError if the new device may not share its address
         with a device already registered there (run_device_ip_tests)."""
         device_ip = new_config["ip_address"]
+        # A device configured by the address the new one resolves to.
+        resolved_text = None if resolved_dest is None else address_text(resolved_dest)
         for existing_device in self._ledfx.devices.values():
+            if existing_device.config.multicast_universes():
+                continue  # sends to its universes' groups, not its address
             existing_ip = getattr(existing_device.config, "ip_address", None)
             if existing_ip is not None and (
                 existing_ip == device_ip
-                or existing_ip == resolved_dest
-                or resolved_dest == getattr(existing_device, "_destination", None)
+                or existing_ip == resolved_text
+                or resolved_dest == looked_up_destination(existing_device)
             ):
                 self.run_device_ip_tests(new_type, new_config, existing_device)
+
+    def update_device_config(
+        self, device: Device, changes: Mapping[str, object]
+    ) -> None:
+        """Apply an API update to device's config. Raises ValueError (a
+        pydantic ValidationError for a bad config), and refuses an update
+        that gives device a multicast universe another device sends to."""
+        device.update_config(
+            changes,
+            runtime=True,
+            before_applying=self._refuse_added_multicast_universes,
+        )
+
+    def _refuse_added_multicast_universes(
+        self,
+        device_id: str,
+        old_config: PluginConfig | None,
+        new_config: PluginConfig,
+    ) -> None:
+        """Refuse new_config if a multicast universe it adds is one another
+        device sends to. Universes device already sent to are not checked
+        again: an old config can hold an overlap (logged at load), and
+        editing anything else must still work."""
+        if not isinstance(new_config, Device.Config):
+            return
+        added = new_config.multicast_universes()
+        if isinstance(old_config, Device.Config):
+            added = added - old_config.multicast_universes()
+        self._refuse_universes_in_use(added, device_id)
+
+    def _refuse_universes_in_use(
+        self, universes: frozenset[int], device_id: str | None
+    ) -> None:
+        """Raise ValueError if another registered device sends to one of
+        universes' multicast groups: both would send to the same sACN
+        groups. device_id is the device being updated, or None for a new
+        one; it is not compared with itself."""
+        if not universes:
+            return
+        for existing_device in self._ledfx.devices.values():
+            if existing_device.id == device_id:
+                continue
+            shared = universes & existing_device.config.multicast_universes()
+            if shared:
+                msg = (
+                    f"Ignoring multicast: sends to universes {sorted(shared)} with "
+                    f"existing device {existing_device.name}"
+                )
+                _LOGGER.info(msg)
+                raise ValueError(msg)
+
+    def _log_shared_multicast_universes(self) -> None:
+        """Warn about multicast devices that send to the same universes. Only
+        an old config can hold them: adds and updates refuse them."""
+        devices = list(self.values())
+        for position, device in enumerate(devices):
+            for later_device in devices[position + 1 :]:
+                shared = (
+                    device.config.multicast_universes()
+                    & later_device.config.multicast_universes()
+                )
+                if shared:
+                    _LOGGER.warning(
+                        "Devices %s and %s both send to multicast universes %s: "
+                        "their frames mix. Move one of them to other universes.",
+                        device.name,
+                        later_device.name,
+                        sorted(shared),
+                    )
 
     def run_device_ip_tests(self, new_type, new_config, pre_device):
         """
@@ -1038,7 +1846,8 @@ class DeviceManager(RegistryLoader[Device]):
             "artnet",
         ]:
             if new_config["universe"] == pre_device.config.universe:
-                msg = f"Ignoring {new_config['ip_address']}: Shares IP and port {new_config.get('port', DEFAULT_PORT)} and starting universe with existing device {pre_device.name}"
+                target = new_config.get("ip_address") or "multicast"
+                msg = f"Ignoring {target}: Shares IP and port {new_config.get('port', DEFAULT_PORT)} and starting universe with existing device {pre_device.name}"
                 _LOGGER.info(msg)
                 raise ValueError(msg)
             return True

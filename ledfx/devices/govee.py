@@ -5,10 +5,12 @@ import time
 
 from ledfx_senders.encoders import encode_govee
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, Fps
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice
+from ledfx.devices.addresses import Host
 from ledfx.devices.utils.socket_singleton import SocketSingleton
 from ledfx.utils import AVAILABLE_FPS
 
@@ -19,13 +21,13 @@ _LOGGER = logging.getLogger(__name__)
 # use with caution.
 
 
-class Govee(NetworkedDevice):
+class Govee(LegacyNetworkedDevice):
     """
     Support for Govee devices with local API control
     """
 
     class Config(NetworkedDevice.Config):
-        ip_address: str = Field(
+        ip_address: Host = Field(
             description="Hostname or IP address of the device",
             json_schema_extra={X_REQUIRED: True},
         )
@@ -134,6 +136,7 @@ class Govee(NetworkedDevice):
         self.send_activate()
         super().activate()
 
+    @override
     def flush(self, data):
         packet = encode_govee(data, self.config.stretch_to_fit)
         try:

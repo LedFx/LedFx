@@ -12,11 +12,12 @@ from pydantic import Field
 
 from ledfx.configuration.fields import X_REQUIRED, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.devices.addresses import address_text, look_up
+from ledfx.devices.output_supervisor import OutputNotReady
 
 # from ledfx.events import Event
 from ledfx.integrations import Integration, Status
 from ledfx.loop_thread import start_on_loop
-from ledfx.utils import resolve_destination
 
 # import time
 # import os
@@ -246,12 +247,10 @@ class QLC(Integration):
         self._connect_generation += 1
         generation = self._connect_generation
         try:
-            resolved_ip = await resolve_destination(
-                self._ledfx.loop,
-                self._ledfx.thread_executor,
-                self.config.ip_address,
+            resolved_ip = await look_up(
+                self.config.ip_address, self._ledfx.thread_executor
             )
-        except ValueError as e:
+        except OutputNotReady as e:
             # A host that does not resolve is a config error: report it and
             # stop, rather than staying on "connecting".
             # A newer attempt may have connected meanwhile; leave its status.
@@ -261,7 +260,7 @@ class QLC(Integration):
             return
         if generation != self._connect_generation:
             return
-        domain = f"{resolved_ip}:{self.config.port}"
+        domain = f"{address_text(resolved_ip)}:{self.config.port}"
         url = f"http://{domain}/qlcplusWS"
         if self._client is None:
             self._client = QLCWebsocketClient(url, domain)

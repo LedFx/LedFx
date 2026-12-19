@@ -5,16 +5,17 @@ import numpy as np
 import xled
 from ledfx_senders.encoders import RGBGather
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice
 from ledfx.events import DeviceGeometryChangedEvent
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class TwinklySquaresDevice(NetworkedDevice):
+class TwinklySquaresDevice(LegacyNetworkedDevice):
     """Twinkly Squares device support"""
 
     class Config(NetworkedDevice.Config):
@@ -43,9 +44,10 @@ class TwinklySquaresDevice(NetworkedDevice):
         return 64 * self.config.panel_count
 
     def config_updated(self, config):
+        super().config_updated(config)
         self._set_config_values(pixel_count=self._expected_pixel_count())
-        return super().config_updated(config)
 
+    @override
     def flush(self, data):
         gather = self._gather
         if gather is None:

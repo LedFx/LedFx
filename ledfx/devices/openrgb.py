@@ -5,15 +5,16 @@ import numpy as np
 from ledfx_senders.encoders import encode_openrgb
 from openrgb import OpenRGBClient
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class OpenRGB(NetworkedDevice):
+class OpenRGB(LegacyNetworkedDevice):
     """OpenRGB protocol device support"""
 
     class Config(NetworkedDevice.Config):
@@ -127,6 +128,7 @@ class OpenRGB(NetworkedDevice):
         """
         super().deactivate()
 
+    @override
     def flush(self, data: np.ndarray):
         """
         Flush LED data to the OpenRGB device.
