@@ -1,23 +1,76 @@
 import logging
+from ipaddress import IPv4Address
+from typing import Annotated
 
 import flux_led
 import numpy as np
+from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED
+from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import LegacyNetworkedDevice, NetworkedDevice
+from ledfx.devices import NetworkedDevice
 from ledfx.devices.addresses import Host
+from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class ZenggeDevice(LegacyNetworkedDevice):
+class ZenggeOutput:
+    """A connected bulb, turned on: each frame sets it to the colour of
+    the frame's first pixel. Closing it turns the bulb off."""
+
+    def __init__(self, bulb: flux_led.WifiLedBulb) -> None:
+        self.bulb = bulb
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        """Set the bulb to the frame's first pixel. Raises OutputLost if
+        the connection failed (flux_led's own retries ran out): the
+        supervisor reconnects with backoff. A colour the library rejects
+        drops that frame only."""
+        first_pixel = frame[0].astype(np.dtype("B"))
+        red, green, blue = first_pixel.tolist()
+        try:
+            self.bulb.setRgb(red, green, blue)
+        except OSError as error:
+            raise OutputLost(f"the bulb stopped answering: {error}") from error
+        except ValueError as error:
+            _LOGGER.debug("The bulb rejected a frame: %s", error)
+
+    def close(self) -> None:
+        """Turn the bulb off and disconnect. Blocking: run it in the
+        executor."""
+        try:
+            self.bulb.turnOff()
+        finally:
+            self.bulb.close()
+
+
+def connect_to_bulb(destination: str) -> ZenggeOutput:
+    """Connect to the bulb and turn it on. Raises OutputNotReady if it
+    cannot be reached, and closes a bulb that does not turn on. Blocking:
+    run it in the executor."""
+    try:
+        bulb = flux_led.WifiLedBulb(destination)
+    except OSError as error:
+        raise OutputNotReady(f"cannot reach the bulb: {error}") from error
+    try:
+        bulb.turnOn()
+    except OSError as error:
+        bulb.close()
+        raise OutputNotReady(f"the bulb did not turn on: {error}") from error
+    except BaseException:
+        bulb.close()
+        raise
+    return ZenggeOutput(bulb)
+
+
+class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
     """Zengge/MagicHome/FluxLED device support"""
 
     class Config(NetworkedDevice.Config):
-        ip_address: Host = Field(
+        ip_address: Annotated[Host, OutputSetting()] = Field(
             description="Hostname or IP address of the device",
             json_schema_extra={X_REQUIRED: True},
         )
@@ -33,22 +86,18 @@ class ZenggeDevice(LegacyNetworkedDevice):
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self._device_type = "Zengge/MagicHome/FluxLED"
-        self.bulb = flux_led.WifiLedBulb(self.config.ip_address)
-
-    def activate(self):
-        super().activate()
-        self.bulb.turnOn()
-
-    def deactivate(self):
-        super().deactivate()
-        self.bulb.turnOff()
 
     @override
-    def flush(self, data):
-        try:
-            byteData = data[0].astype(np.dtype("B"))
-            rgb = byteData.tolist()
-            self.bulb.setRgb(rgb[0], rgb[1], rgb[2])
+    async def _connect_to(
+        self, destination: IPv4Address, attempt: OpenAttempt
+    ) -> ZenggeOutput:
+        """Connect to the bulb in the executor. Break-before-make: the
+        supervisor turns the old connection's bulb off first."""
+        return await self._run_blocking(connect_to_bulb, str(destination))
 
-        except Exception as e:  # noqa: BLE001
-            _LOGGER.error("Error connecting to bulb: %s", e)
+    @override
+    async def _disconnect(self, output: ZenggeOutput) -> None:
+        try:
+            await self._run_blocking(output.close)
+        except OSError as error:
+            _LOGGER.warning("%s was not turned off: %s", self.name, error)
