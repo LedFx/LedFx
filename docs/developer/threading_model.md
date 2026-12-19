@@ -173,6 +173,18 @@ on the loop. The device never opens or closes it itself.
   the reopen, which does not look it up again. While an output is
   published, a refresh leaves `online` alone: the frames it sends are
   the better evidence.
+- **Probing a streaming device.** A device whose state can change
+  behind a working output (a WLED reflashed with a new LED count) gives
+  a probe period (`_probe_period`: seconds, or None for no probing).
+  While its output is published, a background task probes it once a
+  period, and at once on an output reopened after a loss; it is probed
+  again each time output is wanted after it was not. The periods are
+  waited through the supervisor's scheduler (`call_later`), so tests
+  hold or record them. A probe that fails shows the device offline,
+  though its output stays published and streaming; it is retried with
+  the supervisor's backoff, and the first probe that answers shows the
+  device online again. A probe that stores a new value (an LED count)
+  reopens the output.
 - **Connectionless outputs.** A UDP sender has no connection to lose.
   `ConnectionlessOutput` (`ledfx/devices/native_packet.py`) keeps it
   published when a send fails, and reports only the change: offline at

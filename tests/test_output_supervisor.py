@@ -72,6 +72,12 @@ class FakeDevice:
         # Set while a background prepare waits for it, when given.
         self.prepare_gate: asyncio.Event | None = None
         self.prepares_cancelled = 0
+        # Seconds between probes behind a published output, if any.
+        self.probe_period_s: float | None = None
+        # Loop time of each probe behind a published output.
+        self.probe_times: list[float] = []
+        # Raised, in order, by the probes.
+        self.probe_errors: list[BaseException] = []
 
     def hooks(self) -> OutputHooks[FakeOutput]:
         return OutputHooks(
@@ -81,6 +87,8 @@ class FakeDevice:
             online_changed=self.online_changed,
             interrupt_open=self.interrupt_open,
             prepare_published=self.prepare_published,
+            probe_period=self.probe_period,
+            probe_published=self.probe_published,
         )
 
     def device_name(self) -> str:
@@ -137,6 +145,14 @@ class FakeDevice:
             raise
         if self.prepare_errors:
             raise self.prepare_errors.pop(0)
+
+    def probe_period(self) -> float | None:
+        return self.probe_period_s
+
+    async def probe_published(self, attempt: OpenAttempt) -> None:
+        self.probe_times.append(asyncio.get_running_loop().time())
+        if self.probe_errors:
+            raise self.probe_errors.pop(0)
 
 
 class RecordedRetries:
@@ -1241,3 +1257,84 @@ async def test_a_reopen_after_a_loss_stays_offline_while_its_sends_fail() -> Non
     assert not supervisor.online
     await asyncio.sleep(0)
     assert device.announcements == announced_before_any_send
+
+
+async def wait_for_probes(device: FakeDevice, count: int) -> None:
+    """Wait until the supervisor has probed behind the output count
+    times."""
+    async with asyncio.timeout(3):
+        while len(device.probe_times) < count:
+            await asyncio.sleep(0.005)
+
+
+async def test_a_device_with_a_probe_period_is_probed_while_published() -> None:
+    device = FakeDevice()
+    device.probe_period_s = 60.0
+    # The periods are waited through the scheduler, held here: the test
+    # lets each one pass.
+    periods = HeldRetries()
+    supervisor = make_supervisor(device, retries=periods)
+    supervisor.want()
+    await wait_for_prepares(device, 1)
+    await settle(supervisor)
+    # Not probed before the first period: the first round only prepares,
+    # which a device already prepared skips.
+    assert device.probe_times == []
+    assert periods.delays == [60.0]
+    for probes in (1, 2):
+        periods.release()
+        await wait_for_probes(device, probes)
+    assert periods.delays == [60.0, 60.0, 60.0]
+    assert supervisor.output is device.opened[0] and supervisor.online
+
+    supervisor.unwant()
+    await settle(supervisor)
+    # The period being waited was cancelled with the probing.
+    periods.release()
+    await asyncio.sleep(0)
+    assert len(device.probe_times) == 2
+    assert other_tasks() == set()
+
+
+async def test_a_failed_probe_shows_the_device_offline_until_one_answers(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = FakeDevice()
+    device.probe_period_s = 0.05
+    device.probe_errors = [OutputNotReady("no answer")]
+    supervisor = make_supervisor(device)
+    with caplog.at_level(logging.WARNING):
+        supervisor.want()
+        await wait_for_prepares(device, 1)
+        # Holds the prepare that follows the failed probe.
+        device.prepare_gate = asyncio.Event()
+        await wait_for_prepares(device, 2)
+        assert not supervisor.online
+        device.prepare_gate.set()
+        await asyncio.sleep(0.01)
+    assert supervisor.online
+    assert supervisor.output is device.opened[0] and len(device.opened) == 1
+    assert [record.getMessage() for record in caplog.records] == [
+        "Device fake: preparing it failed: no answer"
+    ]
+    await supervisor.shutdown(1)
+
+
+async def test_a_reopen_after_a_loss_is_probed_at_once() -> None:
+    device = FakeDevice()
+    device.probe_period_s = 60.0
+    supervisor = make_supervisor(device)
+    await lose_and_reopen(device, supervisor)
+    await wait_for_probes(device, 1)
+    reopened_at = device.open_times[-1]
+    assert device.probe_times[0] - reopened_at < 1.0
+    assert len(device.probe_times) == 1
+    await supervisor.shutdown(1)
+
+
+async def test_a_device_without_a_probe_period_is_not_probed_after_a_loss() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    await lose_and_reopen(device, supervisor)
+    assert device.probe_times == [] and device.prepare_times == []
+    assert other_tasks() == set()

@@ -46,7 +46,11 @@ Opening can fail:
 A device can open its output before preparing it, from what its config
 holds (OpenAttempt.prepare_after_publishing): once the output is
 published, the supervisor prepares it in the background, with the same
-backoff, warning about the first failure in a row only.
+backoff, warning about the first failure in a row only. A device with a
+probe period (OutputHooks.probe_period) is probed again in the
+background every period while its output is published, and at once
+after a loss: a failed probe shows it offline until one answers, and a
+probe that finds a change (a new LED count) reopens the output.
 
 Trouble behind a published output, a failed send or background
 prepare, is warned about at most once every RUN_CONTINUES_S, whichever
@@ -138,8 +142,8 @@ class PeerCheck(Enum):
     # The output's own sends (report_unreachable, report_reachable): a
     # connectionless output whose sends fail.
     SENDS = "sends"
-    # The background prepare of the device behind its output
-    # (OutputHooks.prepare_published).
+    # The background prepare and probe of the device behind its output
+    # (OutputHooks.prepare_published, probe_published).
     PROBE = "probe"
 
 
@@ -187,6 +191,13 @@ class OutputHooks(Generic[OutputT]):
     # (OpenAttempt.prepare_after_publishing). Raise OutputNotReady to be
     # tried again after a backoff.
     prepare_published: Callable[["OpenAttempt"], Awaitable[None]]
+    # Seconds between probes of the device behind its published output,
+    # or None to prepare it only until that first succeeds.
+    probe_period: Callable[[], float | None]
+    # Probe the device behind its published output again, whether or not
+    # it is prepared: the periodic probe. Raise OutputNotReady if it does
+    # not answer.
+    probe_published: Callable[["OpenAttempt"], Awaitable[None]]
 
 
 @dataclass
@@ -717,6 +728,7 @@ class OutputSupervisor(Generic[OutputT]):
         else:
             was_online = False
             published_online = False
+            after_a_loss = False
             with self._lock:
                 self._opening = None
                 current = attempt.is_current()
@@ -724,6 +736,7 @@ class OutputSupervisor(Generic[OutputT]):
                     self._opened = OpenedOutput(output, attempt.ticket)
                     # Each check reports afresh about the new output.
                     self._unreachable_by.clear()
+                    after_a_loss = self._offline_until_a_frame_goes_through
                     # After a loss, online once a frame goes through.
                     was_online = self._online
                     published_online = self._answers()
@@ -737,10 +750,7 @@ class OutputSupervisor(Generic[OutputT]):
                 self._loop.call_later(
                     self._healthy_after, self._forget_failures_if_still_open, output
                 )
-                if attempt.prepares_after_publishing:
-                    self._background_prepare = self._loop.create_task(
-                        self._keep_preparing(attempt)
-                    )
+                self._start_background_prepare(attempt, after_a_loss)
             # Published offline after a loss while already offline: no
             # change to announce until a frame goes through
             # (_send_finished).
@@ -751,19 +761,41 @@ class OutputSupervisor(Generic[OutputT]):
         # or what is wanted changed while the output opened.
         self._dirty = True
 
-    async def _keep_preparing(self, attempt: OpenAttempt) -> None:
+    def _start_background_prepare(
+        self, attempt: OpenAttempt, after_a_loss: bool
+    ) -> None:
+        """Prepare the device behind the output attempt just published, if
+        it connected first, and probe it every probe period, if the device
+        has one: at once, for an output opened after a loss. Loop only."""
+        probe_period = self._hooks.probe_period()
+        if probe_period is None and not attempt.prepares_after_publishing:
+            return
+        probe_at_once = after_a_loss and probe_period is not None
+        self._background_prepare = self._loop.create_task(
+            self._keep_preparing(attempt, probe_period, probe_at_once)
+        )
+
+    async def _keep_preparing(
+        self, attempt: OpenAttempt, probe_period: float | None, probe_at_once: bool
+    ) -> None:
         """Prepare the device behind its published output until that
-        succeeds, backing off between tries as a failed open does. A
-        failure shows the device offline, and the success after it online
-        again; the output stays published throughout. The first failure
-        in a row is warned about (_warn_about_trouble) and the rest log
-        at debug; a failure other than OutputNotReady is a bug, logged
-        with its traceback, and retried too. Cancelled when the output is
-        unpublished. Loop only."""
+        succeeds, backing off between tries as a failed open does; then,
+        if probe_period is given, probe it again every probe_period
+        seconds, and from the start if probe_at_once. A failure shows the
+        device offline, and the success after it online again; the output
+        stays published throughout. The first failure in a row is warned
+        about (_warn_about_trouble) and the rest log at debug; a failure
+        other than OutputNotReady is a bug, logged with its traceback, and
+        retried too. Cancelled when the output is unpublished. Loop
+        only."""
         failures = 0
+        probe_again = probe_at_once
         while attempt.is_current():
             try:
-                await self._hooks.prepare_published(attempt)
+                if probe_again:
+                    await self._hooks.probe_published(attempt)
+                else:
+                    await self._hooks.prepare_published(attempt)
             except OutputNotReady as reason:
                 bug = None
                 what = f"preparing it failed: {reason}"
@@ -774,10 +806,18 @@ class OutputSupervisor(Generic[OutputT]):
                 if failures > 0:
                     # It answers again.
                     self._set_reachable(PeerCheck.PROBE, reachable=True)
-                return
+                if probe_period is None:
+                    return
+                failures = 0
+                probe_again = True
+                await self._wait(probe_period)
+                continue
             if not attempt.is_current():
                 # Failed for being superseded: the output is closing.
                 return
+            # A failed probe left the device needing preparing: it is
+            # prepared again, with backoff, until it answers.
+            probe_again = False
             # Its output may still take frames, but nothing says the device
             # answers (a UDP send to a device that is off succeeds).
             self._set_reachable(PeerCheck.PROBE, reachable=False)

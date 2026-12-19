@@ -149,7 +149,10 @@ class Device(BaseRegistry, Generic[OutputT]):
       (its type, its layout). Runs again only when asked to
       (_prepare_again). A device that can connect from what its config
       holds (_can_connect_before_preparing) is prepared in the background
-      once its output is published instead.
+      once its output is published instead. A device with a probe period
+      (_probe_period) is probed again every period while its output is
+      published, at once after a loss, and again each time output is
+      wanted after it was not.
     - _connect(attempt): open the output, blocking calls in the executor
       (_run_blocking).
     - _disconnect(output): close an output _connect returned.
@@ -254,6 +257,8 @@ class Device(BaseRegistry, Generic[OutputT]):
                 online_changed=self._announce_online_state,
                 interrupt_open=self._interrupt_open,
                 prepare_published=self._prepare_published,
+                probe_period=self._probe_period,
+                probe_published=self._probe_published,
             ),
         )
 
@@ -466,6 +471,11 @@ class Device(BaseRegistry, Generic[OutputT]):
         # cannot come between them. want only queues work on the loop.
         with self.device_lock:
             self._pixels = np.zeros((self.pixel_count, 3))
+            if not self._supervisor.wanted and self._probe_period() is not None:
+                # A device probed while it streams may have changed while
+                # it was not wanted (a reflashed WLED): probe it again
+                # before, or behind, its next output.
+                self._prepare_again()
             self._supervisor.want()
 
     def deactivate(self) -> None:
@@ -606,6 +616,24 @@ class Device(BaseRegistry, Generic[OutputT]):
         """Prepare the device behind the output attempt published
         (OutputHooks.prepare_published). Loop only."""
         await self._prepare_once(attempt)
+
+    def _probe_period(self) -> float | None:
+        """Seconds between probes of the device while its output is
+        published, to notice behind the output that it changed (a new
+        LED count) or stopped answering; it is also probed at once after
+        a loss, and again each time output is wanted after it was not.
+        None, the default: it is prepared only until that first succeeds.
+        Any thread."""
+        return None
+
+    @final
+    async def _probe_published(self, attempt: OpenAttempt) -> None:
+        """Run the prepare hook again behind the output attempt published,
+        whether or not it has succeeded (OutputHooks.probe_published).
+        Loop only."""
+        with self.device_lock:
+            self._prepare_again()
+        await self._prepare_published(attempt)
 
     @final
     async def _prepare_once(self, attempt: OpenAttempt) -> None:

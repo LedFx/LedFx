@@ -82,6 +82,8 @@ class StripDevice(Device[RecordingOutput]):
         self.connect_errors: list[Exception] = []
         # Whether it connects before preparing, from its stored config.
         self.connects_before_preparing = False
+        # Seconds between probes while its output is published, if any.
+        self.probe_period_s: float | None = None
 
     @override
     async def _prepare(self, preparation: Preparation) -> None:
@@ -92,6 +94,10 @@ class StripDevice(Device[RecordingOutput]):
     @override
     def _can_connect_before_preparing(self) -> bool:
         return self.connects_before_preparing
+
+    @override
+    def _probe_period(self) -> float | None:
+        return self.probe_period_s
 
     @override
     async def _connect(self, attempt: OpenAttempt) -> RecordingOutput:
@@ -274,6 +280,34 @@ async def test_a_failed_prepare_takes_the_device_offline_and_is_retried() -> Non
             await asyncio.sleep(0.01)
     await settle(device)
     assert device.steps == ["prepare", "prepare", "connect 1"] and device.online
+
+
+@pytest.mark.parametrize(
+    ("probe_period", "steps_when_wanted_again"),
+    [(60.0, ["connect 2", "prepare"]), (None, ["connect 2"])],
+)
+async def test_a_device_that_probes_is_probed_again_each_time_it_is_wanted(
+    probe_period: float | None, steps_when_wanted_again: list[str]
+) -> None:
+    # Prepared when first wanted, then idle: a device that is probed
+    # while it streams may have changed meanwhile (a reflashed WLED), so
+    # it is probed again behind its next output, not a period later.
+    device = strip()
+    device.connects_before_preparing = True
+    device.probe_period_s = probe_period
+    device.activate()
+    await settle(device)
+    device.deactivate()
+    await settle(device)
+    assert device.steps == ["connect 1", "prepare", "disconnect 1"]
+    device.activate()
+    await settle(device)
+    async with asyncio.timeout(2):
+        while len(device.steps) < 3 + len(steps_when_wanted_again):
+            await asyncio.sleep(0.01)
+    await asyncio.sleep(0.05)
+    assert device.steps[3:] == steps_when_wanted_again
+    await device.async_shutdown()
 
 
 async def test_a_device_that_connects_first_streams_and_is_offline_while_its_prepare_fails(
