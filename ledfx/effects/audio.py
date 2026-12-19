@@ -7,7 +7,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Mapping
 from functools import cache, cached_property, lru_cache
-from typing import Any, ClassVar, Protocol, cast
+from typing import Any, ClassVar, Protocol
 
 import aubio
 import numpy as np
@@ -86,7 +86,6 @@ MAX_MIDI = 108
 
 def create_pitch(method: str, tolerance: float, *fft_params: int):
     """aubio's pitch detector for method, reporting MIDI note numbers."""
-    # pyrefly: ignore[missing-attribute]
     pitch = aubio.pitch(method, *fft_params)
     pitch.set_unit("midi")
     # pyinfft has no tolerance (get_tolerance() returns 1); setting one is
@@ -133,6 +132,8 @@ class AudioInputSource:
     _device_list_cache = None  # Cache for device list
     _class_lock = threading.Lock()  # Class-level lock for shared state
     _activating = False  # Re-entry guard for activate()
+    # Set when a stream starts; the analysis runs without one when it is None.
+    pre_emphasis: aubio.digital_filter | None
 
     @staticmethod
     def refresh_device_list():
@@ -1358,7 +1359,9 @@ TEMPO_RESTART_SILENCE_S = 1.0
 
 # Analysis settings a running analysis takes without being rebuilt. A rebuild
 # starts a new tempo tracker, which needs a few seconds to find the beat again.
-_LIVE_ANALYSIS_KEYS = frozenset({"tempo_range", "tempo_bpm", "beat_oscillator_source"})
+_LIVE_ANALYSIS_KEYS = frozenset(
+    {"tempo_range", "tempo_bpm", "beat_oscillator_source", "beat_advance_ms"}
+)
 
 
 def tempo_prior_bpm(config: AudioConfig) -> float | None:
@@ -1370,21 +1373,14 @@ def tempo_prior_bpm(config: AudioConfig) -> float | None:
     return TEMPO_RANGE_BPM[config.tempo_range]
 
 
-class _TempoPrior(Protocol):
-    """The part of aubio.tempo that sets the tempo prior."""
-
-    def get_prior(self) -> float: ...
-    def get_prior_width(self) -> float: ...
-    def set_prior(self, centre_bpm: float, width: float) -> object: ...
-
-
-def apply_tempo_prior(tracker: object, config: AudioConfig) -> None:
+def apply_tempo_prior(tempo: aubio.tempo, config: AudioConfig) -> None:
     """Centre the tracker's tempo prior on config's tempo range. aubio takes a
     new prior while it tracks, from its next tempo estimate. A fresh tracker
     on "auto" is left alone; one with another centre goes back to aubio's
-    120 bpm."""
+    120 bpm. Also moves the tracker's beats and phase earlier by
+    config.beat_advance_ms, for the time the LEDs take to show them."""
     centre = tempo_prior_bpm(config)
-    tempo = cast(_TempoPrior, tracker)
+    tempo.set_phase_advance_ms(config.beat_advance_ms)
     if centre is None:
         centre = AUBIO_DEFAULT_TEMPO_PRIOR_BPM
     if tempo.get_prior() == centre and tempo.get_prior_width() == 1.0:
@@ -1504,10 +1500,15 @@ def create_onset(
     """
     if method == "superflux":
         window = max(window, SUPERFLUX_MIN_WINDOW)
-    # pyrefly: ignore[missing-attribute]
     onset = aubio.onset(method, window, hop, samplerate)
-    if low_latency != "auto":
-        # Resets the threshold and delay to the mode's defaults.
+    # set_low_latency resets the threshold and delay to the mode's defaults.
+    if low_latency == "auto":
+        # On for superflux, off for the rest, whichever way aubio's own
+        # default goes (aubio-ledfx 0.6 turned it on for every method).
+        on = method == "superflux"
+        if bool(onset.get_low_latency()) != on:
+            onset.set_low_latency(int(on))
+    else:
         onset.set_low_latency(int(low_latency == "on"))
     if onset.get_low_latency():
         threshold = low_latency_threshold(method, window)
@@ -1559,7 +1560,6 @@ class AudioAnalysisSource(AudioInputSource):
         # pitch, tempo, onset
         self._tempo_method = self._config.tempo_method
         try:
-            # pyrefly: ignore[missing-attribute]
             self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         except RuntimeError as err:
             # tempo_method is free text, and aubio raises for a method it
@@ -1570,7 +1570,6 @@ class AudioAnalysisSource(AudioInputSource):
                 err,
             )
             self._tempo_method = "default"
-            # pyrefly: ignore[missing-attribute]
             self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         # A new tracker waits for sound: it hears no silence before it.
         self._tempo_waiting = True
@@ -1724,7 +1723,6 @@ class AudioAnalysisSource(AudioInputSource):
             MIC_RATE // self._config.sample_rate,
             MIC_RATE,
         )
-        # pyrefly: ignore[missing-attribute]
         self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         apply_tempo_prior(self._tempo, self._config)
         self._tempo_waiting = True
@@ -1756,7 +1754,8 @@ class AudioAnalysisSource(AudioInputSource):
             if self._tempo_waiting:
                 return False
         try:
-            return bool(self._tempo(self.audio_sample(raw=True))[0])
+            self._tempo(self.audio_sample(raw=True))
+            return self._tempo.is_beat()
         except ValueError as e:
             _LOGGER.warning("%s", e)
             return False

@@ -75,6 +75,14 @@
      "title": "Tempo Bpm",
      "type": "integer"
     },
+    "beat_advance_ms": {
+     "default": 26,
+     "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 26 ms suits WLED over a wired or quiet network; raise it if beat effects light late, set 0 to show beats when the tracker finds them.",
+     "maximum": 200,
+     "minimum": 0,
+     "title": "Beat Advance Ms",
+     "type": "integer"
+    },
     "beat_oscillator_source": {
      "default": "beats",
      "description": "What moves the beat and bar oscillators that beat effects follow. beats: counts each beat the tempo tracker reports and runs on at the last tempo between them. phase: aubio's beat phase, updated every audio frame, which follows the music more closely between beats, but no longer starts each beat exactly when the tracker reports it, and after a drum fill can sit half a beat off for a few beats.",
@@ -614,6 +622,14 @@
        "maximum": 220,
        "minimum": 50,
        "title": "Tempo Bpm",
+       "type": "integer"
+      },
+      "beat_advance_ms": {
+       "default": 26,
+       "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 26 ms suits WLED over a wired or quiet network; raise it if beat effects light late, set 0 to show beats when the tracker finds them.",
+       "maximum": 200,
+       "minimum": 0,
+       "title": "Beat Advance Ms",
        "type": "integer"
       },
       "beat_oscillator_source": {
@@ -1800,6 +1816,7 @@
       "pitch_tolerance": 0.8,
       "tempo_range": "auto",
       "tempo_bpm": 120,
+      "beat_advance_ms": 26,
       "beat_oscillator_source": "beats",
       "sample_rate": 60,
       "mic_rate": 44100,

@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Iterable
 from types import SimpleNamespace
+from typing import cast
 
 import aubio
 import numpy as np
@@ -43,11 +44,17 @@ class _FakeTempo:
         self.phases: list[float] = []
         self.phase = 0.0
         self.phase_calls = 0
+        self.advance_calls: list[float] = []
+        self.beat = False
 
     def __call__(self, sample: object) -> list[float]:
         if self.phases:
             self.phase = self.phases.pop(0)
-        return [1.0 if self.beats and self.beats.pop(0) else 0.0]
+        self.beat = bool(self.beats and self.beats.pop(0))
+        return [1.0 if self.beat else 0.0]
+
+    def is_beat(self) -> bool:
+        return self.beat
 
     def get_period_s(self) -> float:
         return self.period_s
@@ -61,6 +68,12 @@ class _FakeTempo:
 
     def get_prior(self) -> float:
         return self.prior[0]
+
+    def set_phase_advance_ms(self, advance_ms: float) -> int:
+        if not 0 <= advance_ms <= 200:
+            raise ValueError("error running aubio_tempo_set_phase_advance_ms")
+        self.advance_calls.append(advance_ms)
+        return 0
 
     def get_prior_width(self) -> float:
         return self.prior[1]
@@ -80,6 +93,17 @@ def _use(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _config(**changes: object) -> AudioConfig:
     return AudioConfig.model_validate(changes)
+
+
+def _fake(source: AudioAnalysisSource) -> _FakeTempo:
+    """The source's tracker, which _use made a _FakeTempo."""
+    assert isinstance(source._tempo, _FakeTempo)
+    return source._tempo
+
+
+def _as_tempo(fake: _FakeTempo) -> aubio.tempo:
+    """A fake tracker where LedFx takes aubio's."""
+    return cast(aubio.tempo, fake)
 
 
 def _source(**changes: object) -> AudioAnalysisSource:
@@ -112,6 +136,7 @@ def test_defaults_leave_aubio_alone() -> None:
     assert config.tempo_range == "auto"
     assert config.tempo_bpm == 120
     assert config.beat_oscillator_source == "beats"
+    assert config.beat_advance_ms == 26
     assert tempo_prior_bpm(config) is None
 
 
@@ -141,6 +166,8 @@ def test_tempo_bpm_is_ignored_unless_custom() -> None:
         {"tempo_bpm": 221},
         {"beat_oscillator_source": "pulse"},
         {"beat_oscillator_source": True},
+        {"beat_advance_ms": -1},
+        {"beat_advance_ms": 201},
     ],
 )
 def test_bad_values_are_rejected(changes: dict[str, object]) -> None:
@@ -149,7 +176,12 @@ def test_bad_values_are_rejected(changes: dict[str, object]) -> None:
 
 
 def test_the_new_settings_are_settable_through_the_api() -> None:
-    for key in ("tempo_range", "tempo_bpm", "beat_oscillator_source"):
+    for key in (
+        "tempo_range",
+        "tempo_bpm",
+        "beat_oscillator_source",
+        "beat_advance_ms",
+    ):
         assert key in PERMITTED_KEYS["audio"]
 
 
@@ -168,7 +200,7 @@ def test_auto_on_a_fresh_tracker_calls_nothing(
 ) -> None:
     _use(monkeypatch)
     tempo = _FakeTempo()
-    apply_tempo_prior(tempo, _config())
+    apply_tempo_prior(_as_tempo(tempo), _config())
     assert tempo.prior_calls == []
 
 
@@ -186,16 +218,16 @@ def test_a_range_centres_the_prior_with_the_stock_width(
 ) -> None:
     _use(monkeypatch)
     tempo = _FakeTempo()
-    apply_tempo_prior(tempo, _config(**changes))
+    apply_tempo_prior(_as_tempo(tempo), _config(**changes))
     assert tempo.prior_calls == [(centre, 1.0)]
 
 
 def test_back_to_auto_restores_aubios_prior(monkeypatch: pytest.MonkeyPatch) -> None:
     _use(monkeypatch)
     tempo = _FakeTempo()
-    apply_tempo_prior(tempo, _config(tempo_range="slow"))
-    apply_tempo_prior(tempo, _config(tempo_range="slow"))
-    apply_tempo_prior(tempo, _config())
+    apply_tempo_prior(_as_tempo(tempo), _config(tempo_range="slow"))
+    apply_tempo_prior(_as_tempo(tempo), _config(tempo_range="slow"))
+    apply_tempo_prior(_as_tempo(tempo), _config())
     assert tempo.prior_calls == [(90.0, 1.0), (120.0, 1.0)]
 
 
@@ -207,7 +239,7 @@ def test_a_centre_aubio_refuses_is_logged(
     # As if a lower audio frame rate had narrowed the tracker's range.
     monkeypatch.setitem(TEMPO_RANGE_BPM, "fast", 2000.0)
     with caplog.at_level(logging.WARNING, logger="ledfx.effects.audio"):
-        apply_tempo_prior(tempo, _config(tempo_range="fast"))
+        apply_tempo_prior(_as_tempo(tempo), _config(tempo_range="fast"))
     assert tempo.prior == (120.0, 1.0)
     assert "Could not centre the tempo prior on 2000.0 bpm" in caplog.text
 
@@ -217,8 +249,8 @@ def test_analysis_applies_the_range_to_its_tracker(
 ) -> None:
     _use(monkeypatch)
     source = _source(tempo_range="house")
-    assert source._tempo.params == FFT_PARAMS
-    assert source._tempo.prior_calls == [(128.0, 1.0)]
+    assert _fake(source).params == FFT_PARAMS
+    assert _fake(source).prior_calls == [(128.0, 1.0)]
 
 
 # ---- live changes -----------------------------------------------------------
@@ -243,7 +275,7 @@ def test_a_range_change_keeps_the_running_tracker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source = _live_source(monkeypatch)
-    tracker = source._tempo
+    tracker = _fake(source)
 
     source.update_config({"tempo_range": "fast"})
     source.update_config({"tempo_range": "custom", "tempo_bpm": 95})
@@ -256,7 +288,7 @@ def test_an_oscillator_source_change_keeps_the_running_tracker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source = _live_source(monkeypatch)
-    tracker = source._tempo
+    tracker = _fake(source)
 
     source.update_config({"beat_oscillator_source": "phase"})
 
@@ -271,13 +303,13 @@ def test_other_changes_still_rebuild_the_analysis(
     monkeypatch: pytest.MonkeyPatch, changes: dict[str, object]
 ) -> None:
     source = _live_source(monkeypatch)
-    tracker = source._tempo
+    tracker = _fake(source)
 
     source.update_config(changes)
 
     assert source._tempo is not tracker
     if changes:
-        assert source._tempo.prior_calls == [(170.0, 1.0)]
+        assert _fake(source).prior_calls == [(170.0, 1.0)]
 
 
 # ---- the bar and beat oscillators -------------------------------------------
@@ -291,12 +323,12 @@ def test_phase_follows_the_setting() -> None:
 def test_beats_mode_never_reads_the_phase(monkeypatch: pytest.MonkeyPatch) -> None:
     _use(monkeypatch)
     source = _source()
-    source._tempo.beats = [False, True, False, True]
-    source._tempo.phases = [0.3, 0.6, 0.9, 0.2]
+    _fake(source).beats = [False, True, False, True]
+    _fake(source).phases = [0.3, 0.6, 0.9, 0.2]
 
     values = _run(source, 4)
 
-    assert source._tempo.phase_calls == 0
+    assert _fake(source).phase_calls == 0
     # Each reported beat starts the next one exactly.
     assert values[1] == 1
     assert values[3] == 2
@@ -305,7 +337,7 @@ def test_beats_mode_never_reads_the_phase(monkeypatch: pytest.MonkeyPatch) -> No
 def _phase_source(monkeypatch: pytest.MonkeyPatch, phases: Iterable[float]):
     _use(monkeypatch)
     source = _source(beat_oscillator_source="phase")
-    source._tempo.phases = list(phases)
+    _fake(source).phases = list(phases)
     return source
 
 
@@ -315,7 +347,7 @@ def test_phase_drives_the_oscillator_and_counts_its_wraps(
     phases = [0.2, 0.5, 0.8, 0.1, 0.4, 0.7, 0.05, 0.35, 0.7, 0.95, 0.3, 0.6, 0.9, 0.2]
     source = _phase_source(monkeypatch, phases)
     # Reported beats no longer move the count.
-    source._tempo.beats = [True] * len(phases)
+    _fake(source).beats = [True] * len(phases)
 
     values = _run(source, len(phases))
 
@@ -408,7 +440,7 @@ def test_without_a_phase_the_beat_count_takes_over(
 ) -> None:
     # No tempo yet (phase and pulse 0), then a phase, then silence again.
     source = _phase_source(monkeypatch, [0.0, 0.0, 0.25, 0.5, 0.0, 0.0])
-    source._tempo.beats = [False, True, False, False, False, True]
+    _fake(source).beats = [False, True, False, False, False, True]
 
     values = _run(source, 6)
 
@@ -445,7 +477,7 @@ def test_real_tracker_takes_each_preset(
 
 def test_real_tracker_keeps_aubios_fast_response() -> None:
     """LedFx leaves fast_response to aubio, whichever way its default goes."""
-    stock = aubio.tempo("default", *FFT_PARAMS)  # pyrefly: ignore[missing-attribute]
+    stock = aubio.tempo("default", *FFT_PARAMS)
 
     variants: list[dict[str, object]] = [
         {},
@@ -454,3 +486,54 @@ def test_real_tracker_keeps_aubios_fast_response() -> None:
     for changes in variants:
         tempo = _source(**changes)._tempo
         assert tempo.get_fast_response() == stock.get_fast_response()
+
+
+# ---- the beat advance -------------------------------------------------------
+
+
+@pytest.mark.parametrize("advance", [0, 26, 200])
+def test_the_advance_goes_to_the_tracker(
+    monkeypatch: pytest.MonkeyPatch, advance: int
+) -> None:
+    _use(monkeypatch)
+    tempo = _FakeTempo()
+    apply_tempo_prior(_as_tempo(tempo), _config(beat_advance_ms=advance))
+    assert tempo.advance_calls == [advance]
+
+
+def test_analysis_sets_the_advance_on_its_tracker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _use(monkeypatch)
+    assert _fake(_source()).advance_calls == [26]
+    assert _fake(_source(beat_advance_ms=40)).advance_calls == [40]
+
+
+def test_an_advance_change_keeps_the_running_tracker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = _live_source(monkeypatch)
+    tracker = _fake(source)
+
+    source.update_config({"beat_advance_ms": 15})
+
+    assert source._tempo is tracker
+    assert tracker.advance_calls == [26, 15]
+
+
+def test_a_restarted_tracker_keeps_the_advance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _use(monkeypatch)
+    source = _source(beat_advance_ms=40)
+    old = source._tempo
+
+    source._restart_tempo()
+
+    assert source._tempo is not old
+    assert _fake(source).advance_calls == [40]
+
+
+def test_real_tracker_takes_the_advance() -> None:
+    assert _source()._tempo.get_phase_advance_ms() == pytest.approx(26)
+    assert _source(beat_advance_ms=0)._tempo.get_phase_advance_ms() == 0

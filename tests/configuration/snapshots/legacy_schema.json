@@ -501,6 +501,14 @@
      "description": "Centre of the tempo range, in bpm, when tempo_range is custom.",
      "default": 120
     },
+    "beat_advance_ms": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 200,
+     "title": "Beat Advance Ms",
+     "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 26 ms suits WLED over a wired or quiet network; raise it if beat effects light late, set 0 to show beats when the tracker finds them.",
+     "default": 26
+    },
     "beat_oscillator_source": {
      "type": "string",
      "enum": [
@@ -522,7 +530,8 @@
     "pitch_tolerance",
     "tempo_range",
     "tempo_bpm",
-    "beat_oscillator_source"
+    "beat_oscillator_source",
+    "beat_advance_ms"
    ]
   }
  },

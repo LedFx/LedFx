@@ -233,6 +233,20 @@ class AudioAnalysisConfig(LedFxModel):
         le=220,
         description="Centre of the tempo range, in bpm, when tempo_range is custom.",
     )
+    # aubio moves its beat phase and beats earlier by this much, so a flash
+    # sent on the beat lights on it: rendering, sending and the LEDs take
+    # about 26 ms (a 16x16 WLED matrix over DDP, LedFx#2246).
+    beat_advance_ms: CoercedInt = Field(
+        26,
+        ge=0,
+        le=200,
+        description=(
+            "Show beats this many milliseconds early, to make up for the time "
+            "LedFx and your LEDs take to light them. 26 ms suits WLED over a "
+            "wired or quiet network; raise it if beat effects light late, set "
+            "0 to show beats when the tracker finds them."
+        ),
+    )
     # A choice, not a bool: more sources may follow, and the settings card
     # can label each one.
     beat_oscillator_source: Literal["beats", "phase"] = Field(
