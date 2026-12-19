@@ -2038,80 +2038,10 @@
       "severity": "error"
     },
     {
-      "column": 27,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/devices/govee.py",
       "name": "implicit-any-parameter",
       "concise_description": "`send_udp` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send_udp` is missing an annotation for parameter `port`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `sendto`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_brightness` is missing an annotation for parameter `value`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `Govee.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Govee.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `Govee.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `settimeout`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `recvfrom`",
       "severity": "error"
     },
     {
@@ -3620,13 +3550,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `NanoleafDevice.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/devices/nanoleaf.py",
       "name": "implicit-any-parameter",
@@ -3634,52 +3557,10 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "bad-override",
-      "concise_description": "Class member `NanoleafDevice.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `NanoleafDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `NanoleafDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
       "column": 15,
       "path": "ledfx/devices/nanoleaf.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `NanoleafDevice.async_initialize` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "bad-override",
-      "concise_description": "Class member `OpenRGB.CONFIG_SCHEMA` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenRGB.CONFIG_SCHEMA` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
@@ -3694,41 +3575,6 @@
       "path": "ledfx/devices/openrgb.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "bad-override",
-      "concise_description": "Class member `OpenRGB.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenRGB.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenRGB.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `sock` with type `socket` in function `OpenRGB.send_out`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `OpenRGBClient` has no attribute `id`",
       "severity": "error"
     },
     {
@@ -3823,13 +3669,6 @@
       "severity": "error"
     },
     {
-      "column": 21,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/devices/twinkly_squares.py",
       "name": "missing-override-decorator",
@@ -3841,27 +3680,6 @@
       "path": "ledfx/devices/twinkly_squares.py",
       "name": "implicit-any-parameter",
       "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `set_rt_frame_socket`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "bad-override",
-      "concise_description": "Class member `TwinklySquaresDevice.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -3946,34 +3764,6 @@
       "path": "ledfx/devices/zengee.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/zengee.py",
-      "name": "bad-override",
-      "concise_description": "Class member `ZenggeDevice.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/zengee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `ZenggeDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/zengee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `ZenggeDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/zengee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
       "severity": "error"
     },
     {
