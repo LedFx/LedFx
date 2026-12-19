@@ -20,7 +20,6 @@ from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
 from ledfx.effects import EffectRegistry
-from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.errors import SafeMode
 from ledfx.events import (
     AudioDeviceListChangedEvent,
@@ -40,7 +39,7 @@ from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.preview import PreviewSampler
 from ledfx.scenes import SceneManager
-from ledfx.sendspin.config import eager_start as sendspin_eager_start
+from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.utils import (
     UpdateChecker,
@@ -82,7 +81,6 @@ class LedFxCore:
         offline_mode=False,
     ):
 
-        self.audio: AudioAnalysisSource | None = None
         self.audio_service = AudioService(self)
         self.silence_scene: SilenceSceneController | None = None
         self.icon = icon
@@ -138,6 +136,8 @@ class LedFxCore:
         )
 
         self.exit_code = None
+        # Set by the first Ctrl-C; a second before its stop begins exits.
+        self._sigint_received = False
 
     @property
     def config(self) -> LedFxConfig:
@@ -148,39 +148,15 @@ class LedFxCore:
         """
         Handles the update of the base configuration where there are specific things that need to be done.
 
-        Currently handles sendspin_always_on runtime updates (via centralized
-        reconcile logic). The preview sampler reads its settings live.
+        Currently hands sendspin_always_on changes to the audio service. The
+        preview sampler reads its settings live.
 
         Args:
             event (Event): The event that triggered the update - this will always be a BaseConfigUpdateEvent.
         """
         _LOGGER.debug("Handling base configuration update.")
         if "sendspin_always_on" in event.config:
-            self.reconcile_sendspin_always_on_runtime("base_config_update")
-
-    def reconcile_sendspin_always_on_runtime(self, trigger: str):
-        """Reconcile runtime Sendspin always-on behavior from current config.
-
-        This centralizes policy decisions so API/config/server hooks only need
-        to signal *when* to re-check, not duplicate *what* to do.
-        """
-        if self.config.sendspin_always_on:
-            _LOGGER.debug(
-                "sendspin reconcile (%s): always-on enabled, checking eager start.",
-                trigger,
-            )
-            try:
-                sendspin_eager_start(self)
-            except Exception as exc:  # noqa: BLE001
-                _LOGGER.warning("sendspin reconcile (%s) failed: %s", trigger, exc)
-            return
-
-        if hasattr(self, "audio") and self.audio is not None:
-            _LOGGER.debug(
-                "sendspin reconcile (%s): always-on disabled, checking deactivate.",
-                trigger,
-            )
-            self.audio.check_and_deactivate()
+            self.audio_service.reconcile_sendspin_always_on()
 
     def dev_enabled(self):
         return self.config.dev_mode
@@ -206,15 +182,10 @@ class LedFxCore:
         """
         Callback for audio-hotplug library when device changes detected.
 
-        Delegates all audio recovery logic to AudioInputSource.handle_device_list_change()
-        to keep audio lifecycle management in one place.
+        The audio service, which owns the source, refreshes the device list
+        and recovers the stream.
         """
-        # Let AudioInputSource handle the full lifecycle: stop, refresh, recover, restart
-        if hasattr(self, "audio") and self.audio:
-            self.audio.handle_device_list_change()
-        else:
-            # If no audio instance yet, just refresh the device list
-            AudioInputSource.refresh_device_list()
+        self.audio_service.handle_device_list_change()
 
         # Fire LedFx event for any listeners (e.g., websocket notifications)
         self.events.fire_event(AudioDeviceListChangedEvent())
@@ -256,9 +227,9 @@ class LedFxCore:
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("load_sendspin_servers: could not query devices: %s", exc)
 
-        # Runtime path: server changes can alter whether the configured
-        # Sendspin source is currently available.
-        self.reconcile_sendspin_always_on_runtime("sendspin_servers_loaded")
+        # Server changes can alter whether the configured Sendspin source is
+        # available now.
+        self.audio_service.reconcile_sendspin_always_on()
 
     def loop_exception_handler(self, loop, context):
         kwargs = {}
@@ -392,49 +363,98 @@ class LedFxCore:
         _LOGGER.info("Received SIGTERM.")
         self.stop(6)
 
-    def _install_sigterm_handler(self) -> Callable[[], None]:
-        """Stop cleanly on SIGTERM (systemctl stop, docker stop, kill).
+    def _on_sigint(self, received: int, frame: FrameType | None) -> None:
+        """Python runs this on the main thread, between two bytecodes of
+        whatever it was running."""
+        if self.stopping:
+            # Ctrl-C while stopping: give up on the clean stop, as a second
+            # Ctrl-C always has. Raised here, it also interrupts stop work
+            # that blocks the loop (the config flush, the executor shutdown).
+            _LOGGER.warning("Received SIGINT while stopping: exiting now.")
+            raise KeyboardInterrupt
+        if self._sigint_received:
+            # The first Ctrl-C's stop is still waiting for the loop, which
+            # something blocks (a device read that hangs). Interrupt that;
+            # start() then stops.
+            _LOGGER.warning("Received SIGINT again before the stop began.")
+            raise KeyboardInterrupt
+        self._sigint_received = True
+        # The stop runs on the loop, so no KeyboardInterrupt surfaces in
+        # whatever callback or task was running, which could swallow it and
+        # leave LedFx half-stopped (#2033).
+        self.loop.call_soon_threadsafe(self._stop_on_sigint)
 
-        Returns a function that restores the previous handler.
+    def _stop_on_sigint(self) -> None:
+        _LOGGER.info("Received SIGINT.")
+        self.stop(2)
+
+    def _install_stop_signal_handlers(self) -> list[InstalledSignalHandler]:
+        """Stop cleanly on SIGTERM (systemctl stop, docker stop, kill) and
+        on SIGINT (Ctrl-C).
+
+        Returns the handlers installed, for restore_all. Off the main thread
+        (the tray runs LedFx in another thread) none can be.
         """
-        previous = signal.getsignal(signal.SIGTERM)
+        installed: list[InstalledSignalHandler] = []
+        sigterm_handler = self._install_signal_handler(signal.SIGTERM, self._on_sigterm)
+        if sigterm_handler is not None:
+            installed.append(sigterm_handler)
+        sigint_handler = self._install_sigint_handler()
+        if sigint_handler is not None:
+            installed.append(sigint_handler)
+        return installed
 
-        def restore() -> None:
-            if previous is not None:
-                signal.signal(signal.SIGTERM, previous)
+    def _install_sigint_handler(self) -> InstalledSignalHandler | None:
+        """Handle Ctrl-C in _on_sigint, on every platform.
 
+        Not through the loop (add_signal_handler): a Ctrl-C during a stop
+        must interrupt stop work that blocks the loop.
+
+        None when LedFx is not in the main thread.
+        """
+        previous = signal.getsignal(signal.SIGINT)
         try:
-            self.loop.add_signal_handler(signal.SIGTERM, self._on_sigterm)
+            signal.signal(signal.SIGINT, self._on_sigint)
+        except ValueError:  # not the main thread
+            return None
+        return InstalledSignalHandler(signal.SIGINT, previous)
+
+    def _install_signal_handler(
+        self, signum: signal.Signals, on_signal: Callable[[], None]
+    ) -> InstalledSignalHandler | None:
+        """Run on_signal on the loop when signum arrives.
+
+        None when LedFx is not in the main thread.
+        """
+        previous = signal.getsignal(signum)
+        try:
+            self.loop.add_signal_handler(signum, on_signal)
         except NotImplementedError:
             # Windows event loops have no add_signal_handler.
-            def on_sigterm(signum: int, frame: FrameType | None) -> None:
-                self.loop.call_soon_threadsafe(self._on_sigterm)
-
             try:
-                signal.signal(signal.SIGTERM, on_sigterm)
+                signal.signal(signum, RunOnLoop(self.loop, on_signal).handle)
             except ValueError:  # not the main thread
-                return lambda: None
-            return restore
+                return None
+            return InstalledSignalHandler(signum, previous)
         except (RuntimeError, ValueError):
             # Only the main thread can handle signals; the tray runs LedFx
             # in another thread.
-            _LOGGER.debug("No SIGTERM handler: LedFx is not in the main thread")
-            return lambda: None
-
-        def remove() -> None:
-            self.loop.remove_signal_handler(signal.SIGTERM)
-            restore()
-
-        return remove
+            _LOGGER.debug("No %s handler: LedFx is not in the main thread", signum.name)
+            return None
+        return InstalledSignalHandler(signum, previous, self.loop)
 
     def start(self, open_ui=False, pause_all=False):
         start_on_loop(self.loop, self._start_or_stop_on_failure(open_ui, pause_all))
-        remove_sigterm_handler = self._install_sigterm_handler()
+        signal_handlers = self._install_stop_signal_handlers()
 
         try:
             self.loop.run_forever()
         except KeyboardInterrupt:
-            self.loop.call_soon(self.loop.create_task, self.async_stop(exit_code=2))
+            # Ctrl-C with no SIGINT handler (LedFx is not in the main thread),
+            # or a second Ctrl-C while stopping.
+            if self.stopping:
+                raise
+            start_on_loop(self.loop, self.async_stop(exit_code=2))
             self.loop.run_forever()
         except BaseException:  # noqa: BLE001
             # Catch all other exceptions and terminate the application. The loop
@@ -442,7 +462,7 @@ class LedFxCore:
             # LedFx will cleanly shutdown.
             self.loop.run_until_complete(self.async_stop(exit_code=1))
         finally:
-            remove_sigterm_handler()
+            restore_all(signal_handlers)
             self.loop.stop()
 
         return self.exit_code
@@ -613,6 +633,35 @@ class LedFxCore:
     def stop(self, exit_code: int) -> None:
         start_on_loop(self.loop, self.async_stop(exit_code))
 
+    async def _shut_down_executor(self) -> None:
+        """Wait until the executor's work has finished and its threads have
+        ended, with the loop still running: that work may itself be waiting
+        on the loop.
+
+        The shutdown runs on a thread of its own. It cannot run in the
+        executor itself (asyncio.to_thread would put it there, as the
+        executor is the loop's default): a worker cannot join itself.
+
+        Cancelled, it still waits for the shutdown before it stops as
+        cancelled, and it never joins a thread on the loop.
+        """
+        shutdown_thread = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="executor-shutdown"
+        )
+        try:
+            shutdown = asyncio.get_running_loop().run_in_executor(
+                shutdown_thread, self.thread_executor.shutdown
+            )
+            try:
+                await asyncio.shield(shutdown)
+            except asyncio.CancelledError:
+                await shutdown
+                raise
+        finally:
+            # Its one thread has finished the shutdown, or (cancelled a
+            # second time) finishes it alone: never wait for it here.
+            shutdown_thread.shutdown(wait=False)
+
     async def async_stop(self, exit_code):
         if not self.loop:
             return
@@ -695,7 +744,12 @@ class LedFxCore:
                 self.config_store.flush_sync()
             except Exception:  # must not skip loop.stop() below
                 _LOGGER.exception("Failed to flush config on shutdown")
-            self.thread_executor.shutdown()
+            try:
+                await self._shut_down_executor()
+            except asyncio.CancelledError:
+                # The executor still shuts down on its own thread; finish
+                # stopping regardless, as for any other interruption above.
+                _LOGGER.debug("Stopped waiting for the executor to shut down")
             self.log_queue.remove()
             # Don't overwrite error exit code
             if self.exit_code != 1:

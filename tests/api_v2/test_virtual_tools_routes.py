@@ -180,6 +180,23 @@ async def test_oneshot_on_one_virtual(v2_client: Client) -> None:
     assert body["errors"][0]["loc"] == ["body", "ramp_ms"]
 
 
+async def test_a_full_virtual_refuses_another_oneshot(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.virtuals.MAX_ONESHOTS_PER_VIRTUAL", 2)
+    await _start(v2_client, "dj bird")
+    long_flash = {"hold_ms": 60000}
+    for _ in range(2):
+        resp = await v2_client.post(f"{BIRD}/oneshot", json=long_flash)
+        assert resp.status == 204
+    resp = await v2_client.post(f"{BIRD}/oneshot", json=long_flash)
+    body = await expect_problem(resp, 409, "conflict")
+    assert body["detail"] == "Virtual dj bird already runs 2 flashes"
+    # Flashing every virtual passes a full one over.
+    assert (await v2_client.post(f"{V}/oneshot", json=long_flash)).status == 204
+    assert _flashes(v2_client, "dj bird") == 2
+
+
 async def test_oneshot_on_every_virtual(v2_client: Client) -> None:
     await _start(v2_client, "dj bird")
     assert (await v2_client.post(f"{V}/oneshot", json={"color": "red"})).status == 204

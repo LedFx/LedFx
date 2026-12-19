@@ -71,6 +71,20 @@ class _LedFxConfig(LedFxNowPlaying, Protocol):
     def config_dir(self) -> str: ...
 
 
+class SourceSilenceObserver(Protocol):
+    """Told what the stream knows of playback: the audio service, which
+    passes it to the silence scene. Called on the stream's thread."""
+
+    def report_source_silence(self, reason: str) -> None:
+        """Playback is silent whatever the samples say: paused, muted, at
+        volume 0 or disconnected."""
+        ...
+
+    def report_source_unknown(self, reason: str) -> None:
+        """Playback may be audible: go by the samples' volume again."""
+        ...
+
+
 class _FlacDecoder(Protocol):
     """Operations used from pyflac's decoder, which has no typed API."""
 
@@ -106,15 +120,19 @@ class SendspinAudioStream:
         ],
         instance_id: str = "",
         ledfx: _LedFxConfig | None = None,
+        silence_observer: SourceSilenceObserver | None = None,
     ) -> None:
         """Set up stream state; see the class docstring for the arguments.
 
         ``ledfx`` is optional and enables the Now Playing bridge.
+        ``silence_observer`` is told when playback is paused, muted or
+        disconnected, and when it may be audible again.
         """
         self.config = config
         self.callback = callback
         self._instance_id = instance_id
         self._ledfx = ledfx
+        self._silence_observer = silence_observer
         if not instance_id:
             raise ValueError("instance_id must be provided and non-empty")
 
@@ -157,6 +175,12 @@ class SendspinAudioStream:
         # Throttling state for the "sub-chunks dropped as late" warning.
         self._late_dropped: int = 0
         self._late_warn_time: float | None = None
+
+        # When the scheduler last handed LedFx audio (time.monotonic()), or
+        # None before the first: the silence feed fills the gaps. Stream
+        # loop only.
+        self._last_delivery: float | None = None
+        self._silence_task: asyncio.Task[None] | None = None
 
         # Heartbeat/watchdog state.
         # _last_audio_chunk_time is None until the first audio chunk after a
@@ -673,8 +697,8 @@ class SendspinAudioStream:
         )
 
     def _report_sendspin_state(self, reason: str) -> None:
-        controller = getattr(self._ledfx, "silence_scene", None)
-        if controller is None:
+        observer = self._silence_observer
+        if observer is None:
             return
         if (
             self._sendspin_disconnected
@@ -682,14 +706,14 @@ class SendspinAudioStream:
             or self._sendspin_muted
             or self._sendspin_volume == 0
         ) or not self._expecting_audio:
-            controller.report_source_silence(reason)
+            observer.report_source_silence(reason)
         else:
             self._report_sendspin_unknown(reason)
 
     def _report_sendspin_unknown(self, reason: str) -> None:
-        controller = getattr(self._ledfx, "silence_scene", None)
-        if controller is not None:
-            controller.report_source_unknown(reason)
+        observer = self._silence_observer
+        if observer is not None:
+            observer.report_source_unknown(reason)
 
     def _handle_sendspin_volume(self, volume: int | None) -> None:
         if volume is None:
@@ -735,6 +759,45 @@ class SendspinAudioStream:
                 id(self),
             )
 
+    def _configured_sample_rate(self) -> int:
+        """The sample rate LedFx asks the server for."""
+        configured = self.config.get("sample_rate", self.DEFAULT_SAMPLE_RATE)
+        return configured if isinstance(configured, int) else self.DEFAULT_SAMPLE_RATE
+
+    def _sub_chunk_period(self) -> float:
+        """Seconds of audio in one sub-chunk: how often LedFx hears audio."""
+        return _SUB_CHUNK_SAMPLES / self._configured_sample_rate()
+
+    def _deliver(self, chunk: NDArray[np.float32]) -> None:
+        """Hand one sub-chunk to LedFx's audio callback."""
+        try:
+            self.callback(chunk, len(chunk), None, None)
+        except Exception:
+            _LOGGER.exception("Error in LedFx audio callback")
+
+    def _audio_delivered(self, at: float) -> None:
+        """Note that audio reached LedFx at time.monotonic() at."""
+        self._last_delivery = at
+
+    def _deliver_silence_if_quiet(self, now: float) -> None:
+        """Hand LedFx a sub-chunk of silence if audio has reached it before
+        but not for two sub-chunk periods (paused, stopped, or between
+        connections). Before the first audio there is no frame to hold, and
+        the silence scene keeps the volume unknown."""
+        last = self._last_delivery
+        if last is None or now - last < 2 * self._sub_chunk_period():
+            return
+        self._deliver(np.zeros(_SUB_CHUNK_SAMPLES, dtype=np.float32))
+
+    async def _feed_silence(self) -> None:
+        """While the stream is open, fill gaps in the audio with silence at
+        the rate audio arrives, as a microphone in a quiet room does, so
+        effects fade out instead of holding their last frame (#2249)."""
+        period = self._sub_chunk_period()
+        while self._active:
+            self._deliver_silence_if_quiet(time.monotonic())
+            await asyncio.sleep(period)
+
     async def _playback_scheduler(self) -> None:
         """Release buffered chunks to LedFx at their scheduled play time."""
         while self._active:
@@ -750,10 +813,8 @@ class SendspinAudioStream:
                         _, _, chunk = heapq.heappop(self._chunk_buffer)
 
             if chunk is not None:
-                try:
-                    self.callback(chunk, len(chunk), None, None)
-                except Exception:
-                    _LOGGER.exception("Error in LedFx audio callback")
+                self._deliver(chunk)
+                self._audio_delivered(time.monotonic())
                 # Check immediately for more ready chunks
                 continue
 
@@ -892,6 +953,8 @@ class SendspinAudioStream:
             self._heartbeat_task = self._loop.create_task(
                 self._heartbeat_watchdog_loop()
             )
+            # Silence whenever no audio arrives, for the stream's lifetime.
+            self._silence_task = self._loop.create_task(self._feed_silence())
             self._loop.run_until_complete(self._reconnect_task)
         except asyncio.CancelledError:
             _LOGGER.info("Sendspin reconnect task cancelled (id=%s)", id(self))
@@ -922,6 +985,7 @@ class SendspinAudioStream:
             self._loop.close()
             self._reconnect_task = None
             self._heartbeat_task = None
+            self._silence_task = None
             _LOGGER.debug("Sendspin event loop closed (id=%s)", id(self))
 
     async def _heartbeat_watchdog_loop(self) -> None:
@@ -1072,14 +1136,7 @@ class SendspinAudioStream:
         client_name = self.config.get("client_name", "LedFx")
         if not isinstance(client_name, str) or not client_name:
             client_name = "LedFx"
-        configured_sample_rate = self.config.get(
-            "sample_rate", self.DEFAULT_SAMPLE_RATE
-        )
-        sample_rate = (
-            configured_sample_rate
-            if isinstance(configured_sample_rate, int)
-            else self.DEFAULT_SAMPLE_RATE
-        )
+        sample_rate = self._configured_sample_rate()
         buffer_capacity = BUFFER_CAPACITY
 
         # Ensure stop_event exists (needed when called from _run_client
@@ -1152,10 +1209,15 @@ class SendspinAudioStream:
             _disconnect_event = asyncio.Event()
 
             def _disconnect_handler() -> None:
-                _LOGGER.warning(
-                    "Sendspin server disconnected (id=%s), triggering reconnect",
-                    id(self),
-                )
+                if self._active:
+                    _LOGGER.warning(
+                        "Sendspin server disconnected (id=%s), triggering reconnect",
+                        id(self),
+                    )
+                else:
+                    # LedFx closed the stream: the client's own disconnect
+                    # tells this listener too.
+                    _LOGGER.debug("Sendspin connection closed (id=%s)", id(self))
                 if self._has_connected:
                     self._sendspin_disconnected = True
                     self._expecting_audio = False

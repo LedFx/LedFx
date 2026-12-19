@@ -550,7 +550,6 @@ class EffectRegistry(RegistryLoader[Effect]):
 
     def __init__(self, ledfx):
         super().__init__(ledfx=ledfx, cls=Effect, package=self.PACKAGE_NAME)
-        self._ledfx.audio = None
 
     def validate_config(
         self, type_id: str, settings: Mapping[str, object]

@@ -8,7 +8,7 @@ import time
 import uuid
 from collections.abc import Callable, Mapping
 from concurrent import futures
-from typing import Annotated, ClassVar, Literal, get_args
+from typing import Annotated, ClassVar, Literal, TypedDict, get_args
 
 import numpy as np
 import pybase64
@@ -51,6 +51,16 @@ BROADCAST_TYPES: list[str] = list(get_args(BroadcastType))
 TARGET_MODES: list[str] = list(get_args(TargetMode))
 MAX_PAYLOAD_SIZE = 2048
 NonEmptyStr = Annotated[str, Field(min_length=1)]
+
+
+class ClientMetadata(TypedDict):
+    """What LedFx knows about a connected websocket client."""
+
+    ip: str | None
+    name: str | None
+    type: str
+    device_id: str | None
+    connected_at: float | None
 
 
 class BaseMessage(BaseModel):
@@ -117,13 +127,14 @@ class WebsocketEndpoint(RestEndpoint):
 
 
 class WebsocketConnection:
+    # Loop only, like the rest of this class. Each change to these maps runs
+    # without an await, so no other connection can run in the middle of one:
+    # they need no lock.
     ip_uid_map: ClassVar[dict[str, str]] = {}
-    map_lock = asyncio.Lock()
     # Phase 1: Class-level metadata storage
-    client_metadata: ClassVar[
-        dict[str, dict[str, object]]
-    ] = {}  # UUID -> metadata dict
-    metadata_lock: ClassVar[asyncio.Lock] = asyncio.Lock()
+    client_metadata: ClassVar[dict[str, ClientMetadata]] = {}  # UUID -> metadata
+    # This connection's id, set by handle() before any message is handled.
+    uid: str
 
     def __init__(self, ledfx):
         self._ledfx = ledfx
@@ -145,7 +156,6 @@ class WebsocketConnection:
         ] = {}  # vis_id -> latest message (overwrites old)
         self._has_work = asyncio.Event()
         self.client_ip = None
-        self.uid = None
         # Phase 1: Instance attributes for client metadata
         self.device_id = None
         self.client_name = None
@@ -174,11 +184,6 @@ class WebsocketConnection:
         """
         for subscription_id in tuple(self._listeners):
             self._remove_subscription(subscription_id)
-
-    @classmethod
-    async def get_all_clients(cls):
-        async with cls.map_lock:
-            return cls.ip_uid_map.copy()
 
     def _remove_subscription(self, subscription_id: object) -> None:
         previous = self._listeners.pop(subscription_id, None)
@@ -404,9 +409,8 @@ class WebsocketConnection:
         self.client_ip = request.remote
         self.connected_at = time.time()
 
-        async with WebsocketConnection.map_lock:
-            self.uid = str(uuid.uuid4())
-            WebsocketConnection.ip_uid_map[self.uid] = self.client_ip
+        self.uid = str(uuid.uuid4())
+        WebsocketConnection.ip_uid_map[self.uid] = self.client_ip
 
         socket = self._socket = web.WebSocketResponse(
             protocols=("http", "https", "ws", "wss")
@@ -535,13 +539,11 @@ class WebsocketConnection:
                     )
                 except (TimeoutError, asyncio.CancelledError):
                     pass
-            async with WebsocketConnection.map_lock:
-                if self.uid in WebsocketConnection.ip_uid_map:
-                    del WebsocketConnection.ip_uid_map[self.uid]
+            if self.uid in WebsocketConnection.ip_uid_map:
+                del WebsocketConnection.ip_uid_map[self.uid]
             # Phase 1: Clean up client metadata on disconnect
-            async with WebsocketConnection.metadata_lock:
-                if self.uid in WebsocketConnection.client_metadata:
-                    del WebsocketConnection.client_metadata[self.uid]
+            if self.uid in WebsocketConnection.client_metadata:
+                del WebsocketConnection.client_metadata[self.uid]
             remove_listeners()
             self._closed = True
             if self._installation_close_task is not None:
@@ -566,23 +568,18 @@ class WebsocketConnection:
         return socket
 
     # Phase 1: Metadata utility methods
-    async def _name_exists(self, name, exclude_uuid=None):
-        """Check if a client name already exists (thread-safe)"""
-        async with WebsocketConnection.metadata_lock:
-            for (
-                client_uuid,
-                meta,
-            ) in WebsocketConnection.client_metadata.items():
-                if client_uuid != exclude_uuid and meta.get("name") == name:
-                    return True
-            return False
+    def _name_taken(self, name: str) -> bool:
+        """Whether another client already uses name (loop only)."""
+        return any(
+            client_uuid != self.uid and metadata["name"] == name
+            for client_uuid, metadata in WebsocketConnection.client_metadata.items()
+        )
 
-    async def _reserve_and_set_client_name(self, desired_name: str) -> tuple[str, bool]:
+    def _reserve_and_set_client_name(self, desired_name: str) -> tuple[str, bool]:
         """Atomically check for name conflicts, resolve them, and persist metadata.
 
-        This method acquires metadata_lock once and holds it throughout the entire
-        operation to prevent TOCTOU race conditions where multiple clients could
-        end up with the same name.
+        Nothing in this method awaits, so no other connection runs between the
+        check and the write, and two clients cannot end up with the same name.
 
         Args:
             desired_name: The name the client wants to use
@@ -592,65 +589,37 @@ class WebsocketConnection:
             - resolved_name: The actual name assigned (may have " (N)" suffix)
             - name_conflict_flag: True if the name was modified due to conflict
         """
-        async with WebsocketConnection.metadata_lock:
-            # Check uniqueness and resolve conflicts while holding lock
-            original_name = desired_name
-            resolved_name = desired_name
-            counter = 1
-            name_conflict = False
+        resolved_name = desired_name
+        counter = 1
+        while self._name_taken(resolved_name):
+            counter += 1
+            resolved_name = f"{desired_name} ({counter})"
+        name_conflict = resolved_name != desired_name
 
-            while True:
-                # Check if name exists (exclude self)
-                name_taken = False
-                for (
-                    client_uuid,
-                    meta,
-                ) in WebsocketConnection.client_metadata.items():
-                    if client_uuid != self.uid and meta.get("name") == resolved_name:
-                        name_taken = True
-                        break
+        self.client_name = resolved_name
+        self._persist_metadata()
+        return resolved_name, name_conflict
 
-                if not name_taken:
-                    break
-
-                # Name conflict - increment counter
-                name_conflict = True
-                counter += 1
-                resolved_name = f"{original_name} ({counter})"
-
-            # Update instance attribute
-            self.client_name = resolved_name
-
-            # Persist metadata (still holding lock)
-            WebsocketConnection.client_metadata[self.uid] = {
-                "ip": self.client_ip,
-                "name": self.client_name,
-                "type": self.client_type,
-                "device_id": self.device_id,
-                "connected_at": self.connected_at,
-            }
-
-            return resolved_name, name_conflict
-
-    async def _update_metadata(self):
-        """Update class-level metadata storage (thread-safe)"""
-        async with WebsocketConnection.metadata_lock:
-            WebsocketConnection.client_metadata[self.uid] = {
-                "ip": self.client_ip,
-                "name": self.client_name,
-                "type": self.client_type,
-                "device_id": self.device_id,
-                "connected_at": self.connected_at,
-            }
+    def _persist_metadata(self) -> None:
+        """Store this connection's metadata in the class map (loop only)."""
+        WebsocketConnection.client_metadata[self.uid] = {
+            "ip": self.client_ip,
+            "name": self.client_name,
+            "type": self.client_type,
+            "device_id": self.device_id,
+            "connected_at": self.connected_at,
+        }
 
     @classmethod
-    async def get_all_clients_metadata(cls):
-        """Get deep copy of all client metadata (thread-safe)"""
-        async with cls.metadata_lock:
-            return {uuid: meta.copy() for uuid, meta in cls.client_metadata.items()}
+    def get_all_clients_metadata(cls) -> dict[str, ClientMetadata]:
+        """Get a copy of all client metadata (loop only)"""
+        return {
+            client_uuid: metadata.copy()
+            for client_uuid, metadata in cls.client_metadata.items()
+        }
 
     @websocket_handler("set_client_info")
-    async def set_client_info_handler(self, message):
+    def set_client_info_handler(self, message):
         """Handle client metadata initialization"""
         data = message.get("data", {})
         device_id = data.get("device_id")
@@ -676,7 +645,7 @@ class WebsocketConnection:
 
         # Atomically check, resolve conflicts, and persist metadata
         # This prevents TOCTOU race conditions
-        resolved_name, name_conflict = await self._reserve_and_set_client_name(name)
+        resolved_name, name_conflict = self._reserve_and_set_client_name(name)
 
         # Send confirmation (after atomic operation completes)
         self.send(
@@ -700,7 +669,7 @@ class WebsocketConnection:
         )
 
     @websocket_handler("update_client_info")
-    async def update_client_info_handler(self, message):
+    def update_client_info_handler(self, message):
         """Handle client metadata updates (name and type)"""
         data = message.get("data", {})
         name = data.get("name")
@@ -721,36 +690,26 @@ class WebsocketConnection:
             self.send_error(message["id"], "No valid updates provided")
             return
 
-        # Atomically update name and/or type (prevents TOCTOU race)
-        async with WebsocketConnection.metadata_lock:
-            # Check if name is already taken by another client (if name update requested)
-            if name is not None:
-                for (
-                    client_uuid,
-                    meta,
-                ) in WebsocketConnection.client_metadata.items():
-                    if client_uuid != self.uid and meta.get("name") == name:
-                        self.send_error(
-                            message["id"],
-                            f"Name '{name}' is already taken by another client",
-                        )
-                        return
+        # Atomically update name and/or type (prevents TOCTOU race): nothing
+        # below awaits, so no other connection runs in between.
+        # Check if name is already taken by another client (if name update requested)
+        if name is not None:
+            if self._name_taken(name):
+                self.send_error(
+                    message["id"],
+                    f"Name '{name}' is already taken by another client",
+                )
+                return
 
-                # Name is available - update instance attribute
-                self.client_name = name
+            # Name is available - update instance attribute
+            self.client_name = name
 
-            # Update type if provided
-            if client_type is not None:
-                self.client_type = client_type
+        # Update type if provided
+        if client_type is not None:
+            self.client_type = client_type
 
-            # Persist metadata (still holding lock)
-            WebsocketConnection.client_metadata[self.uid] = {
-                "ip": self.client_ip,
-                "name": self.client_name,
-                "type": self.client_type,
-                "device_id": self.device_id,
-                "connected_at": self.connected_at,
-            }
+        # Persist metadata
+        self._persist_metadata()
 
         # Send confirmation (after atomic operation completes)
         self.send(
@@ -829,7 +788,7 @@ class WebsocketConnection:
             return []
 
     @websocket_handler("broadcast")
-    async def broadcast_handler(self, message):
+    def broadcast_handler(self, message):
         """Handle client-to-client broadcast messages (WebSocket-only)"""
         try:
             data = message.get("data", {})
@@ -854,7 +813,7 @@ class WebsocketConnection:
             return
 
         # Get all client metadata
-        clients = await WebsocketConnection.get_all_clients_metadata()
+        clients = WebsocketConnection.get_all_clients_metadata()
 
         # Derive sender identity from WebSocket connection (server-side)
         sender_uuid = self.uid

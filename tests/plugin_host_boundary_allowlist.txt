@@ -1,1 +1,0 @@
-ledfx/effects/audio.py:host-write:1  # step 5 (#2200): AudioReactiveEffect.activate assigns core.audio

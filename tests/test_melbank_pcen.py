@@ -20,6 +20,7 @@ from ledfx.api.config import ConfigEndpoint
 from ledfx.configuration.models import AudioConfig, MelbanksConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.effects import fast_blur_array
+from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import (
     FFT_SIZE,
@@ -30,7 +31,7 @@ from ledfx.effects.melbank import (
     Melbanks,
     _Pcen,
 )
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 
 HOP = MIC_RATE // AudioConfig().sample_rate
 CONFIGS = os.path.join(os.path.dirname(__file__), "configs")
@@ -197,7 +198,9 @@ async def test_api_sets_normalisation_and_rebuilds_the_melbanks():
     """PUT /api/config {"melbanks": {...}} is how a user switches it on."""
     ledfx, melbanks = _melbanks()
     ledfx.hosts = list[str]()
-    ledfx.audio = SimpleNamespace(melbanks=melbanks)
+    source = MagicMock(spec=AudioAnalysisSource)
+    source.melbanks = melbanks
+    give_audio_source(ledfx, source)
     request = MagicMock(spec=web.Request, method="PUT")
     request.json = AsyncMock(
         return_value={"melbanks": {"normalization": "pcen", "pcen_time_constant": 0.8}}

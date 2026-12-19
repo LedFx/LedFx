@@ -32384,6 +32384,7 @@
         ]
       },
       "post": {
+        "description": "Passes over a virtual already running 64 flashes, the most it runs at once.",
         "operationId": "flash_virtuals",
         "requestBody": {
           "content": {
@@ -35962,6 +35963,7 @@
         ]
       },
       "post": {
+        "description": "Also 409 if the virtual already runs 64 flashes, the most it runs at once.",
         "operationId": "flash_virtual",
         "parameters": [
           {

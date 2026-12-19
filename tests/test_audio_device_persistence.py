@@ -10,11 +10,12 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pydantic import ValidationError
 
+from ledfx.audio_service import AudioService
 from ledfx.configuration.models import AudioConfig, AudioInputConfig, validate_dict
 from ledfx.core import LedFxCore
-from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.events import AudioDeviceListChangedEvent
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -383,15 +384,9 @@ class TestAudioDevicesApi:
 
         mock_ledfx = make_mock_ledfx(dict(existing_audio))
 
-        # Wire up a mock AudioInputSource that records the config it receives
-        mock_ais = make_ais(config=dict(existing_audio), ledfx=mock_ledfx)
-        received_configs = []
-
-        def capture_update(self_ais, cfg):
-            received_configs.append(dict(cfg))
-
-        mock_ais.update_config = lambda cfg: capture_update(mock_ais, cfg)
-        mock_ledfx.audio = mock_ais
+        # A running source, which records the config it receives
+        source = MagicMock(spec=AudioAnalysisSource)
+        give_audio_source(mock_ledfx, source)
 
         endpoint = object.__new__(ConfigEndpoint)
         endpoint._ledfx = mock_ledfx
@@ -401,8 +396,8 @@ class TestAudioDevicesApi:
 
         # The merged config passed to update_config must have the new index
         # and the new device's name, not the stale persisted name.
-        assert len(received_configs) == 1
-        merged = received_configs[0]
+        source.update_config_in_turn.assert_called_once()
+        merged = source.update_config_in_turn.call_args.args[0]
         assert merged["audio_device"] == 5
         assert (
             merged["audio_device_name"]
@@ -425,6 +420,7 @@ class TestSendspinDeviceListEvent:
             {"sendspin_servers": {"demo": {"server_url": "ws://demo"}}}
         ).config_store
         core.events = MagicMock()
+        core.audio_service = MagicMock(spec=AudioService)
 
         from ledfx.effects.audio import SENDSPIN_SERVERS
 

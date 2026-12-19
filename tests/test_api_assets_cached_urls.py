@@ -1,326 +1,220 @@
-"""
-Integration tests for cached URL support in assets API endpoints.
+"""/api/assets/download and /api/assets/thumbnail with remote URLs:
+fetched once, validated, cached, and reused.
 
-These tests verify that /api/assets/download and /api/assets/thumbnail
-can handle remote URLs by automatically fetching, validating, and caching them.
-
-Test Strategy:
-- Uses mocking for error-handling tests (fast, deterministic)
-- Uses external raw content URLs (raw.githubusercontent.com) for integration tests
-- Verifies successful URL download and caching behavior
-- Tests cache reuse on subsequent requests
-- Validates SSRF protection and security checks
-- Ensures non-URL paths (user/builtin assets) still work correctly
-
-These are integration tests that require a running LedFx instance on a dynamically
-allocated port (configured via test harness).
+The endpoints run in-process (an aiohttp test server over a fake core), so
+the fake web below stands in for the internet: no test here reaches the
+network (#2034). The SSRF test keeps the real URL check.
 """
 
 import io
-import time
 import urllib.error
-from unittest.mock import patch
+import urllib.request
+from collections.abc import AsyncIterator
+from pathlib import Path
+from types import TracebackType
+from typing import Self
+from unittest.mock import MagicMock
 
 import pytest
-import requests
+from aiohttp import ClientResponse, web
+from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image
 
-from tests.test_utilities.consts import BASE_PORT
+from ledfx.api import RestEndpoint
+from ledfx.api.assets_download import AssetsDownloadEndpoint
+from ledfx.api.assets_thumbnail import AssetsThumbnailEndpoint
+from ledfx.api.cache_images import CacheImagesEndpoint
+from ledfx.utils import init_image_cache
 
-# API endpoints - Use 127.0.0.1 instead of localhost to avoid Windows DNS resolution delay
-ASSETS_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/assets"
-ASSETS_DOWNLOAD_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/assets/download"
-ASSETS_THUMBNAIL_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/assets/thumbnail"
-CACHE_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/cache/images"
+PNG_URL = "https://images.example.com/python.png"
+OTHER_PNG_URL = "https://images.example.com/git.png"
+MISSING_URL = "https://images.example.com/not_there.gif"
+Client = TestClient[web.Request, web.Application]
+ENDPOINTS: list[type[RestEndpoint]] = [
+    AssetsDownloadEndpoint,
+    AssetsThumbnailEndpoint,
+    CacheImagesEndpoint,
+]
+
+
+def png_bytes(width: int, height: int) -> bytes:
+    image = Image.new("RGB", (width, height), color=(255, 0, 0))
+    data = io.BytesIO()
+    image.save(data, format="PNG")
+    return data.getvalue()
+
+
+class FakeResponse:
+    """What safe_urlopen returns: headers, a size-limited read, a context."""
+
+    def __init__(self, body: bytes) -> None:
+        self.headers = {"Content-Type": "image/png", "Content-Length": str(len(body))}
+        self.body = io.BytesIO(body)
+
+    def read(self, limit: int = -1) -> bytes:
+        return self.body.read(limit)
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self.body.close()
+
+
+class FakeWeb:
+    """Stands in for the internet: serves the images it holds, refuses the
+    rest, and records every URL fetched."""
+
+    def __init__(self, images: dict[str, bytes]) -> None:
+        self.images = images
+        self.fetched: list[str] = []
+
+    def urlopen(
+        self,
+        request: urllib.request.Request,
+        timeout: float,
+        allow_private: bool = False,
+    ) -> FakeResponse:
+        url = request.full_url
+        self.fetched.append(url)
+        if url not in self.images:
+            raise urllib.error.URLError("Connection refused")
+        return FakeResponse(self.images[url])
+
+
+def public_url(url: str, allow_private: bool = False) -> tuple[bool, str]:
+    """validate_url_safety for the fake web's hosts, which have no DNS."""
+    return True, ""
 
 
 @pytest.fixture
-def sample_gif_bytes():
-    """Create a simple 2-frame animated GIF."""
-    frames = []
-    for color in [(255, 0, 0), (0, 0, 255)]:  # Red, Blue
-        img = Image.new("RGB", (100, 100), color=color)
-        frames.append(img)
+def web_images(monkeypatch: pytest.MonkeyPatch) -> FakeWeb:
+    images = FakeWeb({PNG_URL: png_bytes(120, 80), OTHER_PNG_URL: png_bytes(40, 40)})
+    monkeypatch.setattr("ledfx.utils.safe_urlopen", images.urlopen)
+    monkeypatch.setattr("ledfx.utils.validate_url_safety", public_url)
+    return images
 
-    gif_bytes = io.BytesIO()
-    frames[0].save(
-        gif_bytes,
-        save_all=True,
-        append_images=frames[1:],
-        duration=100,
-        loop=0,
-        format="GIF",
+
+@pytest.fixture
+async def client(tmp_path: Path) -> AsyncIterator[Client]:
+    init_image_cache(str(tmp_path))
+    ledfx = MagicMock()
+    ledfx.config_dir = str(tmp_path)
+    app = web.Application()
+    for endpoint in ENDPOINTS:
+        app.router.add_route("*", endpoint.ENDPOINT_PATH, endpoint(ledfx).handler)
+    async with TestClient(TestServer(app)) as test_client:
+        yield test_client
+
+
+async def failure_reason(response: ClientResponse) -> str:
+    assert response.status == 200
+    result = await response.json()
+    assert result["status"] == "failed"
+    return result["payload"]["reason"]
+
+
+async def test_download_fetches_a_url_once_and_caches_it(
+    client: Client, web_images: FakeWeb
+) -> None:
+    first = await client.get("/api/assets/download", params={"path": PNG_URL})
+    assert first.status == 200
+    assert first.headers["Content-Type"] == "image/png"
+    body = await first.read()
+    assert Image.open(io.BytesIO(body)).size == (120, 80)
+
+    second = await client.post("/api/assets/download", json={"path": PNG_URL})
+    assert second.status == 200
+    assert await second.read() == body
+    assert web_images.fetched == [PNG_URL]
+
+    cache = await (await client.get("/api/cache/images")).json()
+    (entry,) = [e for e in cache["entries"] if e["url"] == PNG_URL]
+    assert (entry["width"], entry["height"], entry["format"]) == (120, 80, "PNG")
+
+
+async def test_a_thumbnail_reuses_the_cached_original(
+    client: Client, web_images: FakeWeb
+) -> None:
+    original = await client.get("/api/assets/download", params={"path": OTHER_PNG_URL})
+    assert original.status == 200
+
+    thumbnail = await client.post(
+        "/api/assets/thumbnail",
+        json={"path": OTHER_PNG_URL, "size": 20, "dimension": "max"},
     )
-    return gif_bytes.getvalue()
+    assert thumbnail.status == 200
+    assert max(Image.open(io.BytesIO(await thumbnail.read())).size) == 20
+    assert web_images.fetched == [OTHER_PNG_URL]
 
 
-@pytest.mark.order(120)
-class TestAssetsDownloadCachedURL:
-    """Test /api/assets/download with cached URLs."""
-
-    @patch("ledfx.utils.safe_urlopen")
-    def test_download_uncached_url_returns_error(self, mock_urlopen):
-        """
-        Test that requesting an unreachable URL returns appropriate error.
-
-        Uses mocking to simulate URL fetch failure without actual network calls.
-        This is fast, deterministic, and doesn't depend on external network.
-        """
-        # Simulate URLError (connection timeout/refused)
-        mock_urlopen.side_effect = urllib.error.URLError("Connection refused")
-
-        test_url = "https://example.com/not_in_cache.gif"
-
-        # GET method
-        resp = requests.get(
-            ASSETS_DOWNLOAD_API_URL,
-            params={"path": test_url},
-            timeout=5,
-        )
-        assert resp.status_code == 200
-        result = resp.json()
-        assert result["status"] == "failed"
-        # Should return download/fetch error or validation error
-        assert any(
-            keyword in result["payload"]["reason"].lower()
-            for keyword in ["download", "fetch", "failed", "validate", "url"]
-        )
-
-        # POST method
-        resp = requests.post(
-            ASSETS_DOWNLOAD_API_URL,
-            json={"path": test_url},
-            headers={"Content-Type": "application/json"},
-            timeout=5,
-        )
-        assert resp.status_code == 200
-        result = resp.json()
-        assert result["status"] == "failed"
-        # Should return download/fetch error or validation error
-        assert any(
-            keyword in result["payload"]["reason"].lower()
-            for keyword in ["download", "fetch", "failed", "validate", "url"]
-        )
-
-
-@pytest.mark.order(121)
-class TestAssetsThumbnailCachedURL:
-    """Test /api/assets/thumbnail with cached URLs."""
-
-    @patch("ledfx.utils.safe_urlopen")
-    def test_thumbnail_uncached_url_returns_error(self, mock_urlopen):
-        """
-        Test that requesting thumbnail of unreachable URL returns error.
-
-        Uses mocking to simulate URL fetch failure without actual network calls.
-        This is fast, deterministic, and doesn't depend on external network.
-        """
-        # Simulate URLError (connection timeout/refused)
-        mock_urlopen.side_effect = urllib.error.URLError("Connection refused")
-
-        test_url = "https://example.com/not_in_cache.gif"
-
-        resp = requests.post(
-            ASSETS_THUMBNAIL_API_URL,
-            json={"path": test_url, "size": 64},
-            headers={"Content-Type": "application/json"},
-            timeout=5,
-        )
-        assert resp.status_code == 200
-        result = resp.json()
-        assert result["status"] == "failed"
-        # Should return download/fetch error or validation error
-        assert any(
-            keyword in result["payload"]["reason"].lower()
-            for keyword in ["download", "fetch", "failed", "validate", "url"]
-        )
-
-
-@pytest.mark.order(122)
-class TestCachedURLIntegration:
-    """Integration tests for cached URL workflow."""
-
-    def test_non_url_paths_still_work(self):
-        """Test that regular asset paths are unaffected."""
-        # Regular user asset path
-        resp = requests.get(
-            ASSETS_DOWNLOAD_API_URL,
-            params={"path": "nonexistent.gif"},
-            timeout=5,
-        )
-        assert resp.status_code == 200
-        result = resp.json()
-        assert result["status"] == "failed"
-        assert "not found" in result["payload"]["reason"].lower()
-
-        # Builtin asset path
-        resp = requests.get(
-            ASSETS_DOWNLOAD_API_URL,
-            params={"path": "builtin://nonexistent.gif"},
-            timeout=5,
-        )
-        assert resp.status_code == 200
-        result = resp.json()
-        assert result["status"] == "failed"
-        assert "not found" in result["payload"]["reason"].lower()
-
-
-@pytest.mark.order(123)
-class TestURLDownloadWithExternalURL:
-    """
-    Integration tests with real external URLs.
-
-    These tests make actual network requests to GitHub and may be slow
-    if network is unavailable.
-    """
-
-    # Use GitHub raw content URLs as reliable test image sources
-    # These URLs have proper file extensions and are highly available
-    TEST_PNG_URL = (
-        "https://raw.githubusercontent.com/github/explore/main/topics/python/python.png"
+async def test_a_thumbnail_of_an_uncached_url_fetches_it(
+    client: Client, web_images: FakeWeb
+) -> None:
+    thumbnail = await client.post(
+        "/api/assets/thumbnail", json={"path": PNG_URL, "size": 50}
     )
-    TEST_GIF_URL = "https://raw.githubusercontent.com/github/explore/main/topics/git/git.png"  # Actually PNG but works
+    assert thumbnail.status == 200
+    assert max(Image.open(io.BytesIO(await thumbnail.read())).size) == 50
+    assert web_images.fetched == [PNG_URL]
 
-    def test_download_url_successfully(self):
-        """Test successful URL download and caching."""
-        # First request should download from URL
-        resp = requests.get(
-            ASSETS_DOWNLOAD_API_URL,
-            params={"path": self.TEST_PNG_URL},
-            timeout=60,  # Generous timeout for real network request
-        )
-        assert resp.status_code == 200
-        assert resp.headers["Content-Type"] == "image/png"
-        assert len(resp.content) > 0
 
-        # Verify it's a valid image
-        img = Image.open(io.BytesIO(resp.content))
-        assert img.format == "PNG"
-        assert img.size[0] > 0 and img.size[1] > 0
+async def test_an_unreachable_url_fails_the_download(
+    client: Client, web_images: FakeWeb
+) -> None:
+    by_get = await client.get("/api/assets/download", params={"path": MISSING_URL})
+    by_post = await client.post("/api/assets/download", json={"path": MISSING_URL})
 
-        # Verify image was cached
-        cache_resp = requests.get(CACHE_API_URL, timeout=10)
-        assert cache_resp.status_code == 200
-        cache_data = cache_resp.json()
+    expected = f"Failed to download or validate URL: {MISSING_URL}"
+    assert await failure_reason(by_get) == expected
+    assert await failure_reason(by_post) == expected
+    assert web_images.fetched == [MISSING_URL, MISSING_URL]
 
-        # Find our cached URL in the response
-        cached_entries = [
-            entry
-            for entry in cache_data["entries"]
-            if entry.get("url") == self.TEST_PNG_URL
-        ]
-        assert len(cached_entries) > 0, "URL should be in cache"
-        cached_entry = cached_entries[0]
 
-        # Verify metadata
-        assert cached_entry["width"] == img.size[0]
-        assert cached_entry["height"] == img.size[1]
-        assert cached_entry["format"] == "PNG"
+async def test_an_unreachable_url_fails_the_thumbnail(
+    client: Client, web_images: FakeWeb
+) -> None:
+    response = await client.post(
+        "/api/assets/thumbnail", json={"path": MISSING_URL, "size": 64}
+    )
+    assert await failure_reason(response) == (
+        f"Failed to download or validate URL: {MISSING_URL}"
+    )
+    assert web_images.fetched == [MISSING_URL]
 
-    def test_download_url_uses_cache_on_second_request(self):
-        """Test that subsequent requests use cached data."""
-        test_url = self.TEST_GIF_URL
 
-        # First request
-        resp1 = requests.get(
-            ASSETS_DOWNLOAD_API_URL,
-            params={"path": test_url},
-            timeout=60,  # Generous timeout for real network request
-        )
-        assert resp1.status_code == 200
-        first_content = resp1.content
+async def test_asset_paths_that_are_not_urls_are_unaffected(
+    client: Client, web_images: FakeWeb
+) -> None:
+    for path in ["nonexistent.gif", "builtin://nonexistent.gif"]:
+        response = await client.get("/api/assets/download", params={"path": path})
+        assert "not found" in (await failure_reason(response)).lower()
+    assert web_images.fetched == []
 
-        # Second request should be much faster (from cache)
-        start = time.time()
-        resp2 = requests.get(
-            ASSETS_DOWNLOAD_API_URL,
-            params={"path": test_url},
-            timeout=10,  # Should be fast from cache
-        )
-        cache_time = time.time() - start
 
-        assert resp2.status_code == 200
-        assert resp2.content == first_content
-        # Cache hit should be reasonably fast (< 3 seconds for local cache read + API overhead)
-        assert cache_time < 3.0, f"Cache hit took {cache_time:.2f}s, expected < 3s"
-
-    def test_thumbnail_url_successfully(self):
-        """Test thumbnail generation from URL."""
-        test_url = self.TEST_PNG_URL
-
-        # Request thumbnail (use POST as thumbnail API requires POST)
-        resp = requests.post(
-            ASSETS_THUMBNAIL_API_URL,
-            json={"path": test_url, "size": 50, "dimension": "max"},
-            headers={"Content-Type": "application/json"},
-            timeout=60,  # Generous timeout for real network request
-        )
-        assert resp.status_code == 200
-
-        # Verify thumbnail was generated (returns valid image)
-        thumb_img = Image.open(io.BytesIO(resp.content))
-        assert thumb_img.format in ("PNG", "GIF", "JPEG", "WEBP")
-        assert thumb_img.size[0] > 0 and thumb_img.size[1] > 0
-
-    def test_thumbnail_url_cached_separately(self):
-        """Test that thumbnails and original images are cached separately."""
-        test_url = "https://raw.githubusercontent.com/github/explore/main/topics/javascript/javascript.png"
-
-        # Download original
-        resp1 = requests.get(
-            ASSETS_DOWNLOAD_API_URL,
-            params={"path": test_url},
-            timeout=60,  # Generous timeout for real network request
-        )
-        assert resp1.status_code == 200
-
-        # Generate thumbnail (use POST)
-        resp2 = requests.post(
-            ASSETS_THUMBNAIL_API_URL,
-            json={"path": test_url, "size": 50, "dimension": "max"},
-            headers={"Content-Type": "application/json"},
-            timeout=60,  # Generous timeout for real network request
-        )
-        assert resp2.status_code == 200
-
-        # Check cache has both entries
-        cache_resp = requests.get(CACHE_API_URL, timeout=10)
-        assert cache_resp.status_code == 200
-        cache_data = cache_resp.json()
-
-        # Should have at least 2 entries for this URL (original + thumbnail)
-        url_entries = [
-            entry
-            for entry in cache_data["entries"]
-            if entry.get("url") == test_url and entry.get("params") is None
-        ]
-        # At least original should be cached (thumbnail may be in separate entry with params)
-        assert len(url_entries) >= 1, "Original URL should be in cache"
-
-    def test_url_ssrf_protection(self):
-        """Test that SSRF protection blocks private/localhost URLs."""
-        # These should be blocked by SSRF protection
-        blocked_urls = [
-            "http://127.0.0.1/test.gif",
-            "http://localhost/test.gif",
-            "http://10.0.0.1/test.gif",
-            "http://192.168.1.1/test.gif",
-            "http://169.254.169.254/latest/meta-data/",  # AWS metadata
-        ]
-
-        for url in blocked_urls:
-            resp = requests.get(
-                ASSETS_DOWNLOAD_API_URL,
-                params={"path": url},
-                timeout=10,  # SSRF validation happens before download
-            )
-            assert resp.status_code == 200
-            result = resp.json()
-            assert result["status"] == "failed"
-            # Should mention validation or failed (validates includes the word "validate")
-            error_msg = result["payload"]["reason"].lower()
-            assert any(
-                keyword in error_msg for keyword in ["validate", "failed", "blocked"]
-            ), (
-                f"Expected security/validation error for {url}, got: {result['payload']['reason']}"
-            )
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1/test.gif",
+        "http://localhost/test.gif",
+        "http://10.0.0.1/test.gif",
+        "http://172.16.0.1/test.gif",
+        "http://169.254.169.254/latest/meta-data/",
+    ],
+)
+async def test_private_urls_are_refused_before_any_fetch(
+    client: Client, monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    # The real URL check (no public_url): SSRF protection.
+    nothing = FakeWeb({})
+    monkeypatch.setattr("ledfx.utils.safe_urlopen", nothing.urlopen)
+    response = await client.get("/api/assets/download", params={"path": url})
+    assert await failure_reason(response) == (
+        f"Failed to download or validate URL: {url}"
+    )
+    assert nothing.fetched == []

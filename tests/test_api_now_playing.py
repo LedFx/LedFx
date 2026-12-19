@@ -39,6 +39,7 @@ class _DummyLedFx:
         fake = fake_ledfx()
         self.config = fake.config
         self.config_store = fake.config_store
+        self.audio_service = fake.audio_service
         self.config_dir = config_dir
         self.now_playing = NowPlayingService(self)
 

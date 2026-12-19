@@ -30,7 +30,7 @@ test module with:
 """
 
 import ast
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -193,23 +193,124 @@ def _write_targets(node: ast.AST) -> list[ast.expr]:
     return [leaf for t in targets for leaf in _flatten(t)]
 
 
-def _aliases(
-    scope: ast.AST, through: Callable[[ast.expr, frozenset[str]], bool]
+# The nodes that open a Python scope of their own.
+SCOPES = (
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.Lambda,
+    ast.ClassDef,
+    ast.ListComp,
+    ast.SetComp,
+    ast.DictComp,
+    ast.GeneratorExp,
+)
+Comprehension = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
+
+
+def parameters(arguments: ast.arguments) -> list[ast.arg]:
+    """Every parameter of a function or lambda."""
+    found = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]
+    if arguments.vararg is not None:
+        found.append(arguments.vararg)
+    if arguments.kwarg is not None:
+        found.append(arguments.kwarg)
+    return found
+
+
+def outer_parts(scope: ast.AST) -> list[ast.AST]:
+    """The parts of a nested scope that run in the scope around it:
+    decorators, defaults, annotations, class bases, a comprehension's first
+    iterable."""
+    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        defaults = [d for d in scope.args.kw_defaults if d is not None]
+        annotations = [p.annotation for p in parameters(scope.args)]
+        if scope.returns is not None:
+            annotations.append(scope.returns)
+        return [
+            *scope.decorator_list,
+            *scope.args.defaults,
+            *defaults,
+            *[a for a in annotations if a is not None],
+        ]
+    if isinstance(scope, ast.Lambda):
+        defaults = [d for d in scope.args.kw_defaults if d is not None]
+        return [*scope.args.defaults, *defaults]
+    if isinstance(scope, ast.ClassDef):
+        keywords = [k.value for k in scope.keywords]
+        return [*scope.decorator_list, *scope.bases, *keywords]
+    if isinstance(scope, Comprehension):
+        return [scope.generators[0].iter]
+    return []
+
+
+def inner_parts(scope: ast.AST) -> list[ast.AST]:
+    """The parts of scope that run in scope itself."""
+    if isinstance(scope, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef)):
+        return list(scope.body)
+    if isinstance(scope, ast.ClassDef):
+        return list(scope.body)
+    if isinstance(scope, ast.Lambda):
+        return [scope.body]
+    if isinstance(scope, Comprehension):
+        if isinstance(scope, ast.DictComp):
+            parts: list[ast.AST] = [scope.key, scope.value]
+        else:
+            parts = [scope.elt]
+        for index, generator in enumerate(scope.generators):
+            # The generator itself binds its target to its iterable
+            # (bound_aliases); own_nodes yields it without its children.
+            parts += [generator, generator.target, *generator.ifs]
+            if index > 0:
+                parts.append(generator.iter)
+        return parts
+    return list(ast.iter_child_nodes(scope))
+
+
+def own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
+    """The nodes that run in scope itself. A nested scope (SCOPES) is
+    yielded, with the parts of it that run here (outer_parts), but not its
+    own nodes."""
+    pending = inner_parts(scope)
+    while pending:
+        node = pending.pop()
+        yield node
+        if isinstance(node, SCOPES):
+            pending.extend(outer_parts(node))
+        elif not isinstance(node, ast.comprehension):
+            # A generator's parts are in inner_parts: its first iterable
+            # runs in the scope around the comprehension.
+            pending.extend(ast.iter_child_nodes(node))
+
+
+def binding_sources(node: ast.AST) -> list[tuple[ast.expr, ast.expr]]:
+    """(target, source) for each target node binds from one expression:
+    x = source, x: T = source, for x in source."""
+    if isinstance(node, ast.Assign):
+        return [(target, node.value) for target in node.targets]
+    if isinstance(node, ast.AnnAssign) and node.value is not None:
+        return [(node.target, node.value)]
+    if isinstance(node, (ast.For, ast.comprehension)):
+        return [(node.target, node.iter)]
+    return []
+
+
+def bound_aliases(
+    scope: ast.AST,
+    through: Callable[[ast.expr, frozenset[str]], bool],
+    walk: Callable[[ast.AST], Iterable[ast.AST]] = ast.walk,
+    known: frozenset[str] = frozenset(),
 ) -> frozenset[str]:
-    """Names bound inside scope to a chain ``through`` accepts."""
-    found: set[str] = set()
+    """Names bound inside scope to a chain ``through`` accepts, with the
+    known aliases it starts from. walk picks the nodes: every node below
+    scope (ast.walk), or own_nodes."""
+    found: set[str] = set(known)
     while True:
         before = len(found)
         names = frozenset(found)
-        for n in ast.walk(scope):
-            if isinstance(n, ast.Assign) and through(n.value, names):
-                found.update(t.id for t in n.targets if isinstance(t, ast.Name))
-            elif (
-                isinstance(n, (ast.For, ast.comprehension))
-                and isinstance(n.target, ast.Name)
-                and through(n.iter, names)
-            ):
-                found.add(n.target.id)
+        for n in walk(scope):
+            for target, source in binding_sources(n):
+                if isinstance(target, ast.Name) and through(source, names):
+                    found.add(target.id)
         if len(found) == before:
             return frozenset(found)
 
@@ -219,7 +320,7 @@ def writes_through(
 ) -> int:
     """Number of distinct stores (assignment, augmented assignment, ``del``)
     and mutating calls (MUTATORS) on a chain ``through`` accepts, or on a
-    chain below a name bound to one in the same function (_aliases). A
+    chain below a name bound to one in the same function (bound_aliases). A
     store to the bare name only rebinds it, so it does not count. The
     config and plugin-host ratchets count writes through the core's config
     with it (config_writes), the effect ratchet a virtual's entry."""
@@ -241,7 +342,7 @@ def writes_through(
     collect(tree, frozenset())
     for fn in ast.walk(tree):
         if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
-            aliases := _aliases(fn, through)
+            aliases := bound_aliases(fn, through)
         ):
             collect(fn, aliases)
     return len(writes)
