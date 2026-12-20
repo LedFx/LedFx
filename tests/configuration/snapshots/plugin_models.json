@@ -6000,7 +6000,7 @@
     "type": "string"
    },
    "source_virtual": {
-    "default": "unknown",
+    "default": "",
     "description": "The virtual from which to source the 1d pixels",
     "title": "Source Virtual",
     "type": "string",

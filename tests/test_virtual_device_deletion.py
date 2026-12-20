@@ -16,7 +16,6 @@ These tests verify:
 6. Defensive behavior for empty-segment virtuals
 """
 
-import asyncio
 import json
 import logging
 import threading
@@ -34,7 +33,6 @@ from ledfx.errors import Invalid
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import VirtualManager
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
-from tests.test_utilities.virtuals_core import deliver_events
 
 # ---------------------------------------------------------------------------
 # Helpers / Dummies
@@ -193,6 +191,12 @@ class _DummyEffectRegistry:
 
     def get(self, effect_id: str) -> MagicMock | None:
         return self._objects.get(effect_id)
+
+    def stored_settings_without_virtual(
+        self, type_id: str, settings: Mapping[str, object], virtual_id: str
+    ) -> dict[str, object]:
+        """Nothing to change: none of these tests' settings names a virtual."""
+        return {}
 
 
 def _entries(config: Sequence[Mapping[str, object]]) -> list[VirtualEntry]:
@@ -543,8 +547,7 @@ class TestMixedValidInvalidStartup:
 
 
 class TestSceneCleanupOnVirtualRemoval:
-    @pytest.mark.asyncio
-    async def test_scene_references_removed_with_virtual(self):
+    def test_scene_references_removed_with_virtual(self) -> None:
         device = _DummyDevice("dev-1", pixel_count=50)
         ledfx = _make_ledfx(
             devices=[device],
@@ -559,7 +562,6 @@ class TestSceneCleanupOnVirtualRemoval:
             },
         )
         device._ledfx = ledfx
-        deliver_events(ledfx)
         ledfx.scenes = SceneManager(ledfx)
 
         _make_virtual(
@@ -571,7 +573,6 @@ class TestSceneCleanupOnVirtualRemoval:
         )
 
         ledfx.virtuals.remove_device(DeviceIdStr("dev-1"))
-        await asyncio.sleep(0)  # the VirtualRemovedEvent reaches the SceneManager
 
         # v-del should be removed from the scene
         scene_virtuals = ledfx.config.scenes["scene-1"].virtuals
@@ -579,8 +580,7 @@ class TestSceneCleanupOnVirtualRemoval:
         # v-keep should still be in the scene
         assert "v-keep" in scene_virtuals
 
-    @pytest.mark.asyncio
-    async def test_multiple_scenes_cleaned(self):
+    def test_multiple_scenes_cleaned(self) -> None:
         device = _DummyDevice("dev-1", pixel_count=50)
         ledfx = _make_ledfx(
             devices=[device],
@@ -596,7 +596,6 @@ class TestSceneCleanupOnVirtualRemoval:
             },
         )
         device._ledfx = ledfx
-        deliver_events(ledfx)
         ledfx.scenes = SceneManager(ledfx)
 
         _make_virtual(
@@ -607,7 +606,6 @@ class TestSceneCleanupOnVirtualRemoval:
         )
 
         ledfx.virtuals.remove_device(DeviceIdStr("dev-1"))
-        await asyncio.sleep(0)  # the VirtualRemovedEvent reaches the SceneManager
 
         assert "v1" not in ledfx.config.scenes["s1"].virtuals
         assert "v1" not in ledfx.config.scenes["s2"].virtuals

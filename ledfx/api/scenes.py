@@ -85,7 +85,7 @@ class ScenesEndpoint(RestEndpoint):
             _LOGGER.warning(error_message)
             return await self.invalid_request(error_message)
 
-        self._ledfx.scenes.destroy(scene_id)
+        await self._ledfx.scenes.destroy(scene_id)
         return await self.request_success()
 
     async def put(self, request: web.Request) -> web.Response:

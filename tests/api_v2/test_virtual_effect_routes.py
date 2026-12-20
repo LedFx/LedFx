@@ -329,3 +329,75 @@ async def test_safe_mode_refuses_changes_but_serves_reads(v2_client: Client) -> 
     assert (await v2_client.get(EFFECT)).status == 200
     assert (await v2_client.get(f"{BIRD}/effects")).status == 200
     assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
+
+
+@pytest.mark.parametrize(
+    ("effect_type", "setting"), [("blender", "mask"), ("radial", "source_virtual")]
+)
+async def test_put_refuses_a_setting_naming_a_missing_virtual(
+    v2_client: Client, effect_type: str, setting: str
+) -> None:
+    resp = await v2_client.put(
+        f"{V}/matrix/effect",
+        json={"type": effect_type, "config": {setting: "ghost"}},
+    )
+    body = await expect_problem(resp, 422, "validation")
+    assert body["errors"][0]["loc"] == ["body", "config", setting]
+    assert "No virtual has the id 'ghost'" in body["errors"][0]["msg"]
+
+
+@pytest.mark.parametrize("effect_type", ["blender", "radial"])
+async def test_an_effects_own_settings_can_be_sent_back(
+    v2_client: Client, effect_type: str
+) -> None:
+    """The defaults name no virtual, which is not naming a missing one."""
+    effect = f"{V}/matrix/effect"
+    assert (await v2_client.put(effect, json={"type": effect_type})).status == 200
+    assert (await v2_client.post(f"{effect}/reset")).status == 200
+    shown = await (await v2_client.get(effect)).json()
+    resp = await v2_client.put(
+        effect, json={"type": effect_type, "config": shown["config"]}
+    )
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"] == shown["config"]
+
+
+async def test_radials_former_default_can_still_be_sent(v2_client: Client) -> None:
+    """A client may have kept "unknown", its default before "", for none."""
+    effect = f"{V}/matrix/effect"
+    config = {"source_virtual": "unknown"}
+    resp = await v2_client.put(effect, json={"type": "radial", "config": config})
+    assert resp.status == 200, await resp.text()
+    resp = await v2_client.patch(effect, json={"config": config})
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"]["source_virtual"] == "unknown"
+    resp = await v2_client.post(
+        f"{V}/set-effect",
+        json={"type": "radial", "config": config, "virtual_ids": ["matrix"]},
+    )
+    assert await resp.json() == {"applied": 1, "blocked": 0, "failed": 0}
+
+
+async def test_a_patch_leaves_a_stored_reference_to_nothing_alone(
+    v2_client: Client,
+) -> None:
+    core_of(v2_client).virtuals.set_effect(
+        VirtualIdStr("matrix"), "blender", PluginConfig.model_validate({"mask": "gone"})
+    )
+    effect = f"{V}/matrix/effect"
+    resp = await v2_client.patch(effect, json={"config": {"brightness": 0.5}})
+    assert resp.status == 200, await resp.text()
+    config = (await resp.json())["config"]
+    assert (config["brightness"], config["mask"]) == (0.5, "gone")
+    resp = await v2_client.patch(effect, json={"config": {"mask": "gone"}})
+    body = await expect_problem(resp, 422, "validation")
+    assert body["errors"][0]["loc"] == ["body", "config", "mask"]
+
+
+async def test_put_takes_a_setting_naming_a_live_virtual(v2_client: Client) -> None:
+    resp = await v2_client.put(
+        f"{V}/matrix/effect", json={"type": "blender", "config": {"mask": "dj bird"}}
+    )
+    assert resp.status == 200, await resp.text()
+    body = await resp.json()
+    assert body["config"]["mask"] == "dj bird"
