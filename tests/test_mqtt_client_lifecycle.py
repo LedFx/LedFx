@@ -124,6 +124,10 @@ class RecordingClient(mqtt.Client):
         properties: Properties | None = None,
     ) -> MQTTMessageInfo:
         self.published.append(topic)
+        if retain and payload:
+            kept_by_the_broker[topic] = payload
+        elif retain:
+            kept_by_the_broker.pop(topic, None)
         return super().publish(topic, payload, qos, retain, properties)
 
     @override
@@ -137,6 +141,9 @@ class RecordingClient(mqtt.Client):
 
 
 made_clients: list[RecordingClient] = []
+# What the broker keeps for later subscribers, by topic: the last retained
+# message, until an empty one.
+kept_by_the_broker: dict[str, PayloadType] = {}
 
 
 class ListenerCount:
@@ -160,6 +167,7 @@ def recording_clients(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(mqtt, "Client", RecordingClient)
     monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
     made_clients.clear()
+    kept_by_the_broker.clear()
     yield
 
 
@@ -469,6 +477,24 @@ async def test_deleting_an_active_integration_clears_home_assistant() -> None:
     assert "homeassistant/switch/ledfxplay/config" in cleanup_client.published
     assert _every_client_stopped()
     assert listeners.live == 0
+
+
+async def test_deleting_the_integration_leaves_nothing_on_the_broker() -> None:
+    managed = Managed("mqtt_hass", ListenerCount())
+    client = await managed.activate()
+    integration = managed.integration
+    assert isinstance(integration, MQTT_HASS)
+    await _paho_reports_a_connection(integration, client)
+    await _paho_reports_a_message(
+        integration, client, "ledfx/state", b"HomeAssistant initialized"
+    )
+    assert "homeassistant/switch/ledfxplay/state" in kept_by_the_broker
+
+    removing = asyncio.create_task(managed.remove())
+    cleanup_client = await _wait_for_client_number(2)
+    _report_connection(integration, cleanup_client)
+    await removing
+    assert kept_by_the_broker == {}
 
 
 async def test_deleting_a_deactivated_integration_still_clears_home_assistant() -> None:

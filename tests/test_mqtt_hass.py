@@ -134,7 +134,9 @@ def test_the_play_switch_reports_the_global_pause() -> None:
     )
 
     integration._ledfx.virtuals.pause_all.assert_called_once_with()
-    client.publish.assert_called_once_with("ha/switch/ledfxplay/state", "ON")
+    client.publish.assert_called_once_with(
+        "ha/switch/ledfxplay/state", "ON", retain=True
+    )
 
 
 def test_the_global_pause_listener_reports_the_pause() -> None:
@@ -151,7 +153,9 @@ def test_the_global_pause_listener_reports_the_pause() -> None:
 
     listener(GlobalPauseEvent(paused=False))
 
-    client.publish.assert_called_once_with("ha/switch/ledfxplay/state", "ON")
+    client.publish.assert_called_once_with(
+        "ha/switch/ledfxplay/state", "ON", retain=True
+    )
 
 
 # ---- the audio device selector (select/ledfxaudio) ----
@@ -200,7 +204,9 @@ def _home_assistant_initialized(ledfx: MagicMock) -> MagicMock:
 def test_the_audio_selector_state_is_the_configured_device() -> None:
     client = _home_assistant_initialized(fake_ledfx({"audio": {"audio_device": 2}}))
 
-    client.publish.assert_any_call("ha/select/ledfxaudio/state", "WEB AUDIO: phone")
+    client.publish.assert_any_call(
+        "ha/select/ledfxaudio/state", "WEB AUDIO: phone", retain=True
+    )
 
 
 @pytest.mark.parametrize("audio_device", [None, 7], ids=["none-set", "not-an-input"])
@@ -212,7 +218,7 @@ def test_the_audio_selector_state_is_none_without_an_input_device(
 
     client = _home_assistant_initialized(ledfx)
 
-    client.publish.assert_any_call("ha/select/ledfxaudio/state", "None")
+    client.publish.assert_any_call("ha/select/ledfxaudio/state", "None", retain=True)
 
 
 def test_the_audio_selector_ignores_a_name_no_device_has() -> None:

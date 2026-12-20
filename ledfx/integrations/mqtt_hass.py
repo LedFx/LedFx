@@ -17,7 +17,7 @@ from ledfx.configuration.presets import resolve_preset
 from ledfx.consts import PROJECT_VERSION
 from ledfx.effects.audio import AudioInputSource
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
-from ledfx.events import EffectSetEvent, Event
+from ledfx.events import EffectSetEvent, Event, VirtualRemovedEvent
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import MqttClient
 from ledfx.presets import ledfx_presets
@@ -100,13 +100,32 @@ class MQTT_HASS(Integration):
         self._data = []
         self._listeners = []
 
+    def _publish_state(
+        self, client: mqtt.Client, topic: str, state: str | float
+    ) -> None:
+        """Publish a state, for the broker to keep: Home Assistant subscribes
+        to an entity's state some time after it has read its announcement.
+        LedFx publishes the current one whenever it connects."""
+        client.publish(f"{self.config.topic}/{topic}", state, retain=True)
+
+    def _forget_state(self, client: mqtt.Client, topic: str) -> None:
+        """Take away the state that the broker keeps."""
+        client.publish(f"{self.config.topic}/{topic}", "", retain=True)
+
+    def _remove_light(self, client: mqtt.Client, virtual_id: str) -> None:
+        """Take a virtual's light out of Home Assistant."""
+        client.publish(f"{self.config.topic}/light/{virtual_id}/config", "")
+        self._forget_state(client, f"light/{virtual_id}/state")
+        self._forget_state(client, f"light/{virtual_id}/meta")
+
     def publish_virtual_config(self, virtual_id, client):
         virtual = self._ledfx.virtuals.get(virtual_id)
         if virtual is None:  # deleted since the event was fired
             _LOGGER.debug("Virtual %s is gone, not publishing its config", virtual_id)
             return
-        client.publish(
-            f"{self.config.topic}/light/{virtual_id}/meta",
+        self._publish_state(
+            client,
+            f"light/{virtual_id}/meta",
             dumps(virtual.config),
         )
 
@@ -118,14 +137,16 @@ class MQTT_HASS(Integration):
         paused_state = "OFF"
         if virtual.active:
             paused_state = "ON"
-        client.publish(
-            f"{self.config.topic}/light/{virtual_id}/state",
+        self._publish_state(
+            client,
+            f"light/{virtual_id}/state",
             json.dumps({"state": paused_state}),
         )
 
     def publish_audio_input_changed(self, client, event):
-        client.publish(
-            f"{self.config.topic}/select/ledfxaudio/state",
+        self._publish_state(
+            client,
+            "select/ledfxaudio/state",
             event.audio_input_device_name,
         )
 
@@ -137,8 +158,9 @@ class MQTT_HASS(Integration):
         if color is None:
             return
         rgb = parse_color(color)
-        client.publish(
-            f"{self.config.topic}/light/{event.virtual_id}/state",
+        self._publish_state(
+            client,
+            f"light/{event.virtual_id}/state",
             json.dumps(
                 {
                     "state": "on",
@@ -173,8 +195,9 @@ class MQTT_HASS(Integration):
     def _publish_selected_scene(self, client: mqtt.Client) -> None:
         """Tell Home Assistant the name of the scene activated last."""
         selected = self._ledfx.scenes.last_activated()
-        client.publish(
-            f"{self.config.topic}/select/ledfxsceneselect/state",
+        self._publish_state(
+            client,
+            "select/ledfxsceneselect/state",
             # HA's MQTT select reads "None" as no option.
             "None" if selected is None else selected.name,
         )
@@ -218,8 +241,9 @@ class MQTT_HASS(Integration):
                 paused_state = "OFF"
             else:
                 paused_state = "ON"
-            client.publish(
-                f"{self.config.topic}/switch/ledfxplay/state",
+            self._publish_state(
+                client,
+                "switch/ledfxplay/state",
                 paused_state,
             )
 
@@ -263,6 +287,13 @@ class MQTT_HASS(Integration):
                 lambda event: self.publish_audio_input_changed(client, event),
                 Event.AUDIO_INPUT_DEVICE_CHANGED,
             )
+        )
+
+        def remove_light(event: VirtualRemovedEvent) -> None:
+            self._remove_light(client, event.virtual_id)
+
+        self._listeners.append(
+            self._ledfx.events.add_listener(remove_light, Event.VIRTUAL_REMOVED)
         )
 
         def publish_scene_names(event: Event) -> None:
@@ -459,16 +490,19 @@ class MQTT_HASS(Integration):
         """Tell Home Assistant the state of every entity."""
         virtual = next(iter(self._ledfx.virtuals.values()), None)
         if virtual is not None:
-            client.publish(
-                f"{self.config.topic}/select/ledfxtransitiontype/state",
+            self._publish_state(
+                client,
+                "select/ledfxtransitiontype/state",
                 virtual.config.transition_mode,
             )
-            client.publish(
-                f"{self.config.topic}/number/ledfxtransitiontime/state",
+            self._publish_state(
+                client,
+                "number/ledfxtransitiontime/state",
                 virtual.config.transition_time,
             )
-        client.publish(
-            f"{self.config.topic}/switch/ledfxplay/state",
+        self._publish_state(
+            client,
+            "switch/ledfxplay/state",
             "OFF" if self._ledfx.virtuals.paused else "ON",
         )
         # HA's MQTT select reads "None" as no option, for no device set or
@@ -476,7 +510,7 @@ class MQTT_HASS(Integration):
         device_name = AudioInputSource.input_devices().get(
             self._ledfx.config.audio.audio_device, "None"
         )
-        client.publish(f"{self.config.topic}/select/ledfxaudio/state", device_name)
+        self._publish_state(client, "select/ledfxaudio/state", device_name)
         self._publish_selected_scene(client)
         total_pixels = sum(
             device.pixel_count for device in self._ledfx.devices.values()
@@ -486,8 +520,9 @@ class MQTT_HASS(Integration):
             for virtual in self._ledfx.virtuals.values()
             if virtual.active
         )
-        client.publish(
-            f"{self.config.topic}/sensor/ledfxpixelsensor/state",
+        self._publish_state(
+            client,
+            "sensor/ledfxpixelsensor/state",
             f"{active_pixels} / {total_pixels}",
         )
         for virtual in self._ledfx.virtuals.values():
@@ -558,8 +593,9 @@ class MQTT_HASS(Integration):
                 paused_state = "OFF"
             else:
                 paused_state = "ON"
-            client.publish(
-                f"{self.config.topic}/switch/{virtualid}/state",
+            self._publish_state(
+                client,
+                f"switch/{virtualid}/state",
                 paused_state,
             )
             return
@@ -780,11 +816,9 @@ class MQTT_HASS(Integration):
             "switch/ledfxplay",
         ):
             client.publish(f"{self.config.topic}/{config_topic}/config", json.dumps({}))
+            self._forget_state(client, f"{config_topic}/state")
         for virtual in self._ledfx.virtuals.values():
-            client.publish(
-                f"{self.config.topic}/light/{virtual.id}/config",
-                json.dumps({}),
-            )
+            self._remove_light(client, virtual.id)
         # paho sends the queued messages before its disconnect.
         await self._mqtt.stop()
 
