@@ -17,14 +17,13 @@ from tests.test_utilities.mqtt_message import mqtt_message
 
 
 def _integration(effects: dict[str, object]) -> MQTT_HASS:
-    integration = MQTT_HASS.__new__(MQTT_HASS)
-    integration._active = False  # Integration.__del__ reads it
-    integration._config = SimpleNamespace(topic="ledfx")
-    integration._ledfx = MagicMock()
-    integration._ledfx.effects = effects
+    ledfx = MagicMock()
+    ledfx.effects = effects
+    config = MQTT_HASS.Config(name="HA", topic="ledfx")
+    integration = MQTT_HASS(ledfx, config, False, None)
     # By the time the listener runs, a scene change has replaced the
     # virtual's active effect with one that has no colour.
-    integration._ledfx.virtuals.get.return_value.active_effect = SimpleNamespace(
+    ledfx.virtuals.get.return_value.active_effect = SimpleNamespace(
         config=SimpleNamespace()
     )
     return integration
@@ -83,7 +82,6 @@ def test_the_pause_listener_ignores_a_virtual_deleted_since() -> None:
     integration = _integration({})
     integration._ledfx.virtuals.get.return_value = None
     integration._ledfx.scenes.names.return_value = list[str]()  # published as JSON
-    integration._listeners = []
     integration._ledfx.scenes.last_activated.return_value = None
     client = MagicMock()
     integration._handle_connect(client)
@@ -142,7 +140,6 @@ def test_the_play_switch_reports_the_global_pause() -> None:
 def test_the_global_pause_listener_reports_the_pause() -> None:
     integration, client = _playing_integration()
     integration._ledfx.scenes.names.return_value = list[str]()  # published as JSON
-    integration._listeners = []
     integration._ledfx.scenes.last_activated.return_value = None
     integration._handle_connect(client)
     listener = next(

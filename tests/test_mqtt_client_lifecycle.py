@@ -369,6 +369,47 @@ async def test_a_reconnect_keeps_one_set_of_listeners() -> None:
     assert listeners.live == one_set
 
 
+async def _paho_reports_a_message(
+    integration: MQTT_HASS, client: RecordingClient, topic: str, payload: bytes
+) -> None:
+    """As paho's network thread does, then let the loop take the hand-off."""
+    integration._mqtt.on_message(client, None, mqtt_message(topic, payload))
+    await asyncio.sleep(0)
+
+
+async def test_a_start_of_home_assistant_is_answered_as_a_connection_is() -> None:
+    """The broker keeps no announcement for it, so it knows none of LedFx's
+    entities. One set of listeners stays."""
+    listeners = ListenerCount()
+    integration = _hass(listeners)
+    await integration.connect()
+    client = _the_only_client()
+    await _paho_reports_a_connection(integration, client)
+    announcement = list(client.published)
+    one_set = listeners.live
+
+    await _paho_reports_a_message(
+        integration, client, "homeassistant/status", b"online"
+    )
+
+    assert client.published == announcement * 2
+    assert listeners.live == one_set
+
+
+async def test_a_start_while_the_connection_is_answered_comes_after_it() -> None:
+    """Home Assistant and LedFx start together: two whole announcements."""
+    integration = _hass(ListenerCount())
+    await integration.connect()
+    client = _the_only_client()
+    _report_connection(integration, client)
+    await _paho_reports_a_message(
+        integration, client, "homeassistant/status", b"online"
+    )
+    half = len(client.published) // 2
+    assert client.published[half - 1] == "ledfx/state"
+    assert client.published == client.published[:half] * 2
+
+
 async def test_disconnecting_removes_the_listeners() -> None:
     listeners = ListenerCount()
     integration = _hass(listeners)

@@ -5,7 +5,6 @@ import inspect
 import json
 import logging
 from collections.abc import Callable, Iterator
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -35,11 +34,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 @pytest.fixture
 def integration(ledfx: MagicMock) -> MQTT_HASS:
-    integration = MQTT_HASS.__new__(MQTT_HASS)
-    integration._active = False  # Integration.__del__ reads it
-    integration._config = SimpleNamespace(topic="ha")
-    integration._ledfx = ledfx
-    return integration
+    return MQTT_HASS(ledfx, MQTT_HASS.Config(name="HA", topic="ha"), False, None)
 
 
 def send(integration: MQTT_HASS, target: str, payload: object) -> None:
@@ -648,7 +643,6 @@ def test_the_scene_selector_offers_every_scene(
     ledfx.scenes = SceneManager(ledfx)
     ledfx.config.scenes["party"] = Scene(name="Party")
     ledfx.config.scenes["chill"] = Scene(name="Chill")
-    integration._listeners = []
     client = MagicMock()
 
     integration._handle_connect(client)

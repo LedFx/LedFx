@@ -148,9 +148,7 @@ class MQTT_HASS(Integration):
             ),
         )
 
-    def _publish_scene_selector(
-        self, client: mqtt.Client, hass_device: dict[str, list[str] | str]
-    ) -> None:
+    def _publish_scene_selector(self, client: mqtt.Client) -> None:
         """Tell Home Assistant which scenes there are, by name, and which one
         is chosen. Publishing it again replaces the options."""
         client.publish(
@@ -165,7 +163,7 @@ class MQTT_HASS(Integration):
                     "icon": "mdi:image-multiple-outline",
                     "options": self._ledfx.scenes.names(),
                     "entity_category": "config",
-                    "device": hass_device,
+                    "device": self._hass_device(),
                 }
             ),
         )
@@ -267,8 +265,28 @@ class MQTT_HASS(Integration):
             )
         )
 
-        # HomeAssistant Device Entity
-        hass_device = {
+        def publish_scene_names(event: Event) -> None:
+            self._publish_scene_selector(client)
+
+        self._listeners.append(
+            self._ledfx.events.add_listener(
+                publish_scene_names, Event.SCENE_NAMES_CHANGED
+            )
+        )
+
+        for status_topic in self._home_assistant_status_topics():
+            client.subscribe(status_topic)
+        self._announce(client)
+
+    def _home_assistant_status_topics(self) -> set[str]:
+        """Where Home Assistant says that it has started. Its default does not
+        follow the discovery prefix, so a user with another prefix may have
+        it on either."""
+        return {"homeassistant/status", f"{self.config.topic}/status"}
+
+    def _hass_device(self) -> dict[str, list[str] | str]:
+        """The Home Assistant device that every entity of LedFx belongs to."""
+        return {
             "identifiers": ["yzlights"],
             "configuration_url": f"http://{extract_ip()}:{self._ledfx.port}/#/Integrations",
             "name": "LedFx",
@@ -276,6 +294,13 @@ class MQTT_HASS(Integration):
             "manufacturer": "Yeon",
             "sw_version": f"{PROJECT_VERSION}",
         }
+
+    def _announce(self, client: mqtt.Client) -> None:
+        """Tell Home Assistant every entity there is, and listen for their
+        commands. The broker sends the last message back to LedFx, which
+        then publishes the states. Announcing again replaces what Home
+        Assistant knows."""
+        hass_device = self._hass_device()
 
         # SENSOR
         client.subscribe(f"{self.config.topic}/sensor/ledfxpixelsensor/set")
@@ -297,16 +322,7 @@ class MQTT_HASS(Integration):
 
         # SCENE SELECTOR
         client.subscribe(f"{self.config.topic}/select/ledfxsceneselect/set")
-        self._publish_scene_selector(client, hass_device)
-
-        def publish_scene_names(event: Event) -> None:
-            self._publish_scene_selector(client, hass_device)
-
-        self._listeners.append(
-            self._ledfx.events.add_listener(
-                publish_scene_names, Event.SCENE_NAMES_CHANGED
-            )
-        )
+        self._publish_scene_selector(client)
 
         # AUDIO SELECTOR
         client.subscribe(f"{self.config.topic}/select/ledfxaudio/set")
@@ -439,6 +455,45 @@ class MQTT_HASS(Integration):
             client.subscribe(f"{self.config.topic}/light/{virtual.id}/set")
         client.publish("ledfx/state", "HomeAssistant initialized")
 
+    def _publish_states(self, client: mqtt.Client) -> None:
+        """Tell Home Assistant the state of every entity."""
+        virtual = next(iter(self._ledfx.virtuals.values()), None)
+        if virtual is not None:
+            client.publish(
+                f"{self.config.topic}/select/ledfxtransitiontype/state",
+                virtual.config.transition_mode,
+            )
+            client.publish(
+                f"{self.config.topic}/number/ledfxtransitiontime/state",
+                virtual.config.transition_time,
+            )
+        client.publish(
+            f"{self.config.topic}/switch/ledfxplay/state",
+            "OFF" if self._ledfx.virtuals.paused else "ON",
+        )
+        # HA's MQTT select reads "None" as no option, for no device set or
+        # one that is not an input now.
+        device_name = AudioInputSource.input_devices().get(
+            self._ledfx.config.audio.audio_device, "None"
+        )
+        client.publish(f"{self.config.topic}/select/ledfxaudio/state", device_name)
+        self._publish_selected_scene(client)
+        total_pixels = sum(
+            device.pixel_count for device in self._ledfx.devices.values()
+        )
+        active_pixels = sum(
+            virtual.pixel_count
+            for virtual in self._ledfx.virtuals.values()
+            if virtual.active
+        )
+        client.publish(
+            f"{self.config.topic}/sensor/ledfxpixelsensor/state",
+            f"{active_pixels} / {total_pixels}",
+        )
+        for virtual in self._ledfx.virtuals.values():
+            self.publish_virtual_config(virtual.id, client)
+            self.publish_virtual_paused(virtual.id, client)
+
     @contextmanager
     def _refusals(self, what: str) -> Iterator[None]:
         """Log a refused change instead of raising: safe mode quietly, a typed
@@ -471,61 +526,22 @@ class MQTT_HASS(Integration):
             msg.topic,
             msg.payload,
         )
+        if msg.topic in self._home_assistant_status_topics():
+            # It starts knowing none of LedFx's entities: the broker keeps no
+            # announcement for it.
+            if msg.payload == b"online":
+                self._announce(client)
+            return
         segs = msg.topic.split("/")
         try:
             payload = json.loads(msg.payload)
         except json.decoder.JSONDecodeError:
             payload = msg.payload.decode("utf-8")
 
-        paused_state = "OFF"
-        if self._ledfx.virtuals.paused:
-            paused_state = "OFF"
-        else:
-            paused_state = "ON"
-
         # React to Internal State-Handler
-        total_pixels = 0
-        for device in self._ledfx.devices.values():
-            total_pixels += device.pixel_count
-        active_pixels = 0
-        for virtual in self._ledfx.virtuals.values():
-            if virtual.active:
-                active_pixels += virtual.pixel_count
         if segs[0] == "ledfx":
             if payload == "HomeAssistant initialized":
-                virtual = next(iter(self._ledfx.virtuals.values()), None)
-                if virtual is not None:
-                    client.publish(
-                        f"{self.config.topic}/select/ledfxtransitiontype/state",
-                        virtual.config.transition_mode,
-                    )
-                    client.publish(
-                        f"{self.config.topic}/number/ledfxtransitiontime/state",
-                        virtual.config.transition_time,
-                    )
-                # PausedState
-                client.publish(
-                    f"{self.config.topic}/switch/ledfxplay/state",
-                    paused_state,
-                )
-                # AudioSelector: HA's MQTT select reads "None" as no option,
-                # for no device set or one that is not an input now.
-                device_name = AudioInputSource.input_devices().get(
-                    self._ledfx.config.audio.audio_device, "None"
-                )
-                client.publish(
-                    f"{self.config.topic}/select/ledfxaudio/state", device_name
-                )
-                self._publish_selected_scene(client)
-                # Pixel-Sensor
-                client.publish(
-                    f"{self.config.topic}/sensor/ledfxpixelsensor/state",
-                    str(active_pixels) + " / " + str(total_pixels),
-                )
-                # publish all virtual data on connect (meta)
-                for virtual in self._ledfx.virtuals.values():
-                    self.publish_virtual_config(virtual.id, client)
-                    self.publish_virtual_paused(virtual.id, client)
+                self._publish_states(client)
             return
 
         # React to SET commands
@@ -698,14 +714,6 @@ class MQTT_HASS(Integration):
                     icon = virtual.config.icon_name
                 else:
                     icon = "mdi:led-strip"
-                hass_device = {
-                    "identifiers": ["yzlights"],
-                    "configuration_url": f"http://{extract_ip()}:{self._ledfx.port}/#/Integrations",
-                    "name": "LedFx",
-                    "model": "BladeMOD",
-                    "manufacturer": "Yeon",
-                    "sw_version": f"{PROJECT_VERSION}",
-                }
                 client.publish(
                     f"{self.config.topic}/light/{virtual.id}/config",
                     json.dumps(
@@ -731,7 +739,7 @@ class MQTT_HASS(Integration):
                             "effect": True,
                             # "effect_list": list(COLORS.keys()),
                             "effect_list": effect_list,
-                            "device": hass_device,
+                            "device": self._hass_device(),
                         }
                     ),
                 )
