@@ -1253,11 +1253,14 @@ class AudioInputSource:
 
         # handle delaying the audio with the queue
         if self.delay_queue:
+            # A block that needed no resampling is a view of PortAudio's
+            # buffer, which the next block overwrites.
+            delayed_sample = processed_audio_sample.copy()
             try:
-                self.delay_queue.put_nowait(processed_audio_sample)
+                self.delay_queue.put_nowait(delayed_sample)
             except queue.Full:
                 self._raw_audio_sample = self.delay_queue.get_nowait()
-                self.delay_queue.put_nowait(processed_audio_sample)
+                self.delay_queue.put_nowait(delayed_sample)
                 self.pre_process_audio()
                 self._invalidate_caches()
                 self._invoke_callbacks()
