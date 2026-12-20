@@ -52,6 +52,9 @@ SENDSPIN_SERVERS = {}
 # changing an audio effect does not close and reopen the device.
 STREAM_IDLE_SECONDS = 5.0
 
+# Lost input audio is warned about at most once in this time.
+OVERFLOW_WARNING_SECONDS = 60.0
+
 _LOGGER = logging.getLogger(__name__)
 
 if _sounddevice_error is not None:
@@ -113,6 +116,36 @@ class SilenceObserver(Protocol):
     def report_source_unknown(self, reason: str) -> None:
         """The source may be playing: go by the samples' volume again."""
         ...
+
+
+class InputOverflows:
+    """Counts the times the input lost audio because LedFx read it too late.
+
+    count_one runs on the audio thread, so it only counts, and now and then
+    hands the count to the loop, which writes the warning.
+    """
+
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
+        self._loop = loop
+        self._not_warned_about = 0
+        self._next_warning_at = time.monotonic()
+
+    def count_one(self) -> None:
+        self._not_warned_about += 1
+        now = time.monotonic()
+        if now < self._next_warning_at:
+            return
+        call_on_loop(self._loop, self._warn, self._not_warned_about)
+        self._not_warned_about = 0
+        self._next_warning_at = now + OVERFLOW_WARNING_SECONDS
+
+    @staticmethod
+    def _warn(count: int) -> None:
+        _LOGGER.warning(
+            "LedFx read the audio input too late and lost audio %s time(s), so "
+            "it can miss beats and onsets. The computer may be too busy.",
+            count,
+        )
 
 
 class AudioInputSource:
@@ -546,6 +579,7 @@ class AudioInputSource:
         self.lock = threading.Lock()
         self._has_volume_measurement = False
         self._callbacks: list[Callable[[], None]] = []
+        self._input_overflows = InputOverflows(ledfx.loop)
         # Whatever opens or closes the stream goes one at a time: a
         # subscribe, the idle stop's decision and close, and the audio
         # service's config and Sendspin server changes. So the stop never
@@ -1227,6 +1261,10 @@ class AudioInputSource:
         """Callback for when a new audio sample is acquired"""
         # time_start = time.time()
         # self._raw_audio_sample = np.frombuffer(in_data, dtype=np.float32)
+        # Web audio and Sendspin have no status: only PortAudio reports one.
+        if status and status.input_overflow:
+            self._input_overflows.count_one()
+
         raw_sample = np.frombuffer(in_data, dtype=np.float32)
 
         in_sample_len = len(raw_sample)
