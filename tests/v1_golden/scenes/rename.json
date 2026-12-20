@@ -61,6 +61,19 @@
   },
   {
     "request": [
+      "PUT",
+      "/api/scenes",
+      {
+        "id": "plain",
+        "action": "rename",
+        "name": "STOPPER"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"A scene called \\\"Stopper\\\" already exists (stopper)\"}}"
+  },
+  {
+    "request": [
       "GET",
       "/api/scenes/plain",
       null
