@@ -64,6 +64,7 @@ from ledfx.loop_thread import (
 from ledfx.names import ensure_unique_name, first_free_name, is_same_name
 from ledfx.utils import (
     AVAILABLE_FPS,
+    GAP,
     WLED,
     BaseRegistry,
     RegistryLoader,
@@ -1434,6 +1435,9 @@ class DeviceManager(RegistryLoader[Device]):
         )
         self.check_name(device_config["name"])
         device_id = generate_id(device_config["name"])
+        if device_id == GAP:
+            # That id in a segment means no device.
+            device_id = "device-gap"
 
         # Create the device
         _LOGGER.info(

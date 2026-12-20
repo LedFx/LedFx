@@ -5,7 +5,7 @@ from collections.abc import Collection, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from functools import cached_property
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 from pydantic import ValidationError
@@ -63,12 +63,16 @@ from ledfx.temporary_effects import (
 )
 from ledfx.transitions import Transitions
 from ledfx.utils import (
+    GAP,
     Teleplot,
     fps_to_sleep_interval,
     generate_id,
     get_icon_name,
     is_gap_device,
 )
+
+if TYPE_CHECKING:
+    from ledfx.devices import DeviceManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -144,20 +148,29 @@ def unknown_device(device_id: str) -> str:
     return f"Unknown device: {device_id}"
 
 
+def is_gap(devices: "DeviceManager", device_id: str) -> bool:
+    """Whether a segment with this device id is a gap: pixels of the effect
+    that go to no device. Its id is GAP, or "gap-<virtual id>" as the 2.1.9
+    and 2.2.0 frontends send it, with or without the dummy device they make.
+    Any other device that has such an id is a device."""
+    device = devices.get(device_id)
+    if device is not None:
+        return is_gap_device(device)
+    return device_id == GAP or device_id.startswith("gap-")
+
+
 def segment_problem(
     devices, device_id: str, start: int, end: int, *, exempt_gaps: bool = True
 ) -> tuple[str, str] | None:
     """The first thing wrong with a run of a device's pixels: (field, reason),
-    or None. Gap devices (placeholders) are exempt from the checks unless
-    exempt_gaps is False (a highlight lights real pixels). The one rule behind
-    the strict request checks (segments, highlight) and the load path's repair."""
-    if exempt_gaps and device_id.startswith("gap-"):
+    or None. Gaps (see is_gap) are exempt from the checks unless exempt_gaps
+    is False (a highlight lights real pixels). The one rule behind the strict
+    request checks (segments, highlight) and the load path's repair."""
+    if exempt_gaps and is_gap(devices, device_id):
         return None
     device = devices.get(device_id)
     if device is None:
         return "device_id", unknown_device(device_id)
-    if exempt_gaps and is_gap_device(device):
-        return None
     last = device.pixel_count - 1
     if start > end:
         return "start", "start must not be after end"
@@ -276,10 +289,7 @@ class Virtual:
         # Group segments by device for batch adding
         segments_by_device = {}
         for device_id, start_pixel, end_pixel, _invert in segments:
-            # Skip gap devices - they are configuration placeholders, never
-            # registered in the device registry (so device will be None)
-            if device_id.startswith("gap-"):
-                continue
+            # A gap lights nothing, so there is no device to activate.
             device = self._ledfx.devices.get(device_id)
             if device is None or is_gap_device(device):
                 continue
@@ -479,10 +489,9 @@ class Virtual:
         for device_id, device_start, device_end, reverse in self._segments:
             segment_width = device_end - device_start + 1
 
-            # Skip gap devices - they are placeholders for empty space
+            # Skip gaps - they are placeholders for empty space
             # But still advance virtual_offset to consume those pixels from the virtual's buffer
-            device = self._ledfx.devices.get(device_id)
-            if is_gap_device(device):
+            if is_gap(self._ledfx.devices, device_id):
                 virtual_offset += segment_width
                 continue
 
@@ -1245,10 +1254,9 @@ class Virtual:
         for device_id, device_start, device_end, inverse in self._segments:
             segment_width = device_end - device_start + 1
 
-            # Skip gap devices - they are placeholders for empty space
+            # Skip gaps - they are placeholders for empty space
             # But still advance data_start to consume those pixels from the virtual's buffer
-            device = self._ledfx.devices.get(device_id)
-            if is_gap_device(device):
+            if is_gap(self._ledfx.devices, device_id):
                 data_start += segment_width
                 continue
 
@@ -1282,7 +1290,7 @@ class Virtual:
         return [
             self._ledfx.devices.get(device_id)
             for device_id in {segment[0] for segment in self._segments}
-            if not device_id.startswith("gap-")
+            if not is_gap(self._ledfx.devices, device_id)
             and self._ledfx.devices.get(device_id) is not None
         ]
 
@@ -1941,7 +1949,7 @@ class VirtualManager:
         """Replace the segments.
 
         Raises Invalid (loc body.segments.<i>.<field>) for a segment that
-        names an unknown device or pixels outside it (gap devices are exempt),
+        names an unknown device or pixels outside it (a gap has neither),
         or when the new set cannot be activated; nothing changes then.
         """
         ensure_writable(self._ledfx)

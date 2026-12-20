@@ -785,6 +785,7 @@ async def test_failed_effect_restore_on_activation_is_not_a_202(failure: str) ->
 
 async def test_segment_errors_are_not_500s() -> None:
     ledfx, virtual = _with_virtual()
+    ledfx.devices.get.return_value = None  # a gap has no device
     virtual.update_segments.side_effect = ValueError("bad")
     segments = [["gap-1", 0, 1, False]]
     status, response = await _call(

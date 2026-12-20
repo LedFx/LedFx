@@ -654,6 +654,10 @@ id: valid device id start: first pixel on the device for this segment
 end: last pixel on the device for this segment (inclusive) invert:
 invert this segment when it is mapped onto the device
 
+The id `"gap"` makes a gap: pixels of the effect that go to no device, such
+as the empty cells of a matrix. It needs no device. Only the number of pixels
+from start to end counts. An id that starts with `gap-` means the same, for older frontends.
+
 example:
 
 ``` json
