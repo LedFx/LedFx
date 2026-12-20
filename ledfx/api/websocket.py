@@ -136,6 +136,8 @@ class WebsocketEndpoint(RestEndpoint):
     ENDPOINT_PATH = "/api/websocket"
 
     async def get(self, request) -> web.Response:
+        if self._ledfx.stopping:
+            return await self.invalid_request("LedFx is stopping", resp_code=503)
         try:
             return await WebsocketConnection(self._ledfx).handle(request)
         except ConnectionResetError:
@@ -481,6 +483,10 @@ class WebsocketConnection:
         remove_listeners = self._ledfx.events.add_listener(
             shutdown_handler, Event.LEDFX_SHUTDOWN
         )
+        if self._ledfx.stopping:
+            # The stop began while this socket was opening: its event has
+            # already fired.
+            self.close()
 
         message: dict[str, object] | None = None
         try:

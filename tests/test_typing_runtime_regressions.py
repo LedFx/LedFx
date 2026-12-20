@@ -204,7 +204,7 @@ async def test_wled_without_address_fails_before_discovery() -> None:
 async def test_websocket_rejects_non_object_json_without_handler_crash(
     payload: str,
 ) -> None:
-    ledfx = MagicMock()
+    ledfx = MagicMock(stopping=False)
     ledfx.loop = asyncio.get_running_loop()
     connection = WebsocketConnection(ledfx)
     ws = MagicMock()

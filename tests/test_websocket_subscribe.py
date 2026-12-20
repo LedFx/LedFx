@@ -10,7 +10,13 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
-from aiohttp import ClientWebSocketResponse, WSCloseCode, WSMsgType, web
+from aiohttp import (
+    ClientWebSocketResponse,
+    WSCloseCode,
+    WSMsgType,
+    WSServerHandshakeError,
+    web,
+)
 from aiohttp.test_utils import TestClient, TestServer
 from typing_extensions import override
 
@@ -18,6 +24,7 @@ import ledfx.api.websocket as websocket_module
 from ledfx.api.websocket import (
     MAX_PENDING_MESSAGES,
     WebsocketConnection,
+    WebsocketEndpoint,
     websocket_handlers,
 )
 from ledfx.events import Event, Events, LedFxShutdownEvent
@@ -546,6 +553,37 @@ async def test_wire_close_code_tells_a_client_ledfx_is_restarting() -> None:
 
     assert closed.type is WSMsgType.CLOSE
     assert closed.data == WSCloseCode.SERVICE_RESTART
+
+
+async def test_a_websocket_is_refused_while_ledfx_stops() -> None:
+    """Its shutdown event has already fired, so nothing would close it, and
+    the HTTP server would wait for it."""
+    core, _connection = make_connection()
+    core.stopping = True
+    app = web.Application()
+    app.router.add_get("/websocket", WebsocketEndpoint(core).handler)
+
+    async with TestClient(TestServer(app)) as client:
+        with pytest.raises(WSServerHandshakeError) as refused:
+            await client.ws_connect("/websocket")
+
+    assert refused.value.status == 503
+
+
+async def test_a_websocket_that_was_opening_when_the_stop_began_is_closed() -> None:
+    """The stop can begin after the endpoint's check and before the connection
+    listens for the shutdown event. handle() starts after that check."""
+    core, connection = make_connection()
+    core.stopping = True
+
+    async with wire_client(connection) as (socket, finished):
+        assert (await socket.receive_json())["event_type"] == "client_id"
+        closed = await socket.receive(timeout=5)
+        await asyncio.wait_for(finished.wait(), timeout=5)
+
+    assert closed.type is WSMsgType.CLOSE
+    assert closed.data == WSCloseCode.SERVICE_RESTART
+    assert core.events._listeners == {}
 
 
 async def test_wire_close_code_is_normal_while_ledfx_keeps_running() -> None:
