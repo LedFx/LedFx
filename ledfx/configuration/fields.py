@@ -11,6 +11,7 @@ from typing import Annotated, NewType
 
 from pydantic import (
     AfterValidator,
+    BaseModel,
     BeforeValidator,
     Field,
     GetJsonSchemaHandler,
@@ -44,6 +45,22 @@ class JsonExtra:
         json_schema = handler(schema)
         json_schema.update(self.extra)
         return json_schema
+
+
+@dataclass(frozen=True)
+class OutputSetting:
+    """Annotated metadata: a device config field its output is opened
+    from, as in ``port: Annotated[int, OutputSetting()]``. A change to one
+    reopens the device's output (Device.update_config)."""
+
+
+def output_setting_fields(model: type[BaseModel]) -> set[str]:
+    """The names of model's fields marked OutputSetting."""
+    return {
+        name
+        for name, field in model.model_fields.items()
+        if any(isinstance(item, OutputSetting) for item in field.metadata)
+    }
 
 
 @dataclass(frozen=True)

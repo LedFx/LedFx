@@ -16,7 +16,6 @@ import pytest
 
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import Segment
-from ledfx.devices import Device
 from ledfx.devices.dummy import DummyDevice
 from ledfx.errors import Conflict, Invalid
 from ledfx.virtuals import Virtual
@@ -64,7 +63,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     stop_virtuals(core)
 
 
-def kitchen(core: MagicMock) -> Device:
+def kitchen(core: MagicMock) -> DummyDevice:
     device = core.devices.get(KITCHEN)
     assert isinstance(device, DummyDevice)
     return device

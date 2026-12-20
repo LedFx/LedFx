@@ -1,5 +1,9 @@
+import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
+from ipaddress import IPv4Address
+from typing import Protocol
 
 import numpy as np
 from lifx import (
@@ -20,6 +24,7 @@ from lifx import Device as LifxApiDevice
 from lifx.const import LIFX_UDP_PORT
 from lifx.devices.base import DeviceState
 from lifx.exceptions import LifxNetworkError, LifxTimeoutError
+from lifx.products import MirrorComponentLayout
 from lifx.protocol import packets
 from numpy.typing import NDArray
 from pydantic import Field
@@ -28,10 +33,16 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_LEGACY, X_OMIT_DEFAULT, X_READONLY, Fps
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, SubVirtual
+from ledfx.devices import NetworkedDevice, Preparation, SubVirtual
+from ledfx.devices.output_supervisor import (
+    OpenAttempt,
+    OutputLost,
+    OutputNotReady,
+    OutputUnsupported,
+)
 from ledfx.events import DeviceGeometryChangedEvent
-from ledfx.loop_thread import apply_if_current
-from ledfx.utils import AVAILABLE_FPS, async_fire_and_forget, generate_id
+from ledfx.loop_thread import start_on_loop
+from ledfx.utils import AVAILABLE_FPS, generate_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +53,9 @@ _DETECTED: JsonDict = {X_READONLY: True, X_OMIT_DEFAULT: True, X_LEGACY: {"omit"
 
 # Max refresh rate for single bulbs (prevents strobing)
 MAX_FPS_LIGHT = 20
+# How often async_initialize detects again when the address changes while
+# it is detecting.
+DETECTION_ATTEMPTS = 3
 
 # Map lifx-async device types to internal type identifiers
 LIFX_TYPE_MAP = {
@@ -56,7 +70,7 @@ LIFX_TYPE_MAP = {
 }
 
 # Map class names to lifx-async device classes for direct instantiation
-LIFX_CLASS_MAP = {
+LIFX_CLASS_MAP: dict[str, type[Light]] = {
     "MatrixLight": MatrixLight,
     "CeilingLight": CeilingLight,
     "MirrorLight": MirrorLight,
@@ -64,6 +78,14 @@ LIFX_CLASS_MAP = {
     "Light": Light,
     "HevLight": HevLight,
     "InfraredLight": InfraredLight,
+}
+# The class a device of each type is driven as when its own class is not
+# in LIFX_CLASS_MAP.
+LIFX_CLASS_BY_TYPE: dict[str, type[Light]] = {
+    "light": Light,
+    "strip": MultiZoneLight,
+    "matrix": MatrixLight,
+    "mirror": MirrorLight,
 }
 
 
@@ -146,35 +168,274 @@ def matrix_layout(tiles: list[TileInfo]) -> MatrixLayout:
     return MatrixLayout(raster_idx.astype(np.int64), width, height)
 
 
-@dataclass
+def mirror_positions(layout: MirrorComponentLayout) -> NDArray[np.intp]:
+    """The buffer position of each pixel LedFx drives a Mirror with: the
+    front ring, then the back ring reversed. The back ring runs the
+    opposite way to the front, so pixel k of each ring then sits in the
+    same spot."""
+    return np.array(layout.front_positions + layout.back_positions[::-1], dtype=np.intp)
+
+
+@dataclass(frozen=True)
+class LifxSize:
+    """How big a LIFX device said it is. A count it does not have, or did
+    not report, is 0."""
+
+    pixel_count: int = 0
+    zone_count: int = 0
+    front_zone_count: int = 0
+    # Set when the matrix reported its tiles.
+    matrix_width: int = 0
+    matrix_height: int = 0
+    extended_multizone: bool = False
+
+
+@dataclass(frozen=True)
 class LifxDetection:
-    """What a LIFX device reported about itself when it was added. Read
-    first, then applied to the device in one step. A field left None was
-    not reported for this kind of device."""
+    """What a LIFX device reported about itself, read in one go before it
+    is applied to the device."""
 
     serial: str
-    # The lifx-async class name, for a direct connect next time.
+    # The lifx-async class name, to connect to it as that class.
     lifx_class: str
     # The type saved in the config (LIFX_TYPE_MAP's, by class name).
     saved_type: str
-    # The type the device runs as: "light", "strip", "matrix" or "mirror".
+    # The type it runs as: "light", "strip", "matrix" or "mirror".
     lifx_type: str
-    device_type: str | None = None
-    zone_count: int | None = None
-    front_zone_count: int | None = None
-    has_extended: bool = False
-    tiles: list[dict[str, int | float]] | None = None
-    total_pixels: int | None = None
-    matrix: MatrixLayout | None = None
-    pixel_count: int | None = None
+    # Shown as the device's type, as "LIFX Strip".
+    device_type: str
+    size: LifxSize
 
 
-class LifxDevice(NetworkedDevice):
+def identify(device: LifxApiDevice[DeviceState]) -> tuple[str, str]:
+    """The type a LIFX device runs as, and the name it is shown as."""
+    # CeilingLight and MirrorLight are subclasses of MatrixLight
+    if isinstance(device, MirrorLight):
+        return "mirror", "LIFX Mirror"
+    if isinstance(device, MatrixLight):
+        return "matrix", "LIFX Matrix"
+    if isinstance(device, MultiZoneLight):
+        return "strip", "LIFX Strip"
+    if isinstance(device, (Light, HevLight, InfraredLight)):
+        return "light", "LIFX Light"
+    return LIFX_TYPE_MAP.get(type(device).__name__, "light"), "LIFX"
+
+
+async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
+    """Ask a connected device how big it is: zones, tiles or one pixel. A
+    matrix and a strip are asked over the network."""
+    if isinstance(device, MirrorLight):
+        layout = device.layout
+        _LOGGER.info(
+            "LIFX %s: Mirror with %d zones (front %d, back %d)",
+            name,
+            layout.zone_count,
+            device.front_zone_count,
+            device.back_zone_count,
+        )
+        return LifxSize(
+            pixel_count=layout.zone_count,
+            zone_count=layout.zone_count,
+            front_zone_count=device.front_zone_count,
+        )
+    if isinstance(device, MatrixLight):
+        tiles = await device.get_device_chain()
+        if not tiles:
+            _LOGGER.warning("LIFX %s: Matrix device returned no tiles", name)
+            return LifxSize()
+        layout = matrix_layout(tiles)
+        pixel_count = sum(tile.width * tile.height for tile in tiles)
+        _LOGGER.info(
+            "LIFX %s: Matrix %dx%d (%d pixels)",
+            name,
+            layout.width,
+            layout.height,
+            pixel_count,
+        )
+        return LifxSize(
+            pixel_count=pixel_count,
+            matrix_width=layout.width,
+            matrix_height=layout.height,
+        )
+    if isinstance(device, MultiZoneLight):
+        zone_count = await device.get_zone_count()
+        if not device.capabilities:
+            await device.ensure_capabilities()
+        extended = bool(
+            device.capabilities and device.capabilities.has_extended_multizone
+        )
+        _LOGGER.info(
+            "LIFX %s: Strip with %d zones (extended=%s)", name, zone_count, extended
+        )
+        return LifxSize(
+            pixel_count=zone_count,
+            zone_count=zone_count,
+            extended_multizone=extended,
+        )
+    if isinstance(device, (Light, HevLight, InfraredLight)):
+        _LOGGER.info("LIFX %s: Single bulb", name)
+        return LifxSize(pixel_count=1)
+    return LifxSize()
+
+
+async def detect_lifx_device(ip: str, port: int, name: str) -> LifxDetection | None:
+    """Ask the LIFX device at ip what it is and how big it is, or None if
+    none answers. Raises LifxError if it does not say how big it is: it is
+    not driven at a size it did not report."""
+    try:
+        device = await find_by_ip(ip=ip, port=port)
+        if device is None:
+            _LOGGER.warning("LIFX %s: No device found at %s during detection", name, ip)
+            return None
+        async with device:
+            lifx_class = type(device).__name__
+            saved_type = LIFX_TYPE_MAP.get(lifx_class, "light")
+            _LOGGER.info(
+                "LIFX %s: Detected %s (%s) serial=%s",
+                name,
+                lifx_class,
+                saved_type,
+                device.serial,
+            )
+            lifx_type, device_type = identify(device)
+            size = await read_size(device, name)
+            return LifxDetection(
+                serial=device.serial,
+                lifx_class=lifx_class,
+                saved_type=saved_type,
+                lifx_type=lifx_type,
+                device_type=device_type,
+                size=size,
+            )
+    except OSError as error:
+        # A socket error here is a LIFX network error.
+        raise LifxNetworkError(str(error)) from error
+
+
+def class_to_connect(detection: LifxDetection) -> type[Light]:
+    """The lifx-async class to drive a detected device as: the one it was
+    found as, or the usual one for its type."""
+    return LIFX_CLASS_MAP.get(
+        detection.lifx_class, LIFX_CLASS_BY_TYPE[detection.lifx_type]
+    )
+
+
+class LifxAnimatorOutput:
+    """A matrix, strip or Mirror, streamed through a lifx-async Animator.
+    A Mirror's frame (front ring, then back ring) is scattered to the
+    buffer positions of its zones (mirror_positions)."""
+
+    def __init__(
+        self,
+        device: Light,
+        animator: Animator,
+        name: str,
+        mirror_positions: NDArray[np.intp] | None = None,
+    ) -> None:
+        self.device = device
+        self.animator = animator
+        self.name = name
+        self.mirror_positions = mirror_positions
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        try:
+            pixels = frame.astype(np.dtype("B")).reshape(-1, 3)
+            if self.mirror_positions is not None:
+                # Scatter zone-ordered pixels into the Mirror's buffer;
+                # unused buffer positions stay black
+                positions = self.mirror_positions[: len(pixels)]
+                canvas = np.zeros((self.animator.pixel_count, 3), dtype=np.uint8)
+                canvas[positions] = pixels[: len(positions)]
+                pixels = canvas
+            pixel_count = min(len(pixels), self.animator.pixel_count)
+            hsbk_data = numpy_rgb_to_hsbk(pixels[:pixel_count])
+
+            # Pad if needed
+            while len(hsbk_data) < self.animator.pixel_count:
+                hsbk_data.append((0, 0, 0, 3500))
+
+            self.animator.send_frame(hsbk_data)
+        except (LifxError, OSError) as error:
+            # A frame the Animator's flow control drops is no error: it
+            # returns, and the next frame is sent.
+            raise OutputLost(f"cannot send to it: {error}") from error
+
+    def close(self) -> None:
+        self.animator.close()
+
+
+class LossReports(Protocol):
+    """Where a bulb's output reports that its colours cannot be sent: the
+    device's OutputSupervisor."""
+
+    def report_lost(self, output: "LifxLightOutput", reason: str, /) -> None: ...
+
+
+class LifxLightOutput:
+    """A single bulb: each frame's first pixel is sent as its colour, from
+    the loop, without waiting for an answer. A colour that cannot be sent
+    reports the output lost."""
+
+    def __init__(
+        self,
+        device: Light,
+        loop: asyncio.AbstractEventLoop,
+        name: str,
+        fade_ms: Callable[[], int],
+        losses: LossReports,
+    ) -> None:
+        self.device = device
+        self.loop = loop
+        self.name = name
+        # How long the bulb fades to each colour, read for each frame.
+        self.fade_ms = fade_ms
+        self.losses = losses
+        # The colours being sent, and whether the output closed. Loop
+        # only.
+        self._sending: set[asyncio.Task[None]] = set()
+        self._closed = False
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        pixels = frame.astype(np.dtype("B")).reshape(-1, 3)
+        if len(pixels) == 0:
+            return
+        red, green, blue = pixels[0]
+        color = HSBK.from_rgb(red / 255.0, green / 255.0, blue / 255.0).to_protocol()
+        packet = packets.Light.SetColor(color=color, duration=self.fade_ms())
+        start_on_loop(self.loop, self._send_packet(packet))
+
+    async def _send_packet(self, packet: packets.Light.SetColor) -> None:
+        if self._closed:
+            return
+        this_send = asyncio.current_task()
+        if this_send is not None:
+            self._sending.add(this_send)
+        try:
+            await self.device.connection.send_packet(packet)
+        except (LifxError, OSError) as error:
+            self.losses.report_lost(self, f"cannot send to it: {error}")
+        finally:
+            if this_send is not None:
+                self._sending.discard(this_send)
+
+    def close(self) -> None:
+        """Cancel the colours still being sent. LifxDevice._disconnect
+        then powers the bulb off and closes its connection. Loop only."""
+        self._closed = True
+        for still_sending in list(self._sending):
+            still_sending.cancel()
+
+
+LifxOutput = LifxAnimatorOutput | LifxLightOutput
+
+
+class LifxDevice(NetworkedDevice[LifxOutput]):
     """Unified LIFX device with auto-detection.
 
-    Automatically detects device type (bulb, strip, matrix, or mirror) on
-    connection and configures itself appropriately. Users only need to provide
-    an IP.
+    Detects the device's type (bulb, strip, matrix or mirror), size and
+    serial before its first connect (_prepare_at), and again after its
+    address changes, and configures itself appropriately. Users only need
+    to provide an IP.
 
     The LIFX Mirror reports a 4x13 matrix, but its buffer interleaves two
     closed rings (front and back) rather than forming a spatial grid. LedFx
@@ -197,8 +458,7 @@ class LifxDevice(NetworkedDevice):
             ),
             description="Target rate that pixels are sent to the device",
         )
-        # Detected when the device is added (_detect_device_type), so a later
-        # connect can skip discovery. Shown, not edited.
+        # Detected before the first connect (_prepare_at). Shown, not edited.
         serial: str | None = Field(
             None, description="Device serial (detected)", json_schema_extra=_DETECTED
         )
@@ -224,27 +484,11 @@ class LifxDevice(NetworkedDevice):
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self._device_type = "LIFX"
-        self._device = None  # The lifx-async device object
-        self._lifx_type = None  # "light", "strip", or "matrix"
-        self._connected = False
-
-        # Strip-specific
-        self._zone_count = 1
-        self._has_extended = False
-
-        # Matrix-specific
-        self._tiles = []
-        self._total_pixels = self.config.pixel_count
-        self._matrix_width = 0
-        self._matrix_height = 0
-        self._perm = None
-
-        # Mirror-specific: buffer position of each strip pixel
-        self._mirror_positions: np.ndarray | None = None
-        self._front_zone_count = 0
-
-        # Animation module for matrix/strip (high performance)
-        self._animator = None
+        # What the device last reported about itself, and the address it
+        # reported it from; None until it has been detected. Guarded by
+        # device_lock.
+        self._detection: LifxDetection | None = None
+        self._detected_at: IPv4Address | None = None
 
     @property
     def _port(self) -> int:
@@ -256,204 +500,136 @@ class LifxDevice(NetworkedDevice):
         """
         return getattr(self.config, "port", LIFX_UDP_PORT)
 
-    async def async_initialize(self):
-        """Initialize device and auto-detect type during creation."""
-        await super().async_initialize()
-        await self._detect_device_type()
+    @override
+    async def async_initialize(self) -> None:
+        """Look the address up, and detect the device when it is added or
+        loaded, so its size and rings are known before its virtuals are
+        made. A config change while it is detected (a new address, or
+        what the detection stored) has it look the address up and detect
+        again if it still needs to; past DETECTION_ATTEMPTS, the first
+        connect detects it."""
+        for _attempt in range(DETECTION_ATTEMPTS):
+            lookup_config = self._supervisor.config_ticket()
+            await self.resolve_address()
+            with self.device_lock:
+                attempt = OpenAttempt(self._supervisor.config_ticket())
+                destination = self.destination
+            if destination is None:
+                if lookup_config.is_current():
+                    # It did not resolve: resolve_address logged why.
+                    return
+                # The address changed while it was looked up: look the
+                # new one up.
+                continue
+            try:
+                await self._prepare_at_once(destination, attempt)
+                return
+            except OutputNotReady as reason:
+                if attempt.is_current():
+                    # Detected again before the output first opens.
+                    _LOGGER.warning("LIFX %s: Detection failed: %s", self.name, reason)
+                    return
 
-        # Update virtual rows for matrix devices after detection
-        if self._lifx_type == "matrix" and self._matrix_height > 0:
+    @override
+    async def _prepare_at(
+        self, destination: IPv4Address, preparation: Preparation
+    ) -> None:
+        """Detect what the device is, and store it, unless the config
+        changed meanwhile."""
+        try:
+            detection = await detect_lifx_device(
+                str(destination), self._port, self.name
+            )
+        except LifxError as error:
+            raise OutputNotReady(str(error)) from error
+        if detection is None:
+            raise OutputNotReady(f"no LIFX device answered at {destination}")
+        with self.device_lock:
+            if not preparation.is_current():
+                raise OutputNotReady("the config changed while detecting")
+            count_before = self.config.pixel_count
+            self._use_detection(detection, destination)
+            size_changed = self.config.pixel_count != count_before
+        # Outside device_lock: the virtuals take their own locks.
+        if size_changed:
+            # Refit the virtuals' segments to the detected size.
+            self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
+        if detection.lifx_type == "matrix":
             self._report_matrix_rows()
 
-    async def _detect_device_type(self) -> None:
-        """Detect the LIFX device's type, size and serial, and save them, unless
-        the device's address changed while it was being read."""
-        with self._destination_lock:
-            lookup = self._address_lookup()
-        await apply_if_current(
-            self._read_device_type(lookup.address),
-            lock=self._destination_lock,
-            is_current=lookup.is_current,
-            apply=self._use_detection,
-            failure=LifxError,
-            on_failure=self._detection_failed,
-        )
-
-    async def _read_device_type(self, ip: str) -> LifxDetection | None:
-        """Ask the LIFX device at ip what it is, or None if none answers.
-        Changes nothing on this device."""
-        try:
-            device = await find_by_ip(ip=ip, port=self._port)
-            if device is None:
-                _LOGGER.warning(
-                    "LIFX %s: No device found at %s during detection",
-                    self.config.name,
-                    ip,
-                )
-                return None
-            async with device:
-                return await self._describe(device)
-        except OSError as error:
-            # A socket error here is a LIFX network error: the one failure
-            # _detect_device_type reports.
-            raise LifxNetworkError(str(error)) from error
-
-    async def _describe(self, device: LifxApiDevice[DeviceState]) -> LifxDetection:
-        """What a connected LIFX device reports about itself. Its type is
-        kept even if it then fails to say how big it is, as before the
-        detection moved off the device."""
-        detection = self._identify(device)
-        try:
-            await self._read_size(device, detection)
-        except (LifxError, OSError) as error:
-            _LOGGER.warning(
-                "LIFX %s: Could not read the size of the %s: %s",
-                self.config.name,
-                detection.lifx_type,
-                error,
-            )
-        return detection
-
-    def _identify(self, device: LifxApiDevice[DeviceState]) -> LifxDetection:
-        """The device's serial and type, which it reported on connecting."""
-        lifx_class = type(device).__name__
-        saved_type = LIFX_TYPE_MAP.get(lifx_class, "light")
-        detection = LifxDetection(
-            serial=device.serial,
-            lifx_class=lifx_class,
-            saved_type=saved_type,
-            lifx_type=saved_type,
-        )
-        _LOGGER.info(
-            "LIFX %s: Detected %s (%s) serial=%s",
-            self.config.name,
-            lifx_class,
-            saved_type,
-            device.serial,
-        )
-
-        # CeilingLight and MirrorLight are subclasses of MatrixLight
-        if isinstance(device, MirrorLight):
-            detection.lifx_type = "mirror"
-            detection.device_type = "LIFX Mirror"
-        elif isinstance(device, MatrixLight):
-            detection.lifx_type = "matrix"
-            detection.device_type = "LIFX Matrix"
-        elif isinstance(device, MultiZoneLight):
-            detection.lifx_type = "strip"
-            detection.device_type = "LIFX Strip"
-        elif isinstance(device, (Light, HevLight, InfraredLight)):
-            detection.lifx_type = "light"
-            detection.device_type = "LIFX Light"
-        return detection
-
-    async def _read_size(
-        self, device: LifxApiDevice[DeviceState], detection: LifxDetection
+    def _use_detection(
+        self, detection: LifxDetection, destination: IPv4Address
     ) -> None:
-        """Add the device's size to detection: zones, tiles or one pixel.
-        A matrix and a strip are asked over the network."""
-        if isinstance(device, MirrorLight):
-            detection.zone_count = device.layout.zone_count
-            detection.front_zone_count = device.front_zone_count
-            detection.pixel_count = device.layout.zone_count
-            _LOGGER.info(
-                "LIFX %s: Mirror with %d zones (front %d, back %d)",
-                self.config.name,
-                device.layout.zone_count,
-                device.front_zone_count,
-                device.back_zone_count,
-            )
-
-        elif isinstance(device, MatrixLight):
-            tiles = await device.get_device_chain()
-            detection.tiles, detection.total_pixels = self._collect_tile_info(tiles)
-            if tiles:
-                detection.matrix = matrix_layout(tiles)
-                detection.pixel_count = detection.total_pixels
-                _LOGGER.info(
-                    "LIFX %s: Matrix %dx%d (%d pixels)",
-                    self.config.name,
-                    detection.matrix.width,
-                    detection.matrix.height,
-                    detection.total_pixels,
-                )
-            else:
-                _LOGGER.warning(
-                    "LIFX %s: Matrix device returned no tiles",
-                    self.config.name,
-                )
-
-        elif isinstance(device, MultiZoneLight):
-            zone_count = await device.get_zone_count()
-            detection.zone_count = zone_count
-            detection.pixel_count = zone_count
-            if not device.capabilities:
-                await device.ensure_capabilities()
-            detection.has_extended = bool(
-                device.capabilities and device.capabilities.has_extended_multizone
-            )
-            _LOGGER.info(
-                "LIFX %s: Strip with %d zones (extended=%s)",
-                self.config.name,
-                zone_count,
-                detection.has_extended,
-            )
-
-        elif isinstance(device, (Light, HevLight, InfraredLight)):
-            detection.pixel_count = 1
-            _LOGGER.info("LIFX %s: Single bulb", self.config.name)
-
-    def _use_detection(self, detection: LifxDetection | None) -> None:
-        """Take on what the device reported, and save it. The caller holds
-        _destination_lock."""
-        if detection is None:
-            return
-        self._lifx_type = detection.lifx_type
-        if detection.device_type is not None:
-            self._device_type = detection.device_type
-        if detection.zone_count is not None:
-            self._zone_count = detection.zone_count
-        if detection.front_zone_count is not None:
-            self._front_zone_count = detection.front_zone_count
-        if detection.has_extended:
-            self._has_extended = True
-        if detection.tiles is not None:
-            self._tiles = detection.tiles
-        if detection.total_pixels is not None:
-            self._total_pixels = detection.total_pixels
-        if detection.matrix is not None:
-            self._perm = detection.matrix.permutation
-            self._matrix_width = detection.matrix.width
-            self._matrix_height = detection.matrix.height
-
+        """Take on what the device at destination reported, and save it.
+        The caller holds device_lock."""
+        self._detection = detection
+        self._detected_at = destination
+        self._device_type = detection.device_type
+        size = detection.size
         self._set_config_values(
             serial=detection.serial,
             lifx_class=detection.lifx_class,
             lifx_type=detection.saved_type,
         )
-        if detection.matrix is not None:
+        if size.matrix_height:
             self._set_config_values(
-                pixel_count=detection.total_pixels,
-                matrix_width=detection.matrix.width,
-                matrix_height=detection.matrix.height,
+                pixel_count=size.pixel_count,
+                matrix_width=size.matrix_width,
+                matrix_height=size.matrix_height,
             )
-        elif detection.pixel_count is not None:
-            self._set_config_values(pixel_count=detection.pixel_count)
+        elif size.pixel_count:
+            self._set_config_values(pixel_count=size.pixel_count)
 
-    def _detection_failed(self, error: LifxError) -> None:
-        """The caller holds _destination_lock."""
-        _LOGGER.warning("LIFX %s: Detection failed: %s", self.config.name, error)
+    @override
+    def config_updated(self, config: "LifxDevice.Config") -> None:
+        super().config_updated(config)
+        measured_pixel_count = self._measured_pixel_count()
+        if (
+            measured_pixel_count is not None
+            and self.config.pixel_count != measured_pixel_count
+        ):
+            # The size the device reported wins over an edit, as on main:
+            # frames are never sized for pixels it did not report.
+            self._set_config_values(pixel_count=measured_pixel_count)
+
+    def _measured_pixel_count(self) -> int | None:
+        """The pixel count the device reported, or None before it is
+        detected, for a matrix that reported no tiles, or when the device
+        is not at the address it was detected at: during an edit that
+        changes the address, the destination is unknown until it is
+        looked up again."""
+        with self.device_lock:
+            detection = self._detection
+            detected_here = self._detected_at == self.destination
+        if detection is None or not detected_here or not detection.size.pixel_count:
+            return None
+        return detection.size.pixel_count
+
+    @property
+    def running_type(self) -> str | None:
+        """The type the device runs as ("light", "strip", "matrix" or
+        "mirror"), or None before it is detected."""
+        with self.device_lock:
+            detection = self._detection
+        if detection is None:
+            return None
+        return detection.lifx_type
 
     @override
     async def find_sub_virtuals(self) -> list[SubVirtual]:
         """A strip virtual for each ring of a LIFX Mirror that has none yet."""
-        if self._lifx_type != "mirror" or self._zone_count < 2:
+        with self.device_lock:
+            detection = self._detection
+        if detection is None or detection.lifx_type != "mirror":
+            return []
+        zone_count = detection.size.zone_count
+        if zone_count < 2:
             return []
 
-        front_count = self._front_zone_count or self._zone_count // 2
+        front_count = detection.size.front_zone_count or zone_count // 2
         rings = (
             ("Front", 0, front_count - 1),
-            ("Back", front_count, self._zone_count - 1),
+            ("Back", front_count, zone_count - 1),
         )
         sub_virtuals: list[SubVirtual] = []
         for name, start, end in rings:
@@ -470,294 +646,24 @@ class LifxDevice(NetworkedDevice):
         return sub_virtuals
 
     @property
-    def pixel_count(self):
-        if self._lifx_type == "matrix":
-            return self._total_pixels
-        elif self._lifx_type in ("strip", "mirror"):
-            return self._zone_count
-        return self.config.pixel_count
-
-    @property
     def is_matrix(self):
-        return self._lifx_type == "matrix"
+        return self.running_type == "matrix"
 
     @property
     def matrix_width(self):
-        return self._matrix_width if self._lifx_type == "matrix" else 0
+        with self.device_lock:
+            detection = self._detection
+        if detection is None or detection.lifx_type != "matrix":
+            return 0
+        return detection.size.matrix_width
 
     @property
     def matrix_height(self):
-        return self._matrix_height if self._lifx_type == "matrix" else 0
-
-    def _collect_tile_info(self, tiles):
-        """Collect tile metadata and compute total pixels.
-
-        Args:
-            tiles: List of tile objects from device.get_device_chain()
-
-        Returns:
-            Tuple of (tile_list, total_pixels)
-        """
-        tile_list = []
-        total_pixels = 0
-
-        for tile in tiles:
-            tile_pixels = tile.width * tile.height
-            tile_list.append(
-                {
-                    "index": tile.tile_index,
-                    "width": tile.width,
-                    "height": tile.height,
-                    "pixels": tile_pixels,
-                    "offset": total_pixels,
-                    "user_x": tile.user_x,
-                    "user_y": tile.user_y,
-                }
-            )
-            total_pixels += tile_pixels
-
-        return tile_list, total_pixels
-
-    async def _create_animator(self):
-        """Create Animator for high-performance frame delivery."""
-        try:
-            ip = self.config.ip_address
-            serial = self.config.serial
-
-            if self._lifx_type == "matrix":
-                # "" is no key, like a missing lifx_class: both give MatrixLight.
-                lifx_class = self.config.lifx_class or ""
-                device_cls = LIFX_CLASS_MAP.get(lifx_class, MatrixLight)
-
-                if serial:
-                    self._device = device_cls(serial=serial, ip=ip, port=self._port)
-                else:
-                    self._device = await device_cls.from_ip(ip, port=self._port)
-
-                # This is usually handled by instantiating CeilingLight via an async context manager
-                # but for performance reasons, we instantiate directly, so we have to manually update
-                # the state before calling set_power.
-                if device_cls is CeilingLight:
-                    await self._device.refresh_state()
-
-                await self._device.set_power(True)
-
-                self._animator = await Animator.for_matrix(self._device)
-
-            elif self._lifx_type == "mirror":
-                if serial:
-                    self._device = MirrorLight(serial=serial, ip=ip, port=self._port)
-                else:
-                    self._device = await MirrorLight.from_ip(ip, port=self._port)
-
-                # set_power() initialises state, which populates the version
-                # needed to look up the component layout
-                await self._device.set_power(True)
-
-                layout = self._device.layout
-                self._zone_count = layout.zone_count
-                # The back ring runs the opposite way to the front, so
-                # reverse it: pixel k of each ring then sits in the same spot
-                self._mirror_positions = np.array(
-                    layout.front_positions + layout.back_positions[::-1],
-                    dtype=np.intp,
-                )
-                self._animator = await Animator.for_matrix(self._device)
-
-            elif self._lifx_type == "strip":
-                if serial:
-                    self._device = MultiZoneLight(serial=serial, ip=ip, port=self._port)
-                else:
-                    self._device = await MultiZoneLight.from_ip(ip, port=self._port)
-
-                await self._device.set_power(True)
-                self._animator = await Animator.for_multizone(self._device)
-
-            self._connected = True
-            self._online = True
-
-            _LOGGER.info(
-                "LIFX %s: Animator ready (%dx%d, %d pixels)",
-                self.name,
-                self._animator.canvas_width,
-                self._animator.canvas_height,
-                self._animator.pixel_count,
-            )
-
-            # Update virtual rows for matrix devices
-            if self._lifx_type == "matrix":
-                self._report_matrix_rows()
-
-        except (LifxError, LifxTimeoutError, OSError) as e:
-            _LOGGER.warning(
-                "LIFX %s: Animator creation failed: %s",
-                self.name,
-                e,
-                # An offline device is expected; only unexpected errors
-                # need a traceback
-                exc_info=not isinstance(e, LifxTimeoutError),
-            )
-            if self._device:
-                try:
-                    await self._device.close()
-                except (LifxError, OSError):
-                    _LOGGER.debug(
-                        "LIFX %s: Device close failed after animator error",
-                        self.name,
-                    )
-                self._device = None
-            self._animator = None
-            self._mirror_positions = None
-            self._connected = False
-            self._online = False
-
-    async def _async_connect(self):
-        """Connect to device using saved serial/type for speed."""
-        try:
-            ip = self.config.ip_address
-            serial = self.config.serial
-            lifx_type = self.config.lifx_type
-
-            # Use saved info for direct instantiation (faster)
-            lifx_class = self.config.lifx_class
-            if serial and lifx_type and lifx_class:
-                device_cls = LIFX_CLASS_MAP.get(lifx_class, Light)
-                self._device = device_cls(serial=serial, ip=ip, port=self._port)
-                self._lifx_type = lifx_type
-                _LOGGER.info(
-                    "LIFX %s: Direct connect as %s (%s)",
-                    self.config.name,
-                    lifx_class,
-                    lifx_type,
-                )
-            else:
-                # Fallback to discovery (slower, 2+ round trips)
-                self._device = await find_by_ip(ip=ip, port=self._port)
-                if self._device is None:
-                    _LOGGER.warning(
-                        "LIFX %s: No device found at %s",
-                        self.config.name,
-                        ip,
-                    )
-                    self._connected = False
-                    self._online = False
-                    return
-                lifx_class = type(self._device).__name__
-                self._lifx_type = LIFX_TYPE_MAP.get(lifx_class, "light")
-                _LOGGER.info(
-                    "LIFX %s: Discovery connect as %s (%s)",
-                    self.config.name,
-                    lifx_class,
-                    self._lifx_type,
-                )
-
-            # Ensure capabilities are populated (strips check extended multizone)
-            await self._device.ensure_capabilities()
-
-            # Configure based on type
-            if self._lifx_type == "matrix":
-                await self._setup_matrix()
-            elif self._lifx_type == "strip":
-                await self._setup_strip()
-            else:
-                await self._setup_light()
-
-            # Turn on device
-            await self._device.set_power(True)
-            self._connected = True
-            self._online = True
-
-            # Update virtual rows for matrix devices
-            if self._lifx_type == "matrix":
-                self._report_matrix_rows()
-
-        except (LifxError, OSError) as e:
-            _LOGGER.warning(
-                "LIFX %s: Connection failed: %s",
-                self.config.name,
-                e,
-            )
-            self._connected = False
-            self._online = False
-
-    async def _setup_light(self):
-        """Configure for single bulb device."""
-        self._device_type = "LIFX Light"
-        _LOGGER.info(
-            "LIFX %s: Configured as single bulb",
-            self.config.name,
-        )
-
-    async def _setup_strip(self):
-        """Configure for multizone strip device."""
-        if not isinstance(self._device, MultiZoneLight):
-            return
-
-        self._device_type = "LIFX Strip"
-        self._zone_count = await self._device.get_zone_count()
-
-        # Check for extended multizone capability
-        if not self._device.capabilities:
-            await self._device.ensure_capabilities()
-
-        if (
-            self._device.capabilities
-            and self._device.capabilities.has_extended_multizone
-        ):
-            self._has_extended = True
-
-        _LOGGER.info(
-            "LIFX %s: Configured as strip with %d zones (extended=%s)",
-            self.config.name,
-            self._zone_count,
-            self._has_extended,
-        )
-
-    async def _setup_matrix(self):
-        """Configure for matrix device (Tile, Ceiling, etc.)."""
-        if isinstance(self._device, (MatrixLight, CeilingLight)):
-            self._device_type = "LIFX Matrix"
-
-            # Use saved config if available (from async_initialize)
-            if self._tiles and self._perm is not None:
-                self._matrix_width = self.config.matrix_width or 0
-                self._matrix_height = self.config.matrix_height or 0
-                _LOGGER.info(
-                    "LIFX %s: Using saved matrix config %dx%d (%d pixels)",
-                    self.config.name,
-                    self._matrix_width,
-                    self._matrix_height,
-                    self._total_pixels,
-                )
-                return
-
-            # Otherwise query the device
-            tiles = await self._device.get_device_chain()
-            self._tiles, self._total_pixels = self._collect_tile_info(tiles)
-
-            if self._tiles:
-                layout = matrix_layout(tiles)
-                self._perm = layout.permutation
-                self._matrix_width = layout.width
-                self._matrix_height = layout.height
-                tile_info = ", ".join(
-                    f"Tile {t['index']}: {t['width']}x{t['height']} "
-                    f"@({t['user_x']},{t['user_y']})"
-                    for t in self._tiles
-                )
-                _LOGGER.info(
-                    "LIFX %s: Matrix %dx%d (%d pixels) [%s]",
-                    self.config.name,
-                    self._matrix_width,
-                    self._matrix_height,
-                    self._total_pixels,
-                    tile_info,
-                )
-            else:
-                _LOGGER.warning(
-                    "LIFX %s: Matrix device returned no tiles",
-                    self.config.name,
-                )
+        with self.device_lock:
+            detection = self._detection
+        if detection is None or detection.lifx_type != "matrix":
+            return 0
+        return detection.size.matrix_height
 
     def _report_matrix_rows(self) -> None:
         """Report the matrix height as the device's rows; the VirtualManager
@@ -766,70 +672,115 @@ class LifxDevice(NetworkedDevice):
         A matrix that reported no tiles has no height: report nothing, since
         a virtual needs at least one row.
         """
-        if self._matrix_height < 1:
+        if self.matrix_height < 1:
             return
         self._ledfx.events.fire_event(
-            DeviceGeometryChangedEvent(self.id, rows=self._matrix_height)
+            DeviceGeometryChangedEvent(self.id, rows=self.matrix_height)
         )
 
-    async def _async_disconnect(self):
-        """Disconnect from device."""
-        if self._device:
-            try:
-                await self._device.set_power(False)
-            except TimeoutError:
-                _LOGGER.warning("LIFX %s: Power off timed out", self.name)
-            except (LifxError, OSError) as e:
-                _LOGGER.warning("LIFX %s: Power off error: %s", self.name, e)
-            try:
-                await self._device.close()
-            except (LifxError, OSError) as e:
-                _LOGGER.warning("LIFX %s: Close error: %s", self.name, e)
-            self._device = None
-            self._connected = False
+    @override
+    async def _connect_to(
+        self, destination: IPv4Address, attempt: OpenAttempt
+    ) -> LifxOutput:
+        """Connect to the device as the class it was detected as, power it
+        on, and stream to it: a colour per frame for a single bulb, or
+        through an Animator. Break-before-make: the supervisor powers the
+        old connection off first."""
+        with self.device_lock:
+            detection = self._detection
+        if detection is None:
+            raise OutputNotReady("the device has not been detected")
+        if detection.lifx_type == "strip" and not detection.size.extended_multizone:
+            # The Animator drives only extended multizone strips, and
+            # detection read the strip's capabilities: retrying cannot help.
+            raise OutputUnsupported("the strip does not support extended multizone")
+        device_class = class_to_connect(detection)
+        device = device_class(
+            serial=detection.serial, ip=str(destination), port=self._port
+        )
+        try:
+            if detection.lifx_type == "light":
+                output = await self._open_light(device)
+            else:
+                output = await self._open_animator(device)
+        except BaseException:
+            await self._close_after_failure(device)
+            raise
+        if detection.lifx_type == "matrix":
+            self._report_matrix_rows()
+        return output
 
-    def activate(self):
-        if self._destination is None:
-            super().activate()
-            return
+    async def _open_light(self, device: Light) -> LifxLightOutput:
+        """Power a single bulb on. It not answering is expected: no
+        traceback."""
+        try:
+            await device.ensure_capabilities()
+            _LOGGER.info("LIFX %s: Configured as single bulb", self.name)
+            await device.set_power(True)
+        except (LifxError, OSError) as error:
+            raise OutputNotReady(f"Connection failed: {error}") from error
+        return LifxLightOutput(
+            device, self._ledfx.loop, self.name, self._fade_ms, self._supervisor
+        )
 
-        super().activate()
-        _LOGGER.debug(
-            "LIFX %s: Activating with config refresh_rate=%s, max_refresh_rate=%s",
+    async def _open_animator(self, device: Light) -> LifxAnimatorOutput:
+        """Power a matrix, Mirror or strip on, and build its Animator. A
+        device that does not answer is expected (no traceback); another
+        failure keeps its traceback."""
+        try:
+            if isinstance(device, CeilingLight):
+                # Usually done by entering CeilingLight as an async context
+                # manager; built directly for speed, its state is read here,
+                # before set_power.
+                await device.refresh_state()
+            # For a Mirror this initialises the state, whose version gives
+            # its component layout.
+            await device.set_power(True)
+            if isinstance(device, MirrorLight):
+                positions = mirror_positions(device.layout)
+                animator = await Animator.for_matrix(device)
+                output = LifxAnimatorOutput(device, animator, self.name, positions)
+            elif isinstance(device, MatrixLight):
+                animator = await Animator.for_matrix(device)
+                output = LifxAnimatorOutput(device, animator, self.name)
+            elif isinstance(device, MultiZoneLight):
+                animator = await Animator.for_multizone(device)
+                output = LifxAnimatorOutput(device, animator, self.name)
+            else:
+                raise OutputUnsupported(
+                    f"{type(device).__name__} cannot be driven by an Animator"
+                )
+        except LifxTimeoutError as error:
+            raise OutputNotReady(f"Animator creation failed: {error}") from error
+        _LOGGER.info(
+            "LIFX %s: Animator ready (%dx%d, %d pixels)",
             self.name,
-            self.config.refresh_rate,
-            self.max_refresh_rate,
+            animator.canvas_width,
+            animator.canvas_height,
+            animator.pixel_count,
         )
+        return output
 
-        # Use Animator for matrix/strip (high performance)
-        # Keep connection-based for single bulbs
-        if self._lifx_type in ("matrix", "strip", "mirror"):
-            async_fire_and_forget(
-                self._create_animator(),
-                loop=self._ledfx.loop,
-            )
-        else:
-            async_fire_and_forget(
-                self._async_connect(),
-                loop=self._ledfx.loop,
-            )
+    async def _close_after_failure(self, device: Light) -> None:
+        try:
+            await device.close()
+        except (LifxError, OSError):
+            _LOGGER.debug("LIFX %s: Device close failed after an error", self.name)
 
-    def deactivate(self):
-        if self._animator:
-            self._animator.close()
-            self._animator = None
-        if self._device:
-            async_fire_and_forget(
-                self._async_disconnect(),
-                loop=self._ledfx.loop,
-            )
-        super().deactivate()
-
-    async def _async_flush(self, data):
-        """Send pixel data to single bulb device."""
-        if not self._device or not self._connected:
-            return
-        await self._flush_light(data)
+    @override
+    async def _disconnect(self, output: LifxOutput) -> None:
+        """Stop streaming, power the device off and close the connection."""
+        output.close()
+        try:
+            await output.device.set_power(False)
+        except TimeoutError:
+            _LOGGER.warning("LIFX %s: Power off timed out", self.name)
+        except (LifxError, OSError) as e:
+            _LOGGER.warning("LIFX %s: Power off error: %s", self.name, e)
+        try:
+            await output.device.close()
+        except (LifxError, OSError) as e:
+            _LOGGER.warning("LIFX %s: Close error: %s", self.name, e)
 
     @property
     def effective_refresh_rate(self):
@@ -841,7 +792,7 @@ class LifxDevice(NetworkedDevice):
             rate = self.max_refresh_rate
 
         # Only cap single bulbs to prevent strobing
-        if self._lifx_type == "light":
+        if self.running_type == "light":
             return min(rate, MAX_FPS_LIGHT)
         return rate
 
@@ -853,54 +804,6 @@ class LifxDevice(NetworkedDevice):
         """
         return max(1, int(1000 / self.effective_refresh_rate) - 2)
 
-    async def _flush_light(self, data):
-        """Send color to single bulb - fire and forget, no ack."""
-        if not isinstance(self._device, Light):
-            return
-
-        try:
-            pixels = data.astype(np.dtype("B")).reshape(-1, 3)
-            if len(pixels) > 0:
-                r, g, b = pixels[0]
-                color = HSBK.from_rgb(r / 255.0, g / 255.0, b / 255.0).to_protocol()
-                packet = packets.Light.SetColor(
-                    color=color, duration=self.frame_duration_ms
-                )
-                await self._device.connection.send_packet(packet)
-        except (LifxError, OSError) as e:
-            _LOGGER.warning("LIFX %s: Light flush error: %s", self.config.name, e)
-
-    def flush(self, data):
-        if self._animator:
-            # Animation module (synchronous, high performance)
-            try:
-                pixels = data.astype(np.dtype("B")).reshape(-1, 3)
-                if self._mirror_positions is not None:
-                    # Scatter zone-ordered pixels into the Mirror's buffer;
-                    # unused buffer positions stay black
-                    positions = self._mirror_positions[: len(pixels)]
-                    canvas = np.zeros((self._animator.pixel_count, 3), dtype=np.uint8)
-                    canvas[positions] = pixels[: len(positions)]
-                    pixels = canvas
-                pixel_count = min(len(pixels), self._animator.pixel_count)
-                hsbk_data = numpy_rgb_to_hsbk(pixels[:pixel_count])
-
-                # Pad if needed
-                while len(hsbk_data) < self._animator.pixel_count:
-                    hsbk_data.append((0, 0, 0, 3500))
-
-                self._animator.send_frame(hsbk_data)
-            except (LifxError, LifxTimeoutError, OSError, ValueError) as e:
-                _LOGGER.warning(
-                    "LIFX %s: Frame send error: %s",
-                    self.name,
-                    e,
-                    exc_info=not isinstance(e, LifxTimeoutError),
-                )
-
-        elif self._device and self._connected:
-            # Fallback for single bulbs or Animator failure
-            async_fire_and_forget(
-                self._async_flush(data),
-                loop=self._ledfx.loop,
-            )
+    def _fade_ms(self) -> int:
+        """How long a bulb fades to each frame's colour: a frame's duration."""
+        return self.frame_duration_ms

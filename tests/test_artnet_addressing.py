@@ -5,16 +5,17 @@ from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
-from ledfx_senders import ArtNetSender
 
 from ledfx.devices.artnet import ArtNetDevice
-from tests.native_sender_helpers import capture_packets, make_device
+from tests.native_sender_helpers import CaptureArtNet, capture_packets, make_device
 
 
 @pytest.mark.parametrize("start", [0, 14, 254, 256, 4094, 32766])
-def test_artnet_serializes_full_universe_address_without_clamping(start: int) -> None:
+async def test_artnet_serializes_full_universe_address_without_clamping(
+    start: int,
+) -> None:
     count = 2 if start == 32766 else 4
-    device = make_device(ArtNetDevice, count * 170, universe=start)
+    device = await make_device(CaptureArtNet, count * 170, universe=start)
     data = (np.arange(count * 510).reshape(-1, 3) % 256).astype(float)
     device.flush(data)
     packets = capture_packets(device)
@@ -23,8 +24,7 @@ def test_artnet_serializes_full_universe_address_without_clamping(start: int) ->
         range(start, start + count)
     )
     assert b"".join(p[18:] for p in packets) == data.astype(np.uint8).tobytes()
-    assert isinstance(device._sender, ArtNetSender)
-    device._sender.close(False)
+    await device.async_shutdown()
 
 
 @pytest.mark.parametrize(("start", "pixels"), [(32768, 1), (32767, 171)])

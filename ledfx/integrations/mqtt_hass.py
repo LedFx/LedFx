@@ -473,12 +473,13 @@ class MQTT_HASS(Integration):
                     f"{self.config.topic}/switch/ledfxplay/state",
                     paused_state,
                 )
-                # AudioSelector
+                # AudioSelector: HA's MQTT select reads "None" as no option,
+                # for no device set or one that is not an input now.
+                device_name = AudioInputSource.input_devices().get(
+                    self._ledfx.config.audio.audio_device, "None"
+                )
                 client.publish(
-                    f"{self.config.topic}/select/ledfxaudio/state",
-                    AudioInputSource.input_devices()[
-                        self._ledfx.config.audio.audio_device
-                    ],
+                    f"{self.config.topic}/select/ledfxaudio/state", device_name
                 )
                 # Pixel-Sensor
                 client.publish(

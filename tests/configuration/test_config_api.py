@@ -120,6 +120,24 @@ async def test_post_import_is_lenient_and_replaces() -> None:
     ledfx.config_store.quarantine.assert_called()
 
 
+async def test_post_import_migrates_an_e131_multicast_device() -> None:
+    endpoint, ledfx = _endpoint()
+    ledfx.config_store.replace = AsyncMock()
+    device = {
+        "id": "strip",
+        "type": "e131",
+        "config": {"name": "Strip", "ip_address": "multicast", "pixel_count": 3},
+    }
+    response = await endpoint.post(
+        _request("POST", {"schema_version": 2, "devices": [device]})
+    )
+    assert response.status == 200
+    (imported,), _ = ledfx.config_store.replace.call_args
+    (stored,) = imported.devices
+    assert stored.config["transmission"] == "multicast"
+    assert "ip_address" not in stored.config
+
+
 async def test_post_import_rejects_a_newer_schema_version() -> None:
     endpoint, ledfx = _endpoint()
     ledfx.config_store.replace = AsyncMock()

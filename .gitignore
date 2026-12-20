@@ -85,3 +85,4 @@ docs/superpowers/
 
 # Hypothesis (schemathesis contract tests) writes here
 .hypothesis/
+.ruff_cache/

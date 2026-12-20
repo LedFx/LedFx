@@ -12,6 +12,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import replace_model
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.texter2d import Texter2d
 from ledfx.errors import Conflict
@@ -206,7 +207,9 @@ def test_one_started_while_a_clear_fades_out_counts_nothing_as_running(
     ledfx: MagicMock,
 ) -> None:
     virtual = ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
-    virtual.update_config({"transition_mode": "Add", "transition_time": 0.4})
+    ledfx.virtuals.set_config(
+        BIRD, replace_model(virtual.config, transition_mode="Add", transition_time=0.4)
+    )
     ledfx.virtuals.clear_effect(BIRD)
     assert isinstance(virtual.active_effect, DummyEffect)
 

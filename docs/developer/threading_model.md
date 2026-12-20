@@ -89,36 +89,23 @@ while `ticket.is_current()`. `apply_if_current` is the way to do it:
 
 ```python
 resolved = await apply_if_current(
-    resolve_destination(self._ledfx.loop, self._ledfx.thread_executor, address),
+    look_up(address, self._ledfx.thread_executor),
     lock=self.device_lock,
     is_current=ticket.is_current,
     apply=self._use_destination,  # runs under device_lock
-    failure=ValueError,
+    failure=OutputNotReady,
     on_failure=self._mark_unresolved,  # runs under device_lock
 )
 ```
 
-Address lookups already work this way for every `NetworkedDevice`
-(`ledfx/devices/__init__.py`): `resolve_address` snapshots an
-`AddressLookup` (the address and a ticket of `_output_generation`),
-and publishes its result only while `lookup.is_current()`: the output
-has not moved on and the address is unchanged. A device changes it
-only through these hooks:
-
-- `_destination_lock`: the lock publication holds (`device_lock` for
-  E1.31 and native packet devices, `_publication_lock` for Hue; the
-  base uses `Device.lock`).
-- `_needs_lookup(address)`: whether an address needs a lookup at all
-  (E1.31's `multicast` does not).
-- `_use_destination(destination)`: publish the result (the base sets
-  `_destination` and `_online`; E1.31 and native packet devices build
-  their sender too).
-- `_mark_unresolved(error)`: the lookup failed (the base goes offline
-  and logs a warning).
-- `_output_generation.next()`: called by the device when its output
-  changes (a new sender, a new Hue session), so lookups started for the
-  old one are dropped.
-- `_schedule_resolution()`: start a lookup from any thread.
+A device's address refresh works this way
+(`AddressLookupDevice.resolve_address` in `ledfx/devices/__init__.py`):
+it takes the supervisor's `config_ticket()` under `device_lock`, looks
+the address up in the executor (`look_up` in
+`ledfx/devices/addresses.py`), and applies the result only while that
+ticket is current, so a lookup for an address the user has since
+changed is dropped. See [Device output](#device-output) for what the
+result does.
 
 - **The work** is an awaitable already off the loop: a
   `loop.run_in_executor(executor, blocking_call)` future, or a coroutine
@@ -139,6 +126,113 @@ only through these hooks:
   [Crossing to the loop](#crossing-to-the-loop)), with the ticket read
   under the lock at that moment.
 
+## Device output
+
+Every `Device` (`ledfx/devices/__init__.py`) has an `OutputSupervisor`
+(`ledfx/devices/output_supervisor.py`) that opens and closes its output
+on the loop. The device never opens or closes it itself.
+
+- **Wanting, not opening.** `activate` and `deactivate` only say
+  whether output is wanted, and a config or address change only says
+  that the open output is out of date. They are safe from any thread
+  and return at once. The supervisor runs one step at a time on the
+  loop until what is open matches what is wanted: it closes an output
+  that is unwanted or out of date, and opens a missing one, retrying a
+  failure with backoff.
+- **The supervisor's lock is a leaf lock.** Whether output is wanted,
+  the published output and whether the device is online sit behind the
+  supervisor's own `threading.Lock`. It is never held while the
+  supervisor calls the device, so reading the state never waits for a
+  frame being sent or a config change.
+- **Sends are counted, not locked against.** `Device.flush` sends
+  through `supervisor.sending()`, which hands out the published output
+  and counts the sends in flight under that lock. An output taken out of
+  service is unpublished at once, so no new send starts on it, and it
+  closes only after the sends already using it finish: the last one sets
+  an `asyncio.Event` on the loop (through `call_on_loop`) that the
+  closing step awaits. Nothing polls.
+- **`device_lock` keeps the config whole.** A config update holds the
+  device's `device_lock` (an `RLock`) while it changes what the output
+  is opened from, and `flush` holds it for each send, so a frame never
+  goes out under a half-applied config. Hooks the supervisor calls take
+  it briefly to read the config; none holds it across an `await`.
+- **An open is current or it is dropped.** Each open gets an
+  `OpenAttempt` for the config generation it started in. It goes stale
+  when output stops being wanted, the config changes or shutdown starts.
+  The device checks `attempt.is_current()` under `device_lock` before
+  it stores anything it found (a probed LED count, a looked-up address);
+  the supervisor publishes the output only if the attempt is still
+  current, and otherwise closes it unpublished and does not count the
+  failure. A device whose connect blocks for seconds can end it early in
+  `_interrupt_open`, which the supervisor calls on the loop once when an
+  attempt goes stale.
+- **Addresses.** An `AddressLookupDevice` looks its address up in the
+  executor as part of each open, and connects to the result
+  (`_connect_to`). A refresh (`resolve_address`) that finds a new
+  address marks the open output out of date and hands the address to
+  the reopen, which does not look it up again. While an output is
+  published, a refresh leaves `online` alone: the frames it sends are
+  the better evidence.
+- **Probing a streaming device.** A device whose state can change
+  behind a working output (a WLED reflashed with a new LED count) gives
+  a probe period (`_probe_period`: seconds, or None for no probing).
+  While its output is published, a background task probes it once a
+  period, and at once on an output reopened after a loss; it is probed
+  again each time output is wanted after it was not. The periods are
+  waited through the supervisor's scheduler (`call_later`), so tests
+  hold or record them. A probe that fails shows the device offline,
+  though its output stays published and streaming; it is retried with
+  the supervisor's backoff, and the first probe that answers shows the
+  device online again. A probe that stores a new value (an LED count)
+  reopens the output. WLED probes every 30 s (the environment variable
+  `LEDFX_WLED_PROBE_PERIOD_S` sets another period), and waits up to
+  `WLED_INFO_TIMEOUT_S` (3 s) for each reply: an ESP8266 on a busy
+  network can take over a second to answer.
+- **Connectionless outputs.** A UDP sender has no connection to lose.
+  `ConnectionlessOutput` (`ledfx/devices/native_packet.py`) keeps it
+  published when a send fails, and reports only the change: offline at
+  the first failed send, online again once `QUIET_BEFORE_REACHABLE_S`
+  (2 s) pass with no send failing. Once every send has failed for
+  `FAILING_BEFORE_LOST_S` (10 s), with none succeeding between, it
+  raises `OutputLost`, and the supervisor reopens it with a new sender:
+  a connected UDP socket keeps the source address it connected from, so
+  after the host's own address changes only a new socket sends again.
+  A repeated frame through a sender that skips repeats (UDP realtime's
+  minimised traffic, OSC) does not count as a send that succeeded; a
+  quiet spell ends the failing one. The sends and a background probe
+  each report for themselves (`PeerCheck`): the device shows online
+  only while neither finds it unreachable. An output opened after a
+  loss, of any kind, is published offline, and the device shows online
+  once a frame goes through it (a frame the output drops, raising
+  `FrameDropped`, does not count): one still out of reach does not go
+  online and offline again at every reopen. A
+  connected output that fails reports itself lost
+  (`supervisor.report_lost`), and the supervisor closes and reopens it.
+
+### Shutdown order
+
+`LedFxCore.async_stop` shuts the devices down after the HTTP server
+stops and before it cancels the remaining tasks and stops the executor.
+`DeviceManager.async_shutdown_devices` shuts every device down at
+once, each through `shut_down`, which stops waiting for a device after its
+`SHUTDOWN_TIMEOUT_S` and logs a warning, so one stuck device cannot hold
+up exit. It leaves that shutdown running rather than cancelling it: a
+blocking call in `_run_blocking` cannot be cut short, and the core's
+executor still waits for it when it stops. For each device, `Device.async_shutdown` (final) runs two
+steps in this order:
+
+1. `_stop_output`: stop wanting output and wait, at most
+   `OUTPUT_CLOSE_TIMEOUT_S`, for the supervisor to close it.
+2. `_drain`: wait for the device's own background work (cleanup
+   retries). It starts once that wait returns, which may be at its
+   timeout, with the output still closing: `_drain` must not rely on
+   the output being closed. Work that belongs to the
+   output stops with it, in `_disconnect`: E1.31's maintenance task,
+   for one.
+
+A device overrides the steps, never `async_shutdown` itself, so the
+order holds for every device.
+
 ## Lock order
 
 Take locks in this order, and never the other way round:
@@ -146,10 +240,10 @@ Take locks in this order, and never the other way round:
 1. `Virtual.lock` (`ledfx/virtuals.py`)
 2. `Effect.lock` (`ledfx/effects/__init__.py`)
 3. `Device.lock` (`ledfx/devices/__init__.py`)
-4. a device's own `device_lock` (E1.31, native packet, Nanoleaf) or
-   `_publication_lock` (Hue)
-5. leaf locks, which call nothing that takes another lock: `Events._lock`,
-   `PreviewSampler._lock`, `ConfigStore._write_lock` and the like.
+4. a device's `device_lock`
+5. leaf locks, which call nothing that takes another lock: a device's
+   `OutputSupervisor` lock, `Events._lock`, `PreviewSampler._lock`,
+   `ConfigStore._write_lock` and the like.
 
 The render thread holds `Virtual.lock` while it assembles and flushes a
 frame, so code holding a device or effect lock must not call into a
@@ -181,14 +275,15 @@ virtual.
   then each listener runs on the loop through `call_soon_threadsafe`.
 - `PreviewSampler` (`ledfx/preview.py`): render threads submit copies
   under a leaf lock; only the loop's `_tick` creates timers.
-- Hue (`ledfx/devices/hue.py`): `_schedule_activation` hands each
-  activation to the loop with the ticket of its session
-  (`_output_generation`), and results from the executor are applied
-  only while that ticket is current.
-- E1.31 (`ledfx/devices/e131.py`: `_start_maintenance`): maintenance is
-  handed to the loop with the ticket of the sender it serves.
-- `NetworkedDevice.resolve_address` (`ledfx/devices/__init__.py`):
-  every networked device's address lookup, through `apply_if_current`.
+- Hue (`ledfx/devices/hue.py`): `_connect_to` starts the entertainment
+  zone in the executor, then connects only while its `OpenAttempt` is
+  current: a deactivate or config change during a zone start that takes
+  seconds stops the zone instead of streaming to it.
+- `OutputSupervisor` (`ledfx/devices/output_supervisor.py`): the one
+  place a device's output is opened and closed, on the loop; see
+  [Device output](#device-output).
+- `AddressLookupDevice.resolve_address` (`ledfx/devices/__init__.py`):
+  a networked device's address refresh, through `apply_if_current`.
 - `ImageAsset` (`ledfx/effects/utils/image_asset.py`): the image
   effects ask for their image when they first render, the executor reads
   it (and makes Keybeat2d's frames), and the loop hands it to the effect

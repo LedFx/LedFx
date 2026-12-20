@@ -511,8 +511,8 @@ def test_a_bad_transition_is_a_warning(
 def test_commands_go_through_the_manager(
     ledfx: MagicMock, integration: MQTT_HASS, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A direct Virtual.set_effect or update_config makes the counts differ."""
-    direct: dict[str, list[object]] = {"set_effect": [], "update_config": []}
+    """A direct Virtual.set_effect or replace_config makes the counts differ."""
+    direct: dict[str, list[object]] = {"set_effect": [], "replace_config": []}
 
     def spy(name: str) -> Callable[..., object]:
         original = getattr(Virtual, name)
@@ -544,7 +544,7 @@ def test_commands_go_through_the_manager(
     assert managed["set_config"].call_count == len(ledfx.virtuals.values())
     # Each manager call reaches the virtual once; nothing reaches it directly.
     assert len(direct["set_effect"]) == 2
-    assert direct["update_config"] == []
+    assert len(direct["replace_config"]) == managed["set_config"].call_count
 
 
 def test_source_has_no_direct_virtual_changes() -> None:

@@ -62,7 +62,7 @@ class DeviceEndpoint(RestEndpoint):
         _LOGGER.debug("Updating device %s with config %s", device_id, device_config)
 
         try:
-            device.update_config(device_config, runtime=True)
+            self._ledfx.devices.update_device_config(device, device_config)
         except ValidationError as err:
             return await self.validation_error(err)
         except ValueError as msg:

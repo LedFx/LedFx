@@ -194,17 +194,17 @@ class AudioAnalysisConfig(LedFxModel):
         description=(
             "Method used to detect onsets. superflux reports onsets sooner "
             "than hfc but misses more of them in full mixes; for faster onsets "
-            "on most music, use hfc with onset_low_latency on."
+            "on most music, use hfc (with onset_low_latency on or auto)."
         ),
     )
-    # A choice, not a bool: "auto" follows the method (on for superflux, off
-    # for the rest), which a switch in the settings UI could not show.
+    # A choice, not a bool: "auto" follows the method (off for energy and
+    # wphase, on for the rest), which a switch in the settings UI could not show.
     onset_low_latency: Literal["auto", "on", "off"] = Field(
         "auto",
         description=(
             "Report each onset on the frame of its peak instead of waiting to "
-            "confirm it: 40-60 ms sooner, but less accurate with methods other "
-            "than superflux. auto: on for superflux, off for the other methods."
+            "confirm it: 40-60 ms sooner. auto: on for every method but energy "
+            "and wphase, which gain nothing from it."
         ),
     )
     pitch_tolerance: CoercedFloat = Field(
@@ -370,7 +370,7 @@ class WledPreferences(LedFxModel):
 
 
 # Frozen: Virtual.config and the virtual's config entry share one instance, so
-# a change replaces the model (Virtual.update_config), never writes into it.
+# a change replaces the model (VirtualManager.set_config), never writes into it.
 class VirtualConfig(LedFxModel):
     model_config = ConfigDict(frozen=True)
 

@@ -1,15 +1,24 @@
+import asyncio
 import json
 import logging
 import socket
+import threading
 import time
+from ipaddress import IPv4Address
+from typing import Annotated, Final, Literal, Protocol
 
+import numpy as np
 from ledfx_senders.encoders import encode_govee
+from numpy.typing import NDArray
 from pydantic import Field
+from typing_extensions import TypedDict, override
 
-from ledfx.configuration.fields import X_REQUIRED, Fps
+from ledfx.configuration.fields import X_REQUIRED, Fps, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
-from ledfx.devices.utils.socket_singleton import SocketSingleton
+from ledfx.devices.addresses import Host
+from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
+from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
 from ledfx.utils import AVAILABLE_FPS
 
 _LOGGER = logging.getLogger(__name__)
@@ -18,14 +27,173 @@ _LOGGER = logging.getLogger(__name__)
 # no current known documentation on the protocol
 # use with caution.
 
+# The device takes commands and frames on this port.
+CONTROL_PORT = 4003
+# Every Govee device answers on this port, so they share its socket.
+REPLY_PORT = 4002
+# Seconds the device has to answer the status enquiry.
+STATUS_TIMEOUT_S = 1.0
+# Seconds between the commands that start streaming: found by trial and
+# error; a wrong order or no pause can make a device that was asleep
+# flicker.
+ACTIVATION_DELAY_S = 0.1
+# One status enquiry at a time: every Govee device answers on the shared
+# reply port, so two checks at once could each read the other's reply.
+_STATUS_ENQUIRY_LOCK = threading.Lock()
+# The razer command's payloads: BB 00 01 B1 01 0A and BB 00 01 B1 00 0B.
+STREAMING_ON: Final = "uwABsQEK"
+STREAMING_OFF: Final = "uwABsQAL"
+StreamingSwitch = Literal["uwABsQEK", "uwABsQAL"]
 
-class Govee(NetworkedDevice):
+
+class NoData(TypedDict):
+    """The data of a command that takes none: the status enquiry."""
+
+
+class BrightnessData(TypedDict):
+    """The brightness command's data: a percentage."""
+
+    value: int
+
+
+class RazerData(TypedDict):
+    """The razer command's data: streaming on or off (STREAMING_ON,
+    STREAMING_OFF), or a frame (encode_govee)."""
+
+    pt: str
+
+
+class GoveeCommand(TypedDict):
+    """A command for the device's control port, and its data."""
+
+    cmd: Literal["devStatus", "brightness", "razer"]
+    data: NoData | BrightnessData | RazerData
+
+
+class GoveeMessage(TypedDict):
+    """A message to the device's control port."""
+
+    msg: GoveeCommand
+
+
+class GoveeSocket(Protocol):
+    """A UDP socket a Govee output sends through, and lets go of on close."""
+
+    def sendto(self, data: bytes, address: tuple[str, int]) -> None: ...
+
+    def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]: ...
+
+    def settimeout(self, timeout: float | None) -> None: ...
+
+    def release(self) -> None: ...
+
+
+class PrivateUdpSocket:
+    """A UDP socket of the device's own, for when the status check is
+    skipped: nothing is received, so no port is bound."""
+
+    def __init__(self) -> None:
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    def sendto(self, data: bytes, address: tuple[str, int]) -> None:
+        self.socket.sendto(data, address)
+
+    def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]:
+        return self.socket.recvfrom(buffer_size)
+
+    def settimeout(self, timeout: float | None) -> None:
+        self.socket.settimeout(timeout)
+
+    def release(self) -> None:
+        self.socket.close()
+
+
+class GoveeOutput:
+    """A Govee device's UDP session: commands and frames go to its control
+    port. Closing it takes the device out of streaming (razer) mode and
+    lets go of the socket."""
+
+    def __init__(
+        self, udp: GoveeSocket, destination: str, stretch_to_fit: bool
+    ) -> None:
+        self.udp = udp
+        self.destination = destination
+        self.stretch_to_fit = stretch_to_fit
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        """Send one frame. Raises OutputLost if it cannot be sent: the
+        supervisor reopens the output."""
+        try:
+            self._send_packet(encode_govee(frame, self.stretch_to_fit))
+        except OSError as error:
+            raise OutputLost(f"cannot send to it: {error}") from error
+
+    def send_status_enquiry(self) -> None:
+        self._send_message({"msg": {"cmd": "devStatus", "data": {}}})
+
+    def send_brightness(self, percent: int) -> None:
+        self._send_message({"msg": {"cmd": "brightness", "data": {"value": percent}}})
+
+    def send_streaming(self, payload: StreamingSwitch) -> None:
+        """Switch streaming on (STREAMING_ON) or off (STREAMING_OFF)."""
+        self._send_message({"msg": {"cmd": "razer", "data": {"pt": payload}}})
+
+    def _send_message(self, message: GoveeMessage) -> None:
+        self._send_packet(json.dumps(message).encode("utf-8"))
+
+    def _send_packet(self, packet: bytes) -> None:
+        """Send a packet to the device's control port. Raises OSError if
+        it cannot be sent."""
+        self.udp.sendto(packet, (self.destination, CONTROL_PORT))
+
+    def status_reply(self) -> str | None:
+        """Ask the device for its status: its reply, or None if it did not
+        answer in time. A reply from another address (another device, or
+        a late answer to an earlier enquiry) is skipped. Raises OSError if
+        the enquiry cannot be sent. Blocking: run it in the executor."""
+        # The reply is used only to tell whether the device answers.
+        # example: {"msg":{"cmd":"devStatus","data":{"onOff":1,"brightness":100,
+        # "color":{"r":255,"g":255,"b":255},"colorTemInKelvin":0}}}
+        with _STATUS_ENQUIRY_LOCK:
+            self.send_status_enquiry()
+            deadline = time.monotonic() + STATUS_TIMEOUT_S
+            while True:
+                time_left = deadline - time.monotonic()
+                if time_left <= 0:
+                    _LOGGER.info("No response received within the timeout period.")
+                    return None
+                self.udp.settimeout(time_left)
+                try:
+                    reply, (sender, port) = self.udp.recvfrom(1024)
+                except TimeoutError:
+                    _LOGGER.info("No response received within the timeout period.")
+                    return None
+                if sender == self.destination:
+                    return reply.decode("utf-8")
+                _LOGGER.info(
+                    "Discarding packet from unknown %s on port %s", sender, port
+                )
+
+    def close(self) -> None:
+        """Switch the device out of streaming, if it can be reached, and
+        let go of the socket either way."""
+        try:
+            self.send_streaming(STREAMING_OFF)
+        except OSError as error:
+            _LOGGER.info(
+                "Govee %s: could not switch streaming off: %s", self.destination, error
+            )
+        finally:
+            self.udp.release()
+
+
+class Govee(NetworkedDevice[GoveeOutput]):
     """
     Support for Govee devices with local API control
     """
 
     class Config(NetworkedDevice.Config):
-        ip_address: str = Field(
+        ip_address: Annotated[Host, OutputSetting()] = Field(
             description="Hostname or IP address of the device",
             json_schema_extra={X_REQUIRED: True},
         )
@@ -42,11 +210,11 @@ class Govee(NetworkedDevice):
             ),
             description="Target rate that pixels are sent to the device",
         )
-        ignore_status: bool = Field(
+        ignore_status: Annotated[bool, OutputSetting()] = Field(
             False,
             description="Bypass check for device status check response on port 4003",
         )
-        stretch_to_fit: bool = Field(
+        stretch_to_fit: Annotated[bool, OutputSetting()] = Field(
             False,
             description="Some archane setting to make the pixel pattern stretch to fit the device",
         )
@@ -56,108 +224,58 @@ class Govee(NetworkedDevice):
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self._device_type = "Govee"
-        self.status = {}
-        self.port = 4003  # Control Port
-        self.multicast_group = "239.255.255.250"  # Multicast Address
-        self.send_response_port = 4001  # Send Scanning
-        self.recv_port = 4002  # Responses
-        self.udp_server = None
 
-    def send_udp(self, message, port=4003):
-        data = json.dumps(message).encode("utf-8")
+    @override
+    async def _connect_to(
+        self, destination: IPv4Address, attempt: OpenAttempt
+    ) -> GoveeOutput:
+        """Open the socket, check the device answers (unless told not to),
+        then switch it to streaming. Break-before-make: the supervisor
+        closes the old output, taking the device out of streaming, first."""
+        with self.device_lock:
+            ignore_status = self.config.ignore_status
+            stretch_to_fit = self.config.stretch_to_fit
         try:
-            self.udp_server.sendto(data, (self.config.ip_address, port))
-        except Exception as e:  # noqa: BLE001
-            # we don't need this noise in sentry, and don't flood a standard log
-            _LOGGER.info("govee:send_udp:Error sending UDP message %s", e)
-
-    # Set Light Brightness
-    def set_brightness(self, value):
-        self.send_udp({"msg": {"cmd": "brightness", "data": {"value": value}}})
-
-    def send_devstatus_enquiry(self):
-        self.send_udp({"msg": {"cmd": "devStatus", "data": {}}})
-
-    def send_activate(self):
-        # BB 00 01 B1 01 0A
-        self.send_udp({"msg": {"cmd": "razer", "data": {"pt": "uwABsQEK"}}})
-
-    def send_deactivate(self):
-        # BB 00 01 B1 00 0B
-        self.send_udp({"msg": {"cmd": "razer", "data": {"pt": "uwABsQAL"}}})
-
-    def deactivate(self):
-        _LOGGER.info("Govee %s deactivate", self.name)
-        if self.udp_server is not None:
-            self.send_deactivate()
-            self.udp_server.close()
-            # A second deactivate must not release the shared socket again.
-            self.udp_server = None
-        super().deactivate()
-
-    def activate(self):
-        _LOGGER.info("Govee %s Activating UDP stream mode...", self.name)
-
-        try:
-            if self.config.ignore_status:
-                self.udp_server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            if ignore_status:
+                udp: GoveeSocket = PrivateUdpSocket()
             else:
-                self.udp_server = SocketSingleton(recv_port=self.recv_port)
-        except Exception as e:  # noqa: BLE001
-            _LOGGER.error(
-                "Error creating UDP socket, try ignore status device setting %s",
-                e,
-            )
-            self.set_offline()
-            return
-
-        if not self.config.ignore_status:
-            # enquiry to status is current used only to check if the device is responding adn set offline if not
-            # the response information is of little use
-            # example: {"msg":{"cmd":"devStatus","data":{"onOff":1,"brightness":100,"color":{"r":255,"g":255,"b":255},"colorTemInKelvin":0}}}
-            _LOGGER.info("Fetching govee %s device info...", self.name)
-            status, active = self.get_device_status()
-            _LOGGER.info("%s active: %s %s", self.name, active, status)
-            if not active:
-                self.set_offline()
-                return
-        else:
-            _LOGGER.info("Ignoring Govee status check for %s", self.name)
-
-        # the ordering and delay in this implementation is derived through trial and error only
-        # incorrect order can lead to flickering of devices tested if wake from sleep
-        # we have not other information as to best practice here
-        delay = 0.1
-        time.sleep(delay)
-        self.set_brightness(100)
-        time.sleep(delay)
-        self.send_activate()
-        super().activate()
-
-    def flush(self, data):
-        packet = encode_govee(data, self.config.stretch_to_fit)
+                udp = SharedUdpSocket.acquire(REPLY_PORT)
+        except OSError as error:
+            raise OutputNotReady(
+                f"cannot open its UDP socket, try the ignore status setting: {error}"
+            ) from error
+        output = GoveeOutput(udp, str(destination), stretch_to_fit)
         try:
-            self.udp_server.sendto(packet, (self.config.ip_address, self.port))
-        except Exception as e:  # noqa: BLE001 - preserve session send policy
-            _LOGGER.info("govee:send_udp:Error sending UDP message %s", e)
-
-    # Get Device Status
-    def get_device_status(self):
-        self.send_devstatus_enquiry()
-        self.udp_server.settimeout(1.0)
-        try:
-            # Receive Response from the device
-            response, addr = self.udp_server.recvfrom(1024)
-            if self.config.ip_address == addr[0]:
-                return f"{response.decode('utf-8')}", True
-            else:
-                return (
-                    f"Discarding packet from unknown {addr[0]} on port {addr[1]}",
-                    False,
-                )
-
-        except TimeoutError:
-            return "No response received within the timeout period.", False
+            if not ignore_status:
+                _LOGGER.info("Fetching govee %s device info...", self.name)
+                # TODO(track A): a blocking receive, in the executor until
+                # Govee's I/O moves to asyncio.
+                reply = await self._run_blocking(output.status_reply)
+                if reply is None:
+                    raise OutputNotReady("did not answer the status enquiry")
+                _LOGGER.info("%s status: %s", self.name, reply)
+            await asyncio.sleep(ACTIVATION_DELAY_S)
+            with self.device_lock:
+                # Under device_lock, as a stop or config change marks the
+                # attempt stale under it: nothing is sent for one.
+                if not attempt.is_current():
+                    raise OutputNotReady("superseded while starting streaming")
+                output.send_brightness(100)
+            await asyncio.sleep(ACTIVATION_DELAY_S)
+            with self.device_lock:
+                if not attempt.is_current():
+                    raise OutputNotReady("superseded while starting streaming")
+                output.send_streaming(STREAMING_ON)
+        except OSError as error:
+            # It never streamed: nothing to switch off.
+            udp.release()
+            raise OutputNotReady(f"cannot send to it: {error}") from error
+        except BaseException:
+            # It never streamed: nothing to switch off.
+            udp.release()
+            raise
+        _LOGGER.info("Govee %s streaming", self.name)
+        return output
 
     async def async_initialize(self):
         await super().async_initialize()

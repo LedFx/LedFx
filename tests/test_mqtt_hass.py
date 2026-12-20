@@ -188,6 +188,33 @@ def test_the_audio_selector_switches_to_the_named_device() -> None:
     ledfx.config_store.request_save.assert_called_once_with()
 
 
+def _home_assistant_initialized(ledfx: MagicMock) -> MagicMock:
+    """The client the integration published its state through."""
+    client = MagicMock()
+    msg = mqtt_message("ledfx/state", b'"HomeAssistant initialized"')
+    with patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES):
+        _audio_selector(ledfx)._handle_message(client, msg)
+    return client
+
+
+def test_the_audio_selector_state_is_the_configured_device() -> None:
+    client = _home_assistant_initialized(fake_ledfx({"audio": {"audio_device": 2}}))
+
+    client.publish.assert_any_call("ha/select/ledfxaudio/state", "WEB AUDIO: phone")
+
+
+@pytest.mark.parametrize("audio_device", [None, 7], ids=["none-set", "not-an-input"])
+def test_the_audio_selector_state_is_none_without_an_input_device(
+    audio_device: int | None,
+) -> None:
+    """HA's MQTT select reads the payload "None" as no option selected."""
+    ledfx = fake_ledfx({"audio": {"audio_device": audio_device}})
+
+    client = _home_assistant_initialized(ledfx)
+
+    client.publish.assert_any_call("ha/select/ledfxaudio/state", "None")
+
+
 def test_the_audio_selector_ignores_a_name_no_device_has() -> None:
     ledfx = fake_ledfx({"audio": {"audio_device": 0}})
     source = MagicMock(spec=AudioAnalysisSource)

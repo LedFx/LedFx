@@ -1505,7 +1505,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.0.0,<3.0.0" },
     { name = "openrgb-python", specifier = ">=0.2.15" },
     { name = "packaging", specifier = ">=21.0" },
-    { name = "paho-mqtt", specifier = ">=2.1.0" },
+    { name = "paho-mqtt", specifier = ">=2.1.0,<3.0.0" },
     { name = "pillow", specifier = ">=10.1.0" },
     { name = "psutil", specifier = ">=5.9.7" },
     { name = "pybase64", specifier = "~=1.5.0" },
