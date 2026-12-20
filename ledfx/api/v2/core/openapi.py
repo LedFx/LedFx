@@ -210,8 +210,8 @@ def _add_partial(
     """Register partial_schema(model) as <Name>Partial.
 
     A $def the partial schema leaves unchanged reuses the existing component
-    (an enum, say); only changed defs, and defs that refer to one, get a
-    Partial copy.
+    (an enum, say, or the -Input half of a model pydantic split); only changed
+    defs, and defs that refer to one, get a Partial copy.
     """
     raw = json.loads(json.dumps(partial_schema(model)).replace("#/$defs/", _REF_PREFIX))
     defs: dict[str, JsonSchemaValue] = raw.pop("$defs", {})
@@ -220,30 +220,94 @@ def _add_partial(
         root_name = raw["$ref"].removeprefix(_REF_PREFIX)
         raw = defs.pop(root_name)
     defs[root_name] = raw
-    changed = {
-        name
-        for name, value in defs.items()
-        if name == root_name or components.get(name) != value
+    existing = {
+        name: component
+        for name in defs
+        if name != root_name
+        and (component := _request_component(name, components)) is not None
     }
+    reused = {
+        name: component
+        for name, component in existing.items()
+        if components[component] == _with_refs(defs[name], existing)
+    }
+    changed = set(defs) - set(reused)
     while grew := {
         name
         for name, value in defs.items()
-        if name not in changed
-        and any(f'"{_REF_PREFIX}{c}"' in json.dumps(value) for c in changed)
+        if name not in changed and not _refs(value).isdisjoint(changed)
     }:
         changed |= grew
+    renamed = {other: f"{other}Partial" for other in changed} | {
+        other: component for other, component in reused.items() if other not in changed
+    }
     for name in changed:
-        text = json.dumps(defs[name])
-        for other in changed:
-            text = text.replace(
-                f'"{_REF_PREFIX}{other}"', f'"{_REF_PREFIX}{other}Partial"'
-            )
-        value = json.loads(text)
+        value = _with_refs(defs[name], renamed)
         if components.setdefault(f"{name}Partial", value) != value:
             raise BuildError(
                 f"component name {name + 'Partial'!r} is used by two different schemas"
             )
     return {"$ref": _REF.format(model=f"{root_name}Partial")}
+
+
+def _with_refs(schema: JsonSchemaValue, renamed: dict[str, str]) -> JsonSchemaValue:
+    """schema with each $ref to a key of renamed pointed at its value, and
+    each discriminator mapping target with it. Only those change (a string
+    default equal to a ref stays), and each is looked up once (a value is
+    never renamed again)."""
+
+    def rewrite(node: object) -> object:
+        if isinstance(node, dict):
+            return {key: rewrite_entry(key, value) for key, value in node.items()}
+        if isinstance(node, list):
+            return [rewrite(value) for value in node]
+        return node
+
+    def rewrite_entry(key: str, value: object) -> object:
+        if key == "$ref":
+            return _renamed_ref(value, renamed)
+        if key == "discriminator" and isinstance(value, dict):
+            mapping = value.get("mapping")
+            if isinstance(mapping, dict):
+                targets = {
+                    tag: _renamed_ref(ref, renamed) for tag, ref in mapping.items()
+                }
+                return {**value, "mapping": targets}
+        return rewrite(value)
+
+    return as_dict(rewrite(schema))
+
+
+def _renamed_ref(ref: object, renamed: dict[str, str]) -> object:
+    if isinstance(ref, str) and ref.startswith(_REF_PREFIX):
+        name = ref.removeprefix(_REF_PREFIX)
+        if name in renamed:
+            return _REF_PREFIX + renamed[name]
+    return ref
+
+
+def _refs(schema: object) -> set[str]:
+    """The component names schema's $refs point at."""
+    if isinstance(schema, dict):
+        found = {
+            ref.removeprefix(_REF_PREFIX)
+            for key, ref in schema.items()
+            if key == "$ref" and isinstance(ref, str) and ref.startswith(_REF_PREFIX)
+        }
+        return found.union(*(_refs(value) for value in schema.values()))
+    if isinstance(schema, list):
+        return set().union(*(_refs(value) for value in schema))
+    return set()
+
+
+def _request_component(name: str, components: dict[str, JsonSchemaValue]) -> str | None:
+    """The component of a request's def named name: name itself, or name-Input
+    when pydantic split the model because a response serializes it
+    differently. None when there is neither."""
+    for component in (name, f"{name}-Input"):
+        if component in components:
+            return component
+    return None
 
 
 def _is_array(schema: JsonSchemaValue) -> bool:

@@ -405,6 +405,100 @@ def _spec_for(router: Router) -> dict[str, object]:
     return build_openapi([bind(spec) for spec in router.routes], version="0")
 
 
+def test_a_partial_reuses_an_unchanged_def_split_into_input_and_output() -> None:
+    class StampPair(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        first: Stamp
+        second: Stamp
+
+    class StampLog(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        pairs: list[StampPair] = []
+
+    logs = Router(tag="logs")
+
+    @logs.patch("/logs/{log_id}")
+    async def update_log(log_id: ToyId, body: Partial[StampLog]) -> StampLog:
+        raise NotImplementedError
+
+    schemas = _schemas(_spec_for(logs))
+    # Array items keep "required", so the partial leaves StampPair (and the
+    # Stamp in it) unchanged: they are the request's components, not copies.
+    assert {"StampPair-Input", "Stamp-Input", "Stamp-Output"} <= set(schemas)
+    assert not {"StampPairPartial", "StampPartial"} & set(schemas)
+    partial = as_dict(schemas["StampLogPartial"])
+    pairs = as_dict(as_dict(partial["properties"])["pairs"])
+    assert pairs["items"] == {"$ref": "#/components/schemas/StampPair-Input"}
+
+
+def test_a_partial_rewrites_only_refs_and_each_ref_once() -> None:
+    class Part(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        x: int
+
+    class PartPartial(BaseModel):
+        """Named like Part's partial copy, and split into -Input/-Output."""
+
+        model_config = ConfigDict(extra="forbid")
+        y: int
+
+        @field_serializer("y")
+        def _as_text(self, value: int) -> str:
+            return str(value)
+
+    class Holder(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        part: Part
+        items: list[PartPartial] = []
+        note: str = "#/components/schemas/PartPartial"
+
+    holders = Router(tag="holders")
+
+    @holders.patch("/holders/{holder_id}")
+    async def update_holder(holder_id: ToyId, body: Partial[Holder]) -> Holder:
+        raise NotImplementedError
+
+    schemas = _schemas(_spec_for(holders))
+    properties = as_dict(as_dict(schemas["HolderPartial"])["properties"])
+    # Part becomes PartPartial; that ref is not then taken for the split model.
+    assert properties["part"] == {"$ref": "#/components/schemas/PartPartial"}
+    assert "required" not in as_dict(schemas["PartPartial"])
+    items = as_dict(properties["items"])
+    assert items["items"] == {"$ref": "#/components/schemas/PartPartial-Input"}
+    # A string that looks like a ref is a value, not a ref.
+    note = as_dict(properties["note"])
+    assert note["default"] == "#/components/schemas/PartPartial"
+
+
+def test_a_partial_renames_discriminator_mapping_targets() -> None:
+    class Cat(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        kind: Literal["cat"]
+        lives: int
+
+    class Dog(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        kind: Literal["dog"]
+        tricks: int
+
+    class Envelope(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        pet: Annotated[Cat | Dog, Field(discriminator="kind")]
+
+    envelopes = Router(tag="envelopes")
+
+    @envelopes.patch("/envelopes/{envelope_id}")
+    async def update_envelope(envelope_id: ToyId, body: Partial[Envelope]) -> Envelope:
+        raise NotImplementedError
+
+    schemas = _schemas(_spec_for(envelopes))
+    pet = as_dict(as_dict(as_dict(schemas["EnvelopePartial"])["properties"])["pet"])
+    assert as_dict(pet["discriminator"])["mapping"] == {
+        "cat": "#/components/schemas/CatPartial",
+        "dog": "#/components/schemas/DogPartial",
+    }
+
+
 def test_two_models_with_one_name_in_a_patch_body_are_refused() -> None:
     class A:
         class Item(BaseModel):

@@ -31612,43 +31612,6 @@
         "title": "VirtualSegment",
         "type": "object"
       },
-      "VirtualSegmentPartial": {
-        "additionalProperties": false,
-        "description": "A run of one device's pixels, start and end inclusive.",
-        "properties": {
-          "device_id": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Device Id",
-            "type": "string",
-            "x-ledfx-enum-source": "devices"
-          },
-          "end": {
-            "maximum": 1000000,
-            "minimum": 0,
-            "title": "End",
-            "type": "integer"
-          },
-          "invert": {
-            "default": false,
-            "title": "Invert",
-            "type": "boolean"
-          },
-          "start": {
-            "maximum": 1000000,
-            "minimum": 0,
-            "title": "Start",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "device_id",
-          "start",
-          "end"
-        ],
-        "title": "VirtualSegment",
-        "type": "object"
-      },
       "VirtualUpdate": {
         "additionalProperties": false,
         "description": "PATCH /virtuals/{virtual_id} (as Partial[VirtualUpdate]): any of these.",
@@ -31690,7 +31653,7 @@
           },
           "segments": {
             "items": {
-              "$ref": "#/components/schemas/VirtualSegmentPartial"
+              "$ref": "#/components/schemas/VirtualSegment-Input"
             },
             "maxItems": 4096,
             "title": "Segments",
