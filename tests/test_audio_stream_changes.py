@@ -282,6 +282,80 @@ def test_a_failed_open_leaves_later_stream_changes_going(
     assert AudioInputSource._audio_stream_active
 
 
+@pytest.mark.usefixtures("opens")
+def test_always_on_with_a_sendspin_device_and_no_source_opens_the_stream() -> None:
+    """Sendspin's always-on at startup: the reconcile starts the source and
+    then opens its stream, as building the source opens none."""
+    core = a_core(always_on=True, audio=SENDSPIN)
+
+    core.audio_service.reconcile_sendspin_always_on()
+
+    assert core.audio_service.source is not None
+    assert AudioInputSource._audio_stream_active
+
+
+class FirstSubscribeDuringTheRescan(Rescans):
+    """With no source yet, an effect subscribes on a render thread while
+    PortAudio rescans its devices. Records whether a source existed by the
+    end of the rescan."""
+
+    def __init__(self, core: MagicMock) -> None:
+        super().__init__()
+        self.core = core
+        self.render_thread: threading.Thread | None = None
+        self.source_during_the_rescan: AudioInputSource | None = None
+
+    @override
+    def _initialize(self) -> None:
+        super()._initialize()
+        self.render_thread = threading.Thread(
+            target=self.core.audio_service.subscribe,
+            args=(an_effect_callback,),
+            daemon=True,
+        )
+        self.render_thread.start()
+        self.render_thread.join(timeout=0.2)
+        self.source_during_the_rescan = self.core.audio_service.source
+
+
+@pytest.mark.usefixtures("opens")
+def test_a_first_source_waits_for_a_hotplug_rescan_then_opens(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no source, the service rescans under its source lock, so the
+    first source is built, and its stream opened, after the rescan."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    rescan = FirstSubscribeDuringTheRescan(core)
+    monkeypatch.setattr("ledfx.effects.audio.sd", rescan)
+
+    core.audio_service.handle_device_list_change()
+    assert rescan.render_thread is not None
+    rescan.render_thread.join(timeout=5)
+
+    assert rescan.source_during_the_rescan is None
+    assert AudioInputSource._audio_stream_active
+
+
+def test_a_hotplug_gives_a_stream_to_an_effect_whose_open_failed(
+    opens: SlowOpens, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No device opened when the effect subscribed. When the device list
+    changes, the refresh opens the stream, though none was open before."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    a_source_nothing_listens_to(core)
+    no_device = MagicMock()  # an open that finds no device opens nothing
+    with patch.object(AudioInputSource, "_activate_inner", no_device):
+        core.audio_service.subscribe(an_effect_callback)
+    assert not AudioInputSource._audio_stream_active
+    opened_before = len(opens.devices)
+    monkeypatch.setattr("ledfx.effects.audio.sd", Rescans())
+
+    core.audio_service.handle_device_list_change()
+
+    assert len(opens.devices) == opened_before + 1
+    assert AudioInputSource._audio_stream_active
+
+
 class Interrupted(BaseException):
     """Stands in for a KeyboardInterrupt or SystemExit inside a change."""
 
