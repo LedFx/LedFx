@@ -9,7 +9,6 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
-from ledfx.devices.addresses import address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import NativePacketDevice
 
@@ -67,7 +66,7 @@ def check_ddp_config(config: DDPDevice.Config) -> None:
 def ddp_sender(config: DDPDevice.Config, destination: IPv4Address) -> DDPSender:
     return DDPSender(
         config.pixel_count * 3,
-        destination=address_text(destination),
+        destination=destination,
         port=config.port,
         destination_id=config.destination_id,
     )

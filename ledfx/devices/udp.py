@@ -9,7 +9,6 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
-from ledfx.devices.addresses import address_text
 from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
 
 _LOGGER = logging.getLogger(__name__)
@@ -77,6 +76,16 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
     def _make_sender(self, destination: IPv4Address) -> PacedOutput[UDPRealtimeSender]:
         return PacedOutput(udp_realtime_sender(self.config, destination))
 
+    @override
+    def _quiet_before_reachable(self) -> float:
+        # While the frame does not change, only a keepalive can find the
+        # device gone: the OS has its report ready in the usual time, and
+        # the next keepalive is the send that gets it.
+        quiet = super()._quiet_before_reachable()
+        if self.config.minimise_traffic:
+            quiet += keepalive_interval(self.config)
+        return quiet
+
 
 # Shared with WLED, which streams UDP realtime to a WLED device.
 
@@ -97,7 +106,7 @@ def udp_realtime_sender(
     config: UDPRealtimeDevice.Config, destination: IPv4Address
 ) -> UDPRealtimeSender:
     return UDPRealtimeSender(
-        destination=address_text(destination),
+        destination=destination,
         port=config.port,
         pixel_count=config.pixel_count,
         packet_type=config.udp_packet_type,

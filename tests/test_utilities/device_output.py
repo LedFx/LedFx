@@ -1,6 +1,9 @@
 """Helpers for tests of devices whose output an OutputSupervisor opens
 and closes on the event loop."""
 
+import socket
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Protocol
 
 import pytest
@@ -18,6 +21,17 @@ def use_fast_retries(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "ledfx.devices.output_supervisor.RETRY_DELAYS", FAST_RETRY_DELAYS
     )
+
+
+@contextmanager
+def udp_receiver(port: int = 0) -> Iterator[socket.socket]:
+    """A UDP socket open on 127.0.0.1, at port or at a free one: a device
+    that takes frames. Sends to a port nobody has open are refused, and
+    show the device offline."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+        receiver.bind(("127.0.0.1", port))
+        receiver.settimeout(1)
+        yield receiver
 
 
 class SupervisedDevice(Protocol):

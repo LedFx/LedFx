@@ -89,7 +89,7 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
     @override
     def _make_sender(self, destination: IPv4Address) -> ArtNetSender:
         return ArtNetSender(
-            destination=address_text(destination),
+            destination=destination,
             port=self.config.port,
             universe=self.config.universe,
             packet_size=self.config.packet_size,

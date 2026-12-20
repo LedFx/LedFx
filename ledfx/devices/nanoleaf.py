@@ -8,6 +8,7 @@ from typing import Annotated, Literal, NotRequired, TypeVar
 import aiohttp
 import numpy as np
 from ledfx_senders import NanoleafSender
+from ledfx_senders.encoders import encode_nanoleaf_anim_data
 from numpy.typing import NDArray
 from pydantic import Field, TypeAdapter
 from pydantic.json_schema import SkipJsonSchema
@@ -18,6 +19,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.addresses import Host, address_text
 from ledfx.devices.context import DeviceContext
+from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.loop_thread import call_on_loop
 
@@ -157,34 +159,6 @@ def check_nanoleaf_layout(version: int, panel_ids: tuple[int, ...]) -> None:
             raise ValueError(f"panel ID must be between 0 and {highest_id}")
 
 
-def encode_nanoleaf_anim_data(
-    frame: NDArray[np.generic], version: int, panel_ids: tuple[int, ...]
-) -> str:
-    """A frame as the animData of a one-step custom animation, as TCP mode
-    sends it: "<panels> <id> 1 <r> <g> <b> 0 0 ..." in panel_ids order.
-
-    Colours convert as NanoleafSender converts them for UDP: levels clamp
-    to 0..255, then truncate, so a huge level is 255, not 0; a NaN or
-    infinite level, a layout it refuses or a frame that does not fit the
-    layout is a ValueError (TypeError for a wrong type). It matches
-    ledfx_senders.encoders.encode_nanoleaf_anim_data (ledfx-senders#47),
-    which replaces it once LedFx pins a release with it."""
-    check_nanoleaf_layout(version, panel_ids)
-    if frame.shape != (len(panel_ids), 3):
-        raise ValueError("RGB shape must match every configured panel")
-    if frame.dtype.kind not in "buif":
-        raise ValueError("unsupported channel dtype")
-    if not np.isfinite(frame).all():
-        raise ValueError("nonfinite channel level")
-    # Wide enough for every level; astype truncates toward zero.
-    levels = np.clip(np.asarray(frame, dtype=np.longdouble), 0, 255).astype(np.int64)
-    steps = [
-        f" {panel_id} 1 {red} {green} {blue} 0 0"
-        for panel_id, (red, green, blue) in zip(panel_ids, levels.tolist())
-    ]
-    return str(len(steps)) + "".join(steps)
-
-
 @dataclass(frozen=True)
 class TcpFrame:
     """A frame for a panel in TCP mode, as its animData."""
@@ -272,7 +246,7 @@ class NanoleafTcpOutput:
             return self._closed
 
 
-NanoleafOutput = NanoleafSender | NanoleafTcpOutput
+NanoleafOutput = ConnectionlessOutput[NanoleafSender] | NanoleafTcpOutput
 
 
 class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
@@ -283,7 +257,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
 
     UDP mode streams through a NanoleafSender, once a PUT has switched the
     panel to external control: to the port a v1 panel names in its reply,
-    or to udp_port. TCP mode sends each frame as an HTTP PUT
+    or to udp_port. A panel that stops taking frames shows offline
+    (ConnectionlessOutput). TCP mode sends each frame as an HTTP PUT
     (NanoleafTcpOutput). Switching modes closes the old output before the
     new one opens: the last TCP frame's PUT has ended before the UDP
     command is sent, so no TCP frame reaches a panel in UDP mode.
@@ -418,12 +393,13 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 )
             else:
                 stream_port = reply.stream_port
-        return NanoleafSender(
-            destination=address_text(destination),
+        sender = NanoleafSender(
+            destination=destination,
             port=stream_port,
             version=version,
             panel_ids=panel_ids,
         )
+        return ConnectionlessOutput(sender, self._supervisor, self.name)
 
     async def _send_tcp_frames(self, output: NanoleafTcpOutput) -> None:
         """Send output's newest frame, one PUT at a time, until it closes

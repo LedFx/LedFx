@@ -10,6 +10,7 @@ import socket
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from ipaddress import IPv4Address
 
 import pytest
 from aiohttp import web
@@ -189,7 +190,12 @@ class CaptureNanoleafSenders:
         self.ports: list[int] = []
 
     def sender(
-        self, *, destination: str, port: int, version: int, panel_ids: tuple[int, ...]
+        self,
+        *,
+        destination: IPv4Address,
+        port: int,
+        version: int,
+        panel_ids: tuple[int, ...],
     ) -> NanoleafSender:
         sender = NanoleafSender._test_sender(
             destination=destination,

@@ -9,7 +9,6 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
-from ledfx.devices.addresses import address_text
 from ledfx.devices.native_packet import NativePacketDevice
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,6 +43,6 @@ class OpenPixelControl(NativePacketDevice[OPCSender]):
     def _make_sender(self, destination: IPv4Address) -> OPCSender:
         return OPCSender(
             self.config.pixel_count,
-            destination=address_text(destination),
+            destination=destination,
             channel=self.config.channel,
         )

@@ -133,6 +133,20 @@ def test_a_peer_is_reachable_again_after_a_quiet_spell() -> None:
     assert reports.reports[-1] == "reachable" and len(reports.reports) == 2
 
 
+def test_a_host_that_is_off_stays_unreachable_between_the_oss_reports() -> None:
+    # A host that is off answers no ARP request. Linux reports that once
+    # for each round of three requests, 3.1 s apart as measured, and the
+    # sends between succeed.
+    sender, reports, clock = FlakySender(), RecordedReports(), FakeClock()
+    output = ConnectionlessOutput(sender, reports, "strip", clock=clock.time)
+    no_route = OSError(errno.EHOSTUNREACH, "no route to host")
+    for _ in range(5):
+        send_for(output, clock, 3.1)
+        sender.failures = [no_route]
+        output.send(FRAME)
+    assert reports.reports == [f"unreachable: {no_route}"]
+
+
 def test_a_sender_whose_every_send_fails_is_given_up_on() -> None:
     # A connected UDP socket keeps the source address it connected from:
     # after the host's own address changes, every send fails until a new

@@ -30,9 +30,10 @@ def is_sacn_group_literal(address: str) -> bool:
 def e131_config_with_transmission(config: dict[str, object]) -> dict[str, object]:
     """config with transmission set from its ip_address: multicast, with
     the address removed, for the keyword or one of sACN's groups;
-    unicast, with the address kept, for anything else, a fixed multicast
-    group outside sACN's included, which it still sends to. A config
-    that has a transmission is returned as it is."""
+    unicast, with the address kept, for anything else. That includes a
+    fixed multicast group outside sACN's: the device loads, but unicast
+    no longer sends to a group. A config that has a transmission is
+    returned as it is."""
     if "transmission" in config:
         return config
     address = config.get("ip_address")

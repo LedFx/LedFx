@@ -20,7 +20,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices import NetworkedDevice, Preparation
-from ledfx.devices.addresses import Host, address_text
+from ledfx.devices.addresses import Host
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
@@ -250,7 +250,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
 
     def _sender_for_settings(self, settings: HueSettings) -> HueSender:
         return HueSender(
-            destination=address_text(settings.destination),
+            destination=settings.destination,
             psk_identity=settings.psk_identity,
             client_key=settings.client_key,
             entertainment_id=settings.entertainment_id,
