@@ -52,10 +52,21 @@ def ensure_unique_name(
         return
     for other_id, other_name in existing.items():
         if other_id != exclude_id and is_same_name(other_name, name):
-            raise Conflict(
-                f'A {kind} called "{other_name}" already exists ({other_id})',
-                loc=loc,
-            )
+            raise name_in_use(kind, other_id, other_name, loc=loc)
+
+
+def name_in_use(
+    kind: str,
+    holder_id: str,
+    holder_name: str,
+    *,
+    loc: tuple[str | int, ...] = NAME_IN_CONFIG,
+) -> Conflict:
+    """The Conflict for a name the {kind} holder_id, called holder_name,
+    already has."""
+    return Conflict(
+        f'A {kind} called "{holder_name}" already exists ({holder_id})', loc=loc
+    )
 
 
 def first_free_name(name: str, taken: Iterable[str]) -> str:
