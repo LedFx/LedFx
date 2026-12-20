@@ -1,3 +1,4 @@
+import copy
 import json
 import logging
 import os
@@ -12,6 +13,7 @@ from ledfx.configuration.migrations import (
 from ledfx.configuration.migrations.legacy import LEGACY_EFFECT_IDS, legacy_to_v1
 from ledfx.configuration.migrations.v2 import SCENE_FIELDS
 from ledfx.configuration.migrations.v3 import v2_to_v3
+from ledfx.configuration.migrations.v5 import v4_to_v5
 from ledfx.configuration.models import Scene
 
 LEGACY_DIR = os.path.join(os.path.dirname(__file__), "legacy")
@@ -369,5 +371,174 @@ def test_v4_keeps_every_stored_wled_led_count() -> None:
         "config": {"name": "Kitchen", "ip_address": "127.0.0.1", "pixel_count": 1},
     }
     out = run_migrations({"schema_version": 3, "devices": [wled]})
-    assert out["schema_version"] == 4
+    assert out["schema_version"] == CURRENT_SCHEMA_VERSION
     assert out["devices"] == [wled]
+
+
+def _device(device_id: str, device_type: str, name: str) -> dict[str, object]:
+    return {"id": device_id, "type": device_type, "config": {"name": name}}
+
+
+def _part_virtual(
+    virtual_id: str, name: str, device_ids: list[str], auto_generated: bool = True
+) -> dict[str, object]:
+    return {
+        "id": virtual_id,
+        "config": {"name": name},
+        "segments": [[device_id, 0, 9, False] for device_id in device_ids],
+        "auto_generated": auto_generated,
+    }
+
+
+def _parts(raw: dict[str, object]) -> dict[object, object]:
+    """Each virtual's part_of, by its id (None where it has none)."""
+    virtuals = raw["virtuals"]
+    assert isinstance(virtuals, list)
+    parts: dict[object, object] = {}
+    for entry in virtuals:
+        assert isinstance(entry, dict)
+        parts[entry["id"]] = entry.get("part_of")
+    return parts
+
+
+V5_DEVICES = [
+    _device("kitchen", "wled", "Kitchen"),
+    _device("mirror", "lifx", "Mirror"),
+    _device("pad", "launchpad", "Pad"),
+    _device("strip", "dummy", "Strip"),
+]
+
+
+def test_v5_links_each_part_virtual_to_its_device() -> None:
+    raw: dict[str, object] = {
+        "devices": V5_DEVICES,
+        "virtuals": [
+            _part_virtual("kitchen-seg-1", "Kitchen-Seg-1", ["kitchen"]),
+            _part_virtual("kitchen-left", "Kitchen-Left", ["kitchen"]),
+            _part_virtual("mirror-front", "Mirror-Front", ["mirror"]),
+            _part_virtual("mirror-back", "Mirror-Back", ["mirror"]),
+            _part_virtual("pad-topbar", "Pad-TopBar", ["pad"]),
+            _part_virtual("strip-top", "Strip-Top", ["strip"]),
+        ],
+    }
+    assert _parts(v4_to_v5(raw)) == {
+        # A WLED segment, by LedFx's default name or the user's: the
+        # entry keeps no segment id, so its slot can't be known offline.
+        "kitchen-seg-1": {"device_id": "kitchen", "part": None},
+        "kitchen-left": {"device_id": "kitchen", "part": None},
+        "mirror-front": {"device_id": "mirror", "part": "front"},
+        "mirror-back": {"device_id": "mirror", "part": "back"},
+        "pad-topbar": {"device_id": "pad", "part": "topbar"},
+        "strip-top": {"device_id": "strip", "part": None},
+    }
+
+
+def test_v5_links_a_wled_segment_with_no_part() -> None:
+    """A stored WLED part keeps no segment id, and its name may be the
+    user's: "Seg-2" can name slot 5, and "Seg-01" is slot 1. The link takes
+    no part key, rather than a wrong one."""
+    raw: dict[str, object] = {
+        "devices": V5_DEVICES,
+        "virtuals": [
+            _part_virtual("kitchen-seg-01", "Kitchen-Seg-01", ["kitchen"]),
+            _part_virtual("kitchen-seg-2", "Kitchen-Seg-2", ["kitchen"]),
+        ],
+    }
+    assert _parts(v4_to_v5(raw)) == {
+        "kitchen-seg-01": {"device_id": "kitchen", "part": None},
+        "kitchen-seg-2": {"device_id": "kitchen", "part": None},
+    }
+
+
+def test_v5_leaves_entries_with_a_malformed_device_id_alone() -> None:
+    """A device id that isn't a string, on a device or in a segment, is
+    left for validation to quarantine: the step doesn't fail on it."""
+    raw: dict[str, object] = {
+        "devices": [*V5_DEVICES, {"id": [], "type": "wled", "config": {"name": "Bad"}}],
+        "virtuals": [
+            {
+                "id": "bad-top",
+                "auto_generated": True,
+                "config": {"name": "Bad-Top"},
+                "segments": [[[], 0, 9, False]],
+            }
+        ],
+    }
+    assert v4_to_v5(raw) == raw
+
+
+def test_v5_links_only_what_was_made_as_a_part() -> None:
+    raw: dict[str, object] = {
+        "devices": V5_DEVICES,
+        "virtuals": [
+            # The user's own virtual, named like a part.
+            _part_virtual("kitchen-seg-1", "Kitchen-Seg-1", ["kitchen"], False),
+            # Spread over two devices.
+            _part_virtual("kitchen-seg-2", "Kitchen-Seg-2", ["kitchen", "strip"]),
+            # Not named after the device it is on.
+            _part_virtual("party", "Party", ["kitchen"]),
+            # On a device the config does not have.
+            _part_virtual("gone-front", "Gone-Front", ["gone"]),
+            # A device's own virtual.
+            {
+                **_part_virtual("kitchen", "Kitchen", ["kitchen"]),
+                "is_device": "kitchen",
+            },
+        ],
+    }
+    assert _parts(v4_to_v5(raw)) == dict.fromkeys(
+        ["kitchen-seg-1", "kitchen-seg-2", "party", "gone-front", "kitchen"]
+    )
+
+
+def test_v5_keeps_a_link_already_made() -> None:
+    linked = {
+        **_part_virtual("kitchen-left", "Kitchen-Left", ["kitchen"]),
+        "part_of": {"device_id": "kitchen", "part": "segment-0"},
+    }
+    raw: dict[str, object] = {"devices": V5_DEVICES, "virtuals": [linked]}
+    assert v4_to_v5(raw) == raw
+
+
+def test_v5_twice_is_v5_once() -> None:
+    raw: dict[str, object] = {
+        "devices": V5_DEVICES,
+        "virtuals": [_part_virtual("mirror-front", "Mirror-Front", ["mirror"])],
+    }
+    once = v4_to_v5(raw)
+    assert v4_to_v5(once) == once
+
+
+def test_v5_leaves_malformed_entries_alone() -> None:
+    raw: dict[str, object] = {
+        "devices": [*V5_DEVICES, "not a device", {"id": "x"}],
+        "virtuals": [
+            "not a virtual",
+            {"id": "a", "auto_generated": True},
+            {"id": "b", "auto_generated": True, "segments": "none"},
+            {"id": "c", "auto_generated": True, "segments": [["kitchen"]]},
+        ],
+    }
+    assert v4_to_v5(raw) == raw
+    assert v4_to_v5({"virtuals": "none"}) == {"virtuals": "none"}
+
+
+def test_v5_does_not_mutate_its_input() -> None:
+    raw: dict[str, object] = {
+        "devices": V5_DEVICES,
+        "virtuals": [_part_virtual("mirror-front", "Mirror-Front", ["mirror"])],
+    }
+    snapshot = copy.deepcopy(raw)
+    v4_to_v5(raw)
+    assert raw == snapshot
+
+
+def test_a_v4_config_migrates_to_v5() -> None:
+    raw: dict[str, object] = {
+        "schema_version": 4,
+        "devices": V5_DEVICES,
+        "virtuals": [_part_virtual("mirror-back", "Mirror-Back", ["mirror"])],
+    }
+    out = run_migrations(raw)
+    assert out["schema_version"] == CURRENT_SCHEMA_VERSION == 5
+    assert _parts(out) == {"mirror-back": {"device_id": "mirror", "part": "back"}}
