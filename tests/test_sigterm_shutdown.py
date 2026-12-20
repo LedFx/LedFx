@@ -3,21 +3,18 @@
 import asyncio
 import os
 import signal
-import subprocess
 import sys
-import time
 from pathlib import Path
 from types import FrameType
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-import requests
 
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
 from ledfx.signal_handlers import SignalHandler, restore_all
 from ledfx.silence_scene import StartupRecoveryOutcome
-from tests.test_utilities.consts import PortPicker
+from tests.test_utilities.running_ledfx import start_ledfx
 
 posix_only = pytest.mark.skipif(
     sys.platform == "win32", reason="os.kill(SIGTERM) terminates at once on Windows"
@@ -132,45 +129,13 @@ async def test_second_stop_does_not_shut_down_again() -> None:
 @posix_only
 @pytest.mark.timeout(120)
 def test_sigterm_stops_a_running_ledfx(tmp_path: Path) -> None:
-    port, port_s = PortPicker.pick_port(), PortPicker.pick_port()
-    log_path = tmp_path / "ledfx.log"
-    with open(log_path, "wb") as log:
-        proc = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "ledfx",
-                "--offline",
-                "-p",
-                str(port),
-                "--port_secure",
-                str(port_s),
-                "-c",
-                str(tmp_path / "config"),
-                "-v",
-            ],
-            stdout=log,
-            stderr=subprocess.STDOUT,
-        )
+    ledfx = start_ledfx(tmp_path)
     try:
-        deadline = time.monotonic() + 60
-        while True:
-            assert proc.poll() is None, log_path.read_text(errors="replace")
-            try:
-                if requests.get(f"http://127.0.0.1:{port}/api/info", timeout=2).ok:
-                    break
-            except requests.RequestException:
-                pass
-            assert time.monotonic() < deadline, "LedFx did not start"
-            time.sleep(0.2)
-
-        proc.send_signal(signal.SIGTERM)
-        returncode = proc.wait(15)
+        ledfx.process.send_signal(signal.SIGTERM)
+        returncode = ledfx.process.wait(15)
     finally:
-        if proc.poll() is None:
-            proc.kill()
-            proc.wait()
-    log_text = log_path.read_text(errors="replace")
+        ledfx.kill()
+    log_text = ledfx.log()
     assert "Stopping LedFx" in log_text, log_text[-3000:]
     assert returncode == 0, log_text[-3000:]
 
