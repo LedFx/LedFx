@@ -126,7 +126,9 @@ def websocket_handler(type):
     return function
 
 
-WEB_AUDIO_CLIENTS = set()
+# Each web audio client, with the sample rate of its audio if it sent one.
+WEB_AUDIO_CLIENTS: dict[str, int | None] = {}
+WEB_AUDIO_SAMPLE_RATES = range(8000, 384001)
 ACTIVE_AUDIO_STREAM = None
 
 
@@ -969,24 +971,34 @@ class WebsocketConnection:
 
         if client in WEB_AUDIO_CLIENTS:
             _LOGGER.warning("Web audio client %s already exists", client)
-            return
-
-        _LOGGER.info("Web audio stream opened by client %s", client)
-        WEB_AUDIO_CLIENTS.add(client)
+        else:
+            _LOGGER.info("Web audio stream opened by client %s", client)
+        # Not the rate of an earlier client of that name that sent no stop.
+        WEB_AUDIO_CLIENTS[client] = None
 
     @websocket_handler("audio_stream_stop")
     def audio_stream_stop_handler(self, message):
         client = message.get("client")
         _LOGGER.info("Web audio stream closed by client %s", client)
-        WEB_AUDIO_CLIENTS.discard(client)
+        WEB_AUDIO_CLIENTS.pop(client, None)
 
     @websocket_handler("audio_stream_config")
     def audio_stream_config_handler(self, message):
-        _LOGGER.info(
-            "WebAudioConfig from %s: %s",
-            message.get("client"),
-            message.get("data"),
-        )
+        """Keep the client's sample rate. The frontend sends this without a
+        start when its settings change, after a stop, so it also registers
+        the client."""
+        client = message.get("client")
+        data = message.get("data")
+        _LOGGER.info("WebAudioConfig from %s: %s", client, data)
+        if not isinstance(client, str):
+            return
+        sample_rate = data.get("sampleRate") if isinstance(data, dict) else None
+        if (
+            not isinstance(sample_rate, int)
+            or sample_rate not in WEB_AUDIO_SAMPLE_RATES
+        ):
+            sample_rate = None
+        WEB_AUDIO_CLIENTS[client] = sample_rate
 
     @websocket_handler("audio_stream_data")
     def audio_stream_data_handler(self, message):
@@ -1187,13 +1199,17 @@ class WebsocketConnection:
 
 
 class WebAudioStream:
-    def __init__(self, client: str, callback: callable):
+    def __init__(self, client: str, callback: callable, blocks_per_second: int = 60):
         self.client = client
         self.callback = callback
+        self._blocks_per_second = blocks_per_second
         self._data = None
         self._active = False
+        # Samples received that do not fill a block yet.
+        self._leftover = np.empty(0, np.float32)
 
     def start(self):
+        self._leftover = np.empty(0, np.float32)
         self._active = True
 
     def stop(self):
@@ -1210,7 +1226,24 @@ class WebAudioStream:
     def data(self, x):
         self._data = x
         if self._active:
-            try:
-                self.callback(self._data, None, None, None)
-            except Exception as e:  # noqa: BLE001
-                _LOGGER.error("%s", e)
+            for block in self._blocks(x):
+                try:
+                    self.callback(block, None, None, None)
+                except Exception as e:  # noqa: BLE001
+                    _LOGGER.error("%s", e)
+
+    def _blocks(self, samples: np.ndarray) -> list[np.ndarray]:
+        """The blocks these samples complete.
+
+        LedFx takes each block as 1/blocks_per_second of audio, but a browser
+        sends blocks of its own size (1024 samples). A client that gave no
+        sample rate is trusted to send them at LedFx's rate.
+        """
+        sample_rate = WEB_AUDIO_CLIENTS.get(self.client)
+        if sample_rate is None:
+            return [samples]
+        size = sample_rate // self._blocks_per_second
+        waiting = np.concatenate((self._leftover, samples))
+        filled = len(waiting) // size * size
+        self._leftover = waiting[filled:]
+        return [waiting[start : start + size] for start in range(0, filled, size)]
