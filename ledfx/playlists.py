@@ -15,7 +15,7 @@ import time
 from contextlib import nullcontext
 from typing import TypedDict
 
-from ledfx.configuration.fields import EnumSource, LiveIds
+from ledfx.configuration.fields import EnumSource, LiveIds, PlaylistIdStr
 from ledfx.configuration.models import Playlist
 from ledfx.errors import SafeMode, ensure_writable
 from ledfx.events import (
@@ -246,6 +246,8 @@ class PlaylistManager:
         )
 
     async def delete(self, pid: str) -> bool:
+        """Delete a playlist, and save. It stops first if it is running, and
+        is no longer the startup playlist. False when there is none."""
         # If the playlist to delete is currently active, stop it first so the
         # runner doesn't keep referencing a playlist that will be removed.
         try:
@@ -258,11 +260,19 @@ class PlaylistManager:
 
         async with self._lock:
             if pid in self._playlists:
-                del self._playlists[pid]
-                self._core.config.playlists.pop(pid, None)
+                self._remove(pid)
                 self._core.config_store.request_save()
                 return True
             return False
+
+    def _remove(self, playlist_id: str) -> None:
+        """Drop a playlist, and the startup setting if it names it. Does not
+        stop the playlist, and does not save."""
+        del self._playlists[playlist_id]
+        config = self._core.config
+        config.playlists.pop(playlist_id, None)
+        if config.startup_playlist_id == playlist_id:
+            config.startup_playlist_id = PlaylistIdStr("")
 
     # Runtime controls
     async def _runner(self, pid: str):
