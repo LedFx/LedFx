@@ -64,8 +64,10 @@ def name_in_use(
 ) -> Conflict:
     """The Conflict for a name the {kind} holder_id, called holder_name,
     already has."""
+    article = "An" if kind[0] in "aeiou" else "A"
     return Conflict(
-        f'A {kind} called "{holder_name}" already exists ({holder_id})', loc=loc
+        f'{article} {kind} called "{holder_name}" already exists ({holder_id})',
+        loc=loc,
     )
 
 
