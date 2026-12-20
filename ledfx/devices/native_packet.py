@@ -142,7 +142,8 @@ class ConnectionlessOutput(Generic[FrameSenderT]):
         # as a keepalive only it knows the time of.
         self._sender_skips_repeats = isinstance(sender, PacedOutput)
         # The last frame sent without an error, while the sender skips
-        # repeats.
+        # repeats: None once a repeat of it failed
+        # (_forget_repeat_that_failed).
         self._last_frame_sent: NDArray[np.generic] | None = None
 
     def send(self, frame: NDArray[np.generic]) -> None:
@@ -161,6 +162,7 @@ class ConnectionlessOutput(Generic[FrameSenderT]):
                 raise OutputLost(
                     f"every send failed for {failing_for:.0f} s: {error}"
                 ) from error
+            self._forget_repeat_that_failed(frame)
             return
         if self._remember_frame_sent(frame):
             self._every_send_failing_since = None
@@ -172,6 +174,14 @@ class ConnectionlessOutput(Generic[FrameSenderT]):
             # No send failed for the whole quiet spell.
             self._every_send_failing_since = None
             self._peer_reports.report_reachable()
+
+    def _forget_repeat_that_failed(self, frame: NDArray[np.generic]) -> None:
+        """After the send of frame failed: if it repeated the last frame
+        sent, the sender tried it as a keepalive. That is still due, so
+        the sender cannot skip the next frame, even the same one."""
+        last_frame_sent = self._last_frame_sent
+        if last_frame_sent is not None and np.array_equal(frame, last_frame_sent):
+            self._last_frame_sent = None
 
     def _remember_frame_sent(self, frame: NDArray[np.generic]) -> bool:
         """Remember frame, whose send raised nothing, as the last one sent,
@@ -210,6 +220,11 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[FrameSenderT]]):
         after _validate_configuration."""
         raise NotImplementedError
 
+    def _quiet_before_reachable(self) -> float:
+        """Seconds with no failed send before the device shows online
+        again. Called with device_lock held, after _make_sender."""
+        return QUIET_BEFORE_REACHABLE_S
+
     @override
     def config_updated(self, config: NetworkedDevice.Config) -> None:
         super().config_updated(config)
@@ -226,8 +241,14 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[FrameSenderT]]):
             try:
                 self._validate_configuration()
                 sender = self._make_sender(destination)
+                quiet_before_reachable = self._quiet_before_reachable()
             except ValueError as error:
                 # A config that can never build a sender (one stored before
                 # the check): retrying it would fail the same way.
                 raise OutputUnsupported(str(error)) from error
-        return ConnectionlessOutput(sender, self._supervisor, self.name)
+        return ConnectionlessOutput(
+            sender,
+            self._supervisor,
+            self.name,
+            quiet_before_reachable=quiet_before_reachable,
+        )
