@@ -151,7 +151,7 @@ class AudioService:
         only."""
         source = self._finished_source()
         if source is not None:
-            source.melbanks.update_config(melbanks.model_dump())
+            source.change_melbanks(melbanks)
 
     def reconcile_sendspin_always_on(self) -> None:
         """Keep the stream open while Sendspin's always-on asks for it, and

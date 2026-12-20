@@ -1,0 +1,134 @@
+"""Melbank settings changed while audio runs act as they do after a restart,
+from the next block on, in everything that reads the melbanks."""
+
+import copy
+from collections.abc import Iterator
+from unittest.mock import MagicMock
+
+import aubio
+import numpy as np
+import pytest
+
+from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import MelbanksConfig
+from ledfx.configuration.plugin import PluginConfig
+from ledfx.effects.audio import (
+    AudioAnalysisSource,
+    AudioInputSource,
+    AudioReactiveEffect,
+    pre_emphasis_filter,
+)
+from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
+from tests.test_audio_idle_stop import keep_config
+from tests.test_utilities.virtuals_core import running_core
+
+BIRD = VirtualIdStr("dj bird")  # all of the strip (seed_standard)
+HOP = MIC_RATE // 60
+
+
+@pytest.fixture
+def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    monkeypatch.setattr(AudioInputSource, "update_config", keep_config)
+    # The stream counts as open, so a source opens no device.
+    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", True)
+    monkeypatch.setattr(
+        AudioInputSource,
+        "_volume_filter",
+        copy.deepcopy(AudioInputSource._volume_filter),
+    )
+    yield from running_core(monkeypatch)
+
+
+def playing_source(core: MagicMock) -> AudioAnalysisSource:
+    """A source with the core's melbank settings, as on an open stream."""
+    source = AudioAnalysisSource(core, {}, core.audio_service)
+    # What _activate_inner sets up for a stream.
+    source.delay_queue = None
+    source.pre_emphasis = pre_emphasis_filter(core.config.melbanks.coeffs_type)
+    source._phase_vocoder = aubio.pvoc(FFT_SIZE, HOP)
+    source._frequency_domain_null = aubio.cvec(FFT_SIZE)
+    return source
+
+
+def listening_effect(
+    core: MagicMock, source: AudioAnalysisSource
+) -> AudioReactiveEffect:
+    """An effect that stretches the melbank over its pixels."""
+    core.virtuals.set_effect(BIRD, "equalizer", PluginConfig.model_validate({}))
+    effect = core.virtuals.get_or_raise(BIRD).active_effect
+    assert isinstance(effect, AudioReactiveEffect)
+    effect.audio = source
+    source.subscribe(effect._audio_data_updated)
+    return effect
+
+
+def play_a_block(source: AudioAnalysisSource) -> None:
+    rng = np.random.default_rng(0)
+    block = (0.1 * rng.standard_normal(HOP)).astype(np.float32)
+    source._audio_sample_callback(block, HOP, None, None)
+
+
+def bands_read(
+    source: AudioAnalysisSource, effect: AudioReactiveEffect
+) -> tuple[object, ...]:
+    """The bands that the powers, the volume beat and the effect read."""
+    return (
+        source.freq_mel_slices,
+        source.beat_max_mel_index,
+        effect._melbank_min_idx,
+        effect._melbank_max_idx,
+    )
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ({"samples": 24}, {"samples": 64}),
+        ({"samples": 64}, {"samples": 24}),
+        ({"coeffs_type": "matt_mel"}, {"coeffs_type": "mel"}),
+    ],
+)
+def test_a_change_acts_as_a_restart_does(
+    core: MagicMock, before: dict[str, object], after: dict[str, object]
+) -> None:
+    core.config.melbanks = MelbanksConfig.model_validate(before)
+    source = playing_source(core)
+    effect = listening_effect(core, source)
+    play_a_block(source)
+
+    source.change_melbanks(MelbanksConfig.model_validate(after))
+    play_a_block(source)
+    bands_after_the_change = bands_read(source, effect)
+
+    restarted = playing_source(core)
+    core.virtuals.get_or_raise(BIRD).clear_effect()
+    effect = listening_effect(core, restarted)
+    play_a_block(restarted)
+    assert bands_after_the_change == bands_read(restarted, effect)
+
+
+def test_the_banks_stay_whole_until_the_next_block(core: MagicMock) -> None:
+    """The audio thread may be in the middle of a block."""
+    source = playing_source(core)
+    in_use = source.melbanks
+
+    source.change_melbanks(MelbanksConfig.model_validate({"samples": 64}))
+    assert source.melbanks is in_use
+    assert [len(bank) for bank in in_use.melbanks] == [24, 24, 24]
+
+    play_a_block(source)
+    assert [len(bank) for bank in source.melbanks.melbanks] == [64, 64, 64]
+
+
+def test_a_new_type_brings_its_pre_emphasis(core: MagicMock) -> None:
+    source = playing_source(core)
+    source.change_melbanks(MelbanksConfig.model_validate({"coeffs_type": "mel"}))
+    play_a_block(source)
+
+    impulse = np.zeros(HOP, np.float32)
+    impulse[0] = 1.0
+    assert source.pre_emphasis is not None
+    source.pre_emphasis.reset()
+    np.testing.assert_array_equal(
+        source.pre_emphasis(impulse).copy(), pre_emphasis_filter("mel")(impulse)
+    )

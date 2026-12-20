@@ -31,7 +31,7 @@ from ledfx.configuration.fields import (
     EnumSource,
     register_enum_source,
 )
-from ledfx.configuration.models import AudioConfig, replace_model
+from ledfx.configuration.models import AudioConfig, MelbanksConfig, replace_model
 from ledfx.effects import Effect
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import MIC_RATE, Melbanks
@@ -1564,7 +1564,7 @@ class AudioAnalysisSource(AudioInputSource):
         self.initialise_analysis()
 
         # Subscribe functions to be run on every frame of audio
-        self.subscribe(self.melbanks)
+        self.subscribe(self._update_melbanks)
         self.subscribe(self.pitch)
         self.subscribe(self.onset)
         self.subscribe(self.bar_oscillator)
@@ -1580,6 +1580,7 @@ class AudioAnalysisSource(AudioInputSource):
             self.melbanks = Melbanks(
                 self._ledfx, self, self._ledfx.config.melbanks.model_dump()
             )
+            self._chosen_melbanks = self.melbanks
 
         fft_params = (
             self._config.fft_size,
@@ -1639,6 +1640,19 @@ class AudioAnalysisSource(AudioInputSource):
         self.freq_power_filter = ExpFilter(
             np.zeros(len(self.freq_max_mels)), alpha_decay=0.2, alpha_rise=0.97
         )
+        self._index_melbanks()
+
+        self.beat_min_percent_diff = 0.5
+        self.beat_min_time_since = 0.1
+        self.beat_min_amplitude = 0.5
+        self.beat_power_history_len = int(self._config.sample_rate * 0.2)
+
+        self.beat_prev_time = time.time()
+        self.beat_power_history = deque(maxlen=self.beat_power_history_len)
+
+    def _index_melbanks(self) -> None:
+        """Find the bands of the melbanks that freq_power and
+        volume_beat_now read."""
         self.freq_mel_indexes = []
 
         for freq in self.freq_max_mels:
@@ -1683,13 +1697,19 @@ class AudioAnalysisSource(AudioInputSource):
             ),
         )
 
-        self.beat_min_percent_diff = 0.5
-        self.beat_min_time_since = 0.1
-        self.beat_min_amplitude = 0.5
-        self.beat_power_history_len = int(self._config.sample_rate * 0.2)
+    def change_melbanks(self, melbanks: MelbanksConfig) -> None:
+        """Build melbanks with new settings. The audio thread takes them at
+        its next block (_update_melbanks), so no block sees half a change."""
+        self._chosen_melbanks = Melbanks(self._ledfx, self, melbanks.model_dump())
 
-        self.beat_prev_time = time.time()
-        self.beat_power_history = deque(maxlen=self.beat_power_history_len)
+    def _update_melbanks(self) -> None:
+        """The first subscriber to each block. Audio thread."""
+        chosen = self._chosen_melbanks
+        if self.melbanks is not chosen:
+            self.melbanks = chosen
+            self._index_melbanks()
+            self.pre_emphasis = pre_emphasis_filter(chosen.melbanks_config.coeffs_type)
+        self.melbanks()
 
     def update_config(self, config):
         old_config = getattr(self, "_config", None)
@@ -2004,6 +2024,8 @@ class AudioReactiveEffect(Effect):
         super().__init__(ledfx, config)
         # protect against possible deactivate race condition
         self.audio = None
+        # The melbanks the cached band indexes below were worked out for.
+        self._indexed_melbanks: Melbanks | None = None
 
     def activate(self, channel):
         _LOGGER.info("Activating AudioReactiveEffect.")
@@ -2034,6 +2056,9 @@ class AudioReactiveEffect(Effect):
             # A frame can arrive while activate is still subscribing: the
             # source is stored once subscribe returns it.
             if self.is_active and self.audio is not None:
+                if self._indexed_melbanks is not self.audio.melbanks:
+                    self.clear_melbank_freq_props()
+                    self._indexed_melbanks = self.audio.melbanks
                 self.audio_data_updated(self.audio)
 
     def audio_data_updated(self, data):

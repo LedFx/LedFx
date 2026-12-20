@@ -5,6 +5,7 @@ import os
 import shutil
 import tracemalloc
 from collections.abc import Callable, Iterator
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -195,10 +196,14 @@ def test_global_settings_are_not_persisted_per_melbank():
 
 async def test_api_sets_normalisation_and_rebuilds_the_melbanks():
     """PUT /api/config {"melbanks": {...}} is how a user switches it on."""
-    ledfx, melbanks = _melbanks()
+    ledfx, _ = _melbanks()
     ledfx.hosts = list[str]()
     source = MagicMock(spec=AudioAnalysisSource)
-    source.melbanks = melbanks
+    source._ledfx = ledfx
+    source._config = AudioConfig()
+    source.change_melbanks.side_effect = partial(
+        AudioAnalysisSource.change_melbanks, source
+    )
     give_audio_source(ledfx, source)
     request = MagicMock(spec=web.Request, method="PUT")
     request.json = AsyncMock(
@@ -209,8 +214,9 @@ async def test_api_sets_normalisation_and_rebuilds_the_melbanks():
 
     assert json.loads(response.text or "")["status"] == "success"
     assert ledfx.config.melbanks.normalization == "pcen"
-    assert melbanks.melbanks_config.pcen_time_constant == 0.8
-    assert {p.normalization for p in melbanks.melbank_processors} == {"pcen"}
+    rebuilt = source._chosen_melbanks  # in use from the next audio block
+    assert rebuilt.melbanks_config.pcen_time_constant == 0.8
+    assert {p.normalization for p in rebuilt.melbank_processors} == {"pcen"}
     ledfx.config_store.request_save.assert_called_once()
 
 
