@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from ledfx.configuration.fields import EnumSource, LiveIds, VirtualIdStr
-from ledfx.configuration.models import Scene, SceneVirtual
+from ledfx.configuration.fields import EnumSource, LiveIds, SceneIdStr, VirtualIdStr
+from ledfx.configuration.models import Scene, SceneVirtual, replace_model
 from ledfx.configuration.presets import (
     configs_match,
     filter_config_for_comparison,
@@ -15,6 +15,7 @@ from ledfx.configuration.presets import (
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode, ensure_writable
 from ledfx.events import (
+    BaseConfigUpdateEvent,
     Event,
     SceneActivatedEvent,
     SceneDeletedEvent,
@@ -351,15 +352,42 @@ class SceneManager:
 
         return True
 
-    def destroy(self, scene_id):
-        """Deletes a scene"""
+    async def destroy(self, scene_id: str) -> None:
+        """Delete a scene and every stored reference to it, in one save:
+        playlist items (a playlist left with none is deleted, and stopped
+        if it is running), the startup and silence scenes, Spotify triggers
+        and QLC+ events."""
         ensure_writable(self._ledfx)
         self.cancel_pending(scene_id)
-        if not self._scenes.pop(scene_id, None):
+        if scene_id not in self._scenes:
             _LOGGER.warning("Cannot delete non-existent scene id: %s", scene_id)
             return
+        config = self._ledfx.config
+        was_silence_scene = config.silence_scene.scene_id == scene_id
+        with self._ledfx.config_store.transaction(virtuals=()):
+            self._ledfx.integrations.forget_scene(scene_id)
+            self._ledfx.playlists.forget_scene(scene_id)
+            if config.startup_scene_id == scene_id:
+                config.startup_scene_id = SceneIdStr("")
+            if was_silence_scene:
+                # Enabled with no scene, it would clear every virtual on
+                # silence, which the user never chose.
+                config.silence_scene = replace_model(
+                    config.silence_scene, scene_id=None, enabled=False
+                )
+            # Last, so that the delete can be tried again if a step before
+            # it fails.
+            del self._scenes[scene_id]
         self._ledfx.events.fire_event(SceneDeletedEvent(scene_id))
-        self.save_to_config()
+        if was_silence_scene:
+            # The silence scene controller hears this, and ends a silence
+            # scene that is active or about to be.
+            self._ledfx.events.fire_event(
+                BaseConfigUpdateEvent(
+                    {"silence_scene": {"scene_id": None, "enabled": False}}
+                )
+            )
+        await self._ledfx.playlists.stop_if_deleted()
 
     def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
         """Drop a removed virtual from every scene that names it, and save

@@ -92,6 +92,14 @@ class Spotify(Integration):
             if trigger_id in self._data[scene_id]:
                 del self._data[scene_id][trigger_id]
 
+    @override
+    def forget_scene(self, scene_id: str) -> bool:
+        """Drop the song triggers of a deleted scene."""
+        if scene_id not in self._data:
+            return False
+        del self._data[scene_id]
+        return True
+
     async def connect(self, msg=None):
         await super().connect()
 

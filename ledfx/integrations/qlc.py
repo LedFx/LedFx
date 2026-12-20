@@ -9,6 +9,7 @@ from typing import ClassVar
 
 import aiohttp
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
@@ -155,6 +156,20 @@ class QLC(Integration):
             event_type,
             event_filter,
         )
+
+    @override
+    def forget_scene(self, scene_id: str) -> bool:
+        """Delete the events that wait for a deleted scene. One with no
+        filter (stored as null) waits for every scene, and stays."""
+        events_of_scene = [
+            (event_type, event_filter)
+            for event_type, event_filter, _active, _payload in self._data
+            if isinstance(event_filter, dict)
+            and event_filter.get("scene_id") == scene_id
+        ]
+        for event_type, event_filter in events_of_scene:
+            self.delete_event(event_type, event_filter)
+        return bool(events_of_scene)
 
     def toggle_event(self, event_type, event_filter):
         """Toggle a payload linked to event on or off"""
