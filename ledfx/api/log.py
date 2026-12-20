@@ -9,7 +9,7 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.events import Event
+from ledfx.api.websocket_stop import call_on_stop, close_socket
 
 _LOGGER = logging.getLogger(__name__)
 LOG_HISTORY_MAXLEN = 30
@@ -25,6 +25,7 @@ class LogEndpoint(RestEndpoint):
     ENDPOINT_PATH = "/api/log"
 
     def __init__(self, ledfx):
+        super().__init__(ledfx)
         self.logwebsocket = LogWebsocket(ledfx, ledfx.log_queue.queue)
 
         # In-memory rate limit: {ip: last_post_time}
@@ -80,6 +81,8 @@ class LogEndpoint(RestEndpoint):
         return await self.bare_request_success({"status": "success"})
 
     async def get(self, request: web.Request) -> web.Response:
+        if self._ledfx.stopping:
+            return await self.invalid_request("LedFx is stopping", resp_code=503)
         return await self.logwebsocket.handle(request)
 
 
@@ -140,26 +143,21 @@ class LogWebsocket:
 
     async def handle(self, request: web.Request):
         """Handle the websocket connection"""
-        # close existing connection and sender if it exists
+        # Stop the existing connection and sender, if any. That connection's own
+        # handler closes its socket; waiting for that here would let a client
+        # that stopped reading keep every later one out.
         self.close()
-        if self._socket is not None:
-            await self._socket.close()
 
         socket = web.WebSocketResponse()
         await socket.prepare(request)
-        # Only a prepared socket can be closed by the next connection.
         self._socket = socket
         _LOGGER.info("Logging websocket opened")
 
         self._receiver_task = asyncio.current_task(loop=self._ledfx.loop)
-        self._sender_task = self._ledfx.loop.create_task(self._sender())
+        sender_task = self._ledfx.loop.create_task(self._sender())
+        self._sender_task = sender_task
 
-        def shutdown_handler(e):
-            self.close()
-
-        remove_listeners = self._ledfx.events.add_listener(
-            shutdown_handler, Event.LEDFX_SHUTDOWN
-        )
+        remove_listeners = call_on_stop(self._ledfx, self.close)
 
         try:
             while await socket.receive_json():
@@ -185,8 +183,12 @@ class LogWebsocket:
             remove_listeners()
 
             # Close the connection
-            await socket.close()
-            await self._sender_task
+            await close_socket(self._ledfx, socket)
+            # It may be waiting for the next log record. gather, as it raises
+            # CancelledError if it never started: the stop can begin while
+            # this websocket is opening.
+            sender_task.cancel()
+            await asyncio.gather(sender_task, return_exceptions=True)
 
             _LOGGER.info("Logging websocket closed")
 

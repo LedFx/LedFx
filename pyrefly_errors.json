@@ -575,13 +575,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`shutdown_handler` is missing an annotation for parameter `e`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/api/notification.py",
       "name": "implicit-any-parameter",
@@ -911,31 +904,10 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send_error` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send_event` is missing an annotation for parameter `event`",
-      "severity": "error"
-    },
-    {
       "column": 28,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`handle` is missing an annotation for parameter `request`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`shutdown_handler` is missing an annotation for parameter `e`",
       "severity": "error"
     },
     {
@@ -985,13 +957,6 @@
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`subscribe_event_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`notify_websocket` is missing an annotation for parameter `event`",
       "severity": "error"
     },
     {
