@@ -225,6 +225,26 @@ def test_v2_moves_spotify_triggers_replacing_the_stale_copy() -> None:
     ]
 
 
+def test_v2_keeps_the_triggers_spotify_already_has() -> None:
+    """LedFx 2.1.9 started on a config of this release: it left the triggers in
+    the Spotify entry, and put the ones made since in the scenes."""
+    stored: dict[str, object] = {
+        "s1": {"abc-1000": ["abc", "Song", 1], "old-5": ["old", "Old", 5]},
+        "s2": {"two-7": ["two", "Two", 7]},
+        "deleted": {"gone-9": ["gone", "Gone", 9]},
+    }
+    out = run_migrations(
+        _spotify_v1([{"id": "spotify", "type": "spotify", "data": stored}])
+    )
+    data = {
+        "s1": {"abc-1000": ["abc", "Song", 1000], "old-5": ["old", "Old", 5]},
+        "s2": {"two-7": ["two", "Two", 7]},
+    }
+    assert out["integrations"] == [{"id": "spotify", "type": "spotify", "data": data}]
+    # Running the steps again changes nothing.
+    assert run_migrations(out, from_version=1) == out
+
+
 def test_v2_strips_and_logs_triggers_without_a_spotify_entry(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -322,6 +342,20 @@ def test_v3_leaves_an_entry_that_has_a_transmission_alone(
 def test_v3_twice_is_v3_once(address: str) -> None:
     once = v2_to_v3({"devices": [_e131(address)]})
     assert v2_to_v3(once) == once
+
+
+@pytest.mark.parametrize("address", ["multicast", " MultiCast ", "239.255.0.1"])
+def test_v3_makes_a_unicast_device_with_a_multicast_address_multicast(
+    address: str,
+) -> None:
+    """An older LedFx keeps the transmission it finds, and edits only the
+    address. Unicast refuses such an address, so the device would not load."""
+    config = {"name": "Strip", "transmission": "unicast", "ip_address": address}
+    entry = {"id": "strip", "type": "e131", "config": config}
+    out = v2_to_v3({"devices": [entry]})
+    assert out["devices"] == [
+        {**entry, "config": {"name": "Strip", "transmission": "multicast"}}
+    ]
 
 
 def test_new_format_entries_without_a_schema_version_keep_their_transmission() -> None:

@@ -16,7 +16,7 @@ from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     run_migrations,
-    schema_version_of,
+    schema_version_on_disk,
 )
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
@@ -169,7 +169,7 @@ class ConfigStore:
             )
             return store
 
-        version = schema_version_of(raw)
+        version = schema_version_on_disk(raw)
         migrated = False
         backup_failed = False
         if version > CURRENT_SCHEMA_VERSION:
@@ -192,8 +192,6 @@ class ConfigStore:
                 "changes will not be saved"
             )
             _LOGGER.error(store.error)
-        # Also after a downgrade and re-upgrade: old builds write hosts back but keep
-        # schema_version 2, so the v2 step alone would not strip it.
         strip_envelope(raw)
         config = lenient_validate(LedFxConfig, raw, "", store.quarantine)
         if config is None:

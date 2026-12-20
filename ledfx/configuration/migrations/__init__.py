@@ -35,6 +35,16 @@ def schema_version_of(raw: dict[str, object]) -> int:
     return 0
 
 
+def schema_version_on_disk(raw: dict[str, object]) -> int:
+    """The schema_version to migrate config.json from: 0, the oldest, when an
+    older LedFx wrote the file last. LedFx 2.1.9 keeps a schema_version it
+    finds there, and writes its own formats beside it. It also writes "hosts",
+    which LedFx no longer does since it has schema versions."""
+    if "hosts" in raw:
+        return 0
+    return schema_version_of(raw)
+
+
 def run_migrations(
     raw: dict[str, object], from_version: int | None = None
 ) -> dict[str, object]:
