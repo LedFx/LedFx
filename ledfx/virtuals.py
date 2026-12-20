@@ -1,7 +1,7 @@
 import logging
 import threading
 import time
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from functools import cached_property
@@ -190,8 +190,9 @@ def repaired_frequency(config: VirtualConfig) -> VirtualConfig:
 
 def repaired_config(config: VirtualConfig) -> VirtualConfig:
     """config as stored data is repaired: the frequency range made valid (see
-    repaired_frequency) and a rotate on one row zeroed. For the load path and
-    legacy callers; the manager's request methods refuse such a config."""
+    repaired_frequency) and a rotate on one row zeroed. For the rows a device
+    measures (set_device_rows); the manager's request methods refuse such a
+    config."""
     config = repaired_frequency(config)
     if config.rows <= 1 and config.rotate != 0:
         config = replace_model(config, rotate=0)
@@ -1327,17 +1328,6 @@ class Virtual:
         entry = self.entry
         if entry is not None:
             entry.config = self._config
-
-    def update_config(self, changes: Mapping[str, object]) -> None:
-        """Merge changes into the config, validate the result and apply it.
-
-        Raises ValidationError, before changing anything, if the result is invalid.
-        A reversed or zero-width frequency range is repaired and rotate is
-        zeroed on one row (the manager's request methods refuse both).
-        """
-        old = self._config
-        new = repaired_config(replace_model(old, **changes))
-        self.replace_config(new)
 
     def replace_config(self, new: VirtualConfig) -> None:
         """Make new the config, as it is (no repair), and apply what changed."""
