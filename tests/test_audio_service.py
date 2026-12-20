@@ -312,14 +312,13 @@ def test_a_new_audio_config_without_a_source_may_start_sendspin(
 
 def test_new_melbank_settings_rebuild_the_sources_melbanks(core: MagicMock) -> None:
     source = MagicMock(spec=AudioAnalysisSource)
-    source.melbanks = MagicMock()
     give_audio_source(core, source)
 
     accepted = MelbanksConfig.model_validate({"normalization": "pcen"})
 
     core.audio_service.apply_melbanks_config(accepted)
 
-    source.melbanks.update_config.assert_called_once_with(accepted.model_dump())
+    source.change_melbanks.assert_called_once_with(accepted)
 
 
 def test_new_melbank_settings_without_a_source_wait_for_it(core: MagicMock) -> None:
