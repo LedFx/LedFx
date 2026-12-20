@@ -604,15 +604,9 @@ class BaseRegistry(ABC):
         self._save_config()
 
     def _save_config(self) -> None:
-        """Write the running config to the device's stored entry, and ask
-        for the config to be saved."""
-        store = getattr(getattr(self, "_ledfx", None), "config_store", None)
-        if store is None or not self.id:
-            return
-        entry = store.device_entry(self.id)
-        if entry is not None:
-            entry.config = self._config.as_dict()
-            store.request_save()
+        """Write the running config to the plugin's stored entry, and ask
+        for the config to be saved. Nothing here: Device, the one plugin
+        that changes its own config, writes its entry."""
 
     def __init_subclass__(cls, **kwargs):
         """Automatically register the class"""

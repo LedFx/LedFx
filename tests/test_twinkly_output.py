@@ -9,7 +9,8 @@ from ledfx_senders.encoders import RGBGather
 from numpy.typing import NDArray
 
 from ledfx.devices.twinkly_squares import TwinklyOutput, TwinklySquaresDevice
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 
 
 class FakeUDPClient:
@@ -116,7 +117,7 @@ async def test_a_twinkly_whose_frames_cannot_be_sent_shows_offline(
     config = TwinklySquaresDevice.Config.model_validate(
         {"name": "squares", "ip_address": "127.0.0.1", "panel_count": 1}
     )
-    device = TwinklySquaresDevice(device_core(), config)
+    device = TwinklySquaresDevice(device_context(), config)
     device.activate()
     await settle(device)
     assert device.online

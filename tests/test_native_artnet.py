@@ -15,7 +15,8 @@ from tests.native_sender_helpers import (
     make_device,
     sender_that_receives,
 )
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 
 
 async def test_busy_artnet_skips_without_layout_or_sender_mutation() -> None:
@@ -85,7 +86,7 @@ async def test_artnet_dns_transaction_success_and_failure() -> None:
     from concurrent.futures import ThreadPoolExecutor
 
     device = RecordingArtNet(
-        device_core(),
+        device_context(),
         ArtNetDevice.Config.model_validate(
             {"name": "dns", "ip_address": "127.0.0.1", "pixel_count": 4}
         ),
@@ -95,7 +96,9 @@ async def test_artnet_dns_transaction_success_and_failure() -> None:
     old = sender_that_receives(device, device.built)
     assert old is not None
     try:
-        with patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")):
+        with patch(
+            "ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.2")
+        ):
             await device.resolve_address()
             await settle(device)
 
@@ -114,7 +117,7 @@ async def test_artnet_dns_transaction_success_and_failure() -> None:
         # opened for an address the device no longer has.
         with (
             patch(
-                "ledfx.devices.look_up",
+                "ledfx.devices.context.look_up",
                 return_value=IPv4Address("127.0.0.3"),
             ),
             patch.object(

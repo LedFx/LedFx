@@ -13,7 +13,8 @@ import numpy as np
 import pytest
 
 from ledfx.devices.rpi_ws281x import RPI_WS281X
-from tests.test_utilities.device_output import device_core, settle, use_fast_retries
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle, use_fast_retries
 
 
 class StripRecord:
@@ -95,7 +96,7 @@ def strip_device(white_mode: str = "None") -> RPI_WS281X:
     config = RPI_WS281X.Config.model_validate(
         {"name": "strip", "pixel_count": 2, "gpio_pin": 18, "white_mode": white_mode}
     )
-    return RPI_WS281X(device_core(), config)
+    return RPI_WS281X(device_context(), config)
 
 
 async def test_a_strip_is_begun_off_the_loop_and_shows_each_frame() -> None:

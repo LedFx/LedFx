@@ -22,6 +22,7 @@ from ledfx.devices.wled import WLEDDevice
 from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _devices
+from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_lifx import a_matrix_on_the_network, tile
 from tests.test_utilities.fake_wled import fake_wled
@@ -47,6 +48,8 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     monkeypatch.setattr(Virtual, "thread_function", no_render)
     core = fake_ledfx()
     deliver_events(core)
+    # The devices' blocking calls run in the loop's default executor.
+    core.thread_executor = None
     install_virtuals(core)
     devices = _devices(core)
     devices._objects = {}
@@ -54,7 +57,7 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
         id=LAMP,
         type="dummy",
         config={"name": "lamp", "pixel_count": 50},
-        ledfx=core,
+        context=context_of_core(core),
     )
     add_virtual(core, "lamp", "lamp", [["lamp", 0, 49, False]], is_device="lamp")
     add_virtual(core, "half", "half", [["lamp", 25, 49, False]])
@@ -146,7 +149,7 @@ async def test_a_lifx_matrix_height_becomes_its_virtuals_saved_rows(
     config = LifxDevice.Config.model_validate(
         {"name": "lamp matrix", "ip_address": "127.0.0.1"}
     )
-    device = LifxDevice(ledfx, config)
+    device = LifxDevice(context_of_core(ledfx), config)
     device.__dict__["_id"] = "lamp"
     ledfx.config_store.request_save.reset_mock()
     with a_matrix_on_the_network([tile(0.0)]):
@@ -267,7 +270,7 @@ async def test_the_own_virtual_refit_onto_running_pixels_pauses_them(
         id=DeviceIdStr("porch"),
         type="dummy",
         config={"name": "porch", "pixel_count": 30},
-        ledfx=ledfx,
+        context=context_of_core(ledfx),
     )
     add_virtual(ledfx, "back", "back", [["porch", 0, 14, False]])
     add_virtual(ledfx, "porch-own", "porch", [["lamp", 0, 9, False]], is_device="porch")
@@ -293,7 +296,7 @@ async def test_a_wled_probe_that_finds_more_leds_refits_its_virtual(
         id=KITCHEN,
         type="wled",
         config={"name": "kitchen", "ip_address": "127.0.0.1", "pixel_count": 30},
-        ledfx=ledfx,
+        context=context_of_core(ledfx),
     )
     add_virtual(
         ledfx, "kitchen", "kitchen", [["kitchen", 0, 29, False]], is_device="kitchen"

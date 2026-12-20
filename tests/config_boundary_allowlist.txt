@@ -23,4 +23,4 @@ ledfx/api/virtual_presets.py:core-config:2
 ledfx/errors.py:config-store:1
 ledfx/nowplaying/service.py:config-store:1
 ledfx/nowplaying/service.py:config-write:1
-ledfx/utils.py:config-store:5
+ledfx/utils.py:config-store:4

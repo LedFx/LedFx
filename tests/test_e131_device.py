@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -8,18 +9,21 @@ from ledfx_senders import E131Sender, Frame
 from ledfx_senders.e131 import ChannelLayout
 from pydantic import ValidationError
 
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
 from tests.native_sender_helpers import CapturedE131Senders, sender_that_receives
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context, device_context_parts
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import core_device_frames
 
 
-def device() -> E131Device:
-    """An E1.31 device on the test's running loop. Call from an async test."""
+def device(context: DeviceContext | None = None) -> E131Device:
+    """An E1.31 device on context, or on a new one on the test's running
+    loop. Call from an async test."""
     result = E131Device(
-        device_core(),
-        E131Device.config_model().model_validate(
+        context if context is not None else device_context(),
+        E131Device.Config.model_validate(
             {"name": "test", "transmission": "multicast", "pixel_count": 1}
         ),
     )
@@ -130,7 +134,7 @@ async def test_unresolved_reconfiguration_and_deactivation_cannot_resurrect():
         return IPv4Address("127.0.0.1")
 
     with (
-        patch("ledfx.devices.look_up", side_effect=resolve),
+        patch("ledfx.devices.context.look_up", side_effect=resolve),
         patch("ledfx.devices.e131.E131Sender", side_effect=senders.build) as factory,
     ):
         d.activate()
@@ -152,7 +156,7 @@ async def test_unresolved_layout_change_activates_latest_layout():
     d.update_config({"transmission": "unicast", "ip_address": "test.invalid"})
     with (
         patch(
-            "ledfx.devices.look_up",
+            "ledfx.devices.context.look_up",
             new=AsyncMock(return_value=IPv4Address("127.0.0.1")),
         ),
         patch("ledfx.devices.e131.E131Sender", side_effect=senders.build),
@@ -199,12 +203,11 @@ async def test_maintenance_awaits_executor_and_stale_work_keeps_old_identity():
     from concurrent.futures import ThreadPoolExecutor
 
     senders = CapturedE131Senders()
-    d = device()
     with (
         ThreadPoolExecutor(max_workers=2) as executor,
         patch("ledfx.devices.e131.E131Sender", side_effect=senders.build),
     ):
-        d._ledfx.thread_executor = executor
+        d = device(device_context(executor=executor))
         d.activate()
         await settle(d)
         old = sender_that_receives(d, senders.built)
@@ -365,7 +368,7 @@ async def test_resolution_failure_marks_current_device_offline():
     d = device()
     d.update_config({"transmission": "unicast", "ip_address": "invalid.example"})
     with patch(
-        "ledfx.devices.look_up",
+        "ledfx.devices.context.look_up",
         new=AsyncMock(side_effect=OutputNotReady("DNS failed")),
     ):
         await d.resolve_address()
@@ -381,21 +384,24 @@ async def test_attached_virtual_render_and_config_callbacks_do_not_invert_locks(
     from ledfx.events import Event
     from ledfx.virtuals import Virtual
 
-    d = device()
+    parts = device_context_parts()
+    d = device(parts.context)
     d.__dict__["_id"] = "device"
+    # The virtual's own core: it finds the device through it.
+    virtual_core = MagicMock()
     virtual = Virtual(
-        d._ledfx,
+        virtual_core,
         VirtualConfig.model_validate({"name": "attached"}),
-        device_frames=core_device_frames(d._ledfx),
+        device_frames=core_device_frames(virtual_core),
     )
     virtual.__dict__["_id"] = "attached"
     virtual.is_device = d.id
     virtual._segments = [[d.id, 0, 0, False]]
-    d._ledfx.devices.get.return_value = d
-    d._ledfx.config_store.virtual_entry.return_value = None
-    d._ledfx.virtuals = MagicMock()
-    d._ledfx.virtuals.__iter__.return_value = (virtual.id,)
-    d._ledfx.virtuals.get.return_value = virtual
+    virtual_core.devices.get.return_value = d
+    virtual_core.config_store.virtual_entry.return_value = None
+    virtual_core.virtuals.__iter__.return_value = (virtual.id,)
+    virtual_core.virtuals.get.return_value = virtual
+    parts.virtuals.by_id[virtual.id] = virtual
     rendering, callback = threading.Event(), threading.Event()
 
     class BoundedLock:
@@ -419,7 +425,7 @@ async def test_attached_virtual_render_and_config_callbacks_do_not_invert_locks(
         # The device's callback into the virtuals is now this event.
         callback.set()
 
-    d._ledfx.events.fire_event.side_effect = report_geometry
+    parts.events.check_on_fire = report_geometry
 
     def render() -> None:
         with lock:
@@ -452,7 +458,7 @@ async def test_live_dns_replacement_retargets_wire_and_releases_callback_lock() 
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=senders.build),
-        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
+        patch("ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
         await settle(d)
@@ -471,7 +477,9 @@ async def test_live_dns_replacement_retargets_wire_and_releases_callback_lock() 
                 d.device_lock.release()
 
         try:
-            with patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")):
+            with patch(
+                "ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.2")
+            ):
                 await d.resolve_address()
                 await settle(d)
             with ThreadPoolExecutor(max_workers=1) as executor:
@@ -498,7 +506,7 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline() -> N
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=senders.build),
-        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
+        patch("ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
         await settle(d)
@@ -506,7 +514,9 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline() -> N
     assert old is not None
     try:
         with (
-            patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")),
+            patch(
+                "ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.2")
+            ),
             patch(
                 "ledfx.devices.e131.E131Sender", side_effect=OSError("candidate failed")
             ),
@@ -530,7 +540,7 @@ async def test_unchanged_dns_preserves_live_sender_and_frame_buffer() -> None:
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=senders.build),
-        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
+        patch("ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
         await settle(d)
@@ -538,7 +548,9 @@ async def test_unchanged_dns_preserves_live_sender_and_frame_buffer() -> None:
     assert old is not None
     try:
         with (
-            patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
+            patch(
+                "ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")
+            ),
             patch("ledfx.devices.e131.E131Sender") as constructor,
         ):
             await d.resolve_address()
@@ -556,7 +568,7 @@ async def test_inactive_dns_only_caches_endpoint_until_activation() -> None:
     d = device()
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
-        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")),
+        patch("ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.2")),
         patch("ledfx.devices.e131.E131Sender") as constructor,
     ):
         await d.resolve_address()
@@ -574,7 +586,7 @@ async def test_public_dns_stale_completion_cannot_resurrect_deactivated_sender()
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=senders.build),
-        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")),
+        patch("ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
         await settle(d)
@@ -586,7 +598,7 @@ async def test_public_dns_stale_completion_cannot_resurrect_deactivated_sender()
         return IPv4Address("127.0.0.2")
 
     with (
-        patch("ledfx.devices.look_up", side_effect=resolve),
+        patch("ledfx.devices.context.look_up", side_effect=resolve),
         patch("ledfx.devices.e131.E131Sender") as constructor,
     ):
         await d.resolve_address()
@@ -634,7 +646,7 @@ async def test_a_host_name_for_an_sacn_group_is_not_sent_to(
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.e131.E131Sender", side_effect=senders.build),
-        patch("ledfx.devices.look_up", return_value=IPv4Address("239.255.0.1")),
+        patch("ledfx.devices.context.look_up", return_value=IPv4Address("239.255.0.1")),
         caplog.at_level("WARNING", logger="ledfx.devices"),
     ):
         d.activate()
@@ -667,7 +679,7 @@ async def test_multicast_connects_without_a_lookup() -> None:
     d = device()
     with (
         patch(
-            "ledfx.devices.look_up",
+            "ledfx.devices.context.look_up",
             AsyncMock(side_effect=AssertionError("no lookup for multicast")),
         ),
         patch(
@@ -722,7 +734,7 @@ async def test_failing_maintenance_warns_once_until_it_works_again(
         raise OSError("network is unreachable")
 
     sender.service = failing_service
-    output = start_e131_output(sender, asyncio.get_running_loop(), None, "strip")
+    output = start_e131_output(sender, device_context(), "strip")
     try:
         with caplog.at_level(logging.DEBUG, logger="ledfx.devices.e131"):
             # Three service calls, 0.25 s apart.
@@ -754,3 +766,53 @@ async def test_editing_the_unused_address_keeps_a_multicast_output_open() -> Non
         assert factory.call_count == 1
         d.deactivate()
         await settle(d)
+
+
+async def cancel_until_done(tasks: set[asyncio.Task[object]]) -> None:
+    """Cancel tasks until they end, for at most about 5 s. A service task
+    that loses its cancel (the bug the next test catches) would otherwise
+    loop on and hang the test's teardown."""
+    for _attempt in range(50):
+        if not tasks:
+            return
+        for task in tasks:
+            task.cancel()
+        _done, tasks = await asyncio.wait(tasks, timeout=0.1)
+
+
+async def test_stopping_the_service_returns_when_the_call_in_flight_fails() -> None:
+    """stop_service cancels the service task while a service call runs; that
+    call then fails. The task must still end, and stop_service return."""
+    from ledfx.devices.e131 import start_e131_output
+
+    sender = capture(
+        ChannelLayout(3, 1, 510, 0), destination="127.0.0.1", source_name="strip"
+    )
+    in_flight = threading.Event()
+    # Set once the stop has cancelled the service task: the call fails
+    # only after the cancel, however late the test resumes.
+    cancel_requested = threading.Event()
+
+    def failing_after_the_cancel(now: float | None = None) -> None:
+        in_flight.set()
+        assert cancel_requested.wait(2)
+        raise OSError("network is unreachable")
+
+    sender.service = failing_after_the_cancel
+    tasks_before = asyncio.all_tasks()
+    output = start_e131_output(sender, device_context(), "strip")
+    try:
+        assert await asyncio.to_thread(in_flight.wait, 2)
+        stop = asyncio.ensure_future(output.stop_service())
+        # stop_service cancels the service task before its first await.
+        await asyncio.sleep(0)
+        cancel_requested.set()
+        # Bounded: a stop that never returns fails here, not at the job's
+        # timeout.
+        await asyncio.wait_for(stop, timeout=2)
+        # The stop returned after the service task ended: nothing the test
+        # started is still running.
+        assert asyncio.all_tasks() - tasks_before == set()
+    finally:
+        await cancel_until_done(asyncio.all_tasks() - tasks_before)
+        output.close()

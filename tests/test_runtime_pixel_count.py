@@ -1,9 +1,12 @@
 """Regressions for changing a device's pixel count while LedFx runs."""
 
+import asyncio
+from collections.abc import Iterator
 from ipaddress import IPv4Address
 from unittest.mock import MagicMock, patch
 
 import numpy as np
+import pytest
 
 from ledfx.configuration.models import VirtualConfig
 from ledfx.devices import Device
@@ -12,26 +15,35 @@ from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.transitions import Transitions
 from ledfx.virtuals import Virtual
 from tests.native_sender_helpers import CapturedE131Senders, sender_that_receives
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context, device_context_parts
+from tests.test_utilities.device_output import settle
 
 
-def _e131(pixel_count: int) -> E131Device:
-    ledfx = MagicMock()
-    ledfx.virtuals = dict[str, object]()
-    config = E131Device.config_model().model_validate(
+@pytest.fixture
+def idle_loop() -> Iterator[asyncio.AbstractEventLoop]:
+    """A loop that never runs: what a device schedules on it never happens."""
+    loop = asyncio.new_event_loop()
+    yield loop
+    loop.close()
+
+
+def _e131(pixel_count: int, loop: asyncio.AbstractEventLoop) -> E131Device:
+    """An E1.31 device on loop, which never runs: activating it sizes its
+    buffer, and opens no sender."""
+    config = E131Device.Config.model_validate(
         {"name": "e131", "ip_address": "10.0.0.1", "pixel_count": pixel_count}
     )
-    device = E131Device(ledfx, config)
+    device = E131Device(device_context(loop=loop), config)
     device._virtuals_objs = []
     return device
 
 
 def _e131_on_loop(pixel_count: int) -> E131Device:
     """An E1.31 device whose output opens on the test's running loop."""
-    config = E131Device.config_model().model_validate(
+    config = E131Device.Config.model_validate(
         {"name": "e131", "ip_address": "10.0.0.1", "pixel_count": pixel_count}
     )
-    device = E131Device(device_core(), config)
+    device = E131Device(device_context(), config)
     device._virtuals_objs = []
     return device
 
@@ -57,10 +69,12 @@ async def test_e131_pixel_count_change_resizes_channels() -> None:
         await settle(device)
 
 
-def test_pixel_count_change_resizes_device_buffer() -> None:
+def test_pixel_count_change_resizes_device_buffer(
+    idle_loop: asyncio.AbstractEventLoop,
+) -> None:
     # LEDFX-V2-REL-1WD: _pixels kept its old length, so clearing a segment
     # sized for the new count raised a broadcast error.
-    device = _e131(1)
+    device = _e131(1, idle_loop)
     Device.activate(device)  # the buffer only; no sACN sender
     device.update_config({"pixel_count": 4})
 
@@ -90,10 +104,11 @@ def test_transition_follows_effective_pixel_count() -> None:
     assert virtual.transitions.pixel_count == 1
 
 
-def test_shrinking_an_active_device_clears_its_old_segment() -> None:
+def test_shrinking_an_active_device_clears_its_old_segment(
+    idle_loop: asyncio.AbstractEventLoop,
+) -> None:
     # Shrinking resizes the buffer before the old segment is cleared.
-    device = _e131(4)
-    device._ledfx.config.flush_on_deactivate = True
+    device = _e131(4, idle_loop)
     Device.activate(device)  # the buffer only; no sACN sender
     device._segments = [["v", 0, 3]]
     device.update_config({"pixel_count": 2})
@@ -143,10 +158,10 @@ async def test_networked_device_virtual_callbacks_run_after_publication_unlocks(
 ):
     from ledfx.devices.ddp import DDPDevice
 
-    core = device_core()
+    parts = device_context_parts()
     d = DDPDevice(
-        core,
-        DDPDevice.config_model().model_validate(
+        parts.context,
+        DDPDevice.Config.model_validate(
             {"name": "DDP", "ip_address": "127.0.0.1", "pixel_count": 1}
         ),
     )
@@ -165,9 +180,9 @@ async def test_networked_device_virtual_callbacks_run_after_publication_unlocks(
             d.lock.release()
 
     # The device's callback into the virtuals is now the geometry event.
-    core.events.fire_event.side_effect = assert_published_and_unlocked
+    parts.events.check_on_fire = assert_published_and_unlocked
     d.update_config({"pixel_count": 2, "ip_address": "127.0.0.2"})
-    core.events.fire_event.assert_called_once()
+    assert len(parts.events.fired) == 1
     Device.deactivate(d)
 
 
@@ -179,8 +194,8 @@ async def test_networked_device_failed_publication_restores_destination_and_conf
     from ledfx.devices.ddp import DDPDevice
 
     d = DDPDevice(
-        device_core(),
-        DDPDevice.config_model().model_validate(
+        device_context(),
+        DDPDevice.Config.model_validate(
             {"name": "DDP", "ip_address": "127.0.0.1", "pixel_count": 1}
         ),
     )

@@ -11,6 +11,7 @@ from numpy.typing import NDArray
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.devices import Device, DeviceManager
 from ledfx.virtuals import Virtual
+from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -26,7 +27,7 @@ SOLID: Mapping[str, object] = {"type": "singleColor", "config": {}}
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     monkeypatch.setattr(Virtual, "thread_function", no_render)
     core = install_virtuals(fake_ledfx({"flush_on_deactivate": True}))
-    core.devices = DeviceManager(core)
+    core.devices = DeviceManager(core, context_of_core(core))
     yield core
     stop_virtuals(core)
 
@@ -36,7 +37,10 @@ def lamp(
 ) -> list[NDArray[np.float64]]:
     """A 4 px dummy device "lamp"; returns the frames it flushes."""
     device = ledfx.devices.create(
-        id="lamp", type="dummy", config={"name": "lamp", "pixel_count": 4}, ledfx=ledfx
+        id="lamp",
+        type="dummy",
+        config={"name": "lamp", "pixel_count": 4},
+        context=context_of_core(ledfx),
     )
     assert isinstance(device, Device)
     frames: list[NDArray[np.float64]] = []

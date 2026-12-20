@@ -37,7 +37,8 @@ from ledfx.devices.lifx import (
 from ledfx.devices.output_supervisor import OutputLost
 from tests import conftest
 from tests.test_utilities.consts import SERVER_PATH
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_lifx import (
     MIRROR_LAYOUT,
     MIRROR_PRODUCT_ID,
@@ -272,7 +273,7 @@ def mirror_device() -> LifxDevice:
     config = LifxDevice.Config.model_validate(
         {"name": DEVICE_NAME, "ip_address": "127.0.0.1"}
     )
-    return LifxDevice(device_core(), config)
+    return LifxDevice(device_context(), config)
 
 
 async def test_connecting_a_mirror_streams_each_zone_to_its_buffer_position():

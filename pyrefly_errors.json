@@ -1611,13 +1611,6 @@
       "severity": "error"
     },
     {
-      "column": 31,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-attribute",
@@ -1699,13 +1692,6 @@
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
       "severity": "error"
     },
     {
@@ -1940,101 +1926,10 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/devices/adalight.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/adalight.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/ddp.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/ddp.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/dummy.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/dummy.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/e131.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/e131.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send_udp` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
       "column": 15,
       "path": "ledfx/devices/govee.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Govee.async_initialize` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
       "severity": "error"
     },
     {
@@ -3235,34 +3130,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/devices/nanoleaf.py",
       "name": "implicit-any-parameter",
@@ -3277,20 +3144,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/devices/rpi_ws281x.py",
       "name": "missing-module-attribute",
@@ -3302,34 +3155,6 @@
       "path": "ledfx/devices/rpi_ws281x.py",
       "name": "missing-module-attribute",
       "concise_description": "Could not import `WS2811_STRIP_RGB` from `rpi_ws281x`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
       "severity": "error"
     },
     {
@@ -3400,34 +3225,6 @@
       "path": "ledfx/devices/utils/rgbw_conversion.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `white_mode`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/wled.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/wled.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/zengee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/zengee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
       "severity": "error"
     },
     {

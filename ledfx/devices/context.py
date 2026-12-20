@@ -1,0 +1,172 @@
+"""What a device may use of the core: DeviceContext.
+
+The core builds one DeviceContext and the DeviceManager hands it to every
+device it creates, in place of the core itself. It holds its parts, so a
+test builds a real one (tests/test_utilities/device_context.py) instead of
+a mock of the whole core.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Callable
+from concurrent.futures import Executor
+from ipaddress import IPv4Address
+from typing import TYPE_CHECKING, Protocol, TypeVar, TypeVarTuple
+
+from ledfx.configuration.models import DeviceEntry, LedFxConfig
+from ledfx.configuration.plugin import PluginConfig
+from ledfx.devices.addresses import Host, look_up
+from ledfx.events import Events
+
+if TYPE_CHECKING:
+    from ledfx.virtuals import Virtual
+
+_LOGGER = logging.getLogger(__name__)
+
+# The result and the arguments of a call run_blocking runs.
+_T = TypeVar("_T")
+_Args = TypeVarTuple("_Args")
+
+
+class DeviceSettings(Protocol):
+    """The global settings devices read. Read at each use, not copied: an
+    API config update or an import changes them while devices run."""
+
+    @property
+    def flush_on_deactivate(self) -> bool:
+        """Whether a device sends a black frame when its last virtual stops."""
+        ...
+
+    @property
+    def create_segments(self) -> bool:
+        """WLED's default for making a virtual of each of its segments."""
+        ...
+
+
+class DeviceVirtuals(Protocol):
+    """The one VirtualManager lookup a device makes: the virtuals that have
+    segments on it, by id."""
+
+    def get(self, virtual_id: str, /) -> Virtual | None:
+        """The virtual with this id, or None. Safe from any thread."""
+        ...
+
+
+class DeviceEntries(Protocol):
+    """The config store, as far as a device writes its own stored entry."""
+
+    def device_entry(self, id: str) -> DeviceEntry | None:
+        """The stored entry of the device with this id, or None."""
+        ...
+
+    def request_save(self) -> None:
+        """Schedule a save. Safe from any thread."""
+        ...
+
+
+class _HasConfig(Protocol):
+    @property
+    def config(self) -> LedFxConfig: ...
+
+
+class CoreSettings:
+    """DeviceSettings read from the core's config at each use: an import
+    or a reset replaces the core's config object."""
+
+    def __init__(self, core: _HasConfig) -> None:
+        self._core = core
+
+    @property
+    def flush_on_deactivate(self) -> bool:
+        return self._core.config.flush_on_deactivate
+
+    @property
+    def create_segments(self) -> bool:
+        return self._core.config.create_segments
+
+
+class DeviceContext:
+    """What a device may use of the core. Built once by the core, and
+    shared by every device."""
+
+    def __init__(
+        self,
+        events: Events,
+        loop: asyncio.AbstractEventLoop,
+        executor: Executor | None,
+        settings: DeviceSettings,
+        virtuals: DeviceVirtuals,
+        entries: DeviceEntries,
+    ) -> None:
+        self._events = events
+        self._loop = loop
+        # None is the loop's default executor.
+        self._executor = executor
+        self._settings = settings
+        self._virtuals = virtuals
+        self._entries = entries
+
+    @property
+    def events(self) -> Events:
+        """The event bus, to fire device events. Safe from any thread."""
+        return self._events
+
+    @property
+    def loop(self) -> asyncio.AbstractEventLoop:
+        """The event loop, for the device's background tasks and to hand
+        work to it from another thread."""
+        return self._loop
+
+    @property
+    def settings(self) -> DeviceSettings:
+        """The global settings devices read."""
+        return self._settings
+
+    @property
+    def virtuals(self) -> DeviceVirtuals:
+        """The virtuals, to find those the device feeds."""
+        return self._virtuals
+
+    async def run_blocking(self, function: Callable[[*_Args], _T], *args: *_Args) -> _T:
+        """Run function(*args) in the executor, and return its result. A
+        waiter cancelled meanwhile still waits for the call to finish, then
+        is cancelled: the call may change the device (start a stream, open
+        a port), and what runs after the cancel must see that. A cancelled
+        waiter ends cancelled however the call ends: an error the call
+        raises then is logged at debug, not raised, so the cancel is not
+        lost. Loop only."""
+        call = self._loop.run_in_executor(self._executor, function, *args)
+        cancelled = False
+        # asyncio.wait never cancels the call, nor raises its error.
+        while not call.done():
+            try:
+                await asyncio.wait({call})
+            except asyncio.CancelledError:
+                cancelled = True
+        if cancelled:
+            if not call.cancelled() and call.exception() is not None:
+                _LOGGER.debug(
+                    "A blocking call failed after its waiter was cancelled",
+                    exc_info=call.exception(),
+                )
+            raise asyncio.CancelledError
+        return call.result()
+
+    def save_device_config(self, device_id: str, config: PluginConfig) -> None:
+        """Write config to the device's stored entry, and ask for a save:
+        what a device found out itself (a probed pixel count) outlives a
+        restart. Nothing is written for a device with no stored entry (one
+        being added, before the DeviceManager stores it)."""
+        entry = self._entries.device_entry(device_id)
+        if entry is not None:
+            entry.config = config.as_dict()
+            self._entries.request_save()
+
+    async def look_up(self, host: Host) -> IPv4Address:
+        """What host names now, looked up in the executor. Raises
+        OutputNotReady if it does not resolve in time; unlike
+        run_blocking, the wait stops at the timeout, and the resolver call
+        is left to finish in the executor. Loop only."""
+        return await look_up(host, self._executor)

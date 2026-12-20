@@ -7,7 +7,7 @@ import itertools
 from collections.abc import Sequence
 from contextlib import ExitStack
 from ipaddress import IPv4Address
-from typing import TYPE_CHECKING, Protocol, TypeVar
+from typing import Protocol, TypeVar
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -25,6 +25,7 @@ from typing_extensions import override
 
 from ledfx.devices.addresses import address_text
 from ledfx.devices.artnet import ArtNetDevice
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.e131 import (
     E131Device,
@@ -37,18 +38,15 @@ from ledfx.devices.open_pixel_control import OpenPixelControl
 from ledfx.devices.osc import OSCServerDevice
 from ledfx.devices.udp import UDPRealtimeDevice
 from ledfx.devices.wled import WLEDDevice, WLEDSender
-from ledfx.plugin_host import DeviceHost
 from ledfx.utils import BaseRegistry, extract_uint8_seq
-from tests.test_utilities.device_output import device_core, settle
-
-if TYPE_CHECKING:
-    from ledfx.core import LedFxCore
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 
 
 @BaseRegistry.no_registration
 class CaptureArtNet(ArtNetDevice):
-    def __init__(self, ledfx: "LedFxCore", config: ArtNetDevice.Config) -> None:
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: ArtNetDevice.Config) -> None:
+        super().__init__(context, config)
         # Every sender built, oldest first.
         self.built: list[ArtNetSender] = []
 
@@ -76,8 +74,8 @@ class CaptureArtNet(ArtNetDevice):
 
 @BaseRegistry.no_registration
 class CaptureOPC(OpenPixelControl):
-    def __init__(self, ledfx: DeviceHost, config: OpenPixelControl.Config) -> None:
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: OpenPixelControl.Config) -> None:
+        super().__init__(context, config)
         # Every sender built, oldest first.
         self.built: list[OPCSender] = []
 
@@ -95,8 +93,8 @@ class CaptureOPC(OpenPixelControl):
 
 @BaseRegistry.no_registration
 class CaptureOSC(OSCServerDevice):
-    def __init__(self, ledfx: DeviceHost, config: OSCServerDevice.Config) -> None:
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: OSCServerDevice.Config) -> None:
+        super().__init__(context, config)
         # Every sender built, oldest first.
         self.built: list[OSCSender] = []
 
@@ -143,8 +141,8 @@ class CapturedE131Senders:
 
 @BaseRegistry.no_registration
 class CaptureE131(E131Device):
-    def __init__(self, ledfx: DeviceHost, config: E131Device.Config) -> None:
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: E131Device.Config) -> None:
+        super().__init__(context, config)
         # Every sender built, oldest first.
         self.built: list[E131Sender] = []
 
@@ -161,9 +159,7 @@ class CaptureE131(E131Device):
             source_name=self.name,
         )
         self.built.append(sender)
-        return start_e131_output(
-            sender, self._ledfx.loop, self._ledfx.thread_executor, self.name
-        )
+        return start_e131_output(sender, self._context, self.name)
 
 
 CaptureDevice = CaptureArtNet | CaptureOPC | CaptureOSC | CaptureE131
@@ -222,8 +218,8 @@ class RecordingArtNet(ArtNetDevice):
     """An Art-Net device that builds real senders, and keeps every one it
     built, oldest first."""
 
-    def __init__(self, ledfx: "LedFxCore", config: ArtNetDevice.Config) -> None:
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: ArtNetDevice.Config) -> None:
+        super().__init__(context, config)
         self.built: list[ArtNetSender] = []
 
     @override
@@ -238,8 +234,8 @@ class RecordingWLED(WLEDDevice):
     """A WLED device that keeps every sender it builds (unwrapped),
     oldest first."""
 
-    def __init__(self, ledfx: DeviceHost, config: WLEDDevice.Config) -> None:
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: WLEDDevice.Config) -> None:
+        super().__init__(context, config)
         self.built: list[NativeSender] = []
 
     @override
@@ -267,7 +263,7 @@ async def make_device(
     """An active capture device at 127.0.0.1, its output open. Call it
     from an async test, and shut the device down at the end."""
     device = cls(
-        device_core(),
+        device_context(),
         cls.Config.model_validate(
             {
                 "name": "test",

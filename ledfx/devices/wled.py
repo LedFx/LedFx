@@ -1,9 +1,7 @@
-import asyncio
 import logging
 import math
 import os
 from abc import ABC, abstractmethod
-from concurrent.futures import Executor
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address
 from typing import Annotated, Literal, assert_never
@@ -17,6 +15,7 @@ from ledfx.configuration.fields import OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, Preparation, SubVirtual
 from ledfx.devices.addresses import address_text
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.ddp import DDPDevice, check_ddp_config, ddp_sender
 from ledfx.devices.e131 import (
     E131Device,
@@ -84,8 +83,7 @@ class SenderRuntime:
     every 0.25 s, on the loop and in the executor."""
 
     device_name: str
-    loop: asyncio.AbstractEventLoop
-    executor: Executor | None
+    context: DeviceContext
 
 
 class SyncMode(ABC):
@@ -207,9 +205,7 @@ class E131Mode(SyncMode):
         runtime: SenderRuntime,
     ) -> WLEDSender:
         sender = e131_sender(self.sender_config(wled), destination, runtime.device_name)
-        return start_e131_output(
-            sender, runtime.loop, runtime.executor, runtime.device_name
-        )
+        return start_e131_output(sender, runtime.context, runtime.device_name)
 
 
 @dataclass
@@ -273,8 +269,8 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self.sync_modes = SyncModes()
 
     @property
@@ -309,11 +305,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
 
     @override
     def _make_sender(self, destination: IPv4Address) -> WLEDSender:
-        runtime = SenderRuntime(
-            device_name=self.name,
-            loop=self._ledfx.loop,
-            executor=self._ledfx.thread_executor,
-        )
+        runtime = SenderRuntime(device_name=self.name, context=self._context)
         return self._sync_mode().open(self.config, destination, runtime)
 
     @override
@@ -357,7 +349,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             self._set_config_values(pixel_count=led_count, rgbw_led=rgbw)
         if led_count_changed:
             # Outside device_lock: the virtuals take their own locks.
-            self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
+            self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))
 
     @override
     def _probe_period(self) -> float | None:
@@ -396,7 +388,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
                 self.name,
             )
             return sub_virtuals
-        if self.config.create_segments or self._ledfx.config.create_segments:
+        if self.config.create_segments or self._context.settings.create_segments:
             try:
                 segments = await self.wled.get_segments()
             except (ValueError, KeyError, TypeError) as error:

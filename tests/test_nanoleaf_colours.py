@@ -14,7 +14,8 @@ from ledfx_senders import NanoleafSender
 from numpy.typing import NDArray
 
 from ledfx.devices.nanoleaf import NanoleafDevice, encode_nanoleaf_anim_data
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_nanoleaf import (
     TOKEN,
     CaptureNanoleafSenders,
@@ -146,7 +147,7 @@ async def streaming_panel(
                 "pixel_count": 2,
             }
         )
-        device = NanoleafDevice(device_core(), config)
+        device = NanoleafDevice(device_context(), config)
         with patch("ledfx.devices.nanoleaf.NanoleafSender", side_effect=capture.sender):
             device.activate()
             await settle(device)
@@ -184,7 +185,7 @@ async def test_no_output_opens_before_setup_reads_the_layout(sync_mode: str) -> 
                 "sync_mode": sync_mode,
             }
         )
-        device = NanoleafDevice(device_core(), config)
+        device = NanoleafDevice(device_context(), config)
         device.activate()
         await settle(device)
         assert not device.online

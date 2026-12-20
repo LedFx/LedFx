@@ -14,7 +14,8 @@ from typing_extensions import override
 
 from ledfx.devices.govee import Govee
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 
 STREAMING_ON = "uwABsQEK"
 STREAMING_OFF = "uwABsQAL"
@@ -94,7 +95,7 @@ def govee(**settings: object) -> Govee:
     config = Govee.Config.model_validate(
         {"name": "lamp", "ip_address": "127.0.0.1", "pixel_count": 1, **settings}
     )
-    return Govee(device_core(), config)
+    return Govee(device_context(), config)
 
 
 async def test_govee_streams_once_it_answers_and_stops_streaming_on_close() -> None:
@@ -253,7 +254,7 @@ async def test_two_govees_checking_their_status_at_once_both_stream() -> None:
     sockets = FakeSockets(SharedReplySocket())
     lamp = govee()
     strip = Govee(
-        device_core(),
+        device_context(),
         Govee.Config.model_validate(
             {"name": "strip", "ip_address": "127.0.0.2", "pixel_count": 1}
         ),

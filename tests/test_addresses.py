@@ -19,6 +19,7 @@ from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.devices.wled import WLEDDevice
 from ledfx.devices.zengee import ZenggeDevice
+from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
@@ -175,7 +176,7 @@ async def test_a_host_stored_before_it_was_normalised_is_saved_normalised(
     stored: str, normalised: str
 ) -> None:
     core = install_virtuals(fake_ledfx())
-    core.devices = DeviceManager(core)
+    core.devices = DeviceManager(core, context_of_core(core))
     entry = DeviceEntry(
         id="strip", type="ddp", config={"name": "strip", "ip_address": stored}
     )
@@ -188,7 +189,7 @@ async def test_adding_a_device_looks_up_its_host_normalised() -> None:
     # A trailing dot could make a DNS search suffix resolve a different
     # controller from the one the stored host names.
     core = install_virtuals(fake_ledfx())
-    core.devices = DeviceManager(core)
+    core.devices = DeviceManager(core, context_of_core(core))
     looked_up: list[str] = []
 
     async def resolve(host: str, executor: Executor | None) -> IPv4Address:
@@ -196,7 +197,7 @@ async def test_adding_a_device_looks_up_its_host_normalised() -> None:
         raise OutputNotReady(f"{host} does not resolve")
 
     with (
-        patch("ledfx.devices.look_up", side_effect=resolve),
+        patch("ledfx.devices.context.look_up", side_effect=resolve),
         pytest.raises(ValueError, match="Could not resolve"),
     ):
         await core.devices.add_new_device(

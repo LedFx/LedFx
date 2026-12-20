@@ -10,7 +10,8 @@ import numpy as np
 import pytest
 
 from ledfx.devices.nanoleaf import NanoleafDevice
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_nanoleaf import (
     TOKEN,
     CaptureNanoleafSenders,
@@ -32,7 +33,7 @@ def nanoleaf(panel: FakeNanoleaf, **settings: object) -> NanoleafDevice:
     config = NanoleafDevice.Config.model_validate(
         {"name": "panels", "ip_address": "127.0.0.1", "port": panel.port, **settings}
     )
-    return NanoleafDevice(device_core(), config)
+    return NanoleafDevice(device_context(), config)
 
 
 async def wait_until_closed(panel: FakeNanoleaf) -> None:

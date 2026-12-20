@@ -7,7 +7,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from ipaddress import IPv4Address
-from typing import TYPE_CHECKING, Annotated, Literal, cast
+from typing import Annotated, Literal, cast
 
 import numpy as np
 import requests
@@ -21,6 +21,7 @@ from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices import NetworkedDevice, Preparation
 from ledfx.devices.addresses import Host, address_text
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputLost,
@@ -28,9 +29,6 @@ from ledfx.devices.output_supervisor import (
     OutputUnsupported,
 )
 from ledfx.events import DeviceGeometryChangedEvent
-
-if TYPE_CHECKING:
-    from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -194,8 +192,8 @@ class HueDevice(NetworkedDevice[HueOutput]):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx: "LedFxCore", config: PluginConfig) -> None:
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: PluginConfig) -> None:
+        super().__init__(context, config)
         self._device_type = "Hue"
         # Zones whose stop failed: stopped before the next one starts, and
         # at shutdown. Loop only.
@@ -407,7 +405,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
             )
         if channel_count_changed:
             # Outside device_lock: the virtuals take their own locks.
-            self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
+            self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))
 
     def _zone_was_discovered(self) -> bool:
         """Whether the config holds a zone discovered before: its channels,

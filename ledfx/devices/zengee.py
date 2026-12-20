@@ -12,6 +12,7 @@ from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.addresses import Host
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
 
 _LOGGER = logging.getLogger(__name__)
@@ -83,8 +84,8 @@ class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self._device_type = "Zengge/MagicHome/FluxLED"
 
     @override

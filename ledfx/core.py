@@ -19,6 +19,7 @@ from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
+from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.effects import EffectRegistry
 from ledfx.errors import SafeMode
 from ledfx.events import (
@@ -487,10 +488,21 @@ class LedFxCore:
             max_items=cache_config.max_items,
         )
 
-        self.devices = DeviceManager(self)
         self.effects = EffectRegistry(self)
+        # Before the devices: their context looks virtuals up in it.
         self.virtuals = VirtualManager(
             self, CoreDeviceFrames(self.preview_sampler, self.events)
+        )
+        self.devices = DeviceManager(
+            self,
+            DeviceContext(
+                events=self.events,
+                loop=self.loop,
+                executor=self.thread_executor,
+                settings=CoreSettings(self),
+                virtuals=self.virtuals,
+                entries=self.config_store,
+            ),
         )
         # An effect setting that names a virtual lists this core's virtuals.
         register_enum_source("virtuals", self.virtuals.enum_source())

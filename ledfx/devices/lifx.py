@@ -34,6 +34,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_LEGACY, X_OMIT_DEFAULT, X_READONLY, Fps
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, Preparation, SubVirtual
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputLost,
@@ -481,8 +482,8 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self._device_type = "LIFX"
         # What the device last reported about itself, and the address it
         # reported it from; None until it has been detected. Guarded by
@@ -553,7 +554,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         # Outside device_lock: the virtuals take their own locks.
         if size_changed:
             # Refit the virtuals' segments to the detected size.
-            self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
+            self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))
         if detection.lifx_type == "matrix":
             self._report_matrix_rows()
 
@@ -674,7 +675,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         """
         if self.matrix_height < 1:
             return
-        self._ledfx.events.fire_event(
+        self._context.events.fire_event(
             DeviceGeometryChangedEvent(self.id, rows=self.matrix_height)
         )
 
@@ -720,7 +721,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         except (LifxError, OSError) as error:
             raise OutputNotReady(f"Connection failed: {error}") from error
         return LifxLightOutput(
-            device, self._ledfx.loop, self.name, self._fade_ms, self._supervisor
+            device, self._context.loop, self.name, self._fade_ms, self._supervisor
         )
 
     async def _open_animator(self, device: Light) -> LifxAnimatorOutput:

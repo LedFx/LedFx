@@ -11,7 +11,8 @@ import numpy as np
 from ledfx_senders.encoders import encode_openrgb
 
 from ledfx.devices.openrgb import OpenRGB
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 
 # How long a send to a stalled server blocks when it has no timeout.
 STALL_S = 3.0
@@ -106,7 +107,7 @@ def openrgb_device() -> OpenRGB:
     config = OpenRGB.Config.model_validate(
         {"name": "keyboard", "ip_address": "127.0.0.1", "pixel_count": 2}
     )
-    return OpenRGB(device_core(), config)
+    return OpenRGB(device_context(), config)
 
 
 async def test_openrgb_connects_off_the_loop_and_streams_in_direct_mode() -> None:
