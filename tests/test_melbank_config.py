@@ -1,6 +1,7 @@
 """Melbank and Melbanks hold typed, frozen config models."""
 
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -112,3 +113,25 @@ def test_melbank_frequencies_label_the_filters(
     np.testing.assert_array_less(
         np.abs(peaks - melbank.melbank_frequencies), MIC_RATE / FFT_SIZE
     )
+
+
+def test_melbanks_follow_a_min_volume_change():
+    """The melbanks are zeroed below the source's min_volume as it is now. A
+    change to the audio config replaces the source's config but keeps the
+    melbanks, which used to keep the old threshold until a restart."""
+    _, melbanks = _melbanks()  # min_volume 0.3
+    audio = melbanks._audio
+    audio._frequency_domain = None
+    audio._audio_stream_active = False
+    audio.volume = lambda filtered=True: 0.2
+    melbanks.melbank_processors = [MagicMock() for _ in melbanks.melbank_processors]
+
+    melbanks()
+    assert not any(p.called for p in melbanks.melbank_processors)
+
+    # As AudioInputSource.update_config does when min_volume is lowered.
+    audio._config = AudioConfig(min_volume=0.1)
+    melbanks()
+
+    assert melbanks.minimum_volume == 0.1
+    assert all(p.called for p in melbanks.melbank_processors)
