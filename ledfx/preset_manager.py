@@ -7,6 +7,7 @@ from ledfx.configuration.models import Preset
 from ledfx.configuration.presets import PresetCategory, resolve_preset
 from ledfx.errors import NotFound, ensure_writable
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, is_same_name, name_in_use
+from ledfx.now_playing_references import forget_preset
 from ledfx.utils import generate_id
 
 if TYPE_CHECKING:
@@ -91,15 +92,17 @@ class PresetManager:
         self._save()
 
     def delete(self, effect_type: str, preset_id: str) -> None:
-        """Delete a user preset, and save. The effect keeps its entry in
-        config.user_presets even when that was its last preset: v1 answers
-        differently for an effect that never had presets.
+        """Delete a user preset, and save once. The now-playing track text
+        stops using it. The effect keeps its entry in config.user_presets
+        even when that was its last preset: v1 answers differently for an
+        effect that never had presets.
 
         Raises NotFound when there is no such preset."""
         ensure_writable(self._ledfx)
         self._user_preset_or_raise(effect_type, preset_id)
-        del self._user_presets[effect_type][preset_id]
-        self._save()
+        with self._ledfx.config_store.transaction(virtuals=()):
+            del self._user_presets[effect_type][preset_id]
+            forget_preset(self._ledfx, effect_type, preset_id)
 
     def _names(self, effect_type: str) -> dict[str, str]:
         """The name of each user preset of effect_type, by its id."""
