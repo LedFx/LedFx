@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import EnumSource, LiveIds, VirtualIdStr
 from ledfx.configuration.models import Scene, SceneVirtual
 from ledfx.configuration.presets import (
     configs_match,
@@ -473,6 +473,13 @@ class SceneManager:
     def ids(self) -> list[str]:
         """The id of every scene, in stored order."""
         return list(self._scenes)
+
+    def enum_source(self) -> EnumSource:
+        """These scenes as the choices of a setting that names a scene (a
+        playlist item, the startup and silence scenes). An API write may
+        name only one of them, or none (""). The core registers it as the
+        "scenes" enum source."""
+        return EnumSource(options=self.ids, validate=LiveIds("scene", self.ids))
 
     def __iter__(self):
         return iter(self._scenes)

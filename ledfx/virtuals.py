@@ -14,6 +14,7 @@ from ledfx.color import build_gradient_config, parse_color, validate_color
 from ledfx.configuration.fields import (
     DeviceIdStr,
     EnumSource,
+    LiveIds,
     VirtualIdStr,
     register_enum_source,
 )
@@ -3090,10 +3091,13 @@ class VirtualManager:
         return [virtual.name for virtual in self._virtuals.values()]
 
     def enum_source(self) -> EnumSource:
-        """These virtuals as the choices of an effect setting that names a
-        virtual (radial's source_virtual), as the legacy /api/schema lists
-        them. The core registers it as the "virtuals" enum source."""
-        return EnumSource(options=self.ids, names=self.names)
+        """These virtuals as the choices of a setting that names a virtual
+        (radial's source_virtual, blender's mask), as the legacy /api/schema
+        lists them. An API write may name only one of them, or none (""). The
+        core registers it as the "virtuals" enum source."""
+        return EnumSource(
+            options=self.ids, names=self.names, validate=LiveIds("virtual", self.ids)
+        )
 
     @contextmanager
     def _making_way_for(

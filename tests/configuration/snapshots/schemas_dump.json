@@ -1391,7 +1391,8 @@
       "scene_id": {
        "anyOf": [
         {
-         "type": "string"
+         "type": "string",
+         "x-ledfx-enum-source": "scenes"
         },
         {
          "type": "null"

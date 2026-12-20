@@ -261,7 +261,7 @@ class SilenceSceneConfig(LedFxModel):
     """Settings for temporarily activating a scene while audio is silent."""
 
     enabled: bool = Field(False, description="Enable automatic silence scene handling")
-    scene_id: str | None = Field(
+    scene_id: SceneId | None = Field(
         None, description="Scene to activate after the configured silence timeout"
     )
     timeout_seconds: CoercedFloat = Field(
