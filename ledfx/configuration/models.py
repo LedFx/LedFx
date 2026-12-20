@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Annotated, Literal, NamedTuple, TypeVar
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -16,7 +17,7 @@ from pydantic.fields import ComputedFieldInfo, FieldInfo
 from pydantic.json_schema import JsonDict, SkipJsonSchema
 from typing_extensions import override
 
-from ledfx.color import validate_color
+from ledfx.color import validate_color, validate_color_or_gradient
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_LEGACY,
@@ -665,11 +666,16 @@ class NowPlayingConfig(LedFxModel):
     album_art: NowPlayingAlbumArt = NowPlayingAlbumArt()
 
 
+# A pad is drawn as it is, so one that does not parse, or a gradient with no
+# colour stops, is refused here rather than when it is drawn.
+PadColor = Annotated[str, AfterValidator(validate_color_or_gradient)]
+
+
 class VenuePad(LedFxModel):
     """A color-override pad: a solid color or a gradient string."""
 
-    color: str | None = Field(None, json_schema_extra=_UNSET)
-    gradient: str | None = Field(None, json_schema_extra=_UNSET)
+    color: PadColor | None = Field(None, json_schema_extra=_UNSET)
+    gradient: PadColor | None = Field(None, json_schema_extra=_UNSET)
 
 
 # The frontend's pad-grid editor caps each axis at 16. The bound also stops a

@@ -392,6 +392,24 @@ def validate_gradient(gradient: str) -> str:
     return gradient
 
 
+def validate_color_or_gradient(value: str) -> str:
+    """
+    Validates a colour or a gradient that is to be drawn as it is, such as a
+    colour override: a gradient with no colour stops parses, but there is
+    nothing to sample from it.
+
+    Returns:
+        str: value, unchanged.
+
+    Raises:
+        ValueError: If value is not a colour or a gradient with colours.
+    """
+    parsed = parse_gradient(value)
+    if isinstance(parsed, Gradient) and not parsed.colors:
+        raise ValueError(f"Gradient has no colours: {value}")
+    return value
+
+
 def resolve_gradient(value: str, gradients_collection) -> tuple[str, Gradient | None]:
     """Resolve a gradient input into a config string and an optional parsed Gradient.
 

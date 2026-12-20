@@ -179,7 +179,7 @@ def test_activate_override_gradient_pad(mgr: VenueManager, ledfx: MagicMock) -> 
     v1 = _add_virtual(ledfx, "v1")
     mgr.add_virtual(venue_id, "v1")
 
-    gradient = "linear-gradient(90deg, #ff0000, #0000ff)"
+    gradient = "linear-gradient(90deg, #ff0000 0%, #0000ff 100%)"
     mgr._venues[venue_id].color_pads.pads[0] = VenuePad(gradient=gradient)
 
     mgr.activate_override(venue_id, 0)
@@ -319,3 +319,42 @@ def test_invalid_override_falls_back_to_white_for_gradient_effects() -> None:
     with patch.object(Virtual, "id", "v"):
         virtual._apply_color_override_to_effect()
     virtual._active_effect.set_gradient_override.assert_called_once_with("#ffffff")
+
+
+@pytest.mark.parametrize(
+    "pad",
+    [
+        {"color": "not a colour"},
+        {"gradient": "linear-gradient(90deg,)"},
+    ],
+)
+def test_a_pad_that_draws_nothing_is_refused(pad: dict[str, str]) -> None:
+    with pytest.raises(ValidationError):
+        VenuePad.model_validate(pad)
+
+
+def test_a_venue_update_with_an_empty_gradient_pad_changes_nothing(
+    mgr: VenueManager,
+) -> None:
+    venue_id, venue = mgr.create(name="E", rows=1, cols=1)
+    with pytest.raises(ValidationError):
+        mgr.update(
+            venue_id,
+            {
+                "color_pads": {
+                    "rows": 1,
+                    "cols": 1,
+                    "pads": [{"gradient": "linear-gradient(90deg,)"}],
+                }
+            },
+        )
+    assert mgr.get(venue_id) == venue
+
+
+def test_an_empty_gradient_override_falls_back_to_white() -> None:
+    # A stored override from before pads were validated must not raise in
+    # the render path.
+    virtual = object.__new__(Virtual)
+    virtual._color_override = "linear-gradient(90deg,)"
+    with patch.object(Virtual, "id", "v"):
+        assert virtual._valid_color_override() == "#ffffff"
