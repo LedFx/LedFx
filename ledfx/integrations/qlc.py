@@ -5,7 +5,7 @@ import asyncio
 # import pkgutil
 import logging
 from collections.abc import Callable
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, NamedTuple
 
 import aiohttp
 from pydantic import Field
@@ -54,6 +54,30 @@ def with_scene_id(
     if isinstance(scene_id, str) and scenes.get(scene_id) is not None:
         return event_filter
     return with_id_of_named_scene(event_filter, scenes)
+
+
+class StoredEvent(NamedTuple):
+    """An event as an integration's data holds it."""
+
+    event_type: str
+    event_filter: dict[str, object] | None
+    active: object
+    payload: dict[str, object]
+
+
+def stored_event(entry: object) -> StoredEvent | None:
+    """The event that an entry of the stored data holds, or None for a
+    damaged entry."""
+    match entry:
+        case [
+            str() as event_type,
+            dict() | None as event_filter,
+            active,
+            dict() as payload,
+        ]:
+            return StoredEvent(event_type, event_filter, active, payload)
+        case _:
+            return None
 
 
 class QLC(Integration):
@@ -106,43 +130,45 @@ class QLC(Integration):
 
         self.restore_from_data(data)
 
-    def restore_from_data(self, data):
-        """Creates the event listeners from saved data"""
-        if data is not None:
-            try:
-                for entry in data:
-                    event_type, event_filter, active, qlc_payload = entry
-                    self.create_event(event_type, event_filter, active, qlc_payload)
-            except ValueError:
-                _LOGGER.error("Failed to restore QLC+ settings")
+    def restore_from_data(self, data: StoredData | None) -> None:
+        """Creates the event listeners from saved data. A damaged event is
+        logged and left out, and the others load."""
+        for entry in data or []:
+            event = stored_event(entry)
+            if event is None:
+                _LOGGER.warning("QLC+ left out a damaged stored event: %s", entry)
+                continue
+            self.create_event(
+                event.event_type, event.event_filter, event.active, event.payload
+            )
 
     @classmethod
     @override
     def with_scene_ids(cls, data: StoredData, scenes: "SceneManager") -> StoredData:
         """Older versions stored the scene's name in an event, as the frontend
         sent it, and the event was never sent. When there is an event with the
-        scene's id too, that one worked, and the one with the name goes."""
+        scene's id too, that one worked, and the one with the name goes. A
+        damaged event stays as it is."""
         if not isinstance(data, list):
             return data
-        stored_events = [
-            entry[:2] for entry in data if isinstance(entry, list) and len(entry) == 4
+        stored_filters = [
+            (event.event_type, event.event_filter)
+            for event in map(stored_event, data)
+            if event is not None
         ]
         updated_data: list[object] = []
         for entry in data:
-            match entry:
-                case [
-                    event_type,
-                    dict() as stored_filter,
-                    active,
-                    payload,
-                ]:
-                    event_filter = with_scene_id(stored_filter, scenes)
-                    if event_filter == stored_filter:
-                        updated_data.append(entry)
-                    elif [event_type, event_filter] not in stored_events:
-                        updated_data.append([event_type, event_filter, active, payload])
-                case _:
-                    updated_data.append(entry)
+            event = stored_event(entry)
+            if event is None or event.event_filter is None:
+                updated_data.append(entry)
+                continue
+            event_filter = with_scene_id(event.event_filter, scenes)
+            if event_filter == event.event_filter:
+                updated_data.append(entry)
+            elif (event.event_type, event_filter) not in stored_filters:
+                updated_data.append(
+                    [event.event_type, event_filter, event.active, event.payload]
+                )
         return updated_data
 
     def filter_of_event(
@@ -323,7 +349,16 @@ class QLC(Integration):
         for widget_id, value in qlc_payload.items():
             if client is None or self._client is not client:
                 return
-            await client.send(f"{int(widget_id)}|{value}")
+            try:
+                widget_number = int(widget_id)
+            except ValueError:
+                _LOGGER.warning(
+                    "QLC+ value %s not sent: %r is not the id of a widget",
+                    value,
+                    widget_id,
+                )
+                continue
+            await client.send(f"{widget_number}|{value}")
 
     async def connect(self):
         self._connect_generation += 1

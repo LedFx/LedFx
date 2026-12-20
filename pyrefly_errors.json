@@ -11320,13 +11320,6 @@
       "severity": "error"
     },
     {
-      "column": 33,
-      "path": "ledfx/integrations/qlc.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`restore_from_data` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
       "column": 28,
       "path": "ledfx/integrations/qlc.py",
       "name": "implicit-any-parameter",

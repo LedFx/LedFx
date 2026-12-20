@@ -2,6 +2,7 @@
 (GET's event_filters) and sends the name back; the event carries the id."""
 
 import asyncio
+import logging
 from collections.abc import Mapping, Sequence
 from unittest.mock import AsyncMock, MagicMock
 
@@ -144,8 +145,7 @@ async def test_the_other_settings_of_a_filter_are_kept() -> None:
 
 
 async def test_damaged_stored_events_are_kept_as_they_are() -> None:
-    """They stop the rest from loading, as before, but nothing is lost from
-    config.json."""
+    """Starting LedFx loses nothing from config.json."""
     stored = [
         ["scene_activated", {"scene_id": "Party"}, True, BLACKOUT],
         ["scene_activated", {"scene_id": "Movie Night"}],
@@ -157,9 +157,80 @@ async def test_damaged_stored_events_are_kept_as_they_are() -> None:
     assert entry.data == [by_id, *stored[1:]]
 
 
-async def test_a_damaged_event_does_not_replace_one_by_name() -> None:
+@pytest.mark.parametrize(
+    "damaged",
+    [
+        ["scene_activated", {"scene_id": "party"}],
+        5,
+        ["scene_activated", "party", True, BLACKOUT],
+        ["scene_activated", {"scene_id": "party"}, True, None],
+        [7, {"scene_id": "party"}, True, BLACKOUT],
+    ],
+    ids=[
+        "incomplete",
+        "not-a-list",
+        "filter-not-an-object",
+        "payload-not-an-object",
+        "type-not-a-text",
+    ],
+)
+async def test_a_damaged_event_does_not_stop_the_others(
+    damaged: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The events after it load too, so storing a new one keeps them."""
+    party = ["scene_activated", {"scene_id": "party"}, True, BLACKOUT]
+    every_scene = ["scene_activated", None, True, {"9": 1}]
+    core, qlc = await qlc_core([party, damaged, every_scene])
+    assert qlc.data == [party, every_scene]
+    (left_out,) = [r for r in caplog.records if str(damaged) in r.getMessage()]
+    assert left_out.levelno == logging.WARNING
+    assert await sent_when_activated(core, qlc, "party") == ["1|255", "9|1"]
+
+    body = {**scene_event("Movie Night"), "qlc_payload": {"2": 3}}
+    assert await request(core, "POST", body) == "success"
+    (entry,) = core.config.integrations
+    movie_night = ["scene_activated", {"scene_id": "movie-night"}, True, {"2": 3}]
+    assert entry.data == [party, every_scene, movie_night]
+
+
+async def test_a_value_without_a_widget_does_not_stop_the_others(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The frontend's dialog stores a slider's value under "undefined", beside
+    the ids of the widgets it is right about."""
+    from_the_frontend = {"1": 255, "undefined": 42, "9": 1}
+    core, qlc = await qlc_core([])
+    body = {**scene_event("Party"), "qlc_payload": from_the_frontend}
+    assert await request(core, "POST", body) == "success"
+    assert await sent_when_activated(core, qlc, "party") == ["1|255", "9|1"]
+    assert "undefined" in caplog.text
+
+    (stored,) = core.config.integrations
+    core, qlc = await qlc_core(stored.data)
+    assert await sent_when_activated(core, qlc, "party") == ["1|255", "9|1"]
+
+
+@pytest.mark.parametrize("payload", [5, "1", [1, 255]])
+async def test_a_payload_that_is_not_an_object_is_refused(payload: object) -> None:
+    """A start would leave it out as damaged."""
+    core, qlc = await qlc_core([])
+    body = {**scene_event("Party"), "qlc_payload": payload}
+    assert await request(core, "POST", body) == "failed"
+    assert qlc.data == []
+
+
+@pytest.mark.parametrize(
+    "damaged",
+    [
+        ["scene_activated", {"scene_id": "party"}],
+        ["scene_activated", {"scene_id": "party"}, True, "bad"],
+    ],
+    ids=["incomplete", "payload-not-an-object"],
+)
+async def test_a_damaged_event_does_not_replace_one_by_name(
+    damaged: list[object],
+) -> None:
     """It has the scene's id but no payload, so it never worked."""
-    damaged = ["scene_activated", {"scene_id": "party"}]
     core, _qlc = await qlc_core(
         [["scene_activated", {"scene_id": "Party"}, True, BLACKOUT], damaged]
     )
