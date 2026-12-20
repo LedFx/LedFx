@@ -1723,20 +1723,6 @@
       "severity": "error"
     },
     {
-      "column": 37,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unbound-name",
-      "concise_description": "`wled_name` may be uninitialized",
-      "severity": "error"
-    },
-    {
-      "column": 50,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unbound-name",
-      "concise_description": "`led_info` may be uninitialized",
-      "severity": "error"
-    },
-    {
       "column": 40,
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",

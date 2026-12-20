@@ -397,6 +397,8 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
                     "Device %s: its segments were not imported: %s", self.name, error
                 )
                 return sub_virtuals
+            if not segments:
+                return sub_virtuals
             isMatrix = segments[0].get("stopY", 0) > 0
             if len(segments) > 1 or isMatrix:
                 for seg in segments:

@@ -1895,6 +1895,59 @@ class VirtualManager:
         )
         return virtual
 
+    def add_for_device(
+        self,
+        device: Device,
+        sub_virtuals: Sequence[SubVirtual],
+        wled_matrix_rows: int | None = None,
+    ) -> None:
+        """Create and store a new device's own virtual, which spans the
+        whole device, and a virtual for each of its parts
+        (add_sub_virtuals): all of them or, when one fails, none. Like the
+        rest of device creation it runs in safe mode."""
+        config = self._ledfx.config
+        entries_before = list(config.virtuals)
+        ids_before = set(self._virtuals)
+        try:
+            self._add_own_virtual(device, wled_matrix_rows)
+            self.add_sub_virtuals(DeviceIdStr(device.id), sub_virtuals)
+        except BaseException:
+            config.virtuals = entries_before
+            for new_id in set(self._virtuals) - ids_before:
+                self.destroy(new_id)
+            raise
+
+    def _add_own_virtual(self, device: Device, wled_matrix_rows: int | None) -> None:
+        _LOGGER.info("Creating a virtual for device %s", device.name)
+        # A device that detected a matrix while it was set up (LIFX).
+        matrix_height = getattr(device, "matrix_height", 0)
+        if matrix_height > 1:
+            rows = matrix_height
+        elif wled_matrix_rows is not None:
+            rows = wled_matrix_rows
+        else:
+            rows = getattr(device.config, "rows", 1)
+        virtual = self.create(
+            id=generate_id(device.name),
+            config={
+                "name": device.name,
+                "icon_name": device.config.icon_name,
+                "rows": rows,
+            },
+            ledfx=self._ledfx,
+            is_device=device.id,
+        )
+        virtual.update_segments([[device.id, 0, device.pixel_count - 1, False]])
+        self._ledfx.config_store.add_virtual(
+            VirtualEntry(
+                id=virtual.id,
+                config=virtual.config,
+                segments=virtual.segments,
+                is_device=device.id,
+                auto_generated=False,
+            )
+        )
+
     def add_sub_virtuals(
         self, device_id: DeviceIdStr, sub_virtuals: Sequence[SubVirtual]
     ) -> None:
@@ -1905,10 +1958,10 @@ class VirtualManager:
         Each is named "<device name>-<part name>", spans the part's pixels,
         has no transition, is auto-generated, and records its device and
         part (part_of): a part that has a virtual is found by that link,
-        never by name. DeviceManager.add_new_device calls this once the
-        device and its own virtual exist; like the rest of device creation
-        it runs in safe mode, where the save is not written. Raises
-        NotFound for an unknown device."""
+        never by name. add_for_device calls this once the device and its own
+        virtual exist; like the rest of device creation it runs in safe
+        mode, where the save is not written. Raises NotFound for an unknown
+        device."""
         device = self._ledfx.devices.get(device_id)
         if device is None:
             raise NotFound("Device", device_id)
@@ -2456,12 +2509,13 @@ class VirtualManager:
     def _device_names(
         self, leaving_out: str | Literal[False] = False
     ) -> dict[str, str]:
-        """Each device's name by its id, leaving out the device whose id is
-        leaving_out (a virtual's is_device: False for a user virtual)."""
+        """The name of each device, and of each one being added, by its id,
+        leaving out the device whose id is leaving_out (a virtual's
+        is_device: False for a user virtual)."""
         return {
-            device.id: device.name
-            for device in self._ledfx.devices.values()
-            if device.id != leaving_out
+            device_id: name
+            for device_id, name in self._ledfx.devices.names().items()
+            if device_id != leaving_out
         }
 
     def _check_config(

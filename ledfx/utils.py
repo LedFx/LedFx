@@ -647,6 +647,11 @@ class BaseRegistry(ABC):
         """Returns the type for the object"""
         return getattr(self, "_type", None)
 
+    def identify(self, id: str, type: str) -> None:
+        """Give a new object its id and its type."""
+        self._id = id
+        self._type = type
+
 
 # The kind of object a RegistryLoader holds: a Device, an Effect and so on.
 RegistryObject = TypeVar("RegistryObject", bound=BaseRegistry)
@@ -717,14 +722,7 @@ class RegistryLoader(Generic[RegistryObject]):
             )
             return None
 
-        id = id or type
-
-        # Find the first valid id based on what is already in the registry
-        dupe_id = id
-        dupe_index = 1
-        while id in self._objects:
-            id = f"{dupe_id}-{dupe_index}"
-            dupe_index = dupe_index + 1
+        id = self._first_free_id(id or type)
 
         # Create the new object based on the registry entries and validate the schema.
         _cls = self._cls.registry().get(type)
@@ -756,13 +754,24 @@ class RegistryLoader(Generic[RegistryObject]):
         else:
             obj = _cls(*args, **kwargs)
 
-        # Attach some common properties
-        obj._id = id
-        obj._type = type
+        obj.identify(id, type)
 
         # Store the object into the internal list and return it
         self._objects[id] = obj
         return obj
+
+    def _first_free_id(self, wanted: str) -> str:
+        """wanted, or the first of "<wanted>-1", "<wanted>-2", ... that is
+        free."""
+        free_id = wanted
+        suffix = 1
+        while self._is_id_taken(free_id):
+            free_id = f"{wanted}-{suffix}"
+            suffix += 1
+        return free_id
+
+    def _is_id_taken(self, id: str) -> bool:
+        return id in self._objects
 
     def validate_leniently(
         self,
