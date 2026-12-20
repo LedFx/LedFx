@@ -1,6 +1,7 @@
 """A device whose receiver is gone shows offline, through the real native
 senders: one on loopback whose port closes, and opens again."""
 
+import asyncio
 import itertools
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -23,9 +24,9 @@ from tests.test_utilities.fake_nanoleaf import TOKEN, running_nanoleaf
 ProtocolName = Literal["DDP", "UDP", "E1.31", "Nanoleaf"]
 PROTOCOLS: list[ProtocolName] = ["DDP", "UDP", "E1.31", "Nanoleaf"]
 StreamingDevice = DDPDevice | UDPRealtimeDevice | E131Device | NanoleafDevice
-# Sends in which a closed port must have been noticed: the OS reports it
-# on a later send than the one it refused.
-MOST_SENDS = 50
+# Seconds in which a closed port must have been noticed: the OS reports it
+# on a later send than the one it refused, once its answer has come back.
+NOTICE_TIMEOUT_S = 5.0
 
 # Each frame is unlike the one before: the UDP realtime sender sends an
 # unchanged one only as a keepalive.
@@ -82,10 +83,12 @@ async def streaming_device(
                     ),
                 )
         with patch("ledfx.devices.e131.E131Sender", SocketE131Senders(port)):
-            device.activate()
-            await settle(device)
-            yield device
-            await device.async_shutdown()
+            try:
+                device.activate()
+                await settle(device)
+                yield device
+            finally:
+                await device.async_shutdown()
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
@@ -100,11 +103,10 @@ async def test_a_device_is_offline_from_its_receiver_closing_until_it_is_back(
             send_frame(device)
             assert receiver.recv(2048) and device.online
             receiver.close()
-            sends = 0
-            while device.online:
-                assert sends < MOST_SENDS, "a closed port was never noticed"
-                send_frame(device)
-                sends += 1
+            async with asyncio.timeout(NOTICE_TIMEOUT_S):
+                while device.online:
+                    send_frame(device)
+                    await asyncio.sleep(0.01)
             with udp_receiver(port) as receiver_back:
                 # The first may still report the closed port.
                 send_frame(device)
