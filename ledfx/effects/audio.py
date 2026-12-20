@@ -6,6 +6,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from functools import cache, cached_property, lru_cache
 from typing import Any, ClassVar, Protocol, cast
 
@@ -1430,6 +1431,20 @@ TEMPO_RANGE_BPM: dict[str, float] = {"slow": 90.0, "house": 128.0, "fast": 170.0
 
 # Seconds of silence (volume at or below min_volume) after which the beat
 # tracker starts afresh with the next sound.
+# Song sections, as aubio.sections reports them (SongSection.section).
+SECTION_OTHER, SECTION_BUILDUP, SECTION_DROP, SECTION_BREAKDOWN = 0, 1, 2, 3
+
+
+@dataclass(frozen=True)
+class SongSection:
+    """One audio block's reading of aubio-ledfx's section tracker."""
+
+    section: int  # SECTION_OTHER, SECTION_BUILDUP, SECTION_DROP or SECTION_BREAKDOWN
+    intensity: float  # 0 (breakdown) to 1 (drop)
+    riser: float  # 0 to 1: rises over the beats before an expected drop
+    drop_start: bool  # a drop starts on this block
+
+
 TEMPO_RESTART_SILENCE_S = 1.0
 
 # Analysis settings a running analysis takes without being rebuilt. A rebuild
@@ -1631,6 +1646,7 @@ class AudioAnalysisSource(AudioInputSource):
         self.subscribe(self.bar_oscillator)
         self.subscribe(self._volume_beat_tick)
         self.subscribe(self.freq_power)
+        self.subscribe(self._sections_tick)
 
         # ensure any new analysis callbacks are above this line
         self._subscriber_threshold = len(self._callbacks)
@@ -1699,6 +1715,10 @@ class AudioAnalysisSource(AudioInputSource):
         self._pitch_demand = Demand()
         self._volume_beat_demand = Demand()
         self._freq_power_demand = Demand()
+        # aubio's song-section tracker: built on the first read of sections()
+        # (with this analysis's window and hop), and only fed while read.
+        self._sections_demand = Demand()
+        self._sections: aubio.sections | None = None
 
         # freq power
         self.freq_power_raw = np.zeros(len(self.freq_max_mels))
@@ -1812,6 +1832,52 @@ class AudioAnalysisSource(AudioInputSource):
         self.volume_beat_now.cache_clear()
         self._volume_beat_compute.cache_clear()
         self.bar_oscillator.cache_clear()
+        self.sections.cache_clear()
+        self._sections_compute.cache_clear()
+
+    def _sections_tick(self) -> None:
+        """Keep aubio's section tracker fed while something reads sections()."""
+        if self._sections_demand.next_block():
+            self._sections_compute()
+
+    @cache  # noqa: B019
+    def _sections_compute(self) -> "SongSection | None":
+        finder = self._sections
+        if finder is None:
+            return None
+        self.bpm_beat_now()  # the tracker has run on this block: sections reads its beats
+        try:
+            finder(self.audio_sample(raw=True), self._tempo)
+        except (ValueError, TypeError) as e:
+            _LOGGER.warning("%s", e)
+            return None
+        drop_start = getattr(
+            finder, "get_drop_start", None
+        )  # not in every aubio-ledfx build
+        return SongSection(
+            section=int(finder.get_section()),
+            intensity=float(finder.get_intensity()),
+            riser=float(finder.get_riser()),
+            drop_start=bool(drop_start()) if drop_start is not None else False,
+        )
+
+    @cache  # noqa: B019
+    def sections(self) -> "SongSection | None":
+        """Where the song is, from aubio-ledfx's section tracker (aubio.sections):
+        the section, its intensity, the riser before an expected drop, and
+        whether a drop starts on this block. None when the installed
+        aubio-ledfx has no section tracker. The tracker reads the beat
+        tracker's beats; it is built on the first read and only fed while
+        something reads it."""
+        if self._sections is None:
+            make = getattr(aubio, "sections", None)
+            if make is None:
+                return None
+            self._sections = make(
+                self._config.fft_size, MIC_RATE // self._config.sample_rate, MIC_RATE
+            )
+        self._sections_demand.read()
+        return self._sections_compute()
 
     def _pitch_tick(self):
         """Keep aubio's pitch detector fed while something reads pitch()."""

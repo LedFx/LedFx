@@ -3412,6 +3412,89 @@
     "impulse_decay"
    ]
   },
+  "drop_pulse": {
+   "schema": {
+    "properties": {
+     "blur": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 10,
+      "title": "Blur",
+      "description": "Amount to blur the effect",
+      "default": 0.0
+     },
+     "flip": {
+      "type": "boolean",
+      "title": "Flip",
+      "description": "Flip the effect",
+      "default": false
+     },
+     "mirror": {
+      "type": "boolean",
+      "title": "Mirror",
+      "description": "Mirror the effect",
+      "default": false
+     },
+     "brightness": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "title": "Brightness",
+      "description": "Brightness of strip",
+      "default": 1.0
+     },
+     "background_color": {
+      "type": "color",
+      "gradient": false,
+      "title": "Background Color",
+      "description": "Apply a background color",
+      "default": "#000000"
+     },
+     "background_brightness": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "title": "Background Brightness",
+      "description": "Brightness of the background color",
+      "default": 1.0
+     },
+     "diag": {
+      "type": "boolean",
+      "title": "Diag",
+      "description": "Enable diagnostic logging",
+      "default": false
+     },
+     "advanced": {
+      "type": "boolean",
+      "title": "Advanced",
+      "description": false
+     },
+     "riser_floor": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "title": "Riser Floor",
+      "description": "Riser level from which the build shows",
+      "default": 0.05
+     },
+     "surge": {
+      "type": "number",
+      "minimum": 1.2,
+      "maximum": 6.0,
+      "title": "Surge",
+      "description": "How far the low end has to jump over its recent level to start a drop",
+      "default": 2.0
+     }
+    }
+   },
+   "id": "drop_pulse",
+   "name": "Drop Pulse",
+   "category": "Classic",
+   "uses_melbank_range": false,
+   "advanced_keys": [
+    "diag"
+   ]
+  },
   "energy": {
    "schema": {
     "properties": {
