@@ -112,6 +112,18 @@
       "/api/scenes",
       {
         "id": "plain",
+        "name": "stopper"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"A scene called \\\"Stopper\\\" already exists (stopper)\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "id": "plain",
         "scene_tags": 5
       }
     ],

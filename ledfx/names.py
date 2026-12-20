@@ -12,8 +12,10 @@ from collections.abc import Iterable, Mapping
 
 from ledfx.errors import Conflict
 
-# Where a clash is reported when the caller names no field.
-NAME_LOCATION: tuple[str, ...] = ("body", "config", "name")
+# Where a clash is reported: the name inside a config object (virtuals,
+# devices), or at the top of the request body (scenes, playlists).
+NAME_IN_CONFIG: tuple[str, ...] = ("body", "config", "name")
+NAME_IN_BODY: tuple[str, ...] = ("body", "name")
 
 
 def comparable_name(name: str) -> str:
@@ -34,7 +36,7 @@ def ensure_unique_name(
     existing: Mapping[str, str],
     exclude_id: str | None = None,
     *,
-    loc: tuple[str | int, ...] = NAME_LOCATION,
+    loc: tuple[str | int, ...] = NAME_IN_CONFIG,
 ) -> None:
     """Raise Conflict when a {kind} other than exclude_id is already called
     name.
