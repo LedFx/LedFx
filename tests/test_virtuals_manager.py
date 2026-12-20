@@ -118,7 +118,8 @@ def test_get_or_raise(ledfx: MagicMock) -> None:
 def test_add_stores_saves_and_fires(ledfx: MagicMock) -> None:
     virtual = ledfx.virtuals.add(VirtualConfig(name="Küche"))
     assert virtual.id == "k-che"
-    assert ledfx.virtuals.add(VirtualConfig(name="Küche")).id == "k-che-1"
+    # Another name that gives the same id.
+    assert ledfx.virtuals.add(VirtualConfig(name="K che")).id == "k-che-1"
     assert entry_ids(ledfx)[-2:] == ["k-che", "k-che-1"]
     assert ledfx.config.virtuals[-2].config is virtual.config
     ledfx.config_store.request_save.assert_called()
@@ -138,7 +139,9 @@ def test_add_refuses_a_reserved_id(ledfx: MagicMock, name: str) -> None:
 
 
 def test_a_generated_id_is_at_most_128_characters(ledfx: MagicMock) -> None:
-    ids = [ledfx.virtuals.add(VirtualConfig(name="a" * 300)).id for _ in range(12)]
+    # Names that differ only past the 128th character give the same id.
+    names = ["a" * 300 + str(number) for number in range(12)]
+    ids = [ledfx.virtuals.add(VirtualConfig(name=name)).id for name in names]
     assert len(set(ids)) == 12
     assert {len(i) for i in ids} == {128}
     assert ids[0] == "a" * 128

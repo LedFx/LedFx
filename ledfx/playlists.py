@@ -24,6 +24,7 @@ from ledfx.events import (
     PlaylistStartedEvent,
     PlaylistStoppedEvent,
 )
+from ledfx.names import NAME_IN_BODY, ensure_unique_name
 from ledfx.utils import generate_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -195,7 +196,9 @@ class PlaylistManager:
 
     async def create_or_replace(self, playlist: dict) -> dict:
         # If caller omitted an id, generate one from the provided name and
-        # ensure it's unique within current playlists.
+        # ensure it's unique within current playlists. A name another
+        # playlist has, ignoring case and surrounding spaces, raises
+        # Conflict and stores nothing.
         p = dict(playlist)  # work on a shallow copy
         if not p.get("id"):
             if not p.get("name") or not isinstance(p["name"], str):
@@ -212,11 +215,24 @@ class PlaylistManager:
         validated = playlist_model.model_dump()
         pid = validated["id"]
         async with self._lock:
+            self._check_name(playlist_model.name, pid)
             self._playlists[pid] = validated
             # persist to core config
             self._core.config.playlists[pid] = playlist_model
             self._core.config_store.request_save()
         return copy.deepcopy(validated)
+
+    def _check_name(self, name: str, playlist_id: str) -> None:
+        """Conflict when a playlist other than playlist_id is called name,
+        ignoring case and surrounding spaces. The playlist stored under
+        playlist_id may keep its name or change its case."""
+        names = {
+            stored_id: playlist["name"]
+            for stored_id, playlist in self._playlists.items()
+        }
+        ensure_unique_name(
+            "playlist", name, names, exclude_id=playlist_id, loc=NAME_IN_BODY
+        )
 
     async def delete(self, pid: str) -> bool:
         # If the playlist to delete is currently active, stop it first so the

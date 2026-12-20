@@ -810,10 +810,11 @@ SCENARIOS: dict[str, list[Step]] = {
     # A generated id is cut to 128 characters (a longer one cannot be addressed
     # in v2).
     "long_names": [
+        # Each pair are two names that give one id ("!" is dropped from it).
         ("POST", V, {"config": {"name": "a" * 130}}),
-        ("POST", V, {"config": {"name": "a" * 130}}),
+        ("POST", V, {"config": {"name": "a" * 130 + "!"}}),
         ("POST", V, {"config": {"name": "b" * 128}}),
-        ("POST", V, {"config": {"name": "b" * 128}}),
+        ("POST", V, {"config": {"name": "b" * 128 + "!"}}),
         ("GET", V, None),
     ],
     # Starting an effect on a paused virtual: what /api/config stores as active.

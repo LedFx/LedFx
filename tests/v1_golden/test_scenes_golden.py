@@ -176,13 +176,14 @@ SCENARIOS: dict[str, list[Step]] = {
         ("GET", f"{S}/fresh", None),
         # No virtuals: a snapshot of what every virtual runs now.
         put("plain", "activate"),
-        ("POST", S, {"name": "Fresh"}),
+        # "Fresh!" and "Fresh?" are new names that give the id of "Fresh".
+        ("POST", S, {"name": "Fresh!"}),
         ("GET", f"{S}/fresh-1", None),
         # snapshot wins over the virtuals sent with it.
         (
             "POST",
             S,
-            {"name": "Fresh", "snapshot": True, "virtuals": {"matrix": {}}},
+            {"name": "Fresh?", "snapshot": True, "virtuals": {"matrix": {}}},
         ),
         (
             "POST",
@@ -208,6 +209,8 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", S, Raw("{not json")),
         ("POST", S, {"name": "Bad action", "virtuals": {"dj bird": {"action": 5}}}),
         ("POST", S, {"name": "Bad tags", "virtuals": {}, "scene_tags": 5}),
+        # A name another scene has, ignoring case and surrounding spaces.
+        ("POST", S, {"name": " plain ", "virtuals": {}}),
         ("GET", S, None),
     ],
     # POST with an id updates that scene: only the fields it sends change.
@@ -232,6 +235,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", S, {"id": "plain", "snapshot": True}),
         ("GET", f"{S}/plain", None),
         ("POST", S, {"id": "nothere", "name": "Nothere"}),
+        ("POST", S, {"id": "plain", "name": "stopper"}),
         ("POST", S, {"id": "plain", "scene_tags": 5}),
         ("GET", f"{S}/plain", None),
     ],
@@ -241,6 +245,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("PUT", S, {"id": "plain", "action": "rename"}),
         ("PUT", S, {"id": "plain", "action": "rename", "name": 5}),
         ("PUT", S, {"id": "nothere", "action": "rename", "name": "X"}),
+        ("PUT", S, {"id": "plain", "action": "rename", "name": "STOPPER"}),
         ("GET", f"{S}/plain", None),
     ],
     "delete": [

@@ -111,8 +111,10 @@ class FindLifxEndpoint(RestEndpoint):
                     )
                 else:
                     try:
+                        # The label is the bulb's, not the user's choice: a
+                        # name in use is numbered rather than refused.
                         device_config = {
-                            "name": label,
+                            "name": self._ledfx.devices.first_free_name(label),
                             "ip_address": device.ip,
                             "serial": device.serial,
                         }

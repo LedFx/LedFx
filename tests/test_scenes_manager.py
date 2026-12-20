@@ -135,12 +135,13 @@ def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
 
 
 def test_create_never_replaces_a_scene(ledfx: MagicMock, scenes: SceneManager) -> None:
-    """A new scene takes the id its name makes, numbered past those taken."""
+    """A new scene takes the id its name makes, numbered past those taken.
+    The names differ: "Plain!" and "Plain?" give the id of "Plain"."""
     assert scenes.create(Scene(name="Fresh!")) == "fresh"
-    assert scenes.create(Scene(name="Plain")) == "plain-1"
-    assert scenes.create(Scene(name="plain")) == "plain-2"
+    assert scenes.create(Scene(name="Plain!")) == "plain-1"
+    assert scenes.create(Scene(name="Plain?")) == "plain-2"
     assert ledfx.config.scenes["plain"].name == "Plain"
-    assert ledfx.config.scenes["plain-2"].name == "plain"
+    assert ledfx.config.scenes["plain-2"].name == "Plain?"
     assert ledfx.config_store.request_save.call_count == 3
 
 
