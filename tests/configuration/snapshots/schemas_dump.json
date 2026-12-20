@@ -970,7 +970,7 @@
      "additionalProperties": false,
      "properties": {
       "enabled": {
-       "default": true,
+       "default": false,
        "title": "Enabled",
        "type": "boolean"
       },
@@ -1009,7 +1009,7 @@
       "track_text": {
        "$ref": "#/$defs/NowPlayingTrackText",
        "default": {
-        "enabled": true,
+        "enabled": false,
         "duration": 60,
         "virtual_ids": [],
         "preset": ""
@@ -1019,7 +1019,7 @@
       "album_art": {
        "$ref": "#/$defs/NowPlayingAlbumArt",
        "default": {
-        "enabled": true,
+        "enabled": false,
         "duration": 10,
         "virtual_ids": []
        },
@@ -1064,7 +1064,7 @@
      "additionalProperties": false,
      "properties": {
       "enabled": {
-       "default": true,
+       "default": false,
        "title": "Enabled",
        "type": "boolean"
       },
@@ -2073,6 +2073,11 @@
      "title": "Sendspin Always On",
      "type": "boolean"
     },
+    "now_playing_enabled": {
+     "default": false,
+     "title": "Now Playing Enabled",
+     "type": "boolean"
+    },
     "now_playing": {
      "$ref": "#/$defs/NowPlayingConfig",
      "default": {
@@ -2083,13 +2088,13 @@
       },
       "track_text": {
        "duration": 60,
-       "enabled": true,
+       "enabled": false,
        "preset": "",
        "virtual_ids": []
       },
       "album_art": {
        "duration": 10,
-       "enabled": true,
+       "enabled": false,
        "virtual_ids": []
       }
      },
