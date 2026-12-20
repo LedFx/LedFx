@@ -47,7 +47,7 @@ async def test_audio_api_reports_selected_sendspin_server(
 ):
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_ONLY", only)
     monkeypatch.setattr("ledfx.effects.audio.sd", None)
-    monkeypatch.setattr("ledfx.effects.audio.WEB_AUDIO_CLIENTS", set())
+    monkeypatch.setattr("ledfx.effects.audio.WEB_AUDIO_CLIENTS", {})
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_AVAILABLE", True)
     monkeypatch.setattr(
         "ledfx.effects.audio.SENDSPIN_SERVERS", {"music-room": {}, "other": {}}

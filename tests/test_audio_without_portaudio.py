@@ -62,7 +62,7 @@ def test_sendspin_only_skips_working_portaudio_and_web_audio(tmp_path: Path) -> 
         os.environ["LEDFX_SENDSPIN_ONLY"] = "1"
         from ledfx.effects import audio
 
-        audio.WEB_AUDIO_CLIENTS.add("browser-tab")
+        audio.WEB_AUDIO_CLIENTS["browser-tab"] = None
         audio.SENDSPIN_AVAILABLE = True
         audio.SENDSPIN_SERVERS["test"] = {"server_url": "ws://test/sendspin"}
         assert audio._load_sounddevice() is None
