@@ -455,6 +455,11 @@ def generate_title(id):
     return re.sub("[^a-zA-Z0-9]", " ", id).title()
 
 
+# The device id of a segment that is a gap: pixels of the effect that go to
+# no device (see ledfx.virtuals.is_gap).
+GAP = "gap"
+
+
 def is_gap_device(device) -> bool:
     """
     Check if a device is a fake gap device used for discontiguous mappings.

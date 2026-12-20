@@ -167,6 +167,29 @@ async def test_patch_refuses_segments_it_would_repair(
     core.config_store.request_save.assert_not_called()
 
 
+async def test_patch_takes_a_gap_and_refuses_one_past_the_limit(
+    v2_client: Client,
+) -> None:
+    segments = [_segment("strip", 0, 4), _segment("gap", 5, 9)]
+    resp = await v2_client.patch(BIRD, json={"segments": segments})
+    assert resp.status == 200
+    body = await resp.json()
+    assert body["segments"][1] == {
+        "device_id": "gap",
+        "start": 5,
+        "end": 9,
+        "invert": False,
+    }
+    assert body["pixel_count"] == 10
+
+    # As many pixels as #2045 reports, a million to each.
+    segments = [_segment(f"gap-{n}", 0, 1_000_000) for n in range(20)]
+    resp = await v2_client.patch(BIRD, json={"segments": segments})
+    assert resp.status == 422
+    (error,) = (await resp.json())["errors"]
+    assert error["loc"] == ["body", "segments", 0, "end"]
+
+
 async def test_patch_accepts_a_gap_segment_beyond_any_range(v2_client: Client) -> None:
     resp = await v2_client.patch(BIRD, json={"segments": [_segment("gap-1", 0, 500)]})
     assert resp.status == 200
