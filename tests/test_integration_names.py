@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from ledfx.errors import Conflict, NotFound
+from ledfx.errors import Conflict, Invalid, NotFound
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.qlc import QLC
 from tests.test_integrations_manager import CONFIG
@@ -40,6 +40,16 @@ async def test_a_new_integration_may_not_take_a_name_in_use(
         core.integrations.add("spotify", {"name": name})
     assert stored_names(core) == before
     assert core.integrations.get("qlc-1") is None
+    core.config_store.request_save.assert_not_called()
+
+
+async def test_an_integration_needs_a_name(core: MagicMock) -> None:
+    before = stored_names(core)
+    with pytest.raises(Invalid, match="An integration needs a name"):
+        core.integrations.add("spotify", {"name": " "})
+    with pytest.raises(Invalid, match="An integration needs a name"):
+        await core.integrations.update("spotify", {"name": ""})
+    assert stored_names(core) == before
     core.config_store.request_save.assert_not_called()
 
 

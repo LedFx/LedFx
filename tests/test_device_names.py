@@ -16,7 +16,7 @@ from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import VirtualConfig, replace_model
 from ledfx.devices import Device, DeviceManager, SubVirtual
 from ledfx.devices.wled import WLEDDevice
-from ledfx.errors import Conflict, SafeMode
+from ledfx.errors import Conflict, Invalid, SafeMode
 from ledfx.virtuals import MAX_ID_LENGTH
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -69,6 +69,16 @@ async def test_a_new_device_may_not_take_a_name_in_use(
     with pytest.raises(Conflict, match="already exists"):
         await core.devices.add_new_device("dummy", {"name": name, "pixel_count": 5})
     assert [device.id for device in core.devices.values()] == ["desk"]
+    assert stored_names(core) == before
+
+
+async def test_a_device_needs_a_name(core: MagicMock) -> None:
+    before = stored_names(core)
+    with pytest.raises(Invalid, match="A device needs a name"):
+        await core.devices.add_new_device("dummy", {"name": " ", "pixel_count": 5})
+    with pytest.raises(Invalid, match="A device needs a name"):
+        core.devices.update_device_config(desk(core), {"name": ""})
+    assert (desk(core).name, own_virtual_name(core)) == ("Desk", "Desk")
     assert stored_names(core) == before
 
 

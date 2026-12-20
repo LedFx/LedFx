@@ -54,7 +54,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
-from ledfx.names import ensure_unique_name, first_free_name, is_same_name
+from ledfx.names import ensure_unique_name, first_free_name, keeps_its_name
 from ledfx.preview import DeviceFrames
 from ledfx.temporary_effects import (
     PreviousEffect,
@@ -2486,7 +2486,7 @@ class VirtualManager:
         if renamed is None:
             ensure_unique_name("virtual", name, self._names())
             ensure_unique_name("device", name, self._device_names())
-        elif not is_same_name(name, renamed.name):
+        elif not keeps_its_name(renamed.name, name):
             ensure_unique_name("virtual", name, self._names(), exclude_id=renamed.id)
             ensure_unique_name(
                 "device", name, self._device_names(leaving_out=renamed.is_device)

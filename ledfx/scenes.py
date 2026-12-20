@@ -68,8 +68,9 @@ class SceneManager:
         from its name ("my-scene"), numbered past the ids already taken
         ("my-scene-1", "my-scene-2", ...). Returns the id.
 
-        Raises Conflict when another scene has the name, ignoring case and
-        surrounding spaces; nothing is stored then."""
+        Raises Invalid when the name is blank, and Conflict when another
+        scene has it, ignoring case and surrounding spaces; nothing is
+        stored then."""
         ensure_writable(self._ledfx)
         self._check_name(scene.name)
         name_id = generate_id(scene.name)
@@ -86,8 +87,9 @@ class SceneManager:
     def replace(self, scene_id: str, scene: Scene) -> None:
         """Store scene as the new definition of scene_id, and save.
 
-        Raises NotFound when there is no such scene, and Conflict when the
-        new definition takes another scene's name."""
+        Raises NotFound when there is no such scene, Invalid when the new
+        definition takes the name away, and Conflict when it takes another
+        scene's name."""
         ensure_writable(self._ledfx)
         replaced_scene = self.get(scene_id)
         if replaced_scene is None:
@@ -101,9 +103,9 @@ class SceneManager:
     def rename(self, scene_id: str, name: str) -> None:
         """Give scene_id a new name, and save. Its id stays the same.
 
-        Raises NotFound when there is no such scene, Conflict when another
-        scene has the name, and ValidationError for a name the Scene model
-        refuses (the name is then unchanged)."""
+        Raises NotFound when there is no such scene, Invalid when the name
+        is blank, Conflict when another scene has it, and ValidationError
+        for a name the Scene model refuses (the name is then unchanged)."""
         ensure_writable(self._ledfx)
         scene = self.get(scene_id)
         if scene is None:

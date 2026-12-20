@@ -6,11 +6,14 @@ spaces: "Kitchen" and " kitchen " are the same name. A device and a
 virtual are different kinds, so a device and its own virtual share their
 name. Only creating and renaming check it: a stored config that already
 holds two such names loads as it is.
+
+A name may not be blank either: nothing but spaces can't be read or chosen
+in a list. That too is only checked when creating and renaming.
 """
 
 from collections.abc import Iterable, Mapping
 
-from ledfx.errors import Conflict
+from ledfx.errors import Conflict, Invalid
 
 # Where a clash is reported: the name inside a config object (virtuals,
 # devices), or at the top of the request body (scenes, playlists).
@@ -35,6 +38,15 @@ def is_blank(name: str) -> bool:
     return name.strip() == ""
 
 
+def keeps_its_name(stored_name: str, name: str) -> bool:
+    """Whether name, given to something called stored_name, keeps its
+    name: unchanged, or with only its case or surrounding spaces changed.
+    A stored blank name is kept only as it is."""
+    if name == stored_name:
+        return True
+    return not is_blank(name) and is_same_name(stored_name, name)
+
+
 def ensure_unique_name(
     kind: str,
     name: str,
@@ -43,21 +55,29 @@ def ensure_unique_name(
     *,
     loc: tuple[str | int, ...] = NAME_IN_CONFIG,
 ) -> None:
-    """Raise Conflict when a {kind} other than exclude_id is already called
-    name.
+    """Raise Invalid when name is blank, and Conflict when a {kind} other
+    than exclude_id is already called name.
 
     existing maps the id of each {kind} to its name. exclude_id is the one
-    being renamed, which may keep its name or change its case, even when a
-    config stored before names were unique gives another the same name."""
+    being renamed, which may keep its name or change its case, even when it
+    was stored before names were checked: blank, or with the name of
+    another. A stored blank name may only be kept as it is."""
     if (
         exclude_id is not None
         and exclude_id in existing
-        and is_same_name(existing[exclude_id], name)
+        and keeps_its_name(existing[exclude_id], name)
     ):
         return
+    if is_blank(name):
+        raise Invalid(f"{_with_article(kind)} needs a name", loc=loc)
     for other_id, other_name in existing.items():
         if other_id != exclude_id and is_same_name(other_name, name):
             raise name_in_use(kind, other_id, other_name, loc=loc)
+
+
+def _with_article(kind: str) -> str:
+    article = "An" if kind[0] in "aeiou" else "A"
+    return f"{article} {kind}"
 
 
 def name_in_use(
@@ -69,9 +89,8 @@ def name_in_use(
 ) -> Conflict:
     """The Conflict for a name the {kind} holder_id, called holder_name,
     already has."""
-    article = "An" if kind[0] in "aeiou" else "A"
     return Conflict(
-        f'{article} {kind} called "{holder_name}" already exists ({holder_id})',
+        f'{_with_article(kind)} called "{holder_name}" already exists ({holder_id})',
         loc=loc,
     )
 

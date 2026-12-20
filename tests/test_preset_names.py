@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.configuration.models import Preset
-from ledfx.errors import Conflict
+from ledfx.errors import Conflict, Invalid
 from ledfx.preset_manager import PresetManager
 from tests.test_utilities.virtuals_core import running_core
 
@@ -50,6 +50,32 @@ def test_a_name_that_would_overwrite_another_preset_is_refused(
     before = rainbow_presets(ledfx)
     with pytest.raises(Conflict, match='A preset called "Slow" already exists'):
         presets.create_or_replace("rainbow", "Slow!", {"speed": 9.0})
+    assert rainbow_presets(ledfx) == before
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def test_a_stored_preset_without_a_name_may_not_get_another_blank_name(
+    ledfx: MagicMock, presets: PresetManager
+) -> None:
+    """A blank name gives the id "default"."""
+    ledfx.config.user_presets["rainbow"]["default"] = Preset.model_construct(
+        name="", config={"speed": 1.0}
+    )
+    presets.create_or_replace("rainbow", "", {"speed": 2.0})
+    before = rainbow_presets(ledfx)
+    with pytest.raises(Invalid, match="A preset needs a name"):
+        presets.create_or_replace("rainbow", "  ", {"speed": 9.0})
+    assert rainbow_presets(ledfx) == before
+
+
+def test_a_preset_needs_a_name(ledfx: MagicMock, presets: PresetManager) -> None:
+    """Also when a preset has the id a blank name gives, "default"."""
+    ledfx.config.user_presets["rainbow"]["default"] = Preset(name="Default", config={})
+    before = rainbow_presets(ledfx)
+    with pytest.raises(Invalid, match="A preset needs a name"):
+        presets.create_or_replace("rainbow", " ", {"speed": 9.0})
+    with pytest.raises(Invalid, match="A preset needs a name"):
+        presets.rename("rainbow", "slow", "")
     assert rainbow_presets(ledfx) == before
     ledfx.config_store.request_save.assert_not_called()
 
