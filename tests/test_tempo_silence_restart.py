@@ -76,6 +76,7 @@ def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
     # the bar phase, which the source drops.
     # pyrefly: ignore[bad-assignment]
     s._callbacks = [s.bar_oscillator]
+    s._failing_callbacks = set()
     return s
 
 

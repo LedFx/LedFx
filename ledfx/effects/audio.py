@@ -580,6 +580,8 @@ class AudioInputSource:
         self._has_volume_measurement = False
         self._callbacks: list[Callable[[], None]] = []
         self._input_overflows = InputOverflows(ledfx.loop)
+        # The callbacks that failed on the last block.
+        self._failing_callbacks: set[Callable[[], None]] = set()
         # Whatever opens or closes the stream goes one at a time: a
         # subscribe, the idle stop's decision and close, and the audio
         # service's config and Sendspin server changes. So the stop never
@@ -1115,6 +1117,7 @@ class AudioInputSource:
         loop then arms the stream's stop, if nothing else listens."""
         if callback in self._callbacks:
             self._callbacks.remove(callback)
+        self._failing_callbacks.discard(callback)
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
@@ -1312,9 +1315,21 @@ class AudioInputSource:
         # return self._raw_audio_sample
 
     def _invoke_callbacks(self):
-        """Notifies all clients of the new data"""
+        """Tell every subscriber about the new block.
+
+        One that fails is logged and skipped: PortAudio ends a stream whose
+        callback raises. It is logged again only once it has worked since,
+        or a broken effect would fill the log 60 times a second.
+        """
         for callback in self._callbacks:
-            callback()
+            try:
+                callback()
+            except Exception:
+                if callback not in self._failing_callbacks:
+                    self._failing_callbacks.add(callback)
+                    _LOGGER.exception("Audio subscriber %r failed", callback)
+            else:
+                self._failing_callbacks.discard(callback)
 
     def _invalidate_caches(self):
         """Invalidates the necessary cache"""
