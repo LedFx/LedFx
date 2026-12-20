@@ -707,6 +707,34 @@
      "title": "DeviceEntry",
      "type": "object"
     },
+    "DevicePart": {
+     "additionalProperties": false,
+     "description": "Which device a part virtual belongs to (a WLED segment, a LIFX\nMirror ring, a Launchpad pad group), and which of its parts it is.",
+     "properties": {
+      "device_id": {
+       "title": "Device Id",
+       "type": "string",
+       "x-ledfx-enum-source": "devices"
+      },
+      "part": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Part"
+      }
+     },
+     "required": [
+      "device_id",
+      "part"
+     ],
+     "title": "DevicePart",
+     "type": "object"
+    },
     "EffectEntry": {
      "additionalProperties": false,
      "properties": {
@@ -1541,6 +1569,18 @@
        "default": false,
        "title": "Auto Generated",
        "type": "boolean"
+      },
+      "part_of": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/DevicePart"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Part Of"
       },
       "active": {
        "anyOf": [

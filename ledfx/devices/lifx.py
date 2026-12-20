@@ -42,7 +42,7 @@ from ledfx.devices.output_supervisor import (
 )
 from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.loop_thread import start_on_loop
-from ledfx.utils import AVAILABLE_FPS, generate_id
+from ledfx.utils import AVAILABLE_FPS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -617,7 +617,8 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
 
     @override
     async def find_sub_virtuals(self) -> list[SubVirtual]:
-        """A strip virtual for each ring of a LIFX Mirror that has none yet."""
+        """A strip virtual for each ring of a LIFX Mirror. The VirtualManager
+        skips a ring that has its virtual already."""
         with self.device_lock:
             detection = self._detection
         if detection is None or detection.lifx_type != "mirror":
@@ -628,15 +629,14 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
 
         front_count = detection.size.front_zone_count or zone_count // 2
         rings = (
-            ("Front", 0, front_count - 1),
-            ("Back", front_count, zone_count - 1),
+            ("front", "Front", 0, front_count - 1),
+            ("back", "Back", front_count, zone_count - 1),
         )
         sub_virtuals: list[SubVirtual] = []
-        for name, start, end in rings:
-            if self._ledfx.virtuals.get(generate_id(f"{self.name}-{name}")):
-                continue
+        for part, name, start, end in rings:
             sub_virtuals.append(
                 SubVirtual(
+                    part=part,
                     name=name,
                     icon_name="mdi:mirror",
                     pixel_ranges=[(start, end)],

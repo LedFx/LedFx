@@ -313,6 +313,7 @@ INSTANCE_ID_FIELDS = {
     ("core", "$defs", "PlaylistItem", "properties", "scene_id"): "scenes",
     ("core", "$defs", "Scene", "properties", "virtuals", "propertyNames"): "virtuals",
     ("core", "$defs", "VirtualEntry", "properties", "is_device", "anyOf", 0): "devices",
+    ("core", "$defs", "DevicePart", "properties", "device_id"): "devices",
     **{
         ("core", "$defs", model, "properties", "virtual_ids", "items"): "virtuals"
         for model in ("NowPlayingGradient", "NowPlayingTrackText", "NowPlayingAlbumArt")

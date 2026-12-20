@@ -414,6 +414,9 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
                         if not rows > 1:
                             sub_virtuals.append(
                                 SubVirtual(
+                                    # WLED's segment id, a slot that keeps its
+                                    # number when the segment is renamed.
+                                    part=f"segment-{seg['id']}",
                                     name=name,
                                     icon_name=None,
                                     pixel_ranges=[

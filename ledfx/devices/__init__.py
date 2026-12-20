@@ -131,6 +131,10 @@ class SubVirtual:
     its parts (Device.find_sub_virtuals); the VirtualManager names and
     creates their virtuals (VirtualManager.add_sub_virtuals)."""
 
+    # The device's own key for the part, which stays the same while the
+    # part exists: "segment-<WLED segment id>", "front", "topbar". The
+    # part's virtual records it (VirtualEntry.part_of).
+    part: str
     name: str
     # Used when the virtual's name suggests no icon of its own.
     icon_name: str | None
@@ -856,7 +860,8 @@ class Device(BaseRegistry, Generic[OutputT]):
         """The parts of this new device that get a virtual of their own.
 
         DeviceManager.add_new_device asks once, after the device's own
-        virtual exists, and hands them to VirtualManager.add_sub_virtuals.
+        virtual exists, and hands them to VirtualManager.add_sub_virtuals,
+        which skips a part that has its virtual already.
         A device with parts (WLED segments, LIFX Mirror rings) overrides
         this; most have none."""
         return []
@@ -1512,6 +1517,14 @@ class DeviceManager(RegistryLoader[Device]):
 
         self._ledfx.events.fire_event(DeviceCreatedEvent(device.name))
         sub_virtuals = await device.find_sub_virtuals()
+        if self.get(device.id) is not device:
+            # Removed while its parts were read; a device added since may
+            # hold its id, and would get these parts, linked, as its own.
+            _LOGGER.debug(
+                "Device %s was removed while its parts were read: not adding them",
+                device.id,
+            )
+            return device
         self._ledfx.virtuals.add_sub_virtuals(DeviceIdStr(device.id), sub_virtuals)
 
         # Finally, save the config to file!

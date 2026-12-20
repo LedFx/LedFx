@@ -199,6 +199,8 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
         for name, icon_name, pixel_ranges, rows in segments:
             sub_virtuals.append(
                 SubVirtual(
+                    # The pad group's name is fixed per model.
+                    part=name.lower(),
                     name=name,
                     icon_name=icon_name,
                     pixel_ranges=[(start, end) for start, end in pixel_ranges],
