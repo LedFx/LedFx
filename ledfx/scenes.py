@@ -16,10 +16,8 @@ from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode, ensure_writable
 from ledfx.events import (
     BaseConfigUpdateEvent,
-    Event,
     SceneActivatedEvent,
     SceneDeletedEvent,
-    VirtualRemovedEvent,
 )
 from ledfx.names import NAME_IN_BODY, ensure_unique_name
 from ledfx.utils import generate_default_config, generate_id
@@ -54,7 +52,6 @@ class SceneManager:
         self._ledfx = ledfx
         # Delayed activations from activate_in, by scene id.
         self._pending: dict[str, asyncio.TimerHandle] = {}
-        ledfx.events.add_listener(self._on_virtual_removed, Event.VIRTUAL_REMOVED)
 
     @property
     def _scenes(self) -> dict[str, Scene]:
@@ -390,33 +387,20 @@ class SceneManager:
         await self._ledfx.playlists.stop_if_deleted()
 
     def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
-        """Drop a removed virtual from every scene that names it, and save
-        when one did.
-
-        No safe-mode check: the virtual is already gone, and in safe mode
-        the VirtualManager refuses to remove one."""
-        scenes_naming_it = [
-            scene for scene in self._scenes.values() if virtual_id in scene.virtuals
-        ]
-        for scene in scenes_naming_it:
-            del scene.virtuals[virtual_id]
-        if scenes_naming_it:
-            self.save_to_config()
-
-    def _on_virtual_removed(self, event: VirtualRemovedEvent) -> None:
-        virtual_id = VirtualIdStr(event.virtual_id)
-        if self._ledfx.virtuals.get(virtual_id) is not None:
-            # The event arrives a loop turn after the removal, and a virtual
-            # was added with the same id in between (VirtualManager.add reuses
-            # ids). The scene entries stay: those stored for the old virtual
-            # now apply to the new one with the same id, which is the
-            # virtual the user re-created.
-            _LOGGER.debug(
-                "Virtual %s was added again since its removal: its scene entries stay",
-                virtual_id,
-            )
-            return
-        self.forget_virtual(virtual_id)
+        """Drop a deleted virtual from every scene: its own entry, and the
+        effect settings of other entries that name it, which go back to
+        their defaults. Does not save: the VirtualManager, which calls this
+        while it deletes the virtual, does."""
+        for scene in self._scenes.values():
+            scene.virtuals.pop(virtual_id, None)
+            for scene_virtual in scene.virtuals.values():
+                if scene_virtual.type is None or scene_virtual.config is None:
+                    continue
+                scene_virtual.config.update(
+                    self._ledfx.effects.stored_settings_without_virtual(
+                        scene_virtual.type, scene_virtual.config, virtual_id
+                    )
+                )
 
     def is_active(self, scene_id):
         """Return True when the current virtual state matches the scene definition.
