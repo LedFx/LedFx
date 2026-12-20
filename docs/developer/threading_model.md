@@ -312,3 +312,9 @@ virtual.
   any thread; it hands the stream's idle stop to the loop, which arms it
   with `call_later` (5 s, or at once while LedFx is stopping) and hands
   the blocking stream close to the executor.
+- `AudioInputSource._change_stream` (`ledfx/effects/audio.py`): every
+  open, close, reopen, config change and hotplug refresh of the audio
+  stream is a stream change. They run one at a time, in the order asked
+  for, outside any lock. A thread that asks while another change runs
+  returns at once, and the thread making that change makes the new one
+  after it: no subscribe or config change waits for a Sendspin close.

@@ -1,0 +1,237 @@
+"""Stream changes take turns without waiting for each other (#2262, #2274).
+
+A hotplug refresh, the idle stop's close, a config change and an effect's
+subscribe each change the audio stream. One runs at a time, in the order
+asked for: a thread that asks while another change is under way leaves its
+change to the thread making that one, and returns at once.
+"""
+
+import logging
+import threading
+from collections.abc import Iterator
+from unittest.mock import MagicMock, patch
+
+import pytest
+from typing_extensions import override
+
+from ledfx.effects.audio import AudioInputSource
+from tests.test_audio_config_change_stream import (
+    DEVICES,
+    HOSTAPIS,
+    INPUT_DEVICES,
+    MICROPHONE,
+    FakeOpens,
+    a_core,
+    a_source_nothing_listens_to,
+    an_effect_callback,
+    wait_out_the_idle_window,
+)
+
+# Long enough for a thread that need not wait to finish; a thread that
+# waits for the blocked close or open is still waiting after it.
+NO_WAIT = 1.0
+
+
+class SlowOpens(FakeOpens):
+    """Stands in for AudioInputSource._activate_inner: an open that blocks
+    until the test lets it go."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.blocking = False
+        self.opening = threading.Event()
+        self.let_go = threading.Event()
+
+    def __call__(self, source: AudioInputSource) -> None:
+        if self.blocking:
+            self.opening.set()
+            self.let_go.wait(timeout=10)
+        super().__call__(source)
+
+
+@pytest.fixture
+def opens(monkeypatch: pytest.MonkeyPatch) -> Iterator[SlowOpens]:
+    """No stream open, the device list of test_audio_config_change_stream,
+    and the open itself faked, below activate."""
+    monkeypatch.setattr(AudioInputSource, "_stream", None)
+    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
+    monkeypatch.setattr(AudioInputSource, "_last_active", None)
+    monkeypatch.setattr(AudioInputSource, "_last_device_name", None)
+    fake = SlowOpens()
+    with (
+        # autospec passes the source to the fake as self.
+        patch.object(
+            AudioInputSource, "_activate_inner", autospec=True, side_effect=fake
+        ),
+        patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES),
+        patch.object(AudioInputSource, "query_devices", return_value=DEVICES),
+        patch.object(AudioInputSource, "query_hostapis", return_value=HOSTAPIS),
+        patch.object(AudioInputSource, "default_device_index", return_value=0),
+    ):
+        yield fake
+
+
+class SlowClose:
+    """An open stream whose close blocks until the test lets it go, as a
+    Sendspin stream's close waits for its thread: about 1 s, 10 s at worst."""
+
+    def __init__(self) -> None:
+        self.closing = threading.Event()
+        self.let_go = threading.Event()
+        self.closed = False
+
+    def stop(self) -> None:
+        """Nothing to stop."""
+
+    def close(self) -> None:
+        self.closing.set()
+        self.let_go.wait(timeout=10)
+        self.closed = True
+
+
+class Rescans:
+    """Stands in for sounddevice in a hotplug refresh's PortAudio rescan.
+    Records whether the stream had finished closing at each rescan."""
+
+    def __init__(self, stream: SlowClose | None = None) -> None:
+        self.stream = stream
+        self.after_the_close: list[bool] = []
+
+    def _terminate(self) -> None:
+        """PortAudio stops: nothing to do."""
+
+    def _initialize(self) -> None:
+        self.after_the_close.append(self.stream is None or self.stream.closed)
+
+
+class SubscribeDuringTheRescan(Rescans):
+    """While PortAudio rescans its devices, an effect subscribes on a render
+    thread: the window CodeRabbit raised on #2259."""
+
+    def __init__(self, core: MagicMock) -> None:
+        super().__init__()
+        self.core = core
+        self.render_thread: threading.Thread | None = None
+
+    @override
+    def _initialize(self) -> None:
+        super()._initialize()
+        self.render_thread = threading.Thread(
+            target=self.core.audio_service.subscribe,
+            args=(an_effect_callback,),
+            daemon=True,
+        )
+        self.render_thread.start()
+        # Time for the subscribe to finish, as it did before.
+        self.render_thread.join(timeout=0.2)
+
+
+def test_an_effect_that_subscribes_during_a_hotplug_refresh_gets_a_stream(
+    opens: SlowOpens, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2262. Before, the subscribe's open returned at activate's re-entry
+    guard, and the refresh reopened nothing, as no stream had been open."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    a_source_nothing_listens_to(core)
+    opened_before = len(opens.devices)
+    rescan = SubscribeDuringTheRescan(core)
+    monkeypatch.setattr("ledfx.effects.audio.sd", rescan)
+
+    core.audio_service.handle_device_list_change()
+    assert rescan.render_thread is not None
+    rescan.render_thread.join(timeout=5)
+
+    assert len(opens.devices) == opened_before + 1
+    assert AudioInputSource._audio_stream_active
+
+
+def a_closing_stream(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> tuple[SlowClose, threading.Thread]:
+    """The idle stop closes a slow stream in the executor, and the close is
+    under way."""
+    core.audio_service.subscribe(an_effect_callback)
+    core.loop.run_ready()
+    stream = SlowClose()
+    monkeypatch.setattr(AudioInputSource, "_stream", stream)
+    core.audio_service.unsubscribe(an_effect_callback)
+    core.loop.advance(5.0)
+    executor = threading.Thread(target=core.loop.run_executor_jobs, daemon=True)
+    executor.start()
+    assert stream.closing.wait(timeout=5)
+    return stream, executor
+
+
+def test_a_subscribe_during_the_idle_close_does_not_wait_for_it(
+    opens: SlowOpens, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2274. The subscribe returns at once and the stream opens again once
+    the close is done. Before, it waited on the stream lock for the close,
+    stalling the loop or a virtual's render thread."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    stream, executor = a_closing_stream(core, monkeypatch)
+    opened_before = len(opens.devices)
+
+    loop = threading.Thread(
+        target=core.audio_service.subscribe, args=(an_effect_callback,), daemon=True
+    )
+    loop.start()
+    loop.join(timeout=NO_WAIT)
+    subscribe_waited = loop.is_alive()
+    stream.let_go.set()
+    executor.join(timeout=5)
+    loop.join(timeout=5)
+
+    assert not subscribe_waited
+    assert stream.closed
+    assert len(opens.devices) == opened_before + 1
+    assert AudioInputSource._audio_stream_active
+
+
+def test_a_hotplug_during_the_idle_close_rescans_after_it_without_waiting(
+    opens: SlowOpens, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PortAudio rescans only once the stream it was closing is closed.
+    Before, the rescan ran during the close: the refresh did not take turns
+    with the idle stop."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    stream, executor = a_closing_stream(core, monkeypatch)
+    rescans = Rescans(stream)
+    monkeypatch.setattr("ledfx.effects.audio.sd", rescans)
+
+    loop = threading.Thread(
+        target=core.audio_service.handle_device_list_change, daemon=True
+    )
+    loop.start()
+    loop.join(timeout=NO_WAIT)
+    hotplug_waited = loop.is_alive()
+    stream.let_go.set()
+    executor.join(timeout=5)
+    loop.join(timeout=5)
+
+    assert not hotplug_waited
+    assert rescans.after_the_close == [True]
+    assert not AudioInputSource._audio_stream_active
+
+
+def test_a_failed_open_leaves_later_stream_changes_going(
+    opens: SlowOpens,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The failure is logged, and the next subscribe opens the stream."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    a_source_nothing_listens_to(core)
+    failing = MagicMock(side_effect=RuntimeError("device gone"))
+    with (
+        patch.object(AudioInputSource, "_activate_inner", failing),
+        caplog.at_level(logging.ERROR),
+    ):
+        core.audio_service.subscribe(an_effect_callback)
+    assert "device gone" in caplog.text
+
+    core.audio_service.subscribe(an_effect_callback)
+
+    assert AudioInputSource._audio_stream_active
+    wait_out_the_idle_window(core)
+    assert AudioInputSource._audio_stream_active
