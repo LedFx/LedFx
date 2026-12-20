@@ -3,7 +3,6 @@
 import asyncio
 import contextlib
 import datetime
-import filecmp
 import glob
 import json
 import logging
@@ -13,6 +12,7 @@ import stat
 import tempfile
 import threading
 from collections.abc import AsyncIterator, Iterable, Iterator
+from pathlib import Path
 
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migrations import (
@@ -51,8 +51,10 @@ def _newest_backup_if_same(config_dir: str, reason: str) -> str | None:
     if newest is None:
         return None
     try:
-        source = os.path.join(config_dir, CONFIG_FILE_NAME)
-        return newest if filecmp.cmp(source, newest, shallow=False) else None
+        # Read both every time: filecmp.cmp caches its answer by size and file
+        # time, and Windows can give two quick writes the same time.
+        config = Path(config_dir, CONFIG_FILE_NAME).read_bytes()
+        return newest if Path(newest).read_bytes() == config else None
     except OSError:  # one of them can't be read: make a new backup
         return None
 

@@ -237,6 +237,21 @@ def test_a_backup_is_skipped_only_when_the_newest_has_the_same_content(
     assert len(_backups(tmp_path, "IMPORT")) == 3
 
 
+def test_a_change_the_file_times_do_not_show_is_backed_up(tmp_path: Path) -> None:
+    """Windows can give two quick writes the same time; the sizes match too."""
+    config = tmp_path / "config.json"
+    for port in (1, 2):
+        _write(tmp_path, {"port": port})
+        os.utime(config, (1_000_000_000, 1_000_000_000))
+        # The second call compares config.json with the backup just made.
+        for _ in range(2):
+            backup = backup_config_file(str(tmp_path), "IMPORT")
+            assert backup is not None
+            os.utime(backup, (1_000_000_000, 1_000_000_000))
+            assert Path(backup).read_bytes() == config.read_bytes()
+    assert len(_backups(tmp_path, "IMPORT")) == 2
+
+
 def test_a_damaged_newest_backup_is_not_counted(tmp_path: Path) -> None:
     _write(tmp_path, {"port": 1})
     (tmp_path / "config_backup_IMPORT_20990101-000000.json").mkdir()
