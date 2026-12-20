@@ -198,6 +198,33 @@
         "title": "CopyEffect",
         "type": "object"
       },
+      "DevicePart": {
+        "description": "A part of a device (a WLED segment, a LIFX Mirror ring).",
+        "properties": {
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device's own name for the part; null when unknown",
+            "title": "Part"
+          }
+        },
+        "required": [
+          "device_id",
+          "part"
+        ],
+        "title": "DevicePart",
+        "type": "object"
+      },
       "EffectConfig_bands": {
         "properties": {
           "advanced": {
@@ -12247,6 +12274,17 @@
             "title": "Name",
             "type": "string"
           },
+          "part_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DevicePart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part of a device that this virtual was made for"
+          },
           "pixel_count": {
             "title": "Pixel Count",
             "type": "integer"
@@ -12268,6 +12306,7 @@
           "name",
           "config",
           "is_device",
+          "part_of",
           "auto_generated",
           "segments",
           "pixel_count",
