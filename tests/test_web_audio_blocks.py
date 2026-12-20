@@ -133,6 +133,16 @@ def test_an_earlier_sample_rate_is_not_kept(later: tuple[str, object]) -> None:
         assert [len(block) for block in blocks.received] == [1024]
 
 
+def test_a_message_of_more_than_a_second_is_dropped(blocks: Blocks) -> None:
+    send("audio_stream_config", {"sampleRate": 8000})
+
+    send("audio_stream_data", [0.5] * 8001)
+    assert blocks.received == []
+
+    send("audio_stream_data", [0.5] * 8000)
+    assert len(blocks.received) == 8000 // 133
+
+
 def test_a_stopped_client_is_not_listed() -> None:
     with web_audio():
         for message_type, data in [*STARTED, ("audio_stream_stop", None)]:
