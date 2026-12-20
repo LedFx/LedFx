@@ -10,7 +10,7 @@ import pytest
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import VirtualConfig, replace_model
 from ledfx.devices import SubVirtual
-from ledfx.errors import Conflict
+from ledfx.errors import Conflict, Invalid
 from ledfx.virtuals import VirtualChanges
 from tests.test_utilities.virtuals_core import add_virtual, entry_ids, running_core
 
@@ -30,6 +30,39 @@ def test_a_new_virtual_may_not_take_a_name_in_use(ledfx: MagicMock, name: str) -
     assert clash.value.loc == ("body", "config", "name")
     assert entry_ids(ledfx) == before
     ledfx.config_store.request_save.assert_not_called()
+
+
+def test_a_virtual_needs_a_name(ledfx: MagicMock) -> None:
+    before = entry_ids(ledfx)
+    with pytest.raises(Invalid, match="A virtual needs a name"):
+        ledfx.virtuals.add(VirtualConfig(name=" "))
+    mirror = ledfx.virtuals.get_or_raise(MIRROR)
+    with pytest.raises(Invalid, match="A virtual needs a name"):
+        ledfx.virtuals.set_config(MIRROR, replace_model(mirror.config, name=""))
+    assert (entry_ids(ledfx), mirror.name) == (before, "Mirror")
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def test_a_stored_virtual_without_a_name_stays_editable(ledfx: MagicMock) -> None:
+    nameless = add_virtual(ledfx, "default", "", [["strip", 0, 9, False]])
+    dimmer = replace_model(nameless.config, max_brightness=0.5)
+    ledfx.virtuals.set_config(VirtualIdStr("default"), dimmer)
+    assert nameless.config.max_brightness == 0.5
+    ledfx.virtuals.set_config(
+        VirtualIdStr("default"), replace_model(nameless.config, name="Shelf")
+    )
+    assert nameless.name == "Shelf"
+
+
+def test_a_stored_virtual_without_a_name_may_not_get_another_blank_name(
+    ledfx: MagicMock,
+) -> None:
+    nameless = add_virtual(ledfx, "default", "", [["strip", 0, 9, False]])
+    with pytest.raises(Invalid, match="A virtual needs a name"):
+        ledfx.virtuals.set_config(
+            VirtualIdStr("default"), replace_model(nameless.config, name="  ")
+        )
+    assert nameless.name == ""
 
 
 def test_a_rename_may_not_take_another_virtuals_name(ledfx: MagicMock) -> None:

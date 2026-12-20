@@ -86,6 +86,18 @@ async def test_a_name_in_use_is_a_409(v2_client: Client) -> None:
     assert core.config.model_dump() == before
 
 
+async def test_a_blank_name_is_a_422(v2_client: Client) -> None:
+    """On create and on rename."""
+    core = core_of(v2_client)
+    before = core.config.model_dump()
+    resp = await v2_client.post(V, json={"config": {"name": " "}})
+    body = await expect_problem(resp, 422, "validation")
+    assert body["errors"][0]["loc"] == ["body", "config", "name"]
+    resp = await v2_client.patch(f"{V}/mirror", json={"config": {"name": ""}})
+    await expect_problem(resp, 422, "validation")
+    assert core.config.model_dump() == before
+
+
 async def test_an_id_with_a_space_is_one_path_segment(v2_client: Client) -> None:
     resp = await v2_client.get(BIRD)
     assert resp.status == 200

@@ -3,7 +3,7 @@ ignoring case and surrounding spaces."""
 
 import pytest
 
-from ledfx.errors import Conflict
+from ledfx.errors import Conflict, Invalid
 from ledfx.names import ensure_unique_name, first_free_name, is_same_name
 
 
@@ -48,6 +48,30 @@ def test_a_stored_duplicate_may_keep_its_name_or_change_its_case() -> None:
     ensure_unique_name("virtual", "KITCHEN", existing, exclude_id="kitchen-1")
     with pytest.raises(Conflict):
         ensure_unique_name("virtual", "desk", existing, exclude_id="kitchen-1")
+
+
+@pytest.mark.parametrize("blank", ["", "  ", "\t\n"])
+def test_a_blank_name_is_invalid(blank: str) -> None:
+    existing = {"kitchen": "Kitchen"}
+    with pytest.raises(Invalid, match="A virtual needs a name") as refusal:
+        ensure_unique_name("virtual", blank, existing)
+    assert refusal.value.loc == ("body", "config", "name")
+    with pytest.raises(Invalid):
+        ensure_unique_name("virtual", blank, existing, exclude_id="kitchen")
+
+
+def test_a_stored_blank_name_may_stay_or_be_replaced() -> None:
+    existing = {"old": "", "kitchen": "Kitchen"}
+    ensure_unique_name("virtual", "", existing, exclude_id="old")
+    ensure_unique_name("virtual", "Desk", existing, exclude_id="old")
+    with pytest.raises(Invalid):
+        ensure_unique_name("virtual", "", existing)
+
+
+def test_a_stored_blank_name_may_not_become_another_blank_name() -> None:
+    existing = {"old": "", "kitchen": "Kitchen"}
+    with pytest.raises(Invalid, match="A virtual needs a name"):
+        ensure_unique_name("virtual", "   ", existing, exclude_id="old")
 
 
 def test_the_first_free_name_numbers_past_the_taken_ones() -> None:

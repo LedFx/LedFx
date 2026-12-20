@@ -222,8 +222,9 @@ class IntegrationManager(RegistryLoader[Integration]):
         numbered past the ids already taken. config must already be valid
         for the type.
 
-        Raises Conflict when another integration has the name, ignoring
-        case and surrounding spaces; nothing is created then."""
+        Raises Invalid when the name is blank, and Conflict when another
+        integration has it, ignoring case and surrounding spaces; nothing is
+        created then."""
         ensure_writable(self._ledfx)
         integration_class = self._class_or_raise(integration_type)
         self._check_name(integration_class.name_in(config))
