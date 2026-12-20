@@ -16,6 +16,8 @@ from unittest.mock import patch
 import pytest
 
 if TYPE_CHECKING:
+    from aiosendspin.client.models import ServerInfo
+
     from ledfx.sendspin.stream import SendspinAudioStream
 
 pytest.importorskip("aiosendspin")
@@ -30,6 +32,7 @@ class FakeClient:
 
     def __init__(self) -> None:
         self.disconnect_listener: Callable[[], None] | None = None
+        self.server_info: ServerInfo | None = None
 
     def add_disconnect_listener(self, callback: Callable[[], None]) -> None:
         self.disconnect_listener = callback
