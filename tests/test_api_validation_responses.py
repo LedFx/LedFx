@@ -53,7 +53,7 @@ from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
 from ledfx.utils import BaseRegistry, UserDefaultCollection
 from ledfx.virtuals import Virtual, VirtualManager
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 
 
 def _request(method: str, body: object = None, raw: str | None = None) -> MagicMock:
@@ -139,7 +139,7 @@ def _with_virtual(virtual: _Virtual | None = None) -> tuple[MagicMock, _Virtual]
     """A fake core whose real VirtualManager holds one fake virtual, "v1"."""
     ledfx = fake_ledfx()
     virtual = virtual or _Virtual()
-    ledfx.virtuals = VirtualManager(ledfx)
+    ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     ledfx.virtuals._virtuals["v1"] = virtual
     ledfx.effects.types.return_value = ["singleColor"]
     return ledfx, virtual

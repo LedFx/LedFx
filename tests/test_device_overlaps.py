@@ -12,12 +12,14 @@ to it, or every other virtual when the own virtual runs.
 from collections.abc import Iterator, Sequence
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import Segment
 from ledfx.devices.dummy import DummyDevice
 from ledfx.errors import Conflict, Invalid
+from ledfx.preview import PreviewSampler
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -327,15 +329,20 @@ def test_a_device_in_use_marks_its_own_virtual_streaming(ledfx: MagicMock) -> No
     assert not ledfx.virtuals.get_or_raise(VirtualIdStr("kitchen")).streaming
 
 
-def test_the_device_preview_has_its_own_virtuals_rows(ledfx: MagicMock) -> None:
+def test_the_device_preview_has_its_own_virtuals_rows(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Bug fix (#2210): the device preview took its rows from the virtual
     whose id equals the device's, "kitchen" on porch (one row), instead of
     kitchen's own virtual, even while another virtual streams to it."""
     ledfx.virtuals.set_device_rows(KITCHEN, 2)
     start(ledfx, "left")
-    ledfx.preview_sampler.wants.return_value = True
-    kitchen(ledfx).update_pixels("left", [])
-    submitted_rows = ledfx.preview_sampler.submit.call_args.args[3]
+    sampler = PreviewSampler(ledfx)
+    submitted = MagicMock()
+    monkeypatch.setattr(sampler, "submit", submitted)
+    # What CoreDeviceFrames.publish does with the frame left sent to kitchen.
+    sampler.submit_device(KITCHEN, np.zeros((25, 3)))
+    submitted_rows = submitted.call_args.args[3]
     assert submitted_rows == 2
 
 

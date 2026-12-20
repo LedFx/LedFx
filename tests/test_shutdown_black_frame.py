@@ -20,7 +20,7 @@ from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -40,7 +40,7 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     ledfx.devices = DeviceManager(ledfx)
     ledfx.effects = EffectRegistry(ledfx)
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
-    ledfx.virtuals = VirtualManager(ledfx)
+    ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     yield ledfx
     stop_virtuals(ledfx)
 

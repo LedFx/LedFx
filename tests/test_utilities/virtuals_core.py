@@ -23,7 +23,11 @@ from ledfx.preset_manager import PresetManager
 from ledfx.temporary_effects import TemporaryEffects
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
-from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
+from tests.test_utilities.fake_ledfx import (
+    core_device_frames,
+    fake_ledfx,
+    give_audio_source,
+)
 
 
 class FakeDevice:
@@ -75,7 +79,10 @@ class FakeDevice:
     def clear_virtual_segments(self, virtual_id: str) -> None:
         self.segments = [s for s in self.segments if s[0] != virtual_id]
 
-    def update_pixels(self, virtual_id: str, data: object) -> None:
+    def update_pixels(
+        self, virtual_id: str, data: object, copy_sent_frame: bool = False
+    ) -> None:
+        """Count the frame; sends none, so returns no sent frame."""
         self.frames += 1
 
 
@@ -111,7 +118,7 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
     give_audio_source(ledfx, MagicMock(spec=AudioAnalysisSource))
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
     ledfx.presets = PresetManager(ledfx)
-    ledfx.virtuals = VirtualManager(ledfx)
+    ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     return ledfx
 
 

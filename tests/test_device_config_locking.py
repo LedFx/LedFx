@@ -14,6 +14,7 @@ from ledfx.devices.artnet import ArtNetDevice
 from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.fake_ledfx import core_device_frames
 
 
 async def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
@@ -53,7 +54,11 @@ async def test_artnet_render_sends_while_configuration_waits_for_virtual() -> No
         )
         device.__dict__["_id"] = "device"
         device._virtuals_objs = []
-        virtual = Virtual(core, VirtualConfig.model_validate({"name": "attached"}))
+        virtual = Virtual(
+            core,
+            VirtualConfig.model_validate({"name": "attached"}),
+            device_frames=core_device_frames(core),
+        )
         virtual.__dict__["_id"] = "attached"
         virtual.is_device = device.id
         virtual._segments = [[device.id, 0, 0, False]]

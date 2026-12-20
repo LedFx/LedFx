@@ -7,7 +7,7 @@ import pytest
 
 from ledfx.events import Event
 from ledfx.virtuals import Virtual, VirtualManager
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     install_virtuals,
@@ -29,8 +29,8 @@ def test_each_core_gets_its_own_virtual_manager() -> None:
     first_core = fake_ledfx()
     second_core = fake_ledfx()
 
-    first = VirtualManager(first_core)
-    second = VirtualManager(second_core)
+    first = VirtualManager(first_core, core_device_frames(first_core))
+    second = VirtualManager(second_core, core_device_frames(second_core))
 
     assert first is not second
     # Each listens on its own core's event bus, once.

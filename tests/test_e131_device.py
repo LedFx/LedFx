@@ -12,6 +12,7 @@ from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
 from tests.native_sender_helpers import CapturedE131Senders, sender_that_receives
 from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.fake_ledfx import core_device_frames
 
 
 def device() -> E131Device:
@@ -382,7 +383,11 @@ async def test_attached_virtual_render_and_config_callbacks_do_not_invert_locks(
 
     d = device()
     d.__dict__["_id"] = "device"
-    virtual = Virtual(d._ledfx, VirtualConfig.model_validate({"name": "attached"}))
+    virtual = Virtual(
+        d._ledfx,
+        VirtualConfig.model_validate({"name": "attached"}),
+        device_frames=core_device_frames(d._ledfx),
+    )
     virtual.__dict__["_id"] = "attached"
     virtual.is_device = d.id
     virtual._segments = [[d.id, 0, 0, False]]

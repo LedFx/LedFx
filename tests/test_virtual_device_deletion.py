@@ -33,7 +33,7 @@ from ledfx.configuration.store import ConfigStore
 from ledfx.errors import Invalid
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import VirtualManager
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 from tests.test_utilities.virtuals_core import deliver_events
 
 # ---------------------------------------------------------------------------
@@ -131,7 +131,10 @@ class _DummyDevice:
         self._segments = [s for s in self._segments if s[0] != virtual_id]
 
     def update_pixels(
-        self, virtual_id: str, data: list[tuple[np.ndarray, int, int]]
+        self,
+        virtual_id: str,
+        data: list[tuple[np.ndarray, int, int]],
+        copy_sent_frame: bool = False,
     ) -> None:
         self.flushed_by = virtual_id
         self.flushed_data = data
@@ -213,7 +216,7 @@ def _make_ledfx(devices=None, scenes=None):
     ledfx.devices = _DummyDeviceManager(devices or [])
     ledfx.effects = _DummyEffectRegistry()
 
-    virtuals = VirtualManager(ledfx)
+    virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     ledfx.virtuals = virtuals
     _managers_made.append(virtuals)
 

@@ -51,8 +51,6 @@ from ledfx.events import (
     DeviceCreatedEvent,
     DeviceGeometryChangedEvent,
     DevicesUpdatedEvent,
-    DeviceUpdateEvent,
-    Event,
 )
 from ledfx.loop_thread import (
     Generation,
@@ -116,6 +114,14 @@ class Preparation:
 
     def is_current(self) -> bool:
         return self.attempt.is_current() and self.probe.is_current()
+
+
+# One segment's pixels, as a virtual hands them to Device.update_pixels:
+# (pixels, first device pixel, last device pixel) for a run of pixels, or
+# (pixels, device pixel indices) for a scatter (complex segments).
+SegmentPixels = (
+    tuple[NDArray[np.float64], int, int] | tuple[NDArray[np.float64], NDArray[np.intp]]
+)
 
 
 @dataclass
@@ -388,13 +394,25 @@ class Device(BaseRegistry, Generic[OutputT]):
         opened yet: frames are rendered for the device meanwhile."""
         return self._supervisor.wanted
 
-    def update_pixels(self, virtual_id, data):
+    def update_pixels(
+        self,
+        virtual_id: str,
+        data: Sequence[SegmentPixels],
+        copy_sent_frame: bool = False,
+    ) -> NDArray[np.float64] | None:
+        """Write a virtual's segments into the device's frame; when the
+        virtual is the device's priority virtual, send the frame.
+
+        Returns a copy of the frame sent, taken before the flush (some
+        senders convert the frame in place), when copy_sent_frame is set
+        and this call sent a frame; otherwise None. The virtual publishes
+        that copy (DeviceFrames.publish)."""
         # Read once: a deactivate on another thread may drop the buffer
         # after the check.
         frame_buffer = self._pixels
         if not self.is_active() or frame_buffer is None:
             _LOGGER.warning("Cannot update pixels of inactive device %s", self.name)
-            return
+            return None
 
         # update each segment from this virtual
         for item in data:
@@ -434,20 +452,14 @@ class Device(BaseRegistry, Generic[OutputT]):
                 blackouts_in_frame = self._blackouts
                 frame = self.assemble_frame()
                 if frame is None:  # deactivated by another thread meanwhile
-                    return
-                sampler = self._ledfx.preview_sampler
-                if sampler.wants(True, self.id):
-                    # Copy before flush: some senders convert the frame in place.
-                    own_virtual = self._ledfx.virtuals.own_virtual(self.id)
-                    rows = own_virtual.rows if own_virtual else 1
-                    sampler.submit(True, self.id, frame.copy(), rows)
+                    return None
+                sent_frame = frame.copy() if copy_sent_frame else None
                 self.flush(frame)
                 self._blackouts_sent = blackouts_in_frame
-
-                if self._ledfx.events.has_listeners(Event.DEVICE_UPDATE):
-                    self._ledfx.events.fire_event(DeviceUpdateEvent(self.id, frame))
+                return sent_frame
         else:
             _LOGGER.warning("Flush skipped as %s has no priority_virtual", self.id)
+        return None
 
     def assemble_frame(self):
         """
