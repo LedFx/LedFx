@@ -41,9 +41,10 @@ def test_committed_spec_is_current() -> None:
 # adds an EffectConfig_<type> and an EffectState_<type> component (63 each).
 # Raised to 1.3 MB with the effect routes (1.06 MB measured, 34 KB gzipped;
 # 1.11 MB, 36 KB gzipped, with the tools routes): open responses split shared
-# models into -Input/-Output (#2039), and their PATCH copies aren't reused yet
-# (#2025).
-SPEC_BUDGET_BYTES = 1_300_000
+# models into -Input/-Output (#2039), and their PATCH copies weren't reused.
+# Lowered to 1 MB once PATCH bodies reuse what they leave unchanged (#2025):
+# 823 KB measured, 32 KB gzipped.
+SPEC_BUDGET_BYTES = 1_000_000
 
 
 def test_committed_spec_size_within_budget() -> None:
