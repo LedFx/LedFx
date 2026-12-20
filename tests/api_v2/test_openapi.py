@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient
+from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer
 
 from ledfx.api.v2.core import app as app_module
@@ -217,7 +218,7 @@ def test_patch_body_is_the_partial_schema() -> None:
     assert config == {"$ref": "#/components/schemas/ToyConfigPartial"}
     assert "required" not in as_dict(_schemas()["ToyConfigPartial"])
     # the full models keep theirs
-    assert as_dict(_schemas()["ToyConfig-Input"])["required"] == ["pixel_count"]
+    assert as_dict(_schemas()["ToyConfig"])["required"] == ["pixel_count"]
 
 
 def test_success_responses() -> None:
@@ -383,6 +384,101 @@ async def test_mount_stores_the_spec(
     spec = v2_client.app[OPENAPI_KEY].spec
     assert "/api/v2/system" in as_dict(spec["paths"])
     assert as_dict(spec["info"])["version"] == API_VERSION
+
+
+def test_a_model_split_only_by_openness_is_one_component() -> None:
+    schemas = _schemas()
+    assert "ToyConfig" in schemas
+    assert not {"ToyConfig-Input", "ToyConfig-Output"} & set(schemas)
+    assert "additionalProperties" not in as_dict(schemas["ToyConfig"])
+    in_request = as_dict(as_dict(schemas["ToyCreate"])["properties"])["config"]
+    assert in_request == {
+        "$ref": "#/components/schemas/ToyConfig",
+        "unevaluatedProperties": False,
+    }
+    in_response = as_dict(as_dict(schemas["Toy"])["properties"])["config"]
+    assert in_response == {"$ref": "#/components/schemas/ToyConfig"}
+
+
+def _dangling_refs(spec: dict[str, object]) -> list[str]:
+    """Every $ref in spec that names no component."""
+    names = set(_schemas(spec))
+    text = json.dumps(spec)
+    prefix = '"$ref": "#/components/schemas/'
+    refs = {part.split('"', 1)[0] for part in text.split(prefix)[1:]}
+    return sorted(refs - names)
+
+
+def test_a_model_is_not_shared_under_a_name_another_schema_has() -> None:
+    class Part(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        x: int
+
+    class PartPartial(BaseModel):
+        """Named like Part's partial copy; split only because responses are open."""
+
+        model_config = ConfigDict(extra="forbid")
+        y: int
+
+    class Holder(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        part: Part
+        items: list[PartPartial] = []
+
+    holders = Router(tag="holders")
+
+    @holders.patch("/holders/{holder_id}")
+    async def update_holder(holder_id: ToyId, body: Partial[Holder]) -> Holder:
+        raise NotImplementedError
+
+    spec = _spec_for(holders)
+    schemas = _schemas(spec)
+    # PartPartial is Part's partial copy; the model of that name keeps both halves.
+    assert "required" not in as_dict(schemas["PartPartial"])
+    assert as_dict(schemas["PartPartial-Input"])["required"] == ["y"]
+    assert "PartPartial-Output" in schemas
+    assert _dangling_refs(spec) == []
+
+
+def test_a_field_named_discriminator_is_rewritten_like_any_other() -> None:
+    class Leaf(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        x: int
+
+    class Box(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        discriminator: Leaf
+
+    boxes = Router(tag="boxes")
+
+    @boxes.post("/boxes")
+    async def create_box(body: Box) -> Box:
+        raise NotImplementedError
+
+    spec = _spec_for(boxes)
+    box = as_dict(_schemas(spec)["Box-Input"])
+    assert as_dict(box["properties"])["discriminator"] == {
+        "$ref": "#/components/schemas/Leaf",
+        "unevaluatedProperties": False,
+    }
+    assert _dangling_refs(spec) == []
+
+
+def _validator(schema: object) -> Draft202012Validator:
+    """schema as JSON Schema 2020-12, its $refs resolved in SPEC."""
+    return Draft202012Validator({**as_dict(schema), "components": SPEC["components"]})
+
+
+def test_a_shared_component_keeps_requests_strict_and_responses_open() -> None:
+    created = _op("/toys", "post")
+    request = _validator(_json_schema(created["requestBody"]))
+    response = _validator(_json_schema(as_dict(created["responses"])["201"]))
+    config = {"pixel_count": 1}
+    extra = {"pixel_count": 1, "glow": True}
+
+    assert request.is_valid({"name": "a", "config": config})
+    assert not request.is_valid({"name": "a", "config": extra})
+    assert response.is_valid({"id": "t", "name": "a", "config": extra, "glow": 1})
 
 
 def test_response_schemas_are_open_and_request_schemas_closed() -> None:
