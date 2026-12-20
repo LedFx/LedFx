@@ -1278,8 +1278,8 @@ class DeviceManager(RegistryLoader[Device]):
         registry nothing else would stop its output or its background
         work (a probe retrying with backoff)."""
         device = self.get(id)
-        super().destroy(id)
         self._ledfx.preview_sampler.forget(True, id)
+        super().destroy(id)
         if isinstance(device, Device):
             start_on_loop(self._ledfx.loop, shut_down(device))
 

@@ -1548,17 +1548,21 @@ class _DeviceRemoval:
             return True
         return self.uses_a_removed_device(virtual) and self.kept_segments(virtual) == []
 
-    def release_part(self, virtual: Virtual) -> None:
-        """A part of a removed device that stays, on other devices, is no
-        longer that device's part: it becomes an ordinary virtual, in the
-        registry and in its stored entry. Nothing for any other virtual."""
-        part_of = virtual.part_of
-        if part_of is None or part_of.device_id not in self.device_ids:
-            return
-        virtual.part_of = None
-        entry = virtual.entry
-        if entry is not None:
-            entry.part_of = None
+    def own_virtuals(self, device_id: DeviceIdStr) -> list[Virtual]:
+        """The virtuals to remove that are the device's own."""
+        return [
+            virtual
+            for virtual in self.virtuals_to_remove
+            if virtual.is_device == device_id
+        ]
+
+    def other_virtuals(self) -> list[Virtual]:
+        """The virtuals to remove that are no removed device's own."""
+        return [
+            virtual
+            for virtual in self.virtuals_to_remove
+            if virtual.is_device not in self.device_ids
+        ]
 
     def shrinking_virtual_ids(self) -> list[str]:
         return [
@@ -1777,8 +1781,8 @@ class VirtualManager:
             raise AttributeError(f"Object with id '{id}' does not exist.")
         # Its temporary effect's timer must not run once it is gone.
         self._temporary_effects.drop(self._virtuals[id])
-        del self._virtuals[id]
         self._ledfx.preview_sampler.forget(False, id)
+        del self._virtuals[id]
 
     def __iter__(self):
         return iter(self._virtuals)
@@ -2099,7 +2103,9 @@ class VirtualManager:
     def remove(self, virtual_id: VirtualIdStr) -> None:
         """Delete a virtual and every stored reference to it
         (_forget_references), save once, then fire VirtualRemovedEvent. A
-        device's own virtual goes with its device (see remove_device)."""
+        device's own virtual goes with its device (see remove_device). When a
+        step raises, the virtual is still there, stopped, and the delete can
+        be repeated."""
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         owner_id = self._owner_device_id(virtual)
@@ -2108,7 +2114,6 @@ class VirtualManager:
             return
         with self._ledfx.config_store.transaction(virtuals=()):
             self._delete_virtual(virtual)
-            self._forget_references(virtual_id)
         self._ledfx.events.fire_event(VirtualRemovedEvent(virtual.id))
 
     def remove_device(self, device_id: DeviceIdStr) -> None:
@@ -2121,6 +2126,11 @@ class VirtualManager:
         device's own takes that device too. Saves once, then fires
         VirtualRemovedEvent for each deleted virtual; when a later step
         raises, it still fires for each virtual deleted before it.
+
+        The device goes right after its own virtual, and those two go last:
+        the UI deletes a device through that virtual, so a removal that
+        failed can be repeated. Another device that goes too does so in the
+        same way before, so none is left without its own virtual.
 
         Raises NotFound for an unknown device, and Conflict when a virtual
         refuses its remaining segments (its effect does not restart on
@@ -2139,30 +2149,36 @@ class VirtualManager:
                 virtuals=removal.shrinking_virtual_ids()
             ):
                 self._shrink_virtuals(device_id, removal.virtuals_to_shrink)
-                # The devices still exist here, so each cleared frame
-                # reaches them.
-                for virtual in removal.virtuals_to_remove:
+                for virtual in removal.other_virtuals():
                     self._delete_virtual(virtual)
                     deleted_virtual_ids.append(virtual.id)
-                    self._forget_references(VirtualIdStr(virtual.id))
-                for removed_device_id in removal.device_ids:
-                    self._ledfx.devices.destroy(removed_device_id)
-                config = self._ledfx.config
-                config.devices = [
-                    entry
-                    for entry in config.devices
-                    if entry.id not in removal.device_ids
-                ]
-                # Every part of a removed device that stays (shrunk, or
-                # moved off it by the user) stops being its part.
-                for remaining in tuple(self._virtuals.values()):
-                    removal.release_part(remaining)
+                # device_id is the first of them.
+                for removed_device_id in reversed(removal.device_ids):
+                    for virtual in removal.own_virtuals(removed_device_id):
+                        self._delete_virtual(virtual)
+                        deleted_virtual_ids.append(virtual.id)
+                    self._delete_device(removed_device_id)
         finally:
             # Also after an error: a virtual deleted before it is gone from
             # the registry, and the listeners must still hear of it.
             for virtual_id in deleted_virtual_ids:
                 _LOGGER.info("Virtual %s removed with device %s", virtual_id, device_id)
                 self._ledfx.events.fire_event(VirtualRemovedEvent(virtual_id))
+
+    def _delete_device(self, device_id: DeviceIdStr) -> None:
+        """Remove a device that has no virtuals any more, and its entry. A
+        part of it that stays (shrunk, or moved off it by the user) becomes
+        an ordinary virtual."""
+        for virtual in self.values():
+            if virtual.part_of is None or virtual.part_of.device_id != device_id:
+                continue
+            virtual.part_of = None
+            entry = virtual.entry
+            if entry is not None:
+                entry.part_of = None
+        self._ledfx.devices.destroy(device_id)
+        config = self._ledfx.config
+        config.devices = [entry for entry in config.devices if entry.id != device_id]
 
     def fit_to_device(self, device_id: DeviceIdStr) -> None:
         """Fit the virtuals on a device to its config, as a reload would. The
@@ -2361,8 +2377,9 @@ class VirtualManager:
                 )
 
     def _delete_virtual(self, virtual: Virtual) -> None:
-        """Stop a virtual, clear it off its devices and forget it: the
-        registry and its stored entry. Does not save, and does not fire
+        """Stop a virtual, clear it off its devices, drop every reference to
+        it, and then the virtual itself: last, so that a delete that failed
+        can be repeated. Does not save, and does not fire
         VirtualRemovedEvent: the caller fires it once the change is saved."""
         self._stop_effect(virtual)
         # Finish the clear now: a deferred clear_frame would run after destroy
@@ -2374,6 +2391,7 @@ class VirtualManager:
         # While the devices still exist: those it leaves unused send their
         # last black frame and turn off.
         self.check_and_deactivate_devices()
+        self._forget_references(VirtualIdStr(virtual.id))
         self.destroy(virtual.id)
         config = self._ledfx.config
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
