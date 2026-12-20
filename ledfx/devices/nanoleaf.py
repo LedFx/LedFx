@@ -8,6 +8,7 @@ from typing import Annotated, Literal, NotRequired, TypeVar
 import aiohttp
 import numpy as np
 from ledfx_senders import NanoleafSender
+from ledfx_senders.encoders import encode_nanoleaf_anim_data
 from numpy.typing import NDArray
 from pydantic import Field, TypeAdapter
 from pydantic.json_schema import SkipJsonSchema
@@ -155,34 +156,6 @@ def check_nanoleaf_layout(version: int, panel_ids: tuple[int, ...]) -> None:
             raise TypeError("panel ID must be an int")
         if not 0 <= panel_id <= highest_id:
             raise ValueError(f"panel ID must be between 0 and {highest_id}")
-
-
-def encode_nanoleaf_anim_data(
-    frame: NDArray[np.generic], version: int, panel_ids: tuple[int, ...]
-) -> str:
-    """A frame as the animData of a one-step custom animation, as TCP mode
-    sends it: "<panels> <id> 1 <r> <g> <b> 0 0 ..." in panel_ids order.
-
-    Colours convert as NanoleafSender converts them for UDP: levels clamp
-    to 0..255, then truncate, so a huge level is 255, not 0; a NaN or
-    infinite level, a layout it refuses or a frame that does not fit the
-    layout is a ValueError (TypeError for a wrong type). It matches
-    ledfx_senders.encoders.encode_nanoleaf_anim_data (ledfx-senders#47),
-    which replaces it once LedFx pins a release with it."""
-    check_nanoleaf_layout(version, panel_ids)
-    if frame.shape != (len(panel_ids), 3):
-        raise ValueError("RGB shape must match every configured panel")
-    if frame.dtype.kind not in "buif":
-        raise ValueError("unsupported channel dtype")
-    if not np.isfinite(frame).all():
-        raise ValueError("nonfinite channel level")
-    # Wide enough for every level; astype truncates toward zero.
-    levels = np.clip(np.asarray(frame, dtype=np.longdouble), 0, 255).astype(np.int64)
-    steps = [
-        f" {panel_id} 1 {red} {green} {blue} 0 0"
-        for panel_id, (red, green, blue) in zip(panel_ids, levels.tolist())
-    ]
-    return str(len(steps)) + "".join(steps)
 
 
 @dataclass(frozen=True)
@@ -419,7 +392,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             else:
                 stream_port = reply.stream_port
         return NanoleafSender(
-            destination=address_text(destination),
+            destination=destination,
             port=stream_port,
             version=version,
             panel_ids=panel_ids,

@@ -19,11 +19,10 @@ from ledfx_senders import (
     OSCSender,
     UDPRealtimeSender,
 )
-from ledfx_senders.e131 import ChannelLayout
+from ledfx_senders.e131 import ChannelLayout, E131Destinations
 from numpy.typing import NDArray
 from typing_extensions import override
 
-from ledfx.devices.addresses import address_text
 from ledfx.devices.artnet import ArtNetDevice
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.ddp import DDPDevice
@@ -53,7 +52,7 @@ class CaptureArtNet(ArtNetDevice):
     @override
     def _make_sender(self, destination: IPv4Address) -> ArtNetSender:
         sender = ArtNetSender._test_sender(
-            destination=address_text(destination),
+            destination=destination,
             port=self.config.port,
             universe=self.config.universe,
             packet_size=self.config.packet_size,
@@ -83,7 +82,7 @@ class CaptureOPC(OpenPixelControl):
     def _make_sender(self, destination: IPv4Address) -> OPCSender:
         sender = OPCSender._test_sender(
             self.config.pixel_count,
-            destination=address_text(destination),
+            destination=destination,
             channel=self.config.channel,
             mode="capture",
         )
@@ -101,7 +100,7 @@ class CaptureOSC(OSCServerDevice):
     @override
     def _make_sender(self, destination: IPv4Address) -> PacedOutput[OSCSender]:
         sender = OSCSender._test_sender(
-            destination=address_text(destination),
+            destination=destination,
             port=self.config.port,
             pixel_count=self.config.pixel_count,
             path=self.config.path,
@@ -114,29 +113,72 @@ class CaptureOSC(OSCServerDevice):
 
 
 class CapturedE131Senders:
-    """Builds capture senders in place of E131Sender (patch it with
-    side_effect=build), and keeps every one built, oldest first."""
+    """Stands in for E131Sender (patch it with this object): unicast and
+    multicast build capture senders. Keeps every one built, and where each
+    sends, oldest first."""
 
     def __init__(self) -> None:
         self.built: list[E131Sender] = []
+        self.destinations: list[E131Destinations] = []
 
-    def build(
+    def unicast(
         self,
         layout: ChannelLayout,
+        destination: IPv4Address,
         *,
-        destination: str,
         source_name: str,
         priority: int = 100,
     ) -> E131Sender:
+        return self._build(
+            layout, E131Destinations.unicast(destination), source_name, priority
+        )
+
+    def multicast(
+        self, layout: ChannelLayout, *, source_name: str, priority: int = 100
+    ) -> E131Sender:
+        return self._build(layout, E131Destinations.multicast(), source_name, priority)
+
+    def _build(
+        self,
+        layout: ChannelLayout,
+        destinations: E131Destinations,
+        source_name: str,
+        priority: int,
+    ) -> E131Sender:
         sender = E131Sender._test_sender(
             layout,
+            destinations,
             mode="capture",
-            destination=destination,
             source_name=source_name,
             priority=priority,
         )
         self.built.append(sender)
+        self.destinations.append(destinations)
         return sender
+
+
+class SocketE131Senders:
+    """Stands in for E131Sender, whose unicast sends to the sACN port
+    unless told otherwise: its unicast senders send to port."""
+
+    def __init__(self, port: int) -> None:
+        self.port = port
+
+    def unicast(
+        self,
+        layout: ChannelLayout,
+        destination: IPv4Address,
+        *,
+        source_name: str,
+        priority: int,
+    ) -> E131Sender:
+        return E131Sender.unicast(
+            layout,
+            destination,
+            port=self.port,
+            source_name=source_name,
+            priority=priority,
+        )
 
 
 @BaseRegistry.no_registration
@@ -149,13 +191,13 @@ class CaptureE131(E131Device):
     @override
     def _make_sender(self, destination: IPv4Address | None) -> E131Output:
         if destination is None:
-            target = "multicast"
+            destinations = E131Destinations.multicast()
         else:
-            target = address_text(destination)
+            destinations = E131Destinations.unicast(destination)
         sender = E131Sender._test_sender(
             channel_layout(self.config),
+            destinations,
             mode="capture",
-            destination=target,
             source_name=self.name,
         )
         self.built.append(sender)

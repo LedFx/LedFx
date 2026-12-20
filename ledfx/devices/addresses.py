@@ -2,10 +2,10 @@
 address a lookup turns it into (IPv4Address).
 
 LedFx sends to IPv4 addresses only: Host refuses an IPv6 address, and a
-lookup asks for IPv4 answers. Devices carry IPv4Address values. A library
-that takes an address as text (ledfx-senders, the WLED and Nanoleaf HTTP
-clients, xled, flux_led, lifxlan) gets it through address_text, at the
-call into the library.
+lookup asks for IPv4 answers. Devices carry IPv4Address values, and
+ledfx-senders takes them as they are. A library that takes an address as
+text (the WLED and Nanoleaf HTTP clients, xled, flux_led, lifxlan) gets it
+through address_text, at the call into the library.
 """
 
 import asyncio

@@ -1,8 +1,7 @@
 """Nanoleaf's TCP frames convert colours as its UDP frames do: levels
 clamp to 0..255, then truncate, and a NaN or infinite level is refused
-(ValueError) in both modes. encode_nanoleaf_anim_data matches
-ledfx_senders' native encoder of the same name (ledfx-senders#47), which
-replaces it once LedFx pins a release with it."""
+(ValueError) in both modes. TCP frames are encoded by ledfx_senders'
+encode_nanoleaf_anim_data, which replaced an encoder of LedFx's own."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -11,9 +10,10 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 from ledfx_senders import NanoleafSender
+from ledfx_senders.encoders import encode_nanoleaf_anim_data
 from numpy.typing import NDArray
 
-from ledfx.devices.nanoleaf import NanoleafDevice, encode_nanoleaf_anim_data
+from ledfx.devices.nanoleaf import NanoleafDevice
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_nanoleaf import (
@@ -45,6 +45,41 @@ def test_anim_data_lists_each_panel_in_layout_order() -> None:
     frame = np.array([[17, 34, 51], [68, 85, 102]], dtype=np.uint8)
     expected = "2 7 1 17 34 51 0 0 9 1 68 85 102 0 0"
     assert encode_nanoleaf_anim_data(frame, 1, (7, 9)) == expected
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.float32, np.longdouble])
+@pytest.mark.parametrize(
+    ("version", "panel_ids", "anim_data"),
+    [
+        (
+            1,
+            (200, 3, 17, 255),
+            "4 200 1 0 0 1 0 0 3 1 127 254 255 0 0 17 1 255 255 0 0 0 255 1 12 255 0 0 0",
+        ),
+        (
+            2,
+            (65535, 0, 300, 17),
+            "4 65535 1 0 0 1 0 0 0 1 127 254 255 0 0 300 1 255 255 0 0 0 17 1 12 255 0 0 0",
+        ),
+    ],
+)
+def test_anim_data_is_what_ledfx_encoded_itself(
+    dtype: type[np.floating],
+    version: int,
+    panel_ids: tuple[int, ...],
+    anim_data: str,
+) -> None:
+    # Golden: recorded from the Python encoder the native one replaced.
+    frame = np.array(
+        [
+            [0.0, 0.99, 1.0],
+            [127.5, 254.5, 255.0],
+            [255.9, 256.0, -0.5],
+            [12.0, 1e30, -1e30],
+        ],
+        dtype=dtype,
+    )
+    assert encode_nanoleaf_anim_data(frame, version, panel_ids) == anim_data
 
 
 @pytest.mark.parametrize(

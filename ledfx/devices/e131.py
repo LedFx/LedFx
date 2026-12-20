@@ -14,7 +14,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import AddressLookupDevice, Device
-from ledfx.devices.addresses import Host, OptionalHost, address_text
+from ledfx.devices.addresses import Host, OptionalHost
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import (
@@ -188,9 +188,9 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
     async def _connect_to(
         self, destination: IPv4Address, attempt: OpenAttempt
     ) -> ConnectionlessOutput[E131Output]:
-        """Unicast: send to destination. A host name that resolves to an
-        sACN group is refused, as that group typed in is."""
-        if is_sacn_group(destination):
+        """Unicast: send to destination, one receiver. A multicast group is
+        refused, typed in or found by looking up a host name."""
+        if destination.is_multicast:
             raise OutputUnsupported(not_unicast_message(destination))
         return self._sender_output(destination)
 
@@ -233,8 +233,9 @@ SACN_GROUPS = ipaddress.IPv4Network("239.255.0.0/16")
 def check_unicast_address(address: Host | None) -> None:
     """Raise ValueError unless address suits unicast: it is set, and it
     is not one of sACN's multicast groups, which transmission
-    "multicast" sends to. Unicast sends to one address, which may be a
-    fixed multicast group outside them."""
+    "multicast" sends to. Any other multicast group passes here, so that
+    a device stored with one still loads, and is refused when its output
+    opens (_connect_to)."""
     if address is None:
         raise ValueError("unicast needs an ip_address")
     if address == "multicast" or is_sacn_group(address):
@@ -274,16 +275,15 @@ def e131_sender(
     config: E131Device.Config, destination: IPv4Address | None, source_name: str
 ) -> E131Sender:
     """A sender to destination, or with None to each universe's sACN
-    multicast group. The one call into ledfx-senders' E1.31 API: when
-    LedFx pins the release with E131Sender.unicast and .multicast
-    (ledfx-senders #49), this is the place that changes."""
+    multicast group."""
+    layout = channel_layout(config)
     if destination is None:
-        target = "multicast"
-    else:
-        target = address_text(destination)
-    return E131Sender(
-        channel_layout(config),
-        destination=target,
+        return E131Sender.multicast(
+            layout, source_name=source_name, priority=config.packet_priority
+        )
+    return E131Sender.unicast(
+        layout,
+        destination,
         source_name=source_name,
         priority=config.packet_priority,
     )

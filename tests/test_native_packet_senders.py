@@ -20,7 +20,6 @@ from ledfx_senders import (
 )
 
 from ledfx.devices import Device
-from ledfx.devices.addresses import address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.native_packet import (
@@ -73,7 +72,7 @@ def make_capture(
     if isinstance(d, DDPDevice):
         return DDPSender._test_sender(
             d.pixel_count * 3,
-            destination=address_text(destination),
+            destination=destination,
             mode="capture",
             destination_id=d.config.destination_id,
             port=d.config.port,
@@ -81,7 +80,7 @@ def make_capture(
     if isinstance(d, OSCServerDevice):
         return PacedOutput(
             OSCSender._test_sender(
-                destination=address_text(destination),
+                destination=destination,
                 pixel_count=d.pixel_count,
                 path=d.config.path,
                 send_type=d.config.send_type,
@@ -92,7 +91,7 @@ def make_capture(
     if isinstance(d, UDPRealtimeDevice):
         return PacedOutput(
             UDPRealtimeSender._test_sender(
-                destination=address_text(destination),
+                destination=destination,
                 pixel_count=d.pixel_count,
                 packet_type=d.config.udp_packet_type,
                 timeout=d.config.timeout,
@@ -103,7 +102,7 @@ def make_capture(
         )
     return OPCSender._test_sender(
         d.pixel_count,
-        destination=address_text(destination),
+        destination=destination,
         mode="capture",
         channel=d.config.channel,
     )

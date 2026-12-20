@@ -18,8 +18,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import numpy as np
 import pytest
 import requests
-from ledfx_senders import DDPSender, E131Sender
-from ledfx_senders.e131 import ChannelLayout
+from ledfx_senders import DDPSender
 
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.wled import (
@@ -33,11 +32,13 @@ from ledfx.utils import WLED
 from tests.native_sender_helpers import (
     NativeSender,
     RecordingWLED,
+    SocketE131Senders,
     sender_that_receives,
 )
 from tests.test_utilities.device_context import device_context, device_context_parts
 from tests.test_utilities.device_output import (
     settle,
+    udp_receiver,
     use_fast_retries,
 )
 from tests.test_utilities.fake_wled import WLEDInfo, fake_wled, wled_info
@@ -98,39 +99,11 @@ def wled_sender(device: RecordingWLED) -> NativeSender | None:
     return sender_that_receives(device, device.built)
 
 
-class SocketE131Senders:
-    """Builds E1.31 senders that send to port on the destination, in
-    place of E131Sender, which always sends to the sACN port."""
-
-    def __init__(self, port: int) -> None:
-        self.port = port
-
-    def sender(
-        self,
-        layout: ChannelLayout,
-        *,
-        destination: str,
-        source_name: str,
-        priority: int,
-    ) -> E131Sender:
-        return E131Sender._test_sender(
-            layout,
-            destination=destination,
-            source_name=source_name,
-            priority=priority,
-            mode="socket",
-            override_destination=f"{destination}:{self.port}",
-        )
-
-
 def send_to_port(stack: ExitStack, device: WLEDDevice, mode: str, port: int) -> None:
     """Make the device's sender send to port."""
     if mode == "E131":
         stack.enter_context(
-            patch(
-                "ledfx.devices.e131.E131Sender",
-                side_effect=SocketE131Senders(port).sender,
-            )
+            patch("ledfx.devices.e131.E131Sender", SocketE131Senders(port))
         )
     elif mode == "UDP":
         device.sync_modes.udp.port = port
@@ -756,14 +729,16 @@ async def test_a_wled_with_a_stored_led_count_streams_and_is_offline_while_its_p
     device = wled("DDP")
     json_api = JSONAPIDown(refusals=2)
     with (
+        udp_receiver() as receiver,
         patch("ledfx.devices.wled.WLED", side_effect=json_api),
         caplog.at_level(logging.WARNING, logger="ledfx.devices"),
     ):
+        device.sync_modes.ddp.port = receiver.getsockname()[1]
         device.activate()
         await settle(device)
         # It connects at once, from its stored LED count.
         assert wled_sender(device) is not None
-        # Its UDP sends prove nothing: the failed probe shows it offline.
+        # Its sends succeed, but the failed probe shows it offline.
         await wait_until_online(device, False)
         assert wled_sender(device) is not None
         await wait_until_online(device, True)
@@ -942,7 +917,11 @@ async def test_a_streaming_wled_is_offline_while_its_probe_fails(
     monkeypatch.setattr("ledfx.devices.wled.WLED_PROBE_PERIOD_S", 0.05)
     device = wled("DDP")
     json_api = ScriptedJSONAPI([1, None, 1])
-    with patch("ledfx.devices.wled.WLED", side_effect=json_api):
+    with (
+        udp_receiver() as receiver,
+        patch("ledfx.devices.wled.WLED", side_effect=json_api),
+    ):
+        device.sync_modes.ddp.port = receiver.getsockname()[1]
         device.activate()
         await settle(device)
         streaming = wled_sender(device)

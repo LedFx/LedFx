@@ -51,7 +51,7 @@ def _e131_on_loop(pixel_count: int) -> E131Device:
 async def test_e131_pixel_count_change_resizes_channels() -> None:
     device = _e131_on_loop(100)
     senders = CapturedE131Senders()
-    with patch("ledfx.devices.e131.E131Sender", side_effect=senders.build) as factory:
+    with patch("ledfx.devices.e131.E131Sender", senders):
         device.activate()
         await settle(device)
         old = sender_that_receives(device, senders.built)
@@ -60,7 +60,7 @@ async def test_e131_pixel_count_change_resizes_channels() -> None:
         await settle(device)
         assert getattr(device.config, "channel_count") == 600  # noqa: B009 - stored extra
         assert getattr(device.config, "universe_end") == 2  # noqa: B009 - stored extra
-        assert factory.call_count == 2 and old.closed
+        assert len(senders.built) == 2 and old.closed
         sender = sender_that_receives(device, senders.built)
         assert sender is not None
         assert sender.layout.universes == (1, 2)
@@ -121,7 +121,7 @@ def test_shrinking_an_active_device_clears_its_old_segment(
 async def test_e131_ip_address_change_rebuilds_the_sender() -> None:
     device = _e131_on_loop(100)
     senders = CapturedE131Senders()
-    with patch("ledfx.devices.e131.E131Sender", side_effect=senders.build):
+    with patch("ledfx.devices.e131.E131Sender", senders):
         device.activate()
         await settle(device)
         old = sender_that_receives(device, senders.built)
@@ -141,7 +141,7 @@ async def test_e131_layout_ending_on_a_universe_boundary_sends_every_channel() -
     device = _e131_on_loop(170)
     device.update_config({"channel_offset": 1})
     senders = CapturedE131Senders()
-    with patch("ledfx.devices.e131.E131Sender", side_effect=senders.build):
+    with patch("ledfx.devices.e131.E131Sender", senders):
         device.activate()
         await settle(device)
         device.flush(np.full((170, 3), 255))

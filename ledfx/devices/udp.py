@@ -9,7 +9,6 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
-from ledfx.devices.addresses import address_text
 from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
 
 _LOGGER = logging.getLogger(__name__)
@@ -97,7 +96,7 @@ def udp_realtime_sender(
     config: UDPRealtimeDevice.Config, destination: IPv4Address
 ) -> UDPRealtimeSender:
     return UDPRealtimeSender(
-        destination=address_text(destination),
+        destination=destination,
         port=config.port,
         pixel_count=config.pixel_count,
         packet_type=config.udp_packet_type,
