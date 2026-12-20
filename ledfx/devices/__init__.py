@@ -30,6 +30,7 @@ from ledfx.configuration.fields import (
     EnumSource,
     Fps,
     FromSource,
+    LiveIds,
     OutputSetting,
     VirtualIdStr,
     output_setting_fields,
@@ -1647,6 +1648,17 @@ class DeviceManager(RegistryLoader[Device]):
     def _names(self) -> dict[str, str]:
         """Each device's name by its id."""
         return {device.id: device.name for device in self.values()}
+
+    def ids(self) -> list[str]:
+        """The id of every device, in the order they were added."""
+        return [device.id for device in self.values()]
+
+    def enum_source(self) -> EnumSource:
+        """These devices as the choices of a setting that names a device (a
+        part's device, a virtual's own device). An API write may name only
+        one of them, or none (""). The core registers it as the "devices"
+        enum source."""
+        return EnumSource(options=self.ids, validate=LiveIds("device", self.ids))
 
     def _refuse_added_multicast_universes(
         self,

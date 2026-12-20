@@ -56,7 +56,7 @@ class SceneEndpoint(RestEndpoint):
         if self._ledfx.scenes.get(scene_id) is None:
             return await self.invalid_request("Scene not found")
 
-        self._ledfx.scenes.destroy(scene_id)
+        await self._ledfx.scenes.destroy(scene_id)
         return await self.request_success(
             type="success", message=f"Scene '{scene_id}' deleted."
         )

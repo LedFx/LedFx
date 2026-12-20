@@ -3,6 +3,11 @@
 The constraints live here, not on the shared aliases, so stored configs and
 v1 never see them. Ids have no pattern: ``dj bird``,
 ``Rainbow-lr`` and ``Küche`` are all valid.
+
+VirtualIdParam and DeviceIdParam say which item a request acts on. Whether
+there is one is for its manager to answer (a 404, say), so unlike a stored
+setting's VirtualId or DeviceId they take an id that names nothing. Their
+JSON Schema still names the source of the choices.
 """
 
 from typing import Annotated
@@ -10,15 +15,17 @@ from typing import Annotated
 from pydantic import StringConstraints
 
 from ledfx.configuration.fields import (
-    DeviceId,
+    X_ENUM_SOURCE,
+    DeviceIdStr,
     JobId,
-    VirtualId,
+    JsonExtra,
+    VirtualIdStr,
 )
 
 _ID = StringConstraints(min_length=1, max_length=128)
 
-VirtualIdParam = Annotated[VirtualId, _ID]
-DeviceIdParam = Annotated[DeviceId, _ID]
+VirtualIdParam = Annotated[VirtualIdStr, JsonExtra({X_ENUM_SOURCE: "virtuals"}), _ID]
+DeviceIdParam = Annotated[DeviceIdStr, JsonExtra({X_ENUM_SOURCE: "devices"}), _ID]
 JobIdParam = Annotated[
     JobId,
     StringConstraints(

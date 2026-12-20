@@ -34,6 +34,7 @@ from ledfx.api.v2.models.plugins import (
     variants,
 )
 from ledfx.color import validate_color
+from ledfx.configuration.fields import RUNTIME_CONTEXT
 from ledfx.configuration.models import VirtualConfig as StoredVirtualConfig
 from ledfx.effects import DummyEffect
 from ledfx.errors import Invalid
@@ -431,8 +432,13 @@ def checked_config(
     validated (colours normalised). A failing sent setting is the client's
     error (422 at body.config.<name>). A stored setting of the wrong type is a
     409; one outside its bounds is kept as it is (the response shows it)."""
+    # A sent setting that names a virtual (blender's mask) must name one that
+    # exists; a stored one is not checked again.
+    context = {**RUNTIME_CONTEXT, "fields": frozenset(sent)}
     try:
-        valid = variant.model_validate_json(json.dumps(config), strict=True)
+        valid = variant.model_validate_json(
+            json.dumps(config), strict=True, context=context
+        )
     except ValidationError as err:
         errors = validation_errors(err, prefix=("body", "config"))
         mine = [e for e in errors if len(e.loc) < 3 or e.loc[2] in sent]
@@ -448,7 +454,9 @@ def checked_config(
         beyond = {e.loc[2] for e in errors}
         rest = {name: value for name, value in config.items() if name not in beyond}
         try:
-            valid = variant.model_validate_json(json.dumps(rest), strict=True)
+            valid = variant.model_validate_json(
+                json.dumps(rest), strict=True, context=context
+            )
         except ValidationError:
             stored = ".".join(str(part) for part in errors[0].loc[1:])
             raise PatchValidationError([], stored) from None

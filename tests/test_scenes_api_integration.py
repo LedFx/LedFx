@@ -11,6 +11,7 @@ from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.configuration.models import Scene
 from ledfx.events import SceneDeletedEvent
+from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_api_validation_responses import _call
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -43,6 +44,8 @@ class MockLedFx:
         self.virtuals = {}
         self.effects = MagicMock()
         self.events = MagicMock()
+        self.integrations = MagicMock()
+        self.playlists = PlaylistManager(self)
         self.scenes = SceneManager(self)
 
 
@@ -410,8 +413,10 @@ async def delete_scene_through_v1(
 
 
 def core_with_doomed_scene() -> MagicMock:
-    """A fake core holding scene "doomed", with the real SceneManager."""
+    """A fake core holding scene "doomed", with the real SceneManager and
+    PlaylistManager."""
     ledfx = fake_ledfx({"scenes": {"doomed": {"name": "Doomed"}}})
+    ledfx.playlists = PlaylistManager(ledfx)
     ledfx.scenes = SceneManager(ledfx)
     return ledfx
 
@@ -425,7 +430,7 @@ def deleted_scene_ids(ledfx: MagicMock) -> list[str]:
 @pytest.mark.parametrize("route", V1_DELETE_ROUTES)
 async def test_v1_delete_tells_listeners_the_scene_is_gone(route: str) -> None:
     """The v1 routes delete through the SceneManager, which fires
-    SceneDeletedEvent: the silence scene controller listens for it."""
+    SceneDeletedEvent."""
     ledfx = core_with_doomed_scene()
     reply = await delete_scene_through_v1(ledfx, route, "doomed")
     assert (reply.http_status, reply.status) == (200, "success")
