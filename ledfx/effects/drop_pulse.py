@@ -18,10 +18,10 @@ pulses on the beat.
 
 import time
 from collections.abc import Callable
-from typing import override
 
 import numpy as np
 from pydantic import Field
+from typing_extensions import override  # typing.override is Python 3.12+
 
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
