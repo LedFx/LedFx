@@ -181,7 +181,8 @@ class VirtualsToolsEndpoint(RestEndpoint):
                 return await self.invalid_request(
                     f"highlight error: Cannot set highlight when {virtual.name} is not in calibration mode"
                 )
-            # v1-compat: v1 answered 500 for a missing or non-string device.
+            # v1-compat: v1 refused a missing or non-string device as one not
+            # found ("Device None not found", "Device 7 not found").
             if state and not isinstance(device, str):
                 return await self.invalid_request(
                     f"highlight error: Device {device} not found"
