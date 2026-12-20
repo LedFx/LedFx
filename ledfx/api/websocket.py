@@ -1290,6 +1290,15 @@ class WebAudioStream:
         sample_rate = WEB_AUDIO_CLIENTS.get(self.client)
         if sample_rate is None:
             return [samples]
+        if len(samples) > sample_rate:
+            # A browser sends a fraction of a second at a time, and the loop
+            # would stand still while LedFx analyses many blocks at once.
+            _LOGGER.warning(
+                "Dropped %s samples of web audio from %s: more than a second",
+                len(samples),
+                self.client,
+            )
+            return []
         size = sample_rate // self._blocks_per_second
         waiting = np.concatenate((self._leftover, samples))
         filled = len(waiting) // size * size
