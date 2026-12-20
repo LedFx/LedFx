@@ -54,6 +54,32 @@ STREAM_IDLE_SECONDS = 5.0
 
 _LOGGER = logging.getLogger(__name__)
 
+
+# The shelf's corners in pre_emphasis_filter.
+SHELF_ZERO_HZ = 700
+SHELF_POLE_HZ = 2000
+
+
+def pre_emphasis_filter(coeffs_type: str) -> aubio.digital_filter:
+    """The filter ahead of the melbanks, which keeps bass, the loudest part of
+    most music, from hiding the higher bands.
+
+    matt_mel and scott_mel also scale each band by its width, so their narrow
+    low bands read highest and need a stronger cut than the other types' do.
+    """
+    emphasis = aubio.digital_filter(3)
+    if coeffs_type in ("matt_mel", "scott_mel"):
+        # First-order high-pass: -3 dB at 1972 Hz, 6 dB less per octave below.
+        emphasis.set_biquad(0.8268, -1.6536, 0.8268, -1.6536, 0.6536)
+    else:
+        # First-order shelf: -9 dB in the bass, rising to 0 dB at the top.
+        zero = math.exp(-2 * math.pi * SHELF_ZERO_HZ / MIC_RATE)
+        pole = math.exp(-2 * math.pi * SHELF_POLE_HZ / MIC_RATE)
+        gain = (1 + pole) / (1 + zero)
+        emphasis.set_biquad(gain, -gain * zero, 0.0, -pole, 0.0)
+    return emphasis
+
+
 if _sounddevice_error is not None:
     _LOGGER.warning(
         "Local audio input is unavailable: PortAudio did not start (%s). "
@@ -843,19 +869,7 @@ class AudioInputSource:
                 )
             device_idx = default_device
 
-        # Setup a pre-emphasis filter to balance the input volume of lows to highs
-        self.pre_emphasis = aubio.digital_filter(3)
-        # depending on the coeffs type, we need to use different pre_emphasis values to make em work better. allegedly.
-        selected_coeff = self._ledfx.config.melbanks.coeffs_type
-        if selected_coeff == "matt_mel":
-            _LOGGER.debug("Using matt_mel settings for pre-emphasis.")
-            self.pre_emphasis.set_biquad(0.8268, -1.6536, 0.8268, -1.6536, 0.6536)
-        elif selected_coeff == "scott_mel":
-            _LOGGER.debug("Using scott_mel settings for pre-emphasis.")
-            self.pre_emphasis.set_biquad(1.3662, -1.9256, 0.5621, -1.9256, 0.9283)
-        else:
-            _LOGGER.debug("Using generic settings for pre-emphasis")
-            self.pre_emphasis.set_biquad(0.85870, -1.71740, 0.85870, -1.71605, 0.71874)
+        self.pre_emphasis = pre_emphasis_filter(self._ledfx.config.melbanks.coeffs_type)
 
         freq_domain_length = (self._config.fft_size // 2) + 1
 
