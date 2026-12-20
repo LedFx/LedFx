@@ -18,6 +18,7 @@ from ledfx.events import (
     BaseConfigUpdateEvent,
     SceneActivatedEvent,
     SceneDeletedEvent,
+    SceneNamesChangedEvent,
 )
 from ledfx.names import NAME_IN_BODY, ensure_unique_name
 from ledfx.utils import generate_default_config, generate_id
@@ -52,6 +53,8 @@ class SceneManager:
         self._ledfx = ledfx
         # Delayed activations from activate_in, by scene id.
         self._pending: dict[str, asyncio.TimerHandle] = {}
+        # See last_activated.
+        self._last_activated_id: str | None = None
 
     @property
     def _scenes(self) -> dict[str, Scene]:
@@ -77,6 +80,7 @@ class SceneManager:
             copy_number += 1
         self._scenes[scene_id] = scene
         self.save_to_config()
+        self._ledfx.events.fire_event(SceneNamesChangedEvent())
         return scene_id
 
     def replace(self, scene_id: str, scene: Scene) -> None:
@@ -85,11 +89,14 @@ class SceneManager:
         Raises NotFound when there is no such scene, and Conflict when the
         new definition takes another scene's name."""
         ensure_writable(self._ledfx)
-        if scene_id not in self._scenes:
+        replaced_scene = self.get(scene_id)
+        if replaced_scene is None:
             raise NotFound("Scene", scene_id)
         self._check_name(scene.name, renamed_id=scene_id)
         self._scenes[scene_id] = scene
         self.save_to_config()
+        if scene.name != replaced_scene.name:
+            self._ledfx.events.fire_event(SceneNamesChangedEvent())
 
     def rename(self, scene_id: str, name: str) -> None:
         """Give scene_id a new name, and save. Its id stays the same.
@@ -107,8 +114,11 @@ class SceneManager:
         checked = scene.model_copy()
         checked.name = name
         self._check_name(checked.name, renamed_id=scene_id)
+        old_name = scene.name
         scene.name = checked.name
         self.save_to_config()
+        if scene.name != old_name:
+            self._ledfx.events.fire_event(SceneNamesChangedEvent())
 
     def _check_name(self, name: str, renamed_id: str | None = None) -> None:
         """Conflict when another scene is called name, ignoring case and
@@ -213,6 +223,7 @@ class SceneManager:
                     "Scene %s: failed to apply virtual %r", scene_id, virtual_id
                 )
 
+        self._last_activated_id = scene_id
         self._ledfx.events.fire_event(SceneActivatedEvent(scene_id))
 
         if save_config_after and persist:
@@ -375,7 +386,10 @@ class SceneManager:
             # Last, so that the delete can be tried again if a step before
             # it fails.
             del self._scenes[scene_id]
+        if self._last_activated_id == scene_id:
+            self._last_activated_id = None
         self._ledfx.events.fire_event(SceneDeletedEvent(scene_id))
+        self._ledfx.events.fire_event(SceneNamesChangedEvent())
         if was_silence_scene:
             # The silence scene controller hears this, and ends a silence
             # scene that is active or about to be.
@@ -486,6 +500,10 @@ class SceneManager:
         """The id of every scene, in stored order."""
         return list(self._scenes)
 
+    def names(self) -> list[str]:
+        """The name of every scene, in stored order."""
+        return [scene.name for scene in self._scenes.values()]
+
     def enum_source(self) -> EnumSource:
         """These scenes as the choices of a setting that names a scene (a
         playlist item, the startup and silence scenes). An API write may
@@ -501,6 +519,13 @@ class SceneManager:
 
     def get(self, scene_id: str) -> Scene | None:
         return self._scenes.get(scene_id)
+
+    def last_activated(self) -> Scene | None:
+        """The scene activated last since LedFx started; None before the
+        first, and once that scene is deleted."""
+        if self._last_activated_id is None:
+            return None
+        return self.get(self._last_activated_id)
 
     def id_of_name(self, name: str) -> str | None:
         """The id of the scene called name, or None when there is none."""

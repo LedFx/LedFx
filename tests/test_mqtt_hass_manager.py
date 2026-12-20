@@ -659,4 +659,4 @@ def test_the_scene_selector_offers_every_scene(
         if call.args[0] == "ha/select/ledfxsceneselect/config"
     ]
     assert len(selector_configs) == 1
-    assert json.loads(selector_configs[0])["options"] == ["party", "chill"]
+    assert json.loads(selector_configs[0])["options"] == ["Party", "Chill"]
