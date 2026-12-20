@@ -35,7 +35,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     yield from running_core(monkeypatch)
 
 
-def test_each_part_gets_a_stored_virtual_and_one_save(ledfx: MagicMock) -> None:
+def test_each_part_gets_a_stored_and_saved_virtual(ledfx: MagicMock) -> None:
     ledfx.config_store.request_save.reset_mock()
     ledfx.virtuals.add_sub_virtuals(
         DeviceIdStr("strip"),
@@ -63,7 +63,9 @@ def test_each_part_gets_a_stored_virtual_and_one_save(ledfx: MagicMock) -> None:
     assert stored is not None
     assert stored.segments == front.segments and stored.auto_generated
     assert stored.part_of == front.part_of
-    ledfx.config_store.request_save.assert_called_once()
+    # A save asked for each entry added; the store's debounce writes the
+    # two together.
+    assert ledfx.config_store.request_save.call_count == 2
 
 
 def test_a_part_that_has_a_virtual_gets_no_second_one(ledfx: MagicMock) -> None:

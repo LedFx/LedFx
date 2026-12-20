@@ -478,6 +478,22 @@ class ConfigStore:
             self._open_transaction = None
         self.request_save()
 
+    # ---- adding entries --------------------------------------------------
+    def add_device(self, entry: DeviceEntry) -> None:
+        """Store a new device's entry, and ask for a save. The save is
+        debounced, so the entries one add makes are written together.
+        Loop only (with no loop running, the thread that owns the store)."""
+        assert_loop_thread(self._loop)
+        self.data.devices.append(entry)
+        self.request_save()
+
+    def add_virtual(self, entry: VirtualEntry) -> None:
+        """Store a new virtual's entry, and ask for a save, as add_device.
+        Loop only."""
+        assert_loop_thread(self._loop)
+        self.data.virtuals.append(entry)
+        self.request_save()
+
     # ---- lookups ---------------------------------------------------------
     def device_entry(self, id: str) -> DeviceEntry | None:
         return next((e for e in self.data.devices if e.id == id), None)

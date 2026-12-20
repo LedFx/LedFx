@@ -1847,7 +1847,7 @@ class VirtualManager:
             is_device=False,
             ledfx=self._ledfx,
         )
-        self._ledfx.config.virtuals.append(
+        self._ledfx.config_store.add_virtual(
             VirtualEntry(
                 id=virtual.id,
                 config=virtual.config,
@@ -1855,7 +1855,6 @@ class VirtualManager:
                 auto_generated=virtual.auto_generated,
             )
         )
-        self._ledfx.config_store.request_save()
         self._ledfx.events.fire_event(
             VirtualConfigUpdateEvent(virtual.id, virtual.config)
         )
@@ -1865,8 +1864,8 @@ class VirtualManager:
         self, device_id: DeviceIdStr, sub_virtuals: Sequence[SubVirtual]
     ) -> None:
         """Create and store a virtual for each part of a new device (see
-        Device.find_sub_virtuals) that has none yet, and save when any was
-        made.
+        Device.find_sub_virtuals) that has none yet. The config store saves
+        each one it adds.
 
         Each is named "<device name>-<part name>", spans the part's pixels,
         has no transition, is auto-generated, and records its device and
@@ -1878,14 +1877,9 @@ class VirtualManager:
         device = self._ledfx.devices.get(device_id)
         if device is None:
             raise NotFound("Device", device_id)
-        added_any = False
         for sub_virtual in sub_virtuals:
-            if self.part_virtual(device_id, sub_virtual.part) is not None:
-                continue
-            self._add_sub_virtual(device, sub_virtual)
-            added_any = True
-        if added_any:
-            self._ledfx.config_store.request_save()
+            if self.part_virtual(device_id, sub_virtual.part) is None:
+                self._add_sub_virtual(device, sub_virtual)
 
     def _add_sub_virtual(self, device: Device, sub_virtual: SubVirtual) -> None:
         name = f"{device.name}-{sub_virtual.name}"
@@ -1909,7 +1903,7 @@ class VirtualManager:
         virtual.update_segments(
             [[device.id, start, end, False] for start, end in sub_virtual.pixel_ranges]
         )
-        self._ledfx.config.virtuals.append(
+        self._ledfx.config_store.add_virtual(
             VirtualEntry(
                 id=virtual.id,
                 config=virtual.config,
