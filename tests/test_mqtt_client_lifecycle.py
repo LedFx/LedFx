@@ -32,6 +32,7 @@ from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.utils import generate_id
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.mqtt_message import mqtt_message
+from tests.test_utilities.virtuals_core import add_virtual, install_virtuals
 
 if TYPE_CHECKING:
     from paho.mqtt.client import SocketLike  # paho declares it for checkers only
@@ -481,11 +482,14 @@ async def test_deleting_an_active_integration_clears_home_assistant() -> None:
 
 async def test_deleting_the_integration_leaves_nothing_on_the_broker() -> None:
     managed = Managed("mqtt_hass", ListenerCount())
+    install_virtuals(managed.core)
+    add_virtual(managed.core, "shelf", "Shelf", [])
     client = await managed.activate()
     integration = managed.integration
     assert isinstance(integration, MQTT_HASS)
     await _paho_reports_a_connection(integration, client)
     assert "homeassistant/switch/ledfxplay/state" in kept_by_the_broker
+    assert "homeassistant/light/shelf/state" in kept_by_the_broker
 
     removing = asyncio.create_task(managed.remove())
     cleanup_client = await _wait_for_client_number(2)

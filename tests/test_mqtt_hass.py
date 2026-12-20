@@ -1,6 +1,5 @@
 """Tests for the MQTT Home Assistant integration."""
 
-import json
 import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -9,65 +8,21 @@ import pytest
 
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.errors import SafeMode
-from ledfx.events import EffectSetEvent, Event, GlobalPauseEvent
+from ledfx.events import Event, GlobalPauseEvent
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.virtuals import VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 from tests.test_utilities.mqtt_message import mqtt_message
 
 
-def _integration(effects: dict[str, object]) -> MQTT_HASS:
-    ledfx = MagicMock()
-    ledfx.effects = effects
+def _integration() -> MQTT_HASS:
     config = MQTT_HASS.Config(name="HA", topic="ledfx")
-    integration = MQTT_HASS(ledfx, config, False, None)
-    # By the time the listener runs, a scene change has replaced the
-    # virtual's active effect with one that has no colour.
-    ledfx.virtuals.get.return_value.active_effect = SimpleNamespace(
-        config=SimpleNamespace()
-    )
-    return integration
+    return MQTT_HASS(MagicMock(), config, False, None)
 
 
-def _event() -> EffectSetEvent:
-    return EffectSetEvent(
-        "Single Color", "singleColor", "strip", "singleColor", True, False
-    )
-
-
-def test_single_color_publishes_the_event_effect_colour() -> None:
-    effect = SimpleNamespace(config=SimpleNamespace(color="#ff0000"))
-    client = MagicMock()
-
-    _integration({"singleColor": effect}).publish_single_color(client, _event())
-
-    topic, payload = client.publish.call_args.args
-    assert topic == "ledfx/light/strip/state"
-    assert json.loads(payload) == {
-        "state": "on",
-        "color": [255, 0, 0],
-        "effect": "#ff0000",
-    }
-
-
-@pytest.mark.parametrize(
-    "effects",
-    [{}, {"singleColor": SimpleNamespace(config=SimpleNamespace())}],
-    ids=["effect-gone", "no-color"],
-)
-def test_single_color_skips_effect_without_colour(effects: dict[str, object]) -> None:
-    client = MagicMock()
-
-    _integration(effects).publish_single_color(client, _event())
-
-    client.publish.assert_not_called()
-
-
-@pytest.mark.parametrize(
-    "publish", ["publish_virtual_config", "publish_virtual_paused"]
-)
+@pytest.mark.parametrize("publish", ["publish_virtual_config", "publish_light_state"])
 def test_virtual_listeners_ignore_a_virtual_deleted_since(publish: str) -> None:
-    integration = _integration({})
+    integration = _integration()
     integration._ledfx.virtuals.get.return_value = None
     client = MagicMock()
 
@@ -79,7 +34,7 @@ def test_virtual_listeners_ignore_a_virtual_deleted_since(publish: str) -> None:
 def test_the_pause_listener_ignores_a_virtual_deleted_since() -> None:
     from ledfx.events import Event
 
-    integration = _integration({})
+    integration = _integration()
     integration._ledfx.virtuals.get.return_value = None
     integration._ledfx.scenes.names.return_value = list[str]()  # published as JSON
     integration._ledfx.scenes.last_activated.return_value = None
@@ -100,7 +55,7 @@ def test_the_pause_listener_ignores_a_virtual_deleted_since() -> None:
 def test_scene_select_in_safe_mode_is_logged_at_debug(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    integration = _integration({})
+    integration = _integration()
     integration._ledfx.scenes.id_of_name.return_value = None
     integration._ledfx.scenes.activate.side_effect = SafeMode("read-only")
     msg = mqtt_message("ha/select/ledfxsceneselect/set", b"party")
@@ -118,7 +73,7 @@ def _playing_integration() -> tuple[MQTT_HASS, MagicMock]:
     """An integration whose virtuals are not paused. The manager is a stand-in
     with the VirtualManager class's surface: only its public paused property gives
     the answer; its private _paused reads as a Mock, which is truthy."""
-    integration = _integration({})
+    integration = _integration()
     integration._config = SimpleNamespace(topic="ha")
     integration._ledfx.virtuals = MagicMock(spec=VirtualManager)
     integration._ledfx.virtuals.paused = False
@@ -165,7 +120,7 @@ INPUT_DEVICES = {0: "ALSA: mic", 1: "ALSA: loopback", 2: "WEB AUDIO: phone"}
 
 def _audio_selector(ledfx: MagicMock) -> MQTT_HASS:
     """An integration over ledfx, whose audio selector gets messages."""
-    integration = _integration({})
+    integration = _integration()
     integration._ledfx = ledfx
     integration._config = SimpleNamespace(topic="ha")
     return integration

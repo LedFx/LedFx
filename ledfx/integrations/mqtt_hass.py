@@ -3,7 +3,7 @@ import logging
 import socket
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar, Literal, NotRequired, TypedDict
 
 import paho.mqtt.client as mqtt
 from pydantic import Field
@@ -16,11 +16,20 @@ from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.configuration.presets import resolve_preset
 from ledfx.consts import PROJECT_VERSION
 from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.singleColor import SingleColorEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
-from ledfx.events import EffectSetEvent, Event, VirtualRemovedEvent
+from ledfx.events import (
+    EffectClearedEvent,
+    EffectSetEvent,
+    Event,
+    VirtualRemovedEvent,
+)
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import MqttClient
 from ledfx.presets import ledfx_presets
+
+if TYPE_CHECKING:
+    from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +44,23 @@ command_template = """{
     {%- endif -%}
 }
 """
+
+
+def _color_template(position: int) -> str:
+    """Red, green or blue of a light's state. "None", for a state without a
+    colour, tells Home Assistant that the light has none."""
+    return (
+        "{{ value_json.color[" + str(position) + "]"
+        " if value_json.color is defined else none }}"
+    )
+
+
+_HassDevice = dict[str, list[str] | str]
+
+
+class _LightState(TypedDict):
+    state: Literal["ON", "OFF"]
+    color: NotRequired[list[int]]
 
 
 def extract_ip():
@@ -129,45 +155,24 @@ class MQTT_HASS(Integration):
             dumps(virtual.config),
         )
 
-    def publish_virtual_paused(self, virtual_id, client):
+    def publish_light_state(self, virtual_id: str, client: mqtt.Client) -> None:
+        """Whether the virtual is on, and its colour when it has just one."""
         virtual = self._ledfx.virtuals.get(virtual_id)
         if virtual is None:  # deleted since the event was fired
             _LOGGER.debug("Virtual %s is gone, not publishing its state", virtual_id)
             return
-        paused_state = "OFF"
-        if virtual.active:
-            paused_state = "ON"
-        self._publish_state(
-            client,
-            f"light/{virtual_id}/state",
-            json.dumps({"state": paused_state}),
-        )
+        state: _LightState = {"state": "ON" if virtual.active else "OFF"}
+        effect = virtual.active_effect
+        if isinstance(effect, SingleColorEffect):
+            rgb = parse_color(effect.config.color)
+            state["color"] = [rgb.red, rgb.green, rgb.blue]
+        self._publish_state(client, f"light/{virtual_id}/state", json.dumps(state))
 
     def publish_audio_input_changed(self, client, event):
         self._publish_state(
             client,
             "select/ledfxaudio/state",
             event.audio_input_device_name,
-        )
-
-    def publish_single_color(self, client: mqtt.Client, event: EffectSetEvent) -> None:
-        # Listeners run later on the loop, so the virtual may have moved on to
-        # another effect: use the event's effect, and skip it if it is gone.
-        effect = self._ledfx.effects.get(event.effect_id)
-        color = getattr(getattr(effect, "config", None), "color", None)
-        if color is None:
-            return
-        rgb = parse_color(color)
-        self._publish_state(
-            client,
-            f"light/{event.virtual_id}/state",
-            json.dumps(
-                {
-                    "state": "on",
-                    "color": [rgb.red, rgb.green, rgb.blue],
-                    "effect": color,
-                }
-            ),
         )
 
     def _publish_scene_selector(self, client: mqtt.Client) -> None:
@@ -245,7 +250,7 @@ class MQTT_HASS(Integration):
             )
 
         def publish_paused_state(event):
-            self.publish_virtual_paused(event.virtual_id, client)
+            self.publish_light_state(event.virtual_id, client)
 
         self._listeners.append(
             self._ledfx.events.add_listener(
@@ -254,12 +259,16 @@ class MQTT_HASS(Integration):
             )
         )
 
+        def publish_color(event: EffectSetEvent | EffectClearedEvent) -> None:
+            # Any effect, or none: a light loses its colour when Single Color
+            # ends.
+            self.publish_light_state(event.virtual_id, client)
+
         self._listeners.append(
-            self._ledfx.events.add_listener(
-                lambda event: self.publish_single_color(client, event),
-                Event.EFFECT_SET,
-                event_filter={"effect_name": "Single Color"},
-            )
+            self._ledfx.events.add_listener(publish_color, Event.EFFECT_SET)
+        )
+        self._listeners.append(
+            self._ledfx.events.add_listener(publish_color, Event.EFFECT_CLEARED)
         )
 
         self._listeners.append(
@@ -312,7 +321,7 @@ class MQTT_HASS(Integration):
         it on either."""
         return {"homeassistant/status", f"{self.config.topic}/status"}
 
-    def _hass_device(self) -> dict[str, list[str] | str]:
+    def _hass_device(self) -> _HassDevice:
         """The Home Assistant device that every entity of LedFx belongs to."""
         return {
             "identifiers": ["yzlights"],
@@ -437,49 +446,61 @@ class MQTT_HASS(Integration):
         )
 
         # Create Virtuals as Light in HomeAssistant
+        effect_types = list(self._ledfx.effects.classes().keys())
         for virtual in self._ledfx.virtuals.values():
-            name = virtual.config.name
-            if name.startswith("gap-") or name.endswith(
-                ("-background", "-mask", "-foreground")
-            ):
-                continue
-
-            if virtual.config.icon_name.startswith("mdi:"):
-                icon = virtual.config.icon_name
-            else:
-                icon = "mdi:led-strip"
-            client.publish(
-                f"{self.config.topic}/light/{virtual.id}/config",
-                json.dumps(
-                    {
-                        "~": f"{self.config.topic}/light/{virtual.id}",
-                        "name": "⮑ " + name,
-                        "unique_id": virtual.id,
-                        "cmd_t": "~/set",
-                        "stat_t": "~/state",
-                        "state_template": "{{ value_json.state | lower }}",
-                        "state_value_template": "{{ value_json.state | lower }}",
-                        "schema": "template",
-                        "brightness": False,
-                        "enabled_by_default": True,
-                        "command_on_template": command_template,
-                        "command_off_template": '{"state": "off"}',
-                        "red_template": "{{ value_json.color[0] }}",
-                        "green_template": "{{ value_json.color[1] }}",
-                        "blue_template": "{{ value_json.color[2] }}",
-                        "effect_template": "{{ value_json.effect }}",
-                        "json_attributes_topic": "~/meta",
-                        "icon": icon,
-                        "effect": True,
-                        # "effect_list": list(COLORS.keys()),
-                        "effect_list": list(self._ledfx.effects.classes().keys()),
-                        "device": hass_device,
-                    }
-                ),
-            )
-
-            client.subscribe(f"{self.config.topic}/light/{virtual.id}/set")
+            if self._has_light(virtual):
+                self._announce_light(client, virtual, effect_types, hass_device)
+                client.subscribe(f"{self.config.topic}/light/{virtual.id}/set")
         self._publish_states(client)
+
+    @staticmethod
+    def _has_light(virtual: "Virtual") -> bool:
+        """The helpers of the matrix editor and of blender have none."""
+        name = virtual.config.name
+        return not (
+            name.startswith("gap-")
+            or name.endswith(("-background", "-mask", "-foreground"))
+        )
+
+    def _announce_light(
+        self,
+        client: mqtt.Client,
+        virtual: "Virtual",
+        effect_list: list[str],
+        hass_device: _HassDevice,
+    ) -> None:
+        """effect_list is what Home Assistant offers as the light's effects:
+        the effect types, or the presets of the one chosen."""
+        icon = virtual.config.icon_name
+        if not icon.startswith("mdi:"):
+            icon = "mdi:led-strip"
+        client.publish(
+            f"{self.config.topic}/light/{virtual.id}/config",
+            json.dumps(
+                {
+                    "~": f"{self.config.topic}/light/{virtual.id}",
+                    "name": "⮑ " + virtual.config.name,
+                    "unique_id": virtual.id,
+                    "cmd_t": "~/set",
+                    "stat_t": "~/state",
+                    "state_template": "{{ value_json.state | lower }}",
+                    "state_value_template": "{{ value_json.state | lower }}",
+                    "schema": "template",
+                    "brightness": False,
+                    "enabled_by_default": True,
+                    "command_on_template": command_template,
+                    "command_off_template": '{"state": "off"}',
+                    "red_template": _color_template(0),
+                    "green_template": _color_template(1),
+                    "blue_template": _color_template(2),
+                    "json_attributes_topic": "~/meta",
+                    "icon": icon,
+                    "effect": True,
+                    "effect_list": effect_list,
+                    "device": hass_device,
+                }
+            ),
+        )
 
     def _publish_states(self, client: mqtt.Client) -> None:
         """Tell Home Assistant the state of every entity but the scene
@@ -522,7 +543,7 @@ class MQTT_HASS(Integration):
         )
         for virtual in self._ledfx.virtuals.values():
             self.publish_virtual_config(virtual.id, client)
-            self.publish_virtual_paused(virtual.id, client)
+            self.publish_light_state(virtual.id, client)
 
     @contextmanager
     def _refusals(self, what: str) -> Iterator[None]:
@@ -729,45 +750,10 @@ class MQTT_HASS(Integration):
 
                 if effect_list is None:
                     return
-                name = virtual.config.name
-                if name.startswith("gap-") or name.endswith(
-                    ("-background", "-mask", "-foreground")
-                ):
-                    return
-
-                if virtual.config.icon_name.startswith("mdi:"):
-                    icon = virtual.config.icon_name
-                else:
-                    icon = "mdi:led-strip"
-                client.publish(
-                    f"{self.config.topic}/light/{virtual.id}/config",
-                    json.dumps(
-                        {
-                            "~": f"{self.config.topic}/light/{virtual.id}",
-                            "name": "⮑ " + name,
-                            "unique_id": virtual.id,
-                            "cmd_t": "~/set",
-                            "stat_t": "~/state",
-                            "state_template": "{{ value_json.state | lower }}",
-                            "state_value_template": "{{ value_json.state | lower }}",
-                            "schema": "template",
-                            "brightness": False,
-                            "enabled_by_default": True,
-                            "command_on_template": command_template,
-                            "command_off_template": '{"state": "off"}',
-                            "red_template": "{{ value_json.color[0] }}",
-                            "green_template": "{{ value_json.color[1] }}",
-                            "blue_template": "{{ value_json.color[2] }}",
-                            "effect_template": "{{ value_json.effect }}",
-                            "json_attributes_topic": "~/meta",
-                            "icon": icon,
-                            "effect": True,
-                            # "effect_list": list(COLORS.keys()),
-                            "effect_list": effect_list,
-                            "device": self._hass_device(),
-                        }
-                    ),
-                )
+                if self._has_light(virtual):
+                    self._announce_light(
+                        client, virtual, effect_list, self._hass_device()
+                    )
 
         # client.publish(
         #     f"{self.config.topic}/light/{virtualid}/state",
