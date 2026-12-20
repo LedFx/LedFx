@@ -15,6 +15,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # The event loop is not running, as at startup: loop-only guards (see
     # ledfx/loop_thread.py) do nothing, and nothing scheduled on it runs.
     ledfx.loop.is_running.return_value = False
+    ledfx.stopping = False
     ledfx.config_store = MagicMock(spec=ConfigStore)
     ledfx.config_store.data = LedFxConfig.model_validate(config or {})
     ledfx.config = ledfx.config_store.data

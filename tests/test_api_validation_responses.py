@@ -600,11 +600,8 @@ async def test_multicast_devices_on_other_universes_are_checked_no_further() -> 
     devices = _devices(ledfx)
     devices._objects = {"old": multicast_e131("Old", 1)}
     config = {"name": "New", "transmission": "multicast", "universe": 2}
-    with (
-        patch.object(devices, "create", side_effect=ValueError("created")),
-        pytest.raises(ValueError, match="created"),
-    ):
-        await devices.add_new_device("e131", config)
+    added = await devices.add_new_device("e131", config)
+    assert devices.get("new") is added
 
 
 async def test_a_multicast_device_shares_no_address_with_a_unicast_one() -> None:
@@ -613,15 +610,12 @@ async def test_a_multicast_device_shares_no_address_with_a_unicast_one() -> None
     old = multicast_e131("Old", 1, ip_address="10.0.0.5")
     devices._objects = {"old": old}
     config = {"name": "New", "ip_address": "10.0.0.5", "pixel_count": 10}
-    with (
-        patch(
-            "ledfx.devices.context.look_up",
-            AsyncMock(return_value=IPv4Address("10.0.0.5")),
-        ),
-        patch.object(devices, "create", side_effect=ValueError("created")),
-        pytest.raises(ValueError, match="created"),
+    with patch(
+        "ledfx.devices.context.look_up",
+        AsyncMock(return_value=IPv4Address("10.0.0.5")),
     ):
-        await devices.add_new_device("e131", config)
+        added = await devices.add_new_device("e131", config)
+    assert devices.get("new") is added
 
 
 async def test_device_update_rejects_a_config_that_is_not_an_object() -> None:

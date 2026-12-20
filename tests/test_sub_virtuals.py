@@ -3,7 +3,6 @@
 (VirtualManager.add_sub_virtuals). DeviceManager.add_new_device joins the two.
 """
 
-import asyncio
 from collections.abc import Iterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -206,61 +205,6 @@ async def test_a_new_device_gets_the_virtuals_of_its_parts(
         stop_virtuals(core)
 
 
-class ScriptedReads:
-    """find_sub_virtuals for two adds of one device id: each call waits for
-    its own release, then returns its own parts."""
-
-    def __init__(self, *parts: list[SubVirtual]) -> None:
-        self.parts = list(parts)
-        self.started = [asyncio.Event() for _ in parts]
-        self.released = [asyncio.Event() for _ in parts]
-        self.calls = 0
-
-    async def find_sub_virtuals(self) -> list[SubVirtual]:
-        call = self.calls
-        self.calls += 1
-        self.started[call].set()
-        await self.released[call].wait()
-        return self.parts[call]
-
-
-async def test_a_replacement_device_gets_no_stale_parts() -> None:
-    """A device removed while its parts are read, and a replacement added
-    under the same id: the old read, finishing first, adds nothing, and
-    the replacement gets its own parts."""
-    core = install_virtuals(fake_ledfx())
-    devices = _devices(core)
-    devices._objects = {}
-    reads = ScriptedReads(
-        [SubVirtual("top", "Top", None, [(0, 4)], rows=1)],
-        [SubVirtual("top", "Top", None, [(5, 9)], rows=1)],
-    )
-    config = {"name": "d", "pixel_count": 10}
-    try:
-        with patch.object(DummyDevice, "find_sub_virtuals", reads.find_sub_virtuals):
-            removed_add = asyncio.ensure_future(
-                devices.add_new_device("dummy", dict(config))
-            )
-            await reads.started[0].wait()
-            core.virtuals.remove_device(DeviceIdStr("d"))
-            replacement_add = asyncio.ensure_future(
-                devices.add_new_device("dummy", dict(config))
-            )
-            await reads.started[1].wait()
-            reads.released[0].set()
-            await removed_add
-            reads.released[1].set()
-            replacement = await replacement_add
-
-        assert replacement.id == "d"
-        top = core.virtuals.part_virtual(DeviceIdStr("d"), "top")
-        assert top is not None
-        assert top.segments == [["d", 5, 9, False]]
-        assert entry_ids(core) == ["d", "d-top"]
-    finally:
-        stop_virtuals(core)
-
-
 def segmented_wled() -> WLEDDevice:
     """A WLED device that imports its segments, on the test's running
     loop."""
@@ -303,6 +247,14 @@ async def test_a_wled_that_does_not_answer_is_added_without_its_segments(
     with patch("ledfx.devices.wled.WLED", return_value=wled):
         assert await device.find_sub_virtuals() == []
     assert "segments were not imported" in caplog.text
+
+
+async def test_a_wled_that_lists_no_segments_is_added_without_any() -> None:
+    device = segmented_wled()
+    wled = fake_wled(60)
+    wled.get_segments = AsyncMock(return_value=[])
+    with patch("ledfx.devices.wled.WLED", return_value=wled):
+        assert await device.find_sub_virtuals() == []
 
 
 async def test_a_lifx_mirror_has_a_part_for_each_ring() -> None:

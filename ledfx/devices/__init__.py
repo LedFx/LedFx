@@ -26,7 +26,6 @@ from typing_extensions import override
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_REQUIRED,
-    DeviceIdStr,
     EnumSource,
     Fps,
     FromSource,
@@ -36,7 +35,7 @@ from ledfx.configuration.fields import (
     output_setting_fields,
     register_enum_source,
 )
-from ledfx.configuration.models import DeviceEntry, VirtualEntry
+from ledfx.configuration.models import DeviceEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices.addresses import Host, address_text, normalise_host
 from ledfx.devices.context import DeviceContext
@@ -131,7 +130,7 @@ class SubVirtual:
     """A part of a new device that gets a virtual of its own: a WLED
     segment, a LIFX Mirror ring, a Launchpad pad group. The device finds
     its parts (Device.find_sub_virtuals); the VirtualManager names and
-    creates their virtuals (VirtualManager.add_sub_virtuals)."""
+    creates their virtuals (VirtualManager.add_for_device)."""
 
     # The device's own key for the part, which stays the same while the
     # part exists: "segment-<WLED segment id>", "front", "topbar". The
@@ -853,9 +852,9 @@ class Device(BaseRegistry, Generic[OutputT]):
     async def find_sub_virtuals(self) -> list[SubVirtual]:
         """The parts of this new device that get a virtual of their own.
 
-        DeviceManager.add_new_device asks once, after the device's own
-        virtual exists, and hands them to VirtualManager.add_sub_virtuals,
-        which skips a part that has its virtual already.
+        DeviceManager.add_new_device asks once, when the device is set up,
+        and makes their virtuals with the device's own
+        (VirtualManager.add_for_device).
         A device with parts (WLED segments, LIFX Mirror rings) overrides
         this; most have none."""
         return []
@@ -1239,6 +1238,15 @@ def store_host_as_loaded(entry: DeviceEntry, device: Device) -> None:
         entry.config["ip_address"] = normalised
 
 
+@dataclass(frozen=True)
+class _DeviceBeingAdded:
+    """A device that is set up before it is registered, and what its address
+    resolved to: its own lookup may still be running."""
+
+    device: Device
+    destination: IPv4Address | None
+
+
 class DeviceManager(RegistryLoader[Device]):
     """Thin wrapper around the device registry that manages devices"""
 
@@ -1248,6 +1256,9 @@ class DeviceManager(RegistryLoader[Device]):
         super().__init__(ledfx, Device, self.PACKAGE_NAME)
         # What every device it creates is given of the core.
         self._context = context
+        # The devices being added, by id: each holds its id, its name and its
+        # address, but is not registered until it is ready (add_new_device).
+        self._being_added: dict[str, _DeviceBeingAdded] = {}
         # The VirtualManager deactivates the devices on shutdown, after the
         # virtuals' black frame: a listener here would run first and drop it.
 
@@ -1278,8 +1289,8 @@ class DeviceManager(RegistryLoader[Device]):
         registry nothing else would stop its output or its background
         work (a probe retrying with backoff)."""
         device = self.get(id)
-        super().destroy(id)
         self._ledfx.preview_sampler.forget(True, id)
+        super().destroy(id)
         if isinstance(device, Device):
             start_on_loop(self._ledfx.loop, shut_down(device))
 
@@ -1294,9 +1305,9 @@ class DeviceManager(RegistryLoader[Device]):
         return None
 
     async def async_shutdown_devices(self) -> None:
-        """Shut every device down at once. Each gets up to its own
-        SHUTDOWN_TIMEOUT_S: together, not one after another."""
-        await asyncio.gather(*(shut_down(device) for device in list(self.values())))
+        """Shut every device down at once, those being added too. Each gets
+        up to its own SHUTDOWN_TIMEOUT_S: together, not one after another."""
+        await asyncio.gather(*(shut_down(device) for device in self._known_devices()))
 
     async def async_initialize_devices(self):
         tasks = [
@@ -1313,13 +1324,19 @@ class DeviceManager(RegistryLoader[Device]):
 
     async def add_new_device(self, device_type, device_config):
         """
-        Creates a new device.
+        Creates a new device, its own virtual and a virtual for each of its
+        parts: all of them or, when the add fails or is cancelled, none.
+
+        The device is listed, and can be used, once it has them all: not
+        while it is set up and its parts are read, which can take seconds.
+        Meanwhile it holds its name and its address against other adds.
 
         Raises ValueError (a pydantic ValidationError for a bad config) when
         the device can't be created.
         """
         if not isinstance(device_config, dict):
             raise ValueError("Device config must be an object")  # noqa: TRY004 - callers catch ValueError
+        stored_config = self._ledfx.config
         try:
             device_class = self.get_class(device_type)
         except (KeyError, TypeError):
@@ -1369,6 +1386,7 @@ class DeviceManager(RegistryLoader[Device]):
             self._check_shared_address(device_type, checked, resolved_dest)
 
         # If WLED device, get all the necessary config from the device itself
+        wled_matrix_rows: int | None = None
         if device_type == "wled":
             if resolved_dest is None:
                 raise ValueError("WLED devices require an ip_address")
@@ -1379,6 +1397,8 @@ class DeviceManager(RegistryLoader[Device]):
             self._check_shared_address(device_type, device_config, resolved_dest)
 
             led_info = wled_config["leds"]
+            if "matrix" in led_info and "h" in led_info["matrix"]:
+                wled_matrix_rows = led_info["matrix"]["h"]
             # If we've found the device via WLED scan, it won't have a custom name from the frontend
             # However if it's "WLED" (i.e, Default) then we will name the device exactly how WLED does, by using the second half of it's MAC address
             # A name the user typed is kept, and refused below when in use.
@@ -1430,7 +1450,7 @@ class DeviceManager(RegistryLoader[Device]):
         # A new device (POST /api/devices, mDNS discovery, find_lifx): live choices
         # such as a serial port must exist now. Nothing is stored yet, so every
         # key is new; the default com_port "" (no port) always passes.
-        device_class.config_model().model_validate(
+        config = device_class.config_model().model_validate(
             device_config, context=RUNTIME_CONTEXT
         )
         self.check_name(device_config["name"])
@@ -1445,91 +1465,78 @@ class DeviceManager(RegistryLoader[Device]):
             device_type,
             device_config,
         )
-        device = self._ledfx.devices.create(
-            id=device_id,
-            type=device_type,
-            config=device_config,
-            context=self._context,
-        )
-
-        if hasattr(device, "async_initialize"):
-            try:
+        device: Device = device_class(context=self._context, config=config)
+        device.identify(self._first_free_id(device_id), device_type)
+        self._being_added[device.id] = _DeviceBeingAdded(device, resolved_dest)
+        try:
+            # All the waiting: nothing is registered or stored before it ends.
+            if hasattr(device, "async_initialize"):
                 await device.async_initialize()
+            sub_virtuals = await device.find_sub_virtuals()
+            if self._ledfx.config is not stored_config:
+                # A reset or an import, after which LedFx restarts.
+                raise ValueError("LedFx's config was replaced meanwhile")
+            self._store_new_device(device, wled_matrix_rows, sub_virtuals)
+        except BaseException:
+            start_on_loop(self._ledfx.loop, shut_down(device))
+            raise
+        finally:
+            del self._being_added[device.id]
+        self._ledfx.events.fire_event(DeviceCreatedEvent(device.name))
+        return device
+
+    def _store_new_device(
+        self,
+        device: Device,
+        wled_matrix_rows: int | None,
+        sub_virtuals: Sequence[SubVirtual],
+    ) -> None:
+        """Register and store a device that is set up, with its virtuals, in
+        one step: nothing awaits, so nobody sees a part of it. When any of it
+        fails, the device and its entry go again. Raises ValueError once
+        LedFx is stopping: nothing would shut the device down any more."""
+        if self._ledfx.stopping:
+            raise ValueError("LedFx is stopping")
+        config = self._ledfx.config
+        entries_before = list(config.devices)
+        with self._ledfx.config_store.transaction(virtuals=()):
+            self._objects[device.id] = device
+            try:
+                self._ledfx.config_store.add_device(
+                    DeviceEntry(
+                        id=device.id, type=device.type, config=device.config.as_dict()
+                    )
+                )
+                self._ledfx.virtuals.add_for_device(
+                    device, sub_virtuals, wled_matrix_rows
+                )
             except BaseException:
-                # Not saved yet: leaving it registered would list a device
-                # that disappears on restart, and push a retry to "<id>-1".
-                self._ledfx.devices.destroy(device.id)
+                super().destroy(device.id)
+                config.devices = entries_before
                 raise
 
-        device_config = device.config.as_dict()
-        if device_type == "wled":
-            device_config["name"] = wled_name
-        self._ledfx.config_store.add_device(
-            DeviceEntry.model_validate(
-                {
-                    "id": device.id,
-                    "type": device.type,
-                    "config": device_config,
-                }
-            )
-        )
+    @override
+    def _is_id_taken(self, id: str) -> bool:
+        return id in self._being_added or super()._is_id_taken(id)
 
-        # Generate virtual configuration for the device
-        _LOGGER.info("Creating a virtual for device %s", device.name)
-        virtual_id = generate_id(device.name)
-        virtual_config = {
-            "name": device.name,
-            "icon_name": device_config["icon_name"],
-            "rows": device_config.get("rows", 1),
-        }
+    def _known_devices(self) -> list[Device]:
+        """The devices, and those being added."""
+        return [
+            *self.values(),
+            *(adding.device for adding in self._being_added.values()),
+        ]
 
-        if device_type == "wled" and "matrix" in led_info and "h" in led_info["matrix"]:
-            virtual_config["rows"] = led_info["matrix"]["h"]
-
-        # Devices that detect a matrix in async_initialize (e.g. LIFX) do so
-        # before this virtual exists, so they cannot set its rows themselves.
-        matrix_height = getattr(device, "matrix_height", 0)
-        if matrix_height > 1:
-            virtual_config["rows"] = matrix_height
-
-        segments = [[device.id, 0, device.pixel_count - 1, False]]
-
-        # Create the virtual
-        virtual = self._ledfx.virtuals.create(
-            id=virtual_id,
-            config=virtual_config,
-            ledfx=self._ledfx,
-            is_device=device.id,
-            auto_generated=False,
-        )
-
-        # Create the device as a single segment on the virtual
-        virtual.update_segments(segments)
-
-        self._ledfx.config_store.add_virtual(
-            VirtualEntry.model_validate(
-                {
-                    "id": virtual.id,
-                    "config": virtual.config,
-                    "segments": virtual.segments,
-                    "is_device": device.id,
-                    "auto_generated": virtual.auto_generated,
-                }
-            )
-        )
-
-        self._ledfx.events.fire_event(DeviceCreatedEvent(device.name))
-        sub_virtuals = await device.find_sub_virtuals()
-        if self.get(device.id) is not device:
-            # Removed while its parts were read; a device added since may
-            # hold its id, and would get these parts, linked, as its own.
-            _LOGGER.debug(
-                "Device %s was removed while its parts were read: not adding them",
-                device.id,
-            )
-            return device
-        self._ledfx.virtuals.add_sub_virtuals(DeviceIdStr(device.id), sub_virtuals)
-        return device
+    def _destinations_of(self, device: Device) -> set[IPv4Address]:
+        """What the address of a device that _known_devices returns resolved
+        to: for one being added, at its add and in its own lookup since."""
+        destinations: set[IPv4Address] = set()
+        looked_up = looked_up_destination(device)
+        if looked_up is not None:
+            destinations.add(looked_up)
+        being_added = self._being_added.get(device.id)
+        if being_added is not None and being_added.destination is not None:
+            destinations.add(being_added.destination)
+        return destinations
 
     def generate_device_ip_tests(self, new_type, new_config, pre_device):
         """
@@ -1571,18 +1578,19 @@ class DeviceManager(RegistryLoader[Device]):
         resolved_dest: IPv4Address | None,
     ) -> None:
         """Raise ValueError if the new device may not share its address
-        with a device already registered there (run_device_ip_tests)."""
+        with a device already there, or being added there
+        (run_device_ip_tests)."""
         device_ip = new_config["ip_address"]
         # A device configured by the address the new one resolves to.
         resolved_text = None if resolved_dest is None else address_text(resolved_dest)
-        for existing_device in self._ledfx.devices.values():
+        for existing_device in self._known_devices():
             if existing_device.config.multicast_universes():
                 continue  # sends to its universes' groups, not its address
             existing_ip = getattr(existing_device.config, "ip_address", None)
             if existing_ip is not None and (
                 existing_ip == device_ip
                 or existing_ip == resolved_text
-                or resolved_dest == looked_up_destination(existing_device)
+                or resolved_dest in self._destinations_of(existing_device)
             ):
                 self.run_device_ip_tests(new_type, new_config, existing_device)
 
@@ -1631,10 +1639,10 @@ class DeviceManager(RegistryLoader[Device]):
         device being renamed, which may change the case of its name, or None
         for a new one."""
         if renamed is None:
-            ensure_unique_name("device", name, self._names())
+            ensure_unique_name("device", name, self.names())
             self._ledfx.virtuals.check_name(name)
             return
-        ensure_unique_name("device", name, self._names(), exclude_id=renamed.id)
+        ensure_unique_name("device", name, self.names(), exclude_id=renamed.id)
         own_virtual = self._ledfx.virtuals.own_virtual(renamed.id)
         if not is_same_name(name, renamed.name):
             self._ledfx.virtuals.check_name_for_device(name, own_virtual)
@@ -1645,13 +1653,13 @@ class DeviceManager(RegistryLoader[Device]):
         """name, or the first of "name (2)", "name (3)", ... that no device
         and no virtual has, for a new device named by the device itself
         (a WLED found by its address), where refusing would lose it."""
-        device_names = list(self._names().values())
+        device_names = list(self.names().values())
         virtual_names = [virtual.name for virtual in self._ledfx.virtuals.values()]
         return first_free_name(name, device_names + virtual_names)
 
-    def _names(self) -> dict[str, str]:
-        """Each device's name by its id."""
-        return {device.id: device.name for device in self.values()}
+    def names(self) -> dict[str, str]:
+        """The name of each device, and of each one being added, by its id."""
+        return {device.id: device.name for device in self._known_devices()}
 
     def ids(self) -> list[str]:
         """The id of every device, in the order they were added."""
@@ -1684,13 +1692,13 @@ class DeviceManager(RegistryLoader[Device]):
     def _refuse_universes_in_use(
         self, universes: frozenset[int], device_id: str | None
     ) -> None:
-        """Raise ValueError if another registered device sends to one of
-        universes' multicast groups: both would send to the same sACN
+        """Raise ValueError if another device, or one being added, sends to
+        one of universes' multicast groups: both would send to the same sACN
         groups. device_id is the device being updated, or None for a new
         one; it is not compared with itself."""
         if not universes:
             return
-        for existing_device in self._ledfx.devices.values():
+        for existing_device in self._known_devices():
             if existing_device.id == device_id:
                 continue
             shared = universes & existing_device.config.multicast_universes()

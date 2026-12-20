@@ -841,11 +841,11 @@ async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
     await settle(device)
     [sender] = senders.built
     order: list[str] = []
-    registry = MagicMock()
-    registry.values.return_value = [device]
+    devices = DeviceManager(fake_ledfx(), device_context())
+    devices._objects = {"hue": device}
 
     async def drain_devices() -> None:
-        await DeviceManager.async_shutdown_devices(registry)
+        await devices.async_shutdown_devices()
         order.append("devices")
 
     def flush_config() -> None:
