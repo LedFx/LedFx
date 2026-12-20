@@ -280,3 +280,27 @@ def test_a_failed_open_leaves_later_stream_changes_going(
     assert AudioInputSource._audio_stream_active
     wait_out_the_idle_window(core)
     assert AudioInputSource._audio_stream_active
+
+
+class Interrupted(BaseException):
+    """Stands in for a KeyboardInterrupt or SystemExit inside a change."""
+
+
+def test_a_change_stopped_by_a_base_exception_hands_back_the_turn(
+    opens: SlowOpens,
+) -> None:
+    """The exception goes on to the caller, and the next subscribe opens the
+    stream. Before, the turn stayed taken: every later change was queued
+    for nobody, and the stream never opened again."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    a_source_nothing_listens_to(core)
+    interrupted = MagicMock(side_effect=Interrupted())
+    with (
+        patch.object(AudioInputSource, "_activate_inner", interrupted),
+        pytest.raises(Interrupted),
+    ):
+        core.audio_service.subscribe(an_effect_callback)
+
+    core.audio_service.subscribe(an_effect_callback)
+
+    assert AudioInputSource._audio_stream_active

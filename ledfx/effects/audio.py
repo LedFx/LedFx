@@ -1182,6 +1182,8 @@ class AudioInputSource:
         change that fails is logged and the next one runs."""
         while True:
             with self._stream_lock:
+                # Let go of the turn under the same lock as the check, so a
+                # change asked for just after is not left to nobody.
                 if not self._stream_changes:
                     self._changing_stream = False
                     return
@@ -1190,6 +1192,12 @@ class AudioInputSource:
                 change()
             except Exception:
                 _LOGGER.exception("Audio stream change %s failed", change.func.__name__)
+            except BaseException:
+                # KeyboardInterrupt or SystemExit goes on to the caller. The
+                # next caller takes the turn and makes the changes left.
+                with self._stream_lock:
+                    self._changing_stream = False
+                raise
 
     def _open_if_wanted(self) -> None:
         """A stream change: open the stream if it is closed and something
