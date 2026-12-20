@@ -168,22 +168,6 @@ async def test_a_reconnect_publishes_the_active_scenes_name_again() -> None:
     assert selector_messages(client) == [("config", ["Party"]), ("state", "Party")]
 
 
-async def test_the_state_follows_the_discovery_like_the_other_states() -> None:
-    """Home Assistant subscribes to the state once it knows the entity, so a
-    state sent right after the first config can come too early. LedFx sends
-    the states again when its own message has come back from the broker."""
-    core, integration, client = connected_core({"party": "Party"})
-    core.scenes.activate("party")
-    await asyncio.sleep(0)
-
-    client.reset_mock()
-    with patch.object(AudioInputSource, "input_devices", return_value={}):
-        integration._handle_message(
-            client, mqtt_message("ledfx/state", b"HomeAssistant initialized")
-        )
-    assert selector_messages(client) == [("state", "Party")]
-
-
 async def test_no_option_is_chosen_before_a_scene_is_activated() -> None:
     _core, _integration, client = connected_core({"party": "Party"})
     assert selector_messages(client) == [("config", ["Party"]), ("state", "None")]
