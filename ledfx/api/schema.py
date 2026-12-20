@@ -69,14 +69,16 @@ class SchemaEndpoint(RestEndpoint):
         schemas = set()
         response = {}
 
-        if request.can_read_body:
+        if request.body_exists:
             try:
                 wanted_schemas = await request.json()
             except JSONDecodeError:
                 return await self.json_decode_error()
 
             if isinstance(wanted_schemas, list):
-                schemas.update(wanted_schemas)
+                schemas.update(
+                    schema for schema in wanted_schemas if isinstance(schema, str)
+                )
             elif isinstance(wanted_schemas, str):
                 schemas.add(wanted_schemas)
 
