@@ -161,6 +161,11 @@ class QLCEndpoint(RestEndpoint):
                 f'Invalid filter "{event_filter}", should be dictionary eg. {{ "scene_id" : "my scene" }} '
             )
 
+        if type(qlc_payload) is not dict:
+            return await self.invalid_request(
+                f'Invalid payload "{qlc_payload}", should be dictionary eg. {{ "1" : 255 }} '
+            )
+
         # Refused in safe mode before the listener changes.
         ensure_writable(self._ledfx)
         # Create a link between ledfx event and sending the payload
