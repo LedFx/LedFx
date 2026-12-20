@@ -13,7 +13,7 @@ import numpy as np
 import requests
 from ledfx_senders import HueSender
 from numpy.typing import NDArray
-from pydantic import Field, model_validator
+from pydantic import Field, StrictFloat, model_validator
 from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import override
 
@@ -231,9 +231,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
         channel_ids: Annotated[
             SkipJsonSchema[tuple[int, ...] | None], OutputSetting()
         ] = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
-        # Each channel's position in the zone, by channel id.
+        # Each channel's position in the zone, by channel id. Strict, so a
+        # true or a numeric string is refused, not read as a coordinate.
         pixel_lights: Annotated[
-            SkipJsonSchema[dict[str, list[float]] | None], OutputSetting()
+            SkipJsonSchema[dict[str, list[StrictFloat]] | None], OutputSetting()
         ] = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
 
         @model_validator(mode="before")

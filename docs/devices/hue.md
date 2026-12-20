@@ -41,9 +41,11 @@ the config) decides which light each pixel drives:
 - `channel` follows the order the lights were added to the area, which is
   rarely the order they sit in the room.
 
-Devices already set up before this setting existed keep `channel`, so an
+Devices that LedFx set up before this setting existed keep `channel`, so an
 update never rearranges a working setup. Set **Pixel Order** to `position`
-on those devices to use the layout.
+on those devices to use the layout. A config written by hand, without an
+`entertainment_id`, gets `position`. Set **Pixel Order** to `channel` on
+such a device to keep its previous mapping.
 
 If the positions stored for the device are missing or unusable, LedFx
 falls back to the channel order and logs a warning.
