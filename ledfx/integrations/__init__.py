@@ -5,6 +5,7 @@ import copy
 import logging
 from collections.abc import Mapping
 from enum import IntEnum
+from typing import TYPE_CHECKING
 
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
@@ -20,7 +21,13 @@ from ledfx.utils import (
 
 # import asyncio
 
+if TYPE_CHECKING:
+    from ledfx.scenes import SceneManager
+
 _LOGGER = logging.getLogger(__name__)
+
+# What an integration keeps in its entry of config.json.
+StoredData = list[object] | dict[str, object]
 
 
 class Status(IntEnum):
@@ -88,6 +95,13 @@ class Integration(BaseRegistry):
         """Clean up what the integration left outside LedFx. The manager
         awaits it once the integration is deleted and stopped. Nothing by
         default."""
+
+    @classmethod
+    def with_scene_ids(cls, data: StoredData, scenes: "SceneManager") -> StoredData:
+        """data from config.json, with the id of each scene that it names.
+        For a type whose older versions stored names. Every other type's data
+        is as it should be."""
+        return data
 
     def forget_scene(self, scene_id: str) -> bool:
         """Drop what the integration's data keeps for a deleted scene.
@@ -167,6 +181,11 @@ class IntegrationManager(RegistryLoader[Integration]):
             name = integration.config.get("name")
             _LOGGER.debug("Loading integration from config: %s", name)
             try:
+                if integration.type in self.types():
+                    integration_class = self.get_class(integration.type)
+                    integration.data = integration_class.with_scene_ids(
+                        integration.data, self._ledfx.scenes
+                    )
                 self._ledfx.integrations.create(
                     id=integration.id,
                     type=integration.type,
