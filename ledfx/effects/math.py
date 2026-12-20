@@ -167,18 +167,24 @@ class ExpFilter:
         self.alpha_rise = alpha_rise
         self.value = val
 
-    def update(self, value):
+    def update(self, value, times: int = 1):
+        """Smooth towards value, as this many updates with it would."""
         # Handle deferred initilization
         if self.value is None:
             self.value = value
             return self.value
 
+        alpha_rise, alpha_decay = self.alpha_rise, self.alpha_decay
+        if times > 1:
+            alpha_rise = 1.0 - (1.0 - alpha_rise) ** times
+            alpha_decay = 1.0 - (1.0 - alpha_decay) ** times
+
         if isinstance(self.value, (list, np.ndarray, tuple)):
             alpha = value - self.value
-            alpha[alpha > 0.0] = self.alpha_rise
-            alpha[alpha <= 0.0] = self.alpha_decay
+            alpha[alpha > 0.0] = alpha_rise
+            alpha[alpha <= 0.0] = alpha_decay
         else:
-            alpha = self.alpha_rise if value > self.value else self.alpha_decay
+            alpha = alpha_rise if value > self.value else alpha_decay
 
         self.value = alpha * value + (1.0 - alpha) * self.value
 

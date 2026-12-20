@@ -33,6 +33,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import AudioConfig, MelbanksConfig, replace_model
 from ledfx.effects import Effect
+from ledfx.effects.demand import Demand
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import MIC_RATE, Melbanks
 from ledfx.events import (
@@ -1695,16 +1696,11 @@ class AudioAnalysisSource(AudioInputSource):
         self._phase_shown: float | None = None
         self._phase_count = 0
 
+        self._pitch_demand = Demand()
+        self._volume_beat_demand = Demand()
+        self._freq_power_demand = Demand()
+
         # freq power
-        # Demand-driven like Melbanks.want(): as a standing per-frame subscriber
-        # it computed four band averages, and forced melbank 2, whether or not
-        # anything read them. Measured on a Nexus 5: ~11% of the audio callback.
-        self._freq_power_frame = 0
-        self._freq_power_wanted = -(self.FREQ_POWER_TTL_FRAMES + 1)
-        self._pitch_frame = 0
-        self._pitch_wanted = -(self.PITCH_TTL_FRAMES + 1)
-        self._volume_beat_frame = 0
-        self._volume_beat_wanted = -(self.VOLUME_BEAT_TTL_FRAMES + 1)
         self.freq_power_raw = np.zeros(len(self.freq_max_mels))
         self.freq_power_filter = ExpFilter(
             np.zeros(len(self.freq_max_mels)), alpha_decay=0.2, alpha_rise=0.97
@@ -1817,16 +1813,10 @@ class AudioAnalysisSource(AudioInputSource):
         self._volume_beat_compute.cache_clear()
         self.bar_oscillator.cache_clear()
 
-    # Matches FREQ_POWER_TTL_FRAMES.
-    PITCH_TTL_FRAMES = 240
-
     def _pitch_tick(self):
-        # Standing subscriber. Only pitchSpectrum reads pitch, so elsewhere this
-        # aubio DSP ran for nobody: 4.8% of the audio callback on a Nexus 5.
-        frame = self._pitch_frame = self._pitch_frame + 1
-        if frame - self._pitch_wanted > self.PITCH_TTL_FRAMES:
-            return
-        self._pitch_compute()
+        """Keep aubio's pitch detector fed while something reads pitch()."""
+        if self._pitch_demand.next_block():
+            self._pitch_compute()
 
     @cache  # noqa: B019
     def _pitch_compute(self):
@@ -1841,10 +1831,9 @@ class AudioAnalysisSource(AudioInputSource):
 
     @cache  # noqa: B019
     def pitch(self):
-        # Sole read path: registering here keeps _pitch_tick feeding aubio while
-        # anything reads pitch. aubio's window is 8 hops, so a read after the
-        # gate was shut is accurate again within ~8 frames.
-        self._pitch_wanted = self._pitch_frame
+        # After a lapse, aubio's window (8 blocks) still holds old audio: the
+        # pitch is right again once it has passed.
+        self._pitch_demand.read()
         return self._pitch_compute()
 
     @cache  # noqa: B019
@@ -1899,26 +1888,16 @@ class AudioAnalysisSource(AudioInputSource):
             _LOGGER.warning("%s", e)
             return False
 
-    # Matches FREQ_POWER_TTL_FRAMES.
-    VOLUME_BEAT_TTL_FRAMES = 240
-
     def _volume_beat_tick(self):
-        # Standing subscriber and the only caller of melbanks.want(0), so while
-        # it ran unconditionally melbank 0 was computed every frame: 15.1% of the
-        # audio callback on a Nexus 5, even when nothing read it.
-        frame = self._volume_beat_frame = self._volume_beat_frame + 1
-        if frame - self._volume_beat_wanted > self.VOLUME_BEAT_TTL_FRAMES:
-            return
-        self._volume_beat_compute()
+        """Keep the beat power history going while something reads
+        volume_beat_now()."""
+        if self._volume_beat_demand.next_block():
+            self._volume_beat_compute()
 
     @cache  # noqa: B019
     def volume_beat_now(self):
-        # Sole read path. After the gate was shut, beat_power_history holds
-        # pre-gap audio whose ratios mean nothing, so it is dropped.
-        frame = self._volume_beat_frame
-        if frame - self._volume_beat_wanted > self.VOLUME_BEAT_TTL_FRAMES:
+        if self._volume_beat_demand.read():
             self.beat_power_history.clear()
-        self._volume_beat_wanted = frame
         return self._volume_beat_compute()
 
     @cache  # noqa: B019
@@ -1957,16 +1936,14 @@ class AudioAnalysisSource(AudioInputSource):
         else:
             return False
 
-    # Matches Melbanks.WANT_TTL_FRAMES.
-    FREQ_POWER_TTL_FRAMES = 240
-
     def freq_power(self):
+        """Compute the band powers while something reads them."""
+        if self._freq_power_demand.next_block():
+            self._compute_freq_power()
+
+    def _compute_freq_power(self) -> None:
         # hard coded this bc i'm tired and it'll run faster
 
-        frame = self._freq_power_frame = self._freq_power_frame + 1
-        if frame - self._freq_power_wanted > self.FREQ_POWER_TTL_FRAMES:
-            # Nothing read a band power recently; this also skips want(2).
-            return
         self.melbanks.want(2)
         melbank = self.melbanks.melbanks[2]
 
@@ -1976,8 +1953,10 @@ class AudioAnalysisSource(AudioInputSource):
         self.freq_power_filter.update(self.freq_power_raw)
 
     def get_freq_power(self, i, filtered=True):
-        # Sole read path of every band power helper, so this registers them all.
-        self._freq_power_wanted = self._freq_power_frame
+        if self._freq_power_demand.read():
+            # Skipped until now: start the smoothing from this block.
+            self.freq_power_filter.value = np.zeros(len(self.freq_max_mels))
+            self._compute_freq_power()
         if filtered:
             value = self.freq_power_filter.value[i]
         else:

@@ -1,105 +1,242 @@
 """Melbanks, band powers, pitch and volume beat are computed only on demand."""
 
-from collections import deque
+from collections.abc import Iterator
 from types import SimpleNamespace
-from typing import cast
 from unittest.mock import MagicMock
 
+import aubio
 import numpy as np
 import pytest
 
-from ledfx.effects.audio import AudioAnalysisSource
-from ledfx.effects.melbank import Melbanks
+from ledfx.configuration.models import AudioConfig, MelbanksConfig
+from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect
+from ledfx.effects.demand import READ_WITHIN_BLOCKS, Demand
+from ledfx.effects.math import ExpFilter
+from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
+from ledfx.events import Event, Events, GraphUpdateEvent
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_loop import FakeLoop
+
+HOP = MIC_RATE // 60
 
 
-def _no_listeners(event_type: str) -> bool:
-    return False
+class Player:
+    """An AudioAnalysisSource that runs its analysis, in LedFx's order, on
+    the blocks a test plays. No audio stream."""
+
+    def __init__(self) -> None:
+        self.source = AudioAnalysisSource.__new__(AudioAnalysisSource)
+        self.source._ledfx = fake_ledfx({})
+        self.source._ledfx.dev_enabled.return_value = False
+        self.loop = FakeLoop()
+        self.events = Events(SimpleNamespace(loop=self.loop))
+        self.source._ledfx.events = self.events
+        self.source._config = AudioConfig(min_volume=0.2)
+        self.source.initialise_analysis()
+        self.level = 1.0
+        self._vocoder = aubio.pvoc(FFT_SIZE, HOP)
+
+    def volume(self, filtered: bool = True) -> float:
+        return self.level
+
+    def play(self, block: np.ndarray, level: float = 1.0) -> None:
+        source = self.source
+        self.level = level
+        source._raw_audio_sample = block
+        source._frequency_domain = self._vocoder(block)
+        source._invalidate_caches()
+        source._update_melbanks()
+        source._pitch_tick()
+        source._volume_beat_tick()
+        source.freq_power()
+
+    def play_noise(
+        self, blocks: int, loudness: float = 0.1, level: float = 1.0
+    ) -> None:
+        rng = np.random.default_rng(blocks)
+        for _ in range(blocks):
+            noise = loudness * rng.standard_normal(HOP)
+            self.play(noise.astype(np.float32), level)
 
 
-def _loud(filtered: bool = True) -> float:
-    return 1.0
+@pytest.fixture
+def player(monkeypatch: pytest.MonkeyPatch) -> Iterator[Player]:
+    player = Player()
+    monkeypatch.setattr(player.source, "volume", player.volume)
+    monkeypatch.setattr(player.source, "_audio_stream_active", True, raising=False)
+    yield player
+    player.source._invalidate_caches()
 
 
-def _melbanks():
-    m = Melbanks.__new__(Melbanks)
-    m._ledfx = SimpleNamespace(events=SimpleNamespace(has_listeners=_no_listeners))
-    m._audio = SimpleNamespace(_frequency_domain=None, volume=_loud)
-    m.dev_enabled = False
-    m.minimum_volume = 0.0
-    m.melbank_processors = [MagicMock() for _ in range(3)]
-    m.melbanks = tuple(np.zeros(4) for _ in range(3))
-    m.melbanks_filtered = tuple(np.zeros(4) for _ in range(3))
-    m._wanted = {}
-    m._frame = 0
-    return m
+def blocks_computed(player: Player) -> list[int]:
+    """Of the next 8 blocks, how many each melbank is computed for."""
+    banks = player.source.melbanks.melbanks
+    computed = [0 for _ in banks]
+    for _ in range(8):
+        for bank in banks:
+            bank[:] = -1
+        player.play_noise(1)
+        for index, bank in enumerate(banks):
+            computed[index] += not (bank == -1).all()
+    return computed
 
 
-def test_unread_melbanks_are_skipped():
-    m = _melbanks()
-    m()
-    assert not any(p.called for p in m.melbank_processors)
-    m.want(1)
-    m()
-    assert [p.called for p in m.melbank_processors] == [False, True, False]
+def test_a_step_is_wanted_until_its_last_read_is_too_long_ago() -> None:
+    demand = Demand()
+    assert not demand.next_block()
+
+    assert demand.read()
+    assert all(demand.next_block() for _ in range(READ_WITHIN_BLOCKS))
+    assert not demand.read()
+
+    assert all(demand.next_block() for _ in range(READ_WITHIN_BLOCKS))
+    assert not demand.next_block()
+    assert demand.read()
 
 
-def test_demand_expires_after_the_ttl():
-    m = _melbanks()
-    m.want(0)
-    m._frame += Melbanks.WANT_TTL_FRAMES + 1
-    m()
-    assert not m.melbank_processors[0].called
+def test_a_melbank_nobody_reads_is_computed_for_every_fourth_block(
+    player: Player,
+) -> None:
+    assert blocks_computed(player) == [2, 2, 2]
+
+    player.source.melbanks.want(1)
+
+    assert blocks_computed(player) == [2, 8, 2]
+    player.play_noise(READ_WITHIN_BLOCKS)
+    assert blocks_computed(player) == [2, 2, 2]
 
 
-def _source():
-    s = AudioAnalysisSource.__new__(AudioAnalysisSource)
-    s._freq_power_frame = 0
-    s._freq_power_wanted = -(AudioAnalysisSource.FREQ_POWER_TTL_FRAMES + 1)
-    s._pitch_frame = 0
-    s._pitch_wanted = -(AudioAnalysisSource.PITCH_TTL_FRAMES + 1)
-    s._volume_beat_frame = 0
-    s._volume_beat_wanted = -(AudioAnalysisSource.VOLUME_BEAT_TTL_FRAMES + 1)
-    s.melbanks = MagicMock()
-    s.melbanks.melbanks = [np.ones(24)] * 3
-    s.freq_mel_indexes = [2, 5, 17, 23]
-    s.freq_power_raw = np.zeros(4)
-    s.freq_power_filter = MagicMock(value=np.zeros(4))
-    return s
+def test_quiet_blocks_do_not_use_up_the_demand(player: Player) -> None:
+    """Below min_volume every melbank is zeroed and none is computed."""
+    player.play_noise(1)
+    player.source.melbanks.want(1)
+
+    player.play_noise(2 * READ_WITHIN_BLOCKS, level=0.0)
+
+    assert blocks_computed(player)[1] == 8
 
 
-def test_freq_power_runs_only_after_a_read():
-    s = _source()
-    want = cast(MagicMock, s.melbanks).want
-    s.freq_power()
-    want.assert_not_called()
-    s.get_freq_power(0)
-    s.freq_power()
-    want.assert_called_once_with(2)
+def test_an_effect_reading_its_melbank_keeps_it_computed(
+    player: Player, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    effect = AudioReactiveEffect.__new__(AudioReactiveEffect)
+    effect.audio = player.source
+    virtual = SimpleNamespace(frequency_range=SimpleNamespace(min=20, max=1500))
+    monkeypatch.setattr(effect, "_virtual", virtual, raising=False)
+    player.play_noise(1)
+
+    first = effect.melbank(filtered=False)
+
+    # This block's, not the zeros of a melbank not computed yet.
+    assert first.max() > 0
+    assert blocks_computed(player) == [2, 8, 2]
+    AudioReactiveEffect.melbank.cache_clear()
 
 
-def test_pitch_runs_only_while_read():
-    s = _source()
-    s._pitch = MagicMock(return_value=[60.0])
-    s.audio_sample = lambda raw=False: np.zeros(4, dtype=np.float32)
-    s._pitch_tick()
-    assert s._pitch.call_count == 0
-    assert s.pitch() == 60.0
-    AudioAnalysisSource.pitch.cache_clear()
-    AudioAnalysisSource._pitch_compute.cache_clear()
-    s._pitch_tick()
-    assert s._pitch.call_count == 2
+@pytest.mark.parametrize("extra_blocks", [0, 1, 2, 3])
+def test_a_melbank_read_after_a_lapse_has_followed_the_music(
+    player: Player, monkeypatch: pytest.MonkeyPatch, extra_blocks: int
+) -> None:
+    """The music got quieter while nobody read it. Its gain has followed, as
+    that of a melbank read on every block: it is not near 0."""
+    always_read = Player()
+    monkeypatch.setattr(always_read.source, "volume", always_read.volume)
+    monkeypatch.setattr(always_read.source.melbanks, "UNREAD_INTERVAL", 1)
+    for listener in (player, always_read):
+        listener.play_noise(60, loudness=0.5)
+        listener.play_noise(600 + extra_blocks, loudness=0.1)
+        listener.source.melbanks.want(2)
+
+    read = player.source.melbanks
+    expected = always_read.source.melbanks
+    assert expected.melbanks[2].mean() > 0.3
+    np.testing.assert_allclose(read.melbanks[2], expected.melbanks[2], rtol=0.2)
 
 
-def _beat(self: AudioAnalysisSource) -> bool:
-    return True
+def test_changed_settings_reach_a_reader_in_the_same_block(player: Player) -> None:
+    """The new melbanks have had no reader yet."""
+    source = player.source
+    player.play_noise(1)
+    source.lows_power()
+    source.volume_beat_now()
+
+    source.change_melbanks(MelbanksConfig(samples=12))
+    player.play_noise(1)
+
+    assert len(source.melbanks.melbanks[2]) == 12
+    assert source.lows_power(filtered=False) > 0
+    assert source.melbanks.melbanks[0].any()
+    assert blocks_computed(player) == [8, 2, 8]
 
 
-def test_volume_beat_drops_stale_history(monkeypatch: pytest.MonkeyPatch):
-    s = _source()
-    monkeypatch.setattr(AudioAnalysisSource, "_volume_beat_compute", _beat)
-    s.beat_power_history = deque([1.0, 2.0])
-    s._volume_beat_frame = 1000
-    s._volume_beat_wanted = 0
-    assert s.volume_beat_now() is True
-    assert len(s.beat_power_history) == 0
-    AudioAnalysisSource.volume_beat_now.cache_clear()
+@pytest.mark.parametrize("value", [0.2, 3.0])
+def test_one_filter_update_can_stand_for_several(value: float) -> None:
+    several = ExpFilter(1.0, alpha_decay=0.01, alpha_rise=0.3)
+    for _ in range(3):
+        several.update(value)
+    expected = several.update(value)
+
+    number = ExpFilter(1.0, alpha_decay=0.01, alpha_rise=0.3)
+    array = ExpFilter(np.ones(2), alpha_decay=0.01, alpha_rise=0.3)
+
+    assert number.update(value, 4) == pytest.approx(expected)
+    assert list(array.update(np.full(2, value), 4)) == pytest.approx([expected] * 2)
+
+
+@pytest.mark.parametrize("filtered", [True, False])
+def test_a_band_power_read_after_a_lapse_is_of_this_block(
+    player: Player, filtered: bool
+) -> None:
+    source = player.source
+    player.play_noise(1)
+    source.high_power(filtered)
+    player.play_noise(READ_WITHIN_BLOCKS + 1)
+    assert source.high_power(filtered) > 0
+    player.play_noise(READ_WITHIN_BLOCKS + 1)
+
+    # Too quiet to count: every melbank is 0 in this block.
+    player.play_noise(1, level=0.0)
+
+    assert source.high_power(filtered) == 0
+
+
+def test_band_powers_are_computed_only_while_read(player: Player) -> None:
+    source = player.source
+    player.play_noise(10)
+    assert not source.freq_power_raw.any()
+
+    source.lows_power()
+
+    assert source.freq_power_raw.any()
+    assert blocks_computed(player) == [2, 2, 8]
+
+
+def test_pitch_runs_only_while_read(
+    player: Player, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    detector = MagicMock(return_value=[60.0])
+    monkeypatch.setattr(player.source, "_pitch", detector)
+    player.play_noise(5)
+    detector.assert_not_called()
+
+    assert player.source.pitch() == 60.0
+    player.play_noise(5)
+    assert detector.call_count == 6
+
+    player.play_noise(2 * READ_WITHIN_BLOCKS)
+    assert detector.call_count == 1 + READ_WITHIN_BLOCKS
+
+
+def test_the_graph_keeps_its_melbank_computed(player: Player) -> None:
+    graphs: list[GraphUpdateEvent] = []
+    player.events.add_listener(
+        graphs.append, Event.GRAPH_UPDATE, {"graph_id": "melbank_2"}
+    )
+
+    player.play_noise(3)
+    player.loop.run_ready()
+
+    # From the first block on, which nothing had asked for before.
+    assert len(graphs) == 3
+    assert any(graphs[-1].melbank)
+    assert blocks_computed(player) == [2, 2, 8]

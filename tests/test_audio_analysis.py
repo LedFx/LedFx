@@ -169,7 +169,7 @@ def test_every_frequency_range_averages_a_band(
     bands = len(source.melbanks.melbank_processors[2].melbank_frequencies)
     source.melbanks.melbanks = tuple(np.full(bands, 0.5) for _ in range(3))
 
-    source.freq_power()
+    source.beat_power()
 
     assert all(0 <= s.start < s.stop <= bands for s in source.freq_mel_slices)
     assert source.freq_power_raw == pytest.approx([0.5] * 4)
@@ -233,8 +233,11 @@ def test_every_new_option_runs_through_the_installed_aubio(
         source._frequency_domain = pvoc(source._raw_audio_sample)
         source._invalidate_caches()
         source.melbanks()
+        for index in range(len(source.melbanks.melbanks)):
+            source.melbanks.want(index)
         source.freq_power()
 
+        assert np.isfinite(source.lows_power())
         assert np.isfinite(float(source.pitch()))
         assert isinstance(source.onset(), bool)
         assert isinstance(source.bpm_beat_now(), bool)

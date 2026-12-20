@@ -17,6 +17,7 @@ from ledfx.configuration.models import (
     replace_model,
 )
 from ledfx.effects import fast_blur_array, mel
+from ledfx.effects.demand import Demand
 from ledfx.effects.math import ExpFilter
 from ledfx.events import Event, GraphUpdateEvent
 from ledfx.utils import generate_id
@@ -436,11 +437,20 @@ class Melbank:
         np.minimum(filter_banks, self._pcen_cap, out=filter_banks)
         np.power(filter_banks, self._pcen_power, out=filter_banks)
 
-    def __call__(self, frequency_domain, filter_banks, filter_banks_filtered):
+    def __call__(
+        self,
+        frequency_domain: aubio.cvec,
+        filter_banks: np.ndarray,
+        filter_banks_filtered: np.ndarray,
+        blocks: int = 1,
+    ) -> None:
         """
         computes the melbank curve for frequency domain .
         this function has been modified a bit to make sure all operations
         are applied to filter_banks in place
+
+        blocks: how many audio blocks have passed since the last call. The
+        gain and the smoothing move on by that many; PCEN by one.
         """
 
         # Compute the filterbank from the frequency information.
@@ -458,7 +468,7 @@ class Melbank:
                 out=filter_banks,
             )
             gain = self.mel_gain.update(
-                np.max(fast_blur_array(filter_banks, sigma=1.0))
+                np.max(fast_blur_array(filter_banks, sigma=1.0)), blocks
             )
             # The gain is 0 only when every band is 0 (silence from the first
             # frame, or for long enough that its decay underflows): leave them
@@ -467,11 +477,11 @@ class Melbank:
             if gain > 0:
                 filter_banks /= gain
 
-        filter_banks[:] = self.mel_smoothing.update(filter_banks)
+        filter_banks[:] = self.mel_smoothing.update(filter_banks, blocks)
 
-        self.common_filter.update(filter_banks)
+        self.common_filter.update(filter_banks, blocks)
         filter_banks_filtered[:] = self.diff_filter.update(
-            filter_banks - self.common_filter.value
+            filter_banks - self.common_filter.value, blocks
         )
 
 
@@ -564,11 +574,12 @@ class Melbanks:
         self.melbanks_filtered = tuple(
             np.zeros(self.mel_len) for _ in range(self.mel_count)
         )
-        # Demand tracking - see want() and __call__. Reset here because the
-        # indices change when the collection is reconfigured; consumers
-        # re-register on their next read.
-        self._wanted = {}
-        self._frame = 0
+        # New melbanks have had no reader yet: each reader asks on every read.
+        self._demand = [Demand() for _ in self.melbank_processors]
+        # How many blocks ago each melbank was last computed.
+        self._blocks_behind = [0 for _ in self.melbank_processors]
+        # Whether this block is above minimum_volume.
+        self._loud = False
 
     @property
     def minimum_volume(self) -> float:
@@ -577,44 +588,42 @@ class Melbanks:
         the melbanks (it rebuilds them only for a melbanks change)."""
         return self._audio._config.min_volume
 
-    # ~4s at a 60/s callback rate: an effect pausing between reads never sees a
-    # stale melbank, and a deactivated effect stops costing anything quickly.
-    WANT_TTL_FRAMES = 240
+    # A melbank that nothing reads is computed for one block in this many.
+    # Its gain then still follows the music: left alone, it would make the
+    # next reader's lights dark for seconds if the music got quieter.
+    UNREAD_INTERVAL = 4
 
     def want(self, index: int) -> None:
-        """Register that something is about to read this melbank.
+        """Say that this melbank is about to be read, and bring it up to this
+        block. Call it before every read, on the audio thread."""
+        self._demand[index].read()
+        if self._loud and self._blocks_behind[index]:
+            self._catch_up(index)
 
-        Called on every read path (effects via melbank(), the beat and
-        freq_power helpers, the graph event). One dict store, because it runs
-        on every read of every frame.
-        """
-        self._wanted[index] = self._frame
+    def _catch_up(self, index: int) -> None:
+        self.melbank_processors[index](
+            self._audio._frequency_domain,
+            self.melbanks[index],
+            self.melbanks_filtered[index],
+            self._blocks_behind[index],
+        )
+        self._blocks_behind[index] = 0
 
     def __call__(self):
         # fastest way i could think of.
         # melbank function is directly referenced by the self.melbanks tuple.
         # melbank function is given the data buffer to operate directly on
         # rather than returning and assigning the data.
-        frequency_domain = self._audio._frequency_domain
         # Only do the melbank processing if the volume is above the threshold
-        volume_threshold = self._audio.volume(filtered=True) > self.minimum_volume
+        self._loud = self._audio.volume(filtered=True) > self.minimum_volume
 
-        if volume_threshold:
-            # Only melbanks something reads are computed. No consumer reads more
-            # than it asks for, so this never costs more than computing all of
-            # them. Measured on desktop: one pass is ~29us against ~22us for the
-            # phase vocoder feeding it.
-            frame = self._frame = self._frame + 1
-            wanted = self._wanted
-            ttl = self.WANT_TTL_FRAMES
-            for i, proc in enumerate(self.melbank_processors):
-                if frame - wanted.get(i, -ttl - 1) > ttl:
-                    continue
-                proc(
-                    frequency_domain,
-                    self.melbanks[i],
-                    self.melbanks_filtered[i],
-                )
+        if self._loud:
+            # Blocks below the threshold are not counted: they compute nothing.
+            for index, demand in enumerate(self._demand):
+                self._blocks_behind[index] += 1
+                due = self._blocks_behind[index] >= self.UNREAD_INTERVAL
+                if demand.next_block() or due:
+                    self._catch_up(index)
         else:
             for melbank in self.melbanks:
                 melbank[:] = 0
