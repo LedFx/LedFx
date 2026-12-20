@@ -760,15 +760,17 @@ class AudioInputSource:
         with AudioInputSource._class_lock:
             last_active = AudioInputSource._last_active
 
-        # Activate outside the lock to avoid deadlock
-        if (
-            len(self._callbacks) != 0 or self._should_always_keep_active()
-        ) and not AudioInputSource._audio_stream_active:
+        # Activate outside the lock to avoid deadlock. The analysis's own
+        # callbacks do not count: only an effect or always-on wants a stream.
+        if self.wants_stream() and not AudioInputSource._audio_stream_active:
             self.activate()
+        # A stream left open that nothing wants stops after the idle window.
+        call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
-        # Check if device changed and fire event if needed
+        # Tell listeners of a new device: one chosen, or one the stream
+        # opened. A choice opens nothing if nothing wants the stream.
         with AudioInputSource._class_lock:
-            if last_active != AudioInputSource._last_active:
+            if device_changing or last_active != AudioInputSource._last_active:
                 self._ledfx.events.fire_event(
                     AudioDeviceChangeEvent(
                         self.get_index_name(self._config.audio_device)
