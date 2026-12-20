@@ -129,6 +129,8 @@ class MQTT_HASS(Integration):
         # while LedFx wasn't connected: deleting the integration takes them
         # away.
         self._virtuals_with_states: set[str] = set()
+        # The topics subscribed to on this connection to the broker.
+        self._subscribed: set[str] = set()
 
     def _publish_state(
         self, client: mqtt.Client, topic: str, state: str | float
@@ -137,6 +139,15 @@ class MQTT_HASS(Integration):
         to an entity's state some time after it has read its announcement.
         LedFx publishes the current one whenever it connects."""
         client.publish(f"{self.config.topic}/{topic}", state, retain=True)
+
+    def _subscribe(self, client: mqtt.Client, topic: str) -> None:
+        """Subscribe once a connection: the broker sends a topic's retained
+        message with each subscription, and a command kept there would be
+        carried out again."""
+        if topic in self._subscribed:
+            return
+        self._subscribed.add(topic)
+        client.subscribe(topic)
 
     def _forget_state(self, client: mqtt.Client, topic: str) -> None:
         """Take away the state that the broker keeps."""
@@ -231,6 +242,8 @@ class MQTT_HASS(Integration):
         # paho reconnects on its own and reports each connection: replace
         # the listeners rather than add another set.
         self._remove_listeners()
+        # The broker forgets the subscriptions of a client that disconnects.
+        self._subscribed.clear()
         total_pixels = 0
         for device in self._ledfx.devices.values():
             total_pixels += device.pixel_count
@@ -320,7 +333,7 @@ class MQTT_HASS(Integration):
         )
 
         for status_topic in self._home_assistant_status_topics():
-            client.subscribe(status_topic)
+            self._subscribe(client, status_topic)
         self._announce(client)
 
     def _home_assistant_status_topics(self) -> set[str]:
@@ -346,7 +359,7 @@ class MQTT_HASS(Integration):
         hass_device = self._hass_device()
 
         # SENSOR
-        client.subscribe(f"{self.config.topic}/sensor/ledfxpixelsensor/set")
+        self._subscribe(client, f"{self.config.topic}/sensor/ledfxpixelsensor/set")
         client.publish(
             f"{self.config.topic}/sensor/ledfxpixelsensor/config",
             json.dumps(
@@ -364,11 +377,11 @@ class MQTT_HASS(Integration):
         )
 
         # SCENE SELECTOR
-        client.subscribe(f"{self.config.topic}/select/ledfxsceneselect/set")
+        self._subscribe(client, f"{self.config.topic}/select/ledfxsceneselect/set")
         self._publish_scene_selector(client)
 
         # AUDIO SELECTOR
-        client.subscribe(f"{self.config.topic}/select/ledfxaudio/set")
+        self._subscribe(client, f"{self.config.topic}/select/ledfxaudio/set")
         client.publish(
             f"{self.config.topic}/select/ledfxaudio/config",
             json.dumps(
@@ -387,7 +400,7 @@ class MQTT_HASS(Integration):
         )
 
         # TRANSITION TYPE
-        client.subscribe(f"{self.config.topic}/select/ledfxtransitiontype/set")
+        self._subscribe(client, f"{self.config.topic}/select/ledfxtransitiontype/set")
         client.publish(
             f"{self.config.topic}/select/ledfxtransitiontype/config",
             json.dumps(
@@ -415,7 +428,7 @@ class MQTT_HASS(Integration):
         )
 
         # TRANSITION TIME
-        client.subscribe(f"{self.config.topic}/number/ledfxtransitiontime/set")
+        self._subscribe(client, f"{self.config.topic}/number/ledfxtransitiontime/set")
         client.publish(
             f"{self.config.topic}/number/ledfxtransitiontime/config",
             json.dumps(
@@ -437,7 +450,7 @@ class MQTT_HASS(Integration):
         )
 
         # SWITCH
-        client.subscribe(f"{self.config.topic}/switch/ledfxplay/set")
+        self._subscribe(client, f"{self.config.topic}/switch/ledfxplay/set")
         client.publish(
             f"{self.config.topic}/switch/ledfxplay/config",
             json.dumps(
@@ -458,7 +471,7 @@ class MQTT_HASS(Integration):
         for virtual in self._ledfx.virtuals.values():
             if self._has_light(virtual):
                 self._announce_light(client, virtual, effect_types, hass_device)
-                client.subscribe(f"{self.config.topic}/light/{virtual.id}/set")
+                self._subscribe(client, f"{self.config.topic}/light/{virtual.id}/set")
         self._publish_states(client)
 
     @staticmethod

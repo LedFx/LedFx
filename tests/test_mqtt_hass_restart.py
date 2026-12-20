@@ -86,7 +86,28 @@ async def test_a_virtual_made_since_is_announced_and_can_be_switched() -> None:
     client.reset_mock()
     integration._handle_message(client, mqtt_message("homeassistant/status", b"online"))
     assert "homeassistant/light/second/config" in topics_published(client)
-    assert "homeassistant/light/second/set" in topics_subscribed(client)
+    assert topics_subscribed(client) == ["homeassistant/light/second/set"]
+
+
+async def test_a_start_of_home_assistant_subscribes_to_nothing_again() -> None:
+    """The broker sends a topic's retained message with each subscription:
+    a command kept on the broker would be carried out again at each start
+    of Home Assistant."""
+    _core, integration, client = connected("homeassistant")
+    client.reset_mock()
+    integration._handle_message(client, mqtt_message("homeassistant/status", b"online"))
+    assert topics_published(client) != []
+    assert topics_subscribed(client) == []
+
+
+async def test_a_new_connection_subscribes_to_everything_again() -> None:
+    """The broker forgets a client's subscriptions when it disconnects."""
+    _core, integration, client = connected("homeassistant")
+    subscribed = topics_subscribed(client)
+    assert "homeassistant/switch/ledfxplay/set" in subscribed
+    client.reset_mock()
+    integration._handle_connect(client)
+    assert topics_subscribed(client) == subscribed
 
 
 async def test_the_broker_keeps_the_states_only() -> None:
