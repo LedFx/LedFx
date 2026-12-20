@@ -710,6 +710,7 @@ async def test_a_sender_whose_every_send_fails_is_built_again(
     # until the device builds a new sender.
     use_fast_retries(monkeypatch)
     monkeypatch.setattr("ledfx.devices.native_packet.FAILING_BEFORE_LOST_S", 10.0)
+    monkeypatch.setattr("ledfx.devices.native_packet.QUIET_BEFORE_REACHABLE_S", 2.0)
     clock = QuietSpellClock()
     monkeypatch.setattr("ledfx.devices.native_packet.reachability_clock", clock.time)
     parts = device_context_parts()

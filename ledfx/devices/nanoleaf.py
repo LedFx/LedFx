@@ -19,6 +19,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.addresses import Host, address_text
 from ledfx.devices.context import DeviceContext
+from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.loop_thread import call_on_loop
 
@@ -245,7 +246,7 @@ class NanoleafTcpOutput:
             return self._closed
 
 
-NanoleafOutput = NanoleafSender | NanoleafTcpOutput
+NanoleafOutput = ConnectionlessOutput[NanoleafSender] | NanoleafTcpOutput
 
 
 class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
@@ -256,7 +257,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
 
     UDP mode streams through a NanoleafSender, once a PUT has switched the
     panel to external control: to the port a v1 panel names in its reply,
-    or to udp_port. TCP mode sends each frame as an HTTP PUT
+    or to udp_port. A panel that stops taking frames shows offline
+    (ConnectionlessOutput). TCP mode sends each frame as an HTTP PUT
     (NanoleafTcpOutput). Switching modes closes the old output before the
     new one opens: the last TCP frame's PUT has ended before the UDP
     command is sent, so no TCP frame reaches a panel in UDP mode.
@@ -391,12 +393,13 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 )
             else:
                 stream_port = reply.stream_port
-        return NanoleafSender(
+        sender = NanoleafSender(
             destination=destination,
             port=stream_port,
             version=version,
             panel_ids=panel_ids,
         )
+        return ConnectionlessOutput(sender, self._supervisor, self.name)
 
     async def _send_tcp_frames(self, output: NanoleafTcpOutput) -> None:
         """Send output's newest frame, one PUT at a time, until it closes

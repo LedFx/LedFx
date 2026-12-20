@@ -59,8 +59,11 @@ FrameSenderT = TypeVar("FrameSenderT", bound=FrameSender)
 
 
 # Seconds with no failed send before a ConnectionlessOutput reports its
-# peer reachable again.
-QUIET_BEFORE_REACHABLE_S = 2.0
+# peer reachable again. Longer than the OS goes between two reports about a
+# host that is off. Linux, on a socket that asks for them (IP_RECVERR),
+# reports one each time three ARP requests go unanswered: every 3.1 s as
+# measured, and the sends between succeed.
+QUIET_BEFORE_REACHABLE_S = 4.0
 # Seconds in which every send failed before a ConnectionlessOutput gives
 # up on its sender. A connected UDP socket keeps the source address it
 # connected from: after the host's own address changes (a DHCP renew),
@@ -89,8 +92,9 @@ class ConnectionlessOutput(Generic[FrameSenderT]):
     fails (the supervisor shows the device offline, and warns), and
     reachable again once quiet_before_reachable seconds pass with no send
     failing. A connected UDP socket gets one ICMP error for each packet the
-    peer refuses, so failed sends come between ones that succeed: reporting
-    reachable at the first success would flap.
+    peer refuses, and one every few seconds about a host that is off, so
+    failed sends come between ones that succeed: reporting reachable at the
+    first success would flap.
 
     Once every send has failed for failing_before_lost seconds, with none
     succeeding between, it raises OutputLost: the supervisor closes it and
