@@ -618,16 +618,17 @@ def test_a_colour_list_with_a_non_number_is_one_warning(
     assert [r.levelno for r in caplog.records] == [logging.WARNING]
 
 
-def test_home_assistant_initialized_with_no_virtuals(
+def test_connecting_with_no_virtuals(
     ledfx: MagicMock, integration: MQTT_HASS, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(ledfx.virtuals, "_virtuals", {})
-    monkeypatch.setattr(hass_module.AudioInputSource, "input_devices", MagicMock())
+    monkeypatch.setattr(
+        hass_module.AudioInputSource, "input_devices", MagicMock(return_value={})
+    )
+    ledfx.scenes.names.return_value = list[str]()  # published as JSON
     client = MagicMock()
 
-    integration._handle_message(
-        client, mqtt_message("ledfx/state", b'"HomeAssistant initialized"')
-    )
+    integration._handle_connect(client)
 
     published = [c.args[0] for c in client.publish.call_args_list]
     assert "ha/switch/ledfxplay/state" in published

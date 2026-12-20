@@ -228,9 +228,6 @@ class MQTT_HASS(Integration):
         _LOGGER.debug("active_pixels/total_pixels:%s/%s", active_pixels, total_pixels)
         # ToDo create sensor with total_pixels
 
-        # Internal State-Handler
-        client.subscribe("ledfx/state")
-
         # Events
         def publish_scene_actived(event):
             self._publish_selected_scene(client)
@@ -328,9 +325,7 @@ class MQTT_HASS(Integration):
 
     def _announce(self, client: mqtt.Client) -> None:
         """Tell Home Assistant every entity there is, and listen for their
-        commands. The broker sends the last message back to LedFx, which
-        then publishes the states. Announcing again replaces what Home
-        Assistant knows."""
+        commands. Announcing again replaces what Home Assistant knows."""
         hass_device = self._hass_device()
 
         # SENSOR
@@ -484,10 +479,11 @@ class MQTT_HASS(Integration):
             )
 
             client.subscribe(f"{self.config.topic}/light/{virtual.id}/set")
-        client.publish("ledfx/state", "HomeAssistant initialized")
+        self._publish_states(client)
 
     def _publish_states(self, client: mqtt.Client) -> None:
-        """Tell Home Assistant the state of every entity."""
+        """Tell Home Assistant the state of every entity but the scene
+        selector's, which goes with its options."""
         virtual = next(iter(self._ledfx.virtuals.values()), None)
         if virtual is not None:
             self._publish_state(
@@ -511,7 +507,6 @@ class MQTT_HASS(Integration):
             self._ledfx.config.audio.audio_device, "None"
         )
         self._publish_state(client, "select/ledfxaudio/state", device_name)
-        self._publish_selected_scene(client)
         total_pixels = sum(
             device.pixel_count for device in self._ledfx.devices.values()
         )
@@ -572,12 +567,6 @@ class MQTT_HASS(Integration):
             payload = json.loads(msg.payload)
         except json.decoder.JSONDecodeError:
             payload = msg.payload.decode("utf-8")
-
-        # React to Internal State-Handler
-        if segs[0] == "ledfx":
-            if payload == "HomeAssistant initialized":
-                self._publish_states(client)
-            return
 
         # React to SET commands
         if segs[3] != "set":

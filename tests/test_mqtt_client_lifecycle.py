@@ -371,7 +371,7 @@ async def test_a_reconnect_keeps_one_set_of_listeners() -> None:
     await _paho_reports_a_connection(integration, client)
 
     # The last thing it publishes: it got to its end, both times.
-    assert published_once[-1] == "ledfx/state"
+    assert published_once[-1] == "homeassistant/sensor/ledfxpixelsensor/state"
     assert client.published == published_once * 2
     assert one_set > 0
     assert listeners.live == one_set
@@ -414,7 +414,7 @@ async def test_a_start_while_the_connection_is_answered_comes_after_it() -> None
         integration, client, "homeassistant/status", b"online"
     )
     half = len(client.published) // 2
-    assert client.published[half - 1] == "ledfx/state"
+    assert client.published[half - 1] == "homeassistant/sensor/ledfxpixelsensor/state"
     assert client.published == client.published[:half] * 2
 
 
@@ -485,9 +485,6 @@ async def test_deleting_the_integration_leaves_nothing_on_the_broker() -> None:
     integration = managed.integration
     assert isinstance(integration, MQTT_HASS)
     await _paho_reports_a_connection(integration, client)
-    await _paho_reports_a_message(
-        integration, client, "ledfx/state", b"HomeAssistant initialized"
-    )
     assert "homeassistant/switch/ledfxplay/state" in kept_by_the_broker
 
     removing = asyncio.create_task(managed.remove())

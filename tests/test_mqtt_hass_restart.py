@@ -86,10 +86,7 @@ async def test_a_virtual_made_since_is_announced_and_can_be_switched() -> None:
 async def test_the_broker_keeps_the_states_only() -> None:
     """Home Assistant subscribes to a state a moment after the announcement,
     and gets it then. Entities of a LedFx that is gone are not kept."""
-    _core, integration, client = connected("homeassistant")
-    integration._handle_message(
-        client, mqtt_message("ledfx/state", b"HomeAssistant initialized")
-    )
+    _core, _integration, client = connected("homeassistant")
     kept: set[str] = set()
     not_kept: set[str] = set()
     for call in client.publish.call_args_list:
@@ -97,11 +94,9 @@ async def test_the_broker_keeps_the_states_only() -> None:
         if call.kwargs.get("retain"):
             kept.add(kind)
         else:
-            not_kept.add(call.args[0])
+            not_kept.add(kind)
     assert kept == {"state", "meta"}
-    assert [topic for topic in not_kept if not topic.endswith("/config")] == [
-        "ledfx/state"
-    ]
+    assert not_kept == {"config"}
 
 
 async def test_a_deleted_virtual_takes_its_light_along() -> None:
