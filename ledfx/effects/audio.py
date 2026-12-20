@@ -33,6 +33,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import AudioConfig, MelbanksConfig, replace_model
 from ledfx.effects import Effect
+from ledfx.effects.demand import Demand
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import MIC_RATE, Melbanks
 from ledfx.events import (
@@ -759,15 +760,17 @@ class AudioInputSource:
         with AudioInputSource._class_lock:
             last_active = AudioInputSource._last_active
 
-        # Activate outside the lock to avoid deadlock
-        if (
-            len(self._callbacks) != 0 or self._should_always_keep_active()
-        ) and not AudioInputSource._audio_stream_active:
+        # Activate outside the lock to avoid deadlock. The analysis's own
+        # callbacks do not count: only an effect or always-on wants a stream.
+        if self.wants_stream() and not AudioInputSource._audio_stream_active:
             self.activate()
+        # A stream left open that nothing wants stops after the idle window.
+        call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
-        # Check if device changed and fire event if needed
+        # Tell listeners of a new device: one chosen, or one the stream
+        # opened. A choice opens nothing if nothing wants the stream.
         with AudioInputSource._class_lock:
-            if last_active != AudioInputSource._last_active:
+            if device_changing or last_active != AudioInputSource._last_active:
                 self._ledfx.events.fire_event(
                     AudioDeviceChangeEvent(
                         self.get_index_name(self._config.audio_device)
@@ -1625,10 +1628,10 @@ class AudioAnalysisSource(AudioInputSource):
 
         # Subscribe functions to be run on every frame of audio
         self.subscribe(self._update_melbanks)
-        self.subscribe(self.pitch)
+        self.subscribe(self._pitch_tick)
         self.subscribe(self.onset)
         self.subscribe(self.bar_oscillator)
-        self.subscribe(self.volume_beat_now)
+        self.subscribe(self._volume_beat_tick)
         self.subscribe(self.freq_power)
 
         # ensure any new analysis callbacks are above this line
@@ -1694,6 +1697,10 @@ class AudioAnalysisSource(AudioInputSource):
         self._last_phase: float | None = None
         self._phase_shown: float | None = None
         self._phase_count = 0
+
+        self._pitch_demand = Demand()
+        self._volume_beat_demand = Demand()
+        self._freq_power_demand = Demand()
 
         # freq power
         self.freq_power_raw = np.zeros(len(self.freq_max_mels))
@@ -1801,13 +1808,20 @@ class AudioAnalysisSource(AudioInputSource):
         super()._invalidate_caches()
 
         self.pitch.cache_clear()
+        self._pitch_compute.cache_clear()
         self.onset.cache_clear()
         self.bpm_beat_now.cache_clear()
         self.volume_beat_now.cache_clear()
+        self._volume_beat_compute.cache_clear()
         self.bar_oscillator.cache_clear()
 
+    def _pitch_tick(self):
+        """Keep aubio's pitch detector fed while something reads pitch()."""
+        if self._pitch_demand.next_block():
+            self._pitch_compute()
+
     @cache  # noqa: B019
-    def pitch(self):
+    def _pitch_compute(self):
         # The MIDI note, or 0 when there is no pitch: silence, a frame below
         # yinfft's tolerance, or one pyinfft judges unvoiced.
         # If our audio handler is returning null, then we just return 0 for midi_value and wait for the device starts sending audio.
@@ -1816,6 +1830,13 @@ class AudioAnalysisSource(AudioInputSource):
         except ValueError as e:
             _LOGGER.warning("%s", e)
             return 0
+
+    @cache  # noqa: B019
+    def pitch(self):
+        # After a lapse, aubio's window (8 blocks) still holds old audio: the
+        # pitch is right again once it has passed.
+        self._pitch_demand.read()
+        return self._pitch_compute()
 
     @cache  # noqa: B019
     def onset(self):
@@ -1869,8 +1890,20 @@ class AudioAnalysisSource(AudioInputSource):
             _LOGGER.warning("%s", e)
             return False
 
+    def _volume_beat_tick(self):
+        """Keep the beat power history going while something reads
+        volume_beat_now()."""
+        if self._volume_beat_demand.next_block():
+            self._volume_beat_compute()
+
     @cache  # noqa: B019
     def volume_beat_now(self):
+        if self._volume_beat_demand.read():
+            self.beat_power_history.clear()
+        return self._volume_beat_compute()
+
+    @cache  # noqa: B019
+    def _volume_beat_compute(self):
         """
         Returns True if a beat is expected now based on volume of the beat freq region
         This algorithm is a bit weird, but works quite nicely.
@@ -1879,12 +1912,15 @@ class AudioAnalysisSource(AudioInputSource):
         """
 
         time_now = time.time()
+        self.melbanks.want(0)
         melbank = self.melbanks.melbanks[0][: self.beat_max_mel_index]
         beat_power = np.sum(melbank)
         melbank_max = np.max(melbank)
 
         # calculates the % difference of the first value of the channel to the average for the channel
-        if sum(self.beat_power_history) > 0:
+        # With part of its history, steady power would look like a beat.
+        history_is_full = len(self.beat_power_history) == self.beat_power_history_len
+        if history_is_full and sum(self.beat_power_history) > 0:
             difference = (
                 beat_power * self.beat_power_history_len / sum(self.beat_power_history)
                 - 1
@@ -1905,8 +1941,14 @@ class AudioAnalysisSource(AudioInputSource):
             return False
 
     def freq_power(self):
+        """Compute the band powers while something reads them."""
+        if self._freq_power_demand.next_block():
+            self._compute_freq_power()
+
+    def _compute_freq_power(self) -> None:
         # hard coded this bc i'm tired and it'll run faster
 
+        self.melbanks.want(2)
         melbank = self.melbanks.melbanks[2]
 
         for i, bands in enumerate(self.freq_mel_slices):
@@ -1915,6 +1957,10 @@ class AudioAnalysisSource(AudioInputSource):
         self.freq_power_filter.update(self.freq_power_raw)
 
     def get_freq_power(self, i, filtered=True):
+        if self._freq_power_demand.read():
+            # Skipped until now: start the smoothing from this block.
+            self.freq_power_filter.value = np.zeros(len(self.freq_max_mels))
+            self._compute_freq_power()
         if filtered:
             value = self.freq_power_filter.value[i]
         else:
@@ -2236,6 +2282,9 @@ class AudioReactiveEffect(Effect):
         size, int      : interpolate the melbank to the target size. value of 0 is no interpolation
         filtered, bool : melbank with smoothed attack and decay
         """
+        audio = self.audio
+        if audio is not None:
+            audio.melbanks.want(self._selected_melbank)
         if filtered:
             melbank = self.audio.melbanks.melbanks_filtered[self._selected_melbank][
                 self._melbank_min_idx : self._melbank_max_idx

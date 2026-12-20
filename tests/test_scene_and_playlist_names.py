@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.configuration.models import Playlist, Scene
-from ledfx.errors import Conflict
+from ledfx.errors import Conflict, Invalid
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -43,6 +43,28 @@ def test_a_new_scene_may_not_take_a_name_in_use(
         scenes.create(Scene(name=name))
     assert scene_names(ledfx) == before
     ledfx.config_store.request_save.assert_not_called()
+
+
+def test_a_scene_needs_a_name(ledfx: MagicMock, scenes: SceneManager) -> None:
+    before = scene_names(ledfx)
+    with pytest.raises(Invalid, match="A scene needs a name"):
+        scenes.create(Scene(name="  "))
+    with pytest.raises(Invalid, match="A scene needs a name"):
+        scenes.rename("chill", "")
+    with pytest.raises(Invalid, match="A scene needs a name"):
+        scenes.replace("chill", Scene(name=""))
+    assert scene_names(ledfx) == before
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def test_a_stored_scene_without_a_name_can_be_saved_and_renamed(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    ledfx.config.scenes["default"] = Scene(name="")
+    scenes.replace("default", Scene(name="", scene_tags="loud"))
+    assert ledfx.config.scenes["default"].scene_tags == "loud"
+    scenes.rename("default", "Loud")
+    assert ledfx.config.scenes["default"].name == "Loud"
 
 
 def test_a_scene_rename_may_not_take_another_scenes_name(
@@ -113,6 +135,17 @@ async def test_a_new_playlist_may_not_take_a_name_in_use(
         await playlists.create_or_replace(
             {"id": given_id, "name": " evening", "items": []}
         )
+    assert playlist_names(playlists) == before
+
+
+@pytest.mark.parametrize("given_id", [None, "late", "morning"])
+@pytest.mark.parametrize("blank", ["", "  "])
+async def test_a_playlist_needs_a_name(
+    playlists: PlaylistManager, given_id: str | None, blank: str
+) -> None:
+    before = playlist_names(playlists)
+    with pytest.raises(Invalid, match="A playlist needs a name"):
+        await playlists.create_or_replace({"id": given_id, "name": blank, "items": []})
     assert playlist_names(playlists) == before
 
 

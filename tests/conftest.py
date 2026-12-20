@@ -19,6 +19,7 @@ from lifx_emulator.repositories import DeviceRepository
 from tests.test_definitions.all_effects import get_ledfx_effects
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
 from tests.test_utilities.consts import BASE_PORT, SERVER_PATH
+from tests.test_utilities.running_ledfx import LISTENING
 from tests.test_utilities.test_utils import TEST_CONFIG_DIR
 
 # Every v2 response is checked against its declared type and status. Set
@@ -171,6 +172,13 @@ def _on_sigterm(signum: int, frame: object) -> None:
 atexit.register(_reap_ledfx, 0)  # last resort; a no-op after a clean finish
 
 
+def _has_its_port() -> bool:
+    """Whether the LedFx started here listens on BASE_PORT. If another one took
+    the port first, that one answers the tests, and is stopped after them."""
+    with open(LEDFX_OUT, encoding="utf-8", errors="replace") as f:
+        return LISTENING in f.read()
+
+
 def _wait_until_ready(proc: subprocess.Popen[bytes], timeout: float = 60) -> None:
     """Poll /api/info until LedFx answers; fail at once if the child dies."""
     deadline = time.monotonic() + timeout
@@ -180,7 +188,10 @@ def _wait_until_ready(proc: subprocess.Popen[bytes], timeout: float = 60) -> Non
                 f"LedFx exited with code {proc.returncode} before it was ready"
             )
         try:
-            if requests.get(f"http://{SERVER_PATH}/api/info", timeout=2).ok:
+            if (
+                _has_its_port()
+                and requests.get(f"http://{SERVER_PATH}/api/info", timeout=2).ok
+            ):
                 return
         except requests.RequestException:
             pass

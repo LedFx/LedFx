@@ -73,7 +73,7 @@ Establishes a WebSocket connection to stream backend log messages in real time.
 - On connection, the backend sends recent log history (up to 30 messages).
 - As new log messages are generated, they are pushed to the client in real time.
 - The client may send messages, but these are ignored by the backend.
-- The connection is closed on server shutdown or client disconnect.
+- The connection is closed on server shutdown or client disconnect. On a shutdown or restart the close code is **1012**, and new connections get HTTP status 503 while LedFx stops, as for [`/api/websocket`](websocket.md).
 
 ### Message Format
 Each log message is sent as a JSON object, typically matching the backend's log record structure. Example:

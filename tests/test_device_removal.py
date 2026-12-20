@@ -28,7 +28,9 @@ from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _call, _reason
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
+    FakeDevice,
     add_virtual,
+    cfg,
     enter_safe_mode,
     entry_ids,
     install_virtuals,
@@ -38,7 +40,8 @@ from tests.test_utilities.virtuals_core import (
     stop_virtuals,
 )
 
-GONE_WITH_STRIP = ["dj bird", "mirror", "strip", "strip-top"]
+# In the order they go: the device's own virtual last.
+GONE_WITH_STRIP = ["dj bird", "mirror", "strip-top", "strip"]
 
 
 @pytest.fixture
@@ -242,7 +245,7 @@ async def test_each_removed_virtual_clears_its_effect_once(
 ) -> None:
     ledfx.events.fire_event.reset_mock()
     await remove_strip(ledfx)
-    assert sorted(cleared_virtual_ids(ledfx)) == GONE_WITH_STRIP
+    assert sorted(cleared_virtual_ids(ledfx)) == sorted(GONE_WITH_STRIP)
 
 
 @remove_strip_ways
@@ -409,3 +412,139 @@ async def test_a_virtual_fading_out_can_lose_a_device(
     assert placeholder.pixel_count == 64
     assert placeholder.pixels is not None
     assert placeholder.pixels.shape == (64, 3)
+
+
+class FailsOnce:
+    """A step of a delete that raises the first time it runs."""
+
+    def __init__(self, step: Callable[..., None]) -> None:
+        self.step = step
+        self.failed = False
+
+    def __call__(self, *args: object) -> None:
+        if not self.failed:
+            self.failed = True
+            raise RuntimeError("no luck")
+        self.step(*args)
+
+
+@pytest.fixture(params=["scenes.forget_virtual", "preview_sampler.forget"])
+def failing_step(
+    request: pytest.FixtureRequest, ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A step of a virtual's delete fails once: one in the middle, or one at
+    its end."""
+    owner_name, method = str(request.param).split(".")
+    owner = getattr(ledfx, owner_name)
+    monkeypatch.setattr(owner, method, FailsOnce(getattr(owner, method)))
+
+
+@pytest.mark.usefixtures("failing_step")
+def test_a_virtual_delete_that_failed_can_be_repeated(ledfx: MagicMock) -> None:
+    """The virtual itself goes last, so it is still there to delete."""
+    mirror = VirtualIdStr("mirror")
+    record = saves_and_removals(ledfx)
+    with pytest.raises(RuntimeError, match="no luck"):
+        ledfx.virtuals.remove(mirror)
+    assert ledfx.virtuals.get("mirror") is not None
+    assert "mirror" in entry_ids(ledfx)
+    assert record == []
+
+    ledfx.virtuals.remove(mirror)
+
+    assert ledfx.virtuals.get("mirror") is None
+    assert "mirror" not in entry_ids(ledfx)
+    assert record == ["save", "removed mirror"]
+
+
+@pytest.mark.usefixtures("failing_step")
+def test_a_device_removal_that_failed_can_be_repeated(ledfx: MagicMock) -> None:
+    """And every virtual that goes with the device is announced once."""
+    strip = DeviceIdStr("strip")
+    record = saves_and_removals(ledfx)
+    with pytest.raises(RuntimeError, match="no luck"):
+        ledfx.virtuals.remove_device(strip)
+
+    ledfx.virtuals.remove_device(strip)
+
+    assert ledfx.devices.get("strip") is None
+    assert device_ids(ledfx) == ["matrix"]
+    assert entry_ids(ledfx) == ["empty", "matrix", "span"]
+    assert record == ["save", *[f"removed {gone}" for gone in GONE_WITH_STRIP]]
+
+
+def fail_once_for(
+    monkeypatch: pytest.MonkeyPatch, ledfx: MagicMock, failing_id: str
+) -> None:
+    """The delete of this virtual fails the first time."""
+    forget = ledfx.scenes.forget_virtual
+    fails_once = FailsOnce(forget)
+
+    def forget_virtual(virtual_id: str) -> None:
+        if virtual_id == failing_id:
+            fails_once(virtual_id)
+        else:
+            forget(virtual_id)
+
+    monkeypatch.setattr(ledfx.scenes, "forget_virtual", forget_virtual)
+
+
+def test_a_device_delete_from_the_ui_can_be_repeated(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The UI deletes a device through its own virtual, so that one has to be
+    there until everything else is gone."""
+    strip = VirtualIdStr("strip")
+    fail_once_for(monkeypatch, ledfx, "strip-top")
+    with pytest.raises(RuntimeError, match="no luck"):
+        ledfx.virtuals.remove(strip)
+
+    ledfx.virtuals.remove(strip)
+
+    assert ledfx.devices.get("strip") is None
+    assert device_ids(ledfx) == ["matrix"]
+    assert entry_ids(ledfx) == ["empty", "matrix", "span"]
+
+
+def test_a_delete_that_takes_two_devices_can_be_repeated(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The matrix's own virtual is only on strip, so the matrix goes too. It
+    is gone as a whole, or not at all, when strip's own virtual fails. Its
+    part, which is on another device by now, is nobody's part."""
+    ledfx.devices._objects["lamp"] = FakeDevice(ledfx, "lamp", 5)
+    moved = add_virtual(
+        ledfx,
+        "moved",
+        "Moved",
+        [["lamp", 0, 4, False]],
+        part_of={"device_id": "matrix", "part": "a"},
+    )
+    ledfx.virtuals.set_segments(VirtualIdStr("matrix"), [Segment("strip", 0, 9, False)])
+    strip = VirtualIdStr("strip")
+    fail_once_for(monkeypatch, ledfx, "strip")
+    with pytest.raises(RuntimeError, match="no luck"):
+        ledfx.virtuals.remove(strip)
+    assert ledfx.virtuals.get("matrix") is None
+    assert ledfx.devices.get("matrix") is None
+    assert device_ids(ledfx) == ["strip"]
+    assert moved.part_of is None
+
+    ledfx.virtuals.remove(strip)
+
+    assert device_ids(ledfx) == []
+    assert entry_ids(ledfx) == ["empty", "moved"]
+
+
+def test_an_own_virtual_on_a_device_that_goes_before_it(ledfx: MagicMock) -> None:
+    """Strip's own virtual is on the matrix too, which is gone by the time
+    this one is deleted."""
+    ledfx.virtuals.set_segments(
+        VirtualIdStr("strip"),
+        [Segment("strip", 0, 9, False), Segment("matrix", 0, 9, False)],
+    )
+    ledfx.virtuals.set_segments(VirtualIdStr("matrix"), [Segment("strip", 0, 9, False)])
+    ledfx.virtuals.set_effect(VirtualIdStr("strip"), "singleColor", cfg({}))
+    ledfx.virtuals.remove(VirtualIdStr("strip"))
+    assert device_ids(ledfx) == []
+    assert entry_ids(ledfx) == ["empty"]

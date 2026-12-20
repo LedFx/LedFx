@@ -125,6 +125,8 @@ def test_melbanks_follow_a_min_volume_change():
     audio._audio_stream_active = False
     audio.volume = lambda filtered=True: 0.2
     melbanks.melbank_processors = [MagicMock() for _ in melbanks.melbank_processors]
+    for index in range(len(melbanks.melbank_processors)):
+        melbanks.want(index)
 
     melbanks()
     assert not any(p.called for p in melbanks.melbank_processors)

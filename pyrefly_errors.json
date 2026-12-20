@@ -575,13 +575,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`shutdown_handler` is missing an annotation for parameter `e`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/api/notification.py",
       "name": "implicit-any-parameter",
@@ -911,31 +904,10 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send_error` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send_event` is missing an annotation for parameter `event`",
-      "severity": "error"
-    },
-    {
       "column": 28,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`handle` is missing an annotation for parameter `request`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`shutdown_handler` is missing an annotation for parameter `e`",
       "severity": "error"
     },
     {
@@ -985,13 +957,6 @@
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`subscribe_event_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`notify_websocket` is missing an annotation for parameter `event`",
       "severity": "error"
     },
     {
@@ -1720,20 +1685,6 @@
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`add_new_device` is missing an annotation for parameter `device_config`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unbound-name",
-      "concise_description": "`wled_name` may be uninitialized",
-      "severity": "error"
-    },
-    {
-      "column": 50,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unbound-name",
-      "concise_description": "`led_info` may be uninitialized",
       "severity": "error"
     },
     {
@@ -7005,20 +6956,6 @@
       "path": "ledfx/effects/melbank.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__call__` is missing an annotation for parameter `frequency_domain`",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "ledfx/effects/melbank.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__call__` is missing an annotation for parameter `filter_banks`",
-      "severity": "error"
-    },
-    {
-      "column": 56,
-      "path": "ledfx/effects/melbank.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__call__` is missing an annotation for parameter `filter_banks_filtered`",
       "severity": "error"
     },
     {

@@ -3,7 +3,6 @@
 import asyncio
 import contextlib
 import datetime
-import filecmp
 import glob
 import json
 import logging
@@ -13,6 +12,7 @@ import stat
 import tempfile
 import threading
 from collections.abc import AsyncIterator, Iterable, Iterator
+from pathlib import Path
 
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migrations import (
@@ -51,8 +51,10 @@ def _newest_backup_if_same(config_dir: str, reason: str) -> str | None:
     if newest is None:
         return None
     try:
-        source = os.path.join(config_dir, CONFIG_FILE_NAME)
-        return newest if filecmp.cmp(source, newest, shallow=False) else None
+        # Read both every time: filecmp.cmp caches its answer by size and file
+        # time, and Windows can give two quick writes the same time.
+        config = Path(config_dir, CONFIG_FILE_NAME).read_bytes()
+        return newest if Path(newest).read_bytes() == config else None
     except OSError:  # one of them can't be read: make a new backup
         return None
 
@@ -124,6 +126,12 @@ class _OpenTransaction:
         """Give every remembered entry its copied contents, in place."""
         for entry, copy in zip(self._entries, self._copies, strict=True):
             _put_back_fields(entry, copy)
+
+
+def _is_a_virtual_entry(path: str) -> bool:
+    """Whether a quarantine record's path is a whole virtual: "virtuals.3"."""
+    section, _, index = path.partition(".")
+    return section == "virtuals" and index.isdigit()
 
 
 def _put_back_fields(entry: VirtualEntry, copy: VirtualEntry) -> None:
@@ -280,6 +288,34 @@ class ConfigStore:
             _LOGGER.error("Could not write quarantine record: %s", err)
             return
         self.quarantined += 1
+
+    def devices_of_quarantined_virtuals(self) -> set[str]:
+        """The ids of the devices whose own virtual is in the quarantine file,
+        put there at this load or an earlier one. Raises OSError when the
+        file can't be read."""
+        try:
+            with open(
+                os.path.join(self.config_dir, QUARANTINE_FILE_NAME),
+                # The user may have saved it with a byte order mark.
+                encoding="utf-8-sig",
+                errors="replace",
+            ) as file:
+                lines = file.readlines()
+        except FileNotFoundError:
+            return set()
+        device_ids: set[str] = set()
+        for line in lines:
+            try:
+                record = json.loads(line)
+            except ValueError:  # a line the user edited
+                continue
+            match record:
+                case {
+                    "path": str() as path,
+                    "value": {"is_device": str() as device_id},
+                } if _is_a_virtual_entry(path):
+                    device_ids.add(device_id)
+        return device_ids
 
     # ---- saving --------------------------------------------------------
     def serialise(self) -> str:

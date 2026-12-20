@@ -4,7 +4,7 @@ refused when another device, or a virtual other than its own, has the
 name (finding 18 of the ids plan: renames never checked names)."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from concurrent.futures import Executor
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -16,7 +16,7 @@ from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import VirtualConfig, replace_model
 from ledfx.devices import Device, DeviceManager, SubVirtual
 from ledfx.devices.wled import WLEDDevice
-from ledfx.errors import Conflict, SafeMode
+from ledfx.errors import Conflict, Invalid, SafeMode
 from ledfx.virtuals import MAX_ID_LENGTH
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -69,6 +69,16 @@ async def test_a_new_device_may_not_take_a_name_in_use(
     with pytest.raises(Conflict, match="already exists"):
         await core.devices.add_new_device("dummy", {"name": name, "pixel_count": 5})
     assert [device.id for device in core.devices.values()] == ["desk"]
+    assert stored_names(core) == before
+
+
+async def test_a_device_needs_a_name(core: MagicMock) -> None:
+    before = stored_names(core)
+    with pytest.raises(Invalid, match="A device needs a name"):
+        await core.devices.add_new_device("dummy", {"name": " ", "pixel_count": 5})
+    with pytest.raises(Invalid, match="A device needs a name"):
+        core.devices.update_device_config(desk(core), {"name": ""})
+    assert (desk(core).name, own_virtual_name(core)) == ("Desk", "Desk")
     assert stored_names(core) == before
 
 
@@ -182,6 +192,70 @@ async def test_a_wled_named_by_the_user_is_refused_a_name_in_use(
         await core.devices.add_new_device(
             "wled", {"name": "desk", "ip_address": "192.0.2.7"}
         )
+
+
+def nameless_reply(url: str, *, timeout: float) -> requests.Response:
+    reply = requests.Response()
+    reply.status_code = 200
+    reply._content = (
+        b'{"brand": "WLED", "name": "", "mac": "aabbccddeeff",'
+        b' "vid": 2304090, "leds": {"count": 30, "rgbw": false}}'
+    )
+    return reply
+
+
+def null_named_reply(url: str, *, timeout: float) -> requests.Response:
+    reply = requests.Response()
+    reply.status_code = 200
+    reply._content = (
+        b'{"brand": "WLED", "name": null, "mac": "aabbccddeeff",'
+        b' "vid": 2304090, "leds": {"count": 30, "rgbw": false}}'
+    )
+    return reply
+
+
+def unnamed_reply(url: str, *, timeout: float) -> requests.Response:
+    reply = requests.Response()
+    reply.status_code = 200
+    reply._content = (
+        b'{"brand": "WLED", "mac": "aabbccddeeff",'
+        b' "vid": 2304090, "leds": {"count": 30, "rgbw": false}}'
+    )
+    return reply
+
+
+@pytest.mark.parametrize("reply", [nameless_reply, null_named_reply, unnamed_reply])
+@pytest.mark.parametrize("posted", [{}, {"name": ""}], ids=["by-address", "from-ui"])
+async def test_a_wled_without_a_name_is_named_by_its_mac(
+    core: MagicMock,
+    posted: dict[str, str],
+    reply: Callable[..., requests.Response],
+) -> None:
+    """As one that still has WLED's default name. The bundled UI posts the
+    name the WLED reports."""
+    with (
+        patch("ledfx.utils.requests.get", side_effect=reply),
+        patch("ledfx.devices.context.look_up", side_effect=resolve_as_given),
+        patch.object(WLEDDevice, "async_initialize", AsyncMock()),
+    ):
+        found = await core.devices.add_new_device(
+            "wled", {**posted, "ip_address": "192.0.2.7"}
+        )
+    assert found.name == "WLED-DDEEFF"
+
+
+async def test_a_wled_without_a_name_keeps_the_name_it_was_posted_under(
+    core: MagicMock,
+) -> None:
+    with (
+        patch("ledfx.utils.requests.get", side_effect=null_named_reply),
+        patch("ledfx.devices.context.look_up", side_effect=resolve_as_given),
+        patch.object(WLEDDevice, "async_initialize", AsyncMock()),
+    ):
+        found = await core.devices.add_new_device(
+            "wled", {"name": "Kitchen", "ip_address": "192.0.2.7"}
+        )
+    assert found.name == "Kitchen"
 
 
 def default_named_reply(url: str, *, timeout: float) -> requests.Response:

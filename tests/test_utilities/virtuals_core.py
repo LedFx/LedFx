@@ -110,6 +110,9 @@ class FakeDeviceManager:
     def ids(self) -> list[str]:
         return list(self._objects)
 
+    def names(self) -> dict[str, str]:
+        return {device.id: device.name for device in self.values()}
+
     def enum_source(self) -> EnumSource:
         return EnumSource(options=self.ids, validate=LiveIds("device", self.ids))
 
