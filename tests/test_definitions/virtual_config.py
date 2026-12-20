@@ -122,6 +122,7 @@ virtual_config_tests = {
                         "online": True,
                         "virtuals": [],
                         "active_virtuals": [],
+                        "own_virtual_id": "test-dummy",
                     },
                     "test-dummy-2": {
                         "config": {
@@ -136,6 +137,7 @@ virtual_config_tests = {
                         "online": True,
                         "virtuals": [],
                         "active_virtuals": [],
+                        "own_virtual_id": "test-dummy-2",
                     },
                 }
             },
@@ -313,6 +315,7 @@ virtual_config_tests = {
                         },
                         "id": "test-dummy-2",
                         "is_device": "test-dummy-2",
+                        "part_of": None,
                         "auto_generated": False,
                         "segments": [["test-dummy-2", 0, 127, False]],
                         "pixel_count": 128,
@@ -340,6 +343,7 @@ virtual_config_tests = {
                         },
                         "id": "first-virt",
                         "is_device": False,
+                        "part_of": None,
                         "auto_generated": False,
                         "segments": [["test-dummy-2", 70, 127, False]],
                         "pixel_count": 58,

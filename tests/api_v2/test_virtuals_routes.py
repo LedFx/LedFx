@@ -15,6 +15,7 @@ from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual
 from tests.api_v2.virtuals_client import BIRD, Client, V, core_of, expect_problem
 from tests.test_utilities.virtuals_core import (
+    add_virtual,
     enter_safe_mode,
     running_core,
 )
@@ -165,6 +166,17 @@ async def test_patch_refuses_segments_it_would_repair(
     assert body["errors"][0]["loc"] == loc
     assert core.config.model_dump() == before
     core.config_store.request_save.assert_not_called()
+
+
+async def test_a_part_names_its_device(v2_client: Client) -> None:
+    part_of = {"device_id": "matrix", "part": "segment-0"}
+    add_virtual(
+        core_of(v2_client), "half", "Half", [["matrix", 0, 31, False]], part_of=part_of
+    )
+    body = await (await v2_client.get(f"{V}/half")).json()
+    assert body["part_of"] == part_of
+    body = await (await v2_client.get(BIRD)).json()
+    assert body["part_of"] is None
 
 
 async def test_patch_takes_a_gap_and_refuses_one_past_the_limit(

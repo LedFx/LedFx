@@ -20,11 +20,15 @@ Returns basic information about the LedFx instance as JSON, including a `feature
   "is_release": "false",
   "developer_mode": false,
   "config_error": null,
+  "migration_report": null,
   "features": {
     "sendspin": true
   }
 }
 ```
+
+`migration_report` will say which ids an update of LedFx changed. It is `null`
+when none did, which is always so for now.
 
 ### Features
 
@@ -316,6 +320,9 @@ Query and manage devices connected to LedFx
 **GET**
 
 Get configuration of all devices
+
+`own_virtual_id` is the id of the device's own virtual, or `null` when it has
+none. Use it to find the virtual: its id may differ from the device's.
 
 **POST**
 
@@ -616,6 +623,12 @@ Query and manage virtuals connected to LedFx
 **GET**
 
 Get configuration of all virtuals
+
+`is_device` is the id of the device when this is a device's own virtual, else
+`false`. `part_of` is the part of a device that LedFx made this virtual for,
+such as a WLED segment: `{"device_id": "my_wled", "part": "segment-0"}`, with a
+`part` of `null` when LedFx can't tell which one it is. It is `null` for any
+other virtual.
 
 **POST**
 

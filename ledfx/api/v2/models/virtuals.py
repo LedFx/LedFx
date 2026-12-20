@@ -165,6 +165,25 @@ class VirtualCreate(BaseModel):
     config: VirtualConfig
 
 
+class DevicePart(BaseModel):
+    """A part of a device (a WLED segment, a LIFX Mirror ring)."""
+
+    model_config = _CLOSED
+
+    device_id: str
+    part: str | None = Field(
+        description="The device's own name for the part; null when unknown"
+    )
+
+
+def _device_part(virtual: "VirtualObject") -> DevicePart | None:
+    if virtual.part_of is None:
+        return None
+    return DevicePart.model_construct(
+        device_id=virtual.part_of.device_id, part=virtual.part_of.part
+    )
+
+
 def _segments(virtual: "VirtualObject") -> list[VirtualSegment]:
     return [
         VirtualSegment.model_construct(
@@ -225,6 +244,9 @@ class Virtual(BaseModel):
     is_device: str | None = Field(
         description="The device's id when this is a device's own virtual"
     )
+    part_of: DevicePart | None = Field(
+        description="The part of a device that this virtual was made for"
+    )
     auto_generated: bool
     segments: list[VirtualSegment]
     pixel_count: int
@@ -241,6 +263,7 @@ class Virtual(BaseModel):
             name=virtual.name,
             config=VirtualConfigView.model_construct(**virtual.config.model_dump()),
             is_device=virtual.is_device or None,
+            part_of=_device_part(virtual),
             auto_generated=virtual.auto_generated,
             segments=_segments(virtual),
             pixel_count=virtual.pixel_count,
