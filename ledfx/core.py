@@ -542,6 +542,7 @@ class LedFxCore:
 
         self.zeroconf = ZeroConfRunner(ledfx=self)
         self.virtuals.create_from_config(self.config.virtuals, pause_all=pause_all)
+        self.virtuals.add_missing_own_virtuals()
         self.integrations.create_from_config(self.config.integrations)
 
         # Start the HTTP server once internal registries are initialized so
