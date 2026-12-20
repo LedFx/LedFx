@@ -572,7 +572,7 @@ class WebsocketConnection:
             await asyncio.gather(sender_task, return_exceptions=True)
 
             # Close the connection
-            await close_socket(self._ledfx, socket)
+            await close_socket(self._ledfx, request, socket)
             _LOGGER.info("Closed connection")
 
             self._ledfx.events.fire_event(

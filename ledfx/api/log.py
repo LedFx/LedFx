@@ -183,7 +183,7 @@ class LogWebsocket:
             remove_listeners()
 
             # Close the connection
-            await close_socket(self._ledfx, socket)
+            await close_socket(self._ledfx, request, socket)
             # It may be waiting for the next log record. gather, as it raises
             # CancelledError if it never started: the stop can begin while
             # this websocket is opening.
