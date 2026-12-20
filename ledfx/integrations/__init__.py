@@ -89,6 +89,12 @@ class Integration(BaseRegistry):
         awaits it once the integration is deleted and stopped. Nothing by
         default."""
 
+    def forget_scene(self, scene_id: str) -> bool:
+        """Drop what the integration's data keeps for a deleted scene.
+        Returns whether there was any; the manager then stores the data.
+        Nothing by default."""
+        return False
+
     async def disconnect(self, msg=None):
         """
         Disconnect from the service.
@@ -291,6 +297,13 @@ class IntegrationManager(RegistryLoader[Integration]):
         if integration.active:
             await integration.deactivate_and_wait()
         await integration.on_delete()
+
+    def forget_scene(self, scene_id: str) -> None:
+        """Drop what each integration keeps for a deleted scene (Spotify's
+        triggers, QLC+'s events), and store what changed."""
+        for integration in list(self.values()):
+            if integration.forget_scene(scene_id):
+                self.store_data(integration.id)
 
     def store_data(self, integration_id: str) -> None:
         """Store a copy of what an integration keeps in its data (QLC+ event

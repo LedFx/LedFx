@@ -105,7 +105,7 @@ def test_non_persisting_activation_does_not_change_saved_virtual_effects(
     ledfx.config_store.request_save.assert_not_called()
 
 
-def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
+async def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
     ledfx: MagicMock, scenes: SceneManager
 ) -> None:
     scenes.activate("plain")
@@ -121,10 +121,11 @@ def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
         lambda: scenes.create(Scene(name="New")),
         lambda: scenes.replace("plain", Scene(name="New")),
         lambda: scenes.rename("plain", "New"),
-        lambda: scenes.destroy("plain"),
     ):
         with pytest.raises(SafeMode):
             call()
+    with pytest.raises(SafeMode):
+        await scenes.destroy("plain")
 
     assert running(ledfx, "dj bird") == "singleColor"
     assert running(ledfx, "matrix") is None

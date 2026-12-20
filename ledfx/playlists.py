@@ -16,7 +16,7 @@ from contextlib import nullcontext
 from typing import TypedDict
 
 from ledfx.configuration.fields import EnumSource, LiveIds, PlaylistIdStr
-from ledfx.configuration.models import Playlist
+from ledfx.configuration.models import Playlist, replace_model
 from ledfx.errors import SafeMode, ensure_writable
 from ledfx.events import (
     PlaylistAdvancedEvent,
@@ -265,6 +265,37 @@ class PlaylistManager:
                 return True
             return False
 
+    def forget_scene(self, scene_id: str) -> None:
+        """Drop a deleted scene's items from every playlist. A playlist this
+        leaves with none is deleted too, as no items means every scene. A
+        running one keeps the items it started with; stop_if_deleted stops
+        one deleted here. Does not save: SceneManager.destroy does."""
+        for playlist_id, playlist in list(self._core.config.playlists.items()):
+            remaining = [item for item in playlist.items if item.scene_id != scene_id]
+            if len(remaining) == len(playlist.items):
+                continue
+            if not remaining:
+                _LOGGER.info(
+                    "Playlist %s deleted: its only scene, %s, was deleted",
+                    playlist_id,
+                    scene_id,
+                )
+                self._remove(playlist_id)
+                continue
+            # A new playlist, not an edited list: a run reads the old list.
+            changed = replace_model(playlist, items=remaining)
+            self._core.config.playlists[playlist_id] = changed
+            self._playlists[playlist_id] = changed.model_dump()
+
+    async def stop_if_deleted(self) -> None:
+        """Stop the running playlist if it has been deleted. The stop counts
+        as LedFx's own, not the user's: while the silence scene is active, a
+        user's stop would give up what it is to bring back."""
+        running_id = self._active_playlist_id
+        if running_id is not None and running_id not in self._playlists:
+            with self._core.events.automated():
+                await self.stop()
+
     def _remove(self, playlist_id: str) -> None:
         """Drop a playlist, and the startup setting if it names it. Does not
         stop the playlist, and does not save."""
@@ -458,6 +489,9 @@ class PlaylistManager:
 
         # stop existing
         await self.stop()
+        if pid not in self._playlists:
+            # Deleted while the one before it stopped.
+            return False
 
         # Store runtime items for resume/prev/next operations
         # Must be set after stop() since stop() clears it

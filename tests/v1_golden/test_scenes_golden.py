@@ -18,6 +18,7 @@ from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.api.virtual import VirtualEndpoint
 from ledfx.configuration.models import Scene
+from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 from tests.v1_golden.harness import (
@@ -282,6 +283,7 @@ async def test_v1_scenes_family_is_unchanged(
     name: str, ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ledfx.scenes = SceneManager(ledfx)
+    ledfx.playlists = PlaylistManager(ledfx)
     for scene_id, config in SCENE_CONFIGS.items():
         ledfx.config.scenes[scene_id] = Scene.model_validate(config)
     if name == "bad_entries":

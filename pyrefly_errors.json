@@ -12797,13 +12797,6 @@
       "severity": "error"
     },
     {
-      "column": 23,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`destroy` is missing an annotation for parameter `scene_id`",
-      "severity": "error"
-    },
-    {
       "column": 25,
       "path": "ledfx/scenes.py",
       "name": "implicit-any-parameter",
