@@ -130,7 +130,8 @@ with code **1012** (service restart). Wait a few seconds, then reconnect a
 limited number of times: while LedFx stops, it refuses new websockets with
 HTTP status 503, and after a shutdown nothing answers. After
 reconnecting, subscribe again and fetch current state again over REST; the
-`client_id` is a new one.
+`client_id` is a new one. LedFx waits one second for a client to answer the
+close, then drops the connection.
 
 
 ## Websocket client UIDs

@@ -12,11 +12,12 @@ from typing import Annotated, ClassVar, Literal, TypedDict, get_args
 
 import numpy as np
 import pybase64
-from aiohttp import WSCloseCode, WSMsgType, web
+from aiohttp import WSMsgType, web
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ledfx.api import RestEndpoint
 from ledfx.api.jsonutil import default, dumps
+from ledfx.api.websocket_stop import call_on_stop, close_socket
 from ledfx.configuration.fields import coerce
 from ledfx.events import (
     ClientBroadcastEvent,
@@ -477,16 +478,7 @@ class WebsocketConnection:
 
         self._ledfx.events.fire_event(ClientConnectedEvent(self.uid, self.client_ip))
 
-        def shutdown_handler(e):
-            self.close()
-
-        remove_listeners = self._ledfx.events.add_listener(
-            shutdown_handler, Event.LEDFX_SHUTDOWN
-        )
-        if self._ledfx.stopping:
-            # The stop began while this socket was opening: its event has
-            # already fired.
-            self.close()
+        remove_listeners = call_on_stop(self._ledfx, self.close)
 
         message: dict[str, object] | None = None
         try:
@@ -579,13 +571,8 @@ class WebsocketConnection:
             sender_task.cancel()
             await asyncio.gather(sender_task, return_exceptions=True)
 
-            # Close the connection. When LedFx stops, ask the client to come
-            # back: the web UI's client never reconnects after a normal close.
-            await socket.close(
-                code=WSCloseCode.SERVICE_RESTART
-                if self._ledfx.stopping
-                else WSCloseCode.OK
-            )
+            # Close the connection
+            await close_socket(self._ledfx, request, socket)
             _LOGGER.info("Closed connection")
 
             self._ledfx.events.fire_event(

@@ -33,6 +33,7 @@ from ledfx.utils import WLED, get_local_ip
 
 
 async def test_missing_route_argument_returns_bad_request() -> None:
+    @RestEndpoint.no_registration
     class NeedsId(RestEndpoint):
         async def get(self, resource_id: str) -> web.Response:
             return web.json_response({"id": resource_id})
