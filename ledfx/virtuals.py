@@ -82,6 +82,9 @@ RESERVED_IDS = frozenset({"oneshot", "force-color"})
 
 # The longest id VirtualManager.add makes (the v2 id parameters accept no more).
 MAX_ID_LENGTH = 128
+# The most pixels a virtual's gaps may take together in a request: a matrix
+# of 512 x 512. No device bounds a gap, and the effect draws its pixels too.
+MAX_GAP_PIXELS = 512 * 512
 
 # How long Virtual.deactivate waits for the render thread to finish its
 # frame. The slowest frame rate sleeps 0.1 s between frames, so only a frame
@@ -1949,8 +1952,9 @@ class VirtualManager:
         """Replace the segments.
 
         Raises Invalid (loc body.segments.<i>.<field>) for a segment that
-        names an unknown device or pixels outside it (a gap has neither),
-        or when the new set cannot be activated; nothing changes then.
+        names an unknown device or pixels outside it, for gaps that take too
+        many pixels (see _check_segments), or when the new set cannot be
+        activated; nothing changes then.
         """
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
@@ -2506,11 +2510,23 @@ class VirtualManager:
 
     def _check_segments(self, segments: list[Segment]) -> None:
         """Invalid for a segment on an unknown device or outside its pixels
-        (see segment_problem)."""
+        (see segment_problem), and for a gap that ends before it starts or
+        takes the virtual's gaps past MAX_GAP_PIXELS."""
+        devices = self._ledfx.devices
+        gap_pixels = 0
         for index, segment in enumerate(segments):
             problem = segment_problem(
-                self._ledfx.devices, segment.device_id, segment.start, segment.end
+                devices, segment.device_id, segment.start, segment.end
             )
+            if is_gap(devices, segment.device_id):
+                gap_pixels += segment.end - segment.start + 1
+                if segment.start > segment.end:
+                    problem = "start", "start must not be after end"
+                elif gap_pixels > MAX_GAP_PIXELS:
+                    problem = (
+                        "end",
+                        f"a virtual's gaps take at most {MAX_GAP_PIXELS} pixels",
+                    )
             if problem is not None:
                 field, reason = problem
                 raise Invalid(reason, loc=("body", "segments", index, field))

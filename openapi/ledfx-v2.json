@@ -12665,7 +12665,7 @@
         "type": "object"
       },
       "VirtualSegment": {
-        "description": "A run of one device's pixels, start and end inclusive; or, with \"gap\"\nas its device_id, pixels that go to no device (the empty cells of a\nmatrix).",
+        "description": "A run of one device's pixels, start and end inclusive; or, with \"gap\"\nas its device_id, pixels that go to no device (the empty cells of a\nmatrix). A virtual's gaps take at most 262144 pixels together.",
         "properties": {
           "device_id": {
             "maxLength": 128,

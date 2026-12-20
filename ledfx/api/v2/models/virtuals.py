@@ -141,7 +141,7 @@ def _start_after_end(model: str, start: int) -> ValidationError:
 class VirtualSegment(BaseModel):
     """A run of one device's pixels, start and end inclusive; or, with "gap"
     as its device_id, pixels that go to no device (the empty cells of a
-    matrix)."""
+    matrix). A virtual's gaps take at most 262144 pixels together."""
 
     model_config = _CLOSED
 

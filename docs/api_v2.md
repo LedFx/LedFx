@@ -59,7 +59,7 @@ Behaviour worth knowing:
 - v2 never adjusts a value it was sent. A segment must name a known device and
   pixels inside it, start not after end. A `device_id` of `"gap"` names no
   device: its pixels are the empty cells of a matrix, and only their number
-  counts.
+  counts. A virtual's gaps take at most 262144 pixels together.
   `frequency_min` must be below `frequency_max`, and `rotate` needs more than
   one row. Anything else is a 422 at the offending field and nothing changes.
 - An effect setting that names a virtual (blender's `mask`, `foreground` and

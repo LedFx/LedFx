@@ -121,7 +121,10 @@ SCENARIOS: dict[str, list[Step]] = {
             {"segments": [["strip", 0, 4, False], ["gap", 5, 9, False]]},
         ),
         ("GET", BIRD, None),
-        ("POST", BIRD, {"segments": [["gap-dj bird", 0, 99, False]]}),
+        ("POST", BIRD, {"segments": [["gap-dj bird", 0, 262143, False]]}),
+        ("POST", BIRD, {"segments": [["gap-dj bird", 0, 262144, False]]}),
+        ("POST", BIRD, {"segments": [["gap", 0, 262144, False]]}),
+        ("POST", BIRD, {"segments": [["gap-dj bird", 9, 0, False]]}),
         ("GET", BIRD, None),
     ],
     # Input the manager used to repair: the repair stays on the v1 wire.

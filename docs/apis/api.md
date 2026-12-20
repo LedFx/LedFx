@@ -656,7 +656,8 @@ invert this segment when it is mapped onto the device
 
 The id `"gap"` makes a gap: pixels of the effect that go to no device, such
 as the empty cells of a matrix. It needs no device. Only the number of pixels
-from start to end counts. An id that starts with `gap-` means the same, for older frontends.
+from start to end counts, and the gaps of a virtual take at most 262144 pixels
+together. An id that starts with `gap-` means the same, for older frontends.
 
 example:
 
