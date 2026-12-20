@@ -370,7 +370,7 @@ class WledPreferences(LedFxModel):
 
 
 # Frozen: Virtual.config and the virtual's config entry share one instance, so
-# a change replaces the model (Virtual.update_config), never writes into it.
+# a change replaces the model (VirtualManager.set_config), never writes into it.
 class VirtualConfig(LedFxModel):
     model_config = ConfigDict(frozen=True)
 

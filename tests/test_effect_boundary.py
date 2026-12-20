@@ -10,8 +10,8 @@ An AST walk over ledfx/** counts, per file:
   ``virtuals.set_effect(...)``, ``self._ledfx.virtuals.clear_effect(...)``).
   Called on a Virtual they skip the safe-mode check, the typed errors, the
   history and the save;
-- virtual-call: ``.activate(``, ``.deactivate(``, ``.update_config(``,
-  ``.replace_config(``, ``.update_segments(``, ``.activate_segments(`` or
+- virtual-call: ``.activate(``, ``.deactivate(``, ``.replace_config(``,
+  ``.update_segments(``, ``.activate_segments(`` or
   ``.deactivate_segments(`` on a Virtual. Devices, integrations and effects have
   methods of the same names, so a receiver counts only when its last name
   contains "virtual" (``virtual``, ``blocking_virtual``, ``self._virtual``) or
@@ -102,7 +102,6 @@ VIRTUAL_CALLS = frozenset(
     {
         "activate",
         "deactivate",
-        "update_config",
         "replace_config",
         "update_segments",
         "activate_segments",
@@ -324,10 +323,9 @@ def scan() -> dict[str, int]:
         # virtual-call: a Virtual's lifecycle and config
         ("virtual.activate()", {"virtual-call": 1}),
         ("blocking_virtual.deactivate()", {"virtual-call": 1}),
-        ("virtual.update_config({'rows': 2})", {"virtual-call": 1}),
         ("self._virtual.replace_config(c)", {"virtual-call": 1}),
         ("self._ledfx.virtuals.get(i).deactivate()", {"virtual-call": 1}),
-        ("virtuals.get_or_raise(i).update_config(c)", {"virtual-call": 1}),
+        ("virtuals.get_or_raise(i).replace_config(c)", {"virtual-call": 1}),
         # ... but not other objects with the same method names, or the manager
         ("device.activate()\nsuper().deactivate()\nself.update_config(c)", {}),
         ("integration.update_config(c)\neffect.update_config(c)", {}),
@@ -388,11 +386,11 @@ def scan() -> dict[str, int]:
         # a name bound in the same function to a virtual the manager handed out
         ("def f():\n v = virtuals.get(i)\n v.deactivate()", {"virtual-call": 1}),
         (
-            "def f():\n v = self._ledfx.virtuals.get_or_raise(i)\n v.update_config(c)",
+            "def f():\n v = self._ledfx.virtuals.get_or_raise(i)\n v.replace_config(c)",
             {"virtual-call": 1},
         ),
         (
-            "def f():\n for v in virtuals.values():\n  v.update_config(c)",
+            "def f():\n for v in virtuals.values():\n  v.replace_config(c)",
             {"virtual-call": 1},
         ),
         (
