@@ -555,7 +555,7 @@ def test_a_removed_virtual_leaves_its_venue(ledfx: MagicMock) -> None:
     """v1 and v2 deletes both go through VirtualManager.remove."""
     ledfx.venues = VenueManager(ledfx)
     venue_id, _ = ledfx.venues.create("Stage")
-    ledfx.venues.add_virtual(venue_id, "mirror")
+    ledfx.venues.add_virtual(venue_id, VirtualIdStr("mirror"))
 
     ledfx.virtuals.remove(VirtualIdStr("mirror"))
 
@@ -567,8 +567,8 @@ def test_a_removed_device_takes_its_virtuals_out_of_their_venue(
 ) -> None:
     ledfx.venues = VenueManager(ledfx)
     venue_id, _ = ledfx.venues.create("Stage")
-    ledfx.venues.add_virtual(venue_id, "dj bird")
-    ledfx.venues.add_virtual(venue_id, "span")
+    ledfx.venues.add_virtual(venue_id, VirtualIdStr("dj bird"))
+    ledfx.venues.add_virtual(venue_id, VirtualIdStr("span"))
 
     ledfx.virtuals.remove_device(DeviceIdStr("strip"))
 

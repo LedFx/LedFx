@@ -5,6 +5,7 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.venues import venue_payload
 
 _LOGGER = logging.getLogger(__name__)
@@ -56,7 +57,7 @@ class VenueEndpoint(RestEndpoint):
                     return await self.invalid_request(
                         '"virtual_id" required for add_virtual'
                     )
-                venue = mgr.add_virtual(venue_id, virtual_id)
+                venue = mgr.add_virtual(venue_id, VirtualIdStr(virtual_id))
                 return await self.request_success(
                     type="success",
                     message=f"Added virtual '{virtual_id}' to venue '{venue_id}'",
@@ -69,7 +70,7 @@ class VenueEndpoint(RestEndpoint):
                     return await self.invalid_request(
                         '"virtual_id" required for remove_virtual'
                     )
-                venue = mgr.remove_virtual(venue_id, virtual_id)
+                venue = mgr.remove_virtual(venue_id, VirtualIdStr(virtual_id))
                 return await self.request_success(
                     type="success",
                     message=f"Removed virtual '{virtual_id}' from venue '{venue_id}'",

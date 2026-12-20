@@ -31,6 +31,7 @@ import colorsys
 import logging
 from typing import TYPE_CHECKING
 
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Venue, VenueColorPads, VenuePad
 from ledfx.utils import generate_id
 
@@ -168,7 +169,7 @@ class VenueManager:
     # Virtual membership
     # ------------------------------------------------------------------
 
-    def add_virtual(self, venue_id: str, virtual_id: str) -> Venue:
+    def add_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
         """Add *virtual_id* to *venue_id* (exclusive membership enforced)."""
         cfg = self._venues.get(venue_id)
         if cfg is None:
@@ -189,7 +190,7 @@ class VenueManager:
 
         return cfg
 
-    def remove_virtual(self, venue_id: str, virtual_id: str) -> Venue:
+    def remove_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
         """Remove *virtual_id* from *venue_id* and clear its override."""
         cfg = self._venues.get(venue_id)
         if cfg is None:
@@ -204,7 +205,7 @@ class VenueManager:
 
         return cfg
 
-    def cleanup_virtual(self, virtual_id: str) -> None:
+    def cleanup_virtual(self, virtual_id: VirtualIdStr) -> None:
         """Remove *virtual_id* from whichever venue owns it (called on virtual delete)."""
         owner = self._find_venue_for_virtual(virtual_id)
         if owner:

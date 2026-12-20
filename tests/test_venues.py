@@ -12,6 +12,7 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api.venues import VenuesEndpoint
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import (
     VENUE_GRID_MAX,
     LedFxConfig,
@@ -109,14 +110,14 @@ def test_add_virtual_success(mgr: VenueManager, ledfx: MagicMock) -> None:
     venue_id, _ = mgr.create(name="Studio")
     _add_virtual(ledfx, "v1")
 
-    updated = mgr.add_virtual(venue_id, "v1")
+    updated = mgr.add_virtual(venue_id, VirtualIdStr("v1"))
     assert "v1" in updated.virtual_ids
 
 
 def test_add_virtual_missing_virtual_raises(mgr: VenueManager) -> None:
     venue_id, _ = mgr.create(name="Studio2")
     with pytest.raises(ValueError):
-        mgr.add_virtual(venue_id, "ghost")
+        mgr.add_virtual(venue_id, VirtualIdStr("ghost"))
 
 
 def test_add_virtual_exclusive_membership(mgr: VenueManager, ledfx: MagicMock) -> None:
@@ -124,17 +125,17 @@ def test_add_virtual_exclusive_membership(mgr: VenueManager, ledfx: MagicMock) -
     venue_b_id, _ = mgr.create(name="B")
     _add_virtual(ledfx, "v1")
 
-    mgr.add_virtual(venue_a_id, "v1")
+    mgr.add_virtual(venue_a_id, VirtualIdStr("v1"))
     with pytest.raises(ValueError):
-        mgr.add_virtual(venue_b_id, "v1")
+        mgr.add_virtual(venue_b_id, VirtualIdStr("v1"))
 
 
 def test_remove_virtual_clears_override(mgr: VenueManager, ledfx: MagicMock) -> None:
     venue_id, _ = mgr.create(name="C")
     v1 = _add_virtual(ledfx, "v1")
-    mgr.add_virtual(venue_id, "v1")
+    mgr.add_virtual(venue_id, VirtualIdStr("v1"))
 
-    mgr.remove_virtual(venue_id, "v1")
+    mgr.remove_virtual(venue_id, VirtualIdStr("v1"))
     v1.clear_color_override.assert_called_once()
     assert "v1" not in mgr._venues[venue_id].virtual_ids
 
@@ -144,9 +145,9 @@ def test_cleanup_virtual_removes_from_owning_venue(
 ) -> None:
     venue_id, _ = mgr.create(name="D")
     v1 = _add_virtual(ledfx, "v1")
-    mgr.add_virtual(venue_id, "v1")
+    mgr.add_virtual(venue_id, VirtualIdStr("v1"))
 
-    mgr.cleanup_virtual("v1")
+    mgr.cleanup_virtual(VirtualIdStr("v1"))
     assert "v1" not in mgr._venues[venue_id].virtual_ids
     v1.clear_color_override.assert_called_once()
 
@@ -156,7 +157,7 @@ def test_delete_venue_clears_overrides_and_removes(
 ) -> None:
     venue_id, _ = mgr.create(name="E")
     v1 = _add_virtual(ledfx, "v1")
-    mgr.add_virtual(venue_id, "v1")
+    mgr.add_virtual(venue_id, VirtualIdStr("v1"))
 
     assert mgr.delete(venue_id) is True
     v1.clear_color_override.assert_called_once()
@@ -167,7 +168,7 @@ def test_delete_venue_clears_overrides_and_removes(
 def test_activate_override_solid_color(mgr: VenueManager, ledfx: MagicMock) -> None:
     venue_id, _ = mgr.create(name="F", rows=1, cols=1)
     v1 = _add_virtual(ledfx, "v1")
-    mgr.add_virtual(venue_id, "v1")
+    mgr.add_virtual(venue_id, VirtualIdStr("v1"))
 
     pad_color = mgr._venues[venue_id].color_pads.pads[0].color
     mgr.activate_override(venue_id, 0)
@@ -177,7 +178,7 @@ def test_activate_override_solid_color(mgr: VenueManager, ledfx: MagicMock) -> N
 def test_activate_override_gradient_pad(mgr: VenueManager, ledfx: MagicMock) -> None:
     venue_id, _ = mgr.create(name="G", rows=1, cols=1)
     v1 = _add_virtual(ledfx, "v1")
-    mgr.add_virtual(venue_id, "v1")
+    mgr.add_virtual(venue_id, VirtualIdStr("v1"))
 
     gradient = "linear-gradient(90deg, #ff0000 0%, #0000ff 100%)"
     mgr._venues[venue_id].color_pads.pads[0] = VenuePad(gradient=gradient)
@@ -191,7 +192,7 @@ def test_activate_override_invalid_pad_index_raises(
 ) -> None:
     venue_id, _ = mgr.create(name="H", rows=1, cols=1)
     _add_virtual(ledfx, "v1")
-    mgr.add_virtual(venue_id, "v1")
+    mgr.add_virtual(venue_id, VirtualIdStr("v1"))
 
     with pytest.raises(IndexError):
         mgr.activate_override(venue_id, 99)
@@ -203,8 +204,8 @@ def test_clear_override_calls_clear_on_all_virtuals(
     venue_id, _ = mgr.create(name="I")
     v1 = _add_virtual(ledfx, "v1")
     v2 = _add_virtual(ledfx, "v2")
-    mgr.add_virtual(venue_id, "v1")
-    mgr.add_virtual(venue_id, "v2")
+    mgr.add_virtual(venue_id, VirtualIdStr("v1"))
+    mgr.add_virtual(venue_id, VirtualIdStr("v2"))
 
     mgr.clear_override(venue_id)
     v1.clear_color_override.assert_called_once()
@@ -276,7 +277,6 @@ def test_solid_override_matches_the_grouped_frame_size() -> None:
     virtual.lock = threading.Lock()
     virtual._active_effect = MagicMock(is_active=True, pixels=None)
     virtual._paused = False
-    virtual.fallback_fire = False
     virtual._last_render_error = 0.0
     virtual._fire_update_event = MagicMock()
 
