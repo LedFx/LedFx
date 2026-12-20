@@ -132,6 +132,11 @@ WEB_AUDIO_CLIENTS: dict[str, int | None] = {}
 WEB_AUDIO_SAMPLE_RATES = range(8000, 384001)
 ACTIVE_AUDIO_STREAM = None
 
+# The web UIs from 2.0.110 to 2.2.0-b16 send their "WebSocket v2" audio in
+# binary frames of 1024 16-bit samples, with nothing to mark them as audio.
+UNMARKED_AUDIO_SAMPLES = 1024
+UNMARKED_AUDIO_BYTES = 2 * UNMARKED_AUDIO_SAMPLES
+
 
 class WebsocketEndpoint(RestEndpoint):
     ENDPOINT_PATH = "/api/websocket"
@@ -178,6 +183,8 @@ class WebsocketConnection:
         self.client_ip = None
         # Phase 1: Instance attributes for client metadata
         self.device_id = None
+        # The web audio client whose audio comes in unmarked binary frames.
+        self._unmarked_audio_client: str | None = None
         self.client_name = None
         self.client_type = "unknown"
         self.connected_at = None  # Set in handle() method
@@ -997,6 +1004,10 @@ class WebsocketConnection:
         ):
             sample_rate = None
         WEB_AUDIO_CLIENTS[client] = sample_rate
+        buffer_size = data.get("bufferSize") if isinstance(data, dict) else None
+        self._unmarked_audio_client = (
+            client if buffer_size == UNMARKED_AUDIO_SAMPLES else None
+        )
 
     @websocket_handler("audio_stream_data")
     def audio_stream_data_handler(self, message):
@@ -1108,9 +1119,15 @@ class WebsocketConnection:
           [6 .. 6+N-1]   bytes   vis_id (UTF-8)
           [6+N]           uint8   client_id byte length (M)  -- ignored, self.uid used
           [7+N ..]        bytes   RGB pixels (width * height * 3)
+
+        The exception is the unmarked audio of the web UIs up to 2.2.0-b16,
+        which can start with any byte.
         """
         try:
             if len(data) < 1:
+                return
+            if self._is_unmarked_audio(data):
+                self._handle_unmarked_audio(data)
                 return
             msg_type = data[0]
 
@@ -1128,6 +1145,39 @@ class WebsocketConnection:
 
         except (ValueError, TypeError, struct.error) as e:
             _LOGGER.warning("Malformed binary frame from %s: %s", self.uid, e)
+
+    def _is_unmarked_audio(self, data: bytes) -> bool:
+        """Whether data is audio from one of the web UIs that do not mark it.
+
+        Such a UI announces its 1024-sample buffer first, and the only other
+        binary frames it sends are visualiser frames. One of those can be as
+        long as the audio, but then its header gives that length.
+        """
+        return (
+            self._unmarked_audio_client is not None
+            and len(data) == UNMARKED_AUDIO_BYTES
+            and not self._is_whole_frontend_vis(data)
+        )
+
+    def _is_whole_frontend_vis(self, data: bytes) -> bool:
+        """Whether data is a visualiser frame exactly as long as its header
+        says."""
+        if len(data) < 7 or data[0] != self._BINARY_MSG_FRONTEND_VIS:
+            return False
+        width, height = struct.unpack_from("<HH", data, 1)
+        client_id_length_at = 6 + data[5]
+        if len(data) <= client_id_length_at:
+            return False
+        pixels_at = client_id_length_at + 1 + data[client_id_length_at]
+        return len(data) == pixels_at + width * height * 3
+
+    def _handle_unmarked_audio(self, data: bytes) -> None:
+        """Pass the samples on if their client is the audio device in use."""
+        if (
+            ACTIVE_AUDIO_STREAM
+            and ACTIVE_AUDIO_STREAM.client == self._unmarked_audio_client
+        ):
+            ACTIVE_AUDIO_STREAM.data = pcm16_to_float32(data)
 
     def _handle_frontend_vis(self, data: bytes) -> None:
         """Parse and dispatch a frontend visualiser binary frame.
