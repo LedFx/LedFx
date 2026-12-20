@@ -66,9 +66,9 @@ class AudioService:
         self._core = core
         self._silence_observer: SilenceObserver | None = None
         self._source: AudioAnalysisSource | None = None
-        # Creating the source opens its stream. Effects subscribe from the
-        # loop and from render threads, so two first subscribers must not
-        # both create one.
+        # Effects subscribe from the loop and from render threads, so two
+        # first subscribers must not both create a source. Creating one opens
+        # no stream, so nothing waits here for an open.
         self._source_lock = threading.Lock()
 
     def attach_silence_observer(self, observer: SilenceObserver) -> None:
@@ -123,7 +123,9 @@ class AudioService:
 
     def start_source(self) -> AudioAnalysisSource:
         """The source, created from the audio config if there is none yet.
-        Safe from any thread: two first callers get the same source."""
+        Safe from any thread: two first callers get the same source. A new
+        source's stream is closed: its first subscribe, or open_stream,
+        opens it."""
         with self._source_lock:
             if self._source is None:
                 self._source = AudioAnalysisSource(
@@ -178,7 +180,7 @@ class AudioService:
         source = self._source
         try:
             if source is None:
-                self.start_source()
+                self.start_source().open_stream()
             else:
                 source.update_config_in_turn(config.audio.model_dump())
         except Exception as exc:  # noqa: BLE001 - startup goes on without it

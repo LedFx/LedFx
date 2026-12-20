@@ -74,7 +74,6 @@ def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
     s._frequency_domain_null = aubio.cvec(FFT_SIZE)
     # The analysis callback that runs the tracker on every frame. It returns
     # the bar phase, which the source drops.
-    # pyrefly: ignore[bad-assignment]
     s._callbacks = [s.bar_oscillator]
     s._failing_callbacks = set()
     return s

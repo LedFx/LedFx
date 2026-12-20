@@ -20,6 +20,7 @@ from tests.test_audio_config_change_stream import (
     HOSTAPIS,
     INPUT_DEVICES,
     MICROPHONE,
+    SENDSPIN,
     FakeOpens,
     a_core,
     a_source_nothing_listens_to,
@@ -212,6 +213,50 @@ def test_a_hotplug_during_the_idle_close_rescans_after_it_without_waiting(
     assert not hotplug_waited
     assert rescans.after_the_close == [True]
     assert not AudioInputSource._audio_stream_active
+
+
+def test_a_config_change_while_the_first_source_opens_does_not_wait(
+    opens: SlowOpens,
+) -> None:
+    """#2274. Building the first source opens no stream under the service's
+    source lock: the open comes after, so a config change from the loop
+    reaches the source at once. Before, it waited for the open."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    opens.blocking = True
+    render = threading.Thread(
+        target=core.audio_service.subscribe, args=(an_effect_callback,), daemon=True
+    )
+    render.start()
+    assert opens.opening.wait(timeout=5)
+
+    loop = threading.Thread(
+        target=core.audio_service.apply_audio_config,
+        args=(MICROPHONE.model_copy(update={"delay_ms": 10}),),
+        daemon=True,
+    )
+    loop.start()
+    loop.join(timeout=NO_WAIT)
+    config_waited = loop.is_alive()
+    opens.let_go.set()
+    render.join(timeout=5)
+    loop.join(timeout=5)
+
+    assert not config_waited
+    assert core.config.audio.delay_ms == 10
+    assert AudioInputSource._audio_stream_active
+
+
+@pytest.mark.usefixtures("opens")
+def test_building_the_source_opens_no_stream_and_always_on_opens_it_after() -> None:
+    core = a_core(always_on=True, audio=SENDSPIN)
+
+    source = core.audio_service.start_source()
+    assert not AudioInputSource._audio_stream_active
+
+    core.audio_service.reconcile_sendspin_always_on()
+
+    assert core.audio_service.source is source
+    assert AudioInputSource._audio_stream_active
 
 
 def test_a_failed_open_leaves_later_stream_changes_going(

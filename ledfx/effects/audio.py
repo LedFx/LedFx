@@ -592,10 +592,11 @@ class AudioInputSource:
         self._silence_observer = silence_observer
         self.lock = threading.Lock()
         self._has_volume_measurement = False
-        self._callbacks: list[Callable[[], None]] = []
+        # Called on every block for their effect; any result is ignored.
+        self._callbacks: list[Callable[[], object]] = []
         self._input_overflows = InputOverflows(ledfx.loop)
         # The callbacks that failed on the last block.
-        self._failing_callbacks: set[Callable[[], None]] = set()
+        self._failing_callbacks: set[Callable[[], object]] = set()
         # Whatever opens or closes the stream is a stream change: a
         # subscribe's open, the idle stop's close, a config change, a
         # Sendspin server change and a hotplug refresh. They run one at a
@@ -753,7 +754,13 @@ class AudioInputSource:
 
         # Activate outside the lock to avoid deadlock. The analysis's own
         # callbacks do not count: only an effect or always-on wants a stream.
-        if self.wants_stream() and not AudioInputSource._audio_stream_active:
+        # The first config opens nothing: whoever starts the source opens
+        # its stream after (AudioService).
+        if (
+            old_config is not None
+            and self.wants_stream()
+            and not AudioInputSource._audio_stream_active
+        ):
             self.activate()
         # A stream left open that nothing wants stops after the idle window.
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
@@ -1114,6 +1121,13 @@ class AudioInputSource:
         self._change_stream(self._open_if_wanted)
         call_on_loop(self._ledfx.loop, self._cancel_idle_stop)
 
+    def _add_own_callbacks(self, *callbacks: Callable[[], object]) -> None:
+        """Register the source's own work on every block, as the analysis
+        does. It runs while the stream is open but does not keep it open,
+        so building a source opens no stream."""
+        self._callbacks.extend(callbacks)
+        self._subscriber_threshold = len(self._callbacks)
+
     def unsubscribe(self, callback):
         """Unregisters a callback with the input source. Safe from any
         thread: a render thread lets go of a transition's old effect. The
@@ -1129,6 +1143,11 @@ class AudioInputSource:
         first, then the stream is opened again if the new config wants it.
         The audio service's way to change the config."""
         self._change_stream(self.update_config, config)
+
+    def open_stream(self) -> None:
+        """Open the stream if something wants it, as a stream change. The
+        audio service calls it once it has started the source."""
+        self._change_stream(self._open_if_wanted)
 
     def reopen_stream(self) -> None:
         """Close the stream and open it again if something still wants it
@@ -1653,16 +1672,15 @@ class AudioAnalysisSource(AudioInputSource):
         super().__init__(ledfx, config, silence_observer)
         self.initialise_analysis()
 
-        # Subscribe functions to be run on every frame of audio
-        self.subscribe(self._update_melbanks)
-        self.subscribe(self._pitch_tick)
-        self.subscribe(self.onset)
-        self.subscribe(self.bar_oscillator)
-        self.subscribe(self._volume_beat_tick)
-        self.subscribe(self.freq_power)
-
-        # ensure any new analysis callbacks are above this line
-        self._subscriber_threshold = len(self._callbacks)
+        # Functions to be run on every frame of audio
+        self._add_own_callbacks(
+            self._update_melbanks,
+            self._pitch_tick,
+            self.onset,
+            self.bar_oscillator,
+            self._volume_beat_tick,
+            self.freq_power,
+        )
 
     def initialise_analysis(self):
         # melbanks
