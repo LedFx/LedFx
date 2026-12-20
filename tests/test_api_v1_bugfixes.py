@@ -485,6 +485,23 @@ async def test_find_lifx_closes_a_device_when_its_scan_is_cancelled(step: str) -
     device.close.assert_awaited_once()
 
 
+async def test_find_lifx_adds_a_bulb_under_the_first_free_name() -> None:
+    """A bulb's label is not the user's choice: one in use is numbered,
+    not refused, or the bulb would not be added."""
+    ledfx = fake_ledfx()
+    device = MagicMock(serial="d073d5000001", ip="10.0.0.9")
+    device.get_label = AsyncMock(return_value="Lamp")
+    device.close = AsyncMock()
+    ledfx.devices.first_free_name = MagicMock(return_value="Lamp (2)")
+    ledfx.devices.add_new_device = AsyncMock()
+
+    await FindLifxEndpoint(ledfx)._process_discovered_device(device, True, set())
+
+    ledfx.devices.first_free_name.assert_called_once_with("Lamp")
+    added_config = ledfx.devices.add_new_device.call_args.args[1]
+    assert added_config["name"] == "Lamp (2)"
+
+
 # Blocking network calls must run off the event loop thread.
 
 

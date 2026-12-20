@@ -31,6 +31,7 @@ from ledfx.configuration.fields import (
     Fps,
     FromSource,
     OutputSetting,
+    VirtualIdStr,
     output_setting_fields,
     register_enum_source,
 )
@@ -47,6 +48,7 @@ from ledfx.devices.output_supervisor import (
     OutputT,
     OutputUnsupported,
 )
+from ledfx.errors import ensure_writable
 from ledfx.events import (
     DeviceCreatedEvent,
     DeviceGeometryChangedEvent,
@@ -58,6 +60,7 @@ from ledfx.loop_thread import (
     apply_if_current,
     start_on_loop,
 )
+from ledfx.names import ensure_unique_name, first_free_name, is_same_name
 from ledfx.utils import (
     AVAILABLE_FPS,
     WLED,
@@ -1376,15 +1379,20 @@ class DeviceManager(RegistryLoader[Device]):
             led_info = wled_config["leds"]
             # If we've found the device via WLED scan, it won't have a custom name from the frontend
             # However if it's "WLED" (i.e, Default) then we will name the device exactly how WLED does, by using the second half of it's MAC address
-            # This allows us to respect the users choice of names if adding a WLED device via frontend
+            # A name the user typed is kept, and refused below when in use.
+            # The bundled UI adds each WLED it found under the name the WLED
+            # reports (AddWledDialog): LedFx picked that name, so it is numbered.
             # I turned black off as this logic is clearer on one line
             # fmt: off
-            if "name" in device_config and device_config["name"] is not None:
-                wled_name = device_config["name"]
+            posted_name = device_config.get("name")
+            if posted_name is not None and posted_name != wled_config["name"]:
+                wled_name = posted_name
+            elif posted_name is not None:
+                wled_name = self.first_free_name(posted_name)
             elif wled_config["name"] == "WLED":
-                wled_name = f"{wled_config['name']}-{wled_config['mac'][6:]}".upper()
+                wled_name = self.first_free_name(f"{wled_config['name']}-{wled_config['mac'][6:]}".upper())
             else:
-                wled_name = wled_config['name']
+                wled_name = self.first_free_name(wled_config['name'])
             # fmt: on
             wled_count = led_info["count"]
             if type(wled_count) is not int or wled_count < 1:
@@ -1423,6 +1431,7 @@ class DeviceManager(RegistryLoader[Device]):
         device_class.config_model().model_validate(
             device_config, context=RUNTIME_CONTEXT
         )
+        self.check_name(device_config["name"])
         device_id = generate_id(device_config["name"])
 
         # Create the device
@@ -1577,12 +1586,67 @@ class DeviceManager(RegistryLoader[Device]):
     ) -> None:
         """Apply an API update to device's config. Raises ValueError (a
         pydantic ValidationError for a bad config), and refuses an update
-        that gives device a multicast universe another device sends to."""
+        that gives device a multicast universe another device sends to.
+
+        A new name renames the device's own virtual too. It is refused
+        with Conflict when another device, or a virtual other than the
+        own one, has it (check_name), and with SafeMode in safe mode, where
+        the own virtual can't be renamed. A name sent unchanged, as the UI
+        sends the whole config back, renames nothing."""
+        new_name = self._new_name(device, changes)
+        if new_name is not None:
+            ensure_writable(self._ledfx)
+            self.check_name(new_name, renamed=device)
         device.update_config(
             changes,
             runtime=True,
             before_applying=self._refuse_added_multicast_universes,
         )
+        if new_name is not None:
+            self._rename_own_virtual(device)
+
+    @staticmethod
+    def _new_name(device: Device, changes: Mapping[str, object]) -> str | None:
+        """The name changes gives device, or None when it keeps its name.
+        A name that is not a string is left to the config's validation."""
+        name = changes.get("name")
+        if isinstance(name, str) and name != device.name:
+            return name
+        return None
+
+    def _rename_own_virtual(self, device: Device) -> None:
+        own_virtual = self._ledfx.virtuals.own_virtual(device.id)
+        if own_virtual is not None:
+            self._ledfx.virtuals.rename(VirtualIdStr(own_virtual.id), device.name)
+
+    def check_name(self, name: str, renamed: Device | None = None) -> None:
+        """Conflict when another device is called name, or a virtual other
+        than the device's own is: its own virtual carries its name.
+        Compared ignoring case and surrounding spaces. renamed is the
+        device being renamed, which may change the case of its name, or None
+        for a new one."""
+        if renamed is None:
+            ensure_unique_name("device", name, self._names())
+            self._ledfx.virtuals.check_name(name)
+            return
+        ensure_unique_name("device", name, self._names(), exclude_id=renamed.id)
+        own_virtual = self._ledfx.virtuals.own_virtual(renamed.id)
+        if not is_same_name(name, renamed.name):
+            self._ledfx.virtuals.check_name_for_device(name, own_virtual)
+        elif own_virtual is not None:
+            self._ledfx.virtuals.check_name(name, renamed=own_virtual)
+
+    def first_free_name(self, name: str) -> str:
+        """name, or the first of "name (2)", "name (3)", ... that no device
+        and no virtual has, for a new device named by the device itself
+        (a WLED found by its address), where refusing would lose it."""
+        device_names = list(self._names().values())
+        virtual_names = [virtual.name for virtual in self._ledfx.virtuals.values()]
+        return first_free_name(name, device_names + virtual_names)
+
+    def _names(self) -> dict[str, str]:
+        """Each device's name by its id."""
+        return {device.id: device.name for device in self.values()}
 
     def _refuse_added_multicast_universes(
         self,

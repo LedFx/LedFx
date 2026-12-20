@@ -1885,16 +1885,15 @@ class VirtualManager:
                 self._add_sub_virtual(device, sub_virtual)
 
     def _add_sub_virtual(self, device: Device, sub_virtual: SubVirtual) -> None:
-        name = first_free_name(
-            f"{device.name}-{sub_virtual.name}", self._names().values()
-        )
+        taken_names = [*self._names().values(), *self._device_names().values()]
+        name = first_free_name(f"{device.name}-{sub_virtual.name}", taken_names)
         part_of = DevicePart(device_id=DeviceIdStr(device.id), part=sub_virtual.part)
         _LOGGER.info("Creating a virtual for device %s", name)
         icon_name = get_icon_name(name)
         if icon_name == "wled" and sub_virtual.icon_name is not None:
             icon_name = sub_virtual.icon_name
         virtual = self.create(
-            id=generate_id(name),
+            id=generate_id(name)[:MAX_ID_LENGTH],
             config={
                 "name": name,
                 "icon_name": icon_name,
@@ -1951,6 +1950,12 @@ class VirtualManager:
         self._apply_config(virtual, config)
         self._ledfx.config_store.request_save()
         return virtual
+
+    def rename(self, virtual_id: VirtualIdStr, name: str) -> Virtual:
+        """Give a virtual a new name, and save. Raises Conflict like
+        set_config."""
+        virtual = self.get_or_raise(virtual_id)
+        return self.set_config(virtual_id, replace_model(virtual.config, name=name))
 
     def set_active(self, virtual_id: VirtualIdStr, active: bool) -> Virtual:
         """Activate or deactivate. Raises Conflict when activating is refused
@@ -2343,18 +2348,45 @@ class VirtualManager:
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
 
     def check_name(self, name: str, renamed: Virtual | None = None) -> None:
-        """Conflict (loc body.config.name) when another virtual is called
-        name, ignoring case and surrounding spaces. renamed is the virtual
-        being renamed, or None for a new one: it may keep its name, which a
-        config stored before names were unique may share with another."""
+        """Conflict (loc body.config.name) when another virtual, or a device
+        other than the virtual's own, is called name, ignoring case and
+        surrounding spaces: a device holds its name even once its own
+        virtual is renamed. renamed is the virtual being renamed, or None
+        for a new one: it may keep its name or change its case, even when a
+        config stored before names were unique gives another the same."""
         if renamed is None:
             ensure_unique_name("virtual", name, self._names())
+            ensure_unique_name("device", name, self._device_names())
         elif not is_same_name(name, renamed.name):
             ensure_unique_name("virtual", name, self._names(), exclude_id=renamed.id)
+            ensure_unique_name(
+                "device", name, self._device_names(leaving_out=renamed.is_device)
+            )
+
+    def check_name_for_device(self, name: str, own_virtual: Virtual | None) -> None:
+        """Conflict when a virtual other than own_virtual is called name,
+        which own_virtual's device is about to take. Unlike check_name, it
+        refuses a name own_virtual already shares with another virtual: the
+        device doesn't have it yet."""
+        names = self._names()
+        if own_virtual is not None:
+            del names[own_virtual.id]
+        ensure_unique_name("virtual", name, names)
 
     def _names(self) -> dict[str, str]:
         """Each virtual's name by its id."""
         return {virtual.id: virtual.name for virtual in self.values()}
+
+    def _device_names(
+        self, leaving_out: str | Literal[False] = False
+    ) -> dict[str, str]:
+        """Each device's name by its id, leaving out the device whose id is
+        leaving_out (a virtual's is_device: False for a user virtual)."""
+        return {
+            device.id: device.name
+            for device in self._ledfx.devices.values()
+            if device.id != leaving_out
+        }
 
     def _check_config(
         self, config: VirtualConfig, current: VirtualConfig | None
