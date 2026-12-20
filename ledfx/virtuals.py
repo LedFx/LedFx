@@ -2702,12 +2702,13 @@ class VirtualManager:
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
 
     def _forget_references(self, virtual_id: VirtualIdStr) -> None:
-        """Drop a deleted virtual from all that names it: the scenes, the
-        now-playing settings, and the effects of the other virtuals. An
+        """Drop a deleted virtual from all that names it: the scenes, its
+        venue, the now-playing settings, and the effects of the other virtuals. An
         effect setting that names it takes its default, in the running
         effect, the stored ones and the one a temporary effect brings back.
         User presets keep it. The caller saves."""
         self._ledfx.scenes.forget_virtual(virtual_id)
+        self._ledfx.venues.cleanup_virtual(virtual_id)
         now_playing_references.forget_virtual(self._ledfx, virtual_id)
         self._temporary_effects.forget_virtual(virtual_id)
         for virtual in self.values():

@@ -24,6 +24,7 @@ from ledfx.effects import DummyEffect, Effect
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.events import EffectClearedEvent
 from ledfx.scenes import SceneManager
+from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _call, _reason
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -548,3 +549,27 @@ def test_an_own_virtual_on_a_device_that_goes_before_it(ledfx: MagicMock) -> Non
     ledfx.virtuals.remove(VirtualIdStr("strip"))
     assert device_ids(ledfx) == []
     assert entry_ids(ledfx) == ["empty"]
+
+
+def test_a_removed_virtual_leaves_its_venue(ledfx: MagicMock) -> None:
+    """v1 and v2 deletes both go through VirtualManager.remove."""
+    ledfx.venues = VenueManager(ledfx)
+    venue_id, _ = ledfx.venues.create("Stage")
+    ledfx.venues.add_virtual(venue_id, "mirror")
+
+    ledfx.virtuals.remove(VirtualIdStr("mirror"))
+
+    assert ledfx.config.venues[venue_id].virtual_ids == []
+
+
+def test_a_removed_device_takes_its_virtuals_out_of_their_venue(
+    ledfx: MagicMock,
+) -> None:
+    ledfx.venues = VenueManager(ledfx)
+    venue_id, _ = ledfx.venues.create("Stage")
+    ledfx.venues.add_virtual(venue_id, "dj bird")
+    ledfx.venues.add_virtual(venue_id, "span")
+
+    ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+
+    assert ledfx.config.venues[venue_id].virtual_ids == ["span"]

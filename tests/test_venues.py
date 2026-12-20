@@ -12,7 +12,13 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api.venues import VenuesEndpoint
-from ledfx.configuration.models import VENUE_GRID_MAX, LedFxConfig, VenuePad
+from ledfx.configuration.models import (
+    VENUE_GRID_MAX,
+    LedFxConfig,
+    VenuePad,
+    VirtualConfig,
+    replace_model,
+)
 from ledfx.core import LedFxCore
 from ledfx.venues import VenueManager, _hsl_auto_palette
 from ledfx.virtuals import Virtual
@@ -266,7 +272,7 @@ def test_core_creates_the_venue_manager(tmp_path: Path) -> None:
 
 def test_solid_override_matches_the_grouped_frame_size() -> None:
     virtual = object.__new__(Virtual)
-    virtual._config = {"grouping": 4, "preview_only": True}
+    virtual._config = VirtualConfig(name="v", grouping=4, preview_only=True)
     virtual.lock = threading.Lock()
     virtual._active_effect = MagicMock(is_active=True, pixels=None)
     virtual._paused = False
@@ -292,7 +298,7 @@ def test_solid_override_matches_the_grouped_frame_size() -> None:
         np.testing.assert_array_equal(frame, [[255, 0, 0]] * 3)
 
         # Changing the grouping reactivates the effect; the override follows.
-        virtual._config["grouping"] = 2
+        virtual._config = replace_model(virtual._config, grouping=2)
         for prop in ("group_size", "effective_pixel_count"):
             virtual.__dict__.pop(prop)
         virtual.clear_transition_effect = MagicMock()
