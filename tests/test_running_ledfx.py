@@ -26,20 +26,24 @@ class TakenPort:
         return self.port
 
 
-def anyone_can_bind(port: int) -> bool:
+def binding_is_denied(port: int) -> bool:
+    """Whether this user may not bind the port. A port in use answers that
+    it is in use only to a user who may bind it."""
     with socket.socket() as probe:
         try:
             probe.bind(("0.0.0.0", port))
         except PermissionError:
+            return True
+        except OSError:
             return False
-    return True
+    return False
 
 
 @pytest.mark.timeout(120)
 def test_a_ledfx_that_cannot_bind_its_port_fails_with_its_log(tmp_path: Path) -> None:
     # Not a lost port: starting it again on another would hide the error.
-    if anyone_can_bind(PRIVILEGED_PORT):
-        pytest.skip(f"any user may bind port {PRIVILEGED_PORT} here")
+    if not binding_is_denied(PRIVILEGED_PORT):
+        pytest.skip(f"this user may bind port {PRIVILEGED_PORT} here")
     ledfx = RunningLedFx(tmp_path / "ledfx", PRIVILEGED_PORT)
     try:
         with pytest.raises(AssertionError, match="Errno 13"):
