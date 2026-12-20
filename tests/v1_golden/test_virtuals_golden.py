@@ -113,6 +113,20 @@ SCENARIOS: dict[str, list[Step]] = {
         ("DELETE", f"{V}/matrix", None),
         ("GET", V, None),
     ],
+    # A gap names no device. The bundled frontend sends "gap-<virtual id>".
+    "gaps": [
+        (
+            "POST",
+            BIRD,
+            {"segments": [["strip", 0, 4, False], ["gap", 5, 9, False]]},
+        ),
+        ("GET", BIRD, None),
+        ("POST", BIRD, {"segments": [["gap-dj bird", 0, 262143, False]]}),
+        ("POST", BIRD, {"segments": [["gap-dj bird", 0, 262144, False]]}),
+        ("POST", BIRD, {"segments": [["gap", 0, 262144, False]]}),
+        ("POST", BIRD, {"segments": [["gap-dj bird", 9, 0, False]]}),
+        ("GET", BIRD, None),
+    ],
     # Input the manager used to repair: the repair stays on the v1 wire.
     "virtual_repair": [
         ("POST", BIRD, {"segments": [["strip", 30, 10, False]]}),
@@ -810,10 +824,11 @@ SCENARIOS: dict[str, list[Step]] = {
     # A generated id is cut to 128 characters (a longer one cannot be addressed
     # in v2).
     "long_names": [
+        # Each pair are two names that give one id ("!" is dropped from it).
         ("POST", V, {"config": {"name": "a" * 130}}),
-        ("POST", V, {"config": {"name": "a" * 130}}),
+        ("POST", V, {"config": {"name": "a" * 130 + "!"}}),
         ("POST", V, {"config": {"name": "b" * 128}}),
-        ("POST", V, {"config": {"name": "b" * 128}}),
+        ("POST", V, {"config": {"name": "b" * 128 + "!"}}),
         ("GET", V, None),
     ],
     # Starting an effect on a paused virtual: what /api/config stores as active.

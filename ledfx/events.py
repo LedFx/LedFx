@@ -35,6 +35,7 @@ class Event:
     EFFECT_CYCLE_COMPLETE = "effect_cycle_complete"
     SCENE_ACTIVATED = "scene_activated"
     SCENE_DELETED = "scene_deleted"
+    SCENE_NAMES_CHANGED = "scene_names_changed"
     PRESET_ACTIVATED = "preset_activated"
     VIRTUAL_CONFIG_UPDATE = "virtual_config_update"
     GLOBAL_PAUSE = "global_pause"
@@ -464,6 +465,14 @@ class SceneDeletedEvent(Event):
     def __init__(self, scene_id):
         super().__init__(Event.SCENE_DELETED)
         self.scene_id = scene_id
+
+
+class SceneNamesChangedEvent(Event):
+    """Event emitted when a scene was created, renamed or deleted, so a list
+    of the scenes' names is out of date"""
+
+    def __init__(self) -> None:
+        super().__init__(Event.SCENE_NAMES_CHANGED)
 
 
 class SilenceSceneEnteredEvent(Event):

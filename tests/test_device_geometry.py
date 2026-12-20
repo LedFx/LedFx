@@ -11,18 +11,21 @@ real events and let the loop turn.
 import asyncio
 import logging
 from collections.abc import AsyncIterator
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
-from ledfx.devices import Device
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.lifx import LifxDevice
+from ledfx.devices.wled import WLEDDevice
 from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _devices
+from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_lifx import a_matrix_on_the_network, tile
+from tests.test_utilities.fake_wled import fake_wled
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -34,6 +37,7 @@ from tests.test_utilities.virtuals_core import (
 )
 
 LAMP = DeviceIdStr("lamp")
+KITCHEN = DeviceIdStr("kitchen")
 
 
 @pytest.fixture
@@ -44,6 +48,8 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     monkeypatch.setattr(Virtual, "thread_function", no_render)
     core = fake_ledfx()
     deliver_events(core)
+    # The devices' blocking calls run in the loop's default executor.
+    core.thread_executor = None
     install_virtuals(core)
     devices = _devices(core)
     devices._objects = {}
@@ -51,7 +57,7 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
         id=LAMP,
         type="dummy",
         config={"name": "lamp", "pixel_count": 50},
-        ledfx=core,
+        context=context_of_core(core),
     )
     add_virtual(core, "lamp", "lamp", [["lamp", 0, 49, False]], is_device="lamp")
     add_virtual(core, "half", "half", [["lamp", 25, 49, False]])
@@ -59,7 +65,7 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     stop_virtuals(core)
 
 
-def lamp(core: MagicMock) -> Device:
+def lamp(core: MagicMock) -> DummyDevice:
     device = core.devices.get(LAMP)
     assert isinstance(device, DummyDevice)
     return device
@@ -140,12 +146,14 @@ async def test_a_lifx_matrix_height_becomes_its_virtuals_saved_rows(
 ) -> None:
     """Behaviour change: LIFX set its virtual's rows but never asked for a
     save, so they reached the config file only if something else saved."""
-    device = object.__new__(LifxDevice)
+    config = LifxDevice.Config.model_validate(
+        {"name": "lamp matrix", "ip_address": "127.0.0.1"}
+    )
+    device = LifxDevice(context_of_core(ledfx), config)
     device.__dict__["_id"] = "lamp"
-    device._ledfx = ledfx
-    device._matrix_height = 8
     ledfx.config_store.request_save.reset_mock()
-    device._report_matrix_rows()
+    with a_matrix_on_the_network([tile(0.0)]):
+        await device.async_initialize()
     await let_listeners_run()
     assert own_virtual(ledfx).config.rows == 8
     stored = ledfx.config_store.virtual_entry("lamp")
@@ -262,7 +270,7 @@ async def test_the_own_virtual_refit_onto_running_pixels_pauses_them(
         id=DeviceIdStr("porch"),
         type="dummy",
         config={"name": "porch", "pixel_count": 30},
-        ledfx=ledfx,
+        context=context_of_core(ledfx),
     )
     add_virtual(ledfx, "back", "back", [["porch", 0, 14, False]])
     add_virtual(ledfx, "porch-own", "porch", [["lamp", 0, 9, False]], is_device="porch")
@@ -275,3 +283,30 @@ async def test_the_own_virtual_refit_onto_running_pixels_pauses_them(
     assert segments_of(ledfx, "porch-own") == [["porch", 0, 39, False]]
     assert running(ledfx) == {"porch-own"}
     assert porch.virtuals == ["porch-own"]
+
+
+async def test_a_wled_probe_that_finds_more_leds_refits_its_virtual(
+    ledfx: MagicMock,
+) -> None:
+    """A WLED connects from its stored LED count and probes the device
+    meanwhile: a different count refits the virtuals on it."""
+    ledfx.loop = asyncio.get_running_loop()
+    ledfx.thread_executor = None
+    ledfx.devices.create(
+        id=KITCHEN,
+        type="wled",
+        config={"name": "kitchen", "ip_address": "127.0.0.1", "pixel_count": 30},
+        context=context_of_core(ledfx),
+    )
+    add_virtual(
+        ledfx, "kitchen", "kitchen", [["kitchen", 0, 29, False]], is_device="kitchen"
+    )
+    device = ledfx.devices.get(KITCHEN)
+    assert isinstance(device, WLEDDevice)
+    with patch("ledfx.devices.wled.WLED", return_value=fake_wled(40)):
+        await device.async_initialize()
+        async with asyncio.timeout(2):
+            while segments_of(ledfx, "kitchen") != [["kitchen", 0, 39, False]]:
+                await asyncio.sleep(0.01)
+    assert device.pixel_count == 40
+    await device.async_shutdown()

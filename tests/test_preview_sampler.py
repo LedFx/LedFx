@@ -45,7 +45,7 @@ def test_no_interest_no_copy_no_wake():
     sampler, host = make_sampler()
     listen(host, vis_id="other")
 
-    assert not sampler.wants(False, "strip")
+    assert not sampler.wants_virtual("strip")
     sampler.submit(False, "strip", np.zeros((10, 3)), 1)
 
     assert host.loop.run_ready() == 0
@@ -187,7 +187,7 @@ def test_close_is_idempotent_and_stops_delivery():
     sampler.close()
     sampler.close()
     host.loop.run_ready()
-    assert not sampler.wants(False, "strip")
+    assert not sampler.wants_virtual("strip")
     sampler.submit(False, "strip", np.zeros((1, 3)), 1)
 
     assert host.loop.run_ready() == 0

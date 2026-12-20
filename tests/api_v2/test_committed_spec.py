@@ -5,6 +5,7 @@ Only the canonical environment sets LEDFX_CANONICAL_SPEC=1: Linux, Python
 missing, and the build is then a subset of the committed spec.
 """
 
+import gzip
 import json
 import os
 from pathlib import Path
@@ -35,20 +36,22 @@ def test_committed_spec_is_current() -> None:
     )
 
 
-# The spec-size budget: first set to twice the first measured size,
-# rounded up to the next 100 KB. Raise it deliberately, with the reason in the PR.
-# Raised to 800 KB with the virtuals routes (367 KB measured): every effect type
-# adds an EffectConfig_<type> and an EffectState_<type> component (63 each).
-# Raised to 1.3 MB with the effect routes (1.06 MB measured, 34 KB gzipped;
-# 1.11 MB, 36 KB gzipped, with the tools routes): open responses split shared
-# models into -Input/-Output (#2039), and their PATCH copies aren't reused yet
-# (#2025).
-SPEC_BUDGET_BYTES = 1_300_000
+# The spec-size budget, on the gzipped file: about 60% of the file is
+# indentation, which says nothing about duplicated components. History, on
+# the indented size: 800 KB with the virtuals routes (367 KB measured), 1.3 MB
+# with the effect routes (1.11 MB, 36 KB gzipped, with the tools routes), 1 MB
+# once PATCH bodies reused what they leave unchanged (#2025; 823 KB, 32 KB
+# gzipped). Moved to the gzipped size, at twice the measured size rounded up to
+# the next 10 KB, once requests and responses share one component per model
+# (#2039): 543 KB measured, 28 KB gzipped. Raise it deliberately, with the
+# reason in the PR.
+SPEC_BUDGET_GZIPPED_BYTES = 60_000
 
 
 def test_committed_spec_size_within_budget() -> None:
-    size = COMMITTED.stat().st_size
-    assert size <= SPEC_BUDGET_BYTES, (
-        f"openapi/ledfx-v2.json is {size} bytes, over the {SPEC_BUDGET_BYTES}-byte "
-        "budget; check for duplicated components before raising it"
+    size = len(gzip.compress(COMMITTED.read_bytes(), compresslevel=9, mtime=0))
+    assert size <= SPEC_BUDGET_GZIPPED_BYTES, (
+        f"openapi/ledfx-v2.json is {size} bytes gzipped, over the "
+        f"{SPEC_BUDGET_GZIPPED_BYTES}-byte budget; check for duplicated components "
+        "before raising it"
     )

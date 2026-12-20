@@ -19,6 +19,9 @@ def make_virtual_response(virtual: Virtual) -> dict[str, object]:
         "config": virtual.config,
         "id": virtual.id,
         "is_device": virtual.is_device,
+        "part_of": virtual.part_of.model_dump()
+        if virtual.part_of is not None
+        else None,
         "auto_generated": virtual.auto_generated,
         "segments": virtual.segments,
         "pixel_count": virtual.pixel_count,

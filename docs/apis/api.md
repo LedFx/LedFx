@@ -20,11 +20,15 @@ Returns basic information about the LedFx instance as JSON, including a `feature
   "is_release": "false",
   "developer_mode": false,
   "config_error": null,
+  "migration_report": null,
   "features": {
     "sendspin": true
   }
 }
 ```
+
+`migration_report` will say which ids an update of LedFx changed. It is `null`
+when none did, which is always so for now.
 
 ### Features
 
@@ -52,6 +56,7 @@ You may instead ask for any number of the config keys:
 -   *port_s*
 -   *dev_mode*
 -   *configuration_version*
+-   *schema_version*
 -   *scan_on_startup*
 -   *visualisation_fps*
 -   *visualisation_maxlen*
@@ -104,8 +109,10 @@ restart to apply the config. To simply update a part of the config, use
 PUT
 
 LedFx first copies the current config to `config_backup_IMPORT_<timestamp>.json`
-in the config directory. A config from a newer LedFx is refused with
+in the config directory. A config from a newer LedFx, one whose
+`schema_version` is higher than this LedFx knows, is refused with
 `"This config is from a newer version of LedFx; update LedFx to import it."`
+The full config that GET returns names its `schema_version`.
 
 **DELETE**
 
@@ -313,6 +320,9 @@ Query and manage devices connected to LedFx
 **GET**
 
 Get configuration of all devices
+
+`own_virtual_id` is the id of the device's own virtual, or `null` when it has
+none. Use it to find the virtual: its id may differ from the device's.
 
 **POST**
 
@@ -614,6 +624,12 @@ Query and manage virtuals connected to LedFx
 
 Get configuration of all virtuals
 
+`is_device` is the id of the device when this is a device's own virtual, else
+`false`. `part_of` is the part of a device that LedFx made this virtual for,
+such as a WLED segment: `{"device_id": "my_wled", "part": "segment-0"}`, with a
+`part` of `null` when LedFx can't tell which one it is. It is `null` for any
+other virtual.
+
 **POST**
 
 Adds a new virtual to LedFx based on the provided JSON configuration
@@ -650,6 +666,11 @@ segment order.
 id: valid device id start: first pixel on the device for this segment
 end: last pixel on the device for this segment (inclusive) invert:
 invert this segment when it is mapped onto the device
+
+The id `"gap"` makes a gap: pixels of the effect that go to no device, such
+as the empty cells of a matrix. It needs no device. Only the number of pixels
+from start to end counts, and the gaps of a virtual take at most 262144 pixels
+together. An id that starts with `gap-` means the same, for older frontends.
 
 example:
 
@@ -1349,7 +1370,8 @@ Specify \"info\", one of:
 `["event_types", "qlc_widgets", "qlc_listeners"]`
 
 *event_types*: retrieves a list of all the types of events and
-associated filters a qlc listener can subscribe to
+associated filters a qlc listener can subscribe to. For a scene it lists
+the scenes' names
 
 *qlc_widgets*: retrieves a list of all the widgets that can be modified,
 formatted as \[(ID, Type, Name),\...\] for \"type\":
@@ -1367,6 +1389,10 @@ listening to, and their associated widget value payloads
 }
 ```
 
+In the requests below, `scene_id` in an `event_filter` takes the scene's id
+or its name. LedFx stores the id, so the listener stays with the scene when
+it is renamed.
+
 **PUT**
 
 Toggle a QLC+ event listener on or off, so that it will or will not send
@@ -1374,9 +1400,9 @@ its payload to set QLC+ widgets
 
 ``` json
 {
-  "event_type": "scene_set",
+  "event_type": "scene_activated",
   "event_filter": {
-      "scene_name": "My Scene"
+      "scene_id": "my-scene"
       }
 }
 ```
@@ -1389,9 +1415,9 @@ is a dict of {\"widget_id\": value} that will be sent to QLC+
 
 ``` json
 {
-  "event_type": "scene_set",
+  "event_type": "scene_activated",
   "event_filter": {
-      "scene_name": "My Scene"
+      "scene_id": "my-scene"
       },
   "qlc_payload": {
       "0":255,
@@ -1407,9 +1433,9 @@ Delete a QLC event listener, and associated payload data.
 
 ``` json
 {
-  "event_type": "scene_set",
+  "event_type": "scene_activated",
   "event_filter": {
-      "scene_name": "My Scene"
+      "scene_id": "my-scene"
       }
 }
 ```

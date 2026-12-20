@@ -15,7 +15,8 @@ import time
 from contextlib import nullcontext
 from typing import TypedDict
 
-from ledfx.configuration.models import Playlist
+from ledfx.configuration.fields import EnumSource, LiveIds, PlaylistIdStr
+from ledfx.configuration.models import Playlist, replace_model
 from ledfx.errors import SafeMode, ensure_writable
 from ledfx.events import (
     PlaylistAdvancedEvent,
@@ -24,6 +25,7 @@ from ledfx.events import (
     PlaylistStartedEvent,
     PlaylistStoppedEvent,
 )
+from ledfx.names import NAME_IN_BODY, ensure_unique_name
 from ledfx.utils import generate_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,6 +87,16 @@ class PlaylistManager:
 
     def list_playlists(self) -> dict[str, dict]:
         return copy.deepcopy(self._playlists)
+
+    def ids(self) -> list[str]:
+        """The id of every playlist, in stored order."""
+        return list(self._playlists)
+
+    def enum_source(self) -> EnumSource:
+        """These playlists as the choices of a setting that names one (the
+        startup playlist). An API write may name only one of them, or none
+        (""). The core registers it as the "playlists" enum source."""
+        return EnumSource(options=self.ids, validate=LiveIds("playlist", self.ids))
 
     def _effective_mode(self, playlist: dict | None) -> str:
         """Return the effective playback mode for a playlist, honoring
@@ -195,7 +207,9 @@ class PlaylistManager:
 
     async def create_or_replace(self, playlist: dict) -> dict:
         # If caller omitted an id, generate one from the provided name and
-        # ensure it's unique within current playlists.
+        # ensure it's unique within current playlists. A name another
+        # playlist has, ignoring case and surrounding spaces, raises
+        # Conflict and stores nothing.
         p = dict(playlist)  # work on a shallow copy
         if not p.get("id"):
             if not p.get("name") or not isinstance(p["name"], str):
@@ -212,13 +226,28 @@ class PlaylistManager:
         validated = playlist_model.model_dump()
         pid = validated["id"]
         async with self._lock:
+            self._check_name(playlist_model.name, pid)
             self._playlists[pid] = validated
             # persist to core config
             self._core.config.playlists[pid] = playlist_model
             self._core.config_store.request_save()
         return copy.deepcopy(validated)
 
+    def _check_name(self, name: str, playlist_id: str) -> None:
+        """Conflict when a playlist other than playlist_id is called name,
+        ignoring case and surrounding spaces. The playlist stored under
+        playlist_id may keep its name or change its case."""
+        names = {
+            stored_id: playlist["name"]
+            for stored_id, playlist in self._playlists.items()
+        }
+        ensure_unique_name(
+            "playlist", name, names, exclude_id=playlist_id, loc=NAME_IN_BODY
+        )
+
     async def delete(self, pid: str) -> bool:
+        """Delete a playlist, and save. It stops first if it is running, and
+        is no longer the startup playlist. False when there is none."""
         # If the playlist to delete is currently active, stop it first so the
         # runner doesn't keep referencing a playlist that will be removed.
         try:
@@ -231,11 +260,50 @@ class PlaylistManager:
 
         async with self._lock:
             if pid in self._playlists:
-                del self._playlists[pid]
-                self._core.config.playlists.pop(pid, None)
+                self._remove(pid)
                 self._core.config_store.request_save()
                 return True
             return False
+
+    def forget_scene(self, scene_id: str) -> None:
+        """Drop a deleted scene's items from every playlist. A playlist this
+        leaves with none is deleted too, as no items means every scene. A
+        running one keeps the items it started with; stop_if_deleted stops
+        one deleted here. Does not save: SceneManager.destroy does."""
+        for playlist_id, playlist in list(self._core.config.playlists.items()):
+            remaining = [item for item in playlist.items if item.scene_id != scene_id]
+            if len(remaining) == len(playlist.items):
+                continue
+            if not remaining:
+                _LOGGER.info(
+                    "Playlist %s deleted: its only scene, %s, was deleted",
+                    playlist_id,
+                    scene_id,
+                )
+                self._remove(playlist_id)
+                continue
+            # A new playlist, not an edited list: a run reads the old list.
+            changed = replace_model(playlist, items=remaining)
+            self._core.config.playlists[playlist_id] = changed
+            self._playlists[playlist_id] = changed.model_dump()
+
+    async def stop_if_deleted(self) -> None:
+        """Stop the running playlist if it has been deleted. The stop counts
+        as LedFx's own, not the user's: while the silence scene is active, a
+        user's stop would give up what it is to bring back."""
+        running_id = self._active_playlist_id
+        if running_id is not None and running_id not in self._playlists:
+            with self._core.events.automated():
+                await self.stop()
+
+    def _remove(self, playlist_id: str) -> None:
+        """Drop a playlist, and the startup setting if it names it. Does not
+        stop the playlist, and does not save."""
+        del self._playlists[playlist_id]
+        config = self._core.config
+        config.playlists.pop(playlist_id, None)
+        if config.startup_playlist_id == playlist_id:
+            config.startup_playlist_id = PlaylistIdStr("")
 
     # Runtime controls
     async def _runner(self, pid: str):
@@ -421,6 +489,9 @@ class PlaylistManager:
 
         # stop existing
         await self.stop()
+        if pid not in self._playlists:
+            # Deleted while the one before it stopped.
+            return False
 
         # Store runtime items for resume/prev/next operations
         # Must be set after stop() since stop() clears it

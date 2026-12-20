@@ -19,6 +19,7 @@ from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
+from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.effects import EffectRegistry
 from ledfx.errors import SafeMode
 from ledfx.events import (
@@ -37,7 +38,7 @@ from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
 from ledfx.nowplaying.providers.smtc import SMTCNowPlayingProvider
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
-from ledfx.preview import PreviewSampler
+from ledfx.preview import CoreDeviceFrames, PreviewSampler
 from ledfx.scenes import SceneManager
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
@@ -487,15 +488,32 @@ class LedFxCore:
             max_items=cache_config.max_items,
         )
 
-        self.devices = DeviceManager(self)
         self.effects = EffectRegistry(self)
-        self.virtuals = VirtualManager(self)
+        # Before the devices: their context looks virtuals up in it.
+        self.virtuals = VirtualManager(
+            self, CoreDeviceFrames(self.preview_sampler, self.events)
+        )
+        self.devices = DeviceManager(
+            self,
+            DeviceContext(
+                events=self.events,
+                loop=self.loop,
+                executor=self.thread_executor,
+                settings=CoreSettings(self),
+                virtuals=self.virtuals,
+                entries=self.config_store,
+            ),
+        )
         # An effect setting that names a virtual lists this core's virtuals.
         register_enum_source("virtuals", self.virtuals.enum_source())
         self.integrations = IntegrationManager(self)
         self.presets = PresetManager(self)
         self.scenes = SceneManager(self)
         self.playlists = PlaylistManager(self)
+        # A setting that names a device, scene or playlist names one of these.
+        register_enum_source("devices", self.devices.enum_source())
+        register_enum_source("scenes", self.scenes.enum_source())
+        register_enum_source("playlists", self.playlists.enum_source())
         self.silence_scene = SilenceSceneController(self)
         self.audio_service.attach_silence_observer(self.silence_scene)
         self.colors, self.gradients = build_user_collections(self)
@@ -546,11 +564,11 @@ class LedFxCore:
             # Frozen/Docker jobs must load and exercise the shipped extension.
             # Capture mode never opens a socket or contacts a physical receiver.
             from ledfx_senders import E131Sender
-            from ledfx_senders.e131 import ChannelLayout
+            from ledfx_senders.e131 import ChannelLayout, E131Destinations
 
             sender = E131Sender._test_sender(
                 ChannelLayout(3),
-                destination="multicast",
+                E131Destinations.multicast(),
                 source_name="ci-smoke",
                 mode="capture",
             )

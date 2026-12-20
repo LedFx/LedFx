@@ -14,6 +14,12 @@ class DevicesEndpoint(RestEndpoint):
 
     ENDPOINT_PATH = "/api/devices"
 
+    def _own_virtual_id(self, device_id: str) -> str | None:
+        """The id of the device's own virtual, which may differ from the
+        device's, or None when it has none."""
+        own_virtual = self._ledfx.virtuals.own_virtual(device_id)
+        return own_virtual.id if own_virtual is not None else None
+
     async def get(self) -> web.Response:
         """
         Retrieves information about all devices.
@@ -30,6 +36,7 @@ class DevicesEndpoint(RestEndpoint):
                 "online": device.online,
                 "virtuals": device.virtuals,
                 "active_virtuals": device.active_virtuals,
+                "own_virtual_id": self._own_virtual_id(device.id),
             }
         return await self.bare_request_success(response)
 
@@ -83,6 +90,7 @@ class DevicesEndpoint(RestEndpoint):
                 "config": device.config,
                 "id": device.id,
                 "virtuals": device.virtuals,
+                "own_virtual_id": self._own_virtual_id(device.id),
             },
         }
 

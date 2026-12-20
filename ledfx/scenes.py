@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import Scene, SceneVirtual
+from ledfx.configuration.fields import EnumSource, LiveIds, SceneIdStr, VirtualIdStr
+from ledfx.configuration.models import Scene, SceneVirtual, replace_model
 from ledfx.configuration.presets import (
     configs_match,
     filter_config_for_comparison,
@@ -15,11 +15,12 @@ from ledfx.configuration.presets import (
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode, ensure_writable
 from ledfx.events import (
-    Event,
+    BaseConfigUpdateEvent,
     SceneActivatedEvent,
     SceneDeletedEvent,
-    VirtualRemovedEvent,
+    SceneNamesChangedEvent,
 )
+from ledfx.names import NAME_IN_BODY, ensure_unique_name
 from ledfx.utils import generate_default_config, generate_id
 
 if TYPE_CHECKING:
@@ -52,7 +53,8 @@ class SceneManager:
         self._ledfx = ledfx
         # Delayed activations from activate_in, by scene id.
         self._pending: dict[str, asyncio.TimerHandle] = {}
-        ledfx.events.add_listener(self._on_virtual_removed, Event.VIRTUAL_REMOVED)
+        # See last_activated.
+        self._last_activated_id: str | None = None
 
     @property
     def _scenes(self) -> dict[str, Scene]:
@@ -64,8 +66,12 @@ class SceneManager:
     def create(self, scene: Scene) -> str:
         """Store a new scene and save. It never replaces one: its id is made
         from its name ("my-scene"), numbered past the ids already taken
-        ("my-scene-1", "my-scene-2", ...). Returns the id."""
+        ("my-scene-1", "my-scene-2", ...). Returns the id.
+
+        Raises Conflict when another scene has the name, ignoring case and
+        surrounding spaces; nothing is stored then."""
         ensure_writable(self._ledfx)
+        self._check_name(scene.name)
         name_id = generate_id(scene.name)
         scene_id = name_id
         copy_number = 1
@@ -74,29 +80,55 @@ class SceneManager:
             copy_number += 1
         self._scenes[scene_id] = scene
         self.save_to_config()
+        self._ledfx.events.fire_event(SceneNamesChangedEvent())
         return scene_id
 
     def replace(self, scene_id: str, scene: Scene) -> None:
         """Store scene as the new definition of scene_id, and save.
 
-        Raises NotFound when there is no such scene."""
+        Raises NotFound when there is no such scene, and Conflict when the
+        new definition takes another scene's name."""
         ensure_writable(self._ledfx)
-        if scene_id not in self._scenes:
+        replaced_scene = self.get(scene_id)
+        if replaced_scene is None:
             raise NotFound("Scene", scene_id)
+        self._check_name(scene.name, renamed_id=scene_id)
         self._scenes[scene_id] = scene
         self.save_to_config()
+        if scene.name != replaced_scene.name:
+            self._ledfx.events.fire_event(SceneNamesChangedEvent())
 
     def rename(self, scene_id: str, name: str) -> None:
         """Give scene_id a new name, and save. Its id stays the same.
 
-        Raises NotFound when there is no such scene, and ValidationError
-        for a name the Scene model refuses (the name is then unchanged)."""
+        Raises NotFound when there is no such scene, Conflict when another
+        scene has the name, and ValidationError for a name the Scene model
+        refuses (the name is then unchanged)."""
         ensure_writable(self._ledfx)
         scene = self.get(scene_id)
         if scene is None:
             raise NotFound("Scene", scene_id)
-        scene.name = name
+        # The model checks the name on a copy first, so a value it refuses
+        # (v1 passes the request's value on) is a ValidationError, not a
+        # clash.
+        checked = scene.model_copy()
+        checked.name = name
+        self._check_name(checked.name, renamed_id=scene_id)
+        old_name = scene.name
+        scene.name = checked.name
         self.save_to_config()
+        if scene.name != old_name:
+            self._ledfx.events.fire_event(SceneNamesChangedEvent())
+
+    def _check_name(self, name: str, renamed_id: str | None = None) -> None:
+        """Conflict when another scene is called name, ignoring case and
+        surrounding spaces. renamed_id is the scene being renamed or
+        replaced, which may keep its name or change its case, or None for a
+        new one."""
+        names = {scene_id: scene.name for scene_id, scene in self._scenes.items()}
+        ensure_unique_name(
+            "scene", name, names, exclude_id=renamed_id, loc=NAME_IN_BODY
+        )
 
     def snapshot_virtuals(self) -> dict[str, SceneVirtual]:
         """What every virtual runs now, as scene entries by virtual id: the
@@ -191,6 +223,7 @@ class SceneManager:
                     "Scene %s: failed to apply virtual %r", scene_id, virtual_id
                 )
 
+        self._last_activated_id = scene_id
         self._ledfx.events.fire_event(SceneActivatedEvent(scene_id))
 
         if save_config_after and persist:
@@ -327,44 +360,61 @@ class SceneManager:
 
         return True
 
-    def destroy(self, scene_id):
-        """Deletes a scene"""
+    async def destroy(self, scene_id: str) -> None:
+        """Delete a scene and every stored reference to it, in one save:
+        playlist items (a playlist left with none is deleted, and stopped
+        if it is running), the startup and silence scenes, Spotify triggers
+        and QLC+ events."""
         ensure_writable(self._ledfx)
         self.cancel_pending(scene_id)
-        if not self._scenes.pop(scene_id, None):
+        if scene_id not in self._scenes:
             _LOGGER.warning("Cannot delete non-existent scene id: %s", scene_id)
             return
+        config = self._ledfx.config
+        was_silence_scene = config.silence_scene.scene_id == scene_id
+        with self._ledfx.config_store.transaction(virtuals=()):
+            self._ledfx.integrations.forget_scene(scene_id)
+            self._ledfx.playlists.forget_scene(scene_id)
+            if config.startup_scene_id == scene_id:
+                config.startup_scene_id = SceneIdStr("")
+            if was_silence_scene:
+                # Enabled with no scene, it would clear every virtual on
+                # silence, which the user never chose.
+                config.silence_scene = replace_model(
+                    config.silence_scene, scene_id=None, enabled=False
+                )
+            # Last, so that the delete can be tried again if a step before
+            # it fails.
+            del self._scenes[scene_id]
+        if self._last_activated_id == scene_id:
+            self._last_activated_id = None
         self._ledfx.events.fire_event(SceneDeletedEvent(scene_id))
-        self.save_to_config()
+        self._ledfx.events.fire_event(SceneNamesChangedEvent())
+        if was_silence_scene:
+            # The silence scene controller hears this, and ends a silence
+            # scene that is active or about to be.
+            self._ledfx.events.fire_event(
+                BaseConfigUpdateEvent(
+                    {"silence_scene": {"scene_id": None, "enabled": False}}
+                )
+            )
+        await self._ledfx.playlists.stop_if_deleted()
 
     def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
-        """Drop a removed virtual from every scene that names it, and save
-        when one did.
-
-        No safe-mode check: the virtual is already gone, and in safe mode
-        the VirtualManager refuses to remove one."""
-        scenes_naming_it = [
-            scene for scene in self._scenes.values() if virtual_id in scene.virtuals
-        ]
-        for scene in scenes_naming_it:
-            del scene.virtuals[virtual_id]
-        if scenes_naming_it:
-            self.save_to_config()
-
-    def _on_virtual_removed(self, event: VirtualRemovedEvent) -> None:
-        virtual_id = VirtualIdStr(event.virtual_id)
-        if self._ledfx.virtuals.get(virtual_id) is not None:
-            # The event arrives a loop turn after the removal, and a virtual
-            # was added with the same id in between (VirtualManager.add reuses
-            # ids). The scene entries stay: those stored for the old virtual
-            # now apply to the new one with the same id, which is the
-            # virtual the user re-created.
-            _LOGGER.debug(
-                "Virtual %s was added again since its removal: its scene entries stay",
-                virtual_id,
-            )
-            return
-        self.forget_virtual(virtual_id)
+        """Drop a deleted virtual from every scene: its own entry, and the
+        effect settings of other entries that name it, which go back to
+        their defaults. Does not save: the VirtualManager, which calls this
+        while it deletes the virtual, does."""
+        for scene in self._scenes.values():
+            scene.virtuals.pop(virtual_id, None)
+            for scene_virtual in scene.virtuals.values():
+                if scene_virtual.type is None or scene_virtual.config is None:
+                    continue
+                scene_virtual.config.update(
+                    self._ledfx.effects.stored_settings_without_virtual(
+                        scene_virtual.type, scene_virtual.config, virtual_id
+                    )
+                )
 
     def is_active(self, scene_id):
         """Return True when the current virtual state matches the scene definition.
@@ -450,6 +500,17 @@ class SceneManager:
         """The id of every scene, in stored order."""
         return list(self._scenes)
 
+    def names(self) -> list[str]:
+        """The name of every scene, in stored order."""
+        return [scene.name for scene in self._scenes.values()]
+
+    def enum_source(self) -> EnumSource:
+        """These scenes as the choices of a setting that names a scene (a
+        playlist item, the startup and silence scenes). An API write may
+        name only one of them, or none (""). The core registers it as the
+        "scenes" enum source."""
+        return EnumSource(options=self.ids, validate=LiveIds("scene", self.ids))
+
     def __iter__(self):
         return iter(self._scenes)
 
@@ -458,3 +519,17 @@ class SceneManager:
 
     def get(self, scene_id: str) -> Scene | None:
         return self._scenes.get(scene_id)
+
+    def last_activated(self) -> Scene | None:
+        """The scene activated last since LedFx started; None before the
+        first, and once that scene is deleted."""
+        if self._last_activated_id is None:
+            return None
+        return self.get(self._last_activated_id)
+
+    def id_of_name(self, name: str) -> str | None:
+        """The id of the scene called name, or None when there is none."""
+        for scene_id, scene in self._scenes.items():
+            if scene.name == name:
+                return scene_id
+        return None

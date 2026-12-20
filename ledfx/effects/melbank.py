@@ -564,7 +564,13 @@ class Melbanks:
         self.melbanks_filtered = tuple(
             np.zeros(self.mel_len) for _ in range(self.mel_count)
         )
-        self.minimum_volume = self._audio._config.min_volume
+
+    @property
+    def minimum_volume(self) -> float:
+        """The source's min_volume as it is now: below it the melbanks are
+        zeroed. Read each frame, since a change to the audio config keeps
+        the melbanks (it rebuilds them only for a melbanks change)."""
+        return self._audio._config.min_volume
 
     def __call__(self):
         # fastest way i could think of.

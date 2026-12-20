@@ -123,6 +123,15 @@ it is never silently lost.
 On a 1013 close, reconnect, subscribe again, and fetch current state
 again over REST.
 
+### Close code 1012 when LedFx stops
+
+When LedFx stops, for a restart or a shutdown, it closes every connection
+with code **1012** (service restart). Wait a few seconds, then reconnect a
+limited number of times: while LedFx stops, it refuses new websockets with
+HTTP status 503, and after a shutdown nothing answers. After
+reconnecting, subscribe again and fetch current state again over REST; the
+`client_id` is a new one.
+
 
 ## Websocket client UIDs
 

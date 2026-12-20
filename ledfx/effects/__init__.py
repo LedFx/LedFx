@@ -2,7 +2,7 @@ import itertools
 import logging
 import threading
 import timeit
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 # from ledfx.effects.audio import FREQUENCY_RANGES
 from functools import lru_cache
@@ -13,7 +13,13 @@ from numpy.typing import NDArray
 from pydantic import Field
 
 from ledfx.color import LEDFX_COLORS, hsv_to_rgb, parse_color
-from ledfx.configuration.fields import X_LEGACY, X_OMIT_DEFAULT, CoercedFloat, Color
+from ledfx.configuration.fields import (
+    X_LEGACY,
+    X_OMIT_DEFAULT,
+    CoercedFloat,
+    Color,
+    fields_from_source,
+)
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.effects.utils.logsec_helper import LogSecHelper
 from ledfx.events import EffectUpdatedEvent
@@ -543,6 +549,33 @@ class Effect(BaseRegistry):
         return self.logsec.try_log()
 
 
+def settings_without_virtual(
+    model: type[PluginConfig], settings: Mapping[str, object], virtual_id: str
+) -> dict[str, object]:
+    """What to change in an effect's settings so that none names virtual_id:
+    each setting that does, with its default. Empty when none does."""
+    return {
+        name: model.model_fields[name].get_default()
+        for name in fields_from_source(model, "virtuals")
+        if settings.get(name) == virtual_id
+    }
+
+
+def without_missing_virtuals(
+    config: PluginConfig, virtual_ids: Collection[str]
+) -> PluginConfig:
+    """An effect's config, with each setting that names a virtual other than
+    virtual_ids (those there are) back at its default."""
+    model = type(config)
+    settings = config.as_dict()
+    defaults = {
+        name: model.model_fields[name].get_default()
+        for name in fields_from_source(model, "virtuals")
+        if settings.get(name) and settings[name] not in virtual_ids
+    }
+    return config.with_values(**defaults) if defaults else config
+
+
 class EffectRegistry(RegistryLoader[Effect]):
     """Thin wrapper around the effect registry that manages effects"""
 
@@ -559,3 +592,13 @@ class EffectRegistry(RegistryLoader[Effect]):
         raw settings to an effect's config goes through here. Raises
         ValidationError for a bad value and KeyError for an unknown type."""
         return self.get_class(type_id).config_model().model_validate(settings)
+
+    def stored_settings_without_virtual(
+        self, type_id: str, settings: Mapping[str, object], virtual_id: str
+    ) -> dict[str, object]:
+        """settings_without_virtual for stored settings. Empty for a type
+        that is not registered: which settings name a virtual is unknown."""
+        if type_id not in self.types():
+            return {}
+        model = self.get_class(type_id).config_model()
+        return settings_without_virtual(model, settings, virtual_id)

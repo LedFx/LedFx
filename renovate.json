@@ -15,6 +15,26 @@
       ],
       "depNameTemplate": "@scalar/api-reference",
       "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "The audio visualiser module tools/update_frontend.py adds to every UI build. Renovate moves VISUALISER_TAG only: VISUALISER_SHA256 is filled in by hand from the release's asset digest, so the build refuses the new module until a person has looked at it.",
+      "managerFilePatterns": [
+        "/^tools/update_frontend\\.py$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+VISUALISER_TAG = \"(?<currentValue>[^\"]+)\""
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "The Node version frontend-update.yml builds the UI with.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/frontend-update\\.yml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+NODE_VERSION: \"(?<currentValue>[^\"]+)\""
+      ]
     }
   ],
   "packageRules": [
@@ -58,6 +78,23 @@
         "samplerate-ledfx"
       ],
       "minimumReleaseAge": null
+    },
+    {
+      "description": "A visualiser bump needs VISUALISER_SHA256 from `gh release view <tag> -R YeonV/audio-visualiser --json assets` before its build passes. Never automerge.",
+      "matchPackageNames": [
+        "YeonV/audio-visualiser"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Build the UI with the Node major upstream's release workflow uses (24).",
+      "matchFileNames": [
+        ".github/workflows/frontend-update.yml"
+      ],
+      "matchDepNames": [
+        "node"
+      ],
+      "allowedVersions": "<25"
     }
   ]
 }

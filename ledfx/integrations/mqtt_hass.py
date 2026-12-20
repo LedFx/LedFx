@@ -148,6 +148,50 @@ class MQTT_HASS(Integration):
             ),
         )
 
+    def _publish_scene_selector(
+        self, client: mqtt.Client, hass_device: dict[str, list[str] | str]
+    ) -> None:
+        """Tell Home Assistant which scenes there are, by name, and which one
+        is chosen. Publishing it again replaces the options."""
+        client.publish(
+            f"{self.config.topic}/select/ledfxsceneselect/config",
+            json.dumps(
+                {
+                    "~": f"{self.config.topic}/select/ledfxsceneselect",
+                    "name": "Scene Selector",
+                    "unique_id": "ledfxsceneselect",
+                    "cmd_t": "~/set",
+                    "stat_t": "~/state",
+                    "icon": "mdi:image-multiple-outline",
+                    "options": self._ledfx.scenes.names(),
+                    "entity_category": "config",
+                    "device": hass_device,
+                }
+            ),
+        )
+        # After the options: HA refuses a state that is not one of them.
+        self._publish_selected_scene(client)
+
+    def _publish_selected_scene(self, client: mqtt.Client) -> None:
+        """Tell Home Assistant the name of the scene activated last."""
+        selected = self._ledfx.scenes.last_activated()
+        client.publish(
+            f"{self.config.topic}/select/ledfxsceneselect/state",
+            # HA's MQTT select reads "None" as no option.
+            "None" if selected is None else selected.name,
+        )
+
+    def _chosen_scene_id(self, msg: mqtt.MQTTMessage, payload: object) -> str:
+        """The id of the scene chosen in the selector: the one with that name,
+        else the choice itself, which is an id when a script sends one. A
+        script may send either as a JSON string, in quotes."""
+        choice = msg.payload.decode("utf-8")
+        scene_id = self._ledfx.scenes.id_of_name(choice)
+        if scene_id is None and isinstance(payload, str):
+            choice = payload
+            scene_id = self._ledfx.scenes.id_of_name(choice)
+        return choice if scene_id is None else scene_id
+
     def _handle_connect(self, client: mqtt.Client) -> None:
         """Loop only: the client connected to the broker."""
         # paho reconnects on its own and reports each connection: replace
@@ -168,10 +212,7 @@ class MQTT_HASS(Integration):
 
         # Events
         def publish_scene_actived(event):
-            client.publish(
-                f"{self.config.topic}/select/ledfxsceneselect/state",
-                event.scene_id,
-            )
+            self._publish_selected_scene(client)
 
         def publish_global_paused_state(event):
             paused_state = "OFF"
@@ -256,21 +297,15 @@ class MQTT_HASS(Integration):
 
         # SCENE SELECTOR
         client.subscribe(f"{self.config.topic}/select/ledfxsceneselect/set")
-        client.publish(
-            f"{self.config.topic}/select/ledfxsceneselect/config",
-            json.dumps(
-                {
-                    "~": f"{self.config.topic}/select/ledfxsceneselect",
-                    "name": "Scene Selector",
-                    "unique_id": "ledfxsceneselect",
-                    "cmd_t": "~/set",
-                    "stat_t": "~/state",
-                    "icon": "mdi:image-multiple-outline",
-                    "options": self._ledfx.scenes.ids(),
-                    "entity_category": "config",
-                    "device": hass_device,
-                }
-            ),
+        self._publish_scene_selector(client, hass_device)
+
+        def publish_scene_names(event: Event) -> None:
+            self._publish_scene_selector(client, hass_device)
+
+        self._listeners.append(
+            self._ledfx.events.add_listener(
+                publish_scene_names, Event.SCENE_NAMES_CHANGED
+            )
         )
 
         # AUDIO SELECTOR
@@ -473,13 +508,15 @@ class MQTT_HASS(Integration):
                     f"{self.config.topic}/switch/ledfxplay/state",
                     paused_state,
                 )
-                # AudioSelector
-                client.publish(
-                    f"{self.config.topic}/select/ledfxaudio/state",
-                    AudioInputSource.input_devices()[
-                        self._ledfx.config.audio.audio_device
-                    ],
+                # AudioSelector: HA's MQTT select reads "None" as no option,
+                # for no device set or one that is not an input now.
+                device_name = AudioInputSource.input_devices().get(
+                    self._ledfx.config.audio.audio_device, "None"
                 )
+                client.publish(
+                    f"{self.config.topic}/select/ledfxaudio/state", device_name
+                )
+                self._publish_selected_scene(client)
                 # Pixel-Sensor
                 client.publish(
                     f"{self.config.topic}/sensor/ledfxpixelsensor/state",
@@ -541,7 +578,7 @@ class MQTT_HASS(Integration):
         # React to Scene-Selector
         elif virtualid == "ledfxsceneselect":
             try:
-                self._ledfx.scenes.activate(str(payload))
+                self._ledfx.scenes.activate(self._chosen_scene_id(msg, payload))
             except SafeMode:
                 _LOGGER.debug("Scene %s not activated: safe mode", payload)
 

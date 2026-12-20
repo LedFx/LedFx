@@ -82,8 +82,9 @@ def test_the_pause_listener_ignores_a_virtual_deleted_since() -> None:
 
     integration = _integration({})
     integration._ledfx.virtuals.get.return_value = None
-    integration._ledfx.scenes.ids.return_value = list[str]()  # published as JSON
+    integration._ledfx.scenes.names.return_value = list[str]()  # published as JSON
     integration._listeners = []
+    integration._ledfx.scenes.last_activated.return_value = None
     client = MagicMock()
     integration._handle_connect(client)
     listener = next(
@@ -102,6 +103,7 @@ def test_scene_select_in_safe_mode_is_logged_at_debug(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     integration = _integration({})
+    integration._ledfx.scenes.id_of_name.return_value = None
     integration._ledfx.scenes.activate.side_effect = SafeMode("read-only")
     msg = mqtt_message("ha/select/ledfxsceneselect/set", b"party")
     integration._config = SimpleNamespace(topic="ha")
@@ -139,8 +141,9 @@ def test_the_play_switch_reports_the_global_pause() -> None:
 
 def test_the_global_pause_listener_reports_the_pause() -> None:
     integration, client = _playing_integration()
-    integration._ledfx.scenes.ids.return_value = list[str]()  # published as JSON
+    integration._ledfx.scenes.names.return_value = list[str]()  # published as JSON
     integration._listeners = []
+    integration._ledfx.scenes.last_activated.return_value = None
     integration._handle_connect(client)
     listener = next(
         call.args[0]
@@ -186,6 +189,33 @@ def test_the_audio_selector_switches_to_the_named_device() -> None:
         ledfx.config.audio.model_dump()
     )
     ledfx.config_store.request_save.assert_called_once_with()
+
+
+def _home_assistant_initialized(ledfx: MagicMock) -> MagicMock:
+    """The client the integration published its state through."""
+    client = MagicMock()
+    msg = mqtt_message("ledfx/state", b'"HomeAssistant initialized"')
+    with patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES):
+        _audio_selector(ledfx)._handle_message(client, msg)
+    return client
+
+
+def test_the_audio_selector_state_is_the_configured_device() -> None:
+    client = _home_assistant_initialized(fake_ledfx({"audio": {"audio_device": 2}}))
+
+    client.publish.assert_any_call("ha/select/ledfxaudio/state", "WEB AUDIO: phone")
+
+
+@pytest.mark.parametrize("audio_device", [None, 7], ids=["none-set", "not-an-input"])
+def test_the_audio_selector_state_is_none_without_an_input_device(
+    audio_device: int | None,
+) -> None:
+    """HA's MQTT select reads the payload "None" as no option selected."""
+    ledfx = fake_ledfx({"audio": {"audio_device": audio_device}})
+
+    client = _home_assistant_initialized(ledfx)
+
+    client.publish.assert_any_call("ha/select/ledfxaudio/state", "None")
 
 
 def test_the_audio_selector_ignores_a_name_no_device_has() -> None:

@@ -138,6 +138,19 @@
   {
     "request": [
       "PUT",
+      "/api/effects/rainbow/presets",
+      {
+        "category": "user_presets",
+        "preset_id": "slow",
+        "name": " FAST"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"A preset called \\\"Fast\\\" already exists (fast)\"}}"
+  },
+  {
+    "request": [
+      "PUT",
       "/api/effects/singleColor/presets",
       {
         "category": "user_presets",

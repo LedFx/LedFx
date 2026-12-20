@@ -57,10 +57,16 @@ Behaviour worth knowing:
 - `PATCH` is all-or-nothing: if any part is refused, nothing changes. Arrays in
   a `PATCH` replace the stored array wholesale, so send every item complete.
 - v2 never adjusts a value it was sent. A segment must name a known device and
-  pixels inside it (start not after end; gap devices are exempt from the device
-  and pixel checks), `frequency_min` must be below `frequency_max`, and
-  `rotate` needs more than one row. Anything else is a 422 at the offending
-  field and nothing changes.
+  pixels inside it, start not after end. A `device_id` of `"gap"` names no
+  device: its pixels are the empty cells of a matrix, and only their number
+  counts. A virtual's gaps take at most 262144 pixels together.
+  `frequency_min` must be below `frequency_max`, and `rotate` needs more than
+  one row. Anything else is a 422 at the offending field and nothing changes.
+- An effect setting that names a virtual (blender's `mask`, `foreground` and
+  `background`, radial's `source_virtual`) takes the id of a virtual there is,
+  or `""` for none. Any other id is a 422 at `body.config.<setting>`. Settings a
+  request leaves out are not checked. `source_virtual` also takes `unknown`,
+  which was its default.
 - Responses show stored values even when they lie outside the bounds v2 accepts
   in a request. A `PATCH` holds only the settings it sends to those bounds: a
   stored value beyond them (v1 and old files can store one) is kept and does not

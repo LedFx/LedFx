@@ -338,8 +338,7 @@ class MQTT(Integration):
                 }
                 _LOGGER.warning("%s", response)
                 return
-            _LOGGER.warning("%s", self._ledfx.config.scenes.keys())
-            if scene_id not in self._ledfx.config.scenes:
+            if self._ledfx.scenes.get(scene_id) is None:
                 response = {
                     "status": "failed",
                     "reason": f'Scene "{scene_id}" does not exist',

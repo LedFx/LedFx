@@ -261,7 +261,7 @@ class SilenceSceneConfig(LedFxModel):
     """Settings for temporarily activating a scene while audio is silent."""
 
     enabled: bool = Field(False, description="Enable automatic silence scene handling")
-    scene_id: str | None = Field(
+    scene_id: SceneId | None = Field(
         None, description="Scene to activate after the configured silence timeout"
     )
     timeout_seconds: CoercedFloat = Field(
@@ -370,7 +370,7 @@ class WledPreferences(LedFxModel):
 
 
 # Frozen: Virtual.config and the virtual's config entry share one instance, so
-# a change replaces the model (Virtual.update_config), never writes into it.
+# a change replaces the model (VirtualManager.set_config), never writes into it.
 class VirtualConfig(LedFxModel):
     model_config = ConfigDict(frozen=True)
 
@@ -447,12 +447,25 @@ class DeviceEntry(LedFxModel):
     config: dict[str, object]
 
 
+class DevicePart(LedFxModel):
+    """Which device a part virtual belongs to (a WLED segment, a LIFX
+    Mirror ring, a Launchpad pad group), and which of its parts it is."""
+
+    device_id: DeviceId
+    # The device's own key for the part: "segment-0", "front", "topbar".
+    # None when LedFx can't tell which part it is (a link given to a
+    # virtual an older config stored).
+    part: str | None
+
+
 class VirtualEntry(LedFxModel):
     id: str
     config: VirtualConfig
     segments: list[list[object]] = []
     is_device: DeviceId | Literal[False] = False
     auto_generated: bool = False
+    # Set on a device part's virtual (VirtualManager.add_sub_virtuals).
+    part_of: DevicePart | None = Field(None, json_schema_extra=_UNSET)
     # None (never toggled) is not written, so a save never pauses virtuals.
     active: bool | None = Field(None, json_schema_extra=_UNSET)
     effect: Annotated[EffectEntry | None, BeforeValidator(_empty_to_none)] = Field(

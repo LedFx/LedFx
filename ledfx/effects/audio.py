@@ -31,7 +31,7 @@ from ledfx.configuration.fields import (
     EnumSource,
     register_enum_source,
 )
-from ledfx.configuration.models import AudioConfig, replace_model
+from ledfx.configuration.models import AudioConfig, MelbanksConfig, replace_model
 from ledfx.effects import Effect
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import MIC_RATE, Melbanks
@@ -52,7 +52,36 @@ SENDSPIN_SERVERS = {}
 # changing an audio effect does not close and reopen the device.
 STREAM_IDLE_SECONDS = 5.0
 
+# Lost input audio is warned about at most once in this time.
+OVERFLOW_WARNING_SECONDS = 60.0
+
 _LOGGER = logging.getLogger(__name__)
+
+
+# The shelf's corners in pre_emphasis_filter.
+SHELF_ZERO_HZ = 700
+SHELF_POLE_HZ = 2000
+
+
+def pre_emphasis_filter(coeffs_type: str) -> aubio.digital_filter:
+    """The filter ahead of the melbanks, which keeps bass, the loudest part of
+    most music, from hiding the higher bands.
+
+    matt_mel and scott_mel also scale each band by its width, so their narrow
+    low bands read highest and need a stronger cut than the other types' do.
+    """
+    emphasis = aubio.digital_filter(3)
+    if coeffs_type in ("matt_mel", "scott_mel"):
+        # First-order high-pass: -3 dB at 1972 Hz, 6 dB less per octave below.
+        emphasis.set_biquad(0.8268, -1.6536, 0.8268, -1.6536, 0.6536)
+    else:
+        # First-order shelf: -9 dB in the bass, rising to 0 dB at the top.
+        zero = math.exp(-2 * math.pi * SHELF_ZERO_HZ / MIC_RATE)
+        pole = math.exp(-2 * math.pi * SHELF_POLE_HZ / MIC_RATE)
+        gain = (1 + pole) / (1 + zero)
+        emphasis.set_biquad(gain, -gain * zero, 0.0, -pole, 0.0)
+    return emphasis
+
 
 if _sounddevice_error is not None:
     _LOGGER.warning(
@@ -113,6 +142,36 @@ class SilenceObserver(Protocol):
     def report_source_unknown(self, reason: str) -> None:
         """The source may be playing: go by the samples' volume again."""
         ...
+
+
+class InputOverflows:
+    """Counts the times the input lost audio because LedFx read it too late.
+
+    count_one runs on the audio thread, so it only counts, and now and then
+    hands the count to the loop, which writes the warning.
+    """
+
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
+        self._loop = loop
+        self._not_warned_about = 0
+        self._next_warning_at = time.monotonic()
+
+    def count_one(self) -> None:
+        self._not_warned_about += 1
+        now = time.monotonic()
+        if now < self._next_warning_at:
+            return
+        call_on_loop(self._loop, self._warn, self._not_warned_about)
+        self._not_warned_about = 0
+        self._next_warning_at = now + OVERFLOW_WARNING_SECONDS
+
+    @staticmethod
+    def _warn(count: int) -> None:
+        _LOGGER.warning(
+            "LedFx read the audio input too late and lost audio %s time(s), so "
+            "it can miss beats and onsets. The computer may be too busy.",
+            count,
+        )
 
 
 class AudioInputSource:
@@ -546,6 +605,9 @@ class AudioInputSource:
         self.lock = threading.Lock()
         self._has_volume_measurement = False
         self._callbacks: list[Callable[[], None]] = []
+        self._input_overflows = InputOverflows(ledfx.loop)
+        # The callbacks that failed on the last block.
+        self._failing_callbacks: set[Callable[[], None]] = set()
         # Whatever opens or closes the stream goes one at a time: a
         # subscribe, the idle stop's decision and close, and the audio
         # service's config and Sendspin server changes. So the stop never
@@ -843,19 +905,7 @@ class AudioInputSource:
                 )
             device_idx = default_device
 
-        # Setup a pre-emphasis filter to balance the input volume of lows to highs
-        self.pre_emphasis = aubio.digital_filter(3)
-        # depending on the coeffs type, we need to use different pre_emphasis values to make em work better. allegedly.
-        selected_coeff = self._ledfx.config.melbanks.coeffs_type
-        if selected_coeff == "matt_mel":
-            _LOGGER.debug("Using matt_mel settings for pre-emphasis.")
-            self.pre_emphasis.set_biquad(0.8268, -1.6536, 0.8268, -1.6536, 0.6536)
-        elif selected_coeff == "scott_mel":
-            _LOGGER.debug("Using scott_mel settings for pre-emphasis.")
-            self.pre_emphasis.set_biquad(1.3662, -1.9256, 0.5621, -1.9256, 0.9283)
-        else:
-            _LOGGER.debug("Using generic settings for pre-emphasis")
-            self.pre_emphasis.set_biquad(0.85870, -1.71740, 0.85870, -1.71605, 0.71874)
+        self.pre_emphasis = pre_emphasis_filter(self._ledfx.config.melbanks.coeffs_type)
 
         freq_domain_length = (self._config.fft_size // 2) + 1
 
@@ -930,7 +980,11 @@ class AudioInputSource:
 
             if hostapis[device["hostapi"]]["name"] == "WEB AUDIO":
                 ledfx.api.websocket.ACTIVE_AUDIO_STREAM = AudioInputSource._stream = (
-                    WebAudioStream(device["client"], self._audio_sample_callback)
+                    WebAudioStream(
+                        device["client"],
+                        self._audio_sample_callback,
+                        self._config.sample_rate,
+                    )
                 )
             elif (
                 SENDSPIN_AVAILABLE and hostapis[device["hostapi"]]["name"] == "SENDSPIN"
@@ -1081,6 +1135,7 @@ class AudioInputSource:
         loop then arms the stream's stop, if nothing else listens."""
         if callback in self._callbacks:
             self._callbacks.remove(callback)
+        self._failing_callbacks.discard(callback)
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
@@ -1227,6 +1282,10 @@ class AudioInputSource:
         """Callback for when a new audio sample is acquired"""
         # time_start = time.time()
         # self._raw_audio_sample = np.frombuffer(in_data, dtype=np.float32)
+        # Web audio and Sendspin have no status: only PortAudio reports one.
+        if status and status.input_overflow:
+            self._input_overflows.count_one()
+
         raw_sample = np.frombuffer(in_data, dtype=np.float32)
 
         in_sample_len = len(raw_sample)
@@ -1253,11 +1312,14 @@ class AudioInputSource:
 
         # handle delaying the audio with the queue
         if self.delay_queue:
+            # A block that needed no resampling is a view of PortAudio's
+            # buffer, which the next block overwrites.
+            delayed_sample = processed_audio_sample.copy()
             try:
-                self.delay_queue.put_nowait(processed_audio_sample)
+                self.delay_queue.put_nowait(delayed_sample)
             except queue.Full:
                 self._raw_audio_sample = self.delay_queue.get_nowait()
-                self.delay_queue.put_nowait(processed_audio_sample)
+                self.delay_queue.put_nowait(delayed_sample)
                 self.pre_process_audio()
                 self._invalidate_caches()
                 self._invoke_callbacks()
@@ -1271,9 +1333,21 @@ class AudioInputSource:
         # return self._raw_audio_sample
 
     def _invoke_callbacks(self):
-        """Notifies all clients of the new data"""
+        """Tell every subscriber about the new block.
+
+        One that fails is logged and skipped: PortAudio ends a stream whose
+        callback raises. It is logged again only once it has worked since,
+        or a broken effect would fill the log 60 times a second.
+        """
         for callback in self._callbacks:
-            callback()
+            try:
+                callback()
+            except Exception:
+                if callback not in self._failing_callbacks:
+                    self._failing_callbacks.add(callback)
+                    _LOGGER.exception("Audio subscriber %r failed", callback)
+            else:
+                self._failing_callbacks.discard(callback)
 
     def _invalidate_caches(self):
         """Invalidates the necessary cache"""
@@ -1550,7 +1624,7 @@ class AudioAnalysisSource(AudioInputSource):
         self.initialise_analysis()
 
         # Subscribe functions to be run on every frame of audio
-        self.subscribe(self.melbanks)
+        self.subscribe(self._update_melbanks)
         self.subscribe(self.pitch)
         self.subscribe(self.onset)
         self.subscribe(self.bar_oscillator)
@@ -1566,6 +1640,7 @@ class AudioAnalysisSource(AudioInputSource):
             self.melbanks = Melbanks(
                 self._ledfx, self, self._ledfx.config.melbanks.model_dump()
             )
+            self._chosen_melbanks = self.melbanks
 
         fft_params = (
             self._config.fft_size,
@@ -1625,6 +1700,19 @@ class AudioAnalysisSource(AudioInputSource):
         self.freq_power_filter = ExpFilter(
             np.zeros(len(self.freq_max_mels)), alpha_decay=0.2, alpha_rise=0.97
         )
+        self._index_melbanks()
+
+        self.beat_min_percent_diff = 0.5
+        self.beat_min_time_since = 0.1
+        self.beat_min_amplitude = 0.5
+        self.beat_power_history_len = int(self._config.sample_rate * 0.2)
+
+        self.beat_prev_time = time.time()
+        self.beat_power_history = deque(maxlen=self.beat_power_history_len)
+
+    def _index_melbanks(self) -> None:
+        """Find the bands of the melbanks that freq_power and
+        volume_beat_now read."""
         self.freq_mel_indexes = []
 
         for freq in self.freq_max_mels:
@@ -1669,13 +1757,19 @@ class AudioAnalysisSource(AudioInputSource):
             ),
         )
 
-        self.beat_min_percent_diff = 0.5
-        self.beat_min_time_since = 0.1
-        self.beat_min_amplitude = 0.5
-        self.beat_power_history_len = int(self._config.sample_rate * 0.2)
+    def change_melbanks(self, melbanks: MelbanksConfig) -> None:
+        """Build melbanks with new settings. The audio thread takes them at
+        its next block (_update_melbanks), so no block sees half a change."""
+        self._chosen_melbanks = Melbanks(self._ledfx, self, melbanks.model_dump())
 
-        self.beat_prev_time = time.time()
-        self.beat_power_history = deque(maxlen=self.beat_power_history_len)
+    def _update_melbanks(self) -> None:
+        """The first subscriber to each block. Audio thread."""
+        chosen = self._chosen_melbanks
+        if self.melbanks is not chosen:
+            self.melbanks = chosen
+            self._index_melbanks()
+            self.pre_emphasis = pre_emphasis_filter(chosen.melbanks_config.coeffs_type)
+        self.melbanks()
 
     def update_config(self, config):
         old_config = getattr(self, "_config", None)
@@ -1990,6 +2084,8 @@ class AudioReactiveEffect(Effect):
         super().__init__(ledfx, config)
         # protect against possible deactivate race condition
         self.audio = None
+        # The melbanks the cached band indexes below were worked out for.
+        self._indexed_melbanks: Melbanks | None = None
 
     def activate(self, channel):
         _LOGGER.info("Activating AudioReactiveEffect.")
@@ -2020,6 +2116,9 @@ class AudioReactiveEffect(Effect):
             # A frame can arrive while activate is still subscribing: the
             # source is stored once subscribe returns it.
             if self.is_active and self.audio is not None:
+                if self._indexed_melbanks is not self.audio.melbanks:
+                    self.clear_melbank_freq_props()
+                    self._indexed_melbanks = self.audio.melbanks
                 self.audio_data_updated(self.audio)
 
     def audio_data_updated(self, data):

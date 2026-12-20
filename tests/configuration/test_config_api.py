@@ -120,6 +120,73 @@ async def test_post_import_is_lenient_and_replaces() -> None:
     ledfx.config_store.quarantine.assert_called()
 
 
+async def test_post_import_migrates_an_e131_multicast_device() -> None:
+    endpoint, ledfx = _endpoint()
+    ledfx.config_store.replace = AsyncMock()
+    device = {
+        "id": "strip",
+        "type": "e131",
+        "config": {"name": "Strip", "ip_address": "multicast", "pixel_count": 3},
+    }
+    response = await endpoint.post(
+        _request("POST", {"schema_version": 2, "devices": [device]})
+    )
+    assert response.status == 200
+    (imported,), _ = ledfx.config_store.replace.call_args
+    (stored,) = imported.devices
+    assert stored.config["transmission"] == "multicast"
+    assert "ip_address" not in stored.config
+
+
+async def _full_export(endpoint: ConfigEndpoint) -> dict[str, object]:
+    """The whole config, as the frontend's export button saves it."""
+    request = make_mocked_request("GET", "/api/config")
+    return json.loads((await endpoint.get(request)).text or "")
+
+
+async def test_full_export_names_its_schema_version() -> None:
+    endpoint, _ = _endpoint()
+    assert (await _full_export(endpoint))["schema_version"] == CURRENT_SCHEMA_VERSION
+
+
+async def test_schema_version_can_be_asked_for_by_key() -> None:
+    endpoint, _ = _endpoint()
+    request = _request("GET", "schema_version")
+    request.can_read_body = True
+    body = json.loads((await endpoint.get(request)).text or "")
+    assert body == {"schema_version": CURRENT_SCHEMA_VERSION}
+
+
+async def test_an_older_release_refuses_an_export_of_this_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    endpoint, ledfx = _endpoint()
+    exported = await _full_export(endpoint)
+    ledfx.config_store.replace = AsyncMock()
+    monkeypatch.setattr(
+        "ledfx.api.config.CURRENT_SCHEMA_VERSION", CURRENT_SCHEMA_VERSION - 1
+    )
+
+    response = await endpoint.post(_request("POST", exported))
+
+    body = json.loads(response.text or "")
+    assert body["status"] == "failed" and "newer" in body["payload"]["reason"]
+    ledfx.config_store.replace.assert_not_called()
+
+
+async def test_an_export_of_this_release_imports_into_it() -> None:
+    endpoint, ledfx = _endpoint({"port": 1234})
+    exported = await _full_export(endpoint)
+    ledfx.config_store.replace = AsyncMock()
+
+    response = await endpoint.post(_request("POST", exported))
+
+    assert json.loads(response.text or "")["status"] == "success"
+    (imported,), _ = ledfx.config_store.replace.call_args
+    assert imported.port == 1234
+    ledfx.config_store.quarantine.assert_not_called()
+
+
 async def test_post_import_rejects_a_newer_schema_version() -> None:
     endpoint, ledfx = _endpoint()
     ledfx.config_store.replace = AsyncMock()

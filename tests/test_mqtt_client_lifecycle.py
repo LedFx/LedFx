@@ -167,7 +167,8 @@ def _hass(listeners: ListenerCount) -> MQTT_HASS:
     ledfx = fake_ledfx()
     ledfx.loop = asyncio.get_running_loop()
     ledfx.events.add_listener.side_effect = listeners.add_listener
-    ledfx.scenes.ids.return_value = list[str]()  # published as JSON
+    ledfx.scenes.names.return_value = list[str]()  # published as JSON
+    ledfx.scenes.last_activated.return_value = None
     return MQTT_HASS(ledfx, MQTT_HASS.Config(name="ha"), False, {})
 
 
@@ -203,7 +204,8 @@ class Managed:
         )
         self.core = core
         core.loop = asyncio.get_running_loop()
-        core.scenes.ids.return_value = list[str]()  # published as JSON
+        core.scenes.names.return_value = list[str]()  # published as JSON
+        core.scenes.last_activated.return_value = None
         self.manager = IntegrationManager(core)
         core.integrations = self.manager
         self.manager.create_from_config(core.config.integrations)
@@ -357,8 +359,12 @@ async def test_a_reconnect_keeps_one_set_of_listeners() -> None:
     # on_connect each time.
     await _paho_reports_a_connection(integration, client)
     one_set = listeners.live
+    published_once = list(client.published)
     await _paho_reports_a_connection(integration, client)
 
+    # The last thing it publishes: it got to its end, both times.
+    assert published_once[-1] == "ledfx/state"
+    assert client.published == published_once * 2
     assert one_set > 0
     assert listeners.live == one_set
 

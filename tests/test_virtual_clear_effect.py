@@ -74,5 +74,7 @@ def test_config_change_restarts_effect_under_lock() -> None:
         held.append(self.lock.locked())
 
     with patch.object(Virtual, "_reactivate_effect", reactivate):
-        virtual.update_config({"grouping": 2})
+        virtual.replace_config(
+            VirtualConfig.model_validate({"name": "v", "grouping": 2})
+        )
     assert held == [True]

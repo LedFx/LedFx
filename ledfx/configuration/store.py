@@ -3,6 +3,8 @@
 import asyncio
 import contextlib
 import datetime
+import filecmp
+import glob
 import json
 import logging
 import os
@@ -16,7 +18,7 @@ from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     run_migrations,
-    schema_version_of,
+    schema_version_on_disk,
 )
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
@@ -41,11 +43,37 @@ BACKUP_REASONS = {
 }
 
 
+def _newest_backup_if_same(config_dir: str, reason: str) -> str | None:
+    """The newest backup made for reason, if it holds what config.json does."""
+    # The names hold the time, so they sort from old to new.
+    prefix = os.path.join(glob.escape(config_dir), f"config_backup_{reason}_")
+    newest = max(glob.glob(f"{prefix}*.json"), default=None)
+    if newest is None:
+        return None
+    try:
+        source = os.path.join(config_dir, CONFIG_FILE_NAME)
+        return newest if filecmp.cmp(source, newest, shallow=False) else None
+    except OSError:  # one of them can't be read: make a new backup
+        return None
+
+
 def backup_config_file(config_dir: str, reason: str, move: bool = False) -> str | None:
-    """Copy (or move) config.json to a collision-proof backup; return its path."""
+    """Copy (or move) config.json to a collision-proof backup; return its path.
+
+    No second copy is made of the same content for the same reason: a config
+    that can't be loaded would otherwise get one at every start."""
     source = os.path.join(config_dir, CONFIG_FILE_NAME)
     if not os.path.exists(source):
         return None
+    if not move:
+        existing = _newest_backup_if_same(config_dir, reason)
+        if existing is not None:
+            _LOGGER.warning(
+                "%s It is backed up already: %s",
+                BACKUP_REASONS.get(reason, ""),
+                existing,
+            )
+            return existing
     stamp = datetime.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     base = os.path.join(config_dir, f"config_backup_{reason}_{stamp}")
     dest = f"{base}.json"
@@ -169,7 +197,7 @@ class ConfigStore:
             )
             return store
 
-        version = schema_version_of(raw)
+        version = schema_version_on_disk(raw)
         migrated = False
         backup_failed = False
         if version > CURRENT_SCHEMA_VERSION:
@@ -192,8 +220,6 @@ class ConfigStore:
                 "changes will not be saved"
             )
             _LOGGER.error(store.error)
-        # Also after a downgrade and re-upgrade: old builds write hosts back but keep
-        # schema_version 2, so the v2 step alone would not strip it.
         strip_envelope(raw)
         config = lenient_validate(LedFxConfig, raw, "", store.quarantine)
         if config is None:
@@ -476,6 +502,22 @@ class ConfigStore:
             raise
         finally:
             self._open_transaction = None
+        self.request_save()
+
+    # ---- adding entries --------------------------------------------------
+    def add_device(self, entry: DeviceEntry) -> None:
+        """Store a new device's entry, and ask for a save. The save is
+        debounced, so the entries one add makes are written together.
+        Loop only (with no loop running, the thread that owns the store)."""
+        assert_loop_thread(self._loop)
+        self.data.devices.append(entry)
+        self.request_save()
+
+    def add_virtual(self, entry: VirtualEntry) -> None:
+        """Store a new virtual's entry, and ask for a save, as add_device.
+        Loop only."""
+        assert_loop_thread(self._loop)
+        self.data.virtuals.append(entry)
         self.request_save()
 
     # ---- lookups ---------------------------------------------------------

@@ -26,7 +26,7 @@ class QLCEndpoint(RestEndpoint):
             return await self.invalid_request(
                 f"Required attributes {', '.join(missing)} were not provided"
             )
-        if data["scene_id"] not in self._ledfx.config.scenes:
+        if self._ledfx.scenes.get(data["scene_id"]) is None:
             return await self.invalid_request(
                 f"Scene {data['scene_id']} does not exist"
             )

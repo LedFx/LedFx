@@ -5,24 +5,79 @@ import asyncio
 # import pkgutil
 import logging
 from collections.abc import Callable
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar, NamedTuple
 
 import aiohttp
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.devices.addresses import address_text, look_up
+from ledfx.devices.output_supervisor import OutputNotReady
 
 # from ledfx.events import Event
-from ledfx.integrations import Integration, Status
+from ledfx.integrations import Integration, Status, StoredData
 from ledfx.loop_thread import start_on_loop
-from ledfx.utils import resolve_destination
 
 # import time
 # import os
 # import re
 
+if TYPE_CHECKING:
+    from ledfx.scenes import SceneManager
+
 _LOGGER = logging.getLogger(__name__)
+
+
+def with_id_of_named_scene(
+    event_filter: dict[str, object], scenes: "SceneManager"
+) -> dict[str, object]:
+    """event_filter, with a scene's name under "scene_id" replaced by its id,
+    which is what events carry. The frontend sends the name. A filter that
+    holds no scene's name comes back as it is."""
+    scene_name = event_filter.get("scene_id")
+    if not isinstance(scene_name, str):
+        return event_filter
+    scene_id = scenes.id_of_name(scene_name)
+    if scene_id is None:
+        return event_filter
+    return {**event_filter, "scene_id": scene_id}
+
+
+def with_scene_id(
+    event_filter: dict[str, object], scenes: "SceneManager"
+) -> dict[str, object]:
+    """The same, for a filter that may hold a scene's id already: that stays,
+    even when another scene has it for a name."""
+    scene_id = event_filter.get("scene_id")
+    if isinstance(scene_id, str) and scenes.get(scene_id) is not None:
+        return event_filter
+    return with_id_of_named_scene(event_filter, scenes)
+
+
+class StoredEvent(NamedTuple):
+    """An event as an integration's data holds it."""
+
+    event_type: str
+    event_filter: dict[str, object] | None
+    active: object
+    payload: dict[str, object]
+
+
+def stored_event(entry: object) -> StoredEvent | None:
+    """The event that an entry of the stored data holds, or None for a
+    damaged entry."""
+    match entry:
+        case [
+            str() as event_type,
+            dict() | None as event_filter,
+            active,
+            dict() as payload,
+        ]:
+            return StoredEvent(event_type, event_filter, active, payload)
+        case _:
+            return None
 
 
 class QLC(Integration):
@@ -75,15 +130,55 @@ class QLC(Integration):
 
         self.restore_from_data(data)
 
-    def restore_from_data(self, data):
-        """Creates the event listeners from saved data"""
-        if data is not None:
-            try:
-                for entry in data:
-                    event_type, event_filter, active, qlc_payload = entry
-                    self.create_event(event_type, event_filter, active, qlc_payload)
-            except ValueError:
-                _LOGGER.error("Failed to restore QLC+ settings")
+    def restore_from_data(self, data: StoredData | None) -> None:
+        """Creates the event listeners from saved data. A damaged event is
+        logged and left out, and the others load."""
+        for entry in data or []:
+            event = stored_event(entry)
+            if event is None:
+                _LOGGER.warning("QLC+ left out a damaged stored event: %s", entry)
+                continue
+            self.create_event(
+                event.event_type, event.event_filter, event.active, event.payload
+            )
+
+    @classmethod
+    @override
+    def with_scene_ids(cls, data: StoredData, scenes: "SceneManager") -> StoredData:
+        """Older versions stored the scene's name in an event, as the frontend
+        sent it, and the event was never sent. When there is an event with the
+        scene's id too, that one worked, and the one with the name goes. A
+        damaged event stays as it is."""
+        if not isinstance(data, list):
+            return data
+        stored_filters = [
+            (event.event_type, event.event_filter)
+            for event in map(stored_event, data)
+            if event is not None
+        ]
+        updated_data: list[object] = []
+        for entry in data:
+            event = stored_event(entry)
+            if event is None or event.event_filter is None:
+                updated_data.append(entry)
+                continue
+            event_filter = with_scene_id(event.event_filter, scenes)
+            if event_filter == event.event_filter:
+                updated_data.append(entry)
+            elif (event.event_type, event_filter) not in stored_filters:
+                updated_data.append(
+                    [event.event_type, event_filter, event.active, event.payload]
+                )
+        return updated_data
+
+    def filter_of_event(
+        self, event_type: str, event_filter: dict[str, object]
+    ) -> dict[str, object]:
+        """The filter of the event a request means: event_filter itself when
+        an event has it, else the one with the scene's id."""
+        if self.event_exists(event_type, event_filter):
+            return event_filter
+        return with_scene_id(event_filter, self._ledfx.scenes)
 
     def get_events(self):
         """Get all events in data:
@@ -154,6 +249,20 @@ class QLC(Integration):
             event_type,
             event_filter,
         )
+
+    @override
+    def forget_scene(self, scene_id: str) -> bool:
+        """Delete the events that wait for a deleted scene. One with no
+        filter (stored as null) waits for every scene, and stays."""
+        events_of_scene = [
+            (event_type, event_filter)
+            for event_type, event_filter, _active, _payload in self._data
+            if isinstance(event_filter, dict)
+            and event_filter.get("scene_id") == scene_id
+        ]
+        for event_type, event_filter in events_of_scene:
+            self.delete_event(event_type, event_filter)
+        return bool(events_of_scene)
 
     def toggle_event(self, event_type, event_filter):
         """Toggle a payload linked to event on or off"""
@@ -240,18 +349,25 @@ class QLC(Integration):
         for widget_id, value in qlc_payload.items():
             if client is None or self._client is not client:
                 return
-            await client.send(f"{int(widget_id)}|{value}")
+            try:
+                widget_number = int(widget_id)
+            except ValueError:
+                _LOGGER.warning(
+                    "QLC+ value %s not sent: %r is not the id of a widget",
+                    value,
+                    widget_id,
+                )
+                continue
+            await client.send(f"{widget_number}|{value}")
 
     async def connect(self):
         self._connect_generation += 1
         generation = self._connect_generation
         try:
-            resolved_ip = await resolve_destination(
-                self._ledfx.loop,
-                self._ledfx.thread_executor,
-                self.config.ip_address,
+            resolved_ip = await look_up(
+                self.config.ip_address, self._ledfx.thread_executor
             )
-        except ValueError as e:
+        except OutputNotReady as e:
             # A host that does not resolve is a config error: report it and
             # stop, rather than staying on "connecting".
             # A newer attempt may have connected meanwhile; leave its status.
@@ -261,7 +377,7 @@ class QLC(Integration):
             return
         if generation != self._connect_generation:
             return
-        domain = f"{resolved_ip}:{self.config.port}"
+        domain = f"{address_text(resolved_ip)}:{self.config.port}"
         url = f"http://{domain}/qlcplusWS"
         if self._client is None:
             self._client = QLCWebsocketClient(url, domain)

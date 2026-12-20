@@ -7,6 +7,7 @@ from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.effects.audio import AudioAnalysisSource
+from ledfx.preview import CoreDeviceFrames
 
 
 def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
@@ -28,6 +29,14 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     )
     ledfx.config_store.device_entry.side_effect = partial(
         ConfigStore.device_entry, ledfx.config_store
+    )
+    # The real adds: they append to the real data, and call the mocked
+    # request_save.
+    ledfx.config_store.add_device.side_effect = partial(
+        ConfigStore.add_device, ledfx.config_store
+    )
+    ledfx.config_store.add_virtual.side_effect = partial(
+        ConfigStore.add_virtual, ledfx.config_store
     )
     # The real transaction over the real data: a failed one restores the
     # entries it names and requests no save; a successful one calls the
@@ -51,3 +60,9 @@ def give_audio_source(ledfx: MagicMock, source: AudioAnalysisSource) -> None:
     Once per service: the service keeps its source for good."""
     with patch("ledfx.audio_service.AudioAnalysisSource", return_value=source):
         ledfx.audio_service.start_source()
+
+
+def core_device_frames(ledfx: MagicMock) -> CoreDeviceFrames:
+    """The DeviceFrames a core hands its VirtualManager: its preview sampler
+    and its event bus."""
+    return CoreDeviceFrames(ledfx.preview_sampler, ledfx.events)

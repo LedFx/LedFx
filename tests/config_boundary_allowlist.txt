@@ -6,12 +6,10 @@ ledfx/api/find_lifx.py:core-config:2
 ledfx/api/info.py:config-store:1
 ledfx/api/info.py:core-config:1
 ledfx/api/integration_qlc.py:core-config:1
-ledfx/api/integration_spotify.py:core-config:1
 ledfx/api/origin_policy.py:core-config:1
 ledfx/api/preset_delete.py:core-config:1
 ledfx/api/presets.py:core-config:3
 ledfx/api/scenes.py:core-config:2
-ledfx/api/scenes_id.py:core-config:2
 ledfx/api/sendspin_discover.py:core-config:1
 ledfx/api/sendspin_server.py:config-store:2
 ledfx/api/sendspin_server.py:config-write:2
@@ -23,4 +21,4 @@ ledfx/api/virtual_presets.py:core-config:2
 ledfx/errors.py:config-store:1
 ledfx/nowplaying/service.py:config-store:1
 ledfx/nowplaying/service.py:config-write:1
-ledfx/utils.py:config-store:5
+ledfx/utils.py:config-store:4

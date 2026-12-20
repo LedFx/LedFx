@@ -1,7 +1,6 @@
 """/api/v2/virtuals over a real VirtualManager: strict input, safe mode,
 ids and rollback."""
 
-import asyncio
 from collections.abc import Iterator
 from unittest.mock import MagicMock
 from urllib.parse import quote
@@ -16,7 +15,7 @@ from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual
 from tests.api_v2.virtuals_client import BIRD, Client, V, core_of, expect_problem
 from tests.test_utilities.virtuals_core import (
-    deliver_events,
+    add_virtual,
     enter_safe_mode,
     running_core,
 )
@@ -67,11 +66,24 @@ async def test_create_makes_an_id_from_the_name(v2_client: Client) -> None:
     assert resp.headers["Location"] == f"{V}/{quote(body['id'], safe='')}"
     followed = await v2_client.get(resp.headers["Location"])
     assert (await followed.json())["id"] == "k-che"
-    again = await v2_client.post(V, json={"config": {"name": "Küche"}})
+    # Another name that gives the same id.
+    again = await v2_client.post(V, json={"config": {"name": "K che"}})
     assert (await again.json())["id"] == "k-che-1"
     core = core_of(v2_client)
     assert [e.id for e in core.config.virtuals][-2:] == ["k-che", "k-che-1"]
     core.config_store.request_save.assert_called()
+
+
+async def test_a_name_in_use_is_a_409(v2_client: Client) -> None:
+    """Names are unique, ignoring case: on create and on rename."""
+    core = core_of(v2_client)
+    before = core.config.model_dump()
+    resp = await v2_client.post(V, json={"config": {"name": "MIRROR"}})
+    body = await expect_problem(resp, 409, "conflict")
+    assert body["detail"] == 'A virtual called "Mirror" already exists (mirror)'
+    resp = await v2_client.patch(f"{V}/mirror", json={"config": {"name": "empty"}})
+    await expect_problem(resp, 409, "conflict")
+    assert core.config.model_dump() == before
 
 
 async def test_an_id_with_a_space_is_one_path_segment(v2_client: Client) -> None:
@@ -154,6 +166,40 @@ async def test_patch_refuses_segments_it_would_repair(
     assert body["errors"][0]["loc"] == loc
     assert core.config.model_dump() == before
     core.config_store.request_save.assert_not_called()
+
+
+async def test_a_part_names_its_device(v2_client: Client) -> None:
+    part_of = {"device_id": "matrix", "part": "segment-0"}
+    add_virtual(
+        core_of(v2_client), "half", "Half", [["matrix", 0, 31, False]], part_of=part_of
+    )
+    body = await (await v2_client.get(f"{V}/half")).json()
+    assert body["part_of"] == part_of
+    body = await (await v2_client.get(BIRD)).json()
+    assert body["part_of"] is None
+
+
+async def test_patch_takes_a_gap_and_refuses_one_past_the_limit(
+    v2_client: Client,
+) -> None:
+    segments = [_segment("strip", 0, 4), _segment("gap", 5, 9)]
+    resp = await v2_client.patch(BIRD, json={"segments": segments})
+    assert resp.status == 200
+    body = await resp.json()
+    assert body["segments"][1] == {
+        "device_id": "gap",
+        "start": 5,
+        "end": 9,
+        "invert": False,
+    }
+    assert body["pixel_count"] == 10
+
+    # As many pixels as #2045 reports, a million to each.
+    segments = [_segment(f"gap-{n}", 0, 1_000_000) for n in range(20)]
+    resp = await v2_client.patch(BIRD, json={"segments": segments})
+    assert resp.status == 422
+    (error,) = (await resp.json())["errors"]
+    assert error["loc"] == ["body", "segments", 0, "end"]
 
 
 async def test_patch_accepts_a_gap_segment_beyond_any_range(v2_client: Client) -> None:
@@ -372,8 +418,9 @@ async def test_delete(v2_client: Client) -> None:
 
 async def test_two_long_names_give_two_addressable_ids(v2_client: Client) -> None:
     ids = []
-    for _ in range(2):
-        resp = await v2_client.post(V, json={"config": {"name": "a" * 128}})
+    # Two 128-character names that give one id: " " and "-" both become "-".
+    for name in ("a" * 64 + " " + "a" * 63, "a" * 64 + "-" + "a" * 63):
+        resp = await v2_client.post(V, json={"config": {"name": name}})
         assert resp.status == 201, await resp.text()
         ids.append((await resp.json())["id"])
     assert len(set(ids)) == 2
@@ -495,13 +542,11 @@ async def test_delete_a_devices_virtual_removes_its_device_and_scene_entry(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
-    deliver_events(core)
     core.scenes = SceneManager(core)
     core.config.scenes["s"] = Scene.model_validate(
         {"name": "S", "virtuals": {"matrix": {}, "mirror": {}}}
     )
     assert (await v2_client.delete(f"{V}/matrix")).status == 204
-    await asyncio.sleep(0)  # the VirtualRemovedEvent reaches the SceneManager
     assert core.devices.get("matrix") is None
     assert list(core.config.scenes["s"].virtuals) == ["mirror"]
 
