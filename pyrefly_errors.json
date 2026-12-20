@@ -7008,20 +7008,6 @@
       "severity": "error"
     },
     {
-      "column": 42,
-      "path": "ledfx/effects/melbank.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__call__` is missing an annotation for parameter `filter_banks`",
-      "severity": "error"
-    },
-    {
-      "column": 56,
-      "path": "ledfx/effects/melbank.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__call__` is missing an annotation for parameter `filter_banks_filtered`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/melbank.py",
       "name": "implicit-any-parameter",

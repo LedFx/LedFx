@@ -76,7 +76,7 @@ def _pcen(melbank: Melbank) -> aubio.pcen:
     return melbank._pcen
 
 
-def _frames(x: np.ndarray) -> Iterator[object]:
+def _frames(x: np.ndarray) -> Iterator[aubio.cvec]:
     """LedFx's analysis chain up to the melbanks: matt_mel pre-emphasis, pvoc."""
     pre_emphasis = _biquad((0.8268, -1.6536, 0.8268, -1.6536, 0.6536))
     pvoc = aubio.pvoc(FFT_SIZE, HOP)

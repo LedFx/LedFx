@@ -187,6 +187,29 @@ All virtuals share the same melbank instances to:
 - **Prevent performance degradation**: Many virtuals don't multiply CPU load
 - **Ensure consistency**: All effects see the same audio analysis
 
+### Computed While Read
+
+LedFx computes these only while something reads them:
+
+| Analysis | Read through | When nothing has read it for 240 blocks (4 s at 60 fps) |
+|---|---|---|
+| each melbank | `AudioReactiveEffect.melbank()`, `melbank_thirds()`, the melbank graph | computed for every fourth block, so that its gain follows the music |
+| band powers | `beat_power()`, `bass_power()`, `lows_power()`, `mids_power()`, `high_power()` | not computed |
+| pitch | `pitch()` | not computed |
+| volume beat | `volume_beat_now()` | not computed |
+
+A read brings the value up to the current block. Two need a moment after a
+break: `volume_beat_now()` reports no beat until it has 0.2 s of history, and
+`pitch()` is right once 8 blocks have passed.
+
+Only a melbank that something reads is sure to be of the current block. So read
+it with `self.melbank()`, not from `self.audio.melbanks.melbanks`. Code that
+needs the arrays themselves calls `self.audio.melbanks.want(index)` before
+every read. All reads belong in `audio_data_updated()`, on the audio thread.
+
+Blocks below the audio `min_volume` are not counted for the melbanks: every
+melbank is 0 then, and none is computed.
+
 ### Memory Layout
 
 Melbank data is stored in NumPy arrays for fast access:
