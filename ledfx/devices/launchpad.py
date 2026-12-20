@@ -11,6 +11,7 @@ import ledfx.devices.launchpad_lib as launchpad
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import Device, SubVirtual
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputLost,
@@ -164,8 +165,8 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self._device_type = "Launchpad"
         _LOGGER.info("Launchpad device created")
 

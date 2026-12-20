@@ -11,14 +11,14 @@ import pytest
 
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.nanoleaf import NanoleafDevice
-from tests.test_utilities.device_output import device_core
+from tests.test_utilities.device_context import device_context
 from tests.test_utilities.fake_nanoleaf import FakeNanoleaf, running_nanoleaf
 
 PANELS = {"layout": {"positionData": [{"x": 0, "y": 0, "panelId": 7}]}}
 
 
 def _device(panel: FakeNanoleaf, auth_token: str) -> NanoleafDevice:
-    config = NanoleafDevice.config_model().model_validate(
+    config = NanoleafDevice.Config.model_validate(
         {
             "name": "panels",
             "ip_address": "127.0.0.1",
@@ -26,7 +26,7 @@ def _device(panel: FakeNanoleaf, auth_token: str) -> NanoleafDevice:
             "auth_token": auth_token,
         }
     )
-    return NanoleafDevice(device_core(), config)
+    return NanoleafDevice(device_context(), config)
 
 
 @pytest.mark.parametrize(

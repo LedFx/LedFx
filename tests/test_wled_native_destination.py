@@ -21,21 +21,22 @@ import requests
 from ledfx_senders import DDPSender, E131Sender
 from ledfx_senders.e131 import ChannelLayout
 
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.wled import (
     PROBE_PERIOD_VARIABLE,
     WLED_PROBE_PERIOD_S,
     WLEDDevice,
     wled_probe_period,
 )
-from ledfx.events import Event
+from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.utils import WLED
 from tests.native_sender_helpers import (
     NativeSender,
     RecordingWLED,
     sender_that_receives,
 )
+from tests.test_utilities.device_context import device_context, device_context_parts
 from tests.test_utilities.device_output import (
-    device_core,
     settle,
     use_fast_retries,
 )
@@ -58,10 +59,13 @@ def probed_one_led() -> Iterator[None]:
         yield
 
 
-def wled(mode: str, address: str = "127.0.0.1") -> RecordingWLED:
-    """A WLED device at address on the test's running loop."""
+def wled(
+    mode: str, address: str = "127.0.0.1", context: DeviceContext | None = None
+) -> RecordingWLED:
+    """A WLED device at address on the test's running loop, given context
+    or a new one."""
     device = RecordingWLED(
-        device_core(),
+        context if context is not None else device_context(),
         WLEDDevice.Config.model_validate(
             {
                 "name": "wled",
@@ -79,7 +83,7 @@ def never_probed_wled(mode: str = "DDP") -> RecordingWLED:
     """A WLED device at 127.0.0.1 whose LED count was never probed: its
     first open waits for its probe."""
     device = RecordingWLED(
-        device_core(),
+        device_context(),
         WLEDDevice.Config.model_validate(
             {"name": "wled", "ip_address": "127.0.0.1", "sync_mode": mode}
         ),
@@ -156,7 +160,9 @@ async def test_a_new_address_reopens_the_sender_there(mode: str) -> None:
         assert old is not None
         device.flush(np.ones((1, 3)))
         old_target.recvfrom(65535)
-        with patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")):
+        with patch(
+            "ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.2")
+        ):
             await device.resolve_address()
             await settle(device)
         assert device.destination == IPv4Address("127.0.0.2")
@@ -174,7 +180,7 @@ async def test_a_failed_reopen_retries_while_wanted(mode: str) -> None:
     old = wled_sender(device)
     assert old is not None
     with (
-        patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")),
+        patch("ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.2")),
         patch.object(device, "_make_sender", side_effect=OSError("candidate failed")),
     ):
         await device.resolve_address()
@@ -213,7 +219,7 @@ async def test_a_lookup_overtaken_by_a_change_opens_nothing_stale(
     await settle(device)
     old = wled_sender(device)
     lookup = HeldLookup()
-    with patch("ledfx.devices.look_up", side_effect=lookup.resolve):
+    with patch("ledfx.devices.context.look_up", side_effect=lookup.resolve):
         pending = asyncio.create_task(device.resolve_address())
         await lookup.entered.wait()
         if change == "deactivate":
@@ -257,7 +263,8 @@ async def test_a_rejected_reconfiguration_keeps_the_live_sender(mode: str) -> No
 
 
 async def test_virtual_callbacks_run_outside_the_device_lock() -> None:
-    device = wled("UDP")
+    parts = device_context_parts()
+    device = wled("UDP", context=parts.context)
     device.activate()
     await settle(device)
 
@@ -267,11 +274,11 @@ async def test_virtual_callbacks_run_outside_the_device_lock() -> None:
             assert pool.submit(device.device_lock.acquire, True, 1).result(timeout=2)
             pool.submit(device.device_lock.release).result(timeout=2)
 
-    device._ledfx.events.fire_event.reset_mock()
-    device._ledfx.events.fire_event.side_effect = check
+    parts.events.fired.clear()
+    parts.events.check_on_fire = check
     device.update_config({"icon_name": "renamed"})
-    device._ledfx.events.fire_event.assert_called_once()
-    device._ledfx.events.fire_event.side_effect = None
+    assert len(parts.events.fired) == 1
+    parts.events.check_on_fire = None
     await device.async_shutdown()
 
 
@@ -448,7 +455,7 @@ async def test_initialising_looks_the_address_up_once() -> None:
         return IPv4Address(host)
 
     with (
-        patch("ledfx.devices.look_up", side_effect=resolve),
+        patch("ledfx.devices.context.look_up", side_effect=resolve),
         patch("ledfx.devices.wled.WLED", return_value=fake_wled(3)),
     ):
         await device.async_initialize()
@@ -578,7 +585,7 @@ class ImpossibleLedCountWLED:
 async def test_a_wled_that_reports_no_leds_is_not_ready(
     led_count: int | None, caplog: pytest.LogCaptureFixture
 ) -> None:
-    device = RecordingWLED(device_core(), never_probed_config())
+    device = RecordingWLED(device_context(), never_probed_config())
     device._virtuals_objs = []
     with (
         patch("ledfx.devices.wled.WLED", side_effect=ImpossibleLedCountWLED(led_count)),
@@ -627,7 +634,7 @@ async def test_a_new_address_for_the_same_host_is_probed_again(found_by: str) ->
     device = wled("DDP", address="wled-kitchen.local")
     host = MovingHost()
     with (
-        patch("ledfx.devices.look_up", side_effect=host.look_up),
+        patch("ledfx.devices.context.look_up", side_effect=host.look_up),
         patch("ledfx.devices.wled.WLED", side_effect=host.wled),
     ):
         device.activate()
@@ -666,7 +673,9 @@ async def test_the_json_api_follows_a_new_address() -> None:
         await device.wled.get_segments()
         device.update_config({"ip_address": "wled-hall.local"})
         await device.wled.get_segments()
-        with patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.2")):
+        with patch(
+            "ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.2")
+        ):
             await device.resolve_address()
         await device.wled.get_segments()
     assert recorder.addresses == ["wled-kitchen.local", "wled-hall.local", "127.0.0.2"]
@@ -694,7 +703,7 @@ def test_a_wled_never_probed_stores_its_led_count_as_empty() -> None:
 
 async def test_a_wled_never_probed_is_added_without_its_segments() -> None:
     config = never_probed_config().model_copy(update={"create_segments": True})
-    device = WLEDDevice(device_core(), config)
+    device = WLEDDevice(device_context(), config)
     assert await device.find_sub_virtuals() == []
 
 
@@ -893,7 +902,8 @@ async def test_a_streaming_wled_is_refitted_when_its_led_count_changes(
     # Reflashed or reconfigured at the same address, it is probed again
     # while it streams: nothing else would notice.
     monkeypatch.setattr("ledfx.devices.wled.WLED_PROBE_PERIOD_S", 0.05)
-    device = wled("DDP")
+    parts = device_context_parts()
+    device = wled("DDP", context=parts.context)
     json_api = ScriptedJSONAPI([1, 1, 3])
     with patch("ledfx.devices.wled.WLED", side_effect=json_api):
         device.activate()
@@ -904,9 +914,9 @@ async def test_a_streaming_wled_is_refitted_when_its_led_count_changes(
         await settle(device)
     assert first.closed and wled_sender(device) is not None
     [refit] = [
-        call.args[0]
-        for call in device._ledfx.events.fire_event.call_args_list
-        if call.args[0].event_type == Event.DEVICE_GEOMETRY_CHANGED
+        event
+        for event in parts.events.fired
+        if isinstance(event, DeviceGeometryChangedEvent)
     ]
     assert refit.device_id == device.id
     await device.async_shutdown()

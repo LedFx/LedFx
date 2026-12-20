@@ -13,7 +13,8 @@ import numpy as np
 import pytest
 
 from ledfx.devices.zengee import ZenggeDevice
-from tests.test_utilities.device_output import device_core, settle, use_fast_retries
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle, use_fast_retries
 
 
 class FakeBulb:
@@ -76,7 +77,7 @@ def zengge_device() -> ZenggeDevice:
     config = ZenggeDevice.Config.model_validate(
         {"name": "bulb", "ip_address": "127.0.0.1"}
     )
-    return ZenggeDevice(device_core(), config)
+    return ZenggeDevice(device_context(), config)
 
 
 async def test_zengge_connects_when_activated_off_the_loop() -> None:

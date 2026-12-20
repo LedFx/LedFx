@@ -20,6 +20,7 @@ from ledfx.events import (
 )
 from ledfx.preview import CoreDeviceFrames, PreviewSampler
 from ledfx.virtuals import Virtual, VirtualManager
+from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
 
@@ -48,10 +49,13 @@ def make_virtual(ledfx: MagicMock, pixel_count: int = 10) -> Virtual:
 
 
 def make_device(ledfx: MagicMock) -> tuple[DeviceManager, Device]:
-    devices = DeviceManager(ledfx)
+    devices = DeviceManager(ledfx, context_of_core(ledfx))
     ledfx.devices = devices
     device = devices.create(
-        id="lamp", type="dummy", config={"name": "lamp", "pixel_count": 4}, ledfx=ledfx
+        id="lamp",
+        type="dummy",
+        config={"name": "lamp", "pixel_count": 4},
+        context=context_of_core(ledfx),
     )
     assert isinstance(device, Device)
     # No public way to elect a priority virtual without starting a renderer.

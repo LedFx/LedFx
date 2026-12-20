@@ -17,7 +17,7 @@ from ledfx.devices.lifx import LifxDevice
 from ledfx.devices.wled import WLEDDevice
 from ledfx.errors import NotFound
 from tests.test_api_validation_responses import _devices
-from tests.test_utilities.device_output import device_core
+from tests.test_utilities.device_context import device_context
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_lifx import a_mirror_on_the_network
 from tests.test_utilities.fake_wled import fake_wled
@@ -270,7 +270,7 @@ def segmented_wled() -> WLEDDevice:
             "create_segments": True,
         }
     )
-    return WLEDDevice(device_core(), config)
+    return WLEDDevice(device_context(), config)
 
 
 async def test_wled_has_a_part_for_each_segment() -> None:
@@ -305,21 +305,18 @@ async def test_a_wled_that_does_not_answer_is_added_without_its_segments(
 
 async def test_a_lifx_mirror_has_a_part_for_each_ring() -> None:
     """Both rings, every time: the VirtualManager skips a ring that has its
-    virtual already, by the ring's link to the device."""
-    core = device_core()
+    virtual already, by the ring's link to the device. The device does not
+    look its virtuals up."""
     config = LifxDevice.Config.model_validate(
         {"name": "Mirror", "ip_address": "127.0.0.1"}
     )
-    device = LifxDevice(core, config)
+    device = LifxDevice(device_context(), config)
     with a_mirror_on_the_network():
         await device.async_initialize()
     rings = [
         SubVirtual("front", "Front", "mdi:mirror", [(0, 24)], rows=1),
         SubVirtual("back", "Back", "mdi:mirror", [(25, 49)], rows=1),
     ]
-    assert await device.find_sub_virtuals() == rings
-
-    core.virtuals["mirror-front"] = MagicMock()
     assert await device.find_sub_virtuals() == rings
     await device.async_shutdown()
 

@@ -13,13 +13,15 @@ from ledfx.configuration.models import VirtualConfig
 from ledfx.devices.artnet import ArtNetDevice
 from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.virtuals import Virtual
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context_parts
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import core_device_frames
 
 
 async def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
-    core = device_core()
-    core.virtuals = MagicMock()
+    parts = device_context_parts()
+    # The virtual's own core: it finds the device through it.
+    virtual_core = MagicMock()
     rendering, callback = threading.Event(), threading.Event()
 
     class BoundedLock:
@@ -41,7 +43,7 @@ async def test_artnet_render_sends_while_configuration_waits_for_virtual() -> No
         receiver.bind(("127.0.0.1", 0))
         receiver.settimeout(2)
         device = ArtNetDevice(
-            core,
+            parts.context,
             ArtNetDevice.Config.model_validate(
                 {
                     "name": "Art-Net",
@@ -55,17 +57,18 @@ async def test_artnet_render_sends_while_configuration_waits_for_virtual() -> No
         device.__dict__["_id"] = "device"
         device._virtuals_objs = []
         virtual = Virtual(
-            core,
+            virtual_core,
             VirtualConfig.model_validate({"name": "attached"}),
-            device_frames=core_device_frames(core),
+            device_frames=core_device_frames(virtual_core),
         )
         virtual.__dict__["_id"] = "attached"
         virtual.is_device = device.id
         virtual._segments = [[device.id, 0, 0, False]]
-        core.devices.get.return_value = device
-        core.config_store.virtual_entry.return_value = None
-        core.virtuals.__iter__.return_value = (virtual.id,)
-        core.virtuals.get.return_value = virtual
+        virtual_core.devices.get.return_value = device
+        virtual_core.config_store.virtual_entry.return_value = None
+        virtual_core.virtuals.__iter__.return_value = (virtual.id,)
+        virtual_core.virtuals.get.return_value = virtual
+        parts.virtuals.by_id[virtual.id] = virtual
         lock = BoundedLock()
 
         def report_geometry(event: Event) -> None:
@@ -73,7 +76,7 @@ async def test_artnet_render_sends_while_configuration_waits_for_virtual() -> No
             if isinstance(event, DeviceGeometryChangedEvent):
                 callback.set()
 
-        core.events.fire_event.side_effect = report_geometry
+        parts.events.check_on_fire = report_geometry
 
         def render() -> None:
             with lock:

@@ -1,7 +1,6 @@
 import asyncio
 import ipaddress
 import logging
-from concurrent.futures import Executor
 from ipaddress import IPv4Address
 from typing import Annotated, Literal, Self
 
@@ -16,6 +15,7 @@ from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import AddressLookupDevice, Device
 from ledfx.devices.addresses import Host, OptionalHost, address_text
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import (
     FrameDropped,
@@ -31,18 +31,11 @@ class E131Output:
     it is open (sACN sync and keepalive packets). Loop only, except send."""
 
     def __init__(
-        self,
-        sender: E131Sender,
-        loop: asyncio.AbstractEventLoop,
-        executor: Executor | None,
-        device_name: str,
+        self, sender: E131Sender, context: DeviceContext, device_name: str
     ) -> None:
         self.sender = sender
-        self._loop = loop
-        self._executor = executor
+        self._context = context
         self._device_name = device_name
-        # The service call running in the executor, if any.
-        self._service_call: asyncio.Future[None] | None = None
         # Whether the last service call failed: only the first failure in a
         # row is a warning. Loop only.
         self._service_failing = False
@@ -50,7 +43,7 @@ class E131Output:
 
     def start_service(self) -> None:
         """Service the sender every 0.25 s until stop_service. Loop only."""
-        self._service_task = self._loop.create_task(
+        self._service_task = self._context.loop.create_task(
             self._service_every_quarter_second()
         )
 
@@ -67,37 +60,32 @@ class E131Output:
     async def stop_service(self) -> None:
         """Stop servicing the sender, and wait for a service call already
         running in the executor: cancelling cannot stop it, and the sender
-        must not close under it."""
-        if self._service_task is not None:
-            self._service_task.cancel()
-        running = self._service_call
-        if running is not None:
-            await asyncio.wait({running})
+        must not close under it (run_blocking waits for it)."""
+        service_task = self._service_task
+        if service_task is None:
+            return
+        service_task.cancel()
+        await asyncio.wait({service_task})
 
     async def _service_every_quarter_second(self) -> None:
         while True:
             await asyncio.sleep(0.25)
-            self._service_call = self._loop.run_in_executor(
-                self._executor, self.sender.service
-            )
-            self._service_call.add_done_callback(self._service_done)
             try:
-                await asyncio.shield(self._service_call)
-            except OSError:
-                pass  # _service_done logs it.
-            self._service_call = None
+                await self._context.run_blocking(self.sender.service)
+            except OSError as error:
+                self._log_service_failure(error)
+            else:
+                self._log_service_working()
 
-    def _service_done(self, call: asyncio.Future[None]) -> None:
+    def _log_service_working(self) -> None:
+        """Log a service call that worked after one that failed. Loop only."""
+        if self._service_failing:
+            self._service_failing = False
+            _LOGGER.info("E1.31 maintenance works again for %s", self._device_name)
+
+    def _log_service_failure(self, error: OSError) -> None:
         """Log a failed service call: a warning for the first in a row, then
-        debug, and info once one works again. Loop only."""
-        if call.cancelled():
-            return
-        error = call.exception()
-        if error is None:
-            if self._service_failing:
-                self._service_failing = False
-                _LOGGER.info("E1.31 maintenance works again for %s", self._device_name)
-            return
+        debug. Loop only."""
         _LOGGER.log(
             logging.DEBUG if self._service_failing else logging.WARNING,
             "E1.31 maintenance failed for %s: %s",
@@ -160,8 +148,8 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self._device_type = "e131"
         self._set_channel_layout()
 
@@ -229,10 +217,7 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
         universe's multicast group: as NativePacketDevice._make_sender,
         the sender the output wraps. Called with device_lock held."""
         return start_e131_output(
-            e131_sender(self.config, destination, self.name),
-            self._ledfx.loop,
-            self._ledfx.thread_executor,
-            self.name,
+            e131_sender(self.config, destination, self.name), self._context, self.name
         )
 
     @override
@@ -305,13 +290,10 @@ def e131_sender(
 
 
 def start_e131_output(
-    sender: E131Sender,
-    loop: asyncio.AbstractEventLoop,
-    executor: Executor | None,
-    device_name: str,
+    sender: E131Sender, context: DeviceContext, device_name: str
 ) -> E131Output:
     """The output for sender, serviced every 0.25 s until it stops. Loop
     only."""
-    output = E131Output(sender, loop, executor, device_name)
+    output = E131Output(sender, context, device_name)
     output.start_service()
     return output

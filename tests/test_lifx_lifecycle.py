@@ -22,7 +22,8 @@ from ledfx.devices.addresses import Host
 from ledfx.devices.lifx import LifxAnimatorOutput, LifxDevice
 from ledfx.devices.output_supervisor import OutputLost
 from ledfx.events import DeviceGeometryChangedEvent
-from tests.test_utilities.device_output import device_core, settle, use_fast_retries
+from tests.test_utilities.device_context import device_context, device_context_parts
+from tests.test_utilities.device_output import settle, use_fast_retries
 
 SERIAL = "d073d5000004"
 
@@ -134,7 +135,7 @@ def bulb_device() -> LifxDevice:
     config = LifxDevice.Config.model_validate(
         {"name": "bulb", "ip_address": "127.0.0.1", "refresh_rate": 30}
     )
-    return LifxDevice(device_core(), config)
+    return LifxDevice(device_context(), config)
 
 
 async def test_a_bulb_is_detected_once_then_powered_on_and_sent_each_colour() -> None:
@@ -204,7 +205,7 @@ async def test_a_bulb_that_moves_while_it_is_looked_up_is_detected_at_the_new_ad
     with a_bulb_on_the_network():
         device = bulb_device()
         lookups = AddressMovedDuringTheLookUp(device)
-        with patch("ledfx.devices.look_up", new=lookups.look_up):
+        with patch("ledfx.devices.context.look_up", new=lookups.look_up):
             await device.async_initialize()
         assert BULBS.found_at == [AddressMovedDuringTheLookUp.MOVED_TO]
         await device.async_shutdown()
@@ -215,12 +216,12 @@ async def test_a_detected_size_refits_the_virtuals() -> None:
         config = LifxDevice.Config.model_validate(
             {"name": "bulb", "ip_address": "127.0.0.1", "pixel_count": 5}
         )
-        core = device_core()
-        device = LifxDevice(core, config)
+        parts = device_context_parts()
+        device = LifxDevice(parts.context, config)
         await device.async_initialize()
         # A bulb has one pixel: its virtuals are fitted to that.
         assert device.pixel_count == 1
-        fired = [call.args[0] for call in core.events.fire_event.call_args_list]
+        fired = parts.events.fired
         refits = [
             event
             for event in fired

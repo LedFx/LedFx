@@ -12,7 +12,7 @@ import requests
 from ledfx.devices import DeviceManager
 from ledfx.devices.wled import WLEDDevice
 from ledfx.utils import WLED
-from tests.test_utilities.device_output import device_core
+from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
@@ -52,7 +52,7 @@ async def test_two_adds_of_one_wled_address_register_one_device() -> None:
     core = install_virtuals(fake_ledfx())
     core.loop = asyncio.get_running_loop()
     core.thread_executor = ThreadPoolExecutor(max_workers=2)
-    core.devices = DeviceManager(core)
+    core.devices = DeviceManager(core, context_of_core(core))
     both_requests_sent = threading.Barrier(2, timeout=2)
 
     def get(url: str, *, timeout: float) -> requests.Response:
@@ -71,7 +71,7 @@ async def test_two_adds_of_one_wled_address_register_one_device() -> None:
 
     with (
         patch("ledfx.utils.requests.get", side_effect=get),
-        patch("ledfx.devices.look_up", side_effect=resolve),
+        patch("ledfx.devices.context.look_up", side_effect=resolve),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
     ):
         outcomes = await asyncio.gather(
@@ -134,10 +134,10 @@ async def test_a_wled_that_reports_no_leds_is_not_added(
 ) -> None:
     core = install_virtuals(fake_ledfx())
     core.loop = asyncio.get_running_loop()
-    core.devices = DeviceManager(core)
+    core.devices = DeviceManager(core, context_of_core(core))
     with (
         patch("ledfx.utils.requests.get", side_effect=LedCountReply(count_json)),
-        patch("ledfx.devices.look_up", side_effect=resolve_to_one_address),
+        patch("ledfx.devices.context.look_up", side_effect=resolve_to_one_address),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
         pytest.raises(ValueError, match=f"reported {reported} LEDs"),
     ):
@@ -152,10 +152,10 @@ async def test_a_wled_add_compares_the_host_as_it_is_stored() -> None:
     # same device, even before either address was looked up by the device.
     core = install_virtuals(fake_ledfx())
     core.loop = asyncio.get_running_loop()
-    core.devices = DeviceManager(core)
+    core.devices = DeviceManager(core, context_of_core(core))
     with (
         patch("ledfx.utils.requests.get", side_effect=kitchen_reply),
-        patch("ledfx.devices.look_up", side_effect=resolve_to_one_address),
+        patch("ledfx.devices.context.look_up", side_effect=resolve_to_one_address),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
     ):
         await core.devices.add_new_device("wled", {"ip_address": "wled.local"})
@@ -168,7 +168,7 @@ async def test_a_wled_add_at_an_ipv6_address_gets_the_ipv4_guidance() -> None:
     core = install_virtuals(fake_ledfx())
     core.loop = asyncio.get_running_loop()
     core.thread_executor = None
-    core.devices = DeviceManager(core)
+    core.devices = DeviceManager(core, context_of_core(core))
     with pytest.raises(ValueError, match="IPv4 addresses only"):
         await core.devices.add_new_device("wled", {"ip_address": "::1"})
     stop_virtuals(core)
@@ -184,7 +184,7 @@ async def test_probing_a_wled_asks_only_for_its_info() -> None:
 
     # Never probed: initialising waits for the probe.
     device = WLEDDevice(
-        device_core(),
+        device_context(),
         WLEDDevice.Config.model_validate(
             {"name": "kitchen", "ip_address": "127.0.0.1"}
         ),
@@ -212,7 +212,7 @@ async def test_a_wled_that_was_never_probed_still_answers_for_its_nodes() -> Non
         return no_nodes_reply(url, timeout=timeout)
 
     device = WLEDDevice(
-        device_core(),
+        device_context(),
         WLEDDevice.Config.model_validate(
             {"name": "kitchen", "ip_address": "wled-kitchen.local", "pixel_count": 30}
         ),

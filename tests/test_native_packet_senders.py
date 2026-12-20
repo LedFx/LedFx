@@ -21,6 +21,7 @@ from ledfx_senders import (
 
 from ledfx.devices import Device
 from ledfx.devices.addresses import address_text
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.native_packet import (
     NativePacketDevice,
@@ -37,8 +38,8 @@ from tests.native_sender_helpers import (
     native_sender,
     sender_that_receives,
 )
+from tests.test_utilities.device_context import device_context, device_context_parts
 from tests.test_utilities.device_output import (
-    device_core,
     settle,
     use_fast_retries,
 )
@@ -52,10 +53,11 @@ TDevice = TypeVar(
 RETRY_WAIT_S = 3
 
 
-def device(cls: type[TDevice]) -> TDevice:
-    """A device of cls on the test's running loop. Call from an async test."""
+def device(cls: type[TDevice], context: DeviceContext | None = None) -> TDevice:
+    """A device of cls on the test's running loop, given context or a new
+    one. Call from an async test."""
     d = cls(
-        device_core(),
+        context if context is not None else device_context(),
         cls.config_model().model_validate(
             {"name": "test", "ip_address": "127.0.0.1", "pixel_count": 1}
         ),
@@ -195,8 +197,8 @@ async def test_a_stored_config_that_cannot_build_a_sender_waits_for_a_change(
     # Stored before the check existed: more pixels than one OPC frame
     # holds. It can never open, so it is not retried until it changes.
     d = OpenPixelControl(
-        device_core(),
-        OpenPixelControl.config_model().model_validate(
+        device_context(),
+        OpenPixelControl.Config.model_validate(
             {"name": "test", "ip_address": "127.0.0.1", "pixel_count": 21835}
         ),
     )
@@ -261,7 +263,7 @@ async def test_pending_resolution_cannot_resurrect(
 
     senders = CaptureSenders(d)
     with (
-        patch("ledfx.devices.look_up", side_effect=resolve),
+        patch("ledfx.devices.context.look_up", side_effect=resolve),
         patch.object(d, "_make_sender", side_effect=senders.make_sender),
     ):
         d.activate()
@@ -281,7 +283,8 @@ async def test_virtual_callbacks_run_outside_ownership(
     | type[OSCServerDevice]
     | type[UDPRealtimeDevice],
 ) -> None:
-    d = device(cls)
+    parts = device_context_parts()
+    d = device(cls, parts.context)
 
     def check(event: Event) -> None:
         # The device's callback into the virtuals is now the geometry event.
@@ -290,9 +293,9 @@ async def test_virtual_callbacks_run_outside_ownership(
             assert acquired
             pool.submit(d.device_lock.release).result(timeout=2)
 
-    d._ledfx.events.fire_event.side_effect = check
+    parts.events.check_on_fire = check
     d.update_config({"name": "changed"})
-    d._ledfx.events.fire_event.assert_called_once()
+    assert len(parts.events.fired) == 1
 
 
 class QuietSpellClock:
@@ -311,13 +314,14 @@ async def test_ddp_offline_and_recovery_events(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr("ledfx.devices.native_packet.QUIET_BEFORE_REACHABLE_S", 2.0)
     clock = QuietSpellClock()
     monkeypatch.setattr("ledfx.devices.native_packet.reachability_clock", clock.time)
-    d = device(DDPDevice)
+    parts = device_context_parts()
+    d = device(DDPDevice, parts.context)
     senders = CaptureSenders(d)
     with patch.object(d, "_make_sender", side_effect=senders.make_sender):
         d.activate()
         await settle(d)
         # Count only the events the failed and recovered sends fire.
-        d._ledfx.events.fire_event.reset_mock()
+        parts.events.fired.clear()
         [sender] = senders.built
         with patch.object(sender, "send", side_effect=OSError("UDP failed")):
             d.flush(np.zeros((1, 3)))
@@ -326,7 +330,7 @@ async def test_ddp_offline_and_recovery_events(monkeypatch: pytest.MonkeyPatch):
         # The event fires on the loop.
         assert not d.online and senders.built == [sender] and not sender.closed
         await asyncio.sleep(0)
-        assert d._ledfx.events.fire_event.call_count == 1
+        assert len(parts.events.fired) == 1
         clock.now = 1.9  # just short of the quiet spell
         d.flush(np.zeros((1, 3)))
         assert not d.online
@@ -334,7 +338,7 @@ async def test_ddp_offline_and_recovery_events(monkeypatch: pytest.MonkeyPatch):
         d.flush(np.zeros((1, 3)))
         assert d.online
         await asyncio.sleep(0)
-        assert d._ledfx.events.fire_event.call_count == 2
+        assert len(parts.events.fired) == 2
         d.deactivate()
         await settle(d)
 
@@ -383,8 +387,8 @@ async def test_close_waits_for_inflight_send(
 
 async def test_wled_delegates_to_native_ddp_loopback():
     d = WLEDDevice(
-        device_core(),
-        WLEDDevice.config_model().model_validate(
+        device_context(),
+        WLEDDevice.Config.model_validate(
             {
                 "name": "wled",
                 "ip_address": "127.0.0.1",
@@ -428,8 +432,8 @@ def test_shared_base_is_not_registered():
 
 async def test_wled_udp_uses_native_sender_and_full_static_refresh() -> None:
     d = WLEDDevice(
-        device_core(),
-        WLEDDevice.config_model().model_validate(
+        device_context(),
+        WLEDDevice.Config.model_validate(
             {
                 "name": "test",
                 "ip_address": "127.0.0.1",
@@ -478,7 +482,9 @@ async def test_unchanged_dns_preserves_native_sender_and_frame(
     pixels[:] = [[17, 34, 51]]
     d.flush(pixels)
     try:
-        with patch("ledfx.devices.look_up", return_value=IPv4Address("127.0.0.1")):
+        with patch(
+            "ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")
+        ):
             await d.resolve_address()
             await settle(d)
         # No sender was built for the unchanged address.
@@ -511,7 +517,7 @@ async def test_native_stateful_resolved_destination_change(
         pixels[:] = [[17, 34, 51]]
         try:
             with patch(
-                "ledfx.devices.look_up",
+                "ledfx.devices.context.look_up",
                 return_value=IPv4Address("127.0.0.2"),
             ):
                 await d.resolve_address()
@@ -640,7 +646,7 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline(
     try:
         with (
             patch(
-                "ledfx.devices.look_up",
+                "ledfx.devices.context.look_up",
                 return_value=IPv4Address("127.0.0.2"),
             ),
             patch.object(d, "_make_sender", side_effect=OSError("candidate failed")),
@@ -666,7 +672,7 @@ async def test_a_failed_refresh_leaves_a_streaming_device_online() -> None:
         d.activate()
         await settle(d)
         with patch(
-            "ledfx.devices.look_up",
+            "ledfx.devices.context.look_up",
             new=AsyncMock(side_effect=OutputNotReady("DNS failed")),
         ):
             await d.resolve_address()
@@ -689,7 +695,7 @@ async def test_a_refresh_that_finds_a_new_address_looks_it_up_once() -> None:
     with patch.object(d, "_make_sender", side_effect=CaptureSenders(d).make_sender):
         d.activate()
         await settle(d)
-        with patch("ledfx.devices.look_up", side_effect=resolve):
+        with patch("ledfx.devices.context.look_up", side_effect=resolve):
             await d.resolve_address()
             await settle(d)
         assert lookups == ["127.0.0.1"] and d.destination == IPv4Address("127.0.0.2")
@@ -707,7 +713,8 @@ async def test_a_sender_whose_every_send_fails_is_built_again(
     monkeypatch.setattr("ledfx.devices.native_packet.FAILING_BEFORE_LOST_S", 10.0)
     clock = QuietSpellClock()
     monkeypatch.setattr("ledfx.devices.native_packet.reachability_clock", clock.time)
-    d = device(DDPDevice)
+    parts = device_context_parts()
+    d = device(DDPDevice, parts.context)
     senders = CaptureSenders(d)
     with patch.object(d, "_make_sender", side_effect=senders.make_sender):
         d.activate()
@@ -721,7 +728,7 @@ async def test_a_sender_whose_every_send_fails_is_built_again(
             assert senders.built == [stale] and not d.online
             await asyncio.sleep(0)
             # Count only what the rebuild announces from here on.
-            d._ledfx.events.fire_event.reset_mock()
+            parts.events.fired.clear()
             clock.now = 10.0
             d.flush(np.zeros((1, 3)))
         async with asyncio.timeout(RETRY_WAIT_S):
@@ -734,10 +741,10 @@ async def test_a_sender_whose_every_send_fails_is_built_again(
             d.flush(np.zeros((1, 3)))
         # Still out of reach: offline throughout, and nothing announced.
         await asyncio.sleep(0)
-        assert not d.online and d._ledfx.events.fire_event.call_count == 0
+        assert not d.online and len(parts.events.fired) == 0
         clock.now = 12.0
         assert sender_that_receives(d, senders.built) is fresh
         await asyncio.sleep(0)
-        assert d.online and d._ledfx.events.fire_event.call_count == 1
+        assert d.online and len(parts.events.fired) == 1
         d.deactivate()
         await settle(d)

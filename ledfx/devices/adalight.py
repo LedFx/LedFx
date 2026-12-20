@@ -12,6 +12,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import SerialDevice
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OutputLost
 
 _LOGGER = logging.getLogger(__name__)
@@ -65,8 +66,8 @@ class AdalightDevice(SerialDevice[AdalightOutput]):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self._device_type = "Adalight"
 
     @override

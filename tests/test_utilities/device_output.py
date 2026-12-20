@@ -1,9 +1,7 @@
 """Helpers for tests of devices whose output an OutputSupervisor opens
 and closes on the event loop."""
 
-import asyncio
 from typing import Protocol
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -20,16 +18,6 @@ def use_fast_retries(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "ledfx.devices.output_supervisor.RETRY_DELAYS", FAST_RETRY_DELAYS
     )
-
-
-def device_core() -> MagicMock:
-    """A core for a device under test: the test's running loop, its
-    default executor, and no virtuals. Call it from an async test."""
-    core = MagicMock()
-    core.loop = asyncio.get_running_loop()
-    core.thread_executor = None
-    core.virtuals = dict[str, object]()
-    return core
 
 
 class SupervisedDevice(Protocol):

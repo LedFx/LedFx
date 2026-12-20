@@ -15,7 +15,8 @@ from typing_extensions import override
 import ledfx.devices.launchpad_lib as launchpad
 from ledfx.devices import SubVirtual
 from ledfx.devices.launchpad import LaunchpadDevice, LaunchpadModel
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 
 
 class PadRecord:
@@ -91,7 +92,7 @@ def launchpad_device(create_segments: bool = False) -> LaunchpadDevice:
     config = LaunchpadDevice.Config.model_validate(
         {"name": "pad", "pixel_count": 4, "create_segments": create_segments}
     )
-    return LaunchpadDevice(device_core(), config)
+    return LaunchpadDevice(device_context(), config)
 
 
 async def test_a_launchpad_opens_off_the_loop_and_gets_each_frame() -> None:

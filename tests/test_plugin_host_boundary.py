@@ -1,14 +1,14 @@
 """Plugin-host ratchet (sibling of test_config_boundary and
-test_effect_boundary): devices and effects use only what their host offers.
+test_effect_boundary): effects use only what their host offers.
 
-ledfx/plugin_host.py names what a plugin may use of the core: DeviceHost
-for ledfx/devices/**, EffectHost for ledfx/effects/**. The allowed members
+ledfx/plugin_host.py names what an effect may use of the core: EffectHost
+for ledfx/effects/**. Devices get a DeviceContext, not the core, and have
+no host to check. The allowed members
 are read from those Protocols, and the members of a lookup (``virtuals``,
 ``devices``, ``colors``) from the lookup Protocol its property returns, so
 the Protocol is the one list.
 
-An AST walk over the plugin code in ledfx/devices/** and ledfx/effects/**
-counts, per file:
+An AST walk over the plugin code in ledfx/effects/** counts, per file:
 - config-store: any ``.config_store`` attribute;
 - outside-host: a member read off the core (``self._ledfx.x``, ``ledfx.x``,
   as test_config_boundary recognises the core) that the host does not
@@ -54,7 +54,7 @@ import pytest
 from typing_extensions import get_protocol_members, is_protocol
 
 import ledfx.plugin_host
-from ledfx.plugin_host import DeviceHost, EffectHost
+from ledfx.plugin_host import EffectHost
 from tests.test_utilities.boundary_scan import (
     ROOT,
     config_writes,
@@ -73,12 +73,10 @@ from tests.test_utilities.boundary_scan import (
 ALLOWLIST = Path(__file__).with_name("plugin_host_boundary_allowlist.txt")
 # Directory -> the host its plugins receive.
 HOSTS: dict[str, type] = {
-    "ledfx/devices/": DeviceHost,
     "ledfx/effects/": EffectHost,
 }
 # module -> classes in it that are not plugins, and what they are.
 NOT_PLUGINS = {
-    "ledfx/devices/__init__.py": {"DeviceManager": "the DeviceManager"},
     "ledfx/effects/__init__.py": {"EffectRegistry": "the EffectRegistry"},
     "ledfx/effects/audio.py": {
         "AudioInputSource": "the audio source (step 5 gives it one owner)",
@@ -207,7 +205,7 @@ def scan() -> dict[str, int]:
     ("source", "host", "expected"),
     [
         # config-store, from any receiver
-        ("self._ledfx.config_store.request_save()", DeviceHost, {"config-store": 1}),
+        ("self._ledfx.config_store.request_save()", EffectHost, {"config-store": 1}),
         ("store = ledfx.config_store", EffectHost, {"config-store": 1}),
         (
             "self.effect._ledfx.config_store.request_save()",
@@ -215,43 +213,40 @@ def scan() -> dict[str, int]:
             {"config-store": 1},
         ),
         # outside-host: a member the host does not offer
-        ("x = self._ledfx.scenes", DeviceHost, {"outside-host": 1}),
-        ("x = self._ledfx.audio", DeviceHost, {"outside-host": 1}),
+        ("x = self._ledfx.scenes", EffectHost, {"outside-host": 1}),
         ("x = self._ledfx.audio", EffectHost, {"outside-host": 1}),
         ("x = ledfx.preview_sampler", EffectHost, {"outside-host": 1}),
         (
             "x = self._ledfx.virtuals.check_and_deactivate_devices",
-            DeviceHost,
+            EffectHost,
             {"outside-host": 1},
         ),
         # manager-call: the same, called or called on
         ("self._ledfx.scenes.activate(i)", EffectHost, {"manager-call": 1}),
-        ("self._ledfx.virtuals.create(id=i)", DeviceHost, {"manager-call": 1}),
+        ("self._ledfx.virtuals.create(id=i)", EffectHost, {"manager-call": 1}),
         ("self._ledfx.colors.pop('a')", EffectHost, {"manager-call": 1}),
         ("self._ledfx.devices.destroy(i)", EffectHost, {"manager-call": 1}),
         # host-write: a store to a member of the core
         ("self._ledfx.audio = source", EffectHost, {"host-write": 1}),
-        ("ledfx.virtuals = v", DeviceHost, {"host-write": 1}),
+        ("ledfx.virtuals = v", EffectHost, {"host-write": 1}),
         # config-write: through the core's config
-        ("self._ledfx.config.virtuals.append(e)", DeviceHost, {"config-write": 1}),
+        ("self._ledfx.config.virtuals.append(e)", EffectHost, {"config-write": 1}),
         ("self._ledfx.config.port = 1", EffectHost, {"config-write": 1}),
         # private: state another component owns
         ("x = self._ledfx.virtuals._virtuals", EffectHost, {"private": 1}),
-        ("x = self._ledfx._load_sendspin_servers", DeviceHost, {"private": 1}),
-        ("virtual.activate_segments(virtual._segments)", DeviceHost, {"private": 1}),
+        ("x = self._ledfx._load_sendspin_servers", EffectHost, {"private": 1}),
+        ("virtual.activate_segments(virtual._segments)", EffectHost, {"private": 1}),
         ("x = self._virtual._active", EffectHost, {"private": 1}),
         ("x = self.audio._config.min_volume", EffectHost, {"private": 1}),
         ("x = self._audio._frequency_domain", EffectHost, {"private": 1}),
         ("x = data._tempo.get_bpm()", EffectHost, {"private": 1}),
         # allowed: what the host offers, and the plugin's own state
-        ("self._ledfx.loop.call_soon_threadsafe(f)", DeviceHost, {}),
-        ("self._ledfx.thread_executor.submit(f)", DeviceHost, {}),
+        ("self._ledfx.loop.call_soon_threadsafe(f)", EffectHost, {}),
         ("self._ledfx.events.fire_event(e)", EffectHost, {}),
-        ("self._ledfx.preview_sampler.submit(True, i, f, 1)", DeviceHost, {}),
-        ("x = self._ledfx.config.flush_on_deactivate", DeviceHost, {}),
+        ("x = self._ledfx.config.flush_on_deactivate", EffectHost, {}),
         ("x = self._ledfx.virtuals.get(i)", EffectHost, {}),
-        ("for v in self._ledfx.virtuals.values(): pass", DeviceHost, {}),
-        ("for i in self._ledfx.virtuals: pass", DeviceHost, {}),
+        ("for v in self._ledfx.virtuals.values(): pass", EffectHost, {}),
+        ("for i in self._ledfx.virtuals: pass", EffectHost, {}),
         ("x = self._ledfx.devices.get(i)", EffectHost, {}),
         ("x = self._ledfx.colors.get_all(merged=False)", EffectHost, {}),
         ("x = self._ledfx.config_dir\nx = self._ledfx.audio_service", EffectHost, {}),
@@ -265,7 +260,7 @@ def scan() -> dict[str, int]:
         # not counted: private state no other component owns
         (
             "x = device._destination\nx = self.game._stack\nx = T._fields",
-            DeviceHost,
+            EffectHost,
             {},
         ),
     ],
@@ -275,15 +270,7 @@ def test_rules(source: str, host: type, expected: dict[str, int]) -> None:
 
 
 def test_the_allowed_members_come_from_the_protocols() -> None:
-    assert host_members(DeviceHost) == {
-        "loop",
-        "thread_executor",
-        "events",
-        "preview_sampler",
-        "config",
-        "virtuals",
-    }
-    assert lookup_members(DeviceHost, "virtuals") == {
+    assert lookup_members(EffectHost, "virtuals") == {
         "get",
         "own_virtual",
         "values",

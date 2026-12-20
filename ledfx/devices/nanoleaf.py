@@ -17,6 +17,7 @@ from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.addresses import Host, address_text
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.loop_thread import call_on_loop
 
@@ -317,8 +318,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self._device_type = "Nanoleaf"
         # Opened with the first request to the panel; loop only.
         self._session: aiohttp.ClientSession | None = None
@@ -391,9 +392,11 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         session = self._http()
         if sync_mode == "TCP":
             output = NanoleafTcpOutput(
-                session, url, version, panel_ids, self._ledfx.loop, attempt
+                session, url, version, panel_ids, self._context.loop, attempt
             )
-            output.sending = self._ledfx.loop.create_task(self._send_tcp_frames(output))
+            output.sending = self._context.loop.create_task(
+                self._send_tcp_frames(output)
+            )
             return output
         try:
             reply = await put_udp_command(session, url, version)

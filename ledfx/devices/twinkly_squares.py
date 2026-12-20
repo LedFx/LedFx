@@ -13,6 +13,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, Preparation
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
@@ -107,8 +108,8 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self._device_type = "TwinklySquares"
         # What the device reported, once it has been probed.
         self._layout: TwinklyLayout | None = None
@@ -149,10 +150,10 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         # Outside the device locks, as update_config fires it: a new LED
         # count has the VirtualManager fit the virtuals on this device.
         if self.pixel_count != old_pixel_count:
-            self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
+            self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))
         # The VirtualManager gives the grid's rows to the device's own
         # virtual and saves them.
-        self._ledfx.events.fire_event(
+        self._context.events.fire_event(
             DeviceGeometryChangedEvent(self.id, rows=layout.height)
         )
 

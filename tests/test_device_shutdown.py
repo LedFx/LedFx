@@ -13,11 +13,12 @@ from typing_extensions import override
 
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import Device, DeviceManager, shut_down
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.output_supervisor import OpenAttempt, Output
-from ledfx.plugin_host import DeviceHost
 from ledfx.utils import BaseRegistry
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import context_of_core, device_context
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -40,9 +41,9 @@ class OutputDevice(Device):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx: DeviceHost, steps: list[str]) -> None:
+    def __init__(self, context: DeviceContext, steps: list[str]) -> None:
         config = OutputDevice.Config.model_validate({"name": "output"})
-        super().__init__(ledfx, config)
+        super().__init__(context, config)
         self.steps = steps
 
     @override
@@ -65,7 +66,7 @@ class DrainingDevice(OutputDevice):
 
 async def test_shutdown_stops_the_output_before_draining() -> None:
     steps: list[str] = []
-    device = DrainingDevice(device_core(), steps)
+    device = DrainingDevice(device_context(), steps)
     device.activate()
     await settle(device)
     await device.async_shutdown()
@@ -77,7 +78,9 @@ async def test_a_device_without_hooks_shuts_down_quietly() -> None:
     class PlainDevice(Device):
         pass
 
-    device = PlainDevice(device_core(), Device.Config.model_validate({"name": "plain"}))
+    device = PlainDevice(
+        device_context(), Device.Config.model_validate({"name": "plain"})
+    )
     await device.async_shutdown()
 
 
@@ -92,13 +95,13 @@ async def test_devices_shut_down_together(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(DummyDevice, "_drain", drain_for_a_while)
     ledfx = fake_ledfx()
     ledfx.loop = asyncio.get_running_loop()
-    manager = DeviceManager(ledfx)
+    manager = DeviceManager(ledfx, context_of_core(ledfx))
     for number in range(3):
         manager.create(
             id=f"strip-{number}",
             type="dummy",
             config={"name": f"strip {number}", "pixel_count": 1},
-            ledfx=ledfx,
+            context=context_of_core(ledfx),
         )
     started = time.monotonic()
     await manager.async_shutdown_devices()
@@ -119,7 +122,7 @@ class HungDrainDevice(OutputDevice):
 async def test_a_hung_drain_does_not_hold_up_shutdown(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    device = HungDrainDevice(device_core(), [])
+    device = HungDrainDevice(device_context(), [])
     with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
         # Bounded by the test too, so a regression fails instead of hanging.
         await asyncio.wait_for(shut_down(device), timeout=2)
@@ -141,7 +144,7 @@ class BlockingDrainDevice(OutputDevice):
 async def test_a_blocking_drain_does_not_hold_up_shutdown(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    device = BlockingDrainDevice(device_core(), [])
+    device = BlockingDrainDevice(device_context(), [])
     started = time.monotonic()
     with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
         await shut_down(device)
@@ -157,7 +160,7 @@ class LateFailingDrainDevice(OutputDevice):
     SHUTDOWN_TIMEOUT_S = 0.1
 
     def __init__(self) -> None:
-        super().__init__(device_core(), [])
+        super().__init__(device_context(), [])
         self.let_drain_finish = asyncio.Event()
 
     @override

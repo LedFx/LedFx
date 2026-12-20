@@ -20,6 +20,7 @@ from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
+from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -37,7 +38,7 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     ledfx.preview_sampler.wants.return_value = False
     ledfx.events = Events(ledfx)
     # The order LedFxCore.async_start builds them in.
-    ledfx.devices = DeviceManager(ledfx)
+    ledfx.devices = DeviceManager(ledfx, context_of_core(ledfx))
     ledfx.effects = EffectRegistry(ledfx)
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
@@ -52,7 +53,7 @@ def recording_device(
         id="strip",
         type="dummy",
         config={"name": "strip", "pixel_count": 10},
-        ledfx=core,
+        context=context_of_core(core),
     )
     assert isinstance(device, Device)
     frames: list[NDArray[np.float64]] = []

@@ -22,6 +22,7 @@ from ledfx.errors import Conflict, Invalid
 from ledfx.preview import PreviewSampler
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _devices
+from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -52,7 +53,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
             id=device_id,
             type="dummy",
             config={"name": device_id, "pixel_count": pixel_count},
-            ledfx=core,
+            context=context_of_core(core),
         )
     add_virtual(
         core, "kitchen-1", "Kitchen", [["kitchen", 0, 49, False]], is_device="kitchen"
@@ -116,7 +117,7 @@ def test_a_gap_device_keeps_no_virtual_from_running(ledfx: MagicMock) -> None:
         id=DeviceIdStr("gap-1"),
         type="dummy",
         config={"name": "gap-1", "pixel_count": 10},
-        ledfx=ledfx,
+        context=context_of_core(ledfx),
     )
     add_virtual(
         ledfx, "above", "above", [["kitchen", 0, 4, False], ["gap-1", 0, 9, False]]

@@ -17,6 +17,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import Device, DeviceManager, Preparation
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
@@ -24,13 +25,13 @@ from ledfx.devices.output_supervisor import (
     OutputNotReady,
     OutputSupervisor,
 )
-from ledfx.plugin_host import DeviceHost
 from ledfx.utils import BaseRegistry
+from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import (
-    device_core,
     settle,
     use_fast_retries,
 )
+from tests.test_utilities.fake_ledfx import fake_ledfx
 
 # Seconds a test waits for the first retry, which comes after 1 s.
 RETRY_WAIT_S = 3
@@ -74,8 +75,8 @@ class StripDevice(Device[RecordingOutput]):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx: DeviceHost, config: Config) -> None:
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self.steps: list[str] = []
         self.opened: list[RecordingOutput] = []
         self.prepare_errors: list[Exception] = []
@@ -121,7 +122,7 @@ class StripDevice(Device[RecordingOutput]):
 def strip() -> StripDevice:
     """A strip device on the test's running loop."""
     config = StripDevice.Config.model_validate({"name": "strip", "pixel_count": 2})
-    return StripDevice(device_core(), config)
+    return StripDevice(device_context(), config)
 
 
 def frame(value: int = 1) -> NDArray[np.float64]:
@@ -178,7 +179,7 @@ class RenderingDuringUpdate(StripDevice):
 
 async def test_the_old_output_gets_no_frame_once_the_new_config_is_visible() -> None:
     config = StripDevice.Config.model_validate({"name": "strip", "pixel_count": 2})
-    device = RenderingDuringUpdate(device_core(), config)
+    device = RenderingDuringUpdate(device_context(), config)
     device.activate()
     await settle(device)
     device.update_config({"pixel_count": 3})
@@ -384,14 +385,16 @@ def test_the_template_methods_are_final() -> None:
 
 
 async def test_a_removed_device_is_shut_down() -> None:
-    core = device_core()
-    devices = DeviceManager(core)
+    core = fake_ledfx()
+    core.loop = asyncio.get_running_loop()
+    context = device_context()
+    devices = DeviceManager(core, context)
     core.devices = devices
     device = devices.create(
         id="dummy",
         type="dummy",
         config={"name": "dummy", "pixel_count": 2},
-        ledfx=core,
+        context=context,
     )
     assert isinstance(device, DummyDevice)
     device.activate()

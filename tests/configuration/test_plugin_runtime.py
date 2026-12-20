@@ -8,6 +8,7 @@ from ledfx.configuration.lenient import Quarantine
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.utils import BaseRegistry
 from tests.configuration.model_schema import _registry_classes
+from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 if TYPE_CHECKING:
@@ -102,7 +103,7 @@ def test_unavailable_serial_port_still_loads_and_keeps_stored_value() -> None:
         type="adalight",
         id="strip",
         config=stored,
-        ledfx=ledfx,
+        context=context_of_core(ledfx),
         lenient=quarantine,
         lenient_entry=entry,
     )
@@ -131,7 +132,7 @@ def test_lenient_repair_is_written_back_to_its_device_entry() -> None:
         type="dummy",
         id="strip",
         config=dict(entry.config),
-        ledfx=ledfx,
+        context=context_of_core(ledfx),
         lenient=quarantine,
         lenient_entry=entry,
     )
@@ -157,7 +158,7 @@ def test_lenient_repair_is_not_written_back_when_quarantine_failed() -> None:
         type="dummy",
         id="strip",
         config=dict(entry.config),
-        ledfx=ledfx,
+        context=context_of_core(ledfx),
         lenient=quarantine,
         lenient_entry=entry,
     )
@@ -179,7 +180,7 @@ def test_unchanged_valid_config_is_not_written_back() -> None:
         type="dummy",
         id="strip",
         config=dict(stored),
-        ledfx=ledfx,
+        context=context_of_core(ledfx),
         lenient=quarantine,
         lenient_entry=entry,
     )
@@ -187,7 +188,7 @@ def test_unchanged_valid_config_is_not_written_back() -> None:
     ledfx.config_store.request_save.assert_not_called()
 
 
-def _dummy_device(ledfx: object) -> "Device":
+def _dummy_device(ledfx: MagicMock) -> "Device":
     from ledfx.devices import Device
     from ledfx.utils import RegistryLoader
 
@@ -195,7 +196,7 @@ def _dummy_device(ledfx: object) -> "Device":
         type="dummy",
         id="strip",
         config={"name": "Strip", "pixel_count": 10},
-        ledfx=ledfx,
+        context=context_of_core(ledfx),
     )
     assert device is not None
     return device
@@ -230,7 +231,7 @@ def test_e131_derives_channel_count_and_universe_end() -> None:
     device = RegistryLoader(ledfx, Device, "ledfx.devices").create(
         type="e131",
         config={"name": "E", "ip_address": "10.0.0.9", "pixel_count": 200},
-        ledfx=ledfx,
+        context=context_of_core(ledfx),
     )
     assert device is not None
     assert getattr(device.config, "channel_count") == 600  # noqa: B009
@@ -292,7 +293,7 @@ async def test_wled_boot_keeps_the_stored_custom_name() -> None:
         {"devices": [{"id": "strip", "type": "wled", "config": dict(config)}]}
     )
     device = RegistryLoader(ledfx, Device, "ledfx.devices").create(
-        type="wled", id="strip", config=config, ledfx=ledfx
+        type="wled", id="strip", config=config, context=context_of_core(ledfx)
     )
     assert device is not None
     wled = MagicMock()

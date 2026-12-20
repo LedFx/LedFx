@@ -13,10 +13,11 @@ from numpy.typing import NDArray
 from typing_extensions import override
 
 from ledfx.devices import NetworkedDevice, Preparation
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
-from ledfx.plugin_host import DeviceHost
 from ledfx.utils import BaseRegistry
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 
 
 class AddressedOutput:
@@ -38,8 +39,8 @@ class AddressedOutput:
 class PlainNetworkedDevice(NetworkedDevice[AddressedOutput]):
     """A networked device that only connects, as Govee or OpenRGB."""
 
-    def __init__(self, ledfx: DeviceHost, config: NetworkedDevice.Config) -> None:
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: NetworkedDevice.Config) -> None:
+        super().__init__(context, config)
         self.opened: list[AddressedOutput] = []
         self.prepared = 0
 
@@ -62,12 +63,12 @@ def plain_device(address: str) -> PlainNetworkedDevice:
     config = PlainNetworkedDevice.Config.model_validate(
         {"name": "plain", "ip_address": address, "pixel_count": 1}
     )
-    return PlainNetworkedDevice(device_core(), config)
+    return PlainNetworkedDevice(device_context(), config)
 
 
 async def test_a_lookup_publishes_the_resolved_address() -> None:
     device = plain_device("first.local")
-    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.1")):
+    with patch("ledfx.devices.context.look_up", return_value=IPv4Address("10.0.0.1")):
         await device.resolve_address()
     assert device.destination == IPv4Address("10.0.0.1")
     assert device.online
@@ -82,7 +83,7 @@ async def test_a_lookup_superseded_by_a_new_address_does_not_publish() -> None:
         await release_lookup.wait()
         return IPv4Address("10.0.0.1")
 
-    with patch("ledfx.devices.look_up", side_effect=slow_lookup):
+    with patch("ledfx.devices.context.look_up", side_effect=slow_lookup):
         lookup = asyncio.create_task(device.resolve_address())
         await lookup_started.wait()
         device.update_config({"ip_address": "second.local"})
@@ -93,7 +94,9 @@ async def test_a_lookup_superseded_by_a_new_address_does_not_publish() -> None:
 
 async def test_a_failed_lookup_marks_the_device_offline() -> None:
     device = plain_device("missing.local")
-    with patch("ledfx.devices.look_up", side_effect=OutputNotReady("DNS failed")):
+    with patch(
+        "ledfx.devices.context.look_up", side_effect=OutputNotReady("DNS failed")
+    ):
         await device.resolve_address()
     assert not device.online
 
@@ -119,7 +122,7 @@ def test_every_networked_device_updates_its_config_under_its_device_lock() -> No
 
 async def test_activate_connects_to_the_address_the_lookup_found() -> None:
     device = plain_device("strip.local")
-    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.1")):
+    with patch("ledfx.devices.context.look_up", return_value=IPv4Address("10.0.0.1")):
         device.activate()
         await settle(device)
     assert [output.destination for output in device.opened] == [IPv4Address("10.0.0.1")]
@@ -131,13 +134,15 @@ async def test_activate_connects_to_the_address_the_lookup_found() -> None:
 
 async def test_an_unresolved_address_is_retried_while_wanted() -> None:
     device = plain_device("strip.local")
-    with patch("ledfx.devices.look_up", side_effect=OutputNotReady("DNS failed")):
+    with patch(
+        "ledfx.devices.context.look_up", side_effect=OutputNotReady("DNS failed")
+    ):
         device.activate()
         await settle(device)
     assert device.opened == [] and not device.online
     assert device.is_active()
     # A lookup that finds the device retries at once, without the backoff.
-    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.1")):
+    with patch("ledfx.devices.context.look_up", return_value=IPv4Address("10.0.0.1")):
         await device.resolve_address()
         await settle(device)
     assert [output.destination for output in device.opened] == [IPv4Address("10.0.0.1")]
@@ -166,13 +171,13 @@ async def test_a_new_address_prepares_the_device_again_and_reopens() -> None:
 
 async def test_a_lookup_that_finds_a_new_address_reopens_the_output() -> None:
     device = plain_device("strip.local")
-    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.1")):
+    with patch("ledfx.devices.context.look_up", return_value=IPv4Address("10.0.0.1")):
         device.activate()
         await settle(device)
         await device.resolve_address()
         await settle(device)
     assert len(device.opened) == 1
-    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.2")):
+    with patch("ledfx.devices.context.look_up", return_value=IPv4Address("10.0.0.2")):
         await device.resolve_address()
         # The output open to the old address gets no more frames.
         assert device.destination == IPv4Address("10.0.0.2")
@@ -192,14 +197,14 @@ async def test_a_refresh_that_finds_the_host_at_a_new_address_prepares_it_again(
     None
 ):
     device = plain_device("strip.local")
-    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.1")):
+    with patch("ledfx.devices.context.look_up", return_value=IPv4Address("10.0.0.1")):
         device.activate()
         await settle(device)
         # The same address again: nothing to probe again.
         await device.resolve_address()
         await settle(device)
     assert device.prepared == 1
-    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.2")):
+    with patch("ledfx.devices.context.look_up", return_value=IPv4Address("10.0.0.2")):
         await device.resolve_address()
         await settle(device)
     # The host now answers at another IP, which may be another device.
@@ -216,7 +221,7 @@ async def test_a_reopen_that_finds_the_host_at_a_new_address_prepares_it_again()
     None
 ):
     device = plain_device("strip.local")
-    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.1")):
+    with patch("ledfx.devices.context.look_up", return_value=IPv4Address("10.0.0.1")):
         device.activate()
         await settle(device)
         device.deactivate()
@@ -226,7 +231,7 @@ async def test_a_reopen_that_finds_the_host_at_a_new_address_prepares_it_again()
     assert device.prepared == 1
     device.deactivate()
     await settle(device)
-    with patch("ledfx.devices.look_up", return_value=IPv4Address("10.0.0.2")):
+    with patch("ledfx.devices.context.look_up", return_value=IPv4Address("10.0.0.2")):
         device.activate()
         await settle(device)
     assert device.prepared == 2
@@ -248,7 +253,7 @@ async def test_a_lookup_overtaken_by_deactivate_does_not_connect() -> None:
         await release_lookup.wait()
         return IPv4Address("10.0.0.1")
 
-    with patch("ledfx.devices.look_up", side_effect=slow_lookup):
+    with patch("ledfx.devices.context.look_up", side_effect=slow_lookup):
         device.activate()
         await lookup_started.wait()
         device.deactivate()

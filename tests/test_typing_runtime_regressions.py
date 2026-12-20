@@ -322,10 +322,11 @@ class LoopbackPorts:
 
 async def test_serial_device_reopens_after_deactivate() -> None:
     from ledfx.devices.adalight import AdalightDevice
-    from tests.test_utilities.device_output import device_core, settle
+    from tests.test_utilities.device_context import device_context
+    from tests.test_utilities.device_output import settle
 
     device = AdalightDevice(
-        device_core(),
+        device_context(),
         AdalightDevice.Config.model_validate(
             {"name": "strip", "com_port": "loop://", "baudrate": 115200}
         ),
@@ -364,11 +365,12 @@ async def test_wled_sync_mode_change_opens_the_new_sender() -> None:
 
     from ledfx.devices.wled import WLEDDevice
     from tests.native_sender_helpers import RecordingWLED, sender_that_receives
-    from tests.test_utilities.device_output import device_core, settle
+    from tests.test_utilities.device_context import device_context
+    from tests.test_utilities.device_output import settle
     from tests.test_utilities.fake_wled import fake_wled
 
     device = RecordingWLED(
-        device_core(),
+        device_context(),
         WLEDDevice.Config.model_validate(
             {
                 "sync_mode": "E131",
@@ -419,21 +421,21 @@ async def test_qlc_widgets_without_connection_and_prefix_parsing() -> None:
     assert await integration.get_widgets() == [("1", "Audio Triggers", "Trig")]
 
 
-def test_e131_waits_for_destination_before_starting_sender() -> None:
+async def test_e131_waits_for_destination_before_starting_sender() -> None:
     from ledfx.devices.e131 import E131Device
+    from tests.test_utilities.device_context import device_context
+    from tests.test_utilities.device_output import settle
 
     device = E131Device(
-        MagicMock(),
-        E131Device.config_model().model_validate(
-            {"name": "e131", "ip_address": "10.0.0.3"}
-        ),
+        device_context(),
+        E131Device.Config.model_validate({"name": "e131", "ip_address": "10.0.0.3"}),
     )
     with patch("ledfx.devices.e131.E131Sender") as sender:
         device.activate()
-    sender.assert_not_called()
-    assert device.destination is None
-    assert device._ledfx.loop.call_soon_threadsafe.called
-    device.deactivate()
+        sender.assert_not_called()
+        assert device.destination is None
+        device.deactivate()
+        await settle(device)
 
 
 def test_update_checker_is_a_class() -> None:

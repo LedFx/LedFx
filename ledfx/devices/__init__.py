@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from functools import cached_property
 from ipaddress import IPv4Address
 from typing import (
-    TYPE_CHECKING,
     Annotated,
     ClassVar,
     Generic,
@@ -37,7 +36,8 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import DeviceEntry, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.devices.addresses import Host, address_text, look_up, normalise_host
+from ledfx.devices.addresses import Host, address_text, normalise_host
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputHooks,
@@ -69,9 +69,6 @@ from ledfx.utils import (
     is_gap_device,
     wled_support_DDP,
 )
-
-if TYPE_CHECKING:
-    from ledfx.plugin_host import DeviceHost
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -229,8 +226,8 @@ class Device(BaseRegistry, Generic[OutputT]):
     # then draining) before the device manager gives up on the device.
     SHUTDOWN_TIMEOUT_S: ClassVar[float] = 5.0
 
-    def __init__(self, ledfx, config):
-        self._ledfx = ledfx
+    def __init__(self, context: DeviceContext, config: PluginConfig) -> None:
+        self._context = context
         self._config = config
         self._segments = []
         self._pixels = None
@@ -258,7 +255,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         # Holds the output state: whether output is wanted, the published
         # output, and whether the device is online.
         self._supervisor: OutputSupervisor[OutputT] = OutputSupervisor(
-            ledfx.loop,
+            context.loop,
             OutputHooks(
                 device_name=self._name_for_log,
                 open_output=self._open_output,
@@ -330,7 +327,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         # Fired outside the device locks. The VirtualManager fits the
         # virtuals on this device to its new config (VirtualManager.
         # fit_to_device): segments, refresh rate, a rebuilt output.
-        self._ledfx.events.fire_event(DeviceGeometryChangedEvent(self.id))
+        self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))
 
     @override
     def _set_config_values(self, **changes: object) -> None:
@@ -343,6 +340,11 @@ class Device(BaseRegistry, Generic[OutputT]):
         with self.device_lock:
             super()._set_config_values(**changes)
             self._apply_new_config()
+
+    @override
+    def _save_config(self) -> None:
+        if self.id:
+            self._context.save_device_config(self.id, self._config)
 
     def _apply_new_config(self) -> None:
         """Bring the output and the pixel buffer up to the config just
@@ -579,25 +581,9 @@ class Device(BaseRegistry, Generic[OutputT]):
     async def _run_blocking(
         self, function: Callable[[*_Args], _T], *args: *_Args
     ) -> _T:
-        """Run function(*args) in the executor, and return its result. A
-        waiter cancelled meanwhile still waits for the call to finish, then
-        is cancelled: the call may change the device (start a stream, open
-        a port), and what runs after the cancel must see that. Loop only."""
-        call = self._ledfx.loop.run_in_executor(
-            self._ledfx.thread_executor, function, *args
-        )
-        cancelled = False
-        while True:
-            try:
-                result = await asyncio.shield(call)
-                break
-            except asyncio.CancelledError:
-                if call.cancelled():
-                    raise
-                cancelled = True
-        if cancelled:
-            raise asyncio.CancelledError
-        return result
+        """Run function(*args) in the executor, and return its result, as
+        DeviceContext.run_blocking. Loop only."""
+        return await self._context.run_blocking(function, *args)
 
     # Called by the supervisor (OutputHooks).
 
@@ -695,7 +681,7 @@ class Device(BaseRegistry, Generic[OutputT]):
 
     def _announce_online_state(self) -> None:
         """Tell the frontend the device's online state may have changed."""
-        self._ledfx.events.fire_event(DevicesUpdatedEvent(self.id))
+        self._context.events.fire_event(DevicesUpdatedEvent(self.id))
 
     def _interrupt_open(self) -> None:
         """End an open in flight early, if it can be: a device whose
@@ -746,7 +732,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         longer has."""
         registered = []
         for virtual_id in self.virtuals:
-            virtual = self._ledfx.virtuals.get(virtual_id)
+            virtual = self._context.virtuals.get(virtual_id)
             if virtual is not None:
                 registered.append(virtual)
         return registered
@@ -811,7 +797,10 @@ class Device(BaseRegistry, Generic[OutputT]):
             if segment[0] != virtual_id:
                 new_segments.append(segment)
             else:
-                if self._pixels is not None and self._ledfx.config.flush_on_deactivate:
+                if (
+                    self._pixels is not None
+                    and self._context.settings.flush_on_deactivate
+                ):
                     was_lit = self._pixels[segment[1] : segment[2] + 1].any()
                     # A scalar fill: the buffer may already be resized to a
                     # pixel count the old segment no longer fits.
@@ -881,8 +870,8 @@ class AddressLookupDevice(Device[OutputT]):
     same address, prepares the device again, and reopens its output.
     """
 
-    def __init__(self, ledfx: "DeviceHost", config: PluginConfig) -> None:
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: PluginConfig) -> None:
+        super().__init__(context, config)
         # What the address last resolved to, written by every lookup (the
         # one an open makes, and resolve_address). None before one succeeds,
         # after the address changes, and while there is no address to look
@@ -978,10 +967,10 @@ class AddressLookupDevice(Device[OutputT]):
 
     @final
     async def _look_up(self, address: Host) -> IPv4Address:
-        """What address resolves to now, looked up in the core's executor.
-        The one lookup the device makes: an open and a refresh both use
-        it. Raises OutputNotReady if it does not resolve. Loop only."""
-        return await look_up(address, self._ledfx.thread_executor)
+        """What address resolves to now (DeviceContext.look_up). The one
+        lookup the device makes: an open and a refresh both use it. Raises
+        OutputNotReady if it does not resolve. Loop only."""
+        return await self._context.look_up(address)
 
     def _use_destination(self, destination: IPv4Address) -> None:
         """Act on what a refresh found. The caller holds device_lock."""
@@ -1250,8 +1239,10 @@ class DeviceManager(RegistryLoader[Device]):
 
     PACKAGE_NAME = "ledfx.devices"
 
-    def __init__(self, ledfx):
+    def __init__(self, ledfx, context: DeviceContext) -> None:
         super().__init__(ledfx, Device, self.PACKAGE_NAME)
+        # What every device it creates is given of the core.
+        self._context = context
         # The VirtualManager deactivates the devices on shutdown, after the
         # virtuals' black frame: a listener here would run first and drop it.
 
@@ -1263,7 +1254,7 @@ class DeviceManager(RegistryLoader[Device]):
                     id=device.id,
                     type=device.type,
                     config=device.config,
-                    ledfx=self._ledfx,
+                    context=self._context,
                     lenient=self._ledfx.config_store.quarantine,
                     lenient_entry=device,
                 )
@@ -1364,7 +1355,7 @@ class DeviceManager(RegistryLoader[Device]):
             # lookup and the comparison with stored hosts agree.
             device_ip = checked["ip_address"]
             try:
-                resolved_dest = await look_up(device_ip, self._ledfx.thread_executor)
+                resolved_dest = await self._context.look_up(device_ip)
             except OutputNotReady:
                 _LOGGER.warning(
                     "Discarding device %s as it could not be resolved.", device_ip
@@ -1444,7 +1435,7 @@ class DeviceManager(RegistryLoader[Device]):
             id=device_id,
             type=device_type,
             config=device_config,
-            ledfx=self._ledfx,
+            context=self._context,
         )
 
         if hasattr(device, "async_initialize"):

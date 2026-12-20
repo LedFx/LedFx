@@ -23,8 +23,8 @@ from ledfx.devices.hue import HueDevice
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.log_queue import LogQueue
 from ledfx.virtuals import Virtual
+from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.device_output import (
-    device_core,
     settle,
     use_fast_retries,
 )
@@ -377,7 +377,7 @@ def senders() -> Iterator[FakeSenders]:
 @pytest.fixture
 async def device(bridge: FakeBridge, senders: FakeSenders) -> AsyncIterator[HueDevice]:
     """A paired Hue, on the test's running loop."""
-    hue = HueDevice(device_core(), config())
+    hue = HueDevice(device_context(), config())
     yield hue
     await hue.async_shutdown()
 
@@ -585,7 +585,7 @@ async def test_a_refused_zone_start_waits_for_a_config_change(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     use_fast_retries(monkeypatch)
-    device = HueDevice(device_core(), config())
+    device = HueDevice(device_context(), config())
     if refusal == "errors":
         bridge.reject_zone_actions = True
     else:
@@ -668,7 +668,7 @@ async def test_adding_a_hue_pairs_then_discovers_its_zone_off_the_loop(
     bridge: FakeBridge,
 ) -> None:
     bridge.channel_ids = [12, 7]
-    device = HueDevice(device_core(), unpaired_config())
+    device = HueDevice(device_context(), unpaired_config())
     await device.async_initialize()
     stored = device.config.as_dict()
     assert stored["username"] == "paired"
@@ -683,7 +683,7 @@ async def test_adding_a_hue_pairs_then_discovers_its_zone_off_the_loop(
 async def test_an_idle_hue_shows_online_when_its_bridge_answers(
     bridge: FakeBridge,
 ) -> None:
-    device = HueDevice(device_core(), config())
+    device = HueDevice(device_context(), config())
     await device.async_initialize()
     assert device.online and not device.is_active()
     await device.async_shutdown()
@@ -691,7 +691,7 @@ async def test_an_idle_hue_shows_online_when_its_bridge_answers(
 
 async def test_revoked_credentials_pair_again(bridge: FakeBridge) -> None:
     bridge.revoked_usernames = {"user"}
-    device = HueDevice(device_core(), config())
+    device = HueDevice(device_context(), config())
     await device.async_initialize()
     stored = device.config.as_dict()
     assert stored["username"] == "paired"
@@ -704,7 +704,7 @@ async def test_revoked_credentials_pair_again(bridge: FakeBridge) -> None:
 
 async def test_a_hue_whose_zone_is_missing_cannot_be_added(bridge: FakeBridge) -> None:
     bridge.zone_names = []
-    device = HueDevice(device_core(), unpaired_config())
+    device = HueDevice(device_context(), unpaired_config())
     with pytest.raises(ValueError, match="Entertainment zone"):
         await device.async_initialize()
     await device.async_shutdown()
@@ -714,25 +714,18 @@ async def test_pairing_failure_destroys_unsaved_registry_entry(
     bridge: FakeBridge,
 ) -> None:
     bridge.link_button_pressed = False
-    core = MagicMock()
+    core = fake_ledfx()
     core.loop = asyncio.get_running_loop()
     core.thread_executor = None
-    registry = MagicMock()
-    registry._ledfx = core
-    registry.get_class.return_value = HueDevice
-    core.devices = registry
-    registry.values.return_value = list[HueDevice]()
-    device = HueDevice(core, unpaired_config())
-    device.__dict__["_id"] = "new"
-    registry.create.return_value = device
+    devices = DeviceManager(core, context_of_core(core))
+    core.devices = devices
     with pytest.raises(ValueError, match="Link Button"):
-        await DeviceManager.add_new_device(
-            registry,
+        await devices.add_new_device(
             "hue",
             {"name": "new", "ip_address": "127.0.0.1", "group_name": "Room"},
         )
-    registry.destroy.assert_called_once_with(device.id)
-    core.config.devices.append.assert_not_called()
+    assert list(devices.values()) == []
+    assert core.config.devices == []
 
 
 async def test_an_unresolved_bridge_address_is_logged(
@@ -743,7 +736,7 @@ async def test_an_unresolved_bridge_address_is_logged(
     async def fail(*args: object) -> IPv4Address:
         raise OutputNotReady("bridge.local does not resolve")
 
-    monkeypatch.setattr("ledfx.devices.look_up", fail)
+    monkeypatch.setattr("ledfx.devices.context.look_up", fail)
     with caplog.at_level(logging.WARNING):
         await device.resolve_address()
     assert not device.online
@@ -753,7 +746,7 @@ async def test_an_unresolved_bridge_address_is_logged(
 async def test_every_bridge_request_is_bounded_https(
     bridge: FakeBridge, senders: FakeSenders
 ) -> None:
-    device = HueDevice(device_core(), unpaired_config())
+    device = HueDevice(device_context(), unpaired_config())
     await device.async_initialize()
     device.activate()
     await settle(device)
@@ -791,7 +784,7 @@ def test_credentials_and_zone_metadata_persist_without_frontend_fields() -> None
 async def test_bridge_errors_do_not_log_credentials(
     senders: FakeSenders, caplog: pytest.LogCaptureFixture
 ) -> None:
-    device = HueDevice(device_core(), config(username="secret-user"))
+    device = HueDevice(device_context(), config(username="secret-user"))
     with (
         patch(
             "ledfx.devices.hue.requests.request",
@@ -814,7 +807,7 @@ async def test_a_zone_with_a_non_numeric_channel_position_does_not_stream(
     bad: object,
 ) -> None:
     bridge.channel_position = bad
-    device = HueDevice(device_core(), config(entertainment_id=None))
+    device = HueDevice(device_context(), config(entertainment_id=None))
     with caplog.at_level(logging.WARNING):
         device.activate()
         await settle(device)
@@ -829,7 +822,7 @@ async def test_a_zone_with_a_non_numeric_channel_position_does_not_stream(
 async def test_config_update_log_omits_credentials(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    device = HueDevice(device_core(), config())
+    device = HueDevice(device_context(), config())
     with caplog.at_level("INFO", logger="ledfx.devices"):
         device.update_config({"username": "secret-user", "clientkey": "ab" * 16})
     assert "clientkey" in caplog.text
@@ -912,7 +905,7 @@ def hue_with_owner_virtual(
     core = install_virtuals(fake_ledfx())
     core.loop = asyncio.get_running_loop()
     core.thread_executor = None
-    device = HueDevice(core, config())
+    device = HueDevice(context_of_core(core), config())
     device.__dict__["_id"] = "hue"
     core.devices = MagicMock()
     core.devices.values.return_value = [device]
@@ -1035,7 +1028,7 @@ async def test_a_bridge_that_does_not_answer_when_loaded_is_offline(
     bridge: FakeBridge,
 ) -> None:
     bridge.unanswered_paths = {"api/user"}
-    device = HueDevice(device_core(), config())
+    device = HueDevice(device_context(), config())
     with pytest.raises(ConnectionError):
         await device.async_initialize()
     assert not device.online
@@ -1047,7 +1040,7 @@ async def test_a_bridge_that_does_not_answer_when_loaded_still_has_its_address(
 ) -> None:
     # Its address is known, so adding the same bridge again is refused.
     bridge.unanswered_paths = {"api/user"}
-    device = HueDevice(device_core(), config())
+    device = HueDevice(device_context(), config())
     with pytest.raises(ConnectionError):
         await device.async_initialize()
     assert device.destination == IPv4Address("127.0.0.1")
@@ -1059,7 +1052,7 @@ async def test_a_pairing_failure_from_a_replaced_bridge_leaves_it_online(
 ) -> None:
     bridge.unanswered_paths = {"api/user"}
     bridge.hold_read("api/user")
-    device = HueDevice(device_core(), config())
+    device = HueDevice(device_context(), config())
     loading = asyncio.create_task(device.async_initialize())
     assert await asyncio.to_thread(bridge.read_entered.wait, 2)
     # Moved while the old bridge's pairing check runs: that check's
@@ -1080,7 +1073,9 @@ async def test_a_hue_with_a_channel_count_but_no_channels_is_not_added(
     # The client gave a channel count, but the zone was never discovered:
     # its channels and their positions are unknown.
     bridge.unanswered_paths = {"api/config"}
-    device = HueDevice(device_core(), config(entertainment_id=None, channel_ids=None))
+    device = HueDevice(
+        device_context(), config(entertainment_id=None, channel_ids=None)
+    )
     with pytest.raises(ValueError, match="discover"):
         await device.async_initialize()
     await device.async_shutdown()
@@ -1092,7 +1087,7 @@ async def test_a_hue_whose_zone_could_not_be_discovered_is_not_added(
     # Paired, but the bridge did not answer its discovery: with no channel
     # count, its virtual could not be made.
     bridge.unanswered_paths = {"api/config"}
-    device = HueDevice(device_core(), unpaired_config())
+    device = HueDevice(device_context(), unpaired_config())
     with pytest.raises(ValueError, match="discover"):
         await device.async_initialize()
     await device.async_shutdown()
@@ -1104,8 +1099,8 @@ async def test_a_hue_whose_bridge_address_does_not_resolve_is_not_added(
     async def fail(*args: object) -> IPv4Address:
         raise OutputNotReady("bridge.local does not resolve")
 
-    monkeypatch.setattr("ledfx.devices.look_up", fail)
-    device = HueDevice(device_core(), unpaired_config())
+    monkeypatch.setattr("ledfx.devices.context.look_up", fail)
+    device = HueDevice(device_context(), unpaired_config())
     with pytest.raises(ValueError, match="discover"):
         await device.async_initialize()
     await device.async_shutdown()
@@ -1116,7 +1111,7 @@ async def test_discovering_the_zone_when_added_is_no_failure(
 ) -> None:
     # Storing the zone reopens any output: that must not count as
     # superseding the discovery that found it.
-    device = HueDevice(device_core(), unpaired_config())
+    device = HueDevice(device_context(), unpaired_config())
     with caplog.at_level(logging.INFO, logger="ledfx.devices"):
         await device.async_initialize()
     assert device.pixel_count == 2
@@ -1127,7 +1122,7 @@ async def test_discovering_the_zone_when_added_is_no_failure(
 async def test_the_refresh_rate_is_set_only_when_the_zone_is_first_discovered(
     bridge: FakeBridge, senders: FakeSenders
 ) -> None:
-    added = HueDevice(device_core(), unpaired_config())
+    added = HueDevice(device_context(), unpaired_config())
     await added.async_initialize()
     assert added.config.refresh_rate == 30
     await added.async_shutdown()
@@ -1135,7 +1130,7 @@ async def test_the_refresh_rate_is_set_only_when_the_zone_is_first_discovered(
     # The user's own rate stays when the zone is discovered again.
     own_rate = config(refresh_rate=60).refresh_rate
     assert own_rate != 30
-    device = HueDevice(device_core(), config(refresh_rate=60))
+    device = HueDevice(device_context(), config(refresh_rate=60))
     bridge.zone_names = ["Room", "Kitchen"]
     device.activate()
     await settle(device)
@@ -1158,7 +1153,7 @@ async def test_a_malformed_bridge_reply_is_not_ready_not_a_bug(
         bridge.zone_without_data = True
     else:
         bridge.zone_actions_answer_a_list = True
-    device = HueDevice(device_core(), config(entertainment_id=None))
+    device = HueDevice(device_context(), config(entertainment_id=None))
     with caplog.at_level(logging.WARNING):
         device.activate()
         await settle(device)
@@ -1175,7 +1170,7 @@ async def test_a_keepalive_that_fails_unexpectedly_reopens_the_stream(
     bridge: FakeBridge, senders: FakeSenders, caplog: pytest.LogCaptureFixture
 ) -> None:
     senders.queued.append(FakeSender(keepalive_failure=RuntimeError("a bug")))
-    device = HueDevice(device_core(), config())
+    device = HueDevice(device_context(), config())
     with caplog.at_level(logging.ERROR):
         device.activate()
         async with asyncio.timeout(REOPEN_TIMEOUT_S):

@@ -53,6 +53,7 @@ from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
 from ledfx.utils import BaseRegistry, UserDefaultCollection
 from ledfx.virtuals import Virtual, VirtualManager
+from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 
 
@@ -90,7 +91,7 @@ def _reason(body: dict[str, dict[str, str]]) -> str:
 def _devices(ledfx: MagicMock) -> DeviceManager:
     """A real DeviceManager over the fake core: building it imports the
     device modules, which registers every device type, as in LedFx."""
-    devices = DeviceManager(ledfx)
+    devices = DeviceManager(ledfx, context_of_core(ledfx))
     ledfx.devices = devices
     return devices
 
@@ -182,7 +183,7 @@ def _serial_device(ledfx: MagicMock, com_port: str) -> SerialDevice:
 
     config = {"name": "Strip", "pixel_count": 10, "com_port": com_port}
     device = RegistryLoader(ledfx, Device, "ledfx.devices").create(
-        type="adalight", id="strip", config=config, ledfx=ledfx
+        type="adalight", id="strip", config=config, context=context_of_core(ledfx)
     )  # a load: the stored port is not checked
     assert isinstance(device, SerialDevice)
     devices = _devices(ledfx)
@@ -392,7 +393,7 @@ async def test_an_unresolvable_device_address_is_an_error_not_none(
     devices = _devices(ledfx)
     with (
         patch(
-            "ledfx.devices.look_up",
+            "ledfx.devices.context.look_up",
             AsyncMock(side_effect=OutputNotReady("nowhere did not resolve")),
         ),
         pytest.raises(ValueError, match="Could not resolve nowhere"),
@@ -427,7 +428,10 @@ async def test_shared_ip_checks_use_config_defaults() -> None:
     devices._objects = {"old": existing}
     config = {"name": "New", "ip_address": "10.0.0.5", "pixel_count": 10}
     with (
-        patch("ledfx.devices.look_up", AsyncMock(return_value=IPv4Address("10.0.0.5"))),
+        patch(
+            "ledfx.devices.context.look_up",
+            AsyncMock(return_value=IPv4Address("10.0.0.5")),
+        ),
         pytest.raises(ValueError, match="starting universe with existing device Old"),
     ):
         await devices.add_new_device("e131", config)
@@ -566,7 +570,7 @@ async def test_overlapping_multicast_devices_in_a_stored_config_are_logged(
     ledfx = fake_ledfx()
     ledfx.loop = asyncio.get_running_loop()
     ledfx.config_store.quarantine = False
-    manager = DeviceManager(ledfx)
+    manager = DeviceManager(ledfx, context_of_core(ledfx))
     ledfx.devices = manager
     entries = [
         DeviceEntry(
@@ -610,7 +614,10 @@ async def test_a_multicast_device_shares_no_address_with_a_unicast_one() -> None
     devices._objects = {"old": old}
     config = {"name": "New", "ip_address": "10.0.0.5", "pixel_count": 10}
     with (
-        patch("ledfx.devices.look_up", AsyncMock(return_value=IPv4Address("10.0.0.5"))),
+        patch(
+            "ledfx.devices.context.look_up",
+            AsyncMock(return_value=IPv4Address("10.0.0.5")),
+        ),
         patch.object(devices, "create", side_effect=ValueError("created")),
         pytest.raises(ValueError, match="created"),
     ):

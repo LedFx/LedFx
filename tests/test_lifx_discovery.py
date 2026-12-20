@@ -13,7 +13,7 @@ from lifx.exceptions import LifxTimeoutError
 from typing_extensions import override
 
 from ledfx.devices.lifx import LifxDevice
-from tests.test_utilities.device_output import device_core
+from tests.test_utilities.device_context import device_context
 
 
 class AnsweringBulb(Light):
@@ -37,7 +37,7 @@ def bulb_device() -> LifxDevice:
     config = LifxDevice.Config.model_validate(
         {"name": "bulb", "ip_address": "192.0.2.1"}
     )
-    return LifxDevice(device_core(), config)
+    return LifxDevice(device_context(), config)
 
 
 # The serial of the bulb at each address.

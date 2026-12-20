@@ -13,13 +13,20 @@ from ledfx_senders import HueSender
 
 from ledfx.devices.adalight import AdalightOutput
 from ledfx.devices.addresses import Host
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.govee import GoveeOutput
 from ledfx.devices.hue import HueOutput, HueSettings, HueZoneLease
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.twinkly_squares import TwinklySquaresDevice
 from ledfx.devices.zengee import ZenggeOutput
 from ledfx.events import DeviceGeometryChangedEvent
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import (
+    RecordingEvents,
+    context_of_core,
+    device_context,
+    device_context_parts,
+)
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_nanoleaf import (
     MOVED_ADDRESS,
     TOKEN,
@@ -136,7 +143,7 @@ def nanoleaf_device(
             "pixel_count": len(panel_ids),
         }
     )
-    return NanoleafDevice(device_core(), config)
+    return NanoleafDevice(device_context(), config)
 
 
 @asynccontextmanager
@@ -277,9 +284,9 @@ def twinkly_control(coordinates: list[dict[str, int]]) -> MagicMock:
 GRID_2X2 = [{"x": 1, "y": 1}, {"x": -1, "y": -1}, {"x": -1, "y": 1}, {"x": 1, "y": -1}]
 
 
-def twinkly_device() -> TwinklySquaresDevice:
+def twinkly_device(context: DeviceContext | None = None) -> TwinklySquaresDevice:
     device = TwinklySquaresDevice(
-        device_core(),
+        context if context is not None else device_context(),
         TwinklySquaresDevice.Config.model_validate(
             {"name": "test", "ip_address": "127.0.0.1", "panel_count": 1}
         ),
@@ -287,17 +294,18 @@ def twinkly_device() -> TwinklySquaresDevice:
     return device
 
 
-def geometry_reports(device: TwinklySquaresDevice) -> list[tuple[str, int | None]]:
-    fire_event = device._ledfx.events.fire_event
+def geometry_reports(events: RecordingEvents) -> list[tuple[str, int | None]]:
+    """The geometry events fired: (device id, rows)."""
     return [
-        (call.args[0].device_id, call.args[0].rows)
-        for call in fire_event.call_args_list
-        if isinstance(call.args[0], DeviceGeometryChangedEvent)
+        (event.device_id, event.rows)
+        for event in events.fired
+        if isinstance(event, DeviceGeometryChangedEvent)
     ]
 
 
 async def test_twinkly_streams_in_its_reported_led_order() -> None:
-    device = twinkly_device()
+    parts = device_context_parts()
+    device = twinkly_device(parts.context)
     ctrl = twinkly_control(GRID_2X2)
     with patch(
         "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
@@ -306,7 +314,7 @@ async def test_twinkly_streams_in_its_reported_led_order() -> None:
         await settle(device)
     # The 2x2 grid's rows go to the VirtualManager, which saves them, after
     # the new size (4 LEDs, not one panel's 64).
-    assert geometry_reports(device) == [(device.id, None), (device.id, 2)]
+    assert geometry_reports(parts.events) == [(device.id, None), (device.id, 2)]
     ctrl.set_mode.assert_called_once_with("rt")
     frame = np.array([[1, 2, 3], [4, 5, 6], [257, -1, 17], [10, 11, 12]])
     device.flush(frame)
@@ -330,7 +338,8 @@ async def test_twinkly_reports_a_detected_pixel_count_as_new_geometry() -> None:
     """Bug fix (#2210): Twinkly stored the pixel count it detected without
     update_config, so no geometry event fired and its own virtual kept the
     old size. A later config update then put the panels' count back."""
-    device = twinkly_device()
+    parts = device_context_parts()
+    device = twinkly_device(parts.context)
     assert device.pixel_count == 64
     with patch(
         "ledfx.devices.twinkly_squares.xled.HighControlInterface",
@@ -339,7 +348,7 @@ async def test_twinkly_reports_a_detected_pixel_count_as_new_geometry() -> None:
         device.activate()
         await settle(device)
     assert device.pixel_count == 4
-    assert geometry_reports(device) == [(device.id, None), (device.id, 2)]
+    assert geometry_reports(parts.events) == [(device.id, None), (device.id, 2)]
     device.update_config({"name": "renamed"})
     assert device.pixel_count == 4
     await device.async_shutdown()
@@ -377,7 +386,7 @@ async def test_twinkly_saves_a_detected_pixel_count_in_the_stored_entry() -> Non
         DeviceEntry(id="squares", type="twinkly_squares", config=dict(stored))
     )
     device = TwinklySquaresDevice(
-        core, TwinklySquaresDevice.Config.model_validate(stored)
+        context_of_core(core), TwinklySquaresDevice.Config.model_validate(stored)
     )
     device.__dict__["_id"] = "squares"
     ctrl = MagicMock()
@@ -419,7 +428,7 @@ async def test_nanoleaf_rejected_streaming_command_closes_its_sender(
     async with nanoleaf_panel(capture) as panel:
         require_moved_address(panel)
         device = nanoleaf_device(panel, [7], address="panel.local")
-        with patch("ledfx.devices.look_up", dns.look_up):
+        with patch("ledfx.devices.context.look_up", dns.look_up):
             device.activate()
             await settle(device)
             original = capture.senders[0]

@@ -2,7 +2,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from ipaddress import IPv4Address
-from typing import TYPE_CHECKING, Annotated
+from typing import Annotated
 
 from ledfx_senders import ArtNetSender
 from pydantic import Field
@@ -12,12 +12,10 @@ from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import try_lock
 from ledfx.devices.addresses import address_text
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import NativePacketDevice
 from ledfx.devices.utils.rgbw_conversion import RGB_MAPPING, WHITE_FUNCS_MAPPING
 from ledfx.utils import check_if_ip_is_broadcast, extract_uint8_seq
-
-if TYPE_CHECKING:
-    from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -69,8 +67,8 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx: "LedFxCore", config: Config) -> None:
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self._device_type = "ArtNet"
         self._validate_configuration()
 

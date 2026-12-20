@@ -11,7 +11,8 @@ import serial
 
 from ledfx.devices.adalight import AdalightDevice
 from ledfx.devices.dummy import DummyDevice
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 
 # Seconds a test waits for the first retry, which comes after 1 s.
 RETRY_WAIT_S = 3
@@ -22,7 +23,7 @@ def adalight(com_port: str = "loop://") -> AdalightDevice:
     config = AdalightDevice.Config.model_validate(
         {"name": "strip", "pixel_count": 1, "com_port": com_port, "baudrate": 115200}
     )
-    return AdalightDevice(device_core(), config)
+    return AdalightDevice(device_context(), config)
 
 
 class LoopbackPorts:
@@ -44,7 +45,7 @@ class LoopbackPorts:
 
 async def test_dummy_is_online_and_swallows_frames_once_active() -> None:
     device = DummyDevice(
-        device_core(),
+        device_context(),
         DummyDevice.Config.model_validate({"name": "dummy", "pixel_count": 2}),
     )
     device.activate()

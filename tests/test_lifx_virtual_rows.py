@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from ledfx.configuration.models import VirtualConfig
 from ledfx.devices.lifx import LifxDevice
 from ledfx.events import DeviceGeometryChangedEvent
-from tests.test_utilities.device_output import device_core
+from tests.test_utilities.device_context import device_context_parts
 from tests.test_utilities.fake_lifx import a_matrix_on_the_network, tile
 
 
@@ -22,16 +22,15 @@ async def detect_matrix(tiles: list[TileInfo]) -> list[DeviceGeometryChangedEven
     config = LifxDevice.Config.model_validate(
         {"name": "ceiling", "ip_address": "192.0.2.1"}
     )
-    core = device_core()
-    device = LifxDevice(core, config)
+    parts = device_context_parts()
+    device = LifxDevice(parts.context, config)
     with a_matrix_on_the_network(tiles):
         await device.async_initialize()
     await device.async_shutdown()
     return [
-        call.args[0]
-        for call in core.events.fire_event.call_args_list
-        if isinstance(call.args[0], DeviceGeometryChangedEvent)
-        and call.args[0].rows is not None
+        event
+        for event in parts.events.fired
+        if isinstance(event, DeviceGeometryChangedEvent) and event.rows is not None
     ]
 
 

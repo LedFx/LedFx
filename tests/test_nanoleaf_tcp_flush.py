@@ -19,6 +19,11 @@ from ledfx.devices.output_supervisor import OpenAttempt
 from ledfx.events import DevicesUpdatedEvent
 from ledfx.loop_thread import Generation
 from ledfx.virtuals import Virtual
+from tests.test_utilities.device_context import (
+    TestDeviceContext,
+    context_of_core,
+    device_context_parts,
+)
 from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_nanoleaf import (
@@ -64,19 +69,19 @@ async def panel() -> AsyncIterator[FakeNanoleaf]:
 
 
 @pytest.fixture
-async def core() -> AsyncIterator[MagicMock]:
-    """A fake core with the running loop and a real executor."""
-    fake_core = MagicMock()
-    fake_core.loop = asyncio.get_running_loop()
-    fake_core.thread_executor = ThreadPoolExecutor(max_workers=2)
-    yield fake_core
-    fake_core.thread_executor.shutdown(wait=True)
+async def context() -> AsyncIterator[TestDeviceContext]:
+    """A device context on the running loop with a real executor."""
+    executor = ThreadPoolExecutor(max_workers=2)
+    yield device_context_parts(executor=executor)
+    executor.shutdown(wait=True)
 
 
 @pytest.fixture
-async def device(core: MagicMock, panel: FakeNanoleaf) -> AsyncIterator[NanoleafDevice]:
+async def device(
+    context: TestDeviceContext, panel: FakeNanoleaf
+) -> AsyncIterator[NanoleafDevice]:
     config = NanoleafDevice.Config.model_validate(panel_config(panel))
-    panels = NanoleafDevice(core, config)
+    panels = NanoleafDevice(context.context, config)
     panels.activate()
     await settle(panels)
     assert panels.online
@@ -149,7 +154,10 @@ async def test_frames_flushed_during_a_slow_put_coalesce_to_the_newest(
 
 @pytest.mark.parametrize("failure", ["timeout", "bad request", "dropped connection"])
 async def test_a_failed_tcp_frame_takes_the_device_offline(
-    core: MagicMock, device: NanoleafDevice, panel: FakeNanoleaf, failure: str
+    context: TestDeviceContext,
+    device: NanoleafDevice,
+    panel: FakeNanoleaf,
+    failure: str,
 ) -> None:
     if failure == "timeout":
         panel.release_frames.clear()
@@ -162,7 +170,7 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
         await wait_until_offline(device)
     # Still wanted: the output reopens with backoff.
     assert device.is_active()
-    fired_events = [call.args[0] for call in core.events.fire_event.call_args_list]
+    fired_events = context.events.fired
     assert any(isinstance(event, DevicesUpdatedEvent) for event in fired_events)
 
 
@@ -223,7 +231,7 @@ async def core_with_virtuals(
     fake_core = install_virtuals(fake_ledfx({"flush_on_deactivate": True}))
     fake_core.loop = asyncio.get_running_loop()
     fake_core.thread_executor = ThreadPoolExecutor(max_workers=2)
-    fake_core.devices = DeviceManager(fake_core)
+    fake_core.devices = DeviceManager(fake_core, context_of_core(fake_core))
     yield fake_core
     stop_virtuals(fake_core)
     fake_core.thread_executor.shutdown(wait=True)
@@ -234,7 +242,10 @@ async def test_the_black_frame_sent_when_the_last_virtual_stops_reaches_the_pane
 ) -> None:
     core = core_with_virtuals
     core.devices.create(
-        id="panels", type="nanoleaf", config=panel_config(panel), ledfx=core
+        id="panels",
+        type="nanoleaf",
+        config=panel_config(panel),
+        context=context_of_core(core),
     )
     strip = add_virtual(
         core,

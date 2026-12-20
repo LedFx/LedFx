@@ -24,7 +24,8 @@ from ledfx.effects.fire import Fire
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.virtuals import Virtual
 from tests.native_sender_helpers import RecordingWLED, sender_that_receives
-from tests.test_utilities.device_output import device_core, settle
+from tests.test_utilities.device_context import context_of_core, device_context
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_wled import fake_wled
 
@@ -74,7 +75,7 @@ async def test_device_put_invalid_config_returns_structured_400() -> None:
             {"name": "wled", "ip_address": "10.0.0.2", "sync_mode": "DDP"}
         ),
     )
-    ledfx.devices = DeviceManager(ledfx)
+    ledfx.devices = DeviceManager(ledfx, context_of_core(ledfx))
     ledfx.devices._objects = {"d": device}
     request = MagicMock()
     request.json = AsyncMock(return_value={"config": {"sync_mode": "bogus"}})
@@ -87,10 +88,8 @@ async def test_device_put_invalid_config_returns_structured_400() -> None:
 
 async def test_ip_change_forces_address_re_resolution() -> None:
     device = DDPDevice(
-        device_core(),
-        DDPDevice.config_model().model_validate(
-            {"name": "DDP", "ip_address": "10.0.0.1"}
-        ),
+        device_context(),
+        DDPDevice.Config.model_validate({"name": "DDP", "ip_address": "10.0.0.1"}),
     )
     device._virtuals_objs = []
     await device.resolve_address()
@@ -102,7 +101,7 @@ async def test_ip_change_forces_address_re_resolution() -> None:
 
 async def test_update_config_merges_into_model_and_keeps_stored_extras() -> None:
     device = WLEDDevice(
-        device_core(),
+        device_context(),
         WLEDDevice.Config.model_validate(
             {
                 "name": "wled",
@@ -122,7 +121,7 @@ async def test_update_config_merges_into_model_and_keeps_stored_extras() -> None
 
 async def test_wled_reopens_its_sender_on_a_pixel_count_change() -> None:
     device = RecordingWLED(
-        device_core(),
+        device_context(),
         WLEDDevice.Config.model_validate(
             {
                 "sync_mode": "DDP",
@@ -154,7 +153,7 @@ async def test_wled_reopens_its_sender_on_a_pixel_count_change() -> None:
 
 async def test_wled_keeps_its_sender_when_only_the_icon_changes() -> None:
     device = RecordingWLED(
-        device_core(),
+        device_context(),
         WLEDDevice.Config.model_validate(
             {
                 "sync_mode": "E131",
@@ -219,7 +218,7 @@ def _running_artnet() -> ArtNetDevice:
     config = ArtNetDevice.Config.model_validate(
         {"name": "strip", "ip_address": "127.0.0.1", "pixel_count": 4}
     )
-    return ArtNetDevice(device_core(), config)
+    return ArtNetDevice(device_context(), config)
 
 
 async def test_output_change_replaces_the_artnet_sender() -> None:
@@ -291,10 +290,8 @@ def test_failed_effect_hook_keeps_the_running_config() -> None:
 
 async def test_rejected_update_keeps_the_resolved_address() -> None:
     device = DDPDevice(
-        device_core(),
-        DDPDevice.config_model().model_validate(
-            {"name": "DDP", "ip_address": "10.0.0.1"}
-        ),
+        device_context(),
+        DDPDevice.Config.model_validate({"name": "DDP", "ip_address": "10.0.0.1"}),
     )
     await device.resolve_address()
     original = device._config
@@ -421,10 +418,8 @@ async def test_e131_sender_does_not_need_the_sacn_port() -> None:
     from ledfx.devices.e131 import E131Device
 
     device = E131Device(
-        device_core(),
-        E131Device.config_model().model_validate(
-            {"name": "e131", "ip_address": "127.0.0.1"}
-        ),
+        device_context(),
+        E131Device.Config.model_validate({"name": "e131", "ip_address": "127.0.0.1"}),
     )
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as holder:
         holder.bind(("127.0.0.1", 5568))
@@ -438,10 +433,8 @@ async def test_e131_sender_does_not_need_the_sacn_port() -> None:
 
 async def test_stale_initialization_update_preserves_current_destination() -> None:
     device = DDPDevice(
-        device_core(),
-        DDPDevice.config_model().model_validate(
-            {"name": "DDP", "ip_address": "10.0.0.1"}
-        ),
+        device_context(),
+        DDPDevice.Config.model_validate({"name": "DDP", "ip_address": "10.0.0.1"}),
     )
     device._virtuals_objs = []
     old_config = device.config
