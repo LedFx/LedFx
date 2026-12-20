@@ -780,3 +780,38 @@ def test_save_requests_from_another_thread_are_not_deferred(
         thread.join()
         assert len(written) == 1
     assert len(written) == 2
+
+
+# ---- adding entries ------------------------------------------------------
+
+
+def test_an_added_device_is_stored_and_saved(tmp_path: Path) -> None:
+    store = _store_with_virtuals(tmp_path)
+    store.add_device(DeviceEntry(id="strip", type="dummy", config={"name": "Strip"}))
+    entry = store.device_entry("strip")
+    assert entry is not None and entry.config["name"] == "Strip"
+    # With no loop running, the save is written at once.
+    reloaded = ConfigStore.load(str(tmp_path))
+    assert reloaded.device_entry("strip") is not None
+
+
+def test_an_added_virtual_is_stored_and_saved(tmp_path: Path) -> None:
+    store = _store_with_virtuals(tmp_path)
+    store.add_virtual(VirtualEntry(id="c", config=VirtualConfig(name="C")))
+    assert _virtual(store, "c").config.name == "C"
+    reloaded = ConfigStore.load(str(tmp_path))
+    assert reloaded.virtual_entry("c") is not None
+
+
+def test_entries_are_added_on_the_loop_only(tmp_path: Path) -> None:
+    store = _store_with_virtuals(tmp_path)
+    with loop_running_in_another_thread() as running:
+        store.attach_loop(running.loop)
+        with pytest.raises(RuntimeError, match="event loop thread"):
+            store.add_device(
+                DeviceEntry(id="strip", type="dummy", config={"name": "Strip"})
+            )
+        with pytest.raises(RuntimeError, match="event loop thread"):
+            store.add_virtual(VirtualEntry(id="c", config=VirtualConfig(name="C")))
+    assert store.device_entry("strip") is None
+    assert store.virtual_entry("c") is None

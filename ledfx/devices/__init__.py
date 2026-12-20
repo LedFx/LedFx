@@ -1450,8 +1450,7 @@ class DeviceManager(RegistryLoader[Device]):
         device_config = device.config.as_dict()
         if device_type == "wled":
             device_config["name"] = wled_name
-        # Update and save the configuration
-        self._ledfx.config.devices.append(
+        self._ledfx.config_store.add_device(
             DeviceEntry.model_validate(
                 {
                     "id": device.id,
@@ -1493,8 +1492,7 @@ class DeviceManager(RegistryLoader[Device]):
         # Create the device as a single segment on the virtual
         virtual.update_segments(segments)
 
-        # Update the configuration
-        self._ledfx.config.virtuals.append(
+        self._ledfx.config_store.add_virtual(
             VirtualEntry.model_validate(
                 {
                     "id": virtual.id,
@@ -1517,10 +1515,6 @@ class DeviceManager(RegistryLoader[Device]):
             )
             return device
         self._ledfx.virtuals.add_sub_virtuals(DeviceIdStr(device.id), sub_virtuals)
-
-        # Finally, save the config to file!
-        self._ledfx.config_store.request_save()
-
         return device
 
     def generate_device_ip_tests(self, new_type, new_config, pre_device):
