@@ -67,11 +67,24 @@ async def test_create_makes_an_id_from_the_name(v2_client: Client) -> None:
     assert resp.headers["Location"] == f"{V}/{quote(body['id'], safe='')}"
     followed = await v2_client.get(resp.headers["Location"])
     assert (await followed.json())["id"] == "k-che"
-    again = await v2_client.post(V, json={"config": {"name": "Küche"}})
+    # Another name that gives the same id.
+    again = await v2_client.post(V, json={"config": {"name": "K che"}})
     assert (await again.json())["id"] == "k-che-1"
     core = core_of(v2_client)
     assert [e.id for e in core.config.virtuals][-2:] == ["k-che", "k-che-1"]
     core.config_store.request_save.assert_called()
+
+
+async def test_a_name_in_use_is_a_409(v2_client: Client) -> None:
+    """Names are unique, ignoring case: on create and on rename."""
+    core = core_of(v2_client)
+    before = core.config.model_dump()
+    resp = await v2_client.post(V, json={"config": {"name": "MIRROR"}})
+    body = await expect_problem(resp, 409, "conflict")
+    assert body["detail"] == 'A virtual called "Mirror" already exists (mirror)'
+    resp = await v2_client.patch(f"{V}/mirror", json={"config": {"name": "empty"}})
+    await expect_problem(resp, 409, "conflict")
+    assert core.config.model_dump() == before
 
 
 async def test_an_id_with_a_space_is_one_path_segment(v2_client: Client) -> None:
@@ -372,8 +385,9 @@ async def test_delete(v2_client: Client) -> None:
 
 async def test_two_long_names_give_two_addressable_ids(v2_client: Client) -> None:
     ids = []
-    for _ in range(2):
-        resp = await v2_client.post(V, json={"config": {"name": "a" * 128}})
+    # Two 128-character names that give one id: " " and "-" both become "-".
+    for name in ("a" * 64 + " " + "a" * 63, "a" * 64 + "-" + "a" * 63):
+        resp = await v2_client.post(V, json={"config": {"name": name}})
         assert resp.status == 201, await resp.text()
         ids.append((await resp.json())["id"])
     assert len(set(ids)) == 2

@@ -12888,7 +12888,7 @@
         ]
       },
       "post": {
-        "description": "Its id is made from the name (lowercase, other characters as \"-\") and\nmade unique with a numeric suffix; it is at most 128 characters, so a long\nname is cut. The new virtual has no segments.",
+        "description": "Its id is made from the name (lowercase, other characters as \"-\") and\nmade unique with a numeric suffix; it is at most 128 characters, so a long\nname is cut. The new virtual has no segments. A name another virtual\nhas, ignoring case and surrounding spaces, is a 409.",
         "operationId": "create_virtual",
         "requestBody": {
           "content": {
@@ -13718,7 +13718,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; a config object merges into the current one,\nand segments replace the list. All or nothing: a 4xx means nothing\nchanged. Values are never adjusted: a segment must name a known device\nand pixels inside it (start not after end), frequency_min must be below\nfrequency_max, and rotate needs more than one row; anything else is 422.\nThose bounds apply to what the change sets: a stored setting it leaves\nalone is kept even if it lies outside them.",
+        "description": "Only the fields sent change; a config object merges into the current one,\nand segments replace the list. All or nothing: a 4xx means nothing\nchanged. Values are never adjusted: a segment must name a known device\nand pixels inside it (start not after end), frequency_min must be below\nfrequency_max, and rotate needs more than one row; anything else is 422.\nThose bounds apply to what the change sets: a stored setting it leaves\nalone is kept even if it lies outside them. A new name another virtual\nhas, ignoring case and surrounding spaces, is a 409.",
         "operationId": "update_virtual",
         "parameters": [
           {

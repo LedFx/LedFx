@@ -1,0 +1,86 @@
+"""Virtual names are unique, ignoring case and surrounding spaces, on create
+and on rename; a stored config that already holds duplicates loads as it
+is (finding 18 of the ids plan: renames never checked names)."""
+
+from collections.abc import Iterator
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.models import VirtualConfig, replace_model
+from ledfx.devices import SubVirtual
+from ledfx.errors import Conflict
+from ledfx.virtuals import VirtualChanges
+from tests.test_utilities.virtuals_core import add_virtual, entry_ids, running_core
+
+MIRROR = VirtualIdStr("mirror")
+
+
+@pytest.fixture
+def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    yield from running_core(monkeypatch)
+
+
+@pytest.mark.parametrize("name", ["Mirror", "mirror", "  MIRROR "])
+def test_a_new_virtual_may_not_take_a_name_in_use(ledfx: MagicMock, name: str) -> None:
+    before = entry_ids(ledfx)
+    with pytest.raises(Conflict, match='"Mirror" already exists') as clash:
+        ledfx.virtuals.add(VirtualConfig(name=name))
+    assert clash.value.loc == ("body", "config", "name")
+    assert entry_ids(ledfx) == before
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def test_a_rename_may_not_take_another_virtuals_name(ledfx: MagicMock) -> None:
+    mirror = ledfx.virtuals.get_or_raise(MIRROR)
+    renamed = replace_model(mirror.config, name="EMPTY")
+    with pytest.raises(Conflict, match='"Empty" already exists'):
+        ledfx.virtuals.set_config(MIRROR, renamed)
+    with pytest.raises(Conflict, match='"Empty" already exists'):
+        ledfx.virtuals.patch(MIRROR, VirtualChanges(config=renamed))
+    assert mirror.name == "Mirror"
+    ledfx.config_store.request_save.assert_not_called()
+
+
+def test_a_virtual_may_keep_its_name_or_change_its_case(ledfx: MagicMock) -> None:
+    mirror = ledfx.virtuals.get_or_raise(MIRROR)
+    ledfx.virtuals.set_config(MIRROR, replace_model(mirror.config, name="Mirror"))
+    ledfx.virtuals.set_config(MIRROR, replace_model(mirror.config, name="MIRROR"))
+    assert ledfx.virtuals.get_or_raise(MIRROR).name == "MIRROR"
+
+
+def test_stored_duplicate_names_load_and_stay_editable(ledfx: MagicMock) -> None:
+    """Uniqueness is checked on create and rename only: a config saved
+    before it holds duplicates, which load unchanged, unquarantined, and can
+    still be edited without a rename."""
+    first = add_virtual(ledfx, "kitchen", "Kitchen", [["strip", 0, 9, False]])
+    second = add_virtual(ledfx, "kitchen-1", " kitchen", [["strip", 10, 19, False]])
+    ledfx.config_store.quarantine.assert_not_called()
+    assert (first.name, second.name) == ("Kitchen", " kitchen")
+
+    brighter = replace_model(second.config, max_brightness=0.5)
+    ledfx.virtuals.set_config(VirtualIdStr("kitchen-1"), brighter)
+
+    assert second.config.max_brightness == 0.5
+    assert second.name == " kitchen"
+
+    ledfx.virtuals.set_config(
+        VirtualIdStr("kitchen-1"), replace_model(second.config, name="KITCHEN")
+    )
+    assert second.name == "KITCHEN"
+
+
+def test_a_part_takes_the_first_free_name(ledfx: MagicMock) -> None:
+    """A part's virtual is named by LedFx, so a clash numbers it instead of
+    refusing it: a device added again finds its old parts' names taken by
+    the virtuals that outlived it."""
+    add_virtual(ledfx, "strip-front", "strip-Front", [["strip", 0, 9, False]])
+
+    ledfx.virtuals.add_sub_virtuals(
+        DeviceIdStr("strip"), [SubVirtual("front", "Front", None, [(0, 9)], rows=1)]
+    )
+
+    part = ledfx.virtuals.part_virtual(DeviceIdStr("strip"), "front")
+    assert part is not None
+    assert part.name == "strip-Front (2)"
