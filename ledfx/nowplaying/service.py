@@ -270,7 +270,13 @@ class NowPlayingService:
         traffic proportional to how wrong they are rather than to song length.
         """
         if metadata.position is None:
-            return False
+            # No position to correct (MPRIS sends none), but clients still
+            # need to hear that playback paused or resumed.
+            return (
+                metadata.playing is not None
+                and self._emitted_playing is not None
+                and metadata.playing != self._emitted_playing
+            )
 
         # First anchor, or playback state flipped (play/pause/stop).
         if self._emitted_position is None or self._emitted_timestamp is None:

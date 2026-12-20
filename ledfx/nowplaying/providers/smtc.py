@@ -9,6 +9,7 @@ import asyncio
 import functools
 import logging
 import sys
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from ledfx.loop_thread import (
@@ -49,6 +50,32 @@ _ARTWORK_READ_TIMEOUT = 6.0
 # started therefore never wakes us. Backing off is recovery, not polling: it
 # gives up after the last entry rather than looping forever.
 _RESELECT_DELAYS = (2, 3, 5, 10, 15)
+
+
+# A WinRT DateTime of zero, which SMTC reports for a time it never set.
+_UNSET_TIME_YEAR = 1601
+
+
+def _position_now(
+    position: float, sampled_at: datetime, duration: float | None
+) -> float:
+    """A playing session's position advanced to now.
+
+    SMTC reports the position as of LastUpdatedTime, which can be long ago:
+    LedFx attached mid-song, or the player updates its timeline only on a
+    seek or a pause. An unset time (it reads as the year 1601), a time in
+    the future, or one that would put the position past the end is not
+    trusted, and the position is kept as reported.
+    """
+    if sampled_at.year <= _UNSET_TIME_YEAR:
+        return position
+    if sampled_at.tzinfo is None:
+        sampled_at = sampled_at.replace(tzinfo=UTC)
+    elapsed = (datetime.now(UTC) - sampled_at).total_seconds()
+    advanced = position + elapsed
+    if elapsed < 0 or (duration is not None and advanced > duration):
+        return position
+    return advanced
 
 
 class SMTCNowPlayingProvider:
@@ -615,6 +642,7 @@ class SMTCNowPlayingProvider:
         must never cost us the track metadata itself.
         """
         position = duration = playing = None
+        sampled_at: datetime | None = None
         session = session if session is not None else self._session
         if session is None:
             return position, duration, playing
@@ -624,6 +652,7 @@ class SMTCNowPlayingProvider:
             if timeline is not None:
                 if timeline.position is not None:
                     position = timeline.position.total_seconds()
+                    sampled_at = timeline.last_updated_time
                 if timeline.end_time is not None:
                     end = timeline.end_time.total_seconds()
                     # Sessions with no real media report a zero-length timeline.
@@ -644,6 +673,8 @@ class SMTCNowPlayingProvider:
         except Exception:
             _LOGGER.debug("SMTC: playback info unavailable", exc_info=True)
 
+        if playing and position is not None and sampled_at is not None:
+            position = _position_now(position, sampled_at, duration)
         return position, duration, playing
 
     def _maybe_clear(self):
