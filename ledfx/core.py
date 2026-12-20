@@ -37,7 +37,7 @@ from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
 from ledfx.nowplaying.providers.smtc import SMTCNowPlayingProvider
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
-from ledfx.preview import PreviewSampler
+from ledfx.preview import CoreDeviceFrames, PreviewSampler
 from ledfx.scenes import SceneManager
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
@@ -489,7 +489,9 @@ class LedFxCore:
 
         self.devices = DeviceManager(self)
         self.effects = EffectRegistry(self)
-        self.virtuals = VirtualManager(self)
+        self.virtuals = VirtualManager(
+            self, CoreDeviceFrames(self.preview_sampler, self.events)
+        )
         # An effect setting that names a virtual lists this core's virtuals.
         register_enum_source("virtuals", self.virtuals.enum_source())
         self.integrations = IntegrationManager(self)

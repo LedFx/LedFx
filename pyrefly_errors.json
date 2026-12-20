@@ -1632,24 +1632,10 @@
       "severity": "error"
     },
     {
-      "column": 29,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`update_config` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`update_pixels` is missing an annotation for parameter `virtual_id`",
       "severity": "error"
     },
     {

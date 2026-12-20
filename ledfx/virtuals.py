@@ -31,7 +31,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
-from ledfx.devices import Device, SubVirtual
+from ledfx.devices import Device, SegmentPixels, SubVirtual
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
 from ledfx.effects.melbank import (
@@ -51,6 +51,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
+from ledfx.preview import DeviceFrames
 from ledfx.temporary_effects import (
     PreviousEffect,
     TemporaryEffects,
@@ -222,9 +223,11 @@ class Virtual:
         )
         return config
 
-    def __init__(self, ledfx, config: VirtualConfig):
+    def __init__(self, ledfx, config: VirtualConfig, device_frames: DeviceFrames):
         self._ledfx = ledfx
         self._config = config
+        # Where the frames this virtual's devices send go (_send_to_device).
+        self._device_frames = device_frames
         # the multiplier to fade in/out of an effect. -ve values mean fading
         # in, +ve mean fading out
         self.fade_timer = 0
@@ -714,7 +717,7 @@ class Virtual:
 
         physical = self._effective_to_physical_pixels(frame)
         sampler = self._ledfx.preview_sampler
-        if sampler.wants(False, self.id):
+        if sampler.wants_virtual(self.id):
             # The renderer reuses its buffer, so the sampler gets its own copy.
             sampler.submit(False, self.id, physical.copy(), self.rows)
         if self._ledfx.events.has_listeners(Event.VIRTUAL_UPDATE):
@@ -1041,7 +1044,7 @@ class Virtual:
                         for oneshot in self._oneshots:
                             oneshot.apply(seg, start, stop)
                         data.append((seg, device_start, device_end))
-                device.update_pixels(self.id, data)
+                self._send_to_device(device, data)
 
     def _flush_complex_segments(self, pixels):
         """
@@ -1069,7 +1072,17 @@ class Virtual:
                     # Use new scatter mode: send pixels with dst indices
                     data = [(seg, dst_indices)]
 
-                    device.update_pixels(self.id, data)
+                    self._send_to_device(device, data)
+
+    def _send_to_device(self, device: Device, data: Sequence[SegmentPixels]) -> None:
+        """Hand this virtual's segments to the device. When the device sends
+        its frame (this is its priority virtual), publish that frame: the
+        device preview and DeviceUpdateEvent, on this render thread."""
+        sent_frame = device.update_pixels(
+            self.id, data, copy_sent_frame=self._device_frames.wanted(device.id)
+        )
+        if sent_frame is not None:
+            self._device_frames.publish(device.id, sent_frame)
 
     def render_calibration(self, data, device, segments, device_id):
         """
@@ -1527,8 +1540,10 @@ class VirtualManager:
 
     PACKAGE_NAME = "ledfx.virtuals"
 
-    def __init__(self, ledfx):
+    def __init__(self, ledfx, device_frames: DeviceFrames):
         self._ledfx = ledfx
+        # Handed to every virtual this creates.
+        self._device_frames = device_frames
         self._virtuals = {}
         self._paused = False
         self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
@@ -1695,9 +1710,11 @@ class VirtualManager:
 
         if _config is not None:
             _config = VirtualConfig.model_validate(_config)
-            obj = Virtual(*args, config=_config, **kwargs)
+            obj = Virtual(
+                *args, config=_config, device_frames=self._device_frames, **kwargs
+            )
         else:
-            obj = Virtual(*args, **kwargs)
+            obj = Virtual(*args, device_frames=self._device_frames, **kwargs)
 
         # Attach some common properties
         obj._id = id

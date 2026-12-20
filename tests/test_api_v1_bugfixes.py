@@ -41,7 +41,7 @@ from ledfx.scenes import SceneManager
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_api_validation_responses import _call, _reason, _request
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 
 
 async def test_unknown_device_is_named_in_the_reason() -> None:
@@ -229,7 +229,7 @@ def _tool_virtual() -> tuple[MagicMock, MagicMock]:
     ledfx = fake_ledfx()
     virtual = MagicMock(id="v1")
     virtual.add_oneshot.return_value = True
-    ledfx.virtuals = VirtualManager(ledfx)
+    ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     ledfx.virtuals._virtuals["v1"] = virtual
     return ledfx, virtual
 

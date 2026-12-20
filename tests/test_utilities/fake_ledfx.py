@@ -7,6 +7,7 @@ from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.effects.audio import AudioAnalysisSource
+from ledfx.preview import CoreDeviceFrames
 
 
 def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
@@ -51,3 +52,9 @@ def give_audio_source(ledfx: MagicMock, source: AudioAnalysisSource) -> None:
     Once per service: the service keeps its source for good."""
     with patch("ledfx.audio_service.AudioAnalysisSource", return_value=source):
         ledfx.audio_service.start_source()
+
+
+def core_device_frames(ledfx: MagicMock) -> CoreDeviceFrames:
+    """The DeviceFrames a core hands its VirtualManager: its preview sampler
+    and its event bus."""
+    return CoreDeviceFrames(ledfx.preview_sampler, ledfx.events)

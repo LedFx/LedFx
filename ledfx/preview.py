@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 import pybase64
@@ -13,8 +13,11 @@ from numpy.typing import NDArray
 
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import Transmission
-from ledfx.events import Event, Events, VisualisationUpdateEvent
+from ledfx.events import DeviceUpdateEvent, Event, Events, VisualisationUpdateEvent
 from ledfx.utils import pixels_boost, resize_pixels, shape_to_fit_len
+
+if TYPE_CHECKING:
+    from ledfx.plugin_host import VirtualLookup
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,14 +34,18 @@ class _PreviewHost(Protocol):
     @property
     def config(self) -> LedFxConfig: ...
 
+    @property
+    def virtuals(self) -> VirtualLookup: ...
+
 
 class PreviewSampler:
     """Turn producer frames into ``visualisation_update`` events at the preview rate.
 
-    Producers ask ``wants`` before copying a frame and hand the copy to
-    ``submit`` from any thread. Only the newest frame per source is kept. The
-    loop encodes due frames on one tick at ``visualisation_fps``, reading the
-    preview config live. Timer handles are created only on the loop.
+    Producers ask ``wants_virtual`` or ``wants_device`` before copying a
+    frame and hand the copy to ``submit`` from any thread. Only the newest
+    frame per source is kept. The loop encodes due frames on one tick at
+    ``visualisation_fps``, reading the preview config live. Timer handles are
+    created only on the loop.
     """
 
     def __init__(self, ledfx: _PreviewHost) -> None:
@@ -51,7 +58,16 @@ class PreviewSampler:
         # Loop-only: (last report time, failures since) per exception class.
         self._errors: dict[str, tuple[float, int]] = {}
 
-    def wants(self, is_device: bool, source_id: str) -> bool:
+    def wants_virtual(self, virtual_id: str) -> bool:
+        """Whether a preview subscriber could want this virtual's frames."""
+        return self._wants(is_device=False, source_id=virtual_id)
+
+    def wants_device(self, device_id: str) -> bool:
+        """Whether a preview subscriber could want the frames this device
+        sends."""
+        return self._wants(is_device=True, source_id=device_id)
+
+    def _wants(self, is_device: bool, source_id: str) -> bool:
         """Whether a ``visualisation_update`` subscriber could match this source."""
         return not self._closed and self._ledfx.events.may_have_listeners(
             Event.VISUALISATION_UPDATE, {"is_device": is_device, "vis_id": source_id}
@@ -61,7 +77,7 @@ class PreviewSampler:
         self, is_device: bool, source_id: str, pixels: NDArray[np.generic], rows: int
     ) -> None:
         """Keep ``pixels`` (a private copy the caller gives up) as the newest frame."""
-        if not self.wants(is_device, source_id):
+        if not self._wants(is_device, source_id):
             return
         with self._lock:
             if self._closed:
@@ -71,6 +87,14 @@ class PreviewSampler:
             self._scheduled = True
         if wake:
             self._ledfx.loop.call_soon_threadsafe(self._tick)
+
+    def submit_device(self, device_id: str, pixels: NDArray[np.generic]) -> None:
+        """Keep a frame the device sent (a private copy the caller gives up),
+        shown with the rows of the device's own virtual: 1 when it has
+        none. Safe from a render thread, as own_virtual is."""
+        own_virtual = self._ledfx.virtuals.own_virtual(device_id)
+        rows = own_virtual.rows if own_virtual is not None else 1
+        self.submit(True, device_id, pixels, rows)
 
     def forget(self, is_device: bool, source_id: str) -> None:
         """Drop a deleted source's pending frame and schedule."""
@@ -106,7 +130,7 @@ class PreviewSampler:
         if next_due is not None:
             self._ledfx.loop.call_at(next_due, self._tick)
         for (is_device, source_id), pixels, rows in ready:
-            if not self.wants(is_device, source_id):
+            if not self._wants(is_device, source_id):
                 continue
             try:
                 event = self._encode(is_device, source_id, pixels, rows)
@@ -157,3 +181,41 @@ class PreviewSampler:
             encoded = pixels.astype(np.uint8).T.tolist()
 
         return VisualisationUpdateEvent(is_device, source_id, encoded, shape)
+
+
+class DeviceFrames(Protocol):
+    """Where a virtual sends the frames a device sent for it: the device
+    preview and DeviceUpdateEvent's listeners. A virtual asks wanted()
+    before the device sends, so the device copies its frame only when
+    someone watches, and hands that copy to publish()."""
+
+    def wanted(self, device_id: str) -> bool:
+        """Whether anything watches the frames this device sends."""
+        ...
+
+    def publish(self, device_id: str, frame: NDArray[np.float64]) -> None:
+        """Give a frame the device sent (a copy, taken before the flush,
+        that the caller gives up) to whatever watches it."""
+        ...
+
+
+class CoreDeviceFrames:
+    """DeviceFrames for the core: its preview sampler and its event bus.
+
+    publish() asks again who watches: a watcher that went away since
+    wanted() gets nothing, and one that came since gets the next frame."""
+
+    def __init__(self, sampler: PreviewSampler, events: Events) -> None:
+        self._sampler = sampler
+        self._events = events
+
+    def wanted(self, device_id: str) -> bool:
+        return self._sampler.wants_device(device_id) or self._events.has_listeners(
+            Event.DEVICE_UPDATE
+        )
+
+    def publish(self, device_id: str, frame: NDArray[np.float64]) -> None:
+        if self._sampler.wants_device(device_id):
+            self._sampler.submit_device(device_id, frame)
+        if self._events.has_listeners(Event.DEVICE_UPDATE):
+            self._events.fire_event(DeviceUpdateEvent(device_id, frame))
