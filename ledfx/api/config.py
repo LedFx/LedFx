@@ -29,7 +29,7 @@ from ledfx.presets import ledfx_presets
 
 _LOGGER = logging.getLogger(__name__)
 
-RUNTIME_KEYS = ("hosts", "ledfx_presets", "configuration_version")
+RUNTIME_KEYS = ("hosts", "ledfx_presets", "configuration_version", "schema_version")
 CONFIG_KEYS = frozenset(LedFxConfig.model_fields) | frozenset(RUNTIME_KEYS)
 BACKUP_FAILED = "Could not back up config.json; nothing was changed."
 WRITE_FAILED = "Could not write config.json; nothing was changed."
@@ -57,6 +57,10 @@ class ConfigEndpoint(RestEndpoint):
             return self._ledfx.hosts
         if key == "ledfx_presets":
             return ledfx_presets
+        if key == "schema_version":
+            # An exported config names its schema, so that an older release
+            # refuses to import it.
+            return CURRENT_SCHEMA_VERSION
         return LEGACY_CONFIGURATION_VERSION
 
     async def get(self, request: web.Request) -> web.Response:

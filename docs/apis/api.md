@@ -52,6 +52,7 @@ You may instead ask for any number of the config keys:
 -   *port_s*
 -   *dev_mode*
 -   *configuration_version*
+-   *schema_version*
 -   *scan_on_startup*
 -   *visualisation_fps*
 -   *visualisation_maxlen*
@@ -104,8 +105,10 @@ restart to apply the config. To simply update a part of the config, use
 PUT
 
 LedFx first copies the current config to `config_backup_IMPORT_<timestamp>.json`
-in the config directory. A config from a newer LedFx is refused with
+in the config directory. A config from a newer LedFx, one whose
+`schema_version` is higher than this LedFx knows, is refused with
 `"This config is from a newer version of LedFx; update LedFx to import it."`
+The full config that GET returns names its `schema_version`.
 
 **DELETE**
 
