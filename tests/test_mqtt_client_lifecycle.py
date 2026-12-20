@@ -168,6 +168,8 @@ class ListenerCount:
 def recording_clients(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(mqtt, "Client", RecordingClient)
     monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+    # Answer Home Assistant's "online" without a wait.
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.0)
     made_clients.clear()
     kept_by_the_broker.clear()
     yield
@@ -401,6 +403,7 @@ async def test_a_start_of_home_assistant_is_answered_as_a_connection_is() -> Non
     await _paho_reports_a_message(
         integration, client, "homeassistant/status", b"online"
     )
+    await asyncio.sleep(0.001)  # the answer's wait, which is none here
 
     assert client.published == announcement * 2
     assert listeners.live == one_set
@@ -415,9 +418,49 @@ async def test_a_start_while_the_connection_is_answered_comes_after_it() -> None
     await _paho_reports_a_message(
         integration, client, "homeassistant/status", b"online"
     )
+    await asyncio.sleep(0.001)  # the answer's wait, which is none here
     half = len(client.published) // 2
     assert client.published[half - 1] == "homeassistant/sensor/ledfxpixelsensor/state"
     assert client.published == client.published[:half] * 2
+
+
+async def test_stopping_cancels_an_answer_still_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.05)
+    integration = _hass(ListenerCount())
+    await integration.connect()
+    client = _the_only_client()
+    await _paho_reports_a_connection(integration, client)
+    announcement = list(client.published)
+    await _paho_reports_a_message(
+        integration, client, "homeassistant/status", b"online"
+    )
+
+    await integration.disconnect()
+    await asyncio.sleep(0.1)
+
+    assert client.published == announcement
+
+
+async def test_a_new_connection_answers_for_an_answer_still_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """paho reconnected: the connection announces everything already."""
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.05)
+    integration = _hass(ListenerCount())
+    await integration.connect()
+    client = _the_only_client()
+    await _paho_reports_a_connection(integration, client)
+    announcement = list(client.published)
+    await _paho_reports_a_message(
+        integration, client, "homeassistant/status", b"online"
+    )
+
+    await _paho_reports_a_connection(integration, client)
+    await asyncio.sleep(0.1)
+
+    assert client.published == announcement * 2
 
 
 async def test_disconnecting_removes_the_listeners() -> None:
