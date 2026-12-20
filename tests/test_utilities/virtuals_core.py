@@ -137,6 +137,7 @@ def add_virtual(
     is_device: str | bool = False,
     effect: Mapping[str, object] | None = None,
     effects: Mapping[str, Mapping[str, object]] | None = None,
+    part_of: Mapping[str, object] | None = None,
 ) -> Virtual:
     """Add a virtual the way a config load does (its entry, then the object).
 
@@ -150,6 +151,7 @@ def add_virtual(
             "is_device": is_device,
             "effect": effect,
             "effects": effects or {},
+            "part_of": part_of,
         }
     )
     ledfx.config.virtuals.append(entry)

@@ -447,12 +447,25 @@ class DeviceEntry(LedFxModel):
     config: dict[str, object]
 
 
+class DevicePart(LedFxModel):
+    """Which device a part virtual belongs to (a WLED segment, a LIFX
+    Mirror ring, a Launchpad pad group), and which of its parts it is."""
+
+    device_id: DeviceId
+    # The device's own key for the part: "segment-0", "front", "topbar".
+    # None when LedFx can't tell which part it is (a link given to a
+    # virtual an older config stored).
+    part: str | None
+
+
 class VirtualEntry(LedFxModel):
     id: str
     config: VirtualConfig
     segments: list[list[object]] = []
     is_device: DeviceId | Literal[False] = False
     auto_generated: bool = False
+    # Set on a device part's virtual (VirtualManager.add_sub_virtuals).
+    part_of: DevicePart | None = Field(None, json_schema_extra=_UNSET)
     # None (never toggled) is not written, so a save never pauses virtuals.
     active: bool | None = Field(None, json_schema_extra=_UNSET)
     effect: Annotated[EffectEntry | None, BeforeValidator(_empty_to_none)] = Field(

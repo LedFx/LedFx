@@ -19,6 +19,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import (
     ApplyConfigResult,
+    DevicePart,
     EffectEntry,
     GlobalEffectUpdate,
     Highlight,
@@ -204,6 +205,8 @@ class Virtual:
     # Set by VirtualManager.create.
     is_device: str | Literal[False] = False
     auto_generated: bool = False
+    # The device part this virtual was made for, if any.
+    part_of: DevicePart | None = None
 
     _paused = False
     _active = False
@@ -1516,6 +1519,18 @@ class _DeviceRemoval:
             return True
         return self.uses_a_removed_device(virtual) and self.kept_segments(virtual) == []
 
+    def release_part(self, virtual: Virtual) -> None:
+        """A part of a removed device that stays, on other devices, is no
+        longer that device's part: it becomes an ordinary virtual, in the
+        registry and in its stored entry. Nothing for any other virtual."""
+        part_of = virtual.part_of
+        if part_of is None or part_of.device_id not in self.device_ids:
+            return
+        virtual.part_of = None
+        entry = virtual.entry
+        if entry is not None:
+            entry.part_of = None
+
     def shrinking_virtual_ids(self) -> list[str]:
         return [
             virtual_to_shrink.virtual.id
@@ -1608,6 +1623,7 @@ class VirtualManager:
                 config=entry.config,
                 is_device=entry.is_device,
                 auto_generated=entry.auto_generated,
+                part_of=entry.part_of,
                 ledfx=self._ledfx,
             )
 
@@ -1707,6 +1723,7 @@ class VirtualManager:
         _config = kwargs.pop("config", None)
         _is_device = kwargs.pop("is_device", False)
         _auto_generated = kwargs.pop("auto_generated", False)
+        _part_of = kwargs.pop("part_of", None)
 
         if _config is not None:
             _config = VirtualConfig.model_validate(_config)
@@ -1720,6 +1737,7 @@ class VirtualManager:
         obj._id = id
         obj.is_device = _is_device
         obj.auto_generated = _auto_generated
+        obj.part_of = _part_of
 
         # Store the object into the internal list and return it
         self._virtuals[id] = obj
@@ -1755,6 +1773,19 @@ class VirtualManager:
         it looks through a copy of the registry, taken in one step."""
         for virtual in tuple(self._virtuals.values()):
             if virtual.is_device == device_id:
+                return virtual
+        return None
+
+    def part_virtual(self, device_id: str, part: str) -> Virtual | None:
+        """The virtual made for a part of the device (VirtualEntry.part_of),
+        or None. Safe from any thread, as own_virtual."""
+        for virtual in tuple(self._virtuals.values()):
+            part_of = virtual.part_of
+            if (
+                part_of is not None
+                and part_of.device_id == device_id
+                and part_of.part == part
+            ):
                 return virtual
         return None
 
@@ -1834,23 +1865,31 @@ class VirtualManager:
         self, device_id: DeviceIdStr, sub_virtuals: Sequence[SubVirtual]
     ) -> None:
         """Create and store a virtual for each part of a new device (see
-        Device.find_sub_virtuals), and save when there is any.
+        Device.find_sub_virtuals) that has none yet, and save when any was
+        made.
 
         Each is named "<device name>-<part name>", spans the part's pixels,
-        has no transition, and is auto-generated. DeviceManager.add_new_device
-        calls this once the device and its own virtual exist; like the rest of
-        device creation it runs in safe mode, where the save is not written.
-        Raises NotFound for an unknown device."""
+        has no transition, is auto-generated, and records its device and
+        part (part_of): a part that has a virtual is found by that link,
+        never by name. DeviceManager.add_new_device calls this once the
+        device and its own virtual exist; like the rest of device creation
+        it runs in safe mode, where the save is not written. Raises
+        NotFound for an unknown device."""
         device = self._ledfx.devices.get(device_id)
         if device is None:
             raise NotFound("Device", device_id)
+        added_any = False
         for sub_virtual in sub_virtuals:
+            if self.part_virtual(device_id, sub_virtual.part) is not None:
+                continue
             self._add_sub_virtual(device, sub_virtual)
-        if sub_virtuals:
+            added_any = True
+        if added_any:
             self._ledfx.config_store.request_save()
 
     def _add_sub_virtual(self, device: Device, sub_virtual: SubVirtual) -> None:
         name = f"{device.name}-{sub_virtual.name}"
+        part_of = DevicePart(device_id=DeviceIdStr(device.id), part=sub_virtual.part)
         _LOGGER.info("Creating a virtual for device %s", name)
         icon_name = get_icon_name(name)
         if icon_name == "wled" and sub_virtual.icon_name is not None:
@@ -1865,6 +1904,7 @@ class VirtualManager:
             },
             ledfx=self._ledfx,
             auto_generated=True,
+            part_of=part_of,
         )
         virtual.update_segments(
             [[device.id, start, end, False] for start, end in sub_virtual.pixel_ranges]
@@ -1876,6 +1916,7 @@ class VirtualManager:
                 segments=virtual.segments,
                 is_device=False,
                 auto_generated=True,
+                part_of=part_of,
             )
         )
 
@@ -2073,6 +2114,10 @@ class VirtualManager:
                     for entry in config.devices
                     if entry.id not in removal.device_ids
                 ]
+                # Every part of a removed device that stays (shrunk, or
+                # moved off it by the user) stops being its part.
+                for remaining in tuple(self._virtuals.values()):
+                    removal.release_part(remaining)
         finally:
             # Also after an error: a virtual deleted before it is gone from
             # the registry, and the SceneManager must still forget it.

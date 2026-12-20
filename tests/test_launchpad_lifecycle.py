@@ -172,7 +172,7 @@ async def test_launchpad_segments_are_found_without_opening_it() -> None:
     with a_launchpad():
         device = launchpad_device(create_segments=True)
         assert await device.find_sub_virtuals() == [
-            SubVirtual("Grid", "mdi:grid", [(0, 63)], rows=8),
-            SubVirtual("Top", "mdi:arrow-up", [(64, 72)], rows=1),
+            SubVirtual("grid", "Grid", "mdi:grid", [(0, 63)], rows=8),
+            SubVirtual("top", "Top", "mdi:arrow-up", [(64, 72)], rows=1),
         ]
         assert PAD.calls == []
