@@ -54,6 +54,15 @@ SCENARIOS: dict[str, list[Step]] = {
         apply("rainbow", "my-rainbow", "user_presets"),
         ("GET", BIRD, None),
     ],
+    # Saving under a preset's own name updates it; a name giving its id
+    # under another name would overwrite it, and is refused.
+    "save_name_in_use": [
+        apply("rainbow", "reset"),
+        ("POST", PRESETS, {"name": "My Rainbow"}),
+        ("POST", PRESETS, {"name": "my rainbow"}),
+        ("POST", PRESETS, {"name": "My Rainbow!"}),
+        ("GET", PRESETS, None),
+    ],
     "apply_errors": [
         apply("nosuchtype", "reset"),
         apply("singleColor", "no-such-preset"),
