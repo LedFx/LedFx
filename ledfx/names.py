@@ -30,6 +30,11 @@ def is_same_name(first: str, second: str) -> bool:
     return comparable_name(first) == comparable_name(second)
 
 
+def is_blank(name: str) -> bool:
+    """Whether a name holds nothing but spaces."""
+    return name.strip() == ""
+
+
 def ensure_unique_name(
     kind: str,
     name: str,

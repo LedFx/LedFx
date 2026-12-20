@@ -10,6 +10,7 @@ from lifx.network import UdpTransport, create_message, parse_message
 from lifx.protocol import packets
 
 from ledfx.api import RestEndpoint
+from ledfx.names import is_blank
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,6 +86,8 @@ class FindLifxEndpoint(RestEndpoint):
             try:
                 label = await device.get_label()
             except (LifxError, OSError):
+                label = ""
+            if is_blank(label):
                 label = f"LIFX {device.serial[-6:]}"
 
             device_info = {

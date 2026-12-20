@@ -60,7 +60,12 @@ from ledfx.loop_thread import (
     apply_if_current,
     start_on_loop,
 )
-from ledfx.names import ensure_unique_name, first_free_name, is_same_name
+from ledfx.names import (
+    ensure_unique_name,
+    first_free_name,
+    is_blank,
+    is_same_name,
+)
 from ledfx.utils import (
     AVAILABLE_FPS,
     GAP,
@@ -1401,20 +1406,26 @@ class DeviceManager(RegistryLoader[Device]):
                 wled_matrix_rows = led_info["matrix"]["h"]
             # If we've found the device via WLED scan, it won't have a custom name from the frontend
             # However if it's "WLED" (i.e, Default) then we will name the device exactly how WLED does, by using the second half of it's MAC address
-            # A name the user typed is kept, and refused below when in use.
+            # A name the user typed is kept, and refused below when in use. A blank
+            # one counts as none, and a WLED without a name as one called "WLED".
             # The bundled UI adds each WLED it found under the name the WLED
             # reports (AddWledDialog): LedFx picked that name, so it is numbered.
             # I turned black off as this logic is clearer on one line
             # fmt: off
             posted_name = device_config.get("name")
-            if posted_name is not None and posted_name != wled_config["name"]:
+            if isinstance(posted_name, str) and is_blank(posted_name):
+                posted_name = None
+            reported_name = wled_config.get("name")
+            if not isinstance(reported_name, str) or is_blank(reported_name):
+                reported_name = "WLED"
+            if posted_name is not None and posted_name != reported_name:
                 wled_name = posted_name
             elif posted_name is not None:
                 wled_name = self.first_free_name(posted_name)
-            elif wled_config["name"] == "WLED":
-                wled_name = self.first_free_name(f"{wled_config['name']}-{wled_config['mac'][6:]}".upper())
+            elif reported_name == "WLED":
+                wled_name = self.first_free_name(f"WLED-{wled_config['mac'][6:]}".upper())
             else:
-                wled_name = self.first_free_name(wled_config['name'])
+                wled_name = self.first_free_name(reported_name)
             # fmt: on
             wled_count = led_info["count"]
             if type(wled_count) is not int or wled_count < 1:

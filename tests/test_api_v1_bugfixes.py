@@ -504,6 +504,27 @@ async def test_find_lifx_adds_a_bulb_under_the_first_free_name() -> None:
     assert added_config["name"] == "Lamp (2)"
 
 
+@pytest.mark.parametrize(
+    "label",
+    [AsyncMock(return_value=""), AsyncMock(side_effect=OSError("no answer"))],
+    ids=["empty", "no-answer"],
+)
+async def test_find_lifx_names_a_bulb_without_a_label_by_its_serial(
+    label: AsyncMock,
+) -> None:
+    ledfx = fake_ledfx()
+    device = MagicMock(serial="d073d5000001", ip="192.0.2.9")
+    device.get_label = label
+    device.close = AsyncMock()
+
+    found = await FindLifxEndpoint(ledfx)._process_discovered_device(
+        device, False, set()
+    )
+
+    assert found is not None
+    assert found["label"] == "LIFX 000001"
+
+
 # Blocking network calls must run off the event loop thread.
 
 
