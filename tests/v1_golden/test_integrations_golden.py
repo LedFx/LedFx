@@ -22,6 +22,7 @@ from ledfx.api.integration_qlc import QLCEndpoint
 from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.integrations import IntegrationManager
+from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.v1_golden.harness import (
     Raw,
@@ -186,10 +187,11 @@ SCENARIOS: dict[str, list[Step]] = {
 
 @pytest.fixture
 async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
-    """A fake core with the real IntegrationManager on the running loop,
-    holding a Spotify and a QLC+ integration, both switched off."""
+    """A fake core with the real SceneManager and IntegrationManager on the
+    running loop, holding a Spotify and a QLC+ integration, both switched off."""
     core = fake_ledfx(CONFIG)
     core.loop = asyncio.get_running_loop()
+    core.scenes = SceneManager(core)
     core.integrations = IntegrationManager(core)
     core.integrations.create_from_config(core.config.integrations)
     # GET /api/config dumps every key in set order: keep only the integrations.

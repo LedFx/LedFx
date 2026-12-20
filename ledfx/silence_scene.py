@@ -13,6 +13,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, TypedDict, TypeGuard
 
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.effects import without_missing_virtuals
 from ledfx.events import (
     AudioSourceErrorEvent,
     BaseConfigUpdateEvent,
@@ -396,6 +397,10 @@ class SilenceSceneController:
                         effect_config = saved.get("effect_config") or {}
                         config = self._ledfx.effects.validate_config(
                             effect_type, effect_config
+                        )
+                        # A virtual it names may have been deleted meanwhile.
+                        config = without_missing_virtuals(
+                            config, self._ledfx.virtuals.ids()
                         )
                         self._ledfx.virtuals.set_effect(
                             VirtualIdStr(virtual_id), effect_type, config, store=False

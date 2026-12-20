@@ -14,6 +14,7 @@ import pytest_asyncio
 
 from ledfx.configuration.fields import SceneIdStr, VirtualIdStr
 from ledfx.configuration.models import LedFxConfig, Scene, SilenceSceneConfig
+from ledfx.configuration.plugin import PluginConfig
 from ledfx.core import LedFxCore
 from ledfx.events import (
     EffectSetEvent,
@@ -111,6 +112,9 @@ class _VirtualManager:
     def get(self, virtual_id: str) -> object | None:
         return self._virtuals.get(virtual_id)
 
+    def ids(self) -> list[str]:
+        return list(self._virtuals)
+
     def clear_effect(self, virtual_id: str, *, store: bool = True) -> None:
         self._virtuals[virtual_id].active_effect = None
 
@@ -121,11 +125,15 @@ class _VirtualManager:
         self._virtuals[virtual_id].active = active
 
     def set_effect(
-        self, virtual_id: str, type_id: str, config: object, *, store: bool = True
+        self,
+        virtual_id: str,
+        type_id: str,
+        config: PluginConfig,
+        *,
+        store: bool = True,
     ) -> None:
         self._virtuals[virtual_id].active_effect = SimpleNamespace(
-            type=type_id,
-            config=SimpleNamespace(as_dict=lambda: config),
+            type=type_id, config=config
         )
 
 
@@ -364,10 +372,8 @@ async def test_no_selected_scene_deactivates_then_restores_virtuals(
     virtual.flush_pending_clear_frame = flush_pending_clear_frame
     virtual.clear_frame = clear_frame
 
-    def validate_config(
-        _effect_type: str, settings: dict[str, object]
-    ) -> dict[str, object]:
-        return settings
+    def validate_config(_effect_type: str, settings: dict[str, object]) -> PluginConfig:
+        return cfg(settings)
 
     core.effects = SimpleNamespace(validate_config=validate_config)
     controller = SilenceSceneController(cast(LedFxCore, core))
@@ -505,6 +511,41 @@ async def test_startup_recovery_ignores_deleted_virtuals(
     assert await controller.recover_startup() is StartupRecoveryOutcome.RECOVERED
     assert controller.state == "normal"
     assert not journal_path.exists()
+
+
+@pytest.mark.asyncio
+async def test_recovery_resets_settings_naming_a_deleted_virtual(
+    core_with_real_virtuals: MagicMock, tmp_path: Path
+) -> None:
+    """The effect from before the silence comes back without the virtual
+    deleted meanwhile, and keeps its other settings."""
+    ledfx = core_with_real_virtuals
+    ledfx.stopping = False
+    snapshot: SilenceRecoverySnapshot = {
+        "version": 1,
+        "phase": "active",
+        "silence_scene_id": "quiet",
+        "virtuals": {
+            "matrix": {
+                "active": True,
+                "effect_type": "blender",
+                "effect_config": {"mask": "mirror", "foreground": "dj bird"},
+            }
+        },
+        "playlist": {"active": False},
+    }
+    (tmp_path / "silence_scene_recovery.json").write_text(
+        json.dumps(snapshot), encoding="utf-8"
+    )
+    ledfx.virtuals.remove(VirtualIdStr("mirror"))
+    controller = SilenceSceneController(ledfx)
+
+    assert await controller.recover_startup() is StartupRecoveryOutcome.RECOVERED
+
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    settings = matrix.active_effect.config.as_dict()
+    assert matrix.active_effect.type == "blender"
+    assert (settings["mask"], settings["foreground"]) == ("", "dj bird")
 
 
 @pytest.mark.asyncio
@@ -833,10 +874,8 @@ async def test_manual_effect_during_playlist_restoration_is_not_overwritten(
     )
     core.virtuals = _VirtualManager([virtual])
 
-    def validate_config(
-        _effect_type: str, settings: dict[str, object]
-    ) -> dict[str, object]:
-        return settings
+    def validate_config(_effect_type: str, settings: dict[str, object]) -> PluginConfig:
+        return cfg(settings)
 
     core.effects = SimpleNamespace(validate_config=validate_config)
 

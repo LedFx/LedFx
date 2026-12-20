@@ -164,6 +164,7 @@ If any virtual referenced in the scene no longer exists, the scene is not active
   - Error: `{"status":"failed", "payload":{"type":"error", "reason":"message"}}`
 - Status codes: `200 OK` for success and for other failures (to ensure snackbar functionality works). Pydantic validation failures on POST and PUT are `400 Bad Request` with `{"status":"failed", "payload":{"type":"error", "reason":"N invalid value(s)"}, "errors":[...]}`, where each error has pydantic's `type`, `loc`, `msg` and the rejected `input`.
 - Scene IDs are auto-generated from names (lowercase, hyphenated) if not provided.
+- Every request that names a scene must give its ID exactly as `GET /api/scenes` returns it. A scene's name, or another spelling of its ID, finds no scene.
 
 ---
 

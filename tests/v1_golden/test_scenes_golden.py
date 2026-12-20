@@ -218,7 +218,7 @@ SCENARIOS: dict[str, list[Step]] = {
     "update": [
         ("POST", S, {"id": "plain", "name": "Plain Two"}),
         ("GET", f"{S}/plain", None),
-        ("POST", S, {"id": "Plain", "virtuals": {"matrix": {"action": "ignore"}}}),
+        ("POST", S, {"id": "plain", "virtuals": {"matrix": {"action": "ignore"}}}),
         ("GET", f"{S}/plain", None),
         (
             "POST",
@@ -252,14 +252,27 @@ SCENARIOS: dict[str, list[Step]] = {
     "delete": [
         ("DELETE", S, {"id": "plain"}),
         ("DELETE", S, {"id": "plain"}),
-        ("DELETE", S, {"id": "Refused"}),
+        ("DELETE", S, {"id": "refused"}),
         ("DELETE", S, {}),
         ("DELETE", S, {"id": 5}),
         ("DELETE", S, Raw("{not json")),
         ("DELETE", f"{S}/stopper", None),
         ("DELETE", f"{S}/stopper", None),
-        ("DELETE", f"{S}/Actions", None),
+        ("DELETE", f"{S}/actions", None),
         ("GET", S, None),
+    ],
+    # A scene is found by its id exactly as given: its name is not its id,
+    # even when the id was made from it.
+    "by_name": [
+        ("GET", f"{S}/Plain", None),
+        put("Plain", "activate"),
+        put("Plain", "deactivate"),
+        ("PUT", S, {"id": "Plain", "action": "activate_in", "ms": 5}),
+        ("PUT", S, {"id": "Plain", "action": "rename", "name": "Renamed"}),
+        ("POST", S, {"id": "Plain", "name": "Renamed"}),
+        ("DELETE", S, {"id": "Plain"}),
+        ("DELETE", f"{S}/Plain", None),
+        ("GET", f"{S}/plain", None),
     ],
     "safe_mode": [
         put("plain", "activate"),

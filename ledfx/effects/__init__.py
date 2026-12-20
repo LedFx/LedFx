@@ -2,7 +2,7 @@ import itertools
 import logging
 import threading
 import timeit
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 # from ledfx.effects.audio import FREQUENCY_RANGES
 from functools import lru_cache
@@ -559,6 +559,21 @@ def settings_without_virtual(
         for name in fields_from_source(model, "virtuals")
         if settings.get(name) == virtual_id
     }
+
+
+def without_missing_virtuals(
+    config: PluginConfig, virtual_ids: Collection[str]
+) -> PluginConfig:
+    """An effect's config, with each setting that names a virtual other than
+    virtual_ids (those there are) back at its default."""
+    model = type(config)
+    settings = config.as_dict()
+    defaults = {
+        name: model.model_fields[name].get_default()
+        for name in fields_from_source(model, "virtuals")
+        if settings.get(name) and settings[name] not in virtual_ids
+    }
+    return config.with_values(**defaults) if defaults else config
 
 
 class EffectRegistry(RegistryLoader[Effect]):

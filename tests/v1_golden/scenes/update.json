@@ -25,7 +25,7 @@
       "POST",
       "/api/scenes",
       {
-        "id": "Plain",
+        "id": "plain",
         "virtuals": {
           "matrix": {
             "action": "ignore"

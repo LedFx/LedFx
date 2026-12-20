@@ -621,6 +621,7 @@ def _spotify() -> tuple[MagicMock, Spotify]:
             "integrations": [{"id": "sp", "type": "spotify", "data": {}}],
         }
     )
+    ledfx.scenes = SceneManager(ledfx)
     ledfx.integrations = IntegrationManager(ledfx)
     ledfx.integrations.create_from_config(ledfx.config.integrations)
     spotify = ledfx.integrations.get("sp")
