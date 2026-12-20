@@ -3,6 +3,8 @@
 import asyncio
 import contextlib
 import datetime
+import filecmp
+import glob
 import json
 import logging
 import os
@@ -41,11 +43,37 @@ BACKUP_REASONS = {
 }
 
 
+def _newest_backup_if_same(config_dir: str, reason: str) -> str | None:
+    """The newest backup made for reason, if it holds what config.json does."""
+    # The names hold the time, so they sort from old to new.
+    prefix = os.path.join(glob.escape(config_dir), f"config_backup_{reason}_")
+    newest = max(glob.glob(f"{prefix}*.json"), default=None)
+    if newest is None:
+        return None
+    try:
+        source = os.path.join(config_dir, CONFIG_FILE_NAME)
+        return newest if filecmp.cmp(source, newest, shallow=False) else None
+    except OSError:  # one of them can't be read: make a new backup
+        return None
+
+
 def backup_config_file(config_dir: str, reason: str, move: bool = False) -> str | None:
-    """Copy (or move) config.json to a collision-proof backup; return its path."""
+    """Copy (or move) config.json to a collision-proof backup; return its path.
+
+    No second copy is made of the same content for the same reason: a config
+    that can't be loaded would otherwise get one at every start."""
     source = os.path.join(config_dir, CONFIG_FILE_NAME)
     if not os.path.exists(source):
         return None
+    if not move:
+        existing = _newest_backup_if_same(config_dir, reason)
+        if existing is not None:
+            _LOGGER.warning(
+                "%s It is backed up already: %s",
+                BACKUP_REASONS.get(reason, ""),
+                existing,
+            )
+            return existing
     stamp = datetime.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     base = os.path.join(config_dir, f"config_backup_{reason}_{stamp}")
     dest = f"{base}.json"

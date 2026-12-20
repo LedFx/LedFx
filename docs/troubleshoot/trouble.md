@@ -105,6 +105,9 @@ makes backups on its own; the reason says why:
 -   `IMPORT`: config.json was replaced by an imported config.
 -   `DELETE`: config.json was reset to defaults.
 
+LedFx makes no second copy while config.json stays the same, so a file it
+cannot load is backed up once and not at every start.
+
 It will be in the .ledfx directory along with the ledfx.log instances
 
 ### Safe mode
