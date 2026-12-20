@@ -4,7 +4,6 @@ from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.api.scenes import scene_payload
-from ledfx.utils import generate_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -24,12 +23,10 @@ class SceneEndpoint(RestEndpoint):
         Returns:
             web.Response: The response containing the scene.
         """
-        scene_id = generate_id(scene_id)
-
-        if scene_id not in self._ledfx.config.scenes:
+        scene = self._ledfx.scenes.get(scene_id)
+        if scene is None:
             return await self.invalid_request(f"Scene {scene_id} does not exist")
 
-        scene = self._ledfx.config.scenes[scene_id]
         payload = scene_payload(self._ledfx, scene_id, scene)
 
         response = {
@@ -51,8 +48,6 @@ class SceneEndpoint(RestEndpoint):
         Returns:
             web.Response: The response indicating success or failure.
         """
-        scene_id = generate_id(scene_id)
-
         if self._ledfx.scenes.get(scene_id) is None:
             return await self.invalid_request("Scene not found")
 
