@@ -306,7 +306,7 @@ class AudioInputSource:
                     current_name,
                 )
 
-    def handle_device_list_change(self) -> bool:
+    def recover_device_after_list_change(self) -> bool:
         """
         Handle audio device list changes with automatic stream recovery.
 
@@ -1160,7 +1160,7 @@ class AudioInputSource:
         self._change_stream(self.deactivate)
 
     def handle_device_list_change_in_turn(self) -> None:
-        """handle_device_list_change, as a stream change, then open the
+        """recover_device_after_list_change, as a stream change, then open the
         stream if something wants it, whether or not it was open before."""
         self._change_stream(self._recover_after_device_list_change)
 
@@ -1213,7 +1213,7 @@ class AudioInputSource:
     def _recover_after_device_list_change(self) -> None:
         """A stream change: a hotplug refresh. A subscriber that came during
         it gets its stream here."""
-        if self.handle_device_list_change():
+        if self.recover_device_after_list_change():
             self._open_if_wanted()
 
     def release_unused_stream(self) -> None:

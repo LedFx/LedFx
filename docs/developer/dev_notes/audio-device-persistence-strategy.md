@@ -63,7 +63,7 @@ runtime index without modifying the preferred name.
 
 ### Hotplug Recovery
 
-`handle_device_list_change()` refreshes the device list and chooses the saved
+`recover_device_after_list_change()` refreshes the device list and chooses the saved
 preferred name before consulting the last active name. The latter is used only
 when no preference exists (legacy configuration). On a normal device
 disconnection, LedFx resolves the preference again, stores a fallback index,
@@ -129,7 +129,7 @@ Sendspin's no-physical-fallback behavior.
 | Audio config model | `ledfx/configuration/models.py` | `AudioInputConfig`, `AudioConfig` |
 | Runtime index validation | `ledfx/effects/audio.py` | `device_index_validator()` |
 | Startup/config resolution | `ledfx/effects/audio.py` | `update_config()`, `_resolve_device_from_name()` |
-| Hotplug recovery | `ledfx/effects/audio.py` | `handle_device_list_change()` |
+| Hotplug recovery | `ledfx/effects/audio.py` | `recover_device_after_list_change()` |
 | Active index persistence | `ledfx/effects/audio.py` | `_update_device_config()`, `_persist_active_device_config()`, `_persist_config()` |
 | Device-name matching | `ledfx/effects/audio.py` | `input_devices()`, `get_device_index_by_name()` |
 | Stream activation | `ledfx/effects/audio.py` | `_activate_inner()` |
