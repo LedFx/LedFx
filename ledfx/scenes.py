@@ -501,3 +501,10 @@ class SceneManager:
 
     def get(self, scene_id: str) -> Scene | None:
         return self._scenes.get(scene_id)
+
+    def id_of_name(self, name: str) -> str | None:
+        """The id of the scene called name, or None when there is none."""
+        for scene_id, scene in self._scenes.items():
+            if scene.name == name:
+                return scene_id
+        return None

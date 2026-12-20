@@ -1349,7 +1349,8 @@ Specify \"info\", one of:
 `["event_types", "qlc_widgets", "qlc_listeners"]`
 
 *event_types*: retrieves a list of all the types of events and
-associated filters a qlc listener can subscribe to
+associated filters a qlc listener can subscribe to. For a scene it lists
+the scenes' names
 
 *qlc_widgets*: retrieves a list of all the widgets that can be modified,
 formatted as \[(ID, Type, Name),\...\] for \"type\":
@@ -1367,6 +1368,10 @@ listening to, and their associated widget value payloads
 }
 ```
 
+In the requests below, `scene_id` in an `event_filter` takes the scene's id
+or its name. LedFx stores the id, so the listener stays with the scene when
+it is renamed.
+
 **PUT**
 
 Toggle a QLC+ event listener on or off, so that it will or will not send
@@ -1374,9 +1379,9 @@ its payload to set QLC+ widgets
 
 ``` json
 {
-  "event_type": "scene_set",
+  "event_type": "scene_activated",
   "event_filter": {
-      "scene_name": "My Scene"
+      "scene_id": "my-scene"
       }
 }
 ```
@@ -1389,9 +1394,9 @@ is a dict of {\"widget_id\": value} that will be sent to QLC+
 
 ``` json
 {
-  "event_type": "scene_set",
+  "event_type": "scene_activated",
   "event_filter": {
-      "scene_name": "My Scene"
+      "scene_id": "my-scene"
       },
   "qlc_payload": {
       "0":255,
@@ -1407,9 +1412,9 @@ Delete a QLC event listener, and associated payload data.
 
 ``` json
 {
-  "event_type": "scene_set",
+  "event_type": "scene_activated",
   "event_filter": {
-      "scene_name": "My Scene"
+      "scene_id": "my-scene"
       }
 }
 ```

@@ -6,6 +6,7 @@ from aiohttp import web
 from ledfx.api import RestEndpoint
 from ledfx.errors import ensure_writable
 from ledfx.events import Event
+from ledfx.integrations.qlc import with_id_of_named_scene
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -110,6 +111,7 @@ class QLCEndpoint(RestEndpoint):
         # Refused in safe mode before the listener changes.
         ensure_writable(self._ledfx)
         # toggle the event listener
+        event_filter = integration.filter_of_event(event_type, event_filter)
         if not integration.toggle_event(event_type, event_filter):
             return await self.invalid_request(
                 f"Could not find event with type {event_type} and filter {event_filter}"
@@ -162,6 +164,7 @@ class QLCEndpoint(RestEndpoint):
         # Refused in safe mode before the listener changes.
         ensure_writable(self._ledfx)
         # Create a link between ledfx event and sending the payload
+        event_filter = with_id_of_named_scene(event_filter, self._ledfx.scenes)
         integration.create_event(event_type, event_filter, True, qlc_payload)
         self._ledfx.integrations.store_data(integration_id)
         return await self.request_success()
@@ -204,6 +207,7 @@ class QLCEndpoint(RestEndpoint):
                 f'Invalid filter "{event_filter}", should be dictionary eg. {{ "scene_id" : "my scene" }} '
             )
         # check that the event to delete exists
+        event_filter = integration.filter_of_event(event_type, event_filter)
         if not integration.event_exists(event_type, event_filter):
             return await self.invalid_request(
                 f"Could not find event with type {event_type} and filter {event_filter}"

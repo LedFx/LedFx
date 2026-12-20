@@ -5,7 +5,7 @@ import asyncio
 # import pkgutil
 import logging
 from collections.abc import Callable
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 import aiohttp
 from pydantic import Field
@@ -17,14 +17,43 @@ from ledfx.devices.addresses import address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
 
 # from ledfx.events import Event
-from ledfx.integrations import Integration, Status
+from ledfx.integrations import Integration, Status, StoredData
 from ledfx.loop_thread import start_on_loop
 
 # import time
 # import os
 # import re
 
+if TYPE_CHECKING:
+    from ledfx.scenes import SceneManager
+
 _LOGGER = logging.getLogger(__name__)
+
+
+def with_id_of_named_scene(
+    event_filter: dict[str, object], scenes: "SceneManager"
+) -> dict[str, object]:
+    """event_filter, with a scene's name under "scene_id" replaced by its id,
+    which is what events carry. The frontend sends the name. A filter that
+    holds no scene's name comes back as it is."""
+    scene_name = event_filter.get("scene_id")
+    if not isinstance(scene_name, str):
+        return event_filter
+    scene_id = scenes.id_of_name(scene_name)
+    if scene_id is None:
+        return event_filter
+    return {**event_filter, "scene_id": scene_id}
+
+
+def with_scene_id(
+    event_filter: dict[str, object], scenes: "SceneManager"
+) -> dict[str, object]:
+    """The same, for a filter that may hold a scene's id already: that stays,
+    even when another scene has it for a name."""
+    scene_id = event_filter.get("scene_id")
+    if isinstance(scene_id, str) and scenes.get(scene_id) is not None:
+        return event_filter
+    return with_id_of_named_scene(event_filter, scenes)
 
 
 class QLC(Integration):
@@ -86,6 +115,44 @@ class QLC(Integration):
                     self.create_event(event_type, event_filter, active, qlc_payload)
             except ValueError:
                 _LOGGER.error("Failed to restore QLC+ settings")
+
+    @classmethod
+    @override
+    def with_scene_ids(cls, data: StoredData, scenes: "SceneManager") -> StoredData:
+        """Older versions stored the scene's name in an event, as the frontend
+        sent it, and the event was never sent. When there is an event with the
+        scene's id too, that one worked, and the one with the name goes."""
+        if not isinstance(data, list):
+            return data
+        stored_events = [
+            entry[:2] for entry in data if isinstance(entry, list) and len(entry) == 4
+        ]
+        updated_data: list[object] = []
+        for entry in data:
+            match entry:
+                case [
+                    event_type,
+                    dict() as stored_filter,
+                    active,
+                    payload,
+                ]:
+                    event_filter = with_scene_id(stored_filter, scenes)
+                    if event_filter == stored_filter:
+                        updated_data.append(entry)
+                    elif [event_type, event_filter] not in stored_events:
+                        updated_data.append([event_type, event_filter, active, payload])
+                case _:
+                    updated_data.append(entry)
+        return updated_data
+
+    def filter_of_event(
+        self, event_type: str, event_filter: dict[str, object]
+    ) -> dict[str, object]:
+        """The filter of the event a request means: event_filter itself when
+        an event has it, else the one with the scene's id."""
+        if self.event_exists(event_type, event_filter):
+            return event_filter
+        return with_scene_id(event_filter, self._ledfx.scenes)
 
     def get_events(self):
         """Get all events in data:
