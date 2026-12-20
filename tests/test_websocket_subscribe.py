@@ -10,7 +10,7 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
-from aiohttp import ClientWebSocketResponse, WSMsgType, web
+from aiohttp import ClientWebSocketResponse, WSCloseCode, WSMsgType, web
 from aiohttp.test_utils import TestClient, TestServer
 from typing_extensions import override
 
@@ -20,7 +20,7 @@ from ledfx.api.websocket import (
     WebsocketConnection,
     websocket_handlers,
 )
-from ledfx.events import Event, Events
+from ledfx.events import Event, Events, LedFxShutdownEvent
 
 
 def take_control(connection: WebsocketConnection) -> dict[str, object]:
@@ -30,7 +30,7 @@ def take_control(connection: WebsocketConnection) -> dict[str, object]:
 
 
 def make_connection() -> tuple[SimpleNamespace, WebsocketConnection]:
-    core = SimpleNamespace(loop=asyncio.get_running_loop())
+    core = SimpleNamespace(loop=asyncio.get_running_loop(), stopping=False)
     core.events = Events(core)
     return core, WebsocketConnection(core)
 
@@ -530,6 +530,35 @@ async def test_wire_malformed_request_error_precedes_close(
         assert not sender.cancelled()
     assert connection._listeners == {}
     assert core.events._listeners == {}
+
+
+async def test_wire_close_code_tells_a_client_ledfx_is_restarting() -> None:
+    """The web UI's client (Sockette) reconnects after 1012, but never after
+    1000, 1001 or 1005."""
+    core, connection = make_connection()
+
+    async with wire_client(connection) as (socket, finished):
+        assert (await socket.receive_json())["event_type"] == "client_id"
+        core.stopping = True
+        core.events.fire_event(LedFxShutdownEvent())
+        closed = await socket.receive(timeout=5)
+        await asyncio.wait_for(finished.wait(), timeout=5)
+
+    assert closed.type is WSMsgType.CLOSE
+    assert closed.data == WSCloseCode.SERVICE_RESTART
+
+
+async def test_wire_close_code_is_normal_while_ledfx_keeps_running() -> None:
+    _core, connection = make_connection()
+
+    async with wire_client(connection) as (socket, finished):
+        assert (await socket.receive_json())["event_type"] == "client_id"
+        await socket.send_str("not JSON")
+        closed = await socket.receive(timeout=5)
+        await asyncio.wait_for(finished.wait(), timeout=5)
+
+    assert closed.type is WSMsgType.CLOSE
+    assert closed.data == WSCloseCode.OK
 
 
 @pytest.mark.parametrize(

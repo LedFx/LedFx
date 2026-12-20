@@ -12,7 +12,7 @@ from typing import Annotated, ClassVar, Literal, TypedDict, get_args
 
 import numpy as np
 import pybase64
-from aiohttp import WSMsgType, web
+from aiohttp import WSCloseCode, WSMsgType, web
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ledfx.api import RestEndpoint
@@ -573,8 +573,13 @@ class WebsocketConnection:
             sender_task.cancel()
             await asyncio.gather(sender_task, return_exceptions=True)
 
-            # Close the connection
-            await socket.close()
+            # Close the connection. When LedFx stops, ask the client to come
+            # back: the web UI's client never reconnects after a normal close.
+            await socket.close(
+                code=WSCloseCode.SERVICE_RESTART
+                if self._ledfx.stopping
+                else WSCloseCode.OK
+            )
             _LOGGER.info("Closed connection")
 
             self._ledfx.events.fire_event(
