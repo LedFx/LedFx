@@ -266,6 +266,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         # only.
         self._interrupts: set[asyncio.Task[None]] = set()
         # Warn once per device when pixel_order="position" cannot be used.
+        # Guarded by device_lock.
         self._warned_position_fallback = False
 
     @contextmanager
