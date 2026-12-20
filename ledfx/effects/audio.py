@@ -964,7 +964,11 @@ class AudioInputSource:
 
             if hostapis[device["hostapi"]]["name"] == "WEB AUDIO":
                 ledfx.api.websocket.ACTIVE_AUDIO_STREAM = AudioInputSource._stream = (
-                    WebAudioStream(device["client"], self._audio_sample_callback)
+                    WebAudioStream(
+                        device["client"],
+                        self._audio_sample_callback,
+                        self._config.sample_rate,
+                    )
                 )
             elif (
                 SENDSPIN_AVAILABLE and hostapis[device["hostapi"]]["name"] == "SENDSPIN"
