@@ -24,6 +24,7 @@ from typing_extensions import override
 
 import ledfx.integrations.mqtt as mqtt_module
 import ledfx.integrations.mqtt_hass as hass_module
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.errors import NotFound
 from ledfx.events import Event
 from ledfx.integrations import IntegrationManager, Status
@@ -489,6 +490,26 @@ async def test_deleting_the_integration_leaves_nothing_on_the_broker() -> None:
     assert isinstance(integration, MQTT_HASS)
     await _paho_reports_a_connection(integration, client)
     assert "homeassistant/switch/ledfxplay/state" in kept_by_the_broker
+    assert "homeassistant/light/shelf/state" in kept_by_the_broker
+
+    removing = asyncio.create_task(managed.remove())
+    cleanup_client = await _wait_for_client_number(2)
+    _report_connection(integration, cleanup_client)
+    await removing
+    assert kept_by_the_broker == {}
+
+
+async def test_deleting_the_integration_clears_a_virtual_deleted_meanwhile() -> None:
+    """Deleted while the integration was off, so it heard nothing of it."""
+    managed = Managed("mqtt_hass", ListenerCount())
+    install_virtuals(managed.core)
+    add_virtual(managed.core, "shelf", "Shelf", [])
+    client = await managed.activate()
+    integration = managed.integration
+    await _paho_reports_a_connection(integration, client)
+    await managed.manager.set_active(managed.id, False)
+    await _wait_until_stopped(client)
+    managed.core.virtuals.remove(VirtualIdStr("shelf"))
     assert "homeassistant/light/shelf/state" in kept_by_the_broker
 
     removing = asyncio.create_task(managed.remove())

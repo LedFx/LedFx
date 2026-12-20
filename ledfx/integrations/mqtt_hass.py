@@ -125,6 +125,10 @@ class MQTT_HASS(Integration):
         self._mqtt = MqttClient(ledfx.loop, self._handle_connect, self._handle_message)
         self._data = []
         self._listeners = []
+        # The virtuals whose states the broker may keep, also those deleted
+        # while LedFx wasn't connected: deleting the integration takes them
+        # away.
+        self._virtuals_with_states: set[str] = set()
 
     def _publish_state(
         self, client: mqtt.Client, topic: str, state: str | float
@@ -138,22 +142,26 @@ class MQTT_HASS(Integration):
         """Take away the state that the broker keeps."""
         client.publish(f"{self.config.topic}/{topic}", "", retain=True)
 
+    def _publish_virtual_state(
+        self, client: mqtt.Client, virtual_id: str, topic: str, state: str
+    ) -> None:
+        """Publish a virtual's state or meta (topic) for the broker to keep."""
+        self._virtuals_with_states.add(virtual_id)
+        self._publish_state(client, f"light/{virtual_id}/{topic}", state)
+
     def _remove_light(self, client: mqtt.Client, virtual_id: str) -> None:
         """Take a virtual's light out of Home Assistant."""
         client.publish(f"{self.config.topic}/light/{virtual_id}/config", "")
         self._forget_state(client, f"light/{virtual_id}/state")
         self._forget_state(client, f"light/{virtual_id}/meta")
+        self._virtuals_with_states.discard(virtual_id)
 
     def publish_virtual_config(self, virtual_id, client):
         virtual = self._ledfx.virtuals.get(virtual_id)
         if virtual is None:  # deleted since the event was fired
             _LOGGER.debug("Virtual %s is gone, not publishing its config", virtual_id)
             return
-        self._publish_state(
-            client,
-            f"light/{virtual_id}/meta",
-            dumps(virtual.config),
-        )
+        self._publish_virtual_state(client, virtual_id, "meta", dumps(virtual.config))
 
     def publish_light_state(self, virtual_id: str, client: mqtt.Client) -> None:
         """Whether the virtual is on, and its colour when it has just one."""
@@ -166,7 +174,7 @@ class MQTT_HASS(Integration):
         if isinstance(effect, SingleColorEffect):
             rgb = parse_color(effect.config.color)
             state["color"] = [rgb.red, rgb.green, rgb.blue]
-        self._publish_state(client, f"light/{virtual_id}/state", json.dumps(state))
+        self._publish_virtual_state(client, virtual_id, "state", json.dumps(state))
 
     def publish_audio_input_changed(self, client, event):
         self._publish_state(
@@ -792,8 +800,9 @@ class MQTT_HASS(Integration):
         ):
             client.publish(f"{self.config.topic}/{config_topic}/config", json.dumps({}))
             self._forget_state(client, f"{config_topic}/state")
-        for virtual in self._ledfx.virtuals.values():
-            self._remove_light(client, virtual.id)
+        virtual_ids = {virtual.id for virtual in self._ledfx.virtuals.values()}
+        for virtual_id in sorted(virtual_ids | self._virtuals_with_states):
+            self._remove_light(client, virtual_id)
         # paho sends the queued messages before its disconnect.
         await self._mqtt.stop()
 
