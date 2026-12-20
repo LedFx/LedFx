@@ -199,9 +199,50 @@ def test_quarantine_during_migration_takes_no_second_backup(tmp_path: Path) -> N
 
 
 def test_backup_names_never_collide(tmp_path: Path) -> None:
-    _write(tmp_path, {"port": 1})
-    names = {backup_config_file(str(tmp_path), "IMPORT") for _ in range(3)}
+    names: set[str | None] = set()
+    for port in (1, 2, 3):
+        _write(tmp_path, {"port": port})
+        names.add(backup_config_file(str(tmp_path), "IMPORT"))
     assert len(names) == 3
+
+
+def test_a_config_that_cannot_be_loaded_is_backed_up_once(tmp_path: Path) -> None:
+    """Each start finds the same file, until the user repairs it."""
+    _write(tmp_path, "{not json")
+    for _start in range(3):
+        assert ConfigStore.load(str(tmp_path)).error is not None
+    assert len(_backups(tmp_path, "DECODE")) == 1
+
+    _write(tmp_path, "{still not json")
+    ConfigStore.load(str(tmp_path))
+    assert len(_backups(tmp_path, "DECODE")) == 2
+
+
+def test_a_backup_is_skipped_only_when_the_newest_has_the_same_content(
+    tmp_path: Path,
+) -> None:
+    _write(tmp_path, {"port": 1})
+    first = backup_config_file(str(tmp_path), "IMPORT")
+    assert first is not None
+    assert backup_config_file(str(tmp_path), "IMPORT") == first
+
+    # Another reason gets its own file, under the name the docs give.
+    assert backup_config_file(str(tmp_path), "DELETE") != first
+    assert len(_backups(tmp_path, "DELETE")) == 1
+
+    _write(tmp_path, {"port": 2})
+    backup_config_file(str(tmp_path), "IMPORT")
+    _write(tmp_path, {"port": 1})
+    backup_config_file(str(tmp_path), "IMPORT")
+    assert len(_backups(tmp_path, "IMPORT")) == 3
+
+
+def test_a_damaged_newest_backup_is_not_counted(tmp_path: Path) -> None:
+    _write(tmp_path, {"port": 1})
+    (tmp_path / "config_backup_IMPORT_20990101-000000.json").mkdir()
+    backup = backup_config_file(str(tmp_path), "IMPORT")
+    assert backup is not None
+    assert json.loads(Path(backup).read_text()) == {"port": 1}
 
 
 def test_backup_move_removes_original(tmp_path: Path) -> None:
