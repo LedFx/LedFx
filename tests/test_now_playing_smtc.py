@@ -499,3 +499,46 @@ class TestBackgroundTasks:
         assert task is not None
         await task
         assert calls == 2
+
+
+class TestPositionNow:
+    """The timeline position is as of LastUpdatedTime, not as of now."""
+
+    def test_playing_position_advances_to_now(self):
+        from datetime import UTC, datetime, timedelta
+
+        from ledfx.nowplaying.providers.smtc import _position_now
+
+        sampled_at = datetime.now(UTC) - timedelta(seconds=30)
+        assert _position_now(10.0, sampled_at, 200.0) == pytest.approx(40.0, abs=1)
+
+    def test_unset_future_or_past_the_end_keeps_the_position(self):
+        from datetime import UTC, datetime, timedelta
+
+        from ledfx.nowplaying.providers.smtc import _position_now
+
+        now = datetime.now(UTC)
+        assert _position_now(10.0, datetime(1601, 1, 1, tzinfo=UTC), None) == 10.0
+        assert _position_now(10.0, now + timedelta(seconds=30), 200.0) == 10.0
+        assert _position_now(10.0, now - timedelta(seconds=300), 200.0) == 10.0
+
+    def test_read_timing_advances_only_while_playing(self, provider):
+        from datetime import UTC, datetime, timedelta
+
+        def session(status: str) -> MagicMock:
+            fake = MagicMock()
+            timeline = fake.get_timeline_properties.return_value
+            timeline.position = timedelta(seconds=10)
+            timeline.end_time = timedelta(seconds=200)
+            timeline.last_updated_time = datetime.now(UTC) - timedelta(seconds=30)
+            fake.get_playback_info.return_value.playback_status.name = status
+            return fake
+
+        position, duration, playing = provider._read_timing_blocking(session("PLAYING"))
+        assert playing is True
+        assert duration == 200.0
+        assert position == pytest.approx(40.0, abs=1)
+
+        position, _, playing = provider._read_timing_blocking(session("PAUSED"))
+        assert playing is False
+        assert position == 10.0

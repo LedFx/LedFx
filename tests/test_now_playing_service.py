@@ -1436,6 +1436,28 @@ class TestAlbumArtDurationSchema:
             ).model_dump()
 
 
+class TestSongDetectedPlaying:
+    def test_play_pause_without_a_position_is_re_sent(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        """MPRIS sends no position: a pause still reaches clients."""
+
+        def track(playing: bool) -> TrackMetadata:
+            return TrackMetadata(
+                source_id="mpris", title="T", track_id="1", playing=playing
+            )
+
+        service.set_metadata("mpris", track(playing=True))
+        ledfx.events.fired.clear()
+
+        service.set_metadata("mpris", track(playing=True))
+        assert ledfx.events.fired == []
+
+        service.set_metadata("mpris", track(playing=False))
+        (event,) = [e for e in ledfx.events.fired if e.event_type == "song_detected"]
+        assert event.playing is False
+
+
 class TestSongDetectedTimestamp:
     def test_timestamp_anchored_to_sample(self, service, ledfx):
         """A late re-emit (artwork) keeps the time the position was read."""
