@@ -5,7 +5,7 @@ BeforeValidator, or pydantic emits raw ge/le instead of minimum/maximum.
 """
 
 import ipaddress
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Annotated, NewType
 
@@ -135,6 +135,22 @@ def get_enum_source(name: str) -> EnumSource | None:
     return _ENUM_SOURCES.get(name)
 
 
+@dataclass(frozen=True)
+class LiveIds:
+    """The validate hook of a source whose values reference items by id
+    (virtuals, scenes, playlists, devices): a value is "" (no reference)
+    or the id of an item that exists now. ids lists those ids. A class,
+    not a closure, so the hook says what it checks."""
+
+    kind: str
+    ids: Callable[[], Collection[str]]
+
+    def __call__(self, value: object) -> object:
+        if value == "" or value in self.ids():
+            return value
+        raise ValueError(f"No {self.kind} has the id {value!r}")
+
+
 RUNTIME_CONTEXT = {"runtime": True}
 
 
@@ -151,10 +167,13 @@ class FromSource:
     an update adds "fields" (the keys it changes) so stored values stay unchecked.
     The hook sees the value after type validation ("4" arrives as 4).
     legacy=True: the legacy /api/schema lists the source's options, as it did.
+    former_unset: what the field held for "none" before its default became "".
+    A client may have kept it, so a write may still send it.
     """
 
     name: str
     legacy: bool = False
+    former_unset: str | None = None
 
     def __get_pydantic_core_schema__(
         self, source: object, handler: Callable[[object], core_schema.CoreSchema]
@@ -174,6 +193,8 @@ class FromSource:
         # holds top-level keys only: a sourced field nested inside another model
         # would need a path-aware rule.
         if info.field_name not in context.get("fields", (info.field_name,)):
+            return value
+        if self.former_unset is not None and value == self.former_unset:
             return value
         return source.validate(value)
 
@@ -233,4 +254,10 @@ VirtualId = Annotated[VirtualIdStr, FromSource("virtuals")]
 SceneId = Annotated[SceneIdStr, FromSource("scenes")]
 PlaylistId = Annotated[PlaylistIdStr, FromSource("playlists")]
 DeviceId = Annotated[DeviceIdStr, FromSource("devices")]
+# No scenes, playlists or devices until a core starts: LedFxCore registers
+# its managers' enum_source() in place of these (the "virtuals" one is in
+# ledfx.virtuals).
+register_enum_source("scenes", EnumSource(options=list))
+register_enum_source("playlists", EnumSource(options=list))
+register_enum_source("devices", EnumSource(options=list))
 JobId = NewType("JobId", str)  # a uuid4 string

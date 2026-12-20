@@ -12,7 +12,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import (
+    EnumSource,
+    LiveIds,
+    VirtualIdStr,
+    get_enum_source,
+    register_enum_source,
+)
 from ledfx.configuration.models import VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import EffectRegistry
@@ -100,6 +106,12 @@ class FakeDeviceManager:
 
     def destroy(self, device_id: str) -> None:
         del self._objects[device_id]
+
+    def ids(self) -> list[str]:
+        return list(self._objects)
+
+    def enum_source(self) -> EnumSource:
+        return EnumSource(options=self.ids, validate=LiveIds("device", self.ids))
 
 
 def install_virtuals(ledfx: MagicMock) -> MagicMock:
@@ -236,11 +248,20 @@ def stop_virtuals(ledfx: MagicMock) -> None:
 def running_core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     """Fixture body: a core with seed_standard() virtuals and no render threads.
 
+    Its virtuals and devices are the "virtuals" and "devices" enum sources,
+    as LedFxCore registers them, so an API write is checked as it is there.
+
     Use as ``yield from running_core(monkeypatch)`` in a module's fixture."""
     monkeypatch.setattr(Virtual, "thread_function", no_render)
     ledfx = install_virtuals(fake_ledfx())
     seed_standard(ledfx)
+    sources_before = {name: get_enum_source(name) for name in ("virtuals", "devices")}
+    register_enum_source("virtuals", ledfx.virtuals.enum_source())
+    register_enum_source("devices", ledfx.devices.enum_source())
     yield ledfx
+    for name, source in sources_before.items():
+        assert source is not None
+        register_enum_source(name, source)
     stop_virtuals(ledfx)
 
 

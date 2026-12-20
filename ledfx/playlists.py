@@ -15,6 +15,7 @@ import time
 from contextlib import nullcontext
 from typing import TypedDict
 
+from ledfx.configuration.fields import EnumSource, LiveIds
 from ledfx.configuration.models import Playlist
 from ledfx.errors import SafeMode, ensure_writable
 from ledfx.events import (
@@ -86,6 +87,16 @@ class PlaylistManager:
 
     def list_playlists(self) -> dict[str, dict]:
         return copy.deepcopy(self._playlists)
+
+    def ids(self) -> list[str]:
+        """The id of every playlist, in stored order."""
+        return list(self._playlists)
+
+    def enum_source(self) -> EnumSource:
+        """These playlists as the choices of a setting that names one (the
+        startup playlist). An API write may name only one of them, or none
+        (""). The core registers it as the "playlists" enum source."""
+        return EnumSource(options=self.ids, validate=LiveIds("playlist", self.ids))
 
     def _effective_mode(self, playlist: dict | None) -> str:
         """Return the effective playback mode for a playlist, honoring

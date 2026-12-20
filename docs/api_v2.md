@@ -61,6 +61,11 @@ Behaviour worth knowing:
   and pixel checks), `frequency_min` must be below `frequency_max`, and
   `rotate` needs more than one row. Anything else is a 422 at the offending
   field and nothing changes.
+- An effect setting that names a virtual (blender's `mask`, `foreground` and
+  `background`, radial's `source_virtual`) takes the id of a virtual there is,
+  or `""` for none. Any other id is a 422 at `body.config.<setting>`. Settings a
+  request leaves out are not checked. `source_virtual` also takes `unknown`,
+  which was its default.
 - Responses show stored values even when they lie outside the bounds v2 accepts
   in a request. A `PATCH` holds only the settings it sends to those bounds: a
   stored value beyond them (v1 and old files can store one) is kept and does not

@@ -510,6 +510,10 @@ class LedFxCore:
         self.presets = PresetManager(self)
         self.scenes = SceneManager(self)
         self.playlists = PlaylistManager(self)
+        # A setting that names a device, scene or playlist names one of these.
+        register_enum_source("devices", self.devices.enum_source())
+        register_enum_source("scenes", self.scenes.enum_source())
+        register_enum_source("playlists", self.playlists.enum_source())
         self.silence_scene = SilenceSceneController(self)
         self.audio_service.attach_silence_observer(self.silence_scene)
         self.colors, self.gradients = build_user_collections(self)

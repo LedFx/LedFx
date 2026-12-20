@@ -6623,7 +6623,7 @@
             "type": "number"
           },
           "source_virtual": {
-            "default": "unknown",
+            "default": "",
             "description": "The virtual from which to source the 1d pixels",
             "maxLength": 8192,
             "title": "Source Virtual",

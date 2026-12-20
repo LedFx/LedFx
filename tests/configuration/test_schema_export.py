@@ -310,6 +310,9 @@ INSTANCE_ID_FIELDS = {
     ("core", "$defs", "AudioConfig", "properties", "audio_device"): "audio_devices",
     ("core", "properties", "startup_scene_id"): "scenes",
     ("core", "properties", "startup_playlist_id"): "playlists",
+    ("core", "$defs", "SilenceSceneConfig", "properties", "scene_id", "anyOf", 0): (
+        "scenes"
+    ),
     ("core", "$defs", "PlaylistItem", "properties", "scene_id"): "scenes",
     ("core", "$defs", "Scene", "properties", "virtuals", "propertyNames"): "virtuals",
     ("core", "$defs", "VirtualEntry", "properties", "is_device", "anyOf", 0): "devices",
@@ -368,6 +371,13 @@ def test_every_instance_id_field_carries_its_marker() -> None:
         assert not [n for n in _walk(_schema_node(served, path)) if X_ENUM_SOURCE in n]
     marked = sum(X_ENUM_SOURCE in n for n in _walk(out))
     assert marked == len(INSTANCE_ID_FIELDS)  # nothing marked that isn't listed
+
+
+def test_an_instance_id_names_nothing_until_it_is_set() -> None:
+    """Its default is "" or null, which an API write may always send back."""
+    marked = [n for n in _walk(json.loads(_served())) if X_ENUM_SOURCE in n]
+    defaults = [node["default"] for node in marked if "default" in node]
+    assert defaults and all(default in ("", None) for default in defaults), defaults
 
 
 def test_dump_equals_served(

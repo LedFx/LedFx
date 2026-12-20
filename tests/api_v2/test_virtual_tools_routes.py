@@ -145,6 +145,22 @@ async def test_set_effect_on_virtuals(v2_client: Client) -> None:
     assert _running(v2_client, "mirror") == ""
 
 
+async def test_set_effect_refuses_a_setting_naming_a_missing_virtual(
+    v2_client: Client,
+) -> None:
+    resp = await v2_client.post(
+        f"{V}/set-effect",
+        json={
+            "type": "blender",
+            "config": {"mask": "ghost"},
+            "virtual_ids": ["matrix"],
+        },
+    )
+    body = await expect_problem(resp, 422, "validation")
+    assert body["errors"][0]["loc"] == ["body", "config", "mask"]
+    assert _running(v2_client, "matrix") == ""
+
+
 async def test_a_repeated_id_is_applied_once(v2_client: Client) -> None:
     resp = await v2_client.post(
         f"{V}/set-effect", json={"type": "rainbow", "virtual_ids": ["dj bird"] * 5}
@@ -255,14 +271,25 @@ async def test_force_color(v2_client: Client) -> None:
 async def test_calibration_and_highlight(v2_client: Client) -> None:
     highlight = {"device_id": "strip", "start": 0, "end": 9}
     bird = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr("dj bird"))
-    body = await expect_problem(
-        await v2_client.put(f"{BIRD}/highlight", json=highlight), 409, "conflict"
+    # A device id is taken in any case.
+    for device_id in ("strip", "STRIP"):
+        resp = await v2_client.put(
+            f"{BIRD}/highlight", json={**highlight, "device_id": device_id}
+        )
+        body = await expect_problem(resp, 409, "conflict")
+        assert "not in calibration mode" in str(body["detail"])
+    resp = await v2_client.put(
+        f"{V}/nope/highlight", json={**highlight, "device_id": "ghost"}
     )
-    assert "not in calibration mode" in str(body["detail"])
+    await expect_problem(resp, 404, "not-found")
     assert (
         await v2_client.put(f"{BIRD}/calibration", json={"enabled": True})
     ).status == 204
     assert (await v2_client.put(f"{BIRD}/highlight", json=highlight)).status == 204
+    resp = await v2_client.put(
+        f"{BIRD}/highlight", json={**highlight, "device_id": "STRIP"}
+    )
+    assert resp.status == 204, await resp.text()
     resp = await v2_client.put(
         f"{BIRD}/highlight", json={**highlight, "device_id": "ghost"}
     )
@@ -332,6 +359,8 @@ async def test_a_highlight_on_a_gap_device_is_range_checked(
 
 
 async def test_copy_effect(v2_client: Client) -> None:
+    resp = await v2_client.post(f"{V}/nope/copy-effect", json={"targets": ["ghost"]})
+    await expect_problem(resp, 404, "not-found")
     # An unknown target is a 404 even when the source runs nothing.
     resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": ["ghost"]})
     await expect_problem(resp, 404, "not-found")
@@ -372,6 +401,10 @@ async def test_safe_mode(v2_client: Client) -> None:
         (f"{V}/apply-config", {"brightness": 0.5}),
         (f"{V}/set-effect", {"type": "singleColor"}),
         (f"{BIRD}/copy-effect", {"targets": ["mirror"]}),
+        # Before an unknown id, too.
+        (f"{V}/apply-config", {"brightness": 0.5, "virtual_ids": ["ghost"]}),
+        (f"{V}/set-effect", {"type": "singleColor", "virtual_ids": ["ghost"]}),
+        (f"{BIRD}/copy-effect", {"targets": ["ghost"]}),
     ]
     for path, body in saved:
         await expect_problem(await v2_client.post(path, json=body), 409, "safe-mode")
@@ -387,4 +420,7 @@ async def test_safe_mode(v2_client: Client) -> None:
     for method, path, body in runtime:
         resp = await v2_client.request(method, path, json=body)
         assert resp.status == 204, (method, path, await resp.text())
+    # clear-effects stores nothing then, so it answers for the id.
+    resp = await v2_client.post(f"{V}/clear-effects", json={"virtual_ids": ["ghost"]})
+    await expect_problem(resp, 404, "not-found")
     assert core.config.model_dump() == before
