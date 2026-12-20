@@ -1,11 +1,9 @@
 import logging
-from collections.abc import Callable
 from unittest.mock import patch
 
 import pytest
 
 import ledfx.presets as presets_module
-from ledfx.events import VirtualRemovedEvent
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -27,11 +25,6 @@ def mock_generate_default_config():
 class _DummyEvents:
     def fire_event(self, *_, **__):
         pass
-
-    def add_listener(
-        self, callback: Callable[[VirtualRemovedEvent], None], event_type: str
-    ) -> None:
-        """The SceneManager listens for removed virtuals; these tests remove none."""
 
 
 class _DummyVirtual:

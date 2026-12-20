@@ -10,6 +10,7 @@ from typing import Literal
 import numpy as np
 from pydantic import ValidationError
 
+from ledfx import now_playing_references
 from ledfx.color import build_gradient_config, parse_color, validate_color
 from ledfx.configuration.fields import (
     DeviceIdStr,
@@ -34,7 +35,7 @@ from ledfx.configuration.models import (
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.devices import Device, SegmentPixels, SubVirtual
-from ledfx.effects import DummyEffect, Effect
+from ledfx.effects import DummyEffect, Effect, settings_without_virtual
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
 from ledfx.effects.melbank import (
     MAX_FREQ,
@@ -650,6 +651,21 @@ class Virtual:
         if self.clear_handle is not None:
             self.clear_handle.cancel()
             self.clear_handle = None
+
+    def reset_effect_settings_naming(self, deleted_id: VirtualIdStr) -> None:
+        """Give each setting that names a deleted virtual its default, in
+        the running effect and in the one fading out. Stores nothing."""
+        with self.lock:
+            shown = (self._active_effect, self._transition_effect)
+        for effect in shown:
+            # A transition's placeholder (DummyEffect) has no settings.
+            if not isinstance(effect, Effect):
+                continue
+            changes = settings_without_virtual(
+                effect.config_model(), effect.config.as_dict(), deleted_id
+            )
+            if changes:
+                effect.update_config(changes)
 
     def clear_transition_effect(self):
         effect, self._transition_effect = self._transition_effect, None
@@ -2069,17 +2085,18 @@ class VirtualManager:
                 )
 
     def remove(self, virtual_id: VirtualIdStr) -> None:
-        """Delete a virtual, save, then fire VirtualRemovedEvent (the
-        SceneManager drops the virtual from its scenes when it hears it). A device's
-        own virtual goes with its device (see remove_device)."""
+        """Delete a virtual and every stored reference to it
+        (_forget_references), save once, then fire VirtualRemovedEvent. A
+        device's own virtual goes with its device (see remove_device)."""
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         owner_id = self._owner_device_id(virtual)
         if owner_id is not None:
             self.remove_device(owner_id)
             return
-        self._delete_virtual(virtual)
-        self._ledfx.config_store.request_save()
+        with self._ledfx.config_store.transaction(virtuals=()):
+            self._delete_virtual(virtual)
+            self._forget_references(virtual_id)
         self._ledfx.events.fire_event(VirtualRemovedEvent(virtual.id))
 
     def remove_device(self, device_id: DeviceIdStr) -> None:
@@ -2115,6 +2132,7 @@ class VirtualManager:
                 for virtual in removal.virtuals_to_remove:
                     self._delete_virtual(virtual)
                     deleted_virtual_ids.append(virtual.id)
+                    self._forget_references(VirtualIdStr(virtual.id))
                 for removed_device_id in removal.device_ids:
                     self._ledfx.devices.destroy(removed_device_id)
                 config = self._ledfx.config
@@ -2129,7 +2147,7 @@ class VirtualManager:
                     removal.release_part(remaining)
         finally:
             # Also after an error: a virtual deleted before it is gone from
-            # the registry, and the SceneManager must still forget it.
+            # the registry, and the listeners must still hear of it.
             for virtual_id in deleted_virtual_ids:
                 _LOGGER.info("Virtual %s removed with device %s", virtual_id, device_id)
                 self._ledfx.events.fire_event(VirtualRemovedEvent(virtual_id))
@@ -2347,6 +2365,33 @@ class VirtualManager:
         self.destroy(virtual.id)
         config = self._ledfx.config
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
+
+    def _forget_references(self, virtual_id: VirtualIdStr) -> None:
+        """Drop a deleted virtual from all that names it: the scenes, the
+        now-playing settings, and the effects of the other virtuals. An
+        effect setting that names it takes its default, in the running
+        effect, the stored ones and the one a temporary effect brings back.
+        User presets keep it. The caller saves."""
+        self._ledfx.scenes.forget_virtual(virtual_id)
+        now_playing_references.forget_virtual(self._ledfx, virtual_id)
+        self._temporary_effects.forget_virtual(virtual_id)
+        for virtual in self.values():
+            virtual.reset_effect_settings_naming(virtual_id)
+            if virtual.entry is not None:
+                self._reset_stored_settings_naming(virtual_id, virtual.entry)
+
+    def _reset_stored_settings_naming(
+        self, deleted_id: VirtualIdStr, entry: VirtualEntry
+    ) -> None:
+        stored = list(entry.effects.items())
+        if entry.effect is not None:
+            stored.append((entry.effect.type, entry.effect))
+        for effect_type, effect in stored:
+            effect.config.update(
+                self._ledfx.effects.stored_settings_without_virtual(
+                    effect_type, effect.config, deleted_id
+                )
+            )
 
     def check_name(self, name: str, renamed: Virtual | None = None) -> None:
         """Conflict (loc body.config.name) when another virtual, or a device

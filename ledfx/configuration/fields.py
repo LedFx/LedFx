@@ -63,6 +63,19 @@ def output_setting_fields(model: type[BaseModel]) -> set[str]:
     }
 
 
+def fields_from_source(model: type[BaseModel], source_name: str) -> set[str]:
+    """The names of model's fields that hold one id from the source called
+    source_name (FromSource)."""
+    return {
+        name
+        for name, field in model.model_fields.items()
+        if any(
+            isinstance(item, FromSource) and item.name == source_name
+            for item in field.metadata
+        )
+    }
+
+
 @dataclass(frozen=True)
 class OneOf:
     """Annotated metadata: value must be one of options (re-read on every use)."""

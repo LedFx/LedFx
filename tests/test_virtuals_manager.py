@@ -13,7 +13,6 @@ from ledfx.configuration.models import (
     GlobalEffectUpdate,
     Highlight,
     OneshotParams,
-    Scene,
     Segment,
     SetEffectAllResult,
     VirtualConfig,
@@ -287,17 +286,12 @@ def test_set_active_without_segments_is_a_conflict(ledfx: MagicMock) -> None:
 def test_remove_drops_the_entry_then_announces_the_removal(
     ledfx: MagicMock,
 ) -> None:
-    """The SceneManager hears VirtualRemovedEvent and forgets the virtual
-    itself: the VirtualManager leaves the scenes' entries alone."""
-    ledfx.config.scenes["s"] = Scene.model_validate(
-        {"name": "S", "virtuals": {"dj bird": {"type": "singleColor", "config": {}}}}
-    )
+    """One save, before any listener hears of the removal."""
     record = saves_and_removals(ledfx)
     ledfx.virtuals.remove(BIRD)
     assert ledfx.virtuals.get(BIRD) is None
     assert "dj bird" not in entry_ids(ledfx)
     assert record == ["save", "removed dj bird"]
-    assert "dj bird" in ledfx.config.scenes["s"].virtuals
 
 
 def test_remove_device_virtual_removes_its_device(ledfx: MagicMock) -> None:
