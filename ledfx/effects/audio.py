@@ -6,6 +6,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from functools import cache, cached_property, lru_cache
 from typing import Any, ClassVar, Protocol, cast
 
@@ -1428,6 +1429,28 @@ class AudioInputSource:
 AUBIO_DEFAULT_TEMPO_PRIOR_BPM = 120.0
 TEMPO_RANGE_BPM: dict[str, float] = {"slow": 90.0, "house": 128.0, "fast": 170.0}
 
+
+class _NoteFinder(Protocol):
+    """The part of aubio.notefinder (aubio-ledfx with a note finder) LedFx reads."""
+
+    def __call__(self, spectrum: aubio.cvec, /) -> np.ndarray: ...
+    def get_positions(self) -> np.ndarray: ...
+    def get_amplitudes(self) -> np.ndarray: ...
+    def get_slow_amplitudes(self) -> np.ndarray: ...
+    def get_ids(self) -> np.ndarray: ...
+
+
+@dataclass(frozen=True)
+class HeldNotes:
+    """The notes aubio-ledfx's note finder holds on one audio block, one slot
+    each (aubio.notefinder.MAXNOTES slots)."""
+
+    positions: np.ndarray  # 0 (C) to 12 on the circle of pitch classes; -1: no note
+    strengths: np.ndarray  # fast strength, 0 to 1
+    slow_strengths: np.ndarray  # slow strength, 0 to 1
+    ids: np.ndarray  # kept while the note lasts; 0: no note
+
+
 # Seconds of silence (volume at or below min_volume) after which the beat
 # tracker starts afresh with the next sound.
 TEMPO_RESTART_SILENCE_S = 1.0
@@ -1631,6 +1654,7 @@ class AudioAnalysisSource(AudioInputSource):
         self.subscribe(self.bar_oscillator)
         self.subscribe(self._volume_beat_tick)
         self.subscribe(self.freq_power)
+        self.subscribe(self._held_notes_tick)
 
         # ensure any new analysis callbacks are above this line
         self._subscriber_threshold = len(self._callbacks)
@@ -1699,6 +1723,10 @@ class AudioAnalysisSource(AudioInputSource):
         self._pitch_demand = Demand()
         self._volume_beat_demand = Demand()
         self._freq_power_demand = Demand()
+        # aubio-ledfx's note finder: built on the first read of held_notes()
+        # (for this analysis's FFT size), and only fed while read.
+        self._held_notes_demand = Demand()
+        self._note_finder: _NoteFinder | None = None
 
         # freq power
         self.freq_power_raw = np.zeros(len(self.freq_max_mels))
@@ -1812,6 +1840,44 @@ class AudioAnalysisSource(AudioInputSource):
         self.volume_beat_now.cache_clear()
         self._volume_beat_compute.cache_clear()
         self.bar_oscillator.cache_clear()
+        self.held_notes.cache_clear()
+        self._held_notes_compute.cache_clear()
+
+    def _held_notes_tick(self) -> None:
+        """Keep the note finder fed while something reads held_notes()."""
+        if self._held_notes_demand.next_block():
+            self._held_notes_compute()
+
+    @cache  # noqa: B019
+    def _held_notes_compute(self) -> "HeldNotes | None":
+        finder = self._note_finder
+        if finder is None:
+            return None
+        try:
+            finder(self.frequency_domain())
+        except ValueError as e:
+            _LOGGER.warning("%s", e)
+            return None
+        return HeldNotes(
+            positions=np.array(finder.get_positions(), dtype=np.float32),
+            strengths=np.array(finder.get_amplitudes(), dtype=np.float32),
+            slow_strengths=np.array(finder.get_slow_amplitudes(), dtype=np.float32),
+            ids=np.array(finder.get_ids(), dtype=np.float32),
+        )
+
+    @cache  # noqa: B019
+    def held_notes(self) -> "HeldNotes | None":
+        """The notes aubio-ledfx's note finder holds on this block (several at
+        once: chords), from the spectrum this analysis already computes. None
+        when the installed aubio-ledfx has no note finder. Built on the first
+        read and only fed while something reads it."""
+        if self._note_finder is None:
+            make = getattr(aubio, "notefinder", None)
+            if make is None:
+                return None
+            self._note_finder = make(self._config.fft_size, MIC_RATE)
+        self._held_notes_demand.read()
+        return self._held_notes_compute()
 
     def _pitch_tick(self):
         """Keep aubio's pitch detector fed while something reads pitch()."""

@@ -1465,6 +1465,116 @@
         "title": "EffectConfig_clone",
         "type": "object"
       },
+      "EffectConfig_color_chord": {
+        "properties": {
+          "advanced": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Advanced"
+          },
+          "background_brightness": {
+            "default": 1.0,
+            "description": "Brightness of the background color",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Background Brightness",
+            "type": "number"
+          },
+          "background_color": {
+            "default": "#000000",
+            "description": "Apply a background color",
+            "format": "color",
+            "title": "Background Color",
+            "type": "string"
+          },
+          "blur": {
+            "default": 0.0,
+            "description": "Amount to blur the effect",
+            "maximum": 10,
+            "minimum": 0.0,
+            "title": "Blur",
+            "type": "number"
+          },
+          "brightness": {
+            "default": 1.0,
+            "description": "Brightness of strip",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Brightness",
+            "type": "number"
+          },
+          "diag": {
+            "default": false,
+            "description": "Enable diagnostic logging",
+            "title": "Diag",
+            "type": "boolean"
+          },
+          "flip": {
+            "default": false,
+            "description": "Flip the effect",
+            "title": "Flip",
+            "type": "boolean"
+          },
+          "floor": {
+            "default": 0.04,
+            "description": "Note strength shown as dark: below it a note lights nothing",
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Floor",
+            "type": "number"
+          },
+          "gap": {
+            "default": true,
+            "description": "A dark LED between segments",
+            "title": "Gap",
+            "type": "boolean"
+          },
+          "gradient_name": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Gradient Name"
+          },
+          "level_decay_s": {
+            "default": 4.0,
+            "description": "Seconds for the levels the notes are measured against to fall by half",
+            "maximum": 30.0,
+            "minimum": 0.1,
+            "title": "Level Decay S",
+            "type": "number"
+          },
+          "mirror": {
+            "default": false,
+            "description": "Mirror the effect",
+            "title": "Mirror",
+            "type": "boolean"
+          },
+          "smoothing": {
+            "default": 0.3,
+            "description": "How much of the last frame stays",
+            "maximum": 0.95,
+            "minimum": 0.0,
+            "title": "Smoothing",
+            "type": "number"
+          }
+        },
+        "title": "EffectConfig_color_chord",
+        "type": "object"
+      },
       "EffectConfig_concentric": {
         "properties": {
           "advanced": {
@@ -9737,6 +9847,10 @@
                 "unevaluatedProperties": false
               },
               {
+                "$ref": "#/components/schemas/EffectConfig_color_chord",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_concentric",
                 "unevaluatedProperties": false
               },
@@ -10002,6 +10116,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_clone",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_color_chord",
                 "unevaluatedProperties": false
               },
               {
@@ -10414,6 +10532,24 @@
           "config"
         ],
         "title": "EffectState_clone",
+        "type": "object"
+      },
+      "EffectState_color_chord": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/EffectConfig_color_chord"
+          },
+          "type": {
+            "const": "color_chord",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "config"
+        ],
+        "title": "EffectState_color_chord",
         "type": "object"
       },
       "EffectState_concentric": {
@@ -11608,6 +11744,10 @@
                 "unevaluatedProperties": false
               },
               {
+                "$ref": "#/components/schemas/EffectConfig_color_chord",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_concentric",
                 "unevaluatedProperties": false
               },
@@ -11985,6 +12125,7 @@
                     "block_reflections": "#/components/schemas/EffectState_block_reflections",
                     "blocks": "#/components/schemas/EffectState_blocks",
                     "clone": "#/components/schemas/EffectState_clone",
+                    "color_chord": "#/components/schemas/EffectState_color_chord",
                     "concentric": "#/components/schemas/EffectState_concentric",
                     "crawler": "#/components/schemas/EffectState_crawler",
                     "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
@@ -12069,6 +12210,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_clone"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_color_chord"
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_concentric"
@@ -14235,6 +14379,7 @@
                           "block_reflections": "#/components/schemas/EffectState_block_reflections",
                           "blocks": "#/components/schemas/EffectState_blocks",
                           "clone": "#/components/schemas/EffectState_clone",
+                          "color_chord": "#/components/schemas/EffectState_color_chord",
                           "concentric": "#/components/schemas/EffectState_concentric",
                           "crawler": "#/components/schemas/EffectState_crawler",
                           "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
@@ -14319,6 +14464,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_clone"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_color_chord"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_concentric"
@@ -14586,6 +14734,7 @@
                           "block_reflections": "#/components/schemas/EffectState_block_reflections",
                           "blocks": "#/components/schemas/EffectState_blocks",
                           "clone": "#/components/schemas/EffectState_clone",
+                          "color_chord": "#/components/schemas/EffectState_color_chord",
                           "concentric": "#/components/schemas/EffectState_concentric",
                           "crawler": "#/components/schemas/EffectState_crawler",
                           "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
@@ -14670,6 +14819,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_clone"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_color_chord"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_concentric"
@@ -14974,6 +15126,7 @@
                           "block_reflections": "#/components/schemas/EffectState_block_reflections",
                           "blocks": "#/components/schemas/EffectState_blocks",
                           "clone": "#/components/schemas/EffectState_clone",
+                          "color_chord": "#/components/schemas/EffectState_color_chord",
                           "concentric": "#/components/schemas/EffectState_concentric",
                           "crawler": "#/components/schemas/EffectState_crawler",
                           "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
@@ -15058,6 +15211,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_clone"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_color_chord"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_concentric"
@@ -15353,6 +15509,7 @@
                           "block_reflections": "#/components/schemas/EffectState_block_reflections",
                           "blocks": "#/components/schemas/EffectState_blocks",
                           "clone": "#/components/schemas/EffectState_clone",
+                          "color_chord": "#/components/schemas/EffectState_color_chord",
                           "concentric": "#/components/schemas/EffectState_concentric",
                           "crawler": "#/components/schemas/EffectState_crawler",
                           "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
@@ -15437,6 +15594,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_clone"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_color_chord"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_concentric"
@@ -15713,6 +15873,7 @@
                           "block_reflections": "#/components/schemas/EffectState_block_reflections",
                           "blocks": "#/components/schemas/EffectState_blocks",
                           "clone": "#/components/schemas/EffectState_clone",
+                          "color_chord": "#/components/schemas/EffectState_color_chord",
                           "concentric": "#/components/schemas/EffectState_concentric",
                           "crawler": "#/components/schemas/EffectState_crawler",
                           "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
@@ -15797,6 +15958,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_clone"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_color_chord"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_concentric"
@@ -16073,6 +16237,7 @@
                             "block_reflections": "#/components/schemas/EffectState_block_reflections",
                             "blocks": "#/components/schemas/EffectState_blocks",
                             "clone": "#/components/schemas/EffectState_clone",
+                            "color_chord": "#/components/schemas/EffectState_color_chord",
                             "concentric": "#/components/schemas/EffectState_concentric",
                             "crawler": "#/components/schemas/EffectState_crawler",
                             "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
@@ -16157,6 +16322,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/EffectState_clone"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_color_chord"
                           },
                           {
                             "$ref": "#/components/schemas/EffectState_concentric"
