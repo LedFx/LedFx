@@ -1,6 +1,8 @@
 """Spec lint: closed request schemas, no empty schemas, bounded inputs, Problem errors.
 
-Response schemas stay open on purpose: new response fields are additive.
+Response schemas stay open on purpose: new response fields are additive. A
+component that requests and responses share is open, and each request closes
+it where it refers to it, with unevaluatedProperties: false beside the $ref.
 
 Runs over the spec built with every plugin registry loaded, so later layers'
 routes and plugin variants are linted as they land.
@@ -112,20 +114,26 @@ def _components(spec: dict[str, object]) -> dict[str, object]:
     return as_dict(as_dict(spec.get("components")).get("schemas"))
 
 
-def _inputs(spec: dict[str, object]) -> Iterator[Found]:
-    """Every request-input schema, following $refs (each component once)."""
-    seen: set[str] = set()
-    stack = list(_input_roots(spec))
+def _inputs(spec: dict[str, object]) -> Iterator[tuple[str, dict[str, object], bool]]:
+    """Every request-input schema, following $refs, with whether the $ref that
+    reached it closed it: a site {"$ref": ..., "unevaluatedProperties": false}
+    closes the component's top-level object, as a response shares it open.
+    Each component is walked once per way it is reached."""
+    seen: set[tuple[str, bool]] = set()
+    stack: list[tuple[str, dict[str, object], bool]] = [
+        (pointer, schema, False) for pointer, schema in _input_roots(spec)
+    ]
     while stack:
-        root, schema = stack.pop()
+        root, schema, closed_by_ref = stack.pop()
         for pointer, node in _walk(schema, root):
             ref = node.get("$ref")
-            if isinstance(ref, str) and ref not in seen:
-                seen.add(ref)
+            closes = node.get("unevaluatedProperties") is False
+            if isinstance(ref, str) and (ref, closes) not in seen:
+                seen.add((ref, closes))
                 name = ref.removeprefix("#/components/schemas/")
                 target = as_dict(_components(spec).get(name))
-                stack.append((f"/components/schemas/{_esc(name)}", target))
-            yield pointer, node
+                stack.append((f"/components/schemas/{_esc(name)}", target, closes))
+            yield pointer, node, closed_by_ref and pointer == root
 
 
 def _types(node: dict[str, object]) -> set[object]:
@@ -156,12 +164,11 @@ def lint(spec: dict[str, object], allow: frozenset[str]) -> list[str]:
                 continue
             if all(key in _ANNOTATIONS or key.startswith("x-") for key in node):
                 found.add(f"{pointer}: empty schema")
-    for pointer, node in _inputs(spec):
+    for pointer, node, closed_by_ref in _inputs(spec):
         if pointer in allow:
             continue
-        if ("object" in _types(node) or "properties" in node) and node.get(
-            "additionalProperties"
-        ) is not False:
+        closed = closed_by_ref or node.get("additionalProperties") is False
+        if ("object" in _types(node) or "properties" in node) and not closed:
             found.add(f"{pointer}: open object (additionalProperties is not false)")
         elif why := _unbounded(node):
             found.add(f"{pointer}: {why}")
@@ -271,6 +278,38 @@ def test_bounded_inputs_pass() -> None:
 def test_error_responses_must_be_problems() -> None:
     spec = _toy({"type": "boolean"}, response={"description": "x"})
     assert lint(spec, frozenset()) == ["/paths/~1t/post/responses/500: not a Problem"]
+
+
+OPEN: dict[str, object] = {"type": "object", "properties": {}}
+
+
+def test_a_ref_site_can_close_an_open_component() -> None:
+    spec = _toy({"$ref": "#/components/schemas/O", "unevaluatedProperties": False})
+    spec["components"] = {"schemas": {"O": OPEN}}
+    assert lint(spec, frozenset()) == []
+
+
+def test_an_open_component_reached_through_a_plain_ref_is_open() -> None:
+    closed: dict[str, object] = {
+        "$ref": "#/components/schemas/O",
+        "unevaluatedProperties": False,
+    }
+    plain: dict[str, object] = {"$ref": "#/components/schemas/O"}
+    spec = _toy({"anyOf": [closed, plain]})
+    spec["components"] = {"schemas": {"O": OPEN}}
+    assert lint(spec, frozenset()) == [
+        "/components/schemas/O: open object (additionalProperties is not false)"
+    ]
+
+
+def test_a_ref_site_closes_only_the_top_level_object() -> None:
+    nested: dict[str, object] = {"type": "object", "properties": {"inner": OPEN}}
+    spec = _toy({"$ref": "#/components/schemas/O", "unevaluatedProperties": False})
+    spec["components"] = {"schemas": {"O": nested}}
+    inner = "/components/schemas/O/properties/inner"
+    assert lint(spec, frozenset()) == [
+        f"{inner}: open object (additionalProperties is not false)"
+    ]
 
 
 def test_response_objects_may_stay_open() -> None:
