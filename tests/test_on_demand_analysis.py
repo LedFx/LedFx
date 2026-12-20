@@ -1,6 +1,6 @@
 """Melbanks, band powers, pitch and volume beat are computed only on demand."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -225,6 +225,46 @@ def test_pitch_runs_only_while_read(
 
     player.play_noise(2 * READ_WITHIN_BLOCKS)
     assert detector.call_count == 1 + READ_WITHIN_BLOCKS
+
+
+@pytest.fixture
+def beat_band(player: Player) -> Callable[[float], bool]:
+    """Plays a block whose beat bands have the given power, and returns
+    volume_beat_now(). Beats may follow each other at once."""
+    source = player.source
+    source.beat_min_time_since = -1.0
+
+    def beat_at(power: float) -> bool:
+        def fill(*_: object) -> None:
+            source.melbanks.melbanks[0][:] = power
+
+        source.melbanks.melbank_processors[0] = MagicMock(side_effect=fill)
+        player.play_noise(1)
+        return source.volume_beat_now()
+
+    return beat_at
+
+
+def test_steady_power_is_no_beat_while_the_history_fills(
+    player: Player, beat_band: Callable[[float], bool]
+) -> None:
+    source = player.source
+    assert not any(beat_band(0.5) for _ in range(20))
+    player.play_noise(READ_WITHIN_BLOCKS + 1)
+
+    # Steady again after the lapse, at twice the power: the history from
+    # before it is dropped.
+    assert not any(beat_band(1.0) for _ in range(20))
+    assert len(source.beat_power_history) == source.beat_power_history_len
+
+
+def test_a_jump_in_power_is_a_beat_once_the_history_is_full(
+    player: Player, beat_band: Callable[[float], bool]
+) -> None:
+    for _ in range(player.source.beat_power_history_len):
+        assert not beat_band(1.0)
+
+    assert beat_band(2.0)
 
 
 def test_the_graph_keeps_its_melbank_computed(player: Player) -> None:

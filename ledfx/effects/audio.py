@@ -1916,7 +1916,9 @@ class AudioAnalysisSource(AudioInputSource):
         melbank_max = np.max(melbank)
 
         # calculates the % difference of the first value of the channel to the average for the channel
-        if sum(self.beat_power_history) > 0:
+        # With part of its history, steady power would look like a beat.
+        history_is_full = len(self.beat_power_history) == self.beat_power_history_len
+        if history_is_full and sum(self.beat_power_history) > 0:
             difference = (
                 beat_power * self.beat_power_history_len / sum(self.beat_power_history)
                 - 1
