@@ -554,6 +554,12 @@ class NowPlayingService:
         return self._state
 
     @property
+    def enabled(self) -> bool:
+        """Whether the user opted in (now_playing_enabled): only then do the
+        providers read the OS media session."""
+        return self._ledfx.config.now_playing_enabled
+
+    @property
     def gradient_enabled(self) -> bool:
         """Whether gradient application to virtuals is enabled."""
         return self._gradient_enabled

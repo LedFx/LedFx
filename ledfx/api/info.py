@@ -42,7 +42,7 @@ class InfoEndpoint(RestEndpoint):
                 # only worth showing on a platform that has a provider, and
                 # clients must not assume the feature is running.
                 "now_playing": sys.platform in _NOW_PLAYING_PLATFORMS,
-                "now_playing_enabled": self._ledfx.config.now_playing_enabled,
+                "now_playing_enabled": self._ledfx.now_playing.enabled,
             },
             "silence_scene": silence_scene.status()
             if silence_scene is not None
