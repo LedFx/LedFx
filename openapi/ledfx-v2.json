@@ -7915,6 +7915,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -8029,6 +8040,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -8163,6 +8185,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -8306,6 +8339,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -8466,6 +8510,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -8760,6 +8815,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -8878,6 +8944,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -9191,6 +9268,17 @@
             "title": "Gradient Scale",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "idle_speed": {
             "default": 1,
             "description": "Idle motion speed",
@@ -9343,6 +9431,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -9513,6 +9612,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "impulse_decay": {
             "default": 0.01,
@@ -9802,6 +9912,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -9932,6 +10053,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -10087,6 +10219,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "max_vs_mean": {
             "default": false,
@@ -10272,6 +10415,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -10403,6 +10557,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -10531,6 +10696,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "intensity": {
             "default": 8,
@@ -11272,6 +11448,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -11390,6 +11577,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -12088,6 +12286,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -12212,6 +12421,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -12312,6 +12532,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -12429,6 +12660,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -12554,6 +12796,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "lava_width": {
             "default": 0.5,
@@ -12859,6 +13112,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -12990,6 +13254,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "impulse_decay": {
             "default": 0.06,
@@ -13210,6 +13485,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "height_percent": {
             "default": 100,
@@ -13450,6 +13736,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": true,
@@ -13733,6 +14030,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "lower": {
             "default": 0.01,
             "description": "lower band of density",
@@ -13906,6 +14214,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -14062,6 +14381,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": true,
@@ -14779,6 +15109,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -14957,6 +15298,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -15138,6 +15490,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -15350,6 +15713,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "input_source": {
             "default": "Power",
@@ -15882,6 +16256,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "impulse_decay": {
             "default": 0.06,
             "description": "Decay filter applied to the impulse for development",
@@ -16078,6 +16463,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "intensity": {
             "default": 1.0,
@@ -16314,6 +16710,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "gradient_speed": {
             "default": 0.12,
             "description": "How fast the gradient color advances (cycles per second)",
@@ -16454,6 +16861,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
@@ -16639,6 +17057,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "height_percent": {
             "default": 100,
@@ -16992,6 +17421,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "high_size": {
             "default": 3,
             "description": "Size of high ripples",
@@ -17184,6 +17624,17 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
           "max_vs_mean": {
             "default": false,
             "description": "Use max or mean value for bar size",
@@ -17298,6 +17749,17 @@
             "minimum": 0,
             "title": "Gradient Roll",
             "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
           },
           "mirror": {
             "default": false,
