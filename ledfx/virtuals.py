@@ -34,6 +34,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
+from ledfx.configuration.store import QUARANTINE_FILE_NAME
 from ledfx.devices import Device, SegmentPixels, SubVirtual
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
@@ -1895,6 +1896,63 @@ class VirtualManager:
         )
         return virtual
 
+    def add_missing_own_virtuals(self) -> None:
+        """Give each device that has no own virtual one, as an add does, with
+        all its pixels and no effect. The core calls this once the devices
+        and virtuals of config.json exist.
+
+        An add that failed before adds were all or nothing left such a
+        device, and an edited config.json can hold one. The UI shows and
+        deletes a device through its virtual, so the user could do nothing
+        about it.
+
+        A device whose own virtual is in the quarantine file gets none: the
+        user can put that one back. No device gets one at this start when
+        something was dropped that is not in that file: it may have been
+        its virtual. A device that was never reached gets one pixel, and
+        fit_to_device gives the virtual all of them once the device reports
+        its size."""
+        devices_with_one = {entry.is_device for entry in self._ledfx.config.virtuals}
+        devices_without = [
+            device
+            for device in self._ledfx.devices.values()
+            if device.id not in devices_with_one and not is_gap_device(device)
+        ]
+        if not devices_without:
+            return
+        if self._ledfx.config_store.quarantine_failed:
+            _LOGGER.warning(
+                "Devices without a virtual get none, since something that was "
+                "dropped from config.json could not be written to %s",
+                QUARANTINE_FILE_NAME,
+            )
+            return
+        try:
+            quarantined = self._ledfx.config_store.devices_of_quarantined_virtuals()
+        except OSError as err:
+            _LOGGER.warning(
+                "Devices without a virtual get none, since %s can't be read: %s",
+                QUARANTINE_FILE_NAME,
+                err,
+            )
+            return
+        for device in devices_without:
+            if device.id in quarantined:
+                _LOGGER.warning(
+                    "Device %s has no virtual: the one in config.json was not "
+                    "valid, and is in %s. Correct it and put it back, or delete "
+                    "its line there to get a new one at the next start",
+                    device.name,
+                    QUARANTINE_FILE_NAME,
+                )
+                continue
+            try:
+                self.add_for_device(device, sub_virtuals=())
+            except (RuntimeError, ValueError):
+                _LOGGER.exception("Device %s still has no virtual", device.name)
+        # A virtual already running may stream to a device that got one.
+        self.check_and_deactivate_devices()
+
     def add_for_device(
         self,
         device: Device,
@@ -1928,9 +1986,11 @@ class VirtualManager:
         else:
             rows = getattr(device.config, "rows", 1)
         virtual = self.create(
-            id=generate_id(device.name),
+            id=generate_id(device.name)[:MAX_ID_LENGTH],
             config={
-                "name": device.name,
+                # An add has refused a name that a virtual has; a device in
+                # config.json may have one.
+                "name": first_free_name(device.name, self.names()),
                 "icon_name": device.config.icon_name,
                 "rows": rows,
             },
