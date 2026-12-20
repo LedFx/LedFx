@@ -52,6 +52,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
+from ledfx.names import ensure_unique_name, first_free_name, is_same_name
 from ledfx.preview import DeviceFrames
 from ledfx.temporary_effects import (
     PreviousEffect,
@@ -1830,9 +1831,10 @@ class VirtualManager:
         """Create a virtual (id from its name, made unique) and store it.
 
         Raises Invalid (loc body.config.<field>) for a frequency range with
-        min >= max or a rotate with one row, and Invalid (loc body.config.name)
-        when the name gives a reserved id (RESERVED_IDS); nothing is created
-        then."""
+        min >= max or a rotate with one row, Invalid (loc body.config.name)
+        when the name gives a reserved id (RESERVED_IDS), and Conflict (loc
+        body.config.name) when another virtual has the name (check_name);
+        nothing is created then."""
         ensure_writable(self._ledfx)
         self._check_config(config, None)
         virtual_id = generate_id(config.name)[:MAX_ID_LENGTH]
@@ -1841,6 +1843,7 @@ class VirtualManager:
                 f"The id '{virtual_id}' is reserved; give the virtual another name",
                 loc=("body", "config", "name"),
             )
+        self.check_name(config.name)
         virtual = self.create(
             id=virtual_id,
             config=config,
@@ -1882,14 +1885,15 @@ class VirtualManager:
                 self._add_sub_virtual(device, sub_virtual)
 
     def _add_sub_virtual(self, device: Device, sub_virtual: SubVirtual) -> None:
-        name = f"{device.name}-{sub_virtual.name}"
+        taken_names = [*self._names().values(), *self._device_names().values()]
+        name = first_free_name(f"{device.name}-{sub_virtual.name}", taken_names)
         part_of = DevicePart(device_id=DeviceIdStr(device.id), part=sub_virtual.part)
         _LOGGER.info("Creating a virtual for device %s", name)
         icon_name = get_icon_name(name)
         if icon_name == "wled" and sub_virtual.icon_name is not None:
             icon_name = sub_virtual.icon_name
         virtual = self.create(
-            id=generate_id(name),
+            id=generate_id(name)[:MAX_ID_LENGTH],
             config={
                 "name": name,
                 "icon_name": icon_name,
@@ -1934,15 +1938,24 @@ class VirtualManager:
         """Replace the config.
 
         Raises Invalid (loc body.config.<field>) when the change sets
-        frequency_min >= frequency_max, or a rotate with one row; nothing
-        changes then. A stored value the change leaves alone is not checked.
+        frequency_min >= frequency_max, or a rotate with one row, and
+        Conflict when it renames the virtual to another virtual's name
+        (check_name); nothing changes then. A stored value the change leaves
+        alone is not checked.
         """
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         self._check_config(config, virtual.config)
+        self.check_name(config.name, renamed=virtual)
         self._apply_config(virtual, config)
         self._ledfx.config_store.request_save()
         return virtual
+
+    def rename(self, virtual_id: VirtualIdStr, name: str) -> Virtual:
+        """Give a virtual a new name, and save. Raises Conflict like
+        set_config."""
+        virtual = self.get_or_raise(virtual_id)
+        return self.set_config(virtual_id, replace_model(virtual.config, name=name))
 
     def set_active(self, virtual_id: VirtualIdStr, active: bool) -> Virtual:
         """Activate or deactivate. Raises Conflict when activating is refused
@@ -1967,7 +1980,7 @@ class VirtualManager:
 
         All or nothing: if a step raises, the steps before it are undone and
         nothing is saved. Raises Invalid like set_segments and set_config, and
-        Conflict like set_active.
+        Conflict like set_config and set_active.
         """
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
@@ -1978,6 +1991,7 @@ class VirtualManager:
             self._check_segments(changes.segments)
         if changes.config is not None:
             self._check_config(changes.config, old_config)
+            self.check_name(changes.config.name, renamed=virtual)
         # A new transition is shared to every other virtual.
         shared = (
             self._snapshot_transitions(virtual) if changes.config is not None else []
@@ -2332,6 +2346,47 @@ class VirtualManager:
         self.destroy(virtual.id)
         config = self._ledfx.config
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
+
+    def check_name(self, name: str, renamed: Virtual | None = None) -> None:
+        """Conflict (loc body.config.name) when another virtual, or a device
+        other than the virtual's own, is called name, ignoring case and
+        surrounding spaces: a device holds its name even once its own
+        virtual is renamed. renamed is the virtual being renamed, or None
+        for a new one: it may keep its name or change its case, even when a
+        config stored before names were unique gives another the same."""
+        if renamed is None:
+            ensure_unique_name("virtual", name, self._names())
+            ensure_unique_name("device", name, self._device_names())
+        elif not is_same_name(name, renamed.name):
+            ensure_unique_name("virtual", name, self._names(), exclude_id=renamed.id)
+            ensure_unique_name(
+                "device", name, self._device_names(leaving_out=renamed.is_device)
+            )
+
+    def check_name_for_device(self, name: str, own_virtual: Virtual | None) -> None:
+        """Conflict when a virtual other than own_virtual is called name,
+        which own_virtual's device is about to take. Unlike check_name, it
+        refuses a name own_virtual already shares with another virtual: the
+        device doesn't have it yet."""
+        names = self._names()
+        if own_virtual is not None:
+            del names[own_virtual.id]
+        ensure_unique_name("virtual", name, names)
+
+    def _names(self) -> dict[str, str]:
+        """Each virtual's name by its id."""
+        return {virtual.id: virtual.name for virtual in self.values()}
+
+    def _device_names(
+        self, leaving_out: str | Literal[False] = False
+    ) -> dict[str, str]:
+        """Each device's name by its id, leaving out the device whose id is
+        leaving_out (a virtual's is_device: False for a user virtual)."""
+        return {
+            device.id: device.name
+            for device in self._ledfx.devices.values()
+            if device.id != leaving_out
+        }
 
     def _check_config(
         self, config: VirtualConfig, current: VirtualConfig | None
