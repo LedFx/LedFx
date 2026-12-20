@@ -1,0 +1,12 @@
+{
+  "repository": "YeonV/LedFx-Frontend-v2",
+  "ref": "3d5c4b24b355355ccf2a2714f2652d08e071785c",
+  "sha": "3d5c4b24b355355ccf2a2714f2652d08e071785c",
+  "package_version": "2.2.0-b16",
+  "label": "3.0.0",
+  "node_version": "v24.24.0",
+  "yarn_version": "1.22.22",
+  "visualiser_tag": "v0.2.6",
+  "visualiser_sha256": "9426a5e459a3eca087b9f1c69abc02c26c3ac3f78030c458dd98e8ea34d291bd",
+  "built_by": "https://github.com/LedFx/LedFx/actions/runs/50603842713"
+}
