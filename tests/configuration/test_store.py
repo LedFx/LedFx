@@ -377,6 +377,50 @@ def test_runtime_keys_after_downgrade_round_trip_are_dropped_silently(
     assert not (tmp_path / QUARANTINE_FILE_NAME).exists()
 
 
+def test_a_config_that_2_1_9_wrote_is_migrated_whatever_its_version(
+    tmp_path: Path,
+) -> None:
+    """2.1.9 started on a config of this release. It keeps the schema_version
+    and writes its own formats: a Spotify trigger in the scene, and the E1.31
+    address "multicast"."""
+    _write(
+        tmp_path,
+        {
+            "schema_version": CURRENT_SCHEMA_VERSION,
+            "configuration_version": "2.3.6",
+            "hosts": ["192.0.2.2"],
+            "devices": [
+                {
+                    "id": "strip",
+                    "type": "e131",
+                    "config": {"name": "Strip", "ip_address": "multicast"},
+                }
+            ],
+            "scenes": {"s1": {"name": "S1", "virtuals": {}, "a-5": ["a", "A", 5]}},
+            "integrations": [
+                {
+                    "id": "spotify",
+                    "type": "spotify",
+                    "data": {"s1": {"b-7": ["b", "B", 7]}},
+                }
+            ],
+        },
+    )
+    store = ConfigStore.load(str(tmp_path))
+    assert store.error is None
+    assert not (tmp_path / QUARANTINE_FILE_NAME).exists()
+    assert len(_backups(tmp_path, "VERSION")) == 1
+    assert store.data.devices[0].config == {
+        "name": "Strip",
+        "transmission": "multicast",
+    }
+    triggers = {"a-5": ["a", "A", 5], "b-7": ["b", "B", 7]}
+    assert store.data.integrations[0].data == {"s1": triggers}
+    # The file is this release's again, so the next start migrates nothing.
+    ConfigStore.load(str(tmp_path))
+    assert len(_backups(tmp_path, "VERSION")) == 1
+
+
 def test_legacy_spotify_triggers_load_without_quarantine(tmp_path: Path) -> None:
     _write(
         tmp_path,

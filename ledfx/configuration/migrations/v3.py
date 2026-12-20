@@ -7,6 +7,9 @@ unicast address only.
 The step is idempotent: an entry that has a transmission is already in
 the new format, and is left alone. That matters for a file with no
 schema_version, which counts as the oldest schema and runs every step.
+The exception is unicast with a multicast address, which no device loads
+with: an older LedFx, which keeps a transmission it finds, wrote that
+address after it.
 """
 
 import ipaddress
@@ -33,8 +36,8 @@ def e131_config_with_transmission(config: dict[str, object]) -> dict[str, object
     unicast, with the address kept, for anything else. That includes a
     fixed multicast group outside sACN's: the device loads, but unicast
     no longer sends to a group. A config that has a transmission is
-    returned as it is."""
-    if "transmission" in config:
+    returned as it is, unless it is unicast to a multicast address."""
+    if config.get("transmission", "unicast") != "unicast":
         return config
     address = config.get("ip_address")
     if isinstance(address, str):
@@ -55,6 +58,8 @@ def e131_config_with_transmission(config: dict[str, object]) -> dict[str, object
     if multicast:
         kept = {key: value for key, value in config.items() if key != "ip_address"}
         return {**kept, "transmission": "multicast"}
+    if "transmission" in config:
+        return config
     if isinstance(address, str):
         return {**config, "ip_address": address, "transmission": "unicast"}
     return {**config, "transmission": "unicast"}
