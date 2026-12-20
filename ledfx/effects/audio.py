@@ -1429,8 +1429,6 @@ class AudioInputSource:
 AUBIO_DEFAULT_TEMPO_PRIOR_BPM = 120.0
 TEMPO_RANGE_BPM: dict[str, float] = {"slow": 90.0, "house": 128.0, "fast": 170.0}
 
-# Seconds of silence (volume at or below min_volume) after which the beat
-# tracker starts afresh with the next sound.
 # Song sections, as aubio.sections reports them (SongSection.section).
 SECTION_OTHER, SECTION_BUILDUP, SECTION_DROP, SECTION_BREAKDOWN = 0, 1, 2, 3
 
@@ -1445,6 +1443,8 @@ class SongSection:
     drop_start: bool  # a drop starts on this block
 
 
+# Seconds of silence (volume at or below min_volume) after which the beat
+# tracker starts afresh with the next sound.
 TEMPO_RESTART_SILENCE_S = 1.0
 
 # Analysis settings a running analysis takes without being rebuilt. A rebuild

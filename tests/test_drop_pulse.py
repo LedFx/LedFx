@@ -29,13 +29,14 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 HOP = MIC_RATE // 60
 
 
-class _FakeSections:
-    """Stands in for aubio.sections: counts its calls, reports a breakdown."""
+class _OldSections:
+    """Stands in for aubio.sections on a build with no drop start: counts its
+    calls, reports a breakdown."""
 
     built: ClassVar[list[tuple[int, ...]]] = []
 
     def __init__(self, *params: int) -> None:
-        _FakeSections.built.append(params)
+        _OldSections.built.append(params)
         self.calls = 0
 
     def __call__(self, samples: np.ndarray, tempo: object) -> np.ndarray:
@@ -51,14 +52,12 @@ class _FakeSections:
     def get_riser(self) -> float:
         return 0.6
 
+
+class _FakeSections(_OldSections):
+    """Stands in for aubio.sections, with a drop start."""
+
     def get_drop_start(self) -> bool:
         return False
-
-
-class _OldSections(_FakeSections):
-    """An aubio-ledfx build whose tracker has no drop start."""
-
-    get_drop_start = None  # type: ignore[assignment]
 
 
 def _source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
@@ -95,16 +94,16 @@ def test_without_a_section_tracker_sections_is_none(
 def test_the_tracker_is_built_on_the_first_read_and_fed_only_while_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _FakeSections.built = []
+    _OldSections.built = []
     monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections, raising=False)
     source = _source(monkeypatch)
 
     for _ in range(5):  # nothing reads it: nothing is built or fed
         _next_block(source)
-    assert _FakeSections.built == []
+    assert _OldSections.built == []
 
     got = source.sections()
-    assert _FakeSections.built == [(FFT_SIZE, HOP, MIC_RATE)]
+    assert _OldSections.built == [(FFT_SIZE, HOP, MIC_RATE)]
     assert got == SongSection(
         section=SECTION_BREAKDOWN, intensity=0.2, riser=0.6, drop_start=False
     )
