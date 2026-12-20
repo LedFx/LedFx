@@ -82,8 +82,9 @@ def test_the_pause_listener_ignores_a_virtual_deleted_since() -> None:
 
     integration = _integration({})
     integration._ledfx.virtuals.get.return_value = None
-    integration._ledfx.scenes.ids.return_value = list[str]()  # published as JSON
+    integration._ledfx.scenes.names.return_value = list[str]()  # published as JSON
     integration._listeners = []
+    integration._ledfx.scenes.last_activated.return_value = None
     client = MagicMock()
     integration._handle_connect(client)
     listener = next(
@@ -102,6 +103,7 @@ def test_scene_select_in_safe_mode_is_logged_at_debug(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     integration = _integration({})
+    integration._ledfx.scenes.id_of_name.return_value = None
     integration._ledfx.scenes.activate.side_effect = SafeMode("read-only")
     msg = mqtt_message("ha/select/ledfxsceneselect/set", b"party")
     integration._config = SimpleNamespace(topic="ha")
@@ -139,8 +141,9 @@ def test_the_play_switch_reports_the_global_pause() -> None:
 
 def test_the_global_pause_listener_reports_the_pause() -> None:
     integration, client = _playing_integration()
-    integration._ledfx.scenes.ids.return_value = list[str]()  # published as JSON
+    integration._ledfx.scenes.names.return_value = list[str]()  # published as JSON
     integration._listeners = []
+    integration._ledfx.scenes.last_activated.return_value = None
     integration._handle_connect(client)
     listener = next(
         call.args[0]
