@@ -1,11 +1,14 @@
 """QLC+ integration connection lifecycle, with aiohttp mocked out."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 import pytest
-from aiohttp import WSServerHandshakeError
+from aiohttp import WSServerHandshakeError, web
+from aiohttp.test_utils import TestServer
 
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.integrations import Status
@@ -101,6 +104,64 @@ async def test_disconnect_during_a_widget_query_stops_the_query() -> None:
 
     assert await integration.get_widgets() == []
     assert client.query.await_count == 2
+
+
+async def test_disconnect_during_the_last_widget_query_returns_no_widgets() -> None:
+    integration = make_qlc()
+    client = MagicMock(disconnect=AsyncMock())
+
+    async def query(message: str) -> str:
+        if message.endswith("getWidgetsList"):
+            return "getWidgetsList|116|8 Off"
+        await integration.disconnect()  # torn down during the only type query
+        return "getWidgetType|116|Button"
+
+    client.query = AsyncMock(side_effect=query)
+    client.get_vc_json = AsyncMock(return_value=None)
+    integration._client = client
+
+    assert await integration.get_widgets() == []
+
+
+async def _not_found(_: web.Request) -> web.Response:
+    return web.Response(status=404)
+
+
+async def _html_page(_: web.Request) -> web.Response:
+    return web.Response(text="<html></html>", content_type="text/html")
+
+
+async def _never_answer(_: web.Request) -> web.Response:
+    await asyncio.Event().wait()
+    raise AssertionError("unreachable")
+
+
+@pytest.mark.parametrize(
+    "handler",
+    [
+        pytest.param(_not_found, id="404"),
+        pytest.param(_html_page, id="html-200"),
+        pytest.param(_never_answer, id="timeout"),
+    ],
+)
+async def test_vc_json_is_none_when_qlc_serves_none(
+    handler: Callable[[web.Request], Awaitable[web.Response]],
+) -> None:
+    # QLC+ 4 has no /vc.json; get_widgets then falls back to the websocket.
+    app = web.Application()
+    app.router.add_get("/vc.json", handler)
+    real_timeout = aiohttp.ClientTimeout
+
+    def short_timeout(total: float) -> aiohttp.ClientTimeout:
+        return real_timeout(total=0.2)
+
+    async with TestServer(app, host="127.0.0.1") as server:
+        client = QLCWebsocketClient("unused", f"127.0.0.1:{server.port}")
+        try:
+            with patch.object(aiohttp, "ClientTimeout", short_timeout):
+                assert await client.get_vc_json() is None
+        finally:
+            await client.session.close()
 
 
 async def test_widget_type_reply_with_echoed_id_is_parsed() -> None:

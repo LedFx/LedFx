@@ -421,6 +421,8 @@ class QLC(Integration):
             widget_type = self._widget_type_names.get(widget_type, widget_type)
             if widget_type in self._widget_types:
                 widgets.append((widget_id, widget_type, widget_name))
+        if self._client is not client:  # disconnected during the last query
+            return []
         return widgets
 
     async def _send_payload(self, qlc_payload):
