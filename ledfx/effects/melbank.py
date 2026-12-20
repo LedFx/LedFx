@@ -570,6 +570,8 @@ class Melbanks:
         self.mel_len = self.melbanks_config.samples
         # set up melbank data buffers.
         # these are stored as numpy arrays in a tuple to allow direct access to the buffers
+        # Only a melbank that want() was called for is of the current block:
+        # call it before every read. An unread one can be 3 blocks old.
         self.melbanks = tuple(np.zeros(self.mel_len) for _ in range(self.mel_count))
         self.melbanks_filtered = tuple(
             np.zeros(self.mel_len) for _ in range(self.mel_count)
