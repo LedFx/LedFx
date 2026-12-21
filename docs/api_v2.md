@@ -167,6 +167,7 @@ Discovery and jobs:
 | `POST /discovery/wled` | Start a search for WLEDs; answers 202 with a job |
 | `POST /discovery/lifx` | The same for LIFX devices |
 | `POST /discovery/launchpad` | The same for a Launchpad attached to LedFx's machine |
+| `POST /discovery/openrgb` | The same for the devices of an OpenRGB server, whose `ip_address` and `port` you can give |
 | `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far |
 
 LedFx itself:
@@ -330,6 +331,9 @@ Behaviour worth knowing:
   setting says (30 seconds by default). It searches by broadcast and by mDNS,
   and fails only if neither can search the network. `device_id` goes by the
   serial number, so it is also there for a device whose address has changed.
+- Listing the devices of an OpenRGB server asks one server, so each `POST` gets
+  a job of its own. Send `{}` for the server on LedFx's own machine. Devices
+  without LEDs are left out.
 - A job's `status` is `running`, `succeeded`, `failed` (its `problem` says
   why) or `cancelled`. The last 100 jobs that finished can be read; older ones
   are a 404, as is every job after a restart.
@@ -683,8 +687,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/find_openrgb` | `POST /discovery/openrgb` |
-| `POST /api/find_openrgb` | `POST /discovery/openrgb` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
@@ -781,6 +783,8 @@ than one call. The options of a call can differ.
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
 | `POST /api/find_lifx` | `POST /devices` |
+| `GET /api/find_openrgb` | `POST /discovery/openrgb` |
+| `POST /api/find_openrgb` | `POST /discovery/openrgb` |
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `POST /api/get_nanoleaf_token` | `POST /devices` |
 | `GET /api/info` | `GET /system` |

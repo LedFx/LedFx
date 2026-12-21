@@ -11,12 +11,16 @@ from ledfx.configuration.fields import JobId
 from ledfx.launchpad_discovery import FoundLaunchpad
 from ledfx.lifx_discovery import FoundLIFX
 from ledfx.mdns_manager import FoundWLED
+from ledfx.openrgb_discovery import FoundOpenRGB
 
-JobKind = Literal["discover-wled", "discover-lifx", "discover-launchpad"]
+JobKind = Literal[
+    "discover-wled", "discover-lifx", "discover-launchpad", "discover-openrgb"
+]
 JobStatus = Literal["running", "succeeded", "failed", "cancelled"]
 
 FoundDevice = Annotated[
-    FoundWLED | FoundLIFX | FoundLaunchpad, Field(discriminator="type")
+    FoundWLED | FoundLIFX | FoundLaunchpad | FoundOpenRGB,
+    Field(discriminator="type"),
 ]
 
 

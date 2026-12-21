@@ -8,8 +8,14 @@ from unittest.mock import MagicMock
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient
+from openrgb.utils import DeviceType
 
-from ledfx import launchpad_discovery, lifx_discovery, mdns_manager
+from ledfx import (
+    launchpad_discovery,
+    lifx_discovery,
+    mdns_manager,
+    openrgb_discovery,
+)
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.utils import WLED
 from tests.api_v2.virtuals_client import core_of
@@ -18,6 +24,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_lifx_network import FakeLifxNetwork, Light
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
 from tests.test_utilities.fake_midi import midi_ports
+from tests.test_utilities.fake_openrgb import FakeOpenRGB, ServerDevice
 from tests.test_utilities.virtuals_core import enter_safe_mode, install_virtuals
 
 Client = TestClient[web.Request, web.Application]
@@ -194,3 +201,90 @@ async def test_a_second_request_joins_the_look_for_a_launchpad(
         both_asked.set()
     assert second["id"] == first["id"]
     await when_ended(v2_client, first)
+
+
+DISCOVER_OPENRGB = "/api/v2/discovery/openrgb"
+
+
+async def test_it_lists_the_devices_of_an_openrgb_server(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    FakeOpenRGB(
+        "127.0.0.1",
+        6742,
+        ServerDevice(0, "Keyboard", DeviceType.KEYBOARD, 104),
+        ServerDevice(1, "Hub without lights", DeviceType.UNKNOWN, 0),
+    ).install(monkeypatch, openrgb_discovery)
+    job = await when_ended(v2_client, await start(v2_client, DISCOVER_OPENRGB, {}))
+    assert (job["kind"], job["status"]) == ("discover-openrgb", "succeeded")
+    assert job["result"] == [
+        {
+            "type": "openrgb",
+            "name": "Keyboard",
+            "address": "127.0.0.1",
+            "config": {
+                "name": "Keyboard",
+                "ip_address": "127.0.0.1",
+                "port": 6742,
+                "openrgb_id": 0,
+                "pixel_count": 104,
+            },
+            "device_id": None,
+        }
+    ]
+    assert core_of(v2_client).config.devices == []
+
+
+async def test_two_openrgb_servers_can_be_asked_at_once(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    FakeOpenRGB("127.0.0.2", 6800).install(monkeypatch, openrgb_discovery)
+    first = await start(v2_client, DISCOVER_OPENRGB, {})
+    second = await start(
+        v2_client, DISCOVER_OPENRGB, {"ip_address": "127.0.0.2", "port": 6800}
+    )
+    refused = await when_ended(v2_client, first)
+    assert refused["status"] == "failed"
+    problem = refused["problem"]
+    assert isinstance(problem, dict)
+    assert problem["type"] == "urn:ledfx:problem:unavailable"
+    assert "127.0.0.1:6742" in problem["detail"]
+    assert "Connection refused" in problem["detail"]
+    assert (await when_ended(v2_client, second))["status"] == "succeeded"
+
+
+async def test_one_openrgb_server_is_asked_once_at_a_time(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Asking a silent server holds a thread until it is given up."""
+    all_asked = threading.Event()
+
+    def silent_server(address: str, port: int) -> list[ServerDevice]:
+        all_asked.wait(30)
+        return []
+
+    monkeypatch.setattr(openrgb_discovery, "devices_of_server", silent_server)
+    here: dict[str, object] = {"ip_address": "127.0.0.1", "port": 6742}
+    try:
+        first = await start(v2_client, DISCOVER_OPENRGB, {})
+        same = await start(v2_client, DISCOVER_OPENRGB, here)
+        other_port = await start(v2_client, DISCOVER_OPENRGB, {"port": 6743})
+        other_host = await start(
+            v2_client, DISCOVER_OPENRGB, {"ip_address": "127.0.0.2"}
+        )
+    finally:
+        all_asked.set()
+    assert same["id"] == first["id"]
+    assert len({first["id"], other_port["id"], other_host["id"]}) == 3
+    await when_ended(v2_client, first)
+    assert (await start(v2_client, DISCOVER_OPENRGB, {}))["id"] != first["id"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"port": 0}, {"port": "6742"}, {"ip_address": "not a host"}, {"server": "x"}],
+)
+async def test_a_bad_openrgb_server_is_refused(
+    v2_client: Client, body: dict[str, object]
+) -> None:
+    assert (await v2_client.post(DISCOVER_OPENRGB, json=body)).status == 422
