@@ -908,8 +908,7 @@
           "transmission_mode": {
             "enum": [
               "compressed",
-              "uncompressed",
-              "binary_rgb"
+              "uncompressed"
             ],
             "title": "Transmission Mode",
             "type": "string"
@@ -1156,8 +1155,7 @@
             "default": "compressed",
             "enum": [
               "compressed",
-              "uncompressed",
-              "binary_rgb"
+              "uncompressed"
             ],
             "title": "Transmission Mode",
             "type": "string"
@@ -1334,8 +1332,7 @@
             "default": "compressed",
             "enum": [
               "compressed",
-              "uncompressed",
-              "binary_rgb"
+              "uncompressed"
             ],
             "title": "Transmission Mode",
             "type": "string"

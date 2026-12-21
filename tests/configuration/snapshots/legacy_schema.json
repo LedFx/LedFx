@@ -239,8 +239,7 @@
      "type": "string",
      "enum": [
       "compressed",
-      "uncompressed",
-      "binary_rgb"
+      "uncompressed"
      ],
      "title": "Transmission Mode",
      "default": "compressed"

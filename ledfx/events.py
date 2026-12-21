@@ -10,6 +10,7 @@ from enum import StrEnum
 from typing import Literal
 
 import numpy as np
+from typing_extensions import override
 
 _LOGGER = logging.getLogger(__name__)
 _EVENT_AUTOMATED: ContextVar[bool] = ContextVar("ledfx_event_automated", default=False)
@@ -369,15 +370,21 @@ class VisualisationUpdateEvent(Event):
         self,
         is_device: bool,  # true if device, false if virtual
         vis_id: str,  # id of device/virtual
-        # base64 RGB bytes, raw RGB bytes or per-channel lists
-        pixels: str | bytes | list[list[int]],
+        pixels: str | list[list[int]],  # base64 RGB bytes or per-channel lists
         shape: tuple,
+        rgb: bytes,  # the same pixels as raw bytes, for binary frames
     ):
         super().__init__(Event.VISUALISATION_UPDATE)
+        self.rgb = rgb
         self.is_device = is_device
         self.vis_id = vis_id
         self.pixels = pixels
         self.shape = shape
+
+    @override
+    def to_dict(self) -> dict[str, object]:
+        """The JSON message, which has no place for raw bytes."""
+        return {key: value for key, value in super().to_dict().items() if key != "rgb"}
 
 
 class FrontendVisualiserDataEvent(Event):

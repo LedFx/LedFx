@@ -27,21 +27,25 @@ from ledfx.events import (
     Event,
     FrontendVisualiserDataEvent,
     SongDetectedEvent,
+    VisualisationUpdateEvent,
 )
 from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON
 
 _LOGGER = logging.getLogger(__name__)
 MAX_PENDING_MESSAGES = 256
 
-# Binary vis frame (transmission_mode binary_rgb): 12-byte little-endian header,
-# then raw pixel bytes.
+# Binary vis frame, for a subscription that asks for them: 12-byte little-endian
+# header, then raw pixel bytes.
 #   0 magic  1 version  2 flags (bit0 = is_device)  3 bytes-per-pixel
 #   4:8 subscription id  8:10 rows  10:12 cols
 # The subscription id routes the frame client-side: a binary frame has no JSON
-# envelope for event_type/vis_id.
+# envelope for event_type/vis_id. So the subscription needs an id that fits and a
+# filter for one vis_id.
 VIS_BINARY_MAGIC = 0x4C
 VIS_BINARY_VERSION = 1
 VIS_BINARY_HEADER = "<BBBBIHH"
+VIS_BINARY_MAX_ID = 2**32 - 1
+VIS_BINARY_MAX_SIDE = 2**16 - 1
 BYTES_PER_PIXEL = 3
 
 
@@ -75,6 +79,22 @@ def binary_vis_frame(message: dict[str, object]) -> bytes:
         cols,
     )
     return header + pixels[:size]
+
+
+def why_not_binary(
+    subscription_id: object, event_type: str, event_filter: Mapping[object, object]
+) -> str | None:
+    """Why this subscription cannot get binary frames, or None if it can."""
+    if event_type != Event.VISUALISATION_UPDATE:
+        return "only visualisation_update can be binary"
+    if (
+        not isinstance(subscription_id, int)
+        or not 0 <= subscription_id <= VIS_BINARY_MAX_ID
+    ):
+        return f"a binary subscription needs an id from 0 to {VIS_BINARY_MAX_ID}"
+    if not isinstance(event_filter.get("vis_id"), str):
+        return "a binary subscription needs a vis_id to filter by"
+    return None
 
 
 FINAL_ERROR_REPLY_TIMEOUT = 1.0
@@ -404,6 +424,14 @@ class WebsocketConnection:
         """
 
         return self.send({"id": id, "type": "event", **event.to_dict()})
+
+    def send_binary_vis(self, id: object, event: VisualisationUpdateEvent) -> None:
+        """Send event's pixels as a binary frame (_sender packs it), or the event
+        as JSON when the header cannot describe its shape."""
+        message = {"id": id, "type": "event", **event.to_dict()}
+        if all(0 < side <= VIS_BINARY_MAX_SIDE for side in event.shape):
+            message["pixels"] = event.rgb
+        self.send(message)
 
     async def _sender(self) -> None:
         """Async write loop servicing control queue and vis mailbox.
@@ -980,13 +1008,26 @@ class WebsocketConnection:
             return
 
         subscription_id = message["id"]
+        binary = message.get("binary", False)
+        if type(binary) is not bool:
+            self.send_error(subscription_id, "binary must be a boolean")
+            return
+        if binary and (
+            problem := why_not_binary(subscription_id, event_type, event_filter or {})
+        ):
+            self.send_error(subscription_id, problem)
+            return
         _LOGGER.debug(
             "Websocket subscribing to event %s with filter %s", event_type, event_filter
         )
         self._remove_subscription(subscription_id)
 
         def notify_websocket(event: Event) -> None:
-            if self._listeners.get(subscription_id) is disposer:
+            if self._listeners.get(subscription_id) is not disposer:
+                return
+            if binary and isinstance(event, VisualisationUpdateEvent):
+                self.send_binary_vis(subscription_id, event)
+            else:
                 self.send_event(subscription_id, event)
 
         try:
