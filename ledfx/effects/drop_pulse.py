@@ -384,4 +384,5 @@ class DropPulse(AudioReactiveEffect):
         kicked = self.strong_kick and now - self.last_kick < FLASH_KEEP_S
         kicked = kicked and self.drop_look
         most = MAX_FLASHES if hit or kicked else MAX_FLASHES - 1
-        self.pixels = self.guard.apply(out, now, most)
+        # by the clock as the frame goes out, not as its drawing began
+        self.pixels = self.guard.apply(out, time.monotonic() - self.t0, most)
