@@ -13,7 +13,8 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.models import PatternPart
 from ledfx.devices import Device, DeviceManager
 from ledfx.effects import EffectRegistry
 from ledfx.effects.oneshots.oneshot import Flash
@@ -137,6 +138,23 @@ async def test_the_last_frame_is_black_while_calibrating(
     await run_listeners()
 
     assert frames and not frames[-1].any(), "calibration replaced the black frame"
+
+
+async def test_the_last_frame_is_black_during_a_test_pattern(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    core.thread_executor = None  # the loop's own
+    device, frames = recording_device(core, monkeypatch)
+    red_strip(core)
+    white = PatternPart(0, 9, "#ffffff")
+    await core.devices.show_pattern(DeviceIdStr("strip"), [white], 60)
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert frames and not frames[-1].any(), "the pattern replaced the black frame"
+    assert not device.is_active()
 
 
 async def test_the_last_frame_is_black_during_a_flash(

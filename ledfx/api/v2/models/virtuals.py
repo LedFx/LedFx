@@ -126,8 +126,8 @@ VirtualIds = Annotated[
 EffectHistoryItem = EffectState | UnknownPlugin
 
 
-def _start_after_end(model: str, start: int) -> ValidationError:
-    """The error both ranges report for a reversed range, at ("start",)."""
+def start_after_end(model: str, start: int) -> ValidationError:
+    """The error every range reports when it is reversed, at ("start",)."""
     return ValidationError.from_exception_data(
         model,
         [
@@ -155,7 +155,7 @@ class VirtualSegment(BaseModel):
     @model_validator(mode="after")
     def _ordered(self) -> Self:
         if self.start > self.end:
-            raise _start_after_end("VirtualSegment", self.start)
+            raise start_after_end("VirtualSegment", self.start)
         return self
 
 
@@ -452,7 +452,7 @@ class Highlight(BaseModel):
     @model_validator(mode="after")
     def _ordered(self) -> Self:
         if self.start > self.end:
-            raise _start_after_end("Highlight", self.start)
+            raise start_after_end("Highlight", self.start)
         return self
 
 

@@ -40,8 +40,9 @@ from ledfx.configuration.fields import (
     output_setting_fields,
     register_enum_source,
 )
-from ledfx.configuration.models import DeviceEntry
+from ledfx.configuration.models import DeviceEntry, PatternPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.device_patterns import DevicePatterns
 from ledfx.devices.addresses import Host, address_text, normalise_host
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
@@ -260,6 +261,8 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._config = config
         self._segments = []
         self._pixels = None
+        # Sent in place of _pixels while a test pattern shows (DevicePatterns).
+        self._pattern: NDArray[np.float64] | None = None
         self._silence_start = None
         self._device_type = ""
         # How many times clear_virtual_segments blacked out lit pixels, and
@@ -515,13 +518,52 @@ class Device(BaseRegistry, Generic[OutputT]):
         """
         Assembles the frame to be flushed. Currently this will just return
         the active channels pixels, but will eventually handle things like
-        merging multiple segments segments and alpha blending channels
+        merging multiple segments segments and alpha blending channels.
+        A test pattern shows in place of them, unless the number of pixels
+        has just changed (DevicePatterns makes a new one then).
         """
         frame = self._pixels
+        if frame is None:  # no output is wanted
+            return None
+        pattern = self._pattern
+        if pattern is not None and len(pattern) == len(frame):
+            frame = pattern
 
         if self.config.center_offset:
             frame = np.roll(frame, self.config.center_offset, axis=0)
         return frame
+
+    @property
+    def shows_pattern(self) -> bool:
+        """Whether a test pattern shows: the device is in use then, also when
+        no virtual runs on it."""
+        return self._pattern is not None
+
+    def show_pattern(self, frame: NDArray[np.float64]) -> None:
+        """Send frame in place of what the virtuals draw, from the next frame
+        on, until end_pattern."""
+        self._pattern = frame
+
+    async def send_pattern(self) -> None:
+        """Send the test pattern now, if one shows. Loop only."""
+        await self._run_blocking(self._send_shown_pattern)
+
+    def _send_shown_pattern(self) -> None:
+        # Under device_lock, so that none goes out after end_pattern.
+        with self.device_lock:
+            if self.shows_pattern:
+                self._send_assembled_frame()
+
+    def end_pattern(self) -> None:
+        """Send what the virtuals drew last: they may not draw now."""
+        with self.device_lock:
+            self._pattern = None
+            self._send_assembled_frame()
+
+    def _send_assembled_frame(self) -> None:
+        frame = self.assemble_frame()
+        if frame is not None:
+            self.flush(frame)
 
     @final
     def activate(self) -> None:
@@ -1386,6 +1428,7 @@ class DeviceManager(RegistryLoader[Device]):
         # The devices being added, by id: each holds its id, its name and its
         # address, but is not registered until it is ready (add_new_device).
         self._being_added: dict[str, _DeviceBeingAdded] = {}
+        self._patterns = DevicePatterns(ledfx)
         # The VirtualManager deactivates the devices on shutdown, after the
         # virtuals' black frame: a listener here would run first and drop it.
 
@@ -1422,10 +1465,29 @@ class DeviceManager(RegistryLoader[Device]):
         work (a probe retrying with backoff)."""
         assert_loop_thread(self._ledfx.loop)
         device = self.get(id)
+        self._patterns.end(DeviceIdStr(id))
         self._ledfx.preview_sampler.forget(True, id)
         super().destroy(id)
         if isinstance(device, Device):
             start_on_loop(self._ledfx.loop, shut_down(device))
+
+    async def show_pattern(
+        self, device_id: DeviceIdStr, parts: Sequence[PatternPart], duration_s: float
+    ) -> None:
+        """Show a test pattern on a device for duration_s seconds, in place of
+        what runs there. Raises NotFound, NotReady when the device is offline,
+        and Invalid for a part past its last pixel."""
+        await self._patterns.show(device_id, parts, duration_s)
+
+    def end_pattern(self, device_id: DeviceIdStr) -> None:
+        """End a device's test pattern, if it shows one. Raises NotFound."""
+        assert_loop_thread(self._ledfx.loop)
+        self.get_or_raise(device_id)
+        self._patterns.end(device_id)
+
+    def end_patterns(self) -> None:
+        assert_loop_thread(self._ledfx.loop)
+        self._patterns.end_all()
 
     def deactivate_devices(self):
         assert_loop_thread(self._ledfx.loop)

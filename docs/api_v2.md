@@ -55,6 +55,7 @@ Devices:
 | `DELETE /devices/{device_id}` | Delete a device and the virtuals it leaves without pixels |
 | `POST /devices/{device_id}/activate` | Open the connection to a device, without waiting for it |
 | `POST /devices/{device_id}/ping` | Ping a device four times |
+| `PUT`, `DELETE /devices/{device_id}/test-pattern` | Light pixels of a device to find out where they are (`{"parts": [{"start": 0, "end": 4, "color": "red"}], "duration_s": 60}`), or end that |
 
 Venues:
 
@@ -197,7 +198,7 @@ In safe mode every change that would be saved answers
 409 (`urn:ledfx:problem:safe-mode`); reads keep working, and so do the runtime
 tools that save nothing: clear-effects, flashes, force-color, calibration,
 highlight, fallback (ending a temporary effect), pausing, and activating or
-pinging a device. Shutdown and restart work too.
+pinging a device or showing a test pattern on it. Shutdown and restart work too.
 
 A shutdown or restart that waits for its `delay_s` can't be called off. A restart
 in the meantime, also that of an import or a reset, drops it.
@@ -341,6 +342,14 @@ Behaviour worth knowing:
 - `PUT …/calibration` turns calibration on for `duration_s` seconds (1 to 3600,
   60 unless you say so), so it ends when the client is gone. Send it again to keep
   it on: the highlight stays. In v1 it lasts until it is turned off.
+- `PUT /devices/{device_id}/test-pattern` shows `parts` in place of what runs on
+  the device, also while LedFx is paused. `start` and `end` are inclusive and
+  numbered as in a virtual's segments, a later part covers an earlier one, and
+  the rest is black: an empty list is all black. A part past the last pixel is a
+  422 at `body.parts.<n>.start` or `…end`. The global brightness applies, so at 0
+  the device stays black. It ends after `duration_s` seconds (1 to 3600, 60
+  unless you say so) or with a `DELETE`, and what runs on the device shows
+  again. Send it again to go on. A device that is offline is a 503.
 - `DELETE …/highlight` is idempotent. `PUT …/highlight` checks the device and
   the range first: an unknown device is a 422 at `body.device_id`, a range past
   the device's end is a 422 at `body.start` or `body.end` (whichever is past),

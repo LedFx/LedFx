@@ -6304,6 +6304,63 @@
         "title": "DevicePart",
         "type": "object"
       },
+      "DevicePattern": {
+        "additionalProperties": false,
+        "description": "PUT /devices/{device_id}/test-pattern: what the device shows for\nduration_s seconds. A later part covers an earlier one, and the rest is\nblack.",
+        "properties": {
+          "duration_s": {
+            "default": 60,
+            "maximum": 3600,
+            "minimum": 1,
+            "title": "Duration S",
+            "type": "number"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/DevicePatternPart"
+            },
+            "maxItems": 4096,
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "title": "DevicePattern",
+        "type": "object"
+      },
+      "DevicePatternPart": {
+        "additionalProperties": false,
+        "description": "The device's pixels start..end (inclusive) in one colour.",
+        "properties": {
+          "color": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Color",
+            "type": "string"
+          },
+          "end": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "title": "End",
+            "type": "integer"
+          },
+          "start": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "color"
+        ],
+        "title": "DevicePatternPart",
+        "type": "object"
+      },
       "DeviceRemoval": {
         "description": "What goes when a device is deleted.",
         "properties": {
@@ -30208,6 +30265,219 @@
           }
         },
         "summary": "Get what deleting the device would take with it.",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
+    "/api/v2/devices/{device_id}/test-pattern": {
+      "delete": {
+        "operationId": "end_test_pattern",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "devices"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "End the test pattern (204 whether or not the device shows one).",
+        "tags": [
+          "devices"
+        ]
+      },
+      "put": {
+        "description": "To find out where they are. They are numbered as in a virtual's segments,\nand the global brightness applies. It also shows while LedFx is paused.\n\nIt ends by itself after duration_s seconds, and what runs on the device\nshows again. Send the request again before then to go on, with the same\nparts or others. Nothing is saved. A device that is offline is a 503, and a\npart past its last pixel a 422.",
+        "operationId": "show_test_pattern",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "devices"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicePattern"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Light pixels of a device, in place of what runs on it.",
         "tags": [
           "devices"
         ]

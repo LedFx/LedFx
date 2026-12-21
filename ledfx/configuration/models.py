@@ -658,6 +658,16 @@ class Highlight:
     flip: bool = False
 
 
+@dataclass(frozen=True)
+class PatternPart:
+    """A device's pixel range (inclusive) that a test pattern shows in one
+    colour."""
+
+    start: int
+    end: int
+    color: str
+
+
 class IntegrationEntry(HoldsSecrets):
     id: str
     type: str
