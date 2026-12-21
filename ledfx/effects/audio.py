@@ -1277,6 +1277,8 @@ class AudioInputSource:
                     ledfx=self._ledfx,
                     name=device["name"],
                 )
+                # A missing server counts as silence until told otherwise.
+                self._silence_observer.report_source_unknown("snapcast_opened")
             elif self._audio is None:
                 raise OSError("PortAudio is not running")
             else:

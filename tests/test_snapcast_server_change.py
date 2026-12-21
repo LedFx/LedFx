@@ -288,6 +288,22 @@ def test_a_change_to_another_server_leaves_the_stream_alone(
     streams.return_value.close.assert_not_called()
 
 
+def test_a_server_that_comes_back_ends_the_silence_it_left(
+    streams: MagicMock,
+) -> None:
+    """The silence scene goes by the sound again, not by the missing server."""
+    core = make_core(always_on=True)
+    observer = MagicMock()
+    core.audio_service.attach_silence_observer(observer)
+    core.snapcast_servers.remove("living-room")
+    observer.report_source_unknown.assert_not_called()
+
+    core.snapcast_servers.add("living-room", {"host": "192.0.2.12"})
+
+    assert hosts_opened(streams) == ["192.0.2.12", "192.0.2.12"]
+    observer.report_source_unknown.assert_called_once_with("snapcast_opened")
+
+
 def test_a_server_named_like_an_asio_driver_is_listed(streams: MagicMock) -> None:
     core = make_core(always_on=False)
     core.snapcast_servers.add("Casio", {"host": "192.0.2.40"})
