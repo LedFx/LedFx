@@ -106,7 +106,7 @@ class _DummyLedFx:
 
 
 @pytest.fixture
-def ledfx():
+def ledfx(finds_no_album_art: None):
     return _DummyLedFx()
 
 

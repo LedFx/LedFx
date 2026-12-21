@@ -1283,6 +1283,10 @@ Error responses (all return HTTP 200):
 
 See [Scenes API Documentation](scenes.md) for complete details.
 
+## /api/venues
+
+See [Venues API Documentation](venues.md) for complete details.
+
 ## /api/integrations
 
 Endpoint for managing integrations. Integrations are written to allow

@@ -1,0 +1,189 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "audio": {
+          "min_volume": 0.4,
+          "delay_ms": 20
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "audio"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 0, \"audio_device_name\": \"\", \"delay_ms\": 20}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "audio": {
+          "audio_device": 5
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "audio"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 5, \"audio_device_name\": \"ALSA: monitor\", \"delay_ms\": 20}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "audio": {
+          "audio_device": 77
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "audio"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 0, \"audio_device_name\": \"\", \"delay_ms\": 20}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "audio": {
+          "audio_device": null
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "audio"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 0, \"audio_device_name\": \"\", \"delay_ms\": 20}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "melbanks": {
+          "samples": 30
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "melbanks"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"melbanks\": {\"samples\": 30, \"peak_isolation\": 0.4, \"coeffs_type\": \"matt_mel\", \"max_frequencies\": [350, 2000, 15000], \"min_frequency\": 20, \"normalization\": \"gain\", \"pcen_time_constant\": 0.4}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "silence_scene": {
+          "timeout_seconds": 9
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "silence_scene"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"silence_scene\": {\"enabled\": false, \"scene_id\": null, \"timeout_seconds\": 9.0}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "wled_preferences": {
+          "wled_preferred_mode": {
+            "setting": "DDP"
+          }
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "wled_preferences"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"wled_preferences\": {\"wled_preferred_mode\": {\"setting\": \"DDP\", \"user_enabled\": false}, \"realtime_gamma_enabled\": {\"setting\": false, \"user_enabled\": false}, \"force_max_brightness\": {\"setting\": false, \"user_enabled\": false}, \"realtime_dmx_mode\": {\"setting\": \"MultiRGB\", \"user_enabled\": false}, \"start_universe_setting\": {\"setting\": 1, \"user_enabled\": false}, \"dmx_address_start\": {\"setting\": 1, \"user_enabled\": false}, \"inactivity_timeout\": {\"setting\": 1, \"user_enabled\": false}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "audio": {},
+        "melbanks": {},
+        "silence_scene": {}
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "stop_codes": []
+  }
+]

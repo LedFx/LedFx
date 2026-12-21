@@ -23,6 +23,7 @@ from ledfx.errors import (
     Unavailable,
     ensure_writable,
 )
+from ledfx.names import NAME_IN_BODY, NameInUse
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -72,6 +73,7 @@ def _pickled(error: LedFxError) -> LedFxError:
         NotFound("Virtual", "a", "b"),
         Unavailable("Spotify"),
         SafeMode("bad json"),
+        NameInUse("preset", "calm", "Calm", loc=NAME_IN_BODY),
     ],
 )
 @pytest.mark.parametrize("clone", [copy.copy, _pickled])
