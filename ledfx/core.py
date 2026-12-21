@@ -179,6 +179,8 @@ class LedFxCore:
             self.audio_service.reconcile_sendspin_always_on()
         if "snapcast_always_on" in event.config:
             self.audio_service.reconcile_snapcast_always_on()
+        if "now_playing_enabled" in event.config:
+            self.reconcile_now_playing_runtime("config_updated")
 
     def reconcile_now_playing_runtime(self, trigger: str):
         """Start or stop the Now Playing providers from current config.
@@ -193,7 +195,7 @@ class LedFxCore:
         Same shape as the sendspin reconcile: callers only signal *when* to
         re-check, never *what* to do.
         """
-        enabled = self.config.get("now_playing_enabled", False)
+        enabled = self.config.now_playing_enabled
         providers = (self._smtc_now_playing, self._mpris_now_playing)
 
         for provider in providers:
@@ -204,7 +206,7 @@ class LedFxCore:
                     provider.start()
                 else:
                     provider.stop()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 _LOGGER.warning(
                     "now_playing reconcile (%s) failed for %s: %s",
                     trigger,
@@ -215,7 +217,7 @@ class LedFxCore:
         if not enabled and getattr(self, "now_playing", None) is not None:
             try:
                 self.now_playing.purge()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 _LOGGER.warning(
                     "now_playing reconcile (%s): purge failed: %s",
                     trigger,

@@ -523,7 +523,7 @@ def sendspin(
     monkeypatch.setattr(AudioInputSource, "_audio_stream_active", True)
     core.now_playing = NowPlayingService(core)
     core.now_playing.update_config(
-        {"track_text": {"virtual_ids": [BIRD], "duration": 30}}
+        {"track_text": {"enabled": True, "virtual_ids": [BIRD], "duration": 30}}
     )
     return SendspinNowPlayingProvider(core)
 
