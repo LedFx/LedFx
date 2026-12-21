@@ -335,15 +335,17 @@ class Virtual:
         self._color_override_frame: np.ndarray | None = None
         # For gradient overrides: 1024-entry LUT sampled by per-pixel hue.
         self._color_override_lut: np.ndarray | None = None
+        # The override of follow_color, which the next frame takes up. Written
+        # on the loop only.
+        self._followed_color: str | None = None
 
-        # DMX wash takeover (fixture mode): when active, the assembled frame is
-        # fully replaced by a solid colour (rgb * dimmer) before flush, so the
-        # virtual behaves like a dumb DMX wash fixture. The running effect is
+        # DMX wash takeover (fixture mode): when set, the assembled frame is
+        # fully replaced by this solid colour (3 floats, 0-255) before flush, so
+        # the virtual behaves like a dumb DMX wash fixture. The running effect is
         # suppressed (not removed) and is revealed again the moment the takeover
         # is cleared. Driven externally (e.g. the DMX input integration).
-        self._wash_active: bool = False
-        self._wash_rgb: np.ndarray | None = None  # float array, 3, 0-255
-        self._wash_dimmer: float = 1.0
+        # Replaced whole, never changed, so it needs no lock.
+        self._dmx_wash: np.ndarray | None = None
 
         self._debug_flush_total = 0.0
         self._debug_last_report = time.perf_counter()
@@ -927,16 +929,15 @@ class Virtual:
         else:
             # Fallback: post-process the assembled frame for effects that don't
             # expose a gradient config (e.g. Energy, custom solid-colour effects).
-            (
-                self._color_override_frame,
-                self._color_override_lut,
-            ) = self._build_override_frame()
+            self._color_override_frame, self._color_override_lut = (
+                self._build_override_frame()
+            )
 
     @property
     def color_override(self) -> str | None:
         """The colour or gradient this virtual shows in place of its
         effect's own, or None."""
-        return self._color_override
+        return self._followed_color or self._color_override
 
     def set_color_override(self, color_or_gradient: str):
         """Activate a persistent colour override on this virtual.
@@ -949,7 +950,8 @@ class Virtual:
         using a luminance-preserving tint.
         """
         with self.lock:
-            changed = self._color_override != color_or_gradient
+            changed = self.color_override != color_or_gradient
+            self._followed_color = None
             self._color_override = color_or_gradient
             self._apply_color_override_to_effect()
         if changed:
@@ -962,7 +964,8 @@ class Virtual:
         from ledfx.effects.gradient import GradientEffect
 
         with self.lock:
-            changed = self._color_override is not None
+            changed = self.color_override is not None
+            self._followed_color = None
             self._color_override = None
             self._color_override_frame = None
             self._color_override_lut = None
@@ -972,6 +975,25 @@ class Virtual:
             self._ledfx.events.fire_event(
                 ResourceChangedEvent(Resource.VIRTUAL, self.id)
             )
+
+    def follow_color(self, color: str) -> None:
+        """Loop only: set_color_override for a colour that changes many times
+        a second, such as live DMX. The next frame takes it up, so this never
+        waits for a frame that is being rendered. It tells that the virtual
+        changed when it had no override, but not of every shade."""
+        was_off = self.color_override is None
+        self._followed_color = color
+        if was_off:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, self.id)
+            )
+
+    def _take_up_followed_color(self) -> None:
+        """Inside self.lock, before a frame."""
+        color = self._followed_color
+        if color is not None and color != self._color_override:
+            self._color_override = color
+            self._apply_color_override_to_effect()
 
     def set_dmx_wash(self, rgb: Sequence[float], dimmer: float = 1.0) -> None:
         """Take the virtual over as a solid DMX wash fixture.
@@ -986,23 +1008,12 @@ class Virtual:
             rgb: iterable of 3 values in the 0-255 range (R, G, B).
             dimmer: master brightness multiplier in the 0.0-1.0 range.
         """
-        rgb_arr = np.clip(np.asarray(rgb, dtype=float), 0, 255)
-        dimmer = float(np.clip(dimmer, 0.0, 1.0))
-        with self.lock:
-            self._wash_rgb = rgb_arr
-            self._wash_dimmer = dimmer
-            self._wash_active = True
+        full = np.clip(np.asarray(rgb, dtype=float), 0, 255)
+        self._dmx_wash = full * float(np.clip(dimmer, 0.0, 1.0))
 
     def clear_dmx_wash(self) -> None:
         """Release the DMX wash takeover; the running effect is visible again."""
-        with self.lock:
-            self._wash_active = False
-            self._wash_rgb = None
-            self._wash_dimmer = 1.0
-
-    @property
-    def wash_active(self) -> bool:
-        return self._wash_active
+        self._dmx_wash = None
 
     def _fire_update_event(self, frame=None):
         if frame is None:
@@ -1078,15 +1089,15 @@ class Virtual:
                         # self.assembled_frame = await self._ledfx.loop.run_in_executor(
                         #     self._ledfx.thread_executor, self.assemble_frame
                         # )
+                        self._take_up_followed_color()
                         self.assembled_frame = self.assemble_frame()
                         if self.assembled_frame is not None and not self._paused:
+                            wash = self._dmx_wash
                             # DMX wash takeover (fixture mode) wins over everything:
                             # replace the frame with a solid colour × dimmer.
-                            if self._wash_active and self._wash_rgb is not None:
-                                self.assembled_frame = (
-                                    np.ones_like(self.assembled_frame)
-                                    * self._wash_rgb
-                                    * self._wash_dimmer
+                            if wash is not None:
+                                self.assembled_frame = np.tile(
+                                    wash, (len(self.assembled_frame), 1)
                                 )
                             # Apply color override as a gel/tint keeping the effect's animation.
                             elif self._color_override_lut is not None:
