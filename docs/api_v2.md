@@ -174,6 +174,9 @@ Behaviour worth knowing:
   `allowed_origins`, `allowed_hosts` and `allow_null_origin`, and
   `settings_kept` names those in which the file differs. `PATCH /config` changes
   them.
+- An import brings the file's integrations, with the servers they connect to, such
+  as an MQTT broker. LedFx connects to the enabled ones when it restarts, so a
+  client should warn the user about a file from someone else.
 - When `config.json` did not load, LedFx runs on the default settings until an
   import or a reset. `GET /config` shows those, and the export answers 409
   `config-not-loaded`: copy `config.json` itself instead.

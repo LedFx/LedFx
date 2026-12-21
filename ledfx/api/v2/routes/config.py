@@ -104,6 +104,10 @@ async def import_config(body: ConfigFile, ledfx: LedFxDep) -> ConfigImported:
     settings_kept names those in which the file differs; PATCH /config
     changes them.
 
+    The file's integrations replace LedFx's, with the servers they connect
+    to, such as an MQTT broker. Warn the user before importing a file from
+    someone else.
+
     It also works in safe mode, and ends it.
     """
     imported = await ledfx.settings.import_config(
