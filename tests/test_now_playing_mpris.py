@@ -149,6 +149,27 @@ class TestMPRISMetadata:
         assert p._ledfx.now_playing.artwork_url_calls == []
         assert p._ledfx.now_playing.artwork_bytes_calls == []
 
+    @pytest.mark.parametrize(
+        ("status", "playing"), [("Playing", True), ("Paused", False)]
+    )
+    async def test_the_length_is_in_seconds_and_a_pause_is_told(
+        self, status: str, playing: bool
+    ) -> None:
+        p = _provider()
+        p._active_player_name = "org.mpris.MediaPlayer2.mpv"
+        track = {
+            "xesam:title": _Variant("Song"),
+            "mpris:length": _Variant(120_500_000),
+        }
+        props = {"PlaybackStatus": _Variant(status), "Metadata": _Variant(track)}
+        p._call_method = AsyncMock(return_value=_Reply(body=[props]))
+
+        await p._push_metadata()
+
+        assert p._ledfx.now_playing.last_metadata is not None
+        _, metadata = p._ledfx.now_playing.last_metadata
+        assert (metadata.duration, metadata.playing) == (120.5, playing)
+
     async def test_push_metadata_stopped_with_no_content_clears(self):
         p = _provider()
         p._active_player_name = "org.mpris.MediaPlayer2.spotify"

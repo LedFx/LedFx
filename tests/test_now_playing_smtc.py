@@ -800,6 +800,101 @@ class TestPositionNow:
         assert position == 10.0
 
 
+class TestChoiceOfSession:
+    """Windows calls the app current that last touched the media controls."""
+
+    async def test_a_launcher_is_no_player(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        launcher = _FakeSession(_FakeProps("My Games"))
+        await _started(provider, monkeypatch, launcher)
+        assert provider._session is None
+        assert provider._ledfx.now_playing.get_current().metadata is None
+        provider.stop()
+
+    async def test_a_launcher_does_not_replace_the_player(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        player = _FakeSession(_FakeProps("Song", "Artist"))
+        manager = await _started(provider, monkeypatch, player)
+
+        await manager.change_session(_FakeSession(_FakeProps("My Games")))
+        await _let_tasks_run()
+
+        assert provider._session is player
+        assert provider._ledfx.now_playing.get_current().metadata.title == "Song"
+        provider.stop()
+
+    async def test_a_player_that_registers_late_is_found(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Windows tells nothing when it registers."""
+        monkeypatch.setattr("ledfx.nowplaying.providers.smtc._RESELECT_DELAYS", (0, 0))
+        manager = _EventManager(None)
+        choices = iter((None, None, _FakeSession(_FakeProps("Song", "Artist"))))
+        monkeypatch.setattr(manager, "get_current_session", lambda: next(choices))
+        timing = AsyncMock(return_value=(None, None, None))
+        monkeypatch.setattr(provider, "_read_timing", timing)
+        _inject_winrt_modules(monkeypatch, manager)
+
+        await provider._initialize()
+        assert provider._session is None
+        await _let_tasks_run()
+
+        assert provider._ledfx.now_playing.get_current().metadata.title == "Song"
+        provider.stop()
+
+    async def test_a_late_retry_leaves_the_player_that_came_meanwhile(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("ledfx.nowplaying.providers.smtc._RESELECT_DELAYS", (0,))
+        player = _FakeSession(_FakeProps("Song", "Artist"))
+        other = _FakeSession(_FakeProps("Other", "Artist"))
+        monkeypatch.setattr(
+            provider, "_select_best_session", AsyncMock(return_value=other)
+        )
+        provider._session = player
+
+        await provider._reselect_loop()
+
+        assert provider._session is player
+
+    async def test_stop_removes_what_it_listens_to(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        session = _FakeSession(_FakeProps("Song", "Artist"))
+        manager = await _started(provider, monkeypatch, session)
+        from_session, from_manager = MagicMock(), MagicMock()
+        provider._session_tokens = [(from_session, "track")]
+        monkeypatch.setattr(manager, "remove_current_session_changed", from_manager)
+
+        provider.stop()
+
+        from_session.assert_called_once_with("track")
+        from_manager.assert_called_once()
+
+    async def test_the_cover_of_the_last_track_is_not_waited_for(
+        self, provider: SMTCNowPlayingProvider
+    ) -> None:
+        async def never(props: object) -> tuple[None, None]:
+            await asyncio.Event().wait()
+            return None, None
+
+        provider._session = _FakeSession(_FakeProps("A"))
+        provider._read_thumbnail = never
+        await provider._fetch_and_push_metadata()
+        cover_of_a = provider._artwork_task
+        assert cover_of_a is not None
+        await _let_tasks_run()
+        assert not cover_of_a.done()
+
+        await provider._fetch_and_push_metadata()
+        await _let_tasks_run()
+
+        assert cover_of_a.cancelled()
+        provider.stop()
+
+
 class TestReadsThatHang:
     """A WinRT call may never return. LedFx's stop waits for the executor's
     threads, so the reads may not run there."""

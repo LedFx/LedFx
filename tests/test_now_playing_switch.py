@@ -1,5 +1,6 @@
 """now_playing_enabled: which sources it switches, and when it takes effect."""
 
+import asyncio
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -9,6 +10,7 @@ import pytest
 
 from ledfx.core import LedFxCore
 from ledfx.events import Event, Events, NowPlayingClearedEvent
+from ledfx.log_queue import LogQueue
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.settings import Settings
@@ -65,6 +67,53 @@ def play(core: MagicMock, source: str) -> None:
 def covers(core: MagicMock) -> list[str]:
     folder = Path(core.config_dir, "assets", "now_playing")
     return [cover.name for cover in folder.iterdir()] if folder.exists() else []
+
+
+class NowPlayingIsUp(Exception):
+    """Ends a core's start at what comes after Now Playing."""
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_a_started_core_reads_the_players_only_with_the_switch_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, enabled: bool
+) -> None:
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
+    for name in ("HttpServer", "init_image_cache", "register_enum_source"):
+        monkeypatch.setattr(f"ledfx.core.{name}", MagicMock())
+    players = [MagicMock(), MagicMock()]
+    for name, player in zip(
+        ("SMTCNowPlayingProvider", "MPRISNowPlayingProvider"), players, strict=True
+    ):
+        monkeypatch.setattr(f"ledfx.core.{name}", MagicMock(return_value=player))
+    monkeypatch.setattr(
+        "ledfx.core.LedFxCore.load_sendspin_servers",
+        MagicMock(side_effect=NowPlayingIsUp),
+    )
+    left_by_a_crash = tmp_path / "assets" / "now_playing" / "now_playing.png"
+    left_by_a_crash.parent.mkdir(parents=True)
+    left_by_a_crash.write_bytes(png_bytes(4, 4))
+    core = LedFxCore(str(tmp_path), offline_mode=True)
+    core.config.now_playing_enabled = enabled
+    try:
+        with pytest.raises(NowPlayingIsUp):
+            core.loop.run_until_complete(core.async_start())
+        assert [player.start.called for player in players] == [enabled, enabled]
+        if not enabled:
+            assert not left_by_a_crash.exists()
+    finally:
+        core.thread_executor.shutdown()
+        core.loop.close()
+        asyncio.set_event_loop(None)
+
+
+def test_a_player_that_fails_does_not_hold_up_the_other(core: MagicMock) -> None:
+    core._smtc_now_playing.start.side_effect = OSError
+    core._smtc_now_playing.stop.side_effect = OSError
+    core.settings.update({"now_playing_enabled": True})
+    core._mpris_now_playing.start.assert_called_once_with()
+
+    core.settings.update({"now_playing_enabled": False})
+    core._mpris_now_playing.stop.assert_called_once_with()
 
 
 def test_the_switch_starts_and_stops_the_players_at_once(core: MagicMock) -> None:
