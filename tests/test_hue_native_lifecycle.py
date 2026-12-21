@@ -707,7 +707,26 @@ async def test_all_of_a_shutdown_has_one_time_limit_when_the_bridge_has_gone(
     await device.async_shutdown()
     if left := other_tasks():
         await asyncio.wait(left)
-    assert time.monotonic() - started < 1.5
+    assert time.monotonic() - started < 2.5
+
+
+async def test_a_stop_unanswered_until_the_time_limit_is_tried_once_more(
+    device: HueDevice, bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx deactivates a device before it shuts it down, so the first stop
+    can still wait for its answer when the limit is over."""
+    monkeypatch.setattr("ledfx.devices.hue.SHUTDOWN_LIMIT_S", 0.1)
+    device.activate()
+    await settle(device)
+    bridge.hold_stop()
+    bridge.failing_stops = 1
+    device.deactivate()
+    assert await asyncio.to_thread(bridge.stop_entered.wait, 2)
+    shutdown = asyncio.create_task(device.async_shutdown())
+    await asyncio.sleep(0.3)
+    bridge.release_stop()
+    await shutdown
+    assert bridge.actions() == ["start", "stop", "stop"]
 
 
 async def test_an_old_devices_retry_leaves_the_zone_a_new_device_started(

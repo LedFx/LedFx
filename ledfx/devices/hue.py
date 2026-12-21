@@ -45,6 +45,9 @@ ZONE_STOP_TRIES = 3
 # Seconds the bridge has, in all, to answer what a device being shut down asks
 # it: LedFx waits for those requests before it exits.
 SHUTDOWN_LIMIT_S = 4.0
+# Seconds for one more request once that limit is over: the request before it
+# can have used up all the time, and only this one then stops the zone.
+LAST_TRY_S = 1.0
 # Seconds to wait for the bridge to accept a connection, and then to answer.
 REQUEST_TIMEOUT_S = (3.0, 5.0)
 # The refresh rate a Hue is given when its zone is first discovered: an
@@ -314,6 +317,8 @@ class HueDevice(NetworkedDevice[HueOutput]):
         # When the bridge's time to answer ends (time.monotonic()), once the
         # device is being shut down. Set on the loop, read by workers.
         self._shutdown_ends_at: float | None = None
+        # Whether that end was put off for a last request (LAST_TRY_S).
+        self._last_try_given = False
         # The sender whose DTLS connect is running, so a connect that is no
         # longer wanted can be ended early (_interrupt_open). Guarded by
         # device_lock.
@@ -409,14 +414,19 @@ class HueDevice(NetworkedDevice[HueOutput]):
 
     def _shutdown_time_left(self) -> float | None:
         """Seconds the bridge still has to answer, or None unless the
-        device is being shut down. Raises ConnectionError once there are
-        none left. Runs in the executor."""
+        device is being shut down. Once there are none left, it gives
+        LAST_TRY_S more, one time, and after that raises ConnectionError.
+        Runs in the executor."""
         if self._shutdown_ends_at is None:
             return None
         time_left = self._shutdown_ends_at - time.monotonic()
-        if time_left <= 0:
+        if time_left > 0:
+            return time_left
+        if self._last_try_given:
             raise ConnectionError("LedFx stops waiting for the Hue bridge")
-        return time_left
+        self._last_try_given = True
+        self._shutdown_ends_at = time.monotonic() + LAST_TRY_S
+        return LAST_TRY_S
 
     def _request_timeout(self) -> tuple[float, float]:
         """The timeouts for one request: together at most the time left."""
