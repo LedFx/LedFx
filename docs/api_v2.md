@@ -154,6 +154,11 @@ Sendspin servers:
 These answer 503 (`urn:ledfx:problem:unavailable`) when LedFx can't use
 Sendspin: it needs Python 3.12 or later and the aiosendspin package.
 
+A `server_url` is shown without a login, a query or a fragment, which can hold
+a token: `secrets_set` is `["server_url"]` when the stored one has one. A URL
+that is not `ws://` or `wss://` is shown as `""`. PATCH with the
+`server_url` as shown keeps the stored one.
+
 Snapcast servers:
 
 | Method and path | What it does |
