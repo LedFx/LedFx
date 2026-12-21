@@ -82,12 +82,16 @@ def connect_to_server(
     except IndexError:
         client.disconnect()
         # The server may not have found the device yet: try again later.
-        raise OutputNotReady(f"couldn't find OpenRGB device ID {openrgb_id}")
+        raise OutputNotReady(
+            f"couldn't find OpenRGB device ID {openrgb_id}",
+            told="OpenRGB has no device with this ID",
+        )
     if not any(mode.name.lower() == "direct" for mode in device.modes):
         client.disconnect()
         raise OutputUnsupported(
             f"OpenRGB device {openrgb_id} doesn't support direct mode, "
-            "which LedFx needs"
+            "which LedFx needs",
+            told="This OpenRGB device has no direct mode, which LedFx needs",
         )
     # After discovery, which reads with the library's own timeouts.
     sock = device.comms.sock

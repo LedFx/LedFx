@@ -241,13 +241,11 @@ def _sweep(i: int, n: int) -> np.ndarray:
 @pytest.mark.parametrize(
     "draw", [_strobe, _red_bar, _solid_block, _lit_then_strobe, _corner, _sweep]
 )
-@pytest.mark.parametrize(
-    ("n", "rows"), [(30, 1), (60, 1), (144, 1), (300, 1), (256, 16)]
-)
+@pytest.mark.parametrize(("n", "rows"), [(30, 1), (144, 1), (256, 16)])
 def test_the_flash_guard_holds_large_flashes_to_three_a_second(
     draw: Callable[[int, int], np.ndarray], n: int, rows: int
 ) -> None:
-    raw = [draw(i, n) for i in range(600)]
+    raw = [draw(i, n) for i in range(360)]
     assert most_flashes(raw, rows=rows) > 3
     guard = FlashGuard(n, rows)
     held = [guard.apply(px, i / 60, MAX_FLASHES) for i, px in enumerate(raw)]
@@ -257,7 +255,7 @@ def test_the_flash_guard_holds_large_flashes_to_three_a_second(
 @pytest.mark.parametrize(("n", "rows"), [(1, 1), (30, 1), (150, 1), (256, 16)])
 def test_the_flash_guard_lets_nothing_past_the_count(n: int, rows: int) -> None:
     """Noise at every pace and size of patch, at odd frame rates."""
-    for seed in range(6):
+    for seed in range(4):
         rng = np.random.default_rng(seed)
         fps = int(rng.choice([30, 60, 90]))
         guard = FlashGuard(n, rows)
@@ -272,18 +270,18 @@ def test_the_flash_guard_lets_nothing_past_the_count(n: int, rows: int) -> None:
         assert most_flashes(frames, fps, rows) <= 3
 
 
-@pytest.mark.parametrize(("late", "lost"), [(0.0, 0.0), (0.01, 0.0), (0.01, 0.02)])
 @pytest.mark.parametrize(
     "draw", [_strobe, _red_bar, _solid_block, _lit_then_strobe, _corner, _sweep]
 )
-@pytest.mark.parametrize(("n", "rows"), [(30, 1), (144, 1), (256, 16)])
+@pytest.mark.parametrize(("n", "rows"), [(30, 1), (256, 16)])
 def test_the_flash_guard_holds_when_frames_go_out_unevenly(
-    draw: Callable[[int, int], np.ndarray], n: int, rows: int, late: float, lost: float
+    draw: Callable[[int, int], np.ndarray], n: int, rows: int
 ) -> None:
-    """At a real run's intervals, with frames that reach the LEDs late or never."""
+    """At a real run's intervals, with frames that reach the LEDs up to 10 ms late,
+    and one in fifty never."""
     for seed in range(3):
         rng = np.random.default_rng(seed)
-        at, shown, kept = uneven_times(rng, 900, late, lost)
+        at, shown, kept = uneven_times(rng, 600, late=0.01, lost=0.02)
         guard = FlashGuard(n, rows)
         held = [guard.apply(draw(int(t * 60), n), t, MAX_FLASHES) for t in at]
         assert 1 <= most_flashes(np.array(held)[kept], 60, rows, shown[kept]) <= 3

@@ -1,8 +1,8 @@
+import asyncio
 import logging
 import os
 import ssl
 import sys
-import time
 
 from aiohttp import web
 
@@ -112,7 +112,7 @@ class HttpServer:
                 ssl_context.load_cert_chain(*ssl_certs)
                 await self.start_tcpsite(runner, ssl_context)
         except OSError as error:
-            self.handle_start_error(error)
+            await self.handle_start_error(error)
 
     async def start_tcpsite(
         self, runner: web.AppRunner, ssl_context: ssl.SSLContext | None = None
@@ -129,7 +129,7 @@ class HttpServer:
             )
         _LOGGER.info("Started webinterface at %s", self.base_url)
 
-    def handle_start_error(self, error):
+    async def handle_start_error(self, error: OSError) -> None:
         _LOGGER.error(
             "Shutting down - Failed to create HTTP server at port %d: %s.",
             self.port,
@@ -140,7 +140,7 @@ class HttpServer:
             self._ledfx.icon.notify(
                 f"Failed to start: something is running on port {self.port}\nIs LedFx already running?"
             )
-        time.sleep(2)
+        await asyncio.sleep(2)  # the notification shows until LedFx stops
         self._ledfx.stop(1)
 
     async def stop(self):

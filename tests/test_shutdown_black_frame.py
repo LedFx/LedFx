@@ -192,3 +192,20 @@ async def test_shutdown_ends_a_temporary_effect_then_sends_black(
     assert virtual.entry.effect.type == "singleColor"
     assert frames and not frames[-1].any(), "the last frame sent was not black"
     assert not virtual.active
+
+
+async def test_a_temporary_effect_that_fails_to_end_does_not_keep_the_lights_on(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    _, frames = recording_device(core, monkeypatch)
+    virtual = red_strip(core)
+    monkeypatch.setattr(
+        core.virtuals, "fire_all_fallbacks", MagicMock(side_effect=KeyError("strip"))
+    )
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert frames and not frames[-1].any()
+    assert not virtual.active

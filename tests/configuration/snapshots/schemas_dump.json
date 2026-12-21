@@ -988,6 +988,41 @@
      "title": "MelbanksConfig",
      "type": "object"
     },
+    "MigrationReportFile": {
+     "additionalProperties": false,
+     "description": "The report of the migration that this config went through\n(ledfx.configuration.migration_report).",
+     "properties": {
+      "file": {
+       "title": "File",
+       "type": "string"
+      },
+      "from_version": {
+       "title": "From Version",
+       "type": "integer"
+      },
+      "to_version": {
+       "title": "To Version",
+       "type": "integer"
+      },
+      "created": {
+       "title": "Created",
+       "type": "string"
+      },
+      "acknowledged": {
+       "default": false,
+       "title": "Acknowledged",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "file",
+      "from_version",
+      "to_version",
+      "created"
+     ],
+     "title": "MigrationReportFile",
+     "type": "object"
+    },
     "NowPlayingAlbumArt": {
      "additionalProperties": false,
      "properties": {
@@ -2255,6 +2290,18 @@
       "max_items": 500
      },
      "title": "Image Cache"
+    },
+    "migration_report": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/MigrationReportFile"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Migration Report"
     }
    },
    "title": "LedFxConfig",

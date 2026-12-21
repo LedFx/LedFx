@@ -267,6 +267,8 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         lacks="All but the name and version: the features, the config error, "
         "the silence scene, the URL and the build",
     ),
+    "GET /api/migration_report": by("GET /system/migration-report"),
+    "POST /api/migration_report/ack": by("PATCH /system/migration-report"),
     "GET /api/check_for_updates": by("GET /system/updates"),
     "POST /api/power": by("POST /system/shutdown", "POST /system/restart"),
     "PUT /api/notify": by("POST /notifications"),

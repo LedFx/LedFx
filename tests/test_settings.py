@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import ValidationError
 
+from ledfx.configuration.migrations import Step
 from ledfx.configuration.store import ConfigStore
 from ledfx.errors import Invalid
 from ledfx.events import BaseConfigUpdateEvent
@@ -130,7 +131,7 @@ async def test_a_failed_migration_does_not_quote_the_file(
     def broken(raw: dict[str, object]) -> dict[str, object]:
         raise ValueError(f"can't read {raw['integrations']}")
 
-    monkeypatch.setattr("ledfx.configuration.migrations.MIGRATIONS", [(99, broken)])
+    monkeypatch.setattr("ledfx.configuration.migrations.MIGRATIONS", [Step(99, broken)])
 
     with pytest.raises(MigrationFailed) as failed:
         await core.settings.import_config({"integrations": "hunter2"})

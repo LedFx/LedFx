@@ -5,6 +5,7 @@ requests.request, and fake senders for HueSender."""
 import asyncio
 import logging
 import threading
+import time
 from collections.abc import AsyncIterator, Iterator, Mapping
 from dataclasses import dataclass
 from ipaddress import IPv4Address
@@ -133,9 +134,15 @@ class FakeBridge:
         self.requests: list[BridgeRequest] = []
         # How many zone stops fail (time out) before one succeeds.
         self.failing_stops = 0
+        # The bridge has left the network: each request takes its whole
+        # connect timeout to fail.
+        self.gone = False
         # Zone actions are answered with errors, or refused (HTTP 403).
         self.reject_zone_actions = False
         self.refuse_zone_actions = False
+        # The name of a zone another app streams to, if any: the bridge
+        # then answers every start with errors.
+        self.busy_zone: str | None = None
         self.start_entered = threading.Event()
         self._start_released = threading.Event()
         self._start_released.set()
@@ -186,6 +193,9 @@ class FakeBridge:
     ) -> requests.Response:
         self.request_threads.append(threading.get_ident())
         self.requests.append(BridgeRequest(method, url, timeout, verify))
+        if self.gone:
+            time.sleep(timeout[0])
+            raise requests.ConnectTimeout("the bridge has gone")
         host = url.split("/")[2]
         path = "/".join(url.split("/")[3:])
         key = headers.get("hue-application-key")
@@ -217,8 +227,8 @@ class FakeBridge:
             return reply([])
         if self.refuse_zone_actions:
             return reply({}, status=403)
-        if self.reject_zone_actions:
-            return reply({"errors": [{"description": "zone in use"}]})
+        if self.reject_zone_actions or (action == "start" and self.busy_zone):
+            return reply({"errors": [{"description": "refused"}]})
         if action == "stop" and self.failing_stops > 0:
             self.failing_stops -= 1
             raise requests.ConnectTimeout("bounded stop")
@@ -237,7 +247,12 @@ class FakeBridge:
             return reply({}, headers={"hue-application-id": identity})
         if path == "clip/v2/resource/entertainment_configuration":
             zones = [
-                {"id": zone_id(name), "id_v1": "/groups/1", "metadata": {"name": name}}
+                {
+                    "id": zone_id(name),
+                    "id_v1": "/groups/1",
+                    "metadata": {"name": name},
+                    "status": "active" if name == self.busy_zone else "inactive",
+                }
                 for name in self.zone_names
             ]
             return reply({"data": zones})
@@ -283,6 +298,10 @@ class FakeSender:
             self.release.set()
         self.failure = failure
         self.closed = False
+        # Closing waits until this is set.
+        self.close_released = threading.Event()
+        self.close_released.set()
+        self.close_entered = threading.Event()
         self.frames: list[Frame] = []
         self.service_threads: list[int] = []
 
@@ -295,6 +314,8 @@ class FakeSender:
             raise ConnectionError("closed")
 
     def close(self) -> None:
+        self.close_entered.set()
+        assert self.close_released.wait(3), "the test did not release the close"
         self.closed = True
         self.release.set()
 
@@ -474,6 +495,23 @@ async def test_deactivating_interrupts_a_running_connect(
     assert bridge.actions() == ["start", "stop"]
 
 
+async def test_a_late_interrupt_leaves_the_next_connect_alone(
+    device: HueDevice, senders: FakeSenders
+) -> None:
+    """The interrupt of an open that went stale is queued on the loop: the
+    next open can be connecting by the time it runs."""
+    sender = FakeSender(blocked=True)
+    senders.queued = [sender]
+    device.activate()
+    assert await asyncio.to_thread(sender.entered.wait, 2)
+    device._interrupt_open()
+    await asyncio.sleep(0.05)
+    sender.release.set()
+    await settle(device)
+    assert not sender.closed
+    assert streaming_to(device, senders) is sender
+
+
 async def test_wanting_output_again_after_an_interrupted_connect_streams(
     device: HueDevice, bridge: FakeBridge, senders: FakeSenders
 ) -> None:
@@ -580,6 +618,197 @@ async def test_shutdown_stops_a_zone_whose_stop_failed_once(
     await settle(device)
     await device.async_shutdown()
     assert bridge.actions() == ["start", "stop", "stop"]
+
+
+def other_tasks() -> set[asyncio.Task[object]]:
+    """The tasks left running besides the test's own."""
+    return asyncio.all_tasks() - {asyncio.current_task()}
+
+
+async def cancel_the_rest() -> None:
+    """Cancel every other task, as the core does once its wait for the
+    devices is over. They end only when their blocking calls do."""
+    for task in other_tasks():
+        task.cancel()
+    await asyncio.sleep(0.05)
+
+
+async def test_a_zone_whose_stop_fails_after_the_drain_is_stopped_again(
+    device: HueDevice, bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(device, "OUTPUT_CLOSE_TIMEOUT_S", 0.05)
+    bridge.hold_start()
+    bridge.failing_stops = 1
+    device.activate()
+    assert await asyncio.to_thread(bridge.start_entered.wait, 2)
+    # Its wait for the open is over, and no zone has started: nothing to
+    # drain yet.
+    await device.async_shutdown()
+    assert bridge.actions() == ["start"]
+    bridge.release_start()
+    await asyncio.wait(other_tasks(), timeout=2)
+    assert bridge.actions() == ["start", "stop", "stop"]
+
+
+async def test_a_zone_stop_the_core_cancels_is_still_tried_again(
+    device: HueDevice, bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    device.activate()
+    await settle(device)
+    monkeypatch.setattr(device, "OUTPUT_CLOSE_TIMEOUT_S", 0.05)
+    bridge.hold_stop()
+    bridge.failing_stops = 1
+    await device.async_shutdown()
+    left = other_tasks()
+    await cancel_the_rest()
+    bridge.release_stop()
+    await asyncio.wait(left, timeout=2)
+    assert bridge.actions() == ["start", "stop", "stop"]
+
+
+async def test_a_stream_close_the_core_cancels_still_stops_the_zone(
+    device: HueDevice,
+    bridge: FakeBridge,
+    senders: FakeSenders,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    device.activate()
+    await settle(device)
+    monkeypatch.setattr(device, "OUTPUT_CLOSE_TIMEOUT_S", 0.05)
+    [sender] = senders.built
+    sender.close_released.clear()
+    await device.async_shutdown()
+    left = other_tasks()
+    await cancel_the_rest()
+    sender.close_released.set()
+    await asyncio.wait(left, timeout=2)
+    assert bridge.actions() == ["start", "stop"]
+
+
+async def test_a_retried_stop_the_core_cancels_uses_all_its_tries(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 3
+    device.deactivate()
+    await settle(device)
+    bridge.stop_entered.clear()
+    bridge.hold_stop()
+    stopping = asyncio.create_task(device.async_shutdown())
+    assert await asyncio.to_thread(bridge.stop_entered.wait, 2)
+    stopping.cancel()
+    await asyncio.sleep(0.05)
+    bridge.release_stop()
+    with pytest.raises(asyncio.CancelledError):
+        await stopping
+    assert bridge.actions() == ["start", "stop", "stop", "stop", "stop"]
+
+
+@pytest.mark.parametrize("already_failed", [False, True])
+async def test_all_of_a_shutdown_has_one_time_limit_when_the_bridge_has_gone(
+    device: HueDevice,
+    bridge: FakeBridge,
+    monkeypatch: pytest.MonkeyPatch,
+    already_failed: bool,
+) -> None:
+    """Not one for each try to stop the zone: LedFx waits for them all."""
+    monkeypatch.setattr("ledfx.devices.hue.SHUTDOWN_LIMIT_S", 0.5)
+    device.activate()
+    await settle(device)
+    if already_failed:
+        bridge.failing_stops = 1
+        device.deactivate()
+        await settle(device)
+    bridge.gone = True
+    started = time.monotonic()
+    await device.async_shutdown()
+    if left := other_tasks():
+        await asyncio.wait(left)
+    assert time.monotonic() - started < 2.5
+
+
+async def test_a_stop_unanswered_until_the_time_limit_is_tried_once_more(
+    device: HueDevice, bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx deactivates a device before it shuts it down, so the first stop
+    can still wait for its answer when the limit is over."""
+    monkeypatch.setattr("ledfx.devices.hue.SHUTDOWN_LIMIT_S", 0.1)
+    device.activate()
+    await settle(device)
+    bridge.hold_stop()
+    bridge.failing_stops = 1
+    device.deactivate()
+    assert await asyncio.to_thread(bridge.stop_entered.wait, 2)
+    shutdown = asyncio.create_task(device.async_shutdown())
+    await asyncio.sleep(0.3)
+    bridge.release_stop()
+    await shutdown
+    assert bridge.actions() == ["start", "stop", "stop"]
+
+
+async def test_an_old_devices_retry_leaves_the_zone_a_new_device_started(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    """A Hue deleted and added again streams to the same zone."""
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+    added_again = HueDevice(device_context(), config())
+    added_again.activate()
+    await settle(added_again)
+    assert streaming_to(added_again, senders) is senders.built[1]
+    await device.async_shutdown()
+    assert bridge.actions() == ["start", "stop", "start"]
+    await added_again.async_shutdown()
+    assert bridge.actions() == ["start", "stop", "start", "stop"]
+
+
+async def test_a_zone_starts_only_after_an_old_devices_stop_has_ended(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    """The bridge could otherwise act on the old stop last."""
+    device.activate()
+    await settle(device)
+    bridge.hold_stop()
+    device.deactivate()
+    assert await asyncio.to_thread(bridge.stop_entered.wait, 2)
+    added_again = HueDevice(device_context(), config())
+    added_again.activate()
+    await asyncio.sleep(0.1)
+    before_the_stop_ended = bridge.actions()
+    bridge.release_stop()
+    await settle(added_again)
+    assert before_the_stop_ended == ["start", "stop"]
+    assert streaming_to(added_again, senders) is senders.built[1]
+    await added_again.async_shutdown()
+
+
+@pytest.mark.parametrize("busy_zone", ["Room", "Kitchen"])
+async def test_a_zone_start_refused_while_another_app_streams_is_retried(
+    bridge: FakeBridge,
+    senders: FakeSenders,
+    monkeypatch: pytest.MonkeyPatch,
+    busy_zone: str,
+) -> None:
+    """Whichever of its zones the app uses: a bridge streams a limited
+    number of zones at once."""
+    use_fast_retries(monkeypatch)
+    bridge.zone_names = ["Room", "Kitchen"]
+    device = HueDevice(device_context(), config())
+    bridge.busy_zone = busy_zone
+    device.activate()
+    await settle(device)
+    assert not device.online and senders.built == []
+    assert "stop" not in bridge.actions(), "the zone is the other app's"
+    bridge.busy_zone = None
+    async with asyncio.timeout(REOPEN_TIMEOUT_S):
+        while not device.online:
+            await asyncio.sleep(0.01)
+    assert streaming_to(device, senders) is senders.built[0]
+    await device.async_shutdown()
 
 
 @pytest.mark.parametrize("refusal", ["errors", "forbidden"])
@@ -761,7 +990,8 @@ async def test_every_bridge_request_is_bounded_https(
     assert bridge.requests
     for request in bridge.requests:
         assert request.url.startswith("https://127.0.0.1/")
-        assert request.timeout == (3.0, 5.0)
+        connect, read = request.timeout
+        assert 0 < connect <= 3.0 and 0 < read <= 5.0
         assert request.verify is False
 
 

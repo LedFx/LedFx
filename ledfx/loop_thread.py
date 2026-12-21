@@ -142,6 +142,21 @@ def start_on_loop(
         coroutine.close()
 
 
+def log_failure_of(task: asyncio.Task[object]) -> None:
+    """Log what ``task`` raises, at error with its coroutine's name, as soon
+    as it ends. For a task its owner keeps to cancel it but never awaits;
+    start_on_loop does the same for one that nobody keeps. Loop only."""
+    task.add_done_callback(_log_failure)
+
+
+def _log_failure(task: asyncio.Task[object]) -> None:
+    if task.cancelled():
+        return
+    error = task.exception()
+    if error is not None:
+        _LOGGER.error("%r failed", task.get_coro(), exc_info=error)
+
+
 def _start_task(
     loop: asyncio.AbstractEventLoop,
     coroutine: Coroutine[object, object, object],

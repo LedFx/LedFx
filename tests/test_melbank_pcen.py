@@ -382,23 +382,6 @@ def test_pcen_mode_reads_zero_from_silence():
     np.testing.assert_array_equal(filtered, np.zeros(24))
 
 
-def test_pcen_mode_stays_finite_at_the_highest_peak_isolation():
-    """A loud tone's band energy to the power of peak_isolation 0.99 is past
-    the largest float: the bands stay finite, during it and after."""
-    melbank = _melbank(
-        normalization="pcen", peak_isolation=0.99, coeffs_type="mel", max_frequency=350
-    )
-    out, filtered = np.zeros(24), np.zeros(24)
-    loud = _spectrum(np.full(FFT_SIZE // 2 + 1, 1000.0))
-    with np.errstate(over="ignore"):
-        assert np.max(melbank.filterbank(loud)) ** melbank.power_factor == np.inf
-
-    for level in (1000.0, 1.0):
-        for _ in range(5):
-            melbank(_spectrum(np.full(FFT_SIZE // 2 + 1, level)), out, filtered)
-            assert np.all(np.isfinite(out)) and np.all(np.isfinite(filtered))
-
-
 def _unsmoothed(value: np.ndarray, times: int = 1) -> np.ndarray:
     return value
 

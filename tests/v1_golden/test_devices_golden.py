@@ -26,6 +26,7 @@ from ledfx.devices import Device, DeviceManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_wled_http import http_answered_by
 from tests.test_utilities.virtuals_core import (
     deliver_events,
     enter_safe_mode,
@@ -290,7 +291,7 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     managers, loaded from CONFIG."""
     monkeypatch.setattr(Virtual, "thread_function", no_render)
     monkeypatch.setattr("socket.getaddrinfo", fake_getaddrinfo)
-    monkeypatch.setattr("ledfx.utils.requests.get", fake_wled_get)
+    monkeypatch.setattr("ledfx.utils.WLED._http", http_answered_by(fake_wled_get))
     monkeypatch.setattr("ledfx.devices.async_ping", fake_ping)
     core = fake_ledfx(CONFIG)
     deliver_events(core)

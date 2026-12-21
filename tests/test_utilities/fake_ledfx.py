@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from ledfx.audio_service import AudioService
+from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.effects.audio import AudioAnalysisSource
@@ -54,6 +55,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # (give_audio_source) or something subscribes.
     ledfx.audio_service = AudioService(ledfx)
     ledfx.settings = Settings(ledfx)
+    ledfx.migration_reports = MigrationReports(ledfx)
     return ledfx
 
 

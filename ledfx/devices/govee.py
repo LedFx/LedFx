@@ -243,7 +243,9 @@ class Govee(NetworkedDevice[GoveeOutput]):
                 udp = SharedUdpSocket.acquire(REPLY_PORT)
         except OSError as error:
             raise OutputNotReady(
-                f"cannot open its UDP socket, try the ignore status setting: {error}"
+                f"cannot open its UDP socket, try the ignore status setting: {error}",
+                told="The port Govee lights answer on could not be opened. "
+                "Try the ignore status setting",
             ) from error
         output = GoveeOutput(udp, str(destination), stretch_to_fit)
         try:

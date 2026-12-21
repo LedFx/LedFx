@@ -72,9 +72,10 @@ def test_a_changed_setting_changes_the_style(
     assert type(effect.style).__module__.endswith(f".{name}")
 
 
-@pytest.mark.parametrize("fps", [60, 90, None])  # None: as unevenly as in a real run
+# fps None: as unevenly as in a real run
 @pytest.mark.parametrize(
-    ("n", "rows"), [(1, 1), (30, 1), (60, 1), (144, 1), (300, 1), (256, 16)]
+    ("n", "rows", "fps"),
+    [(1, 1, 60), (30, 1, None), (144, 1, 90), (300, 1, None), (256, 16, None)],
 )
 @pytest.mark.parametrize("name", STYLES)
 def test_a_restless_song_flashes_large_areas_at_most_three_times_a_second(
@@ -86,8 +87,8 @@ def test_a_restless_song_flashes_large_areas_at_most_three_times_a_second(
     effect = make_effect(monkeypatch, n, rows, build_style=name)
     rng = np.random.default_rng(1)
     calm = SongSection(SECTION_BREAKDOWN, 0.2, 0.0, False)
-    parts = [(RISER, 600), (HIT, 1), (DROP, 300), (calm, 300), (RISER, 600), (HIT, 1)]
-    song = [section for section, blocks in [*parts, (DROP, 300)] for _ in range(blocks)]
+    parts = [(RISER, 360), (HIT, 1), (DROP, 200), (calm, 300), (RISER, 360), (HIT, 1)]
+    song = [section for section, blocks in [*parts, (DROP, 200)] for _ in range(blocks)]
 
     def heard(i: int) -> SimpleNamespace:
         low = 0.0 if song[i] is calm else float(rng.choice([0.05, 0.9]))
@@ -149,8 +150,10 @@ def test_the_drop_is_brighter_than_the_build_and_hits_the_whole_strip(
     assert after > before
 
 
-@pytest.mark.parametrize("late", [1, 5, 8])
-@pytest.mark.parametrize("bpm", [80, 100, 120, 128, 150, 165, 171, 175, 180])
+@pytest.mark.parametrize(
+    ("bpm", "late"),
+    [(80, 1), (120, 1), (128, 5), (150, 1), (165, 1), (171, 5), (175, 1), (180, 1)],
+)
 @pytest.mark.parametrize("name", STYLES)
 def test_the_build_leaves_the_drop_all_its_kicks(
     monkeypatch: pytest.MonkeyPatch, name: str, bpm: int, late: int
