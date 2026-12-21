@@ -184,8 +184,8 @@ class TestFormats:
         fmt = protocol.parse_wav_header(_wav_header(44100, 24, 2))
         assert fmt == protocol.PcmFormat(44100, 24, 2)
 
-    @pytest.mark.parametrize(("rate", "channels"), [(0, 2), (48000, 0)])
-    def test_wav_header_without_sound(self, rate: int, channels: int) -> None:
+    @pytest.mark.parametrize(("rate", "channels"), [(0, 2), (48000, 0), (500_000, 2)])
+    def test_wav_header_that_cannot_be(self, rate: int, channels: int) -> None:
         with pytest.raises(protocol.ProtocolError):
             protocol.parse_wav_header(_wav_header(rate, 16, channels))
 

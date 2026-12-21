@@ -45,11 +45,19 @@ _BIT_DEPTHS = {"pcm": (16, 24, 32), "flac": (16, 32)}
 AudioCallback = Callable[[NDArray[np.float32], int, object | None, object | None], None]
 
 
-def _json_int(value: object) -> int:
-    """int() of a JSON value; TypeError for null, arrays and objects."""
+# More than any buffer or latency that a snapserver can be set to.
+_MAX_SETTING_MS = 3_600_000
+
+
+def _json_ms(value: object) -> int:
+    """Milliseconds from a JSON value. Raises TypeError for null, arrays and
+    objects, and ValueError for what can't be a delay."""
     if not isinstance(value, int | float | str):
         raise TypeError(f"expected a number, got {type(value).__name__}")
-    return int(value)
+    number = float(value)
+    if not abs(number) <= _MAX_SETTING_MS:
+        raise ValueError(f"{value} ms is out of range")
+    return int(number)
 
 
 def _log_failure(task: asyncio.Task[None]) -> None:
@@ -108,8 +116,13 @@ class SnapcastAudioStream:
     TIME_SYNC_BURST_INTERVAL = 0.1
     TIME_SYNC_INTERVAL = 1.0
     TIME_SYNC_SAMPLES = 50
-    # Consecutive chunks further apart than this are a stream discontinuity
-    MAX_CHUNK_GAP = 0.5
+    # Audio joins what is left of the chunk before it when their times fit as
+    # well as this. More is a gap: the server's source stalled.
+    MAX_JOIN_ERROR = 0.005
+    # More audio than this waiting to be played is no snapserver's buffer.
+    MAX_PENDING_SECONDS = 60
+    # The decoder works on a thread of its own, so it may be this far behind
+    MAX_UNDECODED_CHUNKS = 25
     # Audio released later than this is stale and dropped
     MAX_LATE = 0.1
     # Feed silence once no audio has been due for this long, so effects
@@ -155,12 +168,15 @@ class SnapcastAudioStream:
         self._format: protocol.PcmFormat | None = None
         self._last_chunk_ts: float | None = None
 
-        # FLAC decoding runs on pyflac's own thread, so decoded blocks are
-        # timestamped by counting samples from an anchor chunk rather than
-        # by matching them to the chunk they came from.
+        # FLAC decoding runs on pyflac's own thread, which doesn't say what
+        # chunk a decoded block came from. The number of its first sample
+        # does, together with the number and time each chunk starts at.
         self._flac_decoder: _FlacDecoder | None = None
-        self._flac_anchor_ts = 0.0
-        self._flac_samples = 0
+        self._flac_block_size = 0
+        self._flac_chunks: collections.deque[tuple[int, float]] = collections.deque()
+        self._flac_next_chunk = 0  # the sample that the next chunk starts with
+        self._flac_next_decoded = 0  # the sample that the decoder is at
+        self._flac_undecoded = 0  # chunks since the decoder last gave a block
 
         # Decoded audio waiting to be released: (local play time, samples)
         self._pending: collections.deque[tuple[float, NDArray[np.float32]]] = (
@@ -426,14 +442,15 @@ class SnapcastAudioStream:
 
     def _on_server_settings(self, settings: dict[str, object]) -> None:
         try:
-            buffer_ms = _json_int(settings.get("bufferMs", self._buffer_ms))
-            latency_ms = _json_int(settings.get("latency", self._latency_ms))
-        except (TypeError, ValueError) as exc:
+            buffer_ms = _json_ms(settings.get("bufferMs", self._buffer_ms))
+            latency_ms = _json_ms(settings.get("latency", self._latency_ms))
+        except (TypeError, ValueError, OverflowError) as exc:
             raise protocol.ProtocolError(f"invalid server settings: {exc}") from exc
         self._buffer_ms = buffer_ms
         self._latency_ms = latency_ms
         muted = bool(settings.get("muted", False))
         if muted and not self._muted:
+            self._finish_flac_decoder()
             self._clear_pending()
         self._muted = muted
         _LOGGER.info(
@@ -463,6 +480,7 @@ class SnapcastAudioStream:
                     )
                     return
                 self._format = protocol.parse_flac_header(header)
+                self._flac_block_size = protocol.flac_block_size(header)
             else:
                 self._report_error(
                     "snapcast_codec_unsupported",
@@ -499,27 +517,20 @@ class SnapcastAudioStream:
         if self._format is None or self._muted:
             return
 
-        # A jump in the stream (server restarted it, or it resumed after
-        # being idle) invalidates the FLAC sample-count timeline.
+        if self._pending_seconds() >= self.MAX_PENDING_SECONDS:
+            raise protocol.ProtocolError("it sends audio faster than it is played")
+
         last = self._last_chunk_ts
         self._last_chunk_ts = timestamp
-        discontinuity = last is not None and not (
-            0 <= timestamp - last <= self.MAX_CHUNK_GAP
-        )
-
-        if self._codec == "pcm":
-            if discontinuity:
-                self._clear_pending()
-            self._schedule(self._decode_pcm(data), timestamp)
-            return
-
-        if discontinuity:
+        if last is not None and timestamp < last:
+            # The server started its stream again: this replaces what waits.
             self._finish_flac_decoder()
             self._clear_pending()
-        decoder = self._flac_decoder
-        if decoder is None:
-            decoder = self._init_flac_decoder(timestamp)
-        decoder.process(data)
+
+        if self._codec == "pcm":
+            self._schedule(self._decode_pcm(data), timestamp)
+        else:
+            self._decode_flac(data, timestamp)
 
     # ------------------------------------------------------------------
     # Decoding
@@ -551,11 +562,32 @@ class SnapcastAudioStream:
             audio = audio[:usable].reshape(-1, channels).mean(axis=1)
         return audio.astype(np.float32, copy=False)
 
-    def _init_flac_decoder(self, anchor_ts: float) -> _FlacDecoder:
+    def _decode_flac(self, data: bytes, timestamp: float) -> None:
+        """Hand a chunk to the decoder, whose thread schedules its audio.
+        Raises ProtocolError when it can't decode what the server sends."""
+        first, after = protocol.flac_sample_range(data, self._flac_block_size)
+        if self._flac_undecoded >= self.MAX_UNDECODED_CHUNKS:
+            # Busy, or ended by bad data: this waits for the first.
+            error = self._finish_flac_decoder()
+            if error is not None:
+                raise protocol.ProtocolError(f"unreadable flac data: {error}")
+        if first != self._flac_next_chunk:
+            # The server leaves chunks out when this client is slow.
+            self._finish_flac_decoder()
+        decoder = self._flac_decoder
+        if decoder is None:
+            decoder = self._init_flac_decoder(first)
+        self._flac_next_chunk = after
+        self._flac_undecoded += 1
+        self._flac_chunks.append((first, timestamp))
+        decoder.process(data)
+
+    def _init_flac_decoder(self, first_sample: int) -> _FlacDecoder:
         # _on_codec_header sets no format without pyflac, so no chunk gets here
         assert pyflac is not None
-        self._flac_anchor_ts = anchor_ts
-        self._flac_samples = 0
+        self._flac_chunks.clear()
+        self._flac_next_decoded = first_sample
+        self._flac_undecoded = 0
         decoder: _FlacDecoder = pyflac.StreamDecoder(
             write_callback=self._flac_write_callback
         )
@@ -563,14 +595,18 @@ class SnapcastAudioStream:
         decoder.process(self._codec_header)
         return decoder
 
-    def _finish_flac_decoder(self):
+    def _finish_flac_decoder(self) -> Exception | None:
+        """End the decoder once it has decoded what it was given, and return
+        the error that ended it before, if one did."""
         decoder, self._flac_decoder = self._flac_decoder, None
         if decoder is None:
-            return
+            return None
         try:
             decoder.finish()
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("FLAC decoder finish failed: %s", exc)
+            return exc
+        return None
 
     def _flac_write_callback(
         self,
@@ -584,8 +620,13 @@ class SnapcastAudioStream:
         if fmt is None:
             return
         try:
-            timestamp = self._flac_anchor_ts + self._flac_samples / sample_rate
-            self._flac_samples += num_samples
+            self._flac_undecoded = 0
+            first = self._flac_next_decoded
+            self._flac_next_decoded += num_samples
+            while len(self._flac_chunks) > 1 and self._flac_chunks[1][0] <= first:
+                self._flac_chunks.popleft()
+            chunk_first, chunk_timestamp = self._flac_chunks[0]
+            timestamp = chunk_timestamp + (first - chunk_first) / sample_rate
             scale = float(1 << (fmt.bit_depth - 1))
             mono = self._to_mono(
                 audio.reshape(-1).astype(np.float32) / scale, num_channels
@@ -602,6 +643,9 @@ class SnapcastAudioStream:
         rate = self._format.sample_rate if self._format else None
         return max(1, (rate or self.DEFAULT_SAMPLE_RATE) // _BLOCKS_PER_SECOND)
 
+    def _pending_seconds(self) -> float:
+        return len(self._pending) / _BLOCKS_PER_SECOND
+
     def _play_delay(self):
         return (self._buffer_ms - self._latency_ms) / 1000
 
@@ -616,7 +660,11 @@ class SnapcastAudioStream:
         play_time = server_ts + self._play_delay() - offset
 
         with self._pending_lock:
-            if len(self._leftover):
+            if self._pending_seconds() >= self.MAX_PENDING_SECONDS:
+                return  # the next chunk ends the connection
+            leftover_end = self._leftover_ts + len(self._leftover) / rate
+            fits = abs(play_time - leftover_end) <= self.MAX_JOIN_ERROR
+            if len(self._leftover) and fits:
                 samples = np.concatenate([self._leftover, samples])
                 play_time = self._leftover_ts
             n_blocks = len(samples) // block

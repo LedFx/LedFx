@@ -26,6 +26,9 @@ from enum import IntEnum
 HEADER = struct.Struct("<HHHiiiiI")
 HEADER_SIZE = HEADER.size  # 26
 
+# The highest sample rate of any sound card or codec LedFx knows of.
+MAX_SAMPLE_RATE = 384_000
+
 # Protocol version advertised in Hello, matching snapclient 0.27+
 SNAPSTREAM_PROTOCOL_VERSION = 2
 
@@ -36,6 +39,9 @@ MAX_PAYLOAD_SIZE = 16 * 1024 * 1024
 
 _U32 = struct.Struct("<I")
 _TV = struct.Struct("<ii")
+
+# How a FLAC frame starts when all frames have the same size, as libFLAC's do.
+_FLAC_SYNC = b"\xff\xf8"
 
 
 class MessageType(IntEnum):
@@ -72,6 +78,8 @@ class PcmFormat:
     def __post_init__(self) -> None:
         if not self.sample_rate or not self.channels:
             raise ProtocolError("the header names no sample rate or no channels")
+        if self.sample_rate > MAX_SAMPLE_RATE:
+            raise ProtocolError(f"the header names a rate of {self.sample_rate} Hz")
 
 
 def to_tv(seconds: float) -> tuple[int, int]:
@@ -247,3 +255,47 @@ def parse_flac_header(header: bytes) -> PcmFormat:
     channels = ((packed >> 41) & 0x7) + 1
     bit_depth = ((packed >> 36) & 0x1F) + 1
     return PcmFormat(sample_rate, bit_depth, channels)
+
+
+def flac_block_size(header: bytes) -> int:
+    """The samples in each frame, from the STREAMINFO block that
+    parse_flac_header has checked. flac_sample_range takes no stream whose
+    frames differ in size."""
+    (_smallest, largest) = struct.unpack_from(">HH", header, 8)
+    return int(largest)
+
+
+def flac_sample_range(chunk: bytes, block_size: int) -> tuple[int, int]:
+    """The number of the first sample in a chunk of whole FLAC frames, and of
+    the first one after it. The encoder counts them from the start of the
+    stream, whatever time the chunk is for."""
+    first = after = _flac_frame_number(chunk, 0)
+    if chunk[:2] != _FLAC_SYNC or first == -1:
+        raise ProtocolError("a chunk of the flac stream does not start with a frame")
+    start = 0
+    while start != -1:
+        if _flac_frame_number(chunk, start) == after:
+            after += 1
+        # The same bytes can be sound: only a frame has the next number too.
+        start = chunk.find(_FLAC_SYNC, start + 2)
+    return first * block_size, after * block_size
+
+
+def _flac_frame_number(chunk: bytes, start: int) -> int:
+    """The number in the frame header at start, or -1 when there is none. It
+    follows 4 other bytes and is coded as UTF-8 codes a character."""
+    lead = chunk[start + 4 : start + 5]
+    if not lead:
+        return -1
+    leading_ones = 8 - (lead[0] ^ 0xFF).bit_length()
+    if leading_ones in (1, 8):
+        return -1
+    number = lead[0] & (0x7F >> leading_ones)
+    others = chunk[start + 5 : start + 4 + leading_ones]
+    if len(others) < leading_ones - 1:
+        return -1
+    for byte in others:
+        if byte >> 6 != 0b10:
+            return -1
+        number = number << 6 | byte & 0x3F
+    return number

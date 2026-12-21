@@ -473,6 +473,109 @@ class TestSnapcastStream:
         assert not stream._thread.is_alive()
 
 
+@pytest.mark.skipif(pyflac is None, reason="pyFLAC not installed")
+class TestFlacTiming:
+    """Each chunk plays at its own time, whatever came before it."""
+
+    FRAME = 960 / RATE
+
+    def feed(
+        self, timestamps: list[float], chunks: list[bytes], header: bytes
+    ) -> list[float]:
+        """The play times of the blocks, with the clocks equal and no buffer."""
+        stream = SnapcastAudioStream({"host": "x"}, lambda *a: None)
+        stream._offset = 0.0
+        stream._buffer_ms = 0
+        stream._on_codec_header("flac", header)
+        for timestamp, chunk in zip(timestamps, chunks, strict=True):
+            stream._on_wire_chunk(timestamp, chunk)
+        assert stream._finish_flac_decoder() is None
+        return [t for t, _ in stream._pending]
+
+    def test_short_stalls_do_not_add_up(self) -> None:
+        header, encoded = flac_stream(tone(1))
+        chunks = [data for _, data in encoded]
+        # The source stalls 0.3 s after every tenth chunk.
+        timestamps = [10 + i * self.FRAME + i // 10 * 0.3 for i in range(len(chunks))]
+        times = self.feed(timestamps, chunks, header)
+        for i in range(0, len(chunks), 10):
+            assert min(abs(t - timestamps[i]) for t in times) < 0.001
+        assert times[-1] == pytest.approx(timestamps[-1], abs=self.FRAME)
+
+    def test_chunks_that_the_server_left_out(self) -> None:
+        """It drops old ones for a client that was slow to read."""
+        header, encoded = flac_stream(tone(1))
+        numbered = [(10 + i * self.FRAME, data) for i, (_, data) in enumerate(encoded)]
+        kept = numbered[:10] + numbered[30:]
+        times = self.feed([t for t, _ in kept], [data for _, data in kept], header)
+        assert min(abs(t - numbered[30][0]) for t in times) < 0.001
+        assert times[-1] == pytest.approx(kept[-1][0], abs=self.FRAME)
+
+    def test_chunks_of_one_and_of_two_frames(self) -> None:
+        """As a chunk_ms that is no multiple of the frame makes them. One
+        decoder does them all."""
+        header, encoded = flac_stream(tone(0.4))
+        frames = [data for _, data in encoded]
+        chunks: list[bytes] = []
+        timestamps: list[float] = []
+        at = 0
+        while at < len(frames):
+            size = 2 if len(chunks) % 3 == 2 else 1
+            chunks.append(b"".join(frames[at : at + size]))
+            timestamps.append(10 + at * self.FRAME)
+            at += size
+        assert pyflac is not None
+        with patch.object(
+            pyflac, "StreamDecoder", wraps=pyflac.StreamDecoder
+        ) as decoders:
+            times = self.feed(timestamps, chunks, header)
+        assert decoders.call_count == 1
+        blocks = [10 + i / 60 for i in range(len(times))]
+        assert times == pytest.approx(blocks, abs=0.001)
+        assert len(times) == 24
+
+    def test_sample_numbers_of_a_long_stream(self) -> None:
+        """They take more bytes the longer the stream runs."""
+        for number in (0, 127, 128, 2047, 2048, 65535, 65536, 2**21, 2**26, 2**31 - 1):
+            for following in (number + 1, number + 5):  # the 2nd is only sound
+                chunk = flac_frame_start(number) + flac_frame_start(following)
+                frames = 2 if following == number + 1 else 1
+                assert protocol.flac_sample_range(chunk, 1152) == (
+                    number * 1152,
+                    (number + frames) * 1152,
+                )
+
+    @pytest.mark.parametrize("data", [b"", b"\x00" * 300, b"\xff\xf8"])
+    def test_bad_data_is_a_protocol_error(self, data: bytes) -> None:
+        header, _ = flac_stream(tone())
+        with pytest.raises(protocol.ProtocolError):
+            self.feed([10.0], [data], header)
+
+    def test_a_decoder_that_gave_up_is_a_protocol_error(self) -> None:
+        """Its thread ends at the first error, and it says so to nobody."""
+        header, encoded = flac_stream(tone(1))
+        chunks = [data for _, data in encoded]
+        chunks[3] = chunks[3][:12] + b"\x55" * (len(chunks[3]) - 12)
+        timestamps = [10 + i * self.FRAME for i in range(len(chunks))]
+        with pytest.raises(protocol.ProtocolError, match="unreadable flac data"):
+            self.feed(timestamps, chunks, header)
+
+
+def flac_frame_start(number: int) -> bytes:
+    """The start of a frame header with this number, and some bytes of sound."""
+    if number < 0x80:
+        coded = bytes([number])
+    else:
+        others = []
+        lead_bits = 6
+        while number >= 1 << lead_bits - len(others):
+            others.insert(0, 0x80 | number & 0x3F)
+            number >>= 6
+        ones = len(others) + 1
+        coded = bytes([(0xFF << 8 - ones) & 0xFF | number, *others])
+    return b"\xff\xf8\x3a\x98" + coded + b"\x00" * 20
+
+
 class TestTiming:
     """Handler-level checks that don't need a network connection."""
 
@@ -514,16 +617,44 @@ class TestTiming:
         assert times == pytest.approx([50.8, 50.8 + 1 / 60, 50.8 + 2 / 60])
         assert len(stream._leftover) == 10
 
-    def test_discontinuity_drops_pending_audio(self):
+    def test_a_stream_that_starts_again_drops_pending_audio(self):
         stream = self.make_stream()
         stream._offset = 0.0
         block = np.zeros(RATE // 60, dtype="<i2").tobytes()
-        stream._on_wire_chunk(10.0, block)
+        stream._on_wire_chunk(20.0, block)
         assert len(stream._pending) == 1
-        stream._on_wire_chunk(20.0, block)  # stream jumped 10 s
-        assert [t for t, _ in stream._pending] == pytest.approx([21.0])
+        stream._on_wire_chunk(10.0, block)
+        assert [t for t, _ in stream._pending] == pytest.approx([11.0])
 
-    @pytest.mark.parametrize("settings", [{"bufferMs": "abc"}, {"latency": None}])
+    def test_a_pause_keeps_the_audio_before_it(self) -> None:
+        """It is still to be played, and what comes after has its own time."""
+        stream = self.make_stream()
+        stream._offset = 0.0
+        block = np.zeros(RATE // 60 + 100, dtype="<i2").tobytes()
+        for timestamp in (10.0, 10.3, 20.0):
+            stream._on_wire_chunk(timestamp, block)
+        times = [t for t, _ in stream._pending]
+        assert times == pytest.approx([11.0, 11.3, 21.0])
+
+    def test_audio_without_end_is_a_protocol_error(self) -> None:
+        stream = self.make_stream()
+        stream._offset = 0.0
+        second = np.zeros(RATE, dtype="<i2").tobytes()
+        with pytest.raises(protocol.ProtocolError, match="faster than it is played"):
+            for timestamp in range(100):
+                stream._on_wire_chunk(timestamp, second)
+        assert len(stream._pending) <= 61 * 60
+
+    @pytest.mark.parametrize(
+        "settings",
+        [
+            {"bufferMs": "abc"},
+            {"latency": None},
+            {"bufferMs": float("inf")},
+            {"bufferMs": float("nan")},
+            {"latency": 10**400},
+        ],
+    )
     def test_invalid_settings_are_a_protocol_error(
         self, settings: dict[str, object]
     ) -> None:
