@@ -1,6 +1,7 @@
 # from abc import abstractmethod
 # import numpy as np
 # import requests
+import asyncio
 import copy
 import logging
 from collections.abc import Mapping
@@ -19,8 +20,6 @@ from ledfx.utils import (
     generate_id,
 )
 
-# import asyncio
-
 if TYPE_CHECKING:
     from ledfx.scenes import SceneManager
 
@@ -28,6 +27,11 @@ _LOGGER = logging.getLogger(__name__)
 
 # What an integration keeps in its entry of config.json.
 StoredData = list[object] | dict[str, object]
+
+
+# Seconds each integration gets to close its connection as LedFx stops. QLC+
+# alone waits up to 5 for the answer to its close.
+CLOSE_TIMEOUT = 6
 
 
 class Status(IntEnum):
@@ -399,10 +403,30 @@ class IntegrationManager(RegistryLoader[Integration]):
     def _save(self) -> None:
         self._ledfx.config_store.request_save()
 
-    async def close_all_connections(self):
-        for integration in self.values():
-            if integration.active:
-                await integration.deactivate()
+    async def close_all_connections(self) -> None:
+        """Switch off every active integration, all at the same time: LedFx's
+        stop cancels what is still closing, so none may wait for another."""
+        await asyncio.gather(
+            *(
+                self._close_connection(integration)
+                for integration in self.values()
+                if integration.active
+            )
+        )
+
+    async def _close_connection(self, integration: Integration) -> None:
+        """Switch integration off, giving up after CLOSE_TIMEOUT seconds."""
+        try:
+            async with asyncio.timeout(CLOSE_TIMEOUT):
+                await integration.deactivate_and_wait()
+        except TimeoutError:
+            _LOGGER.warning(
+                "%s did not close its connection within %s seconds",
+                integration.name,
+                CLOSE_TIMEOUT,
+            )
+        except Exception:  # the others must still close
+            _LOGGER.exception("%s failed to close its connection", integration.name)
 
     async def activate_integrations(self):
         for integration in self.values():

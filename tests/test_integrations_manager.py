@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+import ledfx.integrations as integrations_module
 from ledfx.api import RestEndpoint
 from ledfx.api.integration_qlc import QLCEndpoint
 from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
@@ -62,8 +63,60 @@ async def test_close_all_connections_stops_only_the_active_ones(
 ) -> None:
     await integrations.close_all_connections()
 
-    running.deactivate.assert_awaited_once()
-    stopped.deactivate.assert_not_awaited()
+    running.deactivate_and_wait.assert_awaited_once()
+    stopped.deactivate_and_wait.assert_not_awaited()
+
+
+async def never_ends() -> None:
+    await asyncio.Event().wait()
+
+
+async def test_a_connection_slow_to_close_holds_up_no_other(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LedFx's stop cancels what is still closing: one that waited its turn
+    would stay connected after a restart."""
+    slow, other = integration(active=True), integration(active=True)
+    slow.deactivate_and_wait.side_effect = never_ends
+    manager = IntegrationManager(fake_ledfx())
+    monkeypatch.setattr(manager, "values", lambda: [slow, other])
+
+    closing = asyncio.create_task(manager.close_all_connections())
+    for _ in range(3):
+        await asyncio.sleep(0)
+    closing.cancel()
+
+    other.deactivate_and_wait.assert_awaited_once()
+
+
+async def test_a_connection_that_never_closes_is_given_up(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(integrations_module, "CLOSE_TIMEOUT", 0.01)
+    slow = integration(active=True)
+    slow.name = "desk"
+    slow.deactivate_and_wait.side_effect = never_ends
+    manager = IntegrationManager(fake_ledfx())
+    monkeypatch.setattr(manager, "values", lambda: [slow])
+
+    await asyncio.wait_for(manager.close_all_connections(), 1)
+
+    assert "desk did not close its connection" in caplog.text
+
+
+async def test_a_failing_close_stops_no_other(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    failing, other = integration(active=True), integration(active=True)
+    failing.name = "desk"
+    failing.deactivate_and_wait.side_effect = OSError("no route")
+    manager = IntegrationManager(fake_ledfx())
+    monkeypatch.setattr(manager, "values", lambda: [failing, other])
+
+    await manager.close_all_connections()
+
+    other.deactivate_and_wait.assert_awaited_once()
+    assert "desk failed to close its connection" in caplog.text
 
 
 # The v1 writes go through the IntegrationManager's commands: each is
