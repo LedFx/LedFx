@@ -119,6 +119,31 @@ that changes, the light changes too. Reads answer what is stored, so an id stays
 an id. An id that names nothing is a 422. The name of a built-in gradient is
 stored as its id.
 
+Playlists:
+
+| Method and path | What it does |
+|---|---|
+| `GET /playlists`, `GET /playlists/{playlist_id}` | List playlists, or read one: its scenes with their times, or `"every_scene": true` |
+| `POST /playlists` | Create a playlist (`{"name": "Evening", "items": [{"scene_id": "warm", "duration_ms": 60000}]}`), or one of every scene (`{"name": "All", "every_scene": true}`) |
+| `PATCH /playlists/{playlist_id}` | Change only what you send; `items` is the whole list. A playlist that is playing goes on with the change at once |
+| `DELETE /playlists/{playlist_id}` | Delete a playlist, and stop it if it is playing; its scenes stay |
+| `POST /playlists/{playlist_id}/start` | Start a playlist. `{"mode": "shuffle"}` or a `timing` holds until it stops |
+| `GET /playlist-player` | What plays now: the playlist, the scenes in the order of this round, where it is and the time left |
+| `PATCH /playlist-player` | Pause, or go on: `{"paused": true}` |
+| `POST /playlist-player/stop`, `…/next`, `…/prev` | Stop, or go to the next or the previous scene |
+
+- An empty `items` list is refused with a 422, so no playlist plays every scene
+  by accident. `{"every_scene": true}` drops the items, and `{"items": […]}`
+  makes it a list again.
+- `missing_scene_ids` names the scenes in `items` that don't exist. When you
+  delete a scene, playlists lose it, and one left with no scene is deleted.
+- A new playlist gives each scene 30 seconds, unless you send
+  `default_duration_ms` or the item has a `duration_ms`.
+- A time in a request is at most a week, also in `items` you read and send back.
+  A longer one from v1 is shown, and stays as long as you don't send it.
+- Starting a playlist with no scene to play is a 409, and so is pausing or
+  skipping when nothing plays.
+
 System:
 
 | Method and path | What it does |
@@ -609,7 +634,8 @@ LedFx   {"type": "ok", "id": 1, "fps": null}
   all of them, or a resource that exists once. For a `preset` the id is the
   effect type. A scene's and a preset's `active`, and a device's `virtuals` and
   `active_virtuals`, follow the virtuals, and what a scene or a virtual shows of
-  a preset follows that preset. They get no notice of their own.
+  a preset follows that preset. They get no notice of their own, and neither
+  does the time left of a playlist's scene.
 - **To miss nothing,** subscribe, wait for the `ok`, then read over REST. After
   a reconnect, do that again. While you are connected no notice is lost: those
   that wait for a slow client are merged.
@@ -692,12 +718,6 @@ than one call. The options of a call can differ.
 | v1 | Planned in v2 |
 |---|---|
 | `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate`. Not there yet: Activating a scene after a delay |
-| `GET /api/playlists` | `GET /playlists` |
-| `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/prev` |
-| `POST /api/playlists` | `POST /playlists`, `PATCH /playlists/{playlist_id}` |
-| `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
-| `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
@@ -743,6 +763,12 @@ than one call. The options of a call can differ.
 | `DELETE /api/scenes` | `DELETE /scenes/{scene_id}` |
 | `GET /api/scenes/{scene_id}` | `GET /scenes/{scene_id}` |
 | `DELETE /api/scenes/{scene_id}` | `DELETE /scenes/{scene_id}` |
+| `GET /api/playlists` | `GET /playlists` |
+| `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/prev` |
+| `POST /api/playlists` | `POST /playlists`, `PATCH /playlists/{playlist_id}` |
+| `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
+| `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
+| `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/venues` | `GET /venues` |
 | `POST /api/venues` | `POST /venues` |
 | `GET /api/venues/{venue_id}` | `GET /venues/{venue_id}` |

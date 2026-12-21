@@ -19,6 +19,7 @@ from ledfx.configuration.fields import (
     DeviceIdStr,
     JobId,
     JsonExtra,
+    PlaylistIdStr,
     SceneIdStr,
     VirtualIdStr,
 )
@@ -29,6 +30,7 @@ _ID = StringConstraints(min_length=1, max_length=128)
 VirtualIdParam = Annotated[VirtualIdStr, JsonExtra({X_ENUM_SOURCE: "virtuals"}), _ID]
 DeviceIdParam = Annotated[DeviceIdStr, JsonExtra({X_ENUM_SOURCE: "devices"}), _ID]
 SceneIdParam = Annotated[SceneIdStr, JsonExtra({X_ENUM_SOURCE: "scenes"}), _ID]
+PlaylistIdParam = Annotated[PlaylistIdStr, JsonExtra({X_ENUM_SOURCE: "playlists"}), _ID]
 PresetIdParam = Annotated[str, _ID]
 VenueIdParam = Annotated[str, _ID]
 ColorIdParam = Annotated[str, JsonExtra({X_ENUM_SOURCE: "colors"}), _ID]

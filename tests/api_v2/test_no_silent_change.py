@@ -55,6 +55,9 @@ SHOWS: Mapping[str, Resource] = {
     "/integrations/{integration_id}/mappings": Resource.INTEGRATION,
     "/integrations/{integration_id}/triggers": Resource.INTEGRATION,
     "/now-playing": Resource.NOW_PLAYING,
+    "/playlist-player": Resource.PLAYLIST_PLAYER,
+    "/playlists": Resource.PLAYLIST,
+    "/playlists/{playlist_id}": Resource.PLAYLIST,
     "/scenes": Resource.SCENE,
     "/scenes/{scene_id}": Resource.SCENE,
     "/sendspin-servers": Resource.SENDSPIN_SERVER,
@@ -110,9 +113,9 @@ NO_NOTICE = frozenset(
 )
 
 
-def _drop_what_another_resource_says(resource: Resource, answer: Json) -> None:
+def _drop_what_has_no_notice(resource: Resource, answer: Json) -> None:
     """Take out what follows another resource, whose notice says it
-    (docs/api_v2.md)."""
+    (docs/api_v2.md), and the time left, which runs down by itself."""
     if resource is Resource.DEVICE:
         del answer["virtuals"], answer["active_virtuals"]
     # An effect may be null, and the effects a virtual remembers are a list.
@@ -124,6 +127,8 @@ def _drop_what_another_resource_says(resource: Resource, answer: Json) -> None:
             entry.pop("matching_preset_id", None)
             if entry.get("preset"):
                 del entry["effect"]
+    if resource is Resource.PLAYLIST_PLAYER:
+        del answer["remaining_ms"]
 
 
 @dataclass(frozen=True)
@@ -226,6 +231,14 @@ CALLS: Mapping[str, Call] = {
     "PATCH /now-playing": Call(
         "/now-playing", {"config": {"gradient": {"enabled": True}}}
     ),
+    "POST /playlists": Call("/playlists", {"name": "New", "every_scene": True}),
+    "PATCH /playlists/{playlist_id}": Call("/playlists/night", {"mode": "shuffle"}),
+    "DELETE /playlists/{playlist_id}": Call("/playlists/night"),
+    "POST /playlists/{playlist_id}/start": Call("/playlists/all/start"),
+    "PATCH /playlist-player": Call("/playlist-player", {"paused": True}),
+    "POST /playlist-player/stop": Call("/playlist-player/stop"),
+    "POST /playlist-player/next": Call("/playlist-player/next"),
+    "POST /playlist-player/prev": Call("/playlist-player/prev"),
     "POST /scenes": Call("/scenes", {"name": "New"}),
     "PATCH /scenes/{scene_id}": Call("/scenes/party", {"name": "Night"}),
     "DELETE /scenes/{scene_id}": Call("/scenes/party"),
@@ -415,7 +428,13 @@ CONFIG: dict[str, object] = {
         },
     },
     "playlists": {
-        "night": {"id": "night", "name": "Night", "items": [{"scene_id": "party"}]}
+        "night": {
+            "id": "night",
+            "name": "Night",
+            "items": [{"scene_id": "party"}, {"scene_id": "calm"}],
+            "default_duration_ms": 60_000,
+        },
+        "all": {"id": "all", "name": "All", "items": []},
     },
     "startup_scene_id": "party",
     "user_colors": {CORAL: {"name": "Coral", "value": "#ff7f50"}},
@@ -464,7 +483,8 @@ async def v2_ledfx(
 ) -> AsyncIterator[MagicMock]:
     """dj bird runs a rainbow, for a while in the place of a colour, and is
     being calibrated. It is in a venue where a pad is on. empty remembers a
-    colour. A migration left a report. The user has one picture."""
+    colour. A playlist plays. A migration left a report. The user has one
+    picture."""
     pictures, built_in = tmp_path / "assets", tmp_path / "built_in"
     pictures.mkdir()
     built_in.mkdir()
@@ -487,6 +507,8 @@ async def v2_ledfx(
         core.venues.create("Stage", rows=1, cols=2)
         core.venues.add_virtual("stage", bird)
         core.venues.activate_override("stage", 0)
+        assert await core.playlists.start("night")
+        await asyncio.sleep(0)  # it plays its scene
         core.virtuals.set_effect(bird, "singleColor", None)
         core.virtuals.set_effect(bird, "rainbow", cfg({"speed": 9.0}), fallback=600)
         core.virtuals.set_calibration(bird, True)  # a highlight needs it
@@ -494,6 +516,7 @@ async def v2_ledfx(
             str(tmp_path), MigrationReport(), 0, None
         )
         yield core
+        await core.playlists.stop()
 
 
 Shown = dict[tuple[Resource, str | None], list[object]]
@@ -506,6 +529,7 @@ async def _shown(client: Client) -> Shown:
         Resource.VIRTUAL: ("{virtual_id}", core.virtuals.ids()),
         Resource.DEVICE: ("{device_id}", list(core.devices)),
         Resource.PRESET: ("{effect_type}", ["rainbow", "singleColor", "texter2d"]),
+        Resource.PLAYLIST: ("{playlist_id}", core.playlists.ids()),
         Resource.SCENE: ("{scene_id}", core.scenes.ids()),
         Resource.SENDSPIN_SERVER: ("{server_id}", list(core.sendspin_servers.all())),
         Resource.SNAPCAST_SERVER: ("{server_id}", list(core.snapcast_servers.all())),
@@ -521,13 +545,15 @@ async def _shown(client: Client) -> Shown:
                 shown[resource, str(asset["path"])] = [asset]
             continue
         if resource not in ids:  # there is only one
-            shown[resource, None] = [await _answer(client, path)]
+            answer = await _answer(client, path)
+            _drop_what_has_no_notice(resource, answer)
+            shown[resource, None] = [answer]
             continue
         parameter, all_ids = ids[resource]
         if parameter in path:
             for id in all_ids:
                 answer = await _answer(client, path.replace(parameter, quote(id)))
-                _drop_what_another_resource_says(resource, answer)
+                _drop_what_has_no_notice(resource, answer)
                 shown.setdefault((resource, id), []).append(answer)
     return shown
 

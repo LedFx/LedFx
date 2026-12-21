@@ -32,6 +32,7 @@ from ledfx.color import LEDFX_COLOR_IDS, LEDFX_GRADIENT_IDS
 from ledfx.configuration.models import (
     DeviceEntry,
     IntegrationEntry,
+    Playlist,
     Scene,
     SendspinServerConfig,
     SnapcastServerConfig,
@@ -41,6 +42,7 @@ from ledfx.devices import DeviceManager
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.qlc import QLC
 from ledfx.nowplaying.service import NowPlayingService
+from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from ledfx.utils import init_image_cache
 from ledfx.venues import VenueManager
@@ -60,6 +62,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "effect_type": "rainbow",
     "preset_id": "reset",
     "scene_id": "party",
+    "playlist_id": "evening",
     "server_id": "kitchen",
     "venue_id": "stage",
     "integration_id": "broker",
@@ -190,6 +193,10 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     party = {"name": "Party", "virtuals": {"dj bird": rainbow}}
     core.config.scenes = {"party": Scene.model_validate(party)}
     core.scenes = SceneManager(core)
+    core.config.playlists = {
+        "evening": Playlist(id="evening", name="Evening", items=[])
+    }
+    core.playlists = PlaylistManager(core)
     monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
     core.config.sendspin_servers["kitchen"] = SendspinServerConfig()
     core.config.snapcast_servers["kitchen"] = SnapcastServerConfig(host="snap.test")
@@ -273,6 +280,9 @@ def test_layer_get_routes_are_discovered() -> None:
         "/jobs/{job_id}",
         "/scenes",
         "/scenes/{scene_id}",
+        "/playlists",
+        "/playlists/{playlist_id}",
+        "/playlist-player",
         "/sendspin-servers",
         "/sendspin-servers/{server_id}",
         "/snapcast-servers",
