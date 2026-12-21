@@ -183,6 +183,23 @@ def test_replace_and_rename_change_only_that_scene(
     assert ledfx.config_store.request_save.call_count == 2
 
 
+def test_rename_keeps_the_fields_only_the_old_ui_uses(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    """scene_midiactivate holds the key of a MIDI controller that starts the
+    scene: LedFx itself is to read it one day."""
+    stored = ledfx.config.scenes["plain"]
+    stored.scene_midiactivate = "LPX MIDI Note: C4 buttonNumber: 60"
+    stored.scene_puturl = "http://example.invalid/hook"
+    stored.scene_payload = "{}"
+    before = stored.model_copy(deep=True)
+
+    scenes.rename("plain", "Renamed")
+
+    before.name = "Renamed"
+    assert ledfx.config.scenes["plain"] == before
+
+
 def test_replace_and_rename_refuse_an_unknown_scene(scenes: SceneManager) -> None:
     with pytest.raises(NotFound):
         scenes.replace("nothere", Scene(name="X"))
