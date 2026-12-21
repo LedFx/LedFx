@@ -41,6 +41,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.errors import InUse, Invalid, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
+from ledfx.names import name_and_id
 from ledfx.utils import generate_id
 
 if TYPE_CHECKING:
@@ -131,7 +132,7 @@ class VenueManager:
         venue = Venue(name=name, color_pads=rainbow_pads(rows, cols))
         self._venues[venue_id] = venue
         self._ledfx.config_store.request_save()
-        _LOGGER.info("Created venue '%s' (%s)", name, venue_id)
+        _LOGGER.info("Created venue %s", name_and_id(name, venue_id))
         self._changed(venue_id)
         return venue_id, venue
 
@@ -201,7 +202,7 @@ class VenueManager:
         self._active_pads.pop(venue_id, None)
         self._clear_colors(venue.virtual_ids)
         self._ledfx.config_store.request_save()
-        _LOGGER.info("Deleted venue '%s'", venue_id)
+        _LOGGER.info("Deleted venue %s", name_and_id(venue.name, venue_id))
         self._changed(venue_id, "removed")
 
     def _find_venue_for_virtual(self, virtual_id: VirtualIdStr) -> str | None:

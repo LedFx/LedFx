@@ -20,7 +20,7 @@ from ledfx.events import (
     SceneDeletedEvent,
     SceneNamesChangedEvent,
 )
-from ledfx.names import NAME_IN_BODY, ensure_unique_name
+from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 from ledfx.utils import generate_default_config, generate_id
 
 if TYPE_CHECKING:
@@ -212,7 +212,7 @@ class SceneManager:
         if isinstance(effect, DummyEffect):
             # The placeholder of a copy or span transition looks active even
             # when the virtual is not; it has no type or config to keep.
-            _LOGGER.debug("Skipping DummyEffect for virtual %s", virtual.id)
+            _LOGGER.debug("Skipping DummyEffect for virtual %s", virtual.log_name)
             return SceneVirtual()
         return SceneVirtual(type=effect.type, config=effect.stored_config.as_dict())
 
@@ -230,7 +230,7 @@ class SceneManager:
             self.activate(scene_id)
         except SafeMode:
             # Safe mode can begin after the activation was scheduled.
-            _LOGGER.debug("Scene %s not activated: safe mode", scene_id)
+            _LOGGER.debug("Scene %s not activated: safe mode", self.log_name(scene_id))
 
     def cancel_pending(self, scene_id: str) -> None:
         """Cancel a delayed activation of scene_id, if there is one."""
@@ -285,15 +285,17 @@ class SceneManager:
             except (Invalid, NotFound, Conflict) as exc:
                 not_set[virtual_id] = exc.detail
                 _LOGGER.warning(
-                    "Scene %s: virtual %r refused its entry: %s",
-                    scene_id,
-                    virtual_id,
+                    "Scene %s: virtual %s refused its entry: %s",
+                    self.log_name(scene_id),
+                    self._ledfx.virtuals.log_name(virtual_id),
                     exc,
                 )
             except Exception:
                 not_set[virtual_id] = "It failed; the log has the details"
                 _LOGGER.exception(
-                    "Scene %s: failed to apply virtual %r", scene_id, virtual_id
+                    "Scene %s: failed to apply virtual %s",
+                    self.log_name(scene_id),
+                    self._ledfx.virtuals.log_name(virtual_id),
                 )
 
         self._last_activated_id = scene_id
@@ -417,10 +419,12 @@ class SceneManager:
                 try:
                     self._ledfx.virtuals.clear_effect(VirtualIdStr(virtual_id))
                 except (Invalid, NotFound, Conflict) as exc:
-                    _LOGGER.warning("Scene %s: %s", scene_id, exc)
+                    _LOGGER.warning("Scene %s: %s", self.log_name(scene_id), exc)
                 except Exception:
                     _LOGGER.exception(
-                        "Scene %s: failed to clear virtual %r", scene_id, virtual_id
+                        "Scene %s: failed to clear virtual %s",
+                        self.log_name(scene_id),
+                        self._ledfx.virtuals.log_name(virtual_id),
                     )
 
         # Persist the change so that clearing effects is saved
@@ -599,6 +603,11 @@ class SceneManager:
         if scene is None:
             raise NotFound("Scene", scene_id)
         return scene
+
+    def log_name(self, scene_id: str) -> str:
+        """The scene as the log shows it; only its id when it is gone."""
+        scene = self.get(scene_id)
+        return name_and_id(scene.name if scene else None, scene_id)
 
     def last_activated(self) -> Scene | None:
         """The scene activated last since LedFx started; None before the

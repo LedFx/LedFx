@@ -47,7 +47,7 @@ def test_render_thread_survives_frame_exception() -> None:
     virtual.assemble_frame = assemble
     with (
         patch.object(Virtual, "refresh_rate", 1000),
-        patch.object(Virtual, "id", "v"),
+        patch.object(Virtual, "log_name", "v"),
     ):
         virtual.thread_function()
     assert len(frames) == 2
