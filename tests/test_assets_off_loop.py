@@ -5,6 +5,7 @@ scenes and MQTT would stand still for them."""
 import asyncio
 import contextlib
 import io
+import logging
 import os
 import tempfile
 import threading
@@ -18,7 +19,7 @@ import psutil
 import pytest
 from aiohttp import FormData, web
 from aiohttp.test_utils import TestClient, TestServer
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 import ledfx.assets
 from ledfx.api import RestEndpoint, assets_thumbnail
@@ -31,6 +32,7 @@ from ledfx.api.cache_images_refresh import CacheRefreshEndpoint
 from ledfx.libraries.cache import ImageCache
 from ledfx.utils import init_image_cache
 from tests.test_utilities.blocking_calls import blocking_calls_on_the_loop
+from tests.test_utilities.fake_web import fake_web
 
 Client = TestClient[web.Request, web.Application]
 ENDPOINTS: list[type[RestEndpoint]] = [
@@ -511,3 +513,49 @@ async def test_a_picture_that_cannot_be_read_is_listed_all_the_same(
     assert [entry["path"] for entry in entries] == ["moving.gif", "still.png"]
     for entry in entries:
         assert entry["gradients"]["metadata"]["extracted_color_count"] == 0
+
+
+async def test_a_replaced_picture_is_listed_with_its_own_colours(
+    client: Client, pictures: Path
+) -> None:
+    (pictures / "moving.gif").unlink()
+    still = pictures / "still.png"
+
+    async def listed_colours() -> str:
+        (entry,) = (await (await client.get("/api/assets")).json())["assets"]
+        return entry["gradients"]["led_safe"]["gradient"]
+
+    red = await listed_colours()
+    still.write_bytes(png("blue"))
+    os.utime(still, (1, 1))  # another time than the red one, whatever the clock
+
+    assert await listed_colours() != red
+
+
+@pytest.mark.parametrize(
+    "error", [UnidentifiedImageError("no picture"), OSError("truncated")]
+)
+async def test_the_thumbnail_route_logs_no_token(
+    client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="ledfx.api.assets_thumbnail")
+    url = "https://images.example.com/a.png?token=5ec2e7"
+    fake_web(monkeypatch, {url: png()})
+    thumbnail = {"path": url, "size": "32"}
+    for _ in range(2):  # made, then from the cache
+        assert (await client.get("/api/assets/thumbnail", params=thumbnail)).ok
+    monkeypatch.setattr(
+        assets_thumbnail, "_make_thumbnail", MagicMock(side_effect=error)
+    )
+
+    answer = await client.get(
+        "/api/assets/thumbnail", params=thumbnail | {"size": "64"}
+    )
+
+    assert answer.status == 500
+    assert "Returning cached thumbnail for https://images.example" in caplog.text
+    assert "Failed to generate thumbnail for https://images.example" in caplog.text
+    assert "5ec2e7" not in caplog.text
