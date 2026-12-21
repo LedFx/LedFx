@@ -717,7 +717,6 @@ than one call. The options of a call can differ.
 
 | v1 | Planned in v2 |
 |---|---|
-| `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate`. Not there yet: Activating a scene after a delay |
 | `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
@@ -759,6 +758,7 @@ than one call. The options of a call can differ.
 | `PUT /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/apply-preset` |
 | `POST /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/save-preset` |
 | `GET /api/scenes` | `GET /scenes` |
+| `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate`. Not carried over: Activating a scene after a delay. Only the web page asks for it, to start a scene at a second of a song, and the scene still comes when the song is paused or skipped. A client that wants a delay waits and then activates |
 | `POST /api/scenes` | `POST /scenes`, `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/snapshot` |
 | `DELETE /api/scenes` | `DELETE /scenes/{scene_id}` |
 | `GET /api/scenes/{scene_id}` | `GET /scenes/{scene_id}` |
