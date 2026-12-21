@@ -7,6 +7,7 @@ server timestamps back onto local time correctly.
 
 import asyncio
 import bisect
+import statistics
 import struct
 import threading
 import time
@@ -408,9 +409,10 @@ def assert_in_sync(
     clock: ClockWatch,
 ) -> None:
     """For a server that played rising_level()."""
-    # No worse than the worst time reply it had
-    worst = max(abs(error) for error in clock.sample_errors)
-    assert stream._offset == pytest.approx(SERVER_CLOCK_OFFSET, abs=worst + 0.005)
+    # The median of its recent time replies, each judged on its own
+    recent = clock.sample_errors[-SnapcastAudioStream.TIME_SYNC_SAMPLES :]
+    expected = SERVER_CLOCK_OFFSET + statistics.median(recent)
+    assert stream._offset == pytest.approx(expected, abs=0.005)
     loud = recorder.loud()
     assert {c[1] for c in loud} == {RATE // 60}
     # Which block of RATE // 60 samples each is, from the level halfway in
