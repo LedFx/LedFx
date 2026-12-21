@@ -361,6 +361,41 @@ async def test_shutdown_releases_the_sender_before_the_loop_stops():
         )
 
 
+async def test_a_close_cancelled_by_the_core_still_closes_the_sender(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A maintenance call that hangs holds the close up past shutdown's
+    wait, and the core then cancels every task left. The sender closes once
+    the call returns, and not under it."""
+    monkeypatch.setattr(E131Device, "OUTPUT_CLOSE_TIMEOUT_S", 0.05)
+    senders = CapturedE131Senders()
+    d = device()
+    with patch("ledfx.devices.e131.E131Sender", senders):
+        d.activate()
+        await settle(d)
+    [sender] = senders.built
+    servicing, let_it_return = threading.Event(), threading.Event()
+    closed_when_it_returned: list[bool] = []
+
+    def hung_service() -> None:
+        servicing.set()
+        assert let_it_return.wait(2), "the test did not release the call"
+        closed_when_it_returned.append(sender.closed)
+
+    with patch.object(sender, "service", hung_service):
+        assert await asyncio.to_thread(servicing.wait, 2)
+        await d.async_shutdown()
+        # As LedFxCore.async_stop does.
+        left_over = asyncio.all_tasks() - {asyncio.current_task()}
+        for task in left_over:
+            task.cancel()
+        await asyncio.sleep(0.05)
+        let_it_return.set()
+        await asyncio.wait(left_over)
+    assert closed_when_it_returned == [False]
+    assert sender.closed
+
+
 async def test_resolution_failure_marks_current_device_offline():
     from unittest.mock import AsyncMock
 

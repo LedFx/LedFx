@@ -630,6 +630,40 @@ async def test_a_report_about_an_old_output_is_ignored() -> None:
     assert len(device.opened) == 2
 
 
+async def test_a_loss_of_an_output_already_out_of_date_is_ignored() -> None:
+    """A send still under way when the config changes can fail on the old
+    output: the new one opens at once, and the device stays online."""
+    device = FakeDevice()
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await settle(supervisor)
+    old = device.opened[0]
+    supervisor.config_changed()
+    supervisor.report_lost(old, "send failed")
+    await settle(supervisor)
+    assert old.closed and supervisor.output is device.opened[1]
+    assert supervisor.online and retries.delays == []
+
+
+async def test_a_loss_of_an_output_no_longer_wanted_is_ignored() -> None:
+    """The next want opens at once, not after a backoff."""
+    device = FakeDevice()
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await settle(supervisor)
+    stopped = device.opened[0]
+    supervisor.unwant()
+    supervisor.report_lost(stopped, "send failed")
+    await settle(supervisor)
+    assert stopped.closed
+    supervisor.want()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[1]
+    assert supervisor.online and retries.delays == []
+
+
 async def test_shutdown_closes_and_never_reopens() -> None:
     device = FakeDevice()
     supervisor = make_supervisor(device)
