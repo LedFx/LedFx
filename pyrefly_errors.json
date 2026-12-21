@@ -12174,13 +12174,6 @@
       "severity": "error"
     },
     {
-      "column": 35,
-      "path": "ledfx/nowplaying/providers/smtc.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_on_session_changed` is missing an annotation for parameter `manager`",
-      "severity": "error"
-    },
-    {
       "column": 44,
       "path": "ledfx/nowplaying/providers/smtc.py",
       "name": "implicit-any-parameter",

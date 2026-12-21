@@ -67,6 +67,8 @@ can use it:
   waits; this keeps it until it finishes, and logs an exception it raises
   (a cancellation is not logged). Use it instead of
   `loop.create_task(coro)` whenever the caller drops the task.
+- `log_failure_of(task)`: logs what a task raises as soon as it ends. For
+  a task its owner keeps to cancel it but never awaits.
 - `wait_despite_cancel(work)`: waits until a call in the executor, or a
   task that awaits one, has finished, even when the waiter is cancelled
   meanwhile; the waiter then ends cancelled. For work that must not run
