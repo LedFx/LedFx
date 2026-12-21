@@ -393,6 +393,15 @@ class SilenceSceneController:
                     continue
                 try:
                     effect_type = saved.get("effect_type")
+                    if effect_type and effect_type not in self._ledfx.effects.types():
+                        # An update removed it, so another try can't succeed.
+                        _LOGGER.warning(
+                            "Could not restore virtual %s after the silence scene: "
+                            "effect type %s no longer exists",
+                            virtual_id,
+                            effect_type,
+                        )
+                        continue
                     if effect_type:
                         effect_config = saved.get("effect_config") or {}
                         config = self._ledfx.effects.validate_config(

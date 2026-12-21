@@ -375,7 +375,9 @@ async def test_no_selected_scene_deactivates_then_restores_virtuals(
     def validate_config(_effect_type: str, settings: dict[str, object]) -> PluginConfig:
         return cfg(settings)
 
-    core.effects = SimpleNamespace(validate_config=validate_config)
+    core.effects = SimpleNamespace(
+        types=lambda: ["before", "bars"], validate_config=validate_config
+    )
     controller = SilenceSceneController(cast(LedFxCore, core))
     controller.start_monitoring()
     controller.report_source_silence("test_silence")
@@ -546,6 +548,73 @@ async def test_recovery_resets_settings_naming_a_deleted_virtual(
     settings = matrix.active_effect.config.as_dict()
     assert matrix.active_effect.type == "blender"
     assert (settings["mask"], settings["foreground"]) == ("", "dj bird")
+
+
+def _write_recovery_file(tmp_path: Path, bird: dict[str, object]) -> Path:
+    """The file of a silence scene that was on when LedFx ended: what "dj bird"
+    ran before it, and rainbow on "matrix"."""
+    path = tmp_path / "silence_scene_recovery.json"
+    virtuals = {
+        "dj bird": {"active": True, **bird},
+        "matrix": {
+            "active": True,
+            "effect_type": "rainbow",
+            "effect_config": {"speed": 2.0},
+        },
+    }
+    snapshot = {
+        "version": 1,
+        "phase": "active",
+        "silence_scene_id": "quiet",
+        "virtuals": virtuals,
+        "playlist": {"active": False},
+    }
+    path.write_text(json.dumps(snapshot), encoding="utf-8")
+    return path
+
+
+@pytest.mark.asyncio
+async def test_recovery_leaves_out_a_light_whose_effect_type_is_gone(
+    core_with_real_virtuals: MagicMock,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Trying again at the next start would not bring the type back."""
+    ledfx = core_with_real_virtuals
+    ledfx.stopping = False
+    path = _write_recovery_file(
+        tmp_path, {"effect_type": "nosuchtype", "effect_config": {"speed": 1}}
+    )
+
+    outcome = await SilenceSceneController(ledfx).recover_startup()
+
+    assert outcome is StartupRecoveryOutcome.RECOVERED
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    assert matrix.active_effect.type == "rainbow"
+    assert ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird")).active_effect is None
+    [warning] = [r for r in caplog.records if r.levelname in ("WARNING", "ERROR")]
+    assert "dj bird" in warning.getMessage() and "nosuchtype" in warning.getMessage()
+    assert not path.exists()
+    next_start = await SilenceSceneController(ledfx).recover_startup()
+    assert next_start is StartupRecoveryOutcome.NO_RECOVERY
+
+
+@pytest.mark.asyncio
+async def test_recovery_is_tried_again_when_a_light_refuses_its_settings(
+    core_with_real_virtuals: MagicMock, tmp_path: Path
+) -> None:
+    ledfx = core_with_real_virtuals
+    ledfx.stopping = False
+    path = _write_recovery_file(
+        tmp_path, {"effect_type": "rainbow", "effect_config": {"speed": "fast"}}
+    )
+
+    outcome = await SilenceSceneController(ledfx).recover_startup()
+
+    assert outcome is StartupRecoveryOutcome.RECOVERY_PENDING
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    assert matrix.active_effect.type == "rainbow"
+    assert path.exists()
 
 
 @pytest.mark.asyncio
@@ -877,7 +946,9 @@ async def test_manual_effect_during_playlist_restoration_is_not_overwritten(
     def validate_config(_effect_type: str, settings: dict[str, object]) -> PluginConfig:
         return cfg(settings)
 
-    core.effects = SimpleNamespace(validate_config=validate_config)
+    core.effects = SimpleNamespace(
+        types=lambda: ["before", "bars"], validate_config=validate_config
+    )
 
     async def block_playlist_restore(_checkpoint: dict[str, object]) -> bool:
         restoring_playlist.set()
