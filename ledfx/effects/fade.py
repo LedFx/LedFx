@@ -16,7 +16,7 @@ class FadeEffect(TemporalEffect, GradientEffect):
 
     NAME = "Fade"
     CATEGORY = "Non-Reactive"
-    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll"]
+    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(TemporalEffect.Config, GradientEffect.Config):
         speed: CoercedFloat = Field(

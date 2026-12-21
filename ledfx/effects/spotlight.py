@@ -23,7 +23,7 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
 
     NAME = "Spotlight"
     CATEGORY = "Classic"
-    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll"]
+    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
     ADVANCED_KEYS = AudioReactiveEffect.ADVANCED_KEYS + [
         "max_active_spots",
         "use_gradient",

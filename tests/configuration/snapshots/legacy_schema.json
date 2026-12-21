@@ -1870,6 +1870,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "speed": {
       "type": "number",
       "minimum": 0.1,
@@ -1884,6 +1892,9 @@
    "name": "Gradient",
    "category": "Non-Reactive",
    "uses_melbank_range": false,
+   "hidden_keys": [
+    "gradient_roll_bass"
+   ],
    "advanced_keys": [
     "diag"
    ]
@@ -1969,6 +1980,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "band_count": {
@@ -2076,6 +2095,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "band_count": {
@@ -2197,6 +2224,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "mode": {
       "type": "string",
       "enum": [
@@ -2270,7 +2305,8 @@
    "category": "BPM",
    "uses_melbank_range": false,
    "hidden_keys": [
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag"
@@ -2336,6 +2372,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "fix_hues": {
@@ -2487,6 +2531,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "flip_horizontal": {
       "type": "boolean",
       "title": "Flip Horizontal",
@@ -2599,7 +2651,8 @@
     "flip",
     "blur",
     "dump",
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag",
@@ -2827,6 +2880,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "fix_hues": {
       "type": "boolean",
       "title": "Fix Hues",
@@ -2940,6 +3001,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "block_count": {
@@ -3206,6 +3275,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "flip_horizontal": {
       "type": "boolean",
       "title": "Flip Horizontal",
@@ -3318,6 +3395,7 @@
     "blur",
     "dump",
     "gradient_roll",
+    "gradient_roll_bass",
     "background_color",
     "background_brightness",
     "test"
@@ -3412,6 +3490,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "fix_hues": {
@@ -3546,6 +3632,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "flip_horizontal": {
       "type": "boolean",
       "title": "Flip Horizontal",
@@ -3669,7 +3763,8 @@
     "flip",
     "blur",
     "dump",
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag",
@@ -3877,6 +3972,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "fix_hues": {
       "type": "boolean",
       "title": "Fix Hues",
@@ -3992,6 +4095,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "align": {
       "type": "string",
       "enum": [
@@ -4103,6 +4214,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "flip_horizontal": {
@@ -4367,6 +4486,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "speed": {
       "type": "number",
       "minimum": 0.1,
@@ -4382,7 +4509,8 @@
    "category": "Non-Reactive",
    "uses_melbank_range": false,
    "hidden_keys": [
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag"
@@ -4471,6 +4599,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "color": {
       "type": "color",
       "gradient": false,
@@ -4525,7 +4661,8 @@
     "blur",
     "mirror",
     "flip",
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag"
@@ -4612,6 +4749,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "fix_hues": {
@@ -5377,6 +5522,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "fix_hues": {
       "type": "boolean",
       "title": "Fix Hues",
@@ -6053,6 +6206,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "fix_hues": {
       "type": "boolean",
       "title": "Fix Hues",
@@ -6176,6 +6337,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "frequency_range": {
       "type": "string",
       "enum": [
@@ -6280,6 +6449,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "fix_hues": {
@@ -6397,6 +6574,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "fix_hues": {
       "type": "boolean",
       "title": "Fix Hues",
@@ -6510,6 +6695,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "fix_hues": {
@@ -6800,6 +6993,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "mode": {
       "type": "string",
       "enum": [
@@ -6837,7 +7038,8 @@
    "category": "BPM",
    "uses_melbank_range": false,
    "hidden_keys": [
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag"
@@ -6924,6 +7126,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "flip_horizontal": {
@@ -7030,6 +7240,7 @@
     "background_brightness",
     "background_mode",
     "gradient_roll",
+    "gradient_roll_bass",
     "test"
    ],
    "advanced_keys": [
@@ -7122,6 +7333,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "flip_horizontal": {
@@ -7405,6 +7624,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "flip_horizontal": {
       "type": "boolean",
       "title": "Flip Horizontal",
@@ -7637,6 +7864,7 @@
     "impulse_decay",
     "multiplier",
     "gradient_roll",
+    "gradient_roll_bass",
     "height_percent",
     "gradient"
    ],
@@ -7724,6 +7952,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "blur": {
@@ -7965,6 +8201,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "flip_horizontal": {
       "type": "boolean",
       "title": "Flip Horizontal",
@@ -8073,7 +8317,8 @@
     "background_color",
     "background_brightness",
     "background_mode",
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag",
@@ -8165,6 +8410,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "flip_horizontal": {
@@ -8275,7 +8528,8 @@
     "background_color",
     "background_brightness",
     "background_mode",
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag",
@@ -8353,6 +8607,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "mirror": {
@@ -9013,6 +9275,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "gradient": {
       "type": "color",
       "gradient": true,
@@ -9104,7 +9374,8 @@
    "category": "Classic",
    "uses_melbank_range": false,
    "hidden_keys": [
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag"
@@ -9201,6 +9472,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "blur": {
@@ -9303,6 +9582,7 @@
     "diag",
     "count",
     "gradient_roll",
+    "gradient_roll_bass",
     "modulation_speed",
     "modulate",
     "modulation_effect",
@@ -9376,6 +9656,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "blur": {
@@ -9493,7 +9781,8 @@
    "category": "Classic",
    "uses_melbank_range": false,
    "hidden_keys": [
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag"
@@ -9566,6 +9855,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "blur": {
@@ -9684,7 +9981,8 @@
    "category": "Classic",
    "uses_melbank_range": true,
    "hidden_keys": [
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag",
@@ -10107,6 +10405,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "flip_horizontal": {
       "type": "boolean",
       "title": "Flip Horizontal",
@@ -10203,6 +10509,7 @@
     "background_brightness",
     "background_mode",
     "gradient_roll",
+    "gradient_roll_bass",
     "test"
    ],
    "advanced_keys": [
@@ -10295,6 +10602,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "flip_horizontal": {
@@ -10390,6 +10705,7 @@
     "background_brightness",
     "background_mode",
     "gradient_roll",
+    "gradient_roll_bass",
     "test"
    ],
    "advanced_keys": [
@@ -10559,6 +10875,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "spot_width": {
       "type": "number",
       "minimum": 0.5,
@@ -10626,7 +10950,8 @@
    "category": "Classic",
    "uses_melbank_range": false,
    "hidden_keys": [
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag",
@@ -10721,6 +11046,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "strobe_frequency": {
       "type": "string",
       "enum": [
@@ -10771,7 +11104,8 @@
    "category": "BPM",
    "uses_melbank_range": false,
    "hidden_keys": [
-    "gradient_roll"
+    "gradient_roll",
+    "gradient_roll_bass"
    ],
    "advanced_keys": [
     "diag"
@@ -10858,6 +11192,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "fix_hues": {
@@ -11136,6 +11478,14 @@
       "description": "Amount to shift the gradient",
       "default": 0
      },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+      "default": 0
+     },
      "fix_hues": {
       "type": "boolean",
       "title": "Fix Hues",
@@ -11281,6 +11631,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "flip_horizontal": {
@@ -11458,6 +11816,14 @@
       "maximum": 10,
       "title": "Gradient Roll",
       "description": "Amount to shift the gradient",
+      "default": 0
+     },
+     "gradient_roll_bass": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "title": "Gradient Roll Bass",
+      "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
       "default": 0
      },
      "blur": {

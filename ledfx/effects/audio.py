@@ -2781,6 +2781,7 @@ class AudioReactiveEffect(Effect):
                 if self._indexed_melbanks is not self.audio.melbanks:
                     self._indexed_melbanks = self.audio.melbanks
                     self.clear_melbank_freq_props()
+                self.follow_audio(self.audio)
                 self.audio_data_updated(self.audio)
 
     def audio_data_updated(self, data):

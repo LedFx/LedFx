@@ -8432,6 +8432,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -8556,6 +8564,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -8701,6 +8717,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -8861,6 +8885,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -9032,6 +9064,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -9338,6 +9378,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -9466,6 +9514,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -9783,6 +9839,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_scale": {
             "default": 1,
             "description": "Scales the gradient",
@@ -9953,6 +10017,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -10134,6 +10206,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -10435,6 +10515,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -10575,6 +10663,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -10741,6 +10837,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -10938,6 +11042,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -11080,6 +11192,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -11218,6 +11338,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -11971,6 +12099,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -12099,6 +12235,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -12809,6 +12953,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -12944,6 +13096,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -13054,6 +13214,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -13182,6 +13350,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -13318,6 +13494,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -13635,6 +13819,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -13776,6 +13968,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -14007,6 +14207,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -14268,6 +14476,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -14563,6 +14779,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -14747,6 +14971,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -14913,6 +15145,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -15642,6 +15882,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -15830,6 +16078,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -16022,6 +16278,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -16245,6 +16509,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -16789,6 +17061,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -16995,6 +17275,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -17243,6 +17531,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -17393,6 +17689,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -17589,6 +17893,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -17851,6 +18163,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {
@@ -18129,6 +18449,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -18332,6 +18660,14 @@
             "title": "Gradient Roll",
             "type": "number"
           },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
+            "type": "number"
+          },
           "gradient_source": {
             "default": "auto",
             "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
@@ -18456,6 +18792,14 @@
             "maximum": 10,
             "minimum": 0,
             "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "default": 0,
+            "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll Bass",
             "type": "number"
           },
           "gradient_source": {

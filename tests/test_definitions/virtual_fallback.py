@@ -92,6 +92,7 @@ virtual_fallback_tests = {
                         "invert": False,
                         "gradient_source": "auto",
                         "gradient_roll": 0.0,
+                        "gradient_roll_bass": 0.0,
                         "background_color": "#000000",
                         "background_brightness": 1.0,
                         "diag": False,
