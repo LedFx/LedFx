@@ -25,6 +25,7 @@ from ledfx.events import (
     EffectSetEvent,
     Event,
     Events,
+    PlaylistAdvancedEvent,
     ResourceChangedEvent,
     SceneActivatedEvent,
     SilenceSceneEnteredEvent,
@@ -285,6 +286,213 @@ async def test_deleting_the_paused_playlists_only_scene_keeps_the_recovery(
     assert not (tmp_path / "silence_scene_recovery.json").exists()
     assert (await ledfx.playlists.get_state())["active_playlist"] is None
     controller.stop_monitoring()
+
+
+async def _plays_party_then_dance(ledfx: MagicMock) -> None:
+    """A playlist that plays "party" (rainbow on "matrix"), then "dance"
+    (gradient), a minute each."""
+    for scene_id, effect_type in (("party", "rainbow"), ("dance", "gradient")):
+        ledfx.config.scenes[scene_id] = Scene.model_validate(
+            {
+                "name": scene_id,
+                "virtuals": {"matrix": {"type": effect_type, "config": {}}},
+            }
+        )
+    deliver_events(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
+    ledfx.playlists = PlaylistManager(ledfx)
+    items = [{"scene_id": "party"}, {"scene_id": "dance"}]
+    await ledfx.playlists.create_or_replace(
+        {"id": "evening", "name": "Evening", "items": items}
+        | {"default_duration_ms": 60_000}
+    )
+    assert await ledfx.playlists.start("evening")
+    await _settle()
+
+
+async def _settle() -> None:
+    """What was started runs, and its events are delivered."""
+    for _ in range(5):
+        await asyncio.sleep(0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("paused_before", [False, True])
+@pytest.mark.parametrize("skip", ["next", "prev"])
+async def test_a_skip_in_silence_stays_when_the_sound_returns(
+    core_with_real_virtuals: MagicMock, tmp_path: Path, paused_before: bool, skip: str
+) -> None:
+    """The silence scene gives way to the skip. The playlist goes on from there,
+    unless the user had paused it before the silence."""
+    ledfx = core_with_real_virtuals
+    await _plays_party_then_dance(ledfx)
+    if paused_before:
+        await ledfx.playlists.pause()
+        await _settle()
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await _settle()
+    await _elapse_timeout(controller)
+    assert controller.state == "silence_active"
+
+    await getattr(ledfx.playlists, skip)()
+    await _settle()
+    assert controller.state == "normal"
+    assert not (tmp_path / "silence_scene_recovery.json").exists()
+    controller.report_volume(ledfx.config.audio.min_volume + 0.01)
+    await _settle()
+
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    assert matrix.active_effect.type == "gradient"
+    playing = await ledfx.playlists.get_state()
+    assert playing["scene_id"] == "dance"
+    assert playing["paused"] is paused_before
+    controller.stop_monitoring()
+    await ledfx.playlists.stop()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("dance_entry", [{}, {"dj bird": {"action": "ignore"}}])
+async def test_a_light_the_new_item_leaves_alone_comes_back_after_a_skip(
+    core_with_real_virtuals: MagicMock, dance_entry: dict[str, dict[str, str]]
+) -> None:
+    ledfx = core_with_real_virtuals
+    await _plays_party_then_dance(ledfx)
+    dance = ledfx.config.scenes["dance"].model_dump()
+    dance["virtuals"] |= dance_entry
+    ledfx.config.scenes["dance"] = Scene.model_validate(dance)
+    quiet = ledfx.config.scenes["quiet"].model_dump()
+    quiet["virtuals"]["dj bird"] = {"type": "singleColor", "config": {}}
+    ledfx.config.scenes["quiet"] = Scene.model_validate(quiet)
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    strip = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    ledfx.virtuals.set_effect(strip.id, "rainbow", cfg({}))
+    await _settle()
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await _settle()
+    await _elapse_timeout(controller)
+    assert strip.active_effect.type == "singleColor"
+
+    await ledfx.playlists.next()
+    await _settle()
+
+    assert matrix.active_effect.type == "gradient"
+    assert strip.active_effect.type == "rainbow"
+    controller.stop_monitoring()
+    await ledfx.playlists.stop()
+
+
+@pytest.mark.asyncio
+async def test_a_skip_to_a_scene_that_is_gone_brings_back_the_lights(
+    core_with_real_virtuals: MagicMock,
+) -> None:
+    ledfx = core_with_real_virtuals
+    await _plays_party_then_dance(ledfx)
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await _settle()
+    await _elapse_timeout(controller)
+    assert matrix.active_effect.type == "singleColor"
+    del ledfx.config.scenes["dance"]
+
+    await ledfx.playlists.next()
+    await _settle()
+
+    assert controller.state == "normal"
+    assert matrix.active_effect.type == "rainbow"
+    controller.stop_monitoring()
+    await ledfx.playlists.stop()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("before", "in_dance"), [("dj bird", "mirror"), ("mirror", "dj bird")]
+)
+async def test_the_new_item_keeps_the_pixels_it_shares_after_a_skip(
+    core_with_real_virtuals: MagicMock, before: str, in_dance: str
+) -> None:
+    """ "dj bird" and "mirror" share pixels, so only one of them can be on. As
+    without the silence, that is the one in the item skipped to."""
+    ledfx = core_with_real_virtuals
+    await _plays_party_then_dance(ledfx)
+    for scene_id, virtual_id, effect_type in (
+        ("quiet", before, "singleColor"),
+        ("dance", in_dance, "gradient"),
+    ):
+        ledfx.config.scenes[scene_id] = Scene.model_validate(
+            {
+                "name": scene_id,
+                "virtuals": {virtual_id: {"type": effect_type, "config": {}}},
+            }
+        )
+    ledfx.virtuals.set_effect(VirtualIdStr(before), "rainbow", cfg({}))
+    await _settle()
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await _settle()
+    await _elapse_timeout(controller)
+
+    await ledfx.playlists.next()
+    await _settle()
+
+    shown = ledfx.virtuals.get_or_raise(VirtualIdStr(in_dance))
+    assert (shown.active_effect.type, shown.active) == ("gradient", True)
+    waiting = ledfx.virtuals.get_or_raise(VirtualIdStr(before))
+    assert (waiting.active_effect.type, waiting.active) == ("rainbow", False)
+    controller.stop_monitoring()
+    await ledfx.playlists.stop()
+
+
+@pytest.mark.asyncio
+async def test_a_skip_before_the_silence_scene_does_not_hold_it_off(
+    core_with_real_virtuals: MagicMock,
+) -> None:
+    ledfx = core_with_real_virtuals
+    await _plays_party_then_dance(ledfx)
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await _settle()
+
+    await ledfx.playlists.next()
+    await _settle()
+    assert controller.state == "silence_pending"
+
+    controller.stop_monitoring()
+    await ledfx.playlists.stop()
+
+
+@pytest.mark.asyncio
+async def test_a_playlists_own_step_is_not_the_users(
+    core_with_real_virtuals: MagicMock,
+) -> None:
+    """The step it takes just as the silence scene starts doesn't stop that."""
+    ledfx = core_with_real_virtuals
+    await _plays_party_then_dance(ledfx)
+    steps: list[tuple[str | None, bool]] = []
+
+    def note_step(event: PlaylistAdvancedEvent) -> None:
+        steps.append((event.scene_id, event._automated))
+
+    ledfx.events.add_listener(note_step, Event.PLAYLIST_ADVANCED)
+    await ledfx.playlists.create_or_replace(
+        {"id": "short", "name": "Short", "items": [{"scene_id": "party"}]}
+        | {"default_duration_ms": 500}
+    )
+    assert await ledfx.playlists.start("short")
+    await _settle()
+    await ledfx.playlists.next()
+    await _settle()
+    await asyncio.sleep(0.6)
+    await ledfx.playlists.stop()
+
+    assert steps == [("party", True), ("party", False), ("party", True)]
 
 
 def test_audio_monitor_listens_while_monitoring(
