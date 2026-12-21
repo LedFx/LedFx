@@ -5,6 +5,7 @@ import hashlib
 import inspect
 import json
 import sys
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 from typing import get_args
@@ -179,6 +180,50 @@ def test_a_keyword_that_the_spec_lacks_is_refused_not_left_out() -> None:
     for model, keyword in ((Top, "minProperties"), (Setting, "multipleOf")):
         with pytest.raises(ValidationError, match=keyword):
             ConfigSchema.of("audio", model)
+
+
+class UnknownKeyword(Device.Config):
+    level: int = Field(0, multiple_of=5)
+
+
+class NoSchema(Device.Config):
+    """JSON Schema can't say what a function is."""
+
+    curve: Callable[[float], float] = abs
+
+
+@pytest.mark.parametrize(
+    ("config", "reason"),
+    [
+        (
+            UnknownKeyword,
+            "properties.level.multipleOf: Extra inputs are not permitted",
+        ),
+        (NoSchema, "Cannot generate a JsonSchema for core_schema.CallableSchema"),
+    ],
+)
+async def test_a_plugin_without_a_usable_schema_costs_only_its_own_form(
+    v2_client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    config: type[Device.Config],
+    reason: str,
+) -> None:
+    """LedFx's own types must all be there: test_every_schema_says_what_v1_says."""
+
+    @Device.no_registration
+    class Homemade(Device):
+        Config = config
+
+    before = await _get(v2_client, SCHEMAS)
+    monkeypatch.setitem(Device.registry(), "homemade", Homemade)
+    for _ in range(2):
+        assert await _get(v2_client, SCHEMAS) == before
+    await expect_problem(
+        await v2_client.get(f"{SCHEMAS}/device/homemade"), 404, "not-found"
+    )
+    [line] = [r.getMessage() for r in caplog.records if "homemade" in r.getMessage()]
+    assert line == f"No settings form for the device type homemade: {reason}"
 
 
 async def test_a_kind_and_a_type_are_parts_of_the_whole_list(

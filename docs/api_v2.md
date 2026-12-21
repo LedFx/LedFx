@@ -271,6 +271,8 @@ Settings schemas, for making forms:
   has a value.
 - A setting with `x-ledfx-picture` takes a picture: a `src` from `GET /assets`, or
   an http(s) URL. Empty means none.
+- A plugin type whose schema can't be made, or has a keyword the spec doesn't
+  know, is left out, and the log names it.
 - Beside it is what a form needs to know about the settings: `hidden` names those
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the

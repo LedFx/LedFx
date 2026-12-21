@@ -19,10 +19,10 @@ def _subclasses(cls: type[LedFxModel]) -> Iterator[type[LedFxModel]]:
 
 
 def _all_models() -> list[type[LedFxModel]]:
+    """Every config model of LedFx's own, without those that tests define."""
     _registry_by_kind()  # imports every plugin module, defining its Config
-    return sorted(
-        set(_subclasses(LedFxModel)), key=lambda m: f"{m.__module__}.{m.__qualname__}"
-    )
+    own = {m for m in _subclasses(LedFxModel) if m.__module__.startswith("ledfx.")}
+    return sorted(own, key=lambda m: f"{m.__module__}.{m.__qualname__}")
 
 
 def test_no_config_model_has_an_empty_serialization_schema() -> None:
