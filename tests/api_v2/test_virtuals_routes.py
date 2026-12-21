@@ -478,6 +478,23 @@ async def test_a_stored_name_with_half_an_emoji(
     assert (await renamed.json())["config"]["name"] == "灯 😀"
 
 
+@pytest.mark.parametrize(
+    "change",
+    [{"active": False}, {"config": {"rows": 2}}, {"segments": []}, {}],
+    ids=["active", "config", "segments", "nothing"],
+)
+async def test_a_name_with_half_an_emoji_stands_no_change_in_the_way(
+    v2_client: Client, change: dict[str, object]
+) -> None:
+    name = "灯 \ud83d😀"
+    segments: list[list[object]] = [["strip", 0, 9, False]]
+    add_virtual(core_of(v2_client), "cut", name, segments)
+    resp = await v2_client.patch(f"{V}/cut", json=change)
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"]["name"] == name
+    assert core_of(v2_client).virtuals.get_or_raise("cut").config.name == name
+
+
 async def test_delete(v2_client: Client) -> None:
     resp = await v2_client.delete(f"{V}/mirror")
     assert resp.status == 204

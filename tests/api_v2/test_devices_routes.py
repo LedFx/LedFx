@@ -644,6 +644,18 @@ async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
     assert entry.config["center_offset"] == 2
 
 
+async def test_a_name_with_half_an_emoji_stands_no_change_in_the_way(
+    v2_client: Client,
+) -> None:
+    name = "Desk \ud83d"
+    device = core_of(v2_client).devices.get(DESK)
+    device.update_config({"name": name})
+    resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"center_offset": 2}})
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"]["name"] == name
+    assert (device.name, device.config.center_offset) == (name, 2)
+
+
 async def test_a_new_name_renames_the_devices_own_virtual(v2_client: Client) -> None:
     resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"name": "Table"}})
     assert resp.status == 200, await resp.text()

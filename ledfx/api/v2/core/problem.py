@@ -9,6 +9,7 @@ from aiohttp import web
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic_core import from_json
 
+from ledfx.api.v2.core.encode import as_json
 from ledfx.errors import InUse, LedFxError, NotFound
 
 _LOGGER = logging.getLogger(__name__)
@@ -219,7 +220,8 @@ def problem_response(
 ) -> web.Response:
     return web.Response(
         status=problem.status,
-        text=problem.model_dump_json(exclude_none=True),
+        body=as_json(problem.model_dump(mode="json", exclude_none=True)),
         content_type=PROBLEM_MEDIA_TYPE,
+        charset="utf-8",
         headers=headers,
     )

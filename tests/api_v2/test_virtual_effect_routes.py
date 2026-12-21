@@ -170,6 +170,21 @@ async def test_patch_checks_against_the_running_type(
     core.config_store.request_save.assert_not_called()
 
 
+async def test_a_stored_text_with_half_an_emoji_does_not_block_a_patch(
+    v2_client: Client,
+) -> None:
+    text = "Party \ud83d"
+    core_of(v2_client).virtuals.set_effect(
+        VirtualIdStr("dj bird"),
+        "texter2d",
+        PluginConfig.model_validate({"text": text}),
+    )
+    resp = await v2_client.patch(EFFECT, json={"config": {"brightness": 0.5}})
+    assert resp.status == 200, await resp.text()
+    config = (await resp.json())["config"]
+    assert (config["brightness"], config["text"]) == (0.5, text)
+
+
 async def test_a_stored_setting_beyond_the_bounds_does_not_block_a_patch(
     v2_client: Client,
 ) -> None:

@@ -24,9 +24,14 @@ def validate_responses_enabled() -> bool:
 
 
 def encode(adapter: TypeAdapter[object], value: object) -> bytes:
-    """JSON bytes for value. NaN and Infinity raise ValueError (a 500): dump_json
-    would quietly send null for them, a value the declared type does not allow."""
-    data = adapter.dump_python(value, mode="json", by_alias=True)
+    """JSON bytes for value."""
+    return as_json(adapter.dump_python(value, mode="json", by_alias=True))
+
+
+def as_json(data: object) -> bytes:
+    """JSON bytes for a dump. NaN and Infinity raise ValueError (a 500):
+    dump_json would quietly send null for them, a value the declared type does
+    not allow."""
     return json.dumps(
         data, allow_nan=False, ensure_ascii=False, separators=(",", ":")
     ).encode(errors=HALF_AN_EMOJI_AS_JSON)
