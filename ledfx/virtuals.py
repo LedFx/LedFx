@@ -1679,6 +1679,20 @@ class Virtual:
             return False
         return min(device.max_refresh_rate for device in self._devices)
 
+    @property
+    def led_count(self) -> int:
+        """How many device pixels its segments light, without the gaps; a
+        pixel that two segments share counts once. pixel_count is what the
+        effect draws."""
+        return len(
+            {
+                (device_id, pixel)
+                for device_id, start, end, _invert in self._segments
+                if not is_gap(self._ledfx.devices, device_id)
+                for pixel in range(start, end + 1)
+            }
+        )
+
     @cached_property
     def pixel_count(self):
         if self._config.mapping == "span":

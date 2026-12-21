@@ -265,7 +265,14 @@ class Virtual(BaseModel):
     )
     auto_generated: bool
     segments: list[VirtualSegment]
-    pixel_count: int
+    pixel_count: int = Field(
+        description="How many pixels the effect draws: with the gaps, and with "
+        "the mapping copy only the longest segment"
+    )
+    led_count: int = Field(
+        description="How many device pixels the segments light, without the "
+        "gaps; a pixel that two segments share counts once"
+    )
     active: bool
     streaming: bool
     last_effect: str | None
@@ -294,6 +301,7 @@ class Virtual(BaseModel):
             auto_generated=virtual.auto_generated,
             segments=_segments(virtual),
             pixel_count=virtual.pixel_count,
+            led_count=virtual.led_count,
             active=virtual.active,
             streaming=virtual.streaming,
             last_effect=entry.last_effect if entry is not None else None,
