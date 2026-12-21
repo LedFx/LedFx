@@ -1170,8 +1170,16 @@ def _no_answer(error: BaseException) -> str:
 
 
 class OddReply(ValueError):
-    """The device answered something else than it should. Its cause is the
-    ValidationError of the answer, which is not one of the user's settings."""
+    """The device answered something else than it should. The ValidationError
+    of the answer, which is not one of the user's settings, is its cause or,
+    when the answer can hold a token, its bad_answer: a traceback quotes the
+    cause. An answer that is not even JSON has neither."""
+
+    def __init__(
+        self, reason: str, *, bad_answer: ValidationError | None = None
+    ) -> None:
+        super().__init__(reason)
+        self.bad_answer = bad_answer
 
 
 class NotPaired(Exception):
@@ -1309,6 +1317,12 @@ class SerialDevice(Device[OutputT]):
         """Build the output that sends through the open port."""
         raise NotImplementedError
 
+    @override
+    async def _disconnect(self, output: OutputT) -> None:
+        """Close the port, off the loop: the system first waits until the
+        bytes written to it are sent, up to 30 s on Linux."""
+        await self._run_blocking(output.close)
+
 
 def open_serial_port(com_port: str, baudrate: int) -> serial.Serial:
     """Open com_port. A write that blocks for SERIAL_WRITE_TIMEOUT_S
@@ -1429,17 +1443,26 @@ class DeviceManager(RegistryLoader[Device]):
         await asyncio.gather(*(shut_down(device) for device in self._known_devices()))
 
     async def async_initialize_devices(self):
-        tasks = [
-            device.async_initialize()
-            for device in self.values()
-            if hasattr(device, "async_initialize")
+        """Set up the loaded devices, all at once. One that fails is kept,
+        and warned about."""
+        devices = [
+            device for device in self.values() if hasattr(device, "async_initialize")
         ]
-
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-
-        for result in results:
-            if type(result) is ValueError:
-                _LOGGER.warning(result)
+        results = await asyncio.gather(
+            *(device.async_initialize() for device in devices), return_exceptions=True
+        )
+        for device, result in zip(devices, results, strict=True):
+            if isinstance(result, ValidationError):
+                # Its text quotes what the device answered: maybe a token.
+                _LOGGER.warning(
+                    "Device %s: setting it up failed: an unexpected %s",
+                    device.name,
+                    result.title,
+                )
+            elif isinstance(result, BaseException):
+                _LOGGER.warning(
+                    "Device %s: setting it up failed: %s", device.name, result
+                )
 
     async def add(self, device_type: str, config: dict[str, object]) -> Device:
         """add_new_device, with the reason for a refusal: a pydantic

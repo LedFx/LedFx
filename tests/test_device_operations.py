@@ -2,13 +2,14 @@
 config, look its address up again, ping it."""
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from icmplib import Host as PingResult
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from ledfx.devices import Device, DeviceManager, NetworkedDevice
 from ledfx.devices.output_supervisor import OutputNotReady
@@ -120,3 +121,29 @@ async def test_a_host_that_does_not_resolve_is_not_pinged(core: MagicMock) -> No
 async def test_a_device_without_an_address_cannot_be_pinged(core: MagicMock) -> None:
     with pytest.raises(Conflict, match="Device desk has no IP address"):
         await core.devices.ping_device(device_of(core, "desk"))
+
+
+class PanelReply(BaseModel):
+    token: int
+
+
+async def test_a_device_that_fails_to_set_up_at_startup_is_warned_about(
+    core: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Whatever it raises, with the device's name, and without the values
+    a device answered with: they can hold a token."""
+    failures: list[Exception] = [ConnectionError("the bridge did not answer")]
+    try:
+        PanelReply.model_validate({"token": "secret-token"})
+    except ValidationError as error:
+        failures.append(error)
+    strip, matrix = device_of(core, "strip"), device_of(core, "matrix")
+    with (
+        patch.object(strip, "async_initialize", AsyncMock(side_effect=failures[0])),
+        patch.object(matrix, "async_initialize", AsyncMock(side_effect=failures[1])),
+        caplog.at_level(logging.WARNING),
+    ):
+        await core.devices.async_initialize_devices()
+    assert "Strip" in caplog.text and "the bridge did not answer" in caplog.text
+    assert "Matrix" in caplog.text
+    assert "secret-token" not in caplog.text

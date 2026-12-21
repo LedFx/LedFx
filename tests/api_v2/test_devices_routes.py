@@ -553,7 +553,10 @@ async def test_an_odd_reply_of_a_nanoleaf_is_a_503(
         config = {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port}
         resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
     problem = await expect_problem(resp, 503, "unavailable")
-    assert problem["detail"] == ODD_REPLY.format("ValidationError")
+    assert problem["detail"] == (
+        "Wall: something answered, but not like a Nanoleaf (HTTP 200). "
+        "Check its IP address and port"
+    )
 
 
 async def test_a_nanoleaf_that_has_no_leds_is_a_503(v2_client: Client) -> None:

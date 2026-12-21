@@ -3,6 +3,8 @@
 from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
+    from pydantic import ValidationError
+
     from ledfx.core import LedFxCore
 
 
@@ -95,12 +97,19 @@ class NeedsPairing(LedFxError):
 
 class RefusedConfig(Invalid, ValueError):
     """Settings a device can't work with: the named one, or all of them
-    together."""
+    together. bad_answer: see OddReply, when the device's answer told."""
 
-    def __init__(self, detail: str, *, setting: str | None = None) -> None:
+    def __init__(
+        self,
+        detail: str,
+        *,
+        setting: str | None = None,
+        bad_answer: "ValidationError | None" = None,
+    ) -> None:
         loc = ("body", "config")
         super().__init__(detail, loc=loc if setting is None else (*loc, setting))
         self.setting = setting
+        self.bad_answer = bad_answer
 
 
 class AddressInUse(Conflict, ValueError):
