@@ -115,6 +115,7 @@ class SubscribeDuringTheRescan(Rescans):
         super().__init__()
         self.core = core
         self.render_thread: threading.Thread | None = None
+        self.subscribed_during_the_rescan = False
 
     @override
     def _initialize(self) -> None:
@@ -127,6 +128,7 @@ class SubscribeDuringTheRescan(Rescans):
         self.render_thread.start()
         # Time for the subscribe to finish, as it did before.
         self.render_thread.join(timeout=0.2)
+        self.subscribed_during_the_rescan = not self.render_thread.is_alive()
 
 
 def test_an_effect_that_subscribes_during_a_hotplug_refresh_gets_a_stream(
@@ -144,6 +146,7 @@ def test_an_effect_that_subscribes_during_a_hotplug_refresh_gets_a_stream(
     assert rescan.render_thread is not None
     rescan.render_thread.join(timeout=5)
 
+    assert rescan.subscribed_during_the_rescan
     assert len(opens.devices) == opened_before + 1
     assert AudioInputSource._audio_stream_active
 
@@ -305,18 +308,24 @@ class FirstSubscribeDuringTheRescan(Rescans):
         super().__init__()
         self.core = core
         self.render_thread: threading.Thread | None = None
+        self.subscribing = threading.Event()
+        self.waiting_during_the_rescan = False
         self.source_during_the_rescan: AudioInputSource | None = None
+
+    def subscribe(self) -> None:
+        """The render thread: signals, then subscribes."""
+        self.subscribing.set()
+        self.core.audio_service.subscribe(an_effect_callback)
 
     @override
     def _initialize(self) -> None:
         super()._initialize()
-        self.render_thread = threading.Thread(
-            target=self.core.audio_service.subscribe,
-            args=(an_effect_callback,),
-            daemon=True,
-        )
+        self.render_thread = threading.Thread(target=self.subscribe, daemon=True)
         self.render_thread.start()
+        assert self.subscribing.wait(timeout=5)
+        # Time for the subscribe to build its source, were it not waiting.
         self.render_thread.join(timeout=0.2)
+        self.waiting_during_the_rescan = self.render_thread.is_alive()
         self.source_during_the_rescan = self.core.audio_service.source
 
 
@@ -334,6 +343,7 @@ def test_a_first_source_waits_for_a_hotplug_rescan_then_opens(
     assert rescan.render_thread is not None
     rescan.render_thread.join(timeout=5)
 
+    assert rescan.waiting_during_the_rescan
     assert rescan.source_during_the_rescan is None
     assert AudioInputSource._audio_stream_active
 
