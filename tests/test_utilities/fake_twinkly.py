@@ -70,6 +70,8 @@ class FakeTwinkly:
         self.is_reachable = True
         # How many requests it left without an answer for that.
         self.missed_requests = 0
+        # A path whose replies say nothing but their code.
+        self.leaves_out_the_answer_to: str | None = None
         # Seconds a token lasts, as a login says.
         self.token_lasts_s = 14400
         self.booted_at = time.monotonic()
@@ -131,6 +133,8 @@ class FakeTwinkly:
 
     def reply(self, path: str, asked: dict[str, str] | None) -> dict[str, object]:
         """The reply to a GET (asked is None) or a POST of asked."""
+        if path == self.leaves_out_the_answer_to:
+            return {"code": 1000}
         if path == "login":
             self._logins += 1
             self._token = base64.b64encode(self._logins.to_bytes(8)).decode()

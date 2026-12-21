@@ -238,8 +238,8 @@ async def ask_for_real_time(
                 gestalt = UPTIME_REPLY.validate_json(await reply.read())
     except (aiohttp.ClientError, TimeoutError):
         return SessionAnswer.NO_ANSWER
-    except ValueError:  # an odd reply
-        return SessionAnswer.MAY_STREAM
+    except ValueError:
+        return SessionAnswer.UNCLEAR
     slack_s = UPTIME_SLACK_S + UPTIME_SLACK_SHARE * open_for_s
     if gestalt["uptime"] / 1000 < open_for_s - slack_s:
         return SessionAnswer.FORGOT  # it has restarted

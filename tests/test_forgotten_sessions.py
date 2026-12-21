@@ -51,6 +51,7 @@ SILENT = SessionAnswer.NO_ANSWER
 STOPPED = SessionAnswer.STOPPED
 MAY_STREAM = SessionAnswer.MAY_STREAM
 GIVEN_AWAY = SessionAnswer.GIVEN_AWAY
+UNCLEAR = SessionAnswer.UNCLEAR
 # Seconds between two questions. Several frames go out in that time, also
 # on Windows, which can sleep in steps of 16 ms: none would look like a
 # paused LedFx.
@@ -152,6 +153,7 @@ async def watching(
         pytest.param([STREAMS, SILENT, SILENT, STOPPED], id="it stopped while away"),
         pytest.param([MAY_STREAM, SILENT, SILENT, MAY_STREAM], id="it cannot tell"),
         pytest.param([SILENT, SILENT, STOPPED], id="away from the start"),
+        pytest.param([SILENT, SILENT, UNCLEAR, STOPPED], id="unclear at first"),
         pytest.param(
             [STREAMS, STOPPED, STREAMS, SILENT, SILENT, STOPPED],
             id="another app gave it back",
@@ -180,6 +182,10 @@ async def test_a_forgotten_session_is_reported_once(
         pytest.param([STREAMS, SILENT, SILENT, GIVEN_AWAY], id="turned off while away"),
         pytest.param(
             [MAY_STREAM, GIVEN_AWAY, SILENT, SILENT, MAY_STREAM], id="was turned off"
+        ),
+        pytest.param([SILENT, SILENT, UNCLEAR], id="away, then unclear"),
+        pytest.param(
+            [STOPPED, UNCLEAR, SILENT, SILENT, STOPPED], id="had it, then unclear"
         ),
         pytest.param([SILENT], id="it never answers"),
         pytest.param([MAY_STREAM], id="it never says that it streams"),
@@ -281,11 +287,12 @@ async def test_a_nanoleaf_that_was_off_is_asked_for_external_control_again(
 
 
 async def be_away(panel: FakeNanoleaf) -> None:
-    """Leave a few questions without an answer, then answer again."""
+    """Leave a few questions without an answer, then answer as before."""
+    status_before = panel.effect_status
     panel.effect_status = 503
     reads = panel.effect_reads
     await wait_until(lambda: panel.effect_reads > reads + 3)
-    panel.effect_status = 200
+    panel.effect_status = status_before
 
 
 async def test_a_nanoleaf_keeps_an_effect_chosen_in_its_app() -> None:
@@ -327,6 +334,19 @@ async def test_a_nanoleaf_that_names_no_effect_keeps_its_output() -> None:
     async with running_panel(effect_status=404) as (panel, _):
         await wait_until(lambda: panel.effect_reads > 5)
         assert len(panel.commands) == 1
+
+
+@pytest.mark.parametrize(("is_on", "commands"), [(True, 2), (False, 1)])
+async def test_a_nanoleaf_that_names_no_effect_is_started_again_if_it_is_on(
+    is_on: bool, commands: int
+) -> None:
+    async with running_panel(effect_status=404) as (panel, _):
+        await wait_until(lambda: panel.effect_reads > 1)
+        panel.is_on = is_on
+        await be_away(panel)
+        reads = panel.effect_reads
+        await wait_until(lambda: panel.effect_reads > reads + 5)
+        assert len(panel.commands) == commands
 
 
 @pytest.fixture
@@ -444,6 +464,18 @@ async def test_a_twinkly_that_started_as_ledfx_opened_it_has_not_restarted(
     started_at = time.monotonic() - 5
     twinkly.booted_at = started_at + 0.05
     assert await ask_for_real_time(ctrl, started_at) is GIVEN_AWAY
+
+
+@pytest.mark.parametrize("unreadable", ["led/mode", "gestalt"])
+async def test_a_twinkly_that_cannot_be_understood_is_unclear(
+    twinkly: FakeTwinkly, unreadable: str
+) -> None:
+    """Also one that says it was turned off, but not for how long it is up:
+    it may still be starting."""
+    ctrl = await asyncio.to_thread(start_real_time, "127.0.0.1")
+    twinkly.turn_off()
+    twinkly.leaves_out_the_answer_to = unreadable
+    assert await ask_for_real_time(ctrl, time.monotonic()) is UNCLEAR
 
 
 async def test_a_twinkly_whose_clock_runs_slow_has_not_restarted(

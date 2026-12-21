@@ -184,20 +184,24 @@ async def put_udp_command(
 async def ask_for_external_control(
     session: aiohttp.ClientSession, url: str
 ) -> SessionAnswer:
-    """Ask the panel whether it still takes frames over UDP, and if not,
-    whether it is on."""
+    """Ask the panel whether it still takes frames over UDP, and if it does
+    not say so, whether it is on."""
     try:
-        effect = EFFECT_REPLY.validate_json(
-            await read_answer(session, url + "/effects/select")
-        )
+        effect_reply = await read_answer(session, url + "/effects/select")
+        try:
+            effect = EFFECT_REPLY.validate_json(effect_reply)
+        except ValueError:  # firmware that does not know the request, say
+            effect = None
         if effect == EXTERNAL_CONTROL:
             return SessionAnswer.STREAMS
         on = ON_REPLY.validate_json(await read_answer(session, url + "/state/on"))
     except (aiohttp.ClientError, TimeoutError):
         return SessionAnswer.NO_ANSWER
-    except ValueError:  # firmware that does not know the request, say
-        return SessionAnswer.MAY_STREAM
-    return SessionAnswer.STOPPED if on["value"] else SessionAnswer.GIVEN_AWAY
+    except ValueError:
+        return SessionAnswer.UNCLEAR
+    if not on["value"]:
+        return SessionAnswer.GIVEN_AWAY
+    return SessionAnswer.MAY_STREAM if effect is None else SessionAnswer.STOPPED
 
 
 async def read_answer(session: aiohttp.ClientSession, url: str) -> bytes:

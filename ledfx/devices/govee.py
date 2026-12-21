@@ -216,8 +216,8 @@ class GoveeOutput:
             is_on = STATUS_REPLY.validate_json(reply)["msg"]["data"]["onOff"]
         except OSError:
             return SessionAnswer.NO_ANSWER
-        except ValueError:  # an odd reply
-            return SessionAnswer.MAY_STREAM
+        except ValueError:
+            return SessionAnswer.UNCLEAR
         return SessionAnswer.MAY_STREAM if is_on else SessionAnswer.GIVEN_AWAY
 
     def close(self) -> None:

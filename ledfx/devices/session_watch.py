@@ -38,6 +38,8 @@ class SessionAnswer(Enum):
     STOPPED = "stopped"
     # It does not, as somebody turned it off or gave it to another app.
     GIVEN_AWAY = "given away"
+    # It answered with something that can't be read, which tells nothing.
+    UNCLEAR = "unclear"
     NO_ANSWER = "no answer"
 
 
@@ -108,6 +110,10 @@ class SessionWatch:
             if answer is SessionAnswer.NO_ANSWER:
                 unanswered += 1
                 paused |= await self._wait_while_streaming(ASK_AGAIN_S)
+                continue
+            if answer is SessionAnswer.UNCLEAR:
+                # As if it had not been asked: what was seen before still holds.
+                paused |= await self._wait_while_streaming(CHECK_PERIOD_S)
                 continue
             away = unanswered >= self._unanswered_when_away
             forgot = (

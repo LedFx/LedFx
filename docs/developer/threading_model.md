@@ -206,7 +206,8 @@ on the loop. The device never opens or closes it itself.
   paused. A device that stops from one answer to the next was turned off,
   or taken over by another app, and is left alone. A Govee can't tell
   whether it streams: it is reported when it answers that it is on after
-  three questions without an answer.
+  three questions without an answer. An answer that can't be read changes
+  nothing.
 - **Connectionless outputs.** A UDP sender has no connection to lose.
   `ConnectionlessOutput` (`ledfx/devices/native_packet.py`) keeps it
   published when a send fails, and reports only the change: offline at

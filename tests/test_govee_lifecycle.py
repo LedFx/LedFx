@@ -237,6 +237,13 @@ async def test_a_status_question_waits_for_room_to_be_sent() -> None:
     assert output.ask_whether_it_is_on() is SessionAnswer.MAY_STREAM
 
 
+async def test_a_status_that_cannot_be_read_does_not_say_that_it_is_on() -> None:
+    udp = FakeGoveeSocket()
+    udp.status = b"{}"
+    output = GoveeOutput(udp, "127.0.0.1", stretch_to_fit=False)
+    assert output.ask_whether_it_is_on() is SessionAnswer.UNCLEAR
+
+
 async def test_a_govee_whose_streaming_command_cannot_be_sent_is_not_online() -> None:
     sockets = FakeSockets(FakeGoveeSocket())
     sockets.own_send_error = OSError("network is unreachable")
