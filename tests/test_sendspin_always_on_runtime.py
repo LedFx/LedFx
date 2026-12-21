@@ -13,17 +13,29 @@ from ledfx.api.config import ConfigEndpoint
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import AudioConfig, LedFxConfig
 from ledfx.core import LedFxCore
-from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx.effects.audio import (
+    AudioAnalysisSource,
+    AudioInputSource,
+    PortAudioDevices,
+)
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 
 SENDSPIN_DEVICE = {"audio_device": 0, "audio_device_name": "SENDSPIN: living-room"}
 MICROPHONE = {"audio_device": 0, "audio_device_name": "ALSA: mic"}
 
 
+@pytest.fixture
+def no_local_inputs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LedFx as it is when PortAudio did not start."""
+    monkeypatch.setattr("ledfx.effects.audio.sd", None)
+    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
+
+
 def test_sendspin_always_on_default_true():
     assert LedFxConfig().sendspin_always_on is True
 
 
+@pytest.mark.usefixtures("no_local_inputs")
 @pytest.mark.parametrize(
     ("only", "saved_index", "saved_name", "active_index", "active_name"),
     [
@@ -46,7 +58,6 @@ async def test_audio_api_reports_selected_sendspin_server(
     active_name: str,
 ):
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_ONLY", only)
-    monkeypatch.setattr("ledfx.effects.audio.sd", None)
     monkeypatch.setattr("ledfx.effects.audio.WEB_AUDIO_CLIENTS", {})
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_AVAILABLE", True)
     monkeypatch.setattr(
@@ -72,10 +83,10 @@ async def test_audio_api_reports_selected_sendspin_server(
     assert core.config.audio.audio_device_name == saved_name
 
 
+@pytest.mark.usefixtures("no_local_inputs")
 def test_saved_local_input_is_not_a_sendspin_selection(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_ONLY", True)
     monkeypatch.setattr("ledfx.audio_service.SENDSPIN_ONLY", True)
-    monkeypatch.setattr("ledfx.effects.audio.sd", None)
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_AVAILABLE", True)
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {"test": {}})
     core = fake_ledfx({"audio": {"audio_device": 0, "audio_device_name": "ALSA: Mic"}})
@@ -99,12 +110,12 @@ def test_saved_local_input_is_not_a_sendspin_selection(monkeypatch: pytest.Monke
         create.assert_called_once()
 
 
+@pytest.mark.usefixtures("no_local_inputs")
 def test_a_stored_local_name_beats_an_index_now_a_sendspin_server(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Indexes move with the device list: the microphone saved at 0 is still
     the choice when a Sendspin server is listed there."""
-    monkeypatch.setattr("ledfx.effects.audio.sd", None)
     monkeypatch.setattr("ledfx.effects.audio.WEB_AUDIO_CLIENTS", {})
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_AVAILABLE", True)
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {"test": {}})
