@@ -23,7 +23,7 @@ from ledfx.effects.audio import (
     SongSection,
 )
 from ledfx.effects.demand import READ_WITHIN_BLOCKS
-from ledfx.effects.flash_guard import FLASH_AREA, MAX_FLASHES, FlashGuard
+from ledfx.effects.flash_guard import MAX_FLASHES, FlashGuard
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from tests.drop_pulse_helpers import (
     BREAKDOWN,
@@ -218,6 +218,13 @@ def _solid_block(i: int, n: int) -> np.ndarray:
     return lit[:, None] * np.full(3, 255.0 * (i % 8 < 4))
 
 
+def _lit_then_strobe(i: int, n: int) -> np.ndarray:
+    """Dim and drifting for two seconds, as before a drop, then ten a second."""
+    at = i % 180
+    level = 0.16 + 0.035 * np.sin(at / 9) if at < 120 else float(at % 6 < 3)
+    return np.full((n, 3), 255.0 * level)
+
+
 def _corner(i: int, n: int) -> np.ndarray:
     """A solid block of a 16-wide matrix, its top left quarter; on a strip, dots."""
     at = np.arange(n)
@@ -230,7 +237,9 @@ def _sweep(i: int, n: int) -> np.ndarray:
     return lit[:, None] * np.array([0.0, 0.0, 255.0])
 
 
-@pytest.mark.parametrize("draw", [_strobe, _red_bar, _solid_block, _corner, _sweep])
+@pytest.mark.parametrize(
+    "draw", [_strobe, _red_bar, _solid_block, _lit_then_strobe, _corner, _sweep]
+)
 @pytest.mark.parametrize(
     ("n", "rows"), [(30, 1), (60, 1), (144, 1), (300, 1), (256, 16)]
 )
@@ -239,15 +248,31 @@ def test_the_flash_guard_holds_large_flashes_to_three_a_second(
 ) -> None:
     raw = [draw(i, n) for i in range(600)]
     assert most_flashes(raw, rows=rows) > 3
-    idx = np.abs(np.arange(n) - (n - 1) / 2) / (n / 2)
-    guard = FlashGuard(idx, FLASH_AREA, rows)
+    guard = FlashGuard(n, rows)
     held = [guard.apply(px, i / 60, MAX_FLASHES) for i, px in enumerate(raw)]
     assert 1 <= most_flashes(held, rows=rows) <= 3
 
 
+@pytest.mark.parametrize(("n", "rows"), [(1, 1), (30, 1), (150, 1), (256, 16)])
+def test_the_flash_guard_lets_nothing_past_the_count(n: int, rows: int) -> None:
+    """Noise at every pace and size of patch, at odd frame rates."""
+    for seed in range(6):
+        rng = np.random.default_rng(seed)
+        fps = int(rng.choice([30, 60, 90]))
+        guard = FlashGuard(n, rows)
+        level = np.zeros((n, 3))
+        frames = []
+        for i in range(6 * fps):
+            if rng.random() < 0.4:
+                a, b = sorted(rng.integers(0, n + 1, 2))
+                level[a:b] = rng.uniform(0, 255) * rng.uniform(0, 1, 3)
+            level *= rng.choice([1.0, 0.9])
+            frames.append(guard.apply(level, i / fps, MAX_FLASHES))
+        assert most_flashes(frames, fps, rows) <= 3
+
+
 def test_the_flash_guard_leaves_slow_music_alone() -> None:
-    idx = np.abs(np.arange(64) - 31.5) / 32
-    guard = FlashGuard(idx, FLASH_AREA)
+    guard = FlashGuard(64)
     for i in range(300):  # a flash every half second, fading
         px = np.full((64, 3), 255.0 * max(0.0, 1 - (i % 30) / 20))
         np.testing.assert_allclose(guard.apply(px, i / 60, MAX_FLASHES), px)

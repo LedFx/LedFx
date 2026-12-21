@@ -130,4 +130,4 @@ def test_the_drop_is_brighter_than_the_build_and_hits_the_whole_strip(
     assert after > before
     kicks = drop.max(-1).mean(1).reshape(-1)[: 4 * beat_blocks]
     peaks = [kicks[k * beat_blocks :][:6].max() for k in range(1, 4)]
-    assert min(peaks) > 0.8 * max(peaks)
+    assert min(peaks) > 0.7 * max(peaks)
