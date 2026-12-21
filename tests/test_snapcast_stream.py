@@ -304,8 +304,14 @@ def run_stream(
 
 
 def has_played(recorder: Recorder) -> bool:
-    """Whether the audio came, and silence after it."""
-    return bool(recorder.loud()) and recorder.calls[-1][2] == 0
+    """Whether the second half of rising_level() came, and silence after it.
+    Silence alone may be a gap, when a busy machine holds up the server."""
+    loud = recorder.loud()
+    return (
+        bool(loud)
+        and position_of(loud[-1][2]) >= RISING_SECONDS / 2
+        and recorder.calls[-1][2] == 0
+    )
 
 
 def assert_in_sync(
