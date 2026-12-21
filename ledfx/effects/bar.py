@@ -34,6 +34,7 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
         skip_every: Literal[1, 2] = Field(
             1, description="If skipping beats, skip every"
         )
+        invert: bool = Field(False, description="Inverts the phase of the effect.")
 
     config = TypedConfig(Config)
 
@@ -71,29 +72,32 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
         elif self.config.ease_method == "linear":
             x = self.beat_oscillator
 
+        # Inverts the current phase when required; introducing a new variable to not mess with program flow
+        real_phase = self.phase if not self.config.invert else 1 - self.phase
+
         # Compute position of bar start and stop
         if self.config.mode == "wipe":
-            if self.phase == 0:
+            if real_phase == 0:
                 bar_end = x
                 bar_start = 0
-            elif self.phase == 1:
+            elif real_phase == 1:
                 bar_end = 1
                 bar_start = x
 
         elif self.config.mode == "bounce":
             x = x * (1 - self.bar_len)
-            if self.phase == 0:
+            if real_phase == 0:
                 bar_end = x + self.bar_len
                 bar_start = x
-            elif self.phase == 1:
+            elif real_phase == 1:
                 bar_end = 1 - x
                 bar_start = 1 - (x + self.bar_len)
 
         elif self.config.mode == "in-out":
-            if self.phase == 0:
+            if real_phase == 0:
                 bar_end = x
                 bar_start = 0
-            elif self.phase == 1:
+            elif real_phase == 1:
                 bar_end = 1 - x
                 bar_start = 0
 
