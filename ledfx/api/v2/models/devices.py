@@ -5,23 +5,23 @@ looks at type knows the settings in config. One that LedFx could not load is a
 DeviceNotLoaded.
 """
 
-from collections.abc import Mapping, Sequence
-from functools import cache, reduce
-from operator import or_
-from typing import TYPE_CHECKING, Annotated, Literal, Self
+from collections.abc import Sequence
+from functools import partial
+from typing import TYPE_CHECKING, Annotated, Self
 
 from icmplib import Host as PingResult
-from pydantic import BaseModel, ConfigDict, Field, create_model
+from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.models.plugins import (
     DeviceConfigBody,
     Lazy,
+    PluginNotLoaded,
     TypeId,
+    loaded_models,
+    loaded_or_not,
     secrets_set,
     shown_config,
-    state_models,
 )
-from ledfx.configuration.models import DeviceEntry
 from ledfx.virtuals import DeviceRemoval as PlannedRemoval
 
 if TYPE_CHECKING:
@@ -85,44 +85,18 @@ class _LoadedDevice(BaseModel):
     )
 
 
-class DeviceNotLoaded(BaseModel):
+class DeviceNotLoaded(PluginNotLoaded):
     """A stored device that LedFx could not load: its type is not there any
     more, or its settings are unusable. LedFx can't tell which of its settings
     are secret, so it shows none. It can only be shown and deleted."""
-
-    model_config = _CLOSED
-
-    id: str
-    name: str
-    type: str
-    available: Literal[False] = False
-
-    @classmethod
-    def of(cls, entry: DeviceEntry) -> Self:
-        name = entry.config.get("name")
-        shown_name = name if isinstance(name, str) else entry.id
-        return cls(id=entry.id, name=shown_name, type=entry.type)
-
-
-@cache
-def _device_models() -> Mapping[str, type[BaseModel]]:
-    return {
-        type_id: create_model(
-            f"Device_{type_id}", __base__=(state, _LoadedDevice), __module__=__name__
-        )
-        for type_id, state in state_models("device").items()
-    }
-
-
-def _any_device() -> object:
-    loaded = reduce(or_, _device_models().values())
-    return Annotated[loaded, Field(discriminator="type")] | DeviceNotLoaded
 
 
 if TYPE_CHECKING:
     Device = BaseModel
 else:
-    Device = Annotated[object, Lazy(_any_device)]
+    Device = Annotated[
+        object, Lazy(partial(loaded_or_not, "device", _LoadedDevice, DeviceNotLoaded))
+    ]
 
 
 def shown_device(
@@ -130,7 +104,7 @@ def shown_device(
     virtuals: "Sequence[Virtual]",
     own_virtual: "Virtual | None",
 ) -> Device:
-    return _device_models()[device.type].model_construct(
+    return loaded_models("device", _LoadedDevice)[device.type].model_construct(
         id=device.id,
         name=device.name,
         type=device.type,
