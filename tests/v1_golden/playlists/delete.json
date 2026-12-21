@@ -1,0 +1,113 @@
+[
+  {
+    "request": [
+      "DELETE",
+      "/api/playlists",
+      {
+        "id": "day"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Playlist 'day' deleted.\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/playlists",
+      {
+        "id": "day"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Playlist not found\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/playlists",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"id required in JSON body, or use DELETE /api/playlists/{id}\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/playlists",
+      {
+        "id": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"id required in JSON body, or use DELETE /api/playlists/{id}\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/playlists",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"id required in JSON body, or use DELETE /api/playlists/{id}\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/playlists",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"id required in JSON body, or use DELETE /api/playlists/{id}\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/playlists/mixed",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Playlist 'mixed' deleted.\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/playlists/mixed",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Playlist not found\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/playlists",
+      null
+    ],
+    "status": 200,
+    "body": "{\"playlists\": {\"all\": {\"id\": \"all\", \"name\": \"All\", \"items\": [], \"default_duration_ms\": 60000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "stored": {
+      "all": {
+        "id": "all",
+        "name": "All",
+        "items": [],
+        "default_duration_ms": 60000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      }
+    },
+    "startup_playlist_id": "",
+    "save_requested": true
+  }
+]

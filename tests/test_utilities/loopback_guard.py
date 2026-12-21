@@ -14,25 +14,19 @@ modules that open their own sockets (ledfx_senders) are not covered.
 """
 
 import errno
-import json
-import os
 import socket
 import sys
-import traceback
-from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from collections.abc import Iterable
 from ipaddress import IPv4Address, IPv6Address, ip_address
-from pathlib import Path
 
 from typing_extensions import Buffer
 
-# The file that each guarded process appends its refusals to.
-RECORD_VARIABLE = "LEDFX_TEST_REFUSED_TRAFFIC"
+from tests.test_utilities import refusals
+
 _INTERNET = (socket.AF_INET, socket.AF_INET6)
 _LOOKUPS = ("socket.getaddrinfo", "socket.gethostbyname")
 _REVERSE_LOOKUPS = ("socket.gethostbyaddr", "socket.getnameinfo")
 _LOCAL_NAMES = ("", "localhost", "ip6-localhost")
-_STACK_DEPTH = 12
 _IP_MULTICAST_ALL = 49  # Linux's; the socket module does not name it
 
 # What a socket takes as an address.
@@ -66,10 +60,7 @@ def install() -> None:
 
 
 def _refuse(what: str) -> None:
-    stack = "".join(traceback.format_stack()[-_STACK_DEPTH:])
-    refusal = f"{what}, from process {os.getpid()}:\n{stack}"
-    with open(os.environ[RECORD_VARIABLE], "a", encoding="utf-8") as record:
-        record.write(json.dumps(refusal) + "\n")
+    refusals.record(what)
     raise LeavesThisMachine(errno.EPERM, f"tests may not reach other machines: {what}")
 
 
@@ -286,31 +277,3 @@ else:
     ) -> int:
         _check_for_a_name(sock, address)
         return _sendmsg(sock, buffers, ancillary, flags, address)
-
-
-class RefusedTraffic:
-    """What the guard refused, in every guarded process, since it was last
-    asked."""
-
-    def __init__(self, record: Path) -> None:
-        self._record = record
-        self._read_to = 0
-
-    def take(self) -> list[str]:
-        """The refusals that nobody has taken yet."""
-        with self._record.open("rb") as record:
-            record.seek(self._read_to)
-            lines = record.readlines()
-            self._read_to = record.tell()
-        return [json.loads(line) for line in lines]
-
-    @contextmanager
-    def expected(self, what: str) -> Iterator[None]:
-        """For a test of the guard: the block must have what refused, and
-        nothing else."""
-        assert self.take() == []
-        yield
-        refusals = self.take()
-        assert refusals, "nothing was refused"
-        for refusal in refusals:
-            assert what in refusal.partition("\n")[0], refusal

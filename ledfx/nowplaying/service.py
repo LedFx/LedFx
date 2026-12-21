@@ -9,8 +9,6 @@ import hashlib
 import io
 import logging
 import time
-import urllib.parse
-import urllib.request
 
 from PIL import Image
 from pydantic import ValidationError
@@ -46,29 +44,15 @@ from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
     build_browser_request,
+    error_for_log,
     is_allowed_image_extension,
     safe_urlopen,
+    url_for_log,
     validate_pil_image,
     validate_url_safety,
 )
 
 _LOGGER = logging.getLogger(__name__)
-
-
-def _sanitize_url(url: str) -> str:
-    """Return a safe-for-logging version of *url*.
-
-    Strips query strings (which may carry access tokens) and removes
-    any userinfo/credentials from the netloc.
-    """
-    try:
-        parsed = urllib.parse.urlparse(url)
-        netloc = parsed.hostname or ""
-        if parsed.port:
-            netloc = f"{netloc}:{parsed.port}"
-        return urllib.parse.urlunparse((parsed.scheme, netloc, parsed.path, "", "", ""))
-    except Exception:  # noqa: BLE001
-        return "<url>"
 
 
 # Sources that supply their own artwork (e.g. via set_artwork_url).
@@ -246,7 +230,7 @@ class NowPlayingService:
         # Download the image
         data, detected_content_type = self._download_image(url)
         if data is None:
-            _LOGGER.warning("Failed to download artwork from %s", _sanitize_url(url))
+            _LOGGER.warning("Failed to download artwork from %s", url_for_log(url))
             return False
 
         if content_type is None:
@@ -838,14 +822,14 @@ class NowPlayingService:
             Tuple of (data_bytes, content_type) or (None, None) on failure.
         """
         if not is_allowed_image_extension(url):
-            _LOGGER.warning("URL has invalid image extension: %s", _sanitize_url(url))
+            _LOGGER.warning("URL has invalid image extension: %s", url_for_log(url))
             return None, None
 
         is_safe, error_msg = validate_url_safety(url, allow_private=True)
         if not is_safe:
             _LOGGER.warning(
                 "URL blocked for security: %s - %s",
-                _sanitize_url(url),
+                url_for_log(url),
                 error_msg,
             )
             return None, None
@@ -874,13 +858,13 @@ class NowPlayingService:
                     if not validate_pil_image(img):
                         _LOGGER.warning(
                             "Downloaded image failed validation: %s",
-                            _sanitize_url(url),
+                            url_for_log(url),
                         )
                         return None, None
                 except Exception:  # noqa: BLE001
                     _LOGGER.warning(
                         "Downloaded data is not a valid image: %s",
-                        _sanitize_url(url),
+                        url_for_log(url),
                     )
                     return None, None
 
@@ -888,8 +872,8 @@ class NowPlayingService:
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning(
                 "Failed to download artwork from %s: %s",
-                _sanitize_url(url),
-                exc,
+                url_for_log(url),
+                error_for_log(exc),
             )
             return None, None
 

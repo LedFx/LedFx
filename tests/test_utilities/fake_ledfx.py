@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from ledfx.audio_service import AudioService
+from ledfx.client_log import ClientLog
 from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
@@ -23,6 +24,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.config_store.data = LedFxConfig.model_validate(config or {})
     ledfx.config = ledfx.config_store.data
     ledfx.config_store.quarantine_failed = False
+    ledfx.config_store.on_defaults = False
     # Not in safe mode; set config_store.error to enter it. Mock classes are
     # per instance, so the real read_only property reads this mock's error.
     ledfx.config_store.error = None
@@ -33,6 +35,9 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     )
     ledfx.config_store.device_entry.side_effect = partial(
         ConfigStore.device_entry, ledfx.config_store
+    )
+    ledfx.config_store.serialise.side_effect = partial(
+        ConfigStore.serialise, ledfx.config_store
     )
     # The real adds: they append to the real data, and call the mocked
     # request_save.
@@ -56,6 +61,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.audio_service = AudioService(ledfx)
     ledfx.settings = Settings(ledfx)
     ledfx.migration_reports = MigrationReports(ledfx)
+    ledfx.client_log = ClientLog()
     return ledfx
 
 

@@ -60,12 +60,51 @@ class Unavailable(LedFxError):
     problem: ClassVar[str] = "unavailable"
     title: ClassVar[str] = "Unavailable"
 
-    def __init__(self, feature: str) -> None:
-        super().__init__(f"{feature} is not available")
+    def __init__(self, feature: str, reason: str | None = None) -> None:
+        detail = f"{feature} is not available"
+        super().__init__(detail if reason is None else f"{detail}: {reason}")
         self.feature = feature
+        self.reason = reason
 
     def __reduce__(self):
-        return type(self), (self.feature,)
+        return type(self), (self.feature, self.reason)
+
+
+class NotReady(LedFxError):
+    """What was asked can't be done now, and may work later: a device does not
+    answer. The detail says why."""
+
+    status: ClassVar[int] = Unavailable.status
+    problem: ClassVar[str] = Unavailable.problem
+    title: ClassVar[str] = Unavailable.title
+
+
+class NeedsPairing(LedFxError):
+    """The device lets LedFx in only once someone has pressed its button. The
+    detail tells them what to do."""
+
+    status: ClassVar[int] = 409
+    problem: ClassVar[str] = "needs-pairing"
+    title: ClassVar[str] = "Needs pairing"
+
+
+# Refusals of a device's settings. They are ValueErrors too, for the callers
+# that only need to know that LedFx refused: v1, and the searches that add what
+# they find.
+
+
+class RefusedConfig(Invalid, ValueError):
+    """Settings a device can't work with: the named one, or all of them
+    together."""
+
+    def __init__(self, detail: str, *, setting: str | None = None) -> None:
+        loc = ("body", "config")
+        super().__init__(detail, loc=loc if setting is None else (*loc, setting))
+        self.setting = setting
+
+
+class AddressInUse(Conflict, ValueError):
+    """Another device already gets data where this one would."""
 
 
 class SafeMode(LedFxError):

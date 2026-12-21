@@ -1,0 +1,103 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/find_devices",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"name_to_icon\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/find_devices",
+      {
+        "name_to_icon": null
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"name_to_icon\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/find_devices",
+      {
+        "raw": "not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/find_devices",
+      [
+        1,
+        2
+      ]
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body must be a JSON object\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/find_devices",
+      null
+    ],
+    "status": 405,
+    "body": "405: Method Not Allowed"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/find_devices",
+      {
+        "name_to_icon": {
+          "kit": "mdi:knife"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "stored": [
+      {
+        "id": "kitchen",
+        "type": "wled",
+        "config": {
+          "name": "Kitchen",
+          "center_offset": 0,
+          "refresh_rate": 62,
+          "ip_address": "kitchen.test",
+          "sync_mode": "DDP",
+          "timeout": 1,
+          "create_segments": false,
+          "icon_name": "mdi:knife",
+          "pixel_count": 30,
+          "rgbw_led": false
+        }
+      },
+      {
+        "id": "porch",
+        "type": "wled",
+        "config": {
+          "name": "Porch",
+          "center_offset": 0,
+          "refresh_rate": 62,
+          "ip_address": "porch.test",
+          "sync_mode": "DDP",
+          "timeout": 1,
+          "create_segments": false,
+          "icon_name": "wled",
+          "pixel_count": 30,
+          "rgbw_led": false
+        }
+      }
+    ]
+  }
+]

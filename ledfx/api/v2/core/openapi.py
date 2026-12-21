@@ -140,6 +140,8 @@ def _operation(
             no_schema: dict[str, object] = {}  # Binary: any bytes of that media type
             entry["content"] = {binary.media_type: no_schema}
         responses[str(code)] = entry
+    if spec.etag:
+        responses["304"] = {"description": HTTPStatus.NOT_MODIFIED.phrase}
     json_body = route.body_param is not None
     # 403: the origin policy answers before any route runs
     problems = {403, 500} | {error.status for error in spec.errors}

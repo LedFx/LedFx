@@ -1,0 +1,47 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/schemas/nope",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Unknown schema kind: nope\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/schemas/effect",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Unknown schema kind: effect\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/schemas/effects/rainbow",
+      null
+    ],
+    "status": 404,
+    "body": "404: Not Found"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/schemas",
+      {}
+    ],
+    "status": 405,
+    "body": "405: Method Not Allowed"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/schemas/effects",
+      {}
+    ],
+    "status": 405,
+    "body": "405: Method Not Allowed"
+  }
+]

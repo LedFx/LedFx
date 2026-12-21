@@ -1,4 +1,5 @@
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
@@ -235,4 +236,43 @@ async def test_pause_sets_remaining_and_resume_uses_it(tmp_path):
     await asyncio.sleep((rem / 1000.0) + 0.2)
     after = list(core.scenes.activated)
     assert len(after) >= len(before) + 1
+    await manager.stop()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("command", ["next", "restore"])
+async def test_the_time_left_stands_still_while_paused(
+    command: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Also when the pause is not what ended the runner: after a skip, and
+    after the silence scene brought a paused playlist back."""
+    clock = SimpleNamespace(now=1000.0)
+    monkeypatch.setattr(
+        "ledfx.playlists.time", SimpleNamespace(monotonic=lambda: clock.now)
+    )
+    manager = PlaylistManager(fake_ledfx({"playlists": {}, "scenes": {}}))
+    items = [{"scene_id": s, "duration_ms": 60_000} for s in ("s1", "s2")]
+    await manager.create_or_replace({"id": "a", "name": "a", "items": items})
+
+    async def time_left(seconds_later: float) -> object:
+        clock.now += seconds_later
+        await asyncio.sleep(0)
+        return (await manager.get_state())["remaining_ms"]
+
+    await manager.start("a")
+    assert await time_left(10) == 60_000  # the runner starts here
+    assert await time_left(10) == 50_000
+    await manager.pause()
+    if command == "next":
+        await manager.next()
+        left = 60_000
+    else:
+        await manager.restore_checkpoint(manager.recovery_checkpoint())
+        left = 50_000
+
+    assert await time_left(5) == left
+    assert await time_left(5) == left
+    await manager.resume()
+    assert await time_left(0) == left
+    assert await time_left(5) == left - 5_000
     await manager.stop()

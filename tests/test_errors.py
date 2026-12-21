@@ -40,6 +40,12 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
         (Invalid("bad value"), 422, "validation", "bad value"),
         (Unavailable("Spotify"), 503, "unavailable", "Spotify is not available"),
         (
+            Unavailable("mDNS", "Network is unreachable"),
+            503,
+            "unavailable",
+            "mDNS is not available: Network is unreachable",
+        ),
+        (
             SafeMode("config.json is not valid JSON"),
             409,
             "safe-mode",
@@ -72,6 +78,7 @@ def _pickled(error: LedFxError) -> LedFxError:
         NotFound("Virtual", "dj bird"),
         NotFound("Virtual", "a", "b"),
         Unavailable("Spotify"),
+        Unavailable("mDNS", "Network is unreachable"),
         SafeMode("bad json"),
         NameInUse("preset", "calm", "Calm", loc=NAME_IN_BODY),
     ],

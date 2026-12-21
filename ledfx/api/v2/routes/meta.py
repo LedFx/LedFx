@@ -5,6 +5,7 @@ from pathlib import Path
 from aiohttp import hdrs, web
 
 from ledfx.api.v2.core.app import OPENAPI_KEY, V2_PREFIX
+from ledfx.api.v2.core.encode import json_with_etag
 from ledfx.api.v2.core.problem import ProblemError
 from ledfx.api.v2.core.router import Binary, Router
 
@@ -41,14 +42,7 @@ async def get_openapi(request: web.Request) -> web.Response:
     a 304 while the API is unchanged.
     """
     doc = request.app[OPENAPI_KEY]
-    body, digest = doc.body, doc.digest
-    # RFC 9110 13.1.2: "*" matches any current representation.
-    if any(tag.value in (digest, "*") for tag in request.if_none_match or ()):
-        response = web.Response(status=304)
-    else:
-        response = web.Response(body=body, content_type="application/json")
-    response.etag = digest
-    return response
+    return json_with_etag(request, doc.body, doc.digest)
 
 
 # The page and its bundle are served, not part of the contract: renaming them

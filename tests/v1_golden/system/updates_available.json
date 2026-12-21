@@ -1,0 +1,16 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/check_for_updates",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"warning\", \"reason\": \"New LedFx version is available\"}, \"data\": {\"latest_version\": \"99.0.0\", \"release_age\": 3, \"release_url\": \"https://github.com/LedFx/LedFx/releases/tag/v99.0.0\"}}"
+  },
+  {
+    "stops": [],
+    "notified": [],
+    "synced": []
+  }
+]

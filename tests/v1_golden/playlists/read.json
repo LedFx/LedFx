@@ -1,0 +1,135 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/playlists",
+      null
+    ],
+    "status": 200,
+    "body": "{\"playlists\": {\"day\": {\"id\": \"day\", \"name\": \"Day\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 60000}, {\"scene_id\": \"noon\"}, {\"scene_id\": \"dusk\", \"duration_ms\": 180000}], \"default_duration_ms\": 120000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"mixed\": {\"id\": \"mixed\", \"name\": \"Mixed\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 60000}, {\"scene_id\": \"noon\", \"duration_ms\": 120000}], \"default_duration_ms\": 500, \"mode\": \"shuffle\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"tags\": [\"party\"], \"image\": null}, \"all\": {\"id\": \"all\", \"name\": \"All\", \"items\": [], \"default_duration_ms\": 60000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/playlists/day",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"day\", \"name\": \"Day\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 60000}, {\"scene_id\": \"noon\"}, {\"scene_id\": \"dusk\", \"duration_ms\": 180000}], \"default_duration_ms\": 120000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/playlists/mixed",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"mixed\", \"name\": \"Mixed\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 60000}, {\"scene_id\": \"noon\", \"duration_ms\": 120000}], \"default_duration_ms\": 500, \"mode\": \"shuffle\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"tags\": [\"party\"], \"image\": null}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/playlists/Day",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Playlist not found\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/playlists/nope",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Playlist not found\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "state"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": null, \"index\": 0, \"paused\": false}}}"
+  },
+  {
+    "stored": {
+      "day": {
+        "id": "day",
+        "name": "Day",
+        "items": [
+          {
+            "scene_id": "dawn",
+            "duration_ms": 60000
+          },
+          {
+            "scene_id": "noon"
+          },
+          {
+            "scene_id": "dusk",
+            "duration_ms": 180000
+          }
+        ],
+        "default_duration_ms": 120000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      },
+      "mixed": {
+        "id": "mixed",
+        "name": "Mixed",
+        "items": [
+          {
+            "scene_id": "dawn",
+            "duration_ms": 60000
+          },
+          {
+            "scene_id": "noon",
+            "duration_ms": 120000
+          }
+        ],
+        "default_duration_ms": 500,
+        "mode": "shuffle",
+        "timing": {
+          "jitter": {
+            "enabled": true,
+            "factor_min": 2.0,
+            "factor_max": 2.0
+          }
+        },
+        "tags": [
+          "party"
+        ],
+        "image": null
+      },
+      "all": {
+        "id": "all",
+        "name": "All",
+        "items": [],
+        "default_duration_ms": 60000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      }
+    },
+    "startup_playlist_id": "day",
+    "save_requested": false
+  }
+]

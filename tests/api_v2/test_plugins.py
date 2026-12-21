@@ -8,7 +8,7 @@ from typing import get_args
 
 import pytest
 from annotated_types import MaxLen
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from ledfx.api.v2.models.plugins import (
     MAX_TEXT,
@@ -16,14 +16,17 @@ from ledfx.api.v2.models.plugins import (
     EffectConfigBody,
     PluginKind,
     UnknownPlugin,
-    effect_config_partial_union,
-    effect_config_union,
+    config_partial_union,
+    config_union,
     effect_state,
-    effect_state_union,
+    partial_variant,
     plugin_variant,
+    shown_config,
     state_models,
+    state_union,
     variants,
 )
+from ledfx.configuration.fields import secret_fields
 from ledfx.devices import Device
 from ledfx.effects import Effect
 from ledfx.integrations import Integration
@@ -63,9 +66,19 @@ def test_variant_is_strict_closed_and_complete(kind: PluginKind, type_id: str) -
     assert variant is variants(kind)[type_id]
     assert variant.__name__ == f"{PREFIX[kind]}Config_{type_id}"
     ui_keys = set(UI_ONLY_KEYS) if kind == "effect" else set()
-    assert set(variant.model_fields) == set(model.model_fields) | ui_keys
+    # A setting that LedFx finds out itself is no setting in v2, but a secret is.
+    found_out = {
+        name
+        for name in model.model_fields
+        if name not in model.model_json_schema()["properties"]
+    } - secret_fields(model)
+    assert set(variant.model_fields) == (set(model.model_fields) | ui_keys) - found_out
 
-    defaults = _defaults(kind, type_id)
+    defaults = {
+        name: value
+        for name, value in _defaults(kind, type_id).items()
+        if name in variant.model_fields
+    }
     variant.model_validate_json(json.dumps(defaults), strict=True)
 
     with pytest.raises(ValidationError) as unknown:
@@ -120,8 +133,19 @@ def test_state_models_are_named_per_kind() -> None:
     assert state_models("device")[device_type].__name__ == f"DeviceState_{device_type}"
 
 
+@pytest.mark.parametrize(("kind", "type_id"), CASES)
+def test_no_answer_has_a_field_for_a_secret(kind: PluginKind, type_id: str) -> None:
+    secrets = secret_fields(BASES[kind].registry()[type_id].config_model())
+    view = state_models(kind)[type_id].model_fields["config"].annotation
+    assert isinstance(view, type)
+    assert issubclass(view, BaseModel)
+    assert not secrets & set(view.model_fields)
+    # A request can set one.
+    assert secrets <= set(variants(kind)[type_id].model_fields)
+
+
 def test_effect_state_union_is_discriminated_by_type() -> None:
-    adapter: TypeAdapter[object] = TypeAdapter(effect_state_union())
+    adapter: TypeAdapter[object] = TypeAdapter(state_union("effect"))
     state = adapter.validate_json('{"type": "rainbow", "config": {}}', strict=True)
     assert type(state).__name__ == "EffectState_rainbow"
     with pytest.raises(ValidationError) as caught:
@@ -130,15 +154,29 @@ def test_effect_state_union_is_discriminated_by_type() -> None:
 
 
 def test_the_partial_union_accepts_any_subset() -> None:
-    adapter: TypeAdapter[object] = TypeAdapter(effect_config_partial_union())
+    adapter: TypeAdapter[object] = TypeAdapter(config_partial_union("effect"))
     adapter.validate_json("{}", strict=True)
     adapter.validate_json('{"speed": 2.0}', strict=True)
+
+
+def test_a_view_has_no_text_limit() -> None:
+    """A stored text is shown as it is, however long."""
+    long_text = "a" * (MAX_TEXT + 1)
+    view = type(shown_config("device", "ddp", {}))
+    assert view.model_validate({"name": long_text, "ip_address": "192.0.2.1"})
+
+
+def test_a_partial_copy_shows_no_defaults() -> None:
+    """A TypeScript client made from the spec has to send what has a default."""
+    for variant in variants("device").values():
+        schema = partial_variant(variant).model_json_schema()
+        assert not [k for k, v in schema["properties"].items() if "default" in v]
 
 
 def test_the_partial_union_reuses_variants_with_nothing_required() -> None:
     # Every effect setting has a default, so each variant already takes any
     # subset: the PATCH body documents the variants, not a copy of each.
-    assert get_args(effect_config_partial_union()) == get_args(effect_config_union())
+    assert get_args(config_partial_union("effect")) == get_args(config_union("effect"))
 
 
 def test_effect_state_of_a_registered_type_keeps_declared_keys() -> None:
@@ -161,7 +199,7 @@ def test_an_unregistered_stored_type_is_an_unknown_plugin() -> None:
 
 
 def test_the_partial_documents_no_null_and_refuses_it() -> None:
-    adapter: TypeAdapter[object] = TypeAdapter(effect_config_partial_union())
+    adapter: TypeAdapter[object] = TypeAdapter(config_partial_union("effect"))
     adapter.validate_json("{}", strict=True)
     with pytest.raises(ValidationError):
         adapter.validate_json('{"speed": null}')

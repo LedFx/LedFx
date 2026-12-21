@@ -437,10 +437,3 @@ async def test_e131_waits_for_destination_before_starting_sender() -> None:
         assert device.destination is None
         device.deactivate()
         await settle(device)
-
-
-def test_update_checker_is_a_class() -> None:
-    # A decorator orphaned by a deleted function once wrapped it in lru_cache.
-    from ledfx.utils import UpdateChecker
-
-    assert isinstance(UpdateChecker, type)

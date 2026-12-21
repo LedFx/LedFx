@@ -11,6 +11,7 @@ from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.configuration.models import Scene
 from ledfx.playlists import PlaylistManager
+from ledfx.preset_manager import ListedPreset, PresetManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -28,6 +29,7 @@ class MockLedFx:
         self.events = MagicMock()
         self.integrations = MagicMock()
         self.playlists = PlaylistManager(self)
+        self.presets = PresetManager(fake)
         self.scenes = SceneManager(self)
 
 
@@ -203,8 +205,10 @@ class TestScenesEndpointGet(AioHTTPTestCase):
             },
         }
 
-        with patch("ledfx.api.scenes.find_matching_preset") as mock_find:
-            mock_find.return_value = ("cool-preset", "ledfx_presets")
+        with patch.object(PresetManager, "matching") as mock_find:
+            mock_find.return_value = ListedPreset(
+                "bars", "cool-preset", "Cool", True, {}
+            )
 
             resp = await self.client.get("/api/scenes")
 
@@ -294,8 +298,10 @@ class TestSceneEndpointGet(AioHTTPTestCase):
                 },
             }
         )
-        with patch("ledfx.api.scenes.find_matching_preset") as mock_find:
-            mock_find.return_value = ("rainbow-preset", "user_presets")
+        with patch.object(PresetManager, "matching") as mock_find:
+            mock_find.return_value = ListedPreset(
+                "scroll", "rainbow-preset", "Mine", False, {}
+            )
 
             resp = await self.client.get("/api/scenes/my-scene")
 

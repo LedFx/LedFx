@@ -24,6 +24,10 @@ class PortAudioError(Exception):
     pass
 
 
+class default:
+    device = {"input": -1, "output": -1}
+
+
 def query_hostapis():
     return ({"name": "Fake PortAudio"},)
 
@@ -50,6 +54,26 @@ def run_with_stub(tmp_path: Path, code: str) -> str:
     )
     assert result.returncode == 0, result.stdout + result.stderr
     return result.stdout
+
+
+def test_sendspin_only_skips_working_portaudio_and_web_audio(tmp_path: Path) -> None:
+    (tmp_path / "portaudio-up").touch()
+    run_with_stub(
+        tmp_path,
+        """
+        import os
+        import sys
+        os.environ["LEDFX_SENDSPIN_ONLY"] = "1"
+        from ledfx.effects import audio
+
+        audio.WEB_AUDIO_CLIENTS["browser-tab"] = None
+        audio.SENDSPIN_AVAILABLE = True
+        audio.SENDSPIN_SERVERS["test"] = {"server_url": "ws://test/sendspin"}
+        assert audio._load_sounddevice() is None
+        assert "sounddevice" not in sys.modules
+        assert audio.AudioInputSource.input_devices() == {0: "SENDSPIN: test"}
+        """,
+    )
 
 
 def test_imports_and_lists_only_non_portaudio_sources(tmp_path: Path) -> None:

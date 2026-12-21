@@ -97,7 +97,7 @@
     },
     "beat_advance_ms": {
      "default": 0,
-     "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms, without the time your audio takes to reach LedFx, so tune it by eye: raise it while beat effects light late.",
+     "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms on a test rig without a camera. The time your audio takes to reach LedFx was not measured, so tune it by eye: raise it while beat effects light late.",
      "maximum": 200,
      "minimum": 0,
      "title": "Beat Advance Ms",
@@ -657,7 +657,7 @@
       },
       "beat_advance_ms": {
        "default": 0,
-       "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms, without the time your audio takes to reach LedFx, so tune it by eye: raise it while beat effects light late.",
+       "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms on a test rig without a camera. The time your audio takes to reach LedFx was not measured, so tune it by eye: raise it while beat effects light late.",
        "maximum": 200,
        "minimum": 0,
        "title": "Beat Advance Ms",

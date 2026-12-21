@@ -127,6 +127,38 @@ def test_add_stores_saves_and_fires(ledfx: MagicMock) -> None:
     assert event.virtual_id == "k-che-1"
 
 
+def test_add_with_segments_stores_them(ledfx: MagicMock) -> None:
+    segments = [Segment("strip", 0, 9, True), Segment("matrix", 8, 15, False)]
+    virtual = ledfx.virtuals.add(VirtualConfig(name="Shelf"), segments)
+    assert virtual.pixel_count == 18
+    assert virtual.segments == [["strip", 0, 9, True], ["matrix", 8, 15, False]]
+    assert ledfx.config.virtuals[-1].id == virtual.id
+    assert ledfx.config.virtuals[-1].segments == virtual.segments
+    assert virtual.active is False
+    # An effect fits the new pixels at once.
+    ledfx.virtuals.set_effect(virtual.id, "rainbow", None)
+    assert virtual.active_effect.pixel_count == 18
+
+
+def test_a_virtual_whose_segments_fail_is_not_added(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Something the check does not foresee: no half-made virtual stays."""
+
+    def fail(_virtual: Virtual) -> None:
+        raise RuntimeError("no remap")
+
+    monkeypatch.setattr(Virtual, "_compile_device_remap", fail)
+    ledfx.events.fire_event.reset_mock()
+    before = entry_ids(ledfx)
+    with pytest.raises(RuntimeError, match="no remap"):
+        ledfx.virtuals.add(VirtualConfig(name="Shelf"), [Segment("strip", 0, 9, False)])
+    assert entry_ids(ledfx) == before
+    assert ledfx.virtuals.get(VirtualIdStr("shelf")) is None
+    ledfx.config_store.request_save.assert_not_called()
+    ledfx.events.fire_event.assert_not_called()
+
+
 @pytest.mark.parametrize("name", ["oneshot", "Force Color"])
 def test_add_refuses_a_reserved_id(ledfx: MagicMock, name: str) -> None:
     before = entry_ids(ledfx)

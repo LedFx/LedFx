@@ -13,6 +13,7 @@ from typing import Concatenate, ParamSpec, TypeVar
 
 from ledfx.utilities.gradient_extraction import extract_gradient_metadata
 from ledfx.utilities.image_utils import get_image_metadata
+from ledfx.utilities.security_utils import url_for_log
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -134,10 +135,10 @@ class ImageCache:
                 entry["last_accessed"] = datetime.now(UTC).isoformat()
                 entry["access_count"] = entry.get("access_count", 0) + 1
                 self._save_metadata()
-                _LOGGER.debug("Cache hit for %s", url)
+                _LOGGER.debug("Cache hit for %s", url_for_log(url))
                 return cache_path
 
-        _LOGGER.debug("Cache miss for %s", url)
+        _LOGGER.debug("Cache miss for %s", url_for_log(url))
         return None
 
     def put(
@@ -205,7 +206,7 @@ class ImageCache:
             except Exception as e:  # noqa: BLE001
                 _LOGGER.warning(
                     "Failed to extract gradients for %s: %s",
-                    url,
+                    url_for_log(url),
                     e,
                     exc_info=False,
                 )
@@ -259,7 +260,7 @@ class ImageCache:
             self._save_metadata()
             self._enforce_limits()
 
-        _LOGGER.info("Cached image from %s (%s bytes)", url, len(data))
+        _LOGGER.info("Cached image from %s (%s bytes)", url_for_log(url), len(data))
 
     def _enforce_limits(self):
         """Evict LRU entries if cache exceeds size or count limits."""
@@ -282,7 +283,7 @@ class ImageCache:
 
             _LOGGER.info(
                 "Evicting LRU cache entry: %s",
-                self.metadata["cache_entries"][lru_key]["url"],
+                url_for_log(self.metadata["cache_entries"][lru_key]["url"]),
             )
             self._delete(lru_key)
             evicted = True
@@ -321,7 +322,9 @@ class ImageCache:
         """
         cache_key = self._generate_cache_key(url, params)
         if cache_key in self.metadata["cache_entries"]:
-            _LOGGER.info("Deleting cached image: %s (params: %s)", url, params)
+            _LOGGER.info(
+                "Deleting cached image: %s (params: %s)", url_for_log(url), params
+            )
             self._delete(cache_key)
             self._save_metadata()
             return True
@@ -354,7 +357,9 @@ class ImageCache:
 
         if deleted_count > 0:
             self._save_metadata()
-            _LOGGER.info("Deleted %s cache entries for URL: %s", deleted_count, url)
+            _LOGGER.info(
+                "Deleted %s cache entries for URL: %s", deleted_count, url_for_log(url)
+            )
 
         return deleted_count
 

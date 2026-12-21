@@ -18,9 +18,11 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.core import LedFxCore
 from ledfx.devices.dummy import NoOutput
 from ledfx.errors import Conflict
+from ledfx.events import Event
 from ledfx.integrations.mqtt import MQTT
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.log_queue import LogQueue
+from ledfx.playlists import PlaylistManager
 from ledfx.silence_scene import SilenceSceneController
 from tests.test_missing_own_virtuals import write_config
 from tests.test_utilities.mqtt_message import mqtt_message
@@ -216,8 +218,40 @@ def test_a_playing_playlist_ends_with_ledfx(
     exit_code: int,
 ) -> None:
     core = make_core({"startup_playlist_id": "show"})
+    stopped_by_ledfx: list[bool] = []
+
+    def note_stop(event: Event) -> None:
+        stopped_by_ledfx.append(event._automated)
+
+    core.events.add_listener(note_stop, Event.PLAYLIST_STOPPED)
 
     run_and_stop(core, monkeypatch, exit_code, next_scene_is_due)
+
+    assert any(frame.any() for frame in sent), "the playlist never lit the strip"
+    assert not sent[-1].any()
+    # A user's stop would make the silence scene forget the playlist.
+    assert stopped_by_ledfx == [True]
+
+
+def test_a_playlist_that_fails_to_stop_does_not_keep_the_lights_on(
+    make_core: Callable[[dict[str, object]], LedFxCore],
+    sent: list[NDArray[np.generic]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    core = make_core({"startup_playlist_id": "show"})
+    stop_playlist = PlaylistManager.stop
+
+    async def fail_once_ledfx_stops(playlists: PlaylistManager) -> None:
+        if core.stopping:
+            raise KeyError("show")
+        await stop_playlist(playlists)
+
+    monkeypatch.setattr(PlaylistManager, "stop", fail_once_ledfx_stops)
+
+    async def a_scene_is_due(core: LedFxCore) -> None:
+        await asyncio.sleep(0.7)
+
+    run_and_stop(core, monkeypatch, 3, a_scene_is_due)
 
     assert any(frame.any() for frame in sent), "the playlist never lit the strip"
     assert not sent[-1].any()

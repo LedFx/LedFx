@@ -17,8 +17,9 @@ from ledfx.devices.addresses import address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
 
 # from ledfx.events import Event
-from ledfx.integrations import Integration, Status, StoredData
+from ledfx.integrations import Integration, StoredData
 from ledfx.loop_thread import start_on_loop
+from ledfx.utilities.security_utils import host_for_people
 
 # import time
 # import os
@@ -28,6 +29,11 @@ if TYPE_CHECKING:
     from ledfx.scenes import SceneManager
 
 _LOGGER = logging.getLogger(__name__)
+
+# Seconds to wait for QLC+ to answer the close of its websocket.
+WEBSOCKET_CLOSE_TIMEOUT = 5
+# Seconds from a failed attempt to connect to the next one.
+RETRY_AFTER = 5
 
 
 def with_id_of_named_scene(
@@ -455,18 +461,27 @@ class QLC(Integration):
             # A newer attempt may have connected meanwhile; leave its status.
             if generation == self._connect_generation:
                 _LOGGER.warning("QLC+ %s: %s", self.name, e)
-                self._status = Status.DISCONNECTED
+                self._give_up(e.told or f"No answer from {self._shown_address()}")
             return
         if generation != self._connect_generation:
             return
         domain = f"{address_text(resolved_ip)}:{self.config.port}"
         url = f"http://{domain}/qlcplusWS"
         if self._client is None:
-            self._client = QLCWebsocketClient(url, domain)
+            self._client = QLCWebsocketClient(url, domain, self._connect_failed)
         self._cancel_connect()
         self._connect_task = asyncio.create_task(self._client.connect())
         if await self._connect_task and generation == self._connect_generation:
             await super().connect(f"Connected to QLC+ websocket at {domain}")
+
+    def _connect_failed(self, error: aiohttp.ClientError) -> None:
+        """An attempt to connect failed; the client tries again."""
+        if isinstance(
+            error, (aiohttp.ClientConnectorError, aiohttp.ServerTimeoutError)
+        ):
+            self._failed(f"No answer from {self._shown_address()}")
+        else:
+            self._failed(f"{self._shown_address()} did not answer as QLC+ does")
 
     async def disconnect(self):
         self._connect_generation += 1
@@ -484,10 +499,19 @@ class QLC(Integration):
     async def deactivate(self):
         # The base class fires disconnect() and forgets it, but an update
         # destroys this integration straight after deactivating it.
-        _LOGGER.info("Deactivating %s integration", self.name)
-        self._active = False
-        self._status = Status.DISCONNECTING
+        self._begin_deactivating()
         await self.disconnect()
+
+    @property
+    @override
+    def address(self) -> str | None:
+        return host_for_people(self.config.ip_address)
+
+    @override
+    def release(self) -> None:
+        for _event_type, _event_filter, remove_listener in self._listeners:
+            remove_listener()
+        self._listeners = []
 
     async def on_delete(self):
         await self.disconnect()
@@ -499,9 +523,16 @@ class QLC(Integration):
 
 
 class QLCWebsocketClient:
-    def __init__(self, url, domain):
+    def __init__(
+        self,
+        url: str,
+        domain: str,
+        connect_failed: Callable[[aiohttp.ClientError], None],
+    ) -> None:
+        """connect_failed hears of each attempt to connect that failed."""
         super().__init__()
         self.websocket = None
+        self._connect_failed = connect_failed
         self.url = url
         self.domain = domain
         self.session = aiohttp.ClientSession()
@@ -514,10 +545,14 @@ class QLCWebsocketClient:
                 # self.websocket = await self.ws_connect(self.url)
                 return True
             except aiohttp.ClientError as e:
+                self._connect_failed(e)
                 _LOGGER.info(
-                    "Connection to %s failed (%s). Retrying in 5s...", self.domain, e
+                    "Connection to %s failed (%s). Retrying in %ss...",
+                    self.domain,
+                    e,
+                    RETRY_AFTER,
                 )
-                await asyncio.sleep(5)
+                await asyncio.sleep(RETRY_AFTER)
             except asyncio.CancelledError:
                 return False
 
@@ -526,7 +561,7 @@ class QLCWebsocketClient:
             if self.websocket is not None:
                 # close() can wait on the transport indefinitely; the session
                 # must be closed either way.
-                async with asyncio.timeout(5):
+                async with asyncio.timeout(WEBSOCKET_CLOSE_TIMEOUT):
                     await self.websocket.close()
         except TimeoutError:
             _LOGGER.warning("Timed out closing the QLC+ websocket at %s", self.domain)

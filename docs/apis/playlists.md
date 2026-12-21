@@ -53,7 +53,7 @@ A **Playlist** is an ordered collection of **scene references** (by `scene_id`) 
 - `items[*]` *(array of objects)*:
   - `scene_id` *(string, required)*: Existing scene identifier.
   - `duration_ms` *(int, optional)*: Overrides default duration for this item.
-  - **Empty list**: If `items` is an empty array `[]`, the playlist will dynamically resolve to all available scenes at start time. This allows a "play all scenes" playlist that automatically includes new scenes without manual updates.
+  - **Empty list**: If `items` is an empty array `[]`, the playlist will dynamically resolve to all available scenes at start time. This allows a "play all scenes" playlist that automatically includes new scenes without manual updates. A scene made while it plays joins at the next start.
 - `default_duration_ms` *(int, optional)*: Used when an item omits `duration_ms`. If both are absent, the server enforces a minimum/default behavior (implementation enforces a minimum of 500ms per item).
 - `mode` *(string)*: `"sequence"` (in order) or `"shuffle"` (randomized once per cycle).
 - `timing.jitter.enabled` *(bool, optional)*: Toggle per-transition duration randomization.
@@ -108,6 +108,17 @@ A **Playlist** is an ordered collection of **scene references** (by `scene_id`) 
 ## POST `/api/playlists` - Create/Replace (Upsert)
 
 Creates a new playlist or replaces an existing one with the same `id`.
+
+A change to the playlist that is playing counts at once:
+
+- The current scene plays on while it is still in the list, wherever it moved. A new duration counts from when it began; when that is over already, the next scene starts.
+- When the current scene is no longer in the list, the next one that still is starts.
+- An empty `items` plays every scene from then on.
+- In shuffle mode, what has played this round doesn't come again before the next one. New scenes are mixed into what is to come.
+- A paused playlist stays paused, and the lights stay as they are.
+- A `mode` or `timing` given at the start holds until the stop, or until the playlist's own `mode` or `timing` changes.
+
+A deleted scene leaves the playing playlist in the same way.
 
 ### Request Body
 

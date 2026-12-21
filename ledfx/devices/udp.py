@@ -29,6 +29,8 @@ SUPPORTED_PACKETS: list[str] = list(get_args(UDPPacketType))
 class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
     """Generic UDP Realtime device support"""
 
+    NAME = "UDP Realtime"
+
     class Config(NetworkedDevice.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(
             1,

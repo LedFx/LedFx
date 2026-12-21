@@ -1,0 +1,887 @@
+"""/api/v2/devices over the real DeviceManager and VirtualManager, on a fake
+network (tests/test_utilities/devices_core.py)."""
+
+import json
+from collections.abc import AsyncIterator
+from typing import NotRequired, TypedDict
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from icmplib import Host
+
+from ledfx.devices import Device, DeviceManager, NetworkedDevice
+from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
+from ledfx.devices.dummy import DummyDevice
+from ledfx.devices.hue import HueDevice
+from ledfx.errors import SafeMode
+from ledfx.utils import WLED
+from tests.api_v2.virtuals_client import (
+    Client,
+    core_of,
+    expect_problem,
+)
+from tests.test_utilities.devices_core import (
+    NO_PERMISSION_ADDRESS,
+    STRIP_ADDRESS,
+    devices_core,
+)
+from tests.test_utilities.fake_nanoleaf import running_nanoleaf
+from tests.test_utilities.virtuals_core import enter_safe_mode
+
+D = "/api/v2/devices"
+DESK = "dev_desk000000"
+STRIP = "dev_str1p00000"
+ATTIC = "dev_att1c00000"
+GARAGE = "dev_garage0000"
+TREE = "dev_tree000000"
+ARCH = "dev_arch000000"
+SERIAL = "dev_ser1a10000"
+PANELS = "dev_pane1s0000"
+GONE = "dev_gane000000"
+BRIDGE = "dev_br1dge0000"
+DESK_LIGHT = "vrt_desk000000"
+STRIP_LIGHT = "vrt_str1p00000"
+SHELF = "vrt_she1f00000"
+EDGE = "vrt_edge000000"
+NO_DEVICE = "dev_gh0st00000"
+
+SECRET = "do-not-show"
+ODD_REPLY = "The device did not answer as expected ({})"
+
+CONFIG: dict[str, object] = {
+    "devices": [
+        {
+            "id": DESK,
+            "type": "dummy",
+            "config": {"name": "Desk", "pixel_count": 10},
+        },
+        {
+            "id": STRIP,
+            "type": "ddp",
+            "config": {
+                "name": "Strip",
+                "ip_address": STRIP_ADDRESS,
+                "pixel_count": 20,
+            },
+        },
+        {
+            "id": ATTIC,
+            "type": "ddp",
+            "config": {"name": "Attic", "ip_address": "gone.invalid"},
+        },
+        {
+            "id": GARAGE,
+            "type": "ddp",
+            "config": {"name": "Garage", "ip_address": NO_PERMISSION_ADDRESS},
+        },
+        {
+            "id": TREE,
+            "type": "e131",
+            "config": {
+                "name": "Tree",
+                "transmission": "multicast",
+                "universe": 1,
+                "pixel_count": 400,
+            },
+        },
+        {
+            "id": ARCH,
+            "type": "e131",
+            "config": {"name": "Arch", "transmission": "multicast", "universe": 10},
+        },
+        {
+            "id": SERIAL,
+            "type": "adalight",
+            "config": {"name": "Serial", "com_port": "/dev/ttyTEST0"},
+        },
+        {"id": GONE, "type": "gone", "config": {"name": "Old", "x": 1}},
+        {
+            "id": BRIDGE,
+            "type": "hue",
+            "config": {
+                "name": "Bridge",
+                "ip_address": "127.0.0.7",
+                "group_name": "Living room",
+                "username": SECRET,
+                "clientkey": SECRET,
+            },
+        },
+        {
+            "id": PANELS,
+            "type": "nanoleaf",
+            "config": {
+                "name": "Panels",
+                "ip_address": "127.0.0.8",
+                "auth_token": SECRET,
+            },
+        },
+    ],
+    "virtuals": [
+        {
+            "id": DESK_LIGHT,
+            "is_device": DESK,
+            "config": {"name": "Desk"},
+            "segments": [[DESK, 0, 4, False], [DESK, 5, 9, False]],
+            "effect": {"type": "singleColor", "config": {}},
+        },
+        {
+            "id": STRIP_LIGHT,
+            "is_device": STRIP,
+            "config": {"name": "Strip"},
+            "segments": [[STRIP, 0, 19, False]],
+        },
+        {
+            "id": SHELF,
+            "config": {"name": "Shelf"},
+            "segments": [[STRIP, 0, 4, False], [DESK, 0, 4, False]],
+        },
+        {
+            "id": EDGE,
+            "config": {"name": "Edge"},
+            "segments": [[STRIP, 5, 9, False]],
+        },
+    ],
+}
+
+
+class DeviceJson(TypedDict):
+    """A device as the routes show it (Device_<type> or DeviceNotLoaded)."""
+
+    id: str
+    name: str
+    type: str
+    config: NotRequired[dict[str, object]]
+    online: NotRequired[bool]
+    address: NotRequired[str | None]
+    pixel_count: NotRequired[int]
+    virtuals: NotRequired[list[str]]
+    active_virtuals: NotRequired[list[str]]
+    own_virtual_id: NotRequired[str | None]
+    secrets_set: NotRequired[list[str]]
+    available: NotRequired[bool]
+
+
+@pytest.fixture
+async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
+    async for core in devices_core(monkeypatch, CONFIG):
+        yield core
+
+
+async def get(client: Client, device_id: str) -> DeviceJson:
+    resp = await client.get(f"{D}/{device_id}")
+    assert resp.status == 200, await resp.text()
+    device: DeviceJson = await resp.json()
+    return device
+
+
+async def add(client: Client, type_id: str, **config: object) -> DeviceJson:
+    resp = await client.post(D, json={"type": type_id, "config": config})
+    assert resp.status == 201, await resp.text()
+    device: DeviceJson = await resp.json()
+    return device
+
+
+# Reading
+
+
+async def test_the_list_shows_every_device_as_its_own_get_does(
+    v2_client: Client,
+) -> None:
+    resp = await v2_client.get(D)
+    assert resp.status == 200, await resp.text()
+    devices: list[DeviceJson] = await resp.json()
+    assert [device["id"] for device in devices] == [
+        DESK,
+        STRIP,
+        ATTIC,
+        GARAGE,
+        TREE,
+        ARCH,
+        SERIAL,
+        BRIDGE,
+        PANELS,
+        GONE,
+    ]
+    for device in devices:
+        assert await get(v2_client, device["id"]) == device
+
+
+async def test_a_device(v2_client: Client) -> None:
+    device = await get(v2_client, DESK)
+    config = device.pop("config")
+    assert device == {
+        "id": DESK,
+        "name": "Desk",
+        "type": "dummy",
+        "online": True,
+        "address": None,
+        "pixel_count": 10,
+        # Once, though it has two segments there.
+        "virtuals": [DESK_LIGHT, SHELF],
+        "active_virtuals": [DESK_LIGHT],
+        "own_virtual_id": DESK_LIGHT,
+        "secrets_set": [],
+    }
+    assert config["name"] == "Desk"
+
+
+@pytest.mark.parametrize(
+    ("device_id", "address"),
+    [
+        (STRIP, STRIP_ADDRESS),
+        (ATTIC, "gone.invalid"),
+        (TREE, "universes 1-3"),
+        (ARCH, "universe 10"),
+        (SERIAL, "/dev/ttyTEST0"),
+        (DESK, None),
+    ],
+)
+async def test_the_address_is_for_people(
+    v2_client: Client, device_id: str, address: str | None
+) -> None:
+    assert (await get(v2_client, device_id))["address"] == address
+
+
+async def test_a_stored_name_that_is_no_text_is_not_shown(v2_client: Client) -> None:
+    entry = core_of(v2_client).config_store.device_entry(GONE)
+    entry.config["name"] = {"auth_token": SECRET}
+    assert (await get(v2_client, GONE))["name"] == GONE
+
+
+async def test_a_device_that_did_not_load_shows_no_settings(v2_client: Client) -> None:
+    """LedFx can't know which of them are secret."""
+    assert await get(v2_client, GONE) == {
+        "id": GONE,
+        "name": "Old",
+        "type": "gone",
+        "available": False,
+    }
+
+
+# Secrets
+
+
+@pytest.mark.parametrize(
+    ("device_id", "names"),
+    [(BRIDGE, ["clientkey", "username"]), (PANELS, ["auth_token"]), (DESK, [])],
+)
+async def test_answers_name_the_secrets_and_never_show_them(
+    v2_client: Client, device_id: str, names: list[str]
+) -> None:
+    device = await get(v2_client, device_id)
+    assert device["secrets_set"] == names
+    assert not set(names) & set(device["config"])
+
+
+async def test_no_answer_holds_a_secret(v2_client: Client) -> None:
+    answers = [await v2_client.get(D)]
+    for device_id in (BRIDGE, PANELS):
+        path = f"{D}/{device_id}"
+        change = {"config": {"center_offset": 1}}
+        answers += [
+            await v2_client.get(path),
+            await v2_client.patch(path, json=change),
+            await v2_client.patch(path, json={"config": {"nosuch": SECRET}}),
+            await v2_client.get(f"{path}/removal"),
+        ]
+    for answer in answers:
+        assert SECRET not in await answer.text()
+
+
+@pytest.mark.parametrize(
+    ("device_id", "name"),
+    [(BRIDGE, "username"), (BRIDGE, "clientkey"), (PANELS, "auth_token")],
+)
+async def test_a_secret_is_kept_until_it_is_sent(
+    v2_client: Client, device_id: str, name: str
+) -> None:
+    def stored() -> object:
+        return core_of(v2_client).config_store.device_entry(device_id).config.get(name)
+
+    async def change(config: dict[str, object]) -> DeviceJson:
+        resp = await v2_client.patch(f"{D}/{device_id}", json={"config": config})
+        assert resp.status == 200, await resp.text()
+        device: DeviceJson = await resp.json()
+        assert name not in device["config"]
+        return device
+
+    assert name in (await change({"center_offset": 1}))["secrets_set"]
+    assert stored() == SECRET
+    assert name in (await change({name: "another"}))["secrets_set"]
+    assert stored() == "another"
+    for empty in ("", None):
+        await change({name: "another"})
+        assert name not in (await change({name: empty}))["secrets_set"]
+        assert not stored()
+
+
+async def test_what_ledfx_found_out_itself_is_not_a_setting(
+    v2_client: Client,
+) -> None:
+    """A WLED's LED count is the device's pixel_count, and not in config."""
+    kitchen = await add(v2_client, "wled", ip_address="wled.test")
+    assert kitchen["pixel_count"] == 30
+    assert "pixel_count" not in kitchen["config"]
+    resp = await v2_client.patch(
+        f"{D}/{kitchen['id']}", json={"config": {"pixel_count": 5}}
+    )
+    body = await expect_problem(resp, 422, "validation")
+    assert body["errors"][0]["loc"] == ["body", "config", "pixel_count"]
+
+
+# Adding
+
+
+async def test_add_answers_with_the_device_and_its_virtual(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    resp = await v2_client.post(
+        D, json={"type": "dummy", "config": {"name": "Lamp", "pixel_count": 5}}
+    )
+    assert resp.status == 201, await resp.text()
+    lamp: DeviceJson = await resp.json()
+    assert resp.headers["Location"] == f"{D}/{lamp['id']}"
+    assert await get(v2_client, lamp["id"]) == lamp
+    own_virtual = core.virtuals.own_virtual(lamp["id"])
+    assert own_virtual is not None
+    assert lamp["own_virtual_id"] == own_virtual.id
+    core.config_store.request_save.assert_called()
+
+
+async def test_a_wled_needs_its_address_only(v2_client: Client) -> None:
+    kitchen = await add(v2_client, "wled", ip_address="wled.test")
+    assert (kitchen["name"], kitchen["address"]) == ("Kitchen", "wled.test")
+
+
+@pytest.mark.parametrize(
+    ("body", "loc"),
+    [
+        ({"type": "nosuch", "config": {}}, ["body", "type"]),
+        ({"type": "gone", "config": {}}, ["body", "type"]),
+        ({"type": "dummy"}, ["body", "config"]),
+        ({"type": "dummy", "config": {}}, ["body", "config", "name"]),
+        ({"type": "dummy", "config": {"name": " "}}, ["body", "config", "name"]),
+        (
+            {"type": "dummy", "config": {"name": "New", "pixel_count": "5"}},
+            ["body", "config", "pixel_count"],
+        ),
+        (
+            {"type": "dummy", "config": {"name": "New", "pixel_count": 10**9}},
+            ["body", "config", "pixel_count"],
+        ),
+        (
+            {"type": "dummy", "config": {"name": "New", "nosuch": 1}},
+            ["body", "config", "nosuch"],
+        ),
+        (
+            {"type": "ddp", "config": {"name": "New"}},
+            ["body", "config", "ip_address"],
+        ),
+        (
+            {"type": "ddp", "config": {"name": "New", "ip_address": "::1"}},
+            ["body", "config", "ip_address"],
+        ),
+        # Nobody knows the host.
+        (
+            {"type": "ddp", "config": {"name": "New", "ip_address": "gone.invalid"}},
+            ["body", "config", "ip_address"],
+        ),
+        ({"type": "wled", "config": {}}, ["body", "config", "ip_address"]),
+        # Something else answers there.
+        (
+            {"type": "wled", "config": {"ip_address": "printer.test"}},
+            ["body", "config", "ip_address"],
+        ),
+        # Unicast needs an address: a rule between two settings.
+        ({"type": "e131", "config": {"name": "New"}}, ["body", "config"]),
+        # The universes end at 63999: a rule between two settings, too.
+        (
+            {
+                "type": "e131",
+                "config": {
+                    "name": "New",
+                    "transmission": "multicast",
+                    "universe": 63999,
+                    "pixel_count": 400,
+                },
+            },
+            ["body", "config"],
+        ),
+        (
+            {"type": "adalight", "config": {"name": "New", "com_port": "nosuch"}},
+            ["body", "config", "com_port"],
+        ),
+    ],
+)
+async def test_add_refuses_a_bad_body(
+    v2_client: Client, body: dict[str, object], loc: list[str]
+) -> None:
+    core = core_of(v2_client)
+    before = core.config.model_dump()
+    problem = await expect_problem(
+        await v2_client.post(D, json=body), 422, "validation"
+    )
+    assert problem["errors"][0]["loc"] == loc
+    assert core.config.model_dump() == before
+
+
+@pytest.mark.parametrize(
+    ("type_id", "config", "holder"),
+    [
+        ("ddp", {"name": "New", "ip_address": STRIP_ADDRESS}, "Strip"),
+        (
+            "e131",
+            {"name": "New", "transmission": "multicast", "universe": 3},
+            "Tree",
+        ),
+        ("dummy", {"name": "strip"}, "Strip"),
+        # A virtual's name.
+        ("dummy", {"name": "Shelf"}, "Shelf"),
+    ],
+)
+async def test_what_another_has_is_a_conflict_that_names_it(
+    v2_client: Client, type_id: str, config: dict[str, object], holder: str
+) -> None:
+    core = core_of(v2_client)
+    before = core.config.model_dump()
+    resp = await v2_client.post(D, json={"type": type_id, "config": config})
+    assert holder in (await expect_problem(resp, 409, "conflict"))["detail"]
+    assert core.config.model_dump() == before
+
+
+async def test_a_device_that_does_not_answer_is_a_503(v2_client: Client) -> None:
+    resp = await v2_client.post(
+        D, json={"type": "wled", "config": {"ip_address": "silent.test"}}
+    )
+    problem = await expect_problem(resp, 503, "unavailable")
+    assert problem["detail"] == "WLED 127.0.0.4: Failed to connect"
+
+
+def _caused_by(cause: Exception, error: Exception) -> Exception:
+    error.__cause__ = cause
+    return error
+
+
+@pytest.mark.parametrize(
+    ("raised", "detail"),
+    [
+        (ValueError("Update the Hue Bridge firmware using the Hue App"), None),
+        # A library's error can quote the URL, and with it a token.
+        (
+            ConnectionError(f"/api/{SECRET}"),
+            "The device did not answer as expected (ConnectionError)",
+        ),
+        # As LedFx's own error does, if it passes that text on.
+        (
+            _caused_by(ConnectionError(), ValueError(f"no reply from /api/{SECRET}")),
+            "The device did not answer as expected (ConnectionError)",
+        ),
+    ],
+)
+async def test_a_device_that_can_not_be_set_up_now_is_a_503(
+    v2_client: Client,
+    caplog: pytest.LogCaptureFixture,
+    raised: Exception,
+    detail: str | None,
+) -> None:
+    """The detail tells the user what to do. Nothing is left behind, and the log
+    has one line without a traceback."""
+    before = core_of(v2_client).config.model_dump()
+    with patch.object(DummyDevice, "find_sub_virtuals", AsyncMock(side_effect=raised)):
+        resp = await v2_client.post(
+            D, json={"type": "dummy", "config": {"name": "Lamp"}}
+        )
+    problem = await expect_problem(resp, 503, "unavailable")
+    assert problem["detail"] == (detail or str(raised))
+    assert core_of(v2_client).config.model_dump() == before
+    (line,) = [r for r in caplog.records if r.name == "ledfx.api.v2.core.problem"]
+    assert (line.levelname, line.exc_info) == ("WARNING", None)
+    assert problem["detail"] in line.getMessage()
+    assert SECRET not in caplog.text
+
+
+async def test_a_new_device_has_its_own_virtual(v2_client: Client) -> None:
+    """It is listed at once, though it isn't active yet."""
+    resp = await v2_client.post(D, json={"type": "dummy", "config": {"name": "Lamp"}})
+    device: DeviceJson = await resp.json()
+    assert device["virtuals"] == [device["own_virtual_id"]]
+    assert device["active_virtuals"] == []
+
+
+async def test_a_nanoleaf_is_paired_when_it_is_added(v2_client: Client) -> None:
+    async with running_nanoleaf() as panel:
+        body = {
+            "type": "nanoleaf",
+            "config": {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port},
+        }
+        before = core_of(v2_client).config.model_dump()
+        panel.pairing = False
+        resp = await v2_client.post(D, json=body)
+        problem = await expect_problem(resp, 409, "needs-pairing")
+        assert "Hold the Nanoleaf's power button" in problem["detail"]
+        assert core_of(v2_client).config.model_dump() == before
+
+        panel.pairing = True
+        resp = await v2_client.post(D, json=body)
+        assert resp.status == 201, await resp.text()
+        device: DeviceJson = await resp.json()
+        assert device["secrets_set"] == ["auth_token"]
+        assert "auth_token" not in device["config"]
+        assert device["pixel_count"] == panel.led_count
+        resp = await v2_client.delete(f"{D}/{device['id']}")
+        assert resp.status == 204
+
+
+async def test_a_nanoleaf_that_refuses_its_token(v2_client: Client) -> None:
+    async with running_nanoleaf() as panel:
+        config = {
+            "name": "Wall",
+            "ip_address": "127.0.0.1",
+            "port": panel.port,
+            "auth_token": SECRET,
+        }
+        resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "config", "auth_token"]
+    assert SECRET not in json.dumps(problem)
+
+
+@pytest.mark.parametrize("info", [{}, {"model": "NL29", "panelLayout": 5}])
+async def test_an_odd_reply_of_a_nanoleaf_is_a_503(
+    v2_client: Client, info: dict[str, object]
+) -> None:
+    async with running_nanoleaf(info) as panel:
+        config = {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port}
+        resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
+    problem = await expect_problem(resp, 503, "unavailable")
+    assert problem["detail"] == ODD_REPLY.format("ValidationError")
+
+
+async def test_a_nanoleaf_that_has_no_leds_is_a_503(v2_client: Client) -> None:
+    async with running_nanoleaf({"model": "NL72"}) as panel:
+        panel.led_count = 0
+        config = {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port}
+        resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
+    problem = await expect_problem(resp, 503, "unavailable")
+    assert problem["detail"] == ODD_REPLY.format("ValidationError")
+
+
+WLED_INFO = {
+    "brand": "WLED",
+    "name": "WLED",
+    "mac": "aabbccddeeff",
+    "vid": 2304090,
+    "leds": {"count": 30, "rgbw": False},
+}
+
+
+@pytest.mark.parametrize(
+    ("reply", "error"),
+    [
+        ({**WLED_INFO, "leds": None}, "TypeError"),
+        ({"brand": "WLED", "name": "WLED"}, "KeyError"),
+        ({**WLED_INFO, "mac": None}, "TypeError"),
+        ({**WLED_INFO, "vid": "new"}, "TypeError"),
+        (json.JSONDecodeError("Expecting value", "", 0), "JSONDecodeError"),
+    ],
+)
+async def test_an_odd_reply_of_a_wled_is_a_503(
+    v2_client: Client, reply: dict[str, object] | Exception, error: str
+) -> None:
+    with patch.object(WLED, "get_config", AsyncMock(side_effect=[reply])):
+        resp = await v2_client.post(
+            D, json={"type": "wled", "config": {"ip_address": "wled.test"}}
+        )
+    problem = await expect_problem(resp, 503, "unavailable")
+    assert problem["detail"] == ODD_REPLY.format(error)
+
+
+async def test_a_hue_bridge_waits_for_its_link_button(v2_client: Client) -> None:
+    refusal = [{"error": {"type": 101, "description": "link button not pressed"}}]
+    with patch.object(HueDevice, "_https_request", return_value=(refusal, {})):
+        resp = await v2_client.post(
+            D,
+            json={
+                "type": "hue",
+                "config": {
+                    "name": "Hall",
+                    "ip_address": "127.0.0.9",
+                    "group_name": "Hall",
+                },
+            },
+        )
+    problem = await expect_problem(resp, 409, "needs-pairing")
+    assert "link button" in problem["detail"]
+
+
+# Changing
+
+
+async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
+    before = await get(v2_client, DESK)
+    resp = await v2_client.patch(
+        f"{D}/{DESK}", json={"config": {"center_offset": 2, "pixel_count": 8}}
+    )
+    assert resp.status == 200, await resp.text()
+    after: DeviceJson = await resp.json()
+    assert after["config"] == {
+        **before["config"],
+        "center_offset": 2,
+        "pixel_count": 8,
+    }
+    assert after["pixel_count"] == 8
+    entry = core_of(v2_client).config_store.device_entry(DESK)
+    assert entry.config["center_offset"] == 2
+
+
+async def test_a_new_name_renames_the_devices_own_virtual(v2_client: Client) -> None:
+    resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"name": "Table"}})
+    assert resp.status == 200, await resp.text()
+    core = core_of(v2_client)
+    assert core.virtuals.get(DESK_LIGHT).name == "Table"
+
+
+@pytest.mark.parametrize(
+    ("device_id", "config", "loc"),
+    [
+        (DESK, {"pixel_count": None}, ["body", "config", "pixel_count"]),
+        (DESK, {"pixel_count": 0}, ["body", "config", "pixel_count"]),
+        (DESK, {"name": None}, ["body", "config", "name"]),
+        (DESK, {"name": " "}, ["body", "config", "name"]),
+        (DESK, {"nosuch": 1}, ["body", "config", "nosuch"]),
+        (STRIP, {"ip_address": "::1"}, ["body", "config", "ip_address"]),
+        # Rules between settings, one sent and one stored.
+        (ARCH, {"transmission": "unicast"}, ["body", "config"]),
+        (TREE, {"universe": 63999}, ["body", "config"]),
+    ],
+)
+async def test_a_refused_patch_changes_nothing(
+    v2_client: Client, device_id: str, config: dict[str, object], loc: list[str]
+) -> None:
+    core = core_of(v2_client)
+    before = (core.config.model_dump(), await get(v2_client, device_id))
+    resp = await v2_client.patch(f"{D}/{device_id}", json={"config": config})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == loc
+    assert (core.config.model_dump(), await get(v2_client, device_id)) == before
+
+
+@pytest.mark.parametrize(
+    ("device_id", "config", "holder"),
+    [(DESK, {"name": "strip"}, "Strip"), (ARCH, {"universe": 1}, "Tree")],
+)
+async def test_a_patch_to_what_another_has_is_a_conflict(
+    v2_client: Client, device_id: str, config: dict[str, object], holder: str
+) -> None:
+    resp = await v2_client.patch(f"{D}/{device_id}", json={"config": config})
+    assert holder in (await expect_problem(resp, 409, "conflict"))["detail"]
+
+
+async def test_a_stored_setting_beyond_the_bounds_is_kept(v2_client: Client) -> None:
+    """An edited config.json may hold one."""
+    core = core_of(v2_client)
+    core.devices.get(DESK).update_config({"center_offset": 5_000_000})
+    resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"pixel_count": 8}})
+    assert resp.status == 200, await resp.text()
+    config = (await resp.json())["config"]
+    assert (config["center_offset"], config["pixel_count"]) == (5_000_000, 8)
+
+
+async def test_a_stored_name_beyond_the_bound_is_kept(v2_client: Client) -> None:
+    """Unlike center_offset, a device can't do without a name."""
+    long_name = "a" * 200
+    core_of(v2_client).devices.get(DESK).update_config({"name": long_name})
+    resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"pixel_count": 8}})
+    assert resp.status == 200, await resp.text()
+    config = (await resp.json())["config"]
+    assert (config["name"], config["pixel_count"]) == (long_name, 8)
+
+
+# Deleting
+
+
+async def test_removal_says_what_the_delete_then_does(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    before = core.config.model_dump()
+    resp = await v2_client.get(f"{D}/{STRIP}/removal")
+    assert resp.status == 200, await resp.text()
+    removal = await resp.json()
+    assert removal == {
+        "device_ids": [STRIP],
+        "virtual_ids": [STRIP_LIGHT, EDGE],
+        "shortened_virtual_ids": [SHELF],
+    }
+    assert core.config.model_dump() == before
+
+    resp = await v2_client.delete(f"{D}/{STRIP}")
+    assert (resp.status, await resp.text()) == (204, "")
+    assert core.devices.get(STRIP) is None
+    assert [virtual.id for virtual in core.virtuals.values()] == [DESK_LIGHT, SHELF]
+    assert [entry.id for entry in core.config.virtuals] == [DESK_LIGHT, SHELF]
+    [segment] = core.virtuals.get(SHELF).segments
+    assert segment[0] == DESK
+
+
+async def test_a_device_that_did_not_load_can_be_deleted(v2_client: Client) -> None:
+    resp = await v2_client.get(f"{D}/{GONE}/removal")
+    assert (await resp.json())["device_ids"] == [GONE]
+    assert (await v2_client.delete(f"{D}/{GONE}")).status == 204
+    await expect_problem(await v2_client.get(f"{D}/{GONE}"), 404, "not-found")
+    core_of(v2_client).config_store.request_save.assert_called()
+
+
+# Using
+
+
+async def test_activate_opens_the_device(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    assert not core.devices.get(TREE).is_active()
+    with patch.object(NetworkedDevice, "resolve_address", AsyncMock()) as look_up:
+        resp = await v2_client.post(f"{D}/{TREE}/activate")
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["id"] == TREE
+    assert core.devices.get(TREE).is_active()
+    look_up.assert_not_called()  # only a WLED may have moved
+    core.config_store.request_save.assert_not_called()
+
+
+async def test_a_device_deleted_while_it_is_looked_up_is_a_404(
+    v2_client: Client,
+) -> None:
+    kitchen = await add(v2_client, "wled", ip_address="wled.test")
+    kitchen_path = f"{D}/{kitchen['id']}"
+
+    async def deleted_meanwhile(_device: NetworkedDevice) -> None:
+        assert (await v2_client.delete(kitchen_path)).status == 204
+
+    with patch.object(NetworkedDevice, "resolve_address", deleted_meanwhile):
+        resp = await v2_client.post(f"{kitchen_path}/activate")
+    await expect_problem(resp, 404, "not-found")
+
+
+async def test_ping(v2_client: Client) -> None:
+    resp = await v2_client.post(f"{D}/{STRIP}/ping")
+    assert resp.status == 200, await resp.text()
+    assert await resp.json() == {
+        "packets_sent": 4,
+        "packets_received": 3,
+        "min_ms": 1.0,
+        "avg_ms": 2.0,
+        "max_ms": 3.0,
+    }
+
+
+async def test_a_ping_without_an_answer_has_no_times(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    silent = AsyncMock(return_value=Host(STRIP_ADDRESS, 4, []))
+    monkeypatch.setattr("ledfx.devices.async_ping", silent)
+    body = await (await v2_client.post(f"{D}/{STRIP}/ping")).json()
+    assert (body["packets_received"], body["avg_ms"]) == (0, None)
+
+
+async def test_a_ping_ends_within_five_seconds(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pings = AsyncMock(return_value=Host(STRIP_ADDRESS, 4, [1.0]))
+    monkeypatch.setattr("ledfx.devices.async_ping", pings)
+    await v2_client.post(f"{D}/{STRIP}/ping")
+    assert pings.await_args is not None
+    sent = pings.await_args.kwargs
+    waits = sent["count"] * sent["timeout"] + (sent["count"] - 1) * sent["interval"]
+    assert LOOKUP_TIMEOUT_S + waits <= 5
+
+
+@pytest.mark.parametrize(
+    ("device_id", "status", "suffix", "detail"),
+    [
+        (DESK, 409, "conflict", f"Device {DESK} has no IP address"),
+        (ATTIC, 503, "unavailable", "gone.invalid did not resolve"),
+        (GARAGE, 503, "unavailable", "Ping is not available"),
+    ],
+)
+async def test_a_ping_that_can_not_be_sent(
+    v2_client: Client, device_id: str, status: int, suffix: str, detail: str
+) -> None:
+    resp = await v2_client.post(f"{D}/{device_id}/ping")
+    assert (await expect_problem(resp, status, suffix))["detail"].startswith(detail)
+
+
+# Every route
+
+
+OPERATIONS: list[tuple[str, str, object]] = [
+    ("GET", "", None),
+    ("PATCH", "", {"config": {}}),
+    ("DELETE", "", None),
+    ("GET", "/removal", None),
+    ("POST", "/activate", None),
+    ("POST", "/ping", None),
+]
+
+
+@pytest.mark.parametrize(("method", "path", "body"), OPERATIONS)
+async def test_an_unknown_device_is_a_404(
+    v2_client: Client, method: str, path: str, body: object
+) -> None:
+    resp = await v2_client.request(method, f"{D}/{NO_DEVICE}{path}", json=body)
+    problem = await expect_problem(resp, 404, "not-found")
+    assert problem["detail"] == f"Device '{NO_DEVICE}' not found"
+
+
+@pytest.mark.parametrize(
+    ("method", "path"), [("PATCH", ""), ("POST", "/activate"), ("POST", "/ping")]
+)
+async def test_a_device_that_did_not_load_can_not_be_used(
+    v2_client: Client, method: str, path: str
+) -> None:
+    resp = await v2_client.request(method, f"{D}/{GONE}{path}", json={"config": {}})
+    problem = await expect_problem(resp, 409, "conflict")
+    assert problem["detail"] == f"Device {GONE} could not be loaded"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("POST", "", {"type": "dummy", "config": {"name": "Lamp"}}),
+        ("POST", "", {"type": "nosuch", "config": {}}),
+        ("PATCH", f"/{DESK}", {"config": {"center_offset": 1}}),
+        ("PATCH", f"/{NO_DEVICE}", {"config": {}}),
+        ("DELETE", f"/{DESK}", None),
+    ],
+)
+async def test_safe_mode_refuses_every_change(
+    v2_client: Client, method: str, path: str, body: object
+) -> None:
+    core = core_of(v2_client)
+    enter_safe_mode(core)
+    before = (core.config.model_dump(), await get(v2_client, DESK))
+    resp = await v2_client.request(method, f"{D}{path}", json=body)
+    await expect_problem(resp, 409, "safe-mode")
+    assert (core.config.model_dump(), await get(v2_client, DESK)) == before
+
+
+async def test_safe_mode_still_activates_and_pings(v2_client: Client) -> None:
+    enter_safe_mode(core_of(v2_client))
+    for command in ("activate", "ping"):
+        assert (await v2_client.post(f"{D}/{STRIP}/{command}")).status == 200
+
+
+# The manager
+
+
+async def test_the_manager_adds_nothing_in_safe_mode(v2_ledfx: MagicMock) -> None:
+    enter_safe_mode(v2_ledfx)
+    devices = v2_ledfx.devices
+    assert isinstance(devices, DeviceManager)
+    with pytest.raises(SafeMode):
+        await devices.add("dummy", {"name": "Lamp"})
+    assert "Lamp" not in devices.names().values()
+
+
+def test_every_type_has_an_address_or_none() -> None:
+    """A type with a host, a port or universes must not show null."""
+    for type_id, device_class in Device.registry().items():
+        fields = device_class.config_model().model_fields
+        placed = {"ip_address", "com_port"} & set(fields)
+        shows = device_class.address is not Device.address
+        assert shows == bool(placed), type_id

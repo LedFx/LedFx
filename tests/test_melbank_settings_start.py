@@ -12,6 +12,7 @@ import pytest
 
 from ledfx.configuration.models import LedFxConfig, MelbanksConfig
 from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
+from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.melbank import Melbanks
 from tests.test_melbank_live_change import (
     bands_read,
@@ -45,9 +46,11 @@ def no_audio_subscriber_fails(caplog: pytest.LogCaptureFixture) -> Iterator[None
     assert "Audio subscriber" not in caplog.text
 
 
-def start_with(core: MagicMock, saved: dict[str, object], config_dir: Path) -> None:
+def start_with(
+    core: MagicMock, saved: dict[str, object], config_dir: Path
+) -> AudioAnalysisSource:
     """Load a saved config as LedFx does when it starts, then start the audio
-    with an effect that listens to the melbanks."""
+    with an effect that listens to the melbanks. Returns the audio source."""
     (config_dir / "config.json").write_text(
         json.dumps({"global_brightness": 0.5, **saved})
     )
@@ -62,6 +65,7 @@ def start_with(core: MagicMock, saved: dict[str, object], config_dir: Path) -> N
     for _ in range(Melbanks.UNREAD_INTERVAL):  # so each melbank is computed
         play_a_block(source)
     bands_read(source, effect)
+    return source
 
 
 def test_a_missing_melbank_brings_the_default_ones_back(
@@ -181,10 +185,16 @@ def test_the_stored_melbanks_need_not_match_the_maxima(
     collection: list[dict[str, object]],
     maxima: list[int],
 ) -> None:
-    start_with(
+    source = start_with(
         core,
         {"melbank_collection": collection, "melbanks": {"max_frequencies": maxima}},
         tmp_path,
     )
 
     assert len(core.config.melbank_collection) == len(collection)
+    # Each one there is can be read, and holds this block.
+    melbanks = source.melbanks
+    for index in range(len(collection)):
+        melbanks.want(index)
+        assert melbanks.melbanks[index].any()
+    assert len(melbanks.melbanks) == len(collection)

@@ -137,7 +137,7 @@
      "minimum": 0,
      "maximum": 200,
      "title": "Beat Advance Ms",
-     "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms, without the time your audio takes to reach LedFx, so tune it by eye: raise it while beat effects light late.",
+     "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms on a test rig without a camera. The time your audio takes to reach LedFx was not measured, so tune it by eye: raise it while beat effects light late.",
      "default": 0
     }
    },
@@ -6324,7 +6324,7 @@
       "type": "boolean",
       "title": "Capture",
       "description": "graph capture, on to start, off to dump",
-      "default": true
+      "default": false
      },
      "cpu_secs": {
       "type": "number",
@@ -8412,7 +8412,7 @@
       "maximum": 10,
       "title": "Speed",
       "description": "Speed of the effect",
-      "default": 1.0
+      "default": 5.0
      },
      "hit_color": {
       "type": "color",
@@ -8578,6 +8578,36 @@
       "title": "Color Shift Delay",
       "description": "color shift delay for percussive strobes. Lower -> more shifts",
       "default": 1
+     },
+     "bass_strobe_trigger": {
+      "type": "string",
+      "enum": [
+       "volume beat",
+       "tempo beat",
+       "onset",
+       "kick",
+       "kick (filtered)",
+       "snare",
+       "hi-hat"
+      ],
+      "title": "Bass Strobe Trigger",
+      "description": "What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
+      "default": "tempo beat"
+     },
+     "strobe_trigger": {
+      "type": "string",
+      "enum": [
+       "volume beat",
+       "tempo beat",
+       "onset",
+       "kick",
+       "kick (filtered)",
+       "snare",
+       "hi-hat"
+      ],
+      "title": "Strobe Trigger",
+      "description": "What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
+      "default": "onset"
      }
     }
    },

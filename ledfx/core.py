@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import os
 import signal
 import uuid
 import warnings
@@ -12,7 +11,9 @@ from typing import ClassVar
 
 from audio_hotplug import create_monitor
 
+from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
+from ledfx.client_log import ClientLog
 from ledfx.configuration.fields import register_enum_source
 from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
@@ -22,6 +23,7 @@ from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.effects import EffectRegistry
+from ledfx.effects.audio import SENDSPIN_ONLY
 from ledfx.errors import SafeMode
 from ledfx.events import (
     AudioDeviceListChangedEvent,
@@ -44,8 +46,8 @@ from ledfx.scenes import SceneManager
 from ledfx.settings import Settings
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
+from ledfx.updates import check_for_update
 from ledfx.utils import (
-    UpdateChecker,
     build_user_collections,
     currently_frozen,
     get_sorted_physical_ips,
@@ -97,6 +99,7 @@ class LedFxCore:
         self.config_store = ConfigStore.load(config_dir)
         self.venues = VenueManager(self)
         self.migration_reports = MigrationReports(self)
+        self.asset_work = AssetWork()
         if not self.config.instance_id:
             self.config.instance_id = str(uuid.uuid4())
         self.settings = Settings(self)
@@ -133,6 +136,7 @@ class LedFxCore:
 
         self.log_queue = LogQueue(self.loop)
         self.log_queue.install()
+        self.client_log = ClientLog()
         self.events = Events(self)
         self.setup_visualisation_events()
         self.events.add_listener(
@@ -318,36 +322,25 @@ class LedFxCore:
 
         if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
             self.icon.notify("Checking for updates...", "LedFx")
-        is_release = os.getenv("IS_RELEASE", "false").lower()
-        if is_release == "false":
-            _LOGGER.info("Not checking for updates - not a release.")
-            return
-        _LOGGER.info("Checking for updates...")
-        if UpdateChecker.get_release_information():
-            if UpdateChecker.update_available():
-                latest_version = UpdateChecker.get_latest_version()
-                release_url = UpdateChecker.get_release_url()
-                _LOGGER.warning(
-                    "New version of LedFx available: %s - %s",
-                    latest_version,
-                    release_url,
-                )
-
-                if self.icon and self.icon.HAS_NOTIFICATION:
-                    self.icon.notify(
-                        f"New version of LedFx available: {latest_version}",
-                        "LedFx",
-                    )
-                    try:
-                        webbrowser.get().open(release_url)
-                    except webbrowser.Error:
-                        pass
-            else:
-                _LOGGER.info("LedFx is up to date.")
-        else:
-            _LOGGER.warning("Unable to get update information.")
+        status, latest = check_for_update()
+        if status == "check_failed":
             if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
                 self.icon.notify("Unable to get update information", "LedFx")
+            return
+        if (
+            status == "available"
+            and latest is not None
+            and self.icon
+            and self.icon.HAS_NOTIFICATION
+        ):
+            self.icon.notify(
+                f"New version of LedFx available: {latest.version}",
+                "LedFx",
+            )
+            try:
+                webbrowser.get().open(latest.url)
+            except webbrowser.Error:
+                pass
 
     async def _start_or_stop_on_failure(self, open_ui: bool, pause_all: bool) -> None:
         """Start LedFx, and stop it with exit code 1 if starting fails."""
@@ -527,13 +520,11 @@ class LedFxCore:
         # while virtuals load, below).
         self.now_playing = NowPlayingService(self)
 
-        # Start SMTC Now Playing provider (Windows-only; no-op elsewhere)
-        self._smtc_now_playing = SMTCNowPlayingProvider(self)
-        self._smtc_now_playing.start()
-
-        # Start MPRIS Now Playing provider (Linux-only; no-op elsewhere)
-        self._mpris_now_playing = MPRISNowPlayingProvider(self)
-        self._mpris_now_playing.start()
+        if not SENDSPIN_ONLY:
+            self._smtc_now_playing = SMTCNowPlayingProvider(self)
+            self._smtc_now_playing.start()
+            self._mpris_now_playing = MPRISNowPlayingProvider(self)
+            self._mpris_now_playing.start()
 
         # TODO: Deferr
         self.devices.create_from_config(self.config.devices)
@@ -554,7 +545,8 @@ class LedFxCore:
         await self.http.start(get_ssl_certs(config_dir=self.config_dir))
 
         # Start audio device monitor for OS-level device change notifications
-        self._start_audio_device_monitor()
+        if not SENDSPIN_ONLY:
+            self._start_audio_device_monitor()
 
         # Only open the UI once devices and virtuals have been initialized
         if open_ui:
@@ -681,9 +673,9 @@ class LedFxCore:
             _LOGGER.exception("Failed to close the audio stream on shutdown")
 
     async def _shut_down_executor(self) -> None:
-        """Wait until the executor's work has finished and its threads have
-        ended, with the loop still running: that work may itself be waiting
-        on the loop.
+        """Wait until the work of the executor and of asset_work has finished
+        and their threads have ended, with the loop still running: that work
+        may itself be waiting on the loop.
 
         The shutdown runs on a thread of its own. It cannot run in the
         executor itself (asyncio.to_thread would put it there, as the
@@ -697,7 +689,7 @@ class LedFxCore:
         )
         try:
             shutdown = asyncio.get_running_loop().run_in_executor(
-                shutdown_thread, self.thread_executor.shutdown
+                shutdown_thread, self._end_worker_threads
             )
             try:
                 await asyncio.shield(shutdown)
@@ -708,6 +700,10 @@ class LedFxCore:
             # Its one thread has finished the shutdown, or (cancelled a
             # second time) finishes it alone: never wait for it here.
             shutdown_thread.shutdown(wait=False)
+
+    def _end_worker_threads(self) -> None:
+        self.thread_executor.shutdown()
+        self.asset_work.shut_down()
 
     async def async_stop(self, exit_code):
         if not self.loop:

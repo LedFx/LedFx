@@ -1,0 +1,322 @@
+"""Exports without secrets, and imports that put the stored ones back."""
+
+import copy
+from typing import Annotated
+
+import pytest
+
+from ledfx.api.v2.core.registry import load_plugin_registries
+from ledfx.configuration.fields import Secret, secret_fields
+from ledfx.configuration.models import LedFxConfig
+from ledfx.configuration.plugin import PluginConfig
+from ledfx.devices import Device
+from ledfx.integrations import Integration
+from ledfx.left_out_secrets import (
+    SecretsToEnter,
+    destination_settings,
+    leave_out_secrets,
+    put_back_secrets,
+)
+
+load_plugin_registries()
+
+Entry = dict[str, object]
+
+
+def entry(type_id: str, **config: object) -> Entry:
+    return {"id": f"my-{type_id}", "type": type_id, "config": config}
+
+
+MQTT = entry("mqtt", name="M", ip_address="10.0.0.2", port=1883, password="hunter2")
+NANOLEAF = entry("nanoleaf", name="N", ip_address="10.0.0.3", auth_token="t0ken")
+HUE = entry(
+    "hue", name="H", ip_address="10.0.0.4", username="u5er", clientkey="k3y", udp_port=1
+)
+# Its module is gone, so nothing says which of its settings are secret.
+GONE = entry("gone", name="G", ip_address="10.0.0.5", api_key="s3cret")
+RAINBOW = entry("dummy", name="D", pixel_count=5)
+
+
+def a_config(*integrations: Entry, devices: tuple[Entry, ...] = ()) -> Entry:
+    return copy.deepcopy({"integrations": list(integrations), "devices": list(devices)})
+
+
+def exported(config: Entry) -> Entry:
+    file = copy.deepcopy(config)
+    leave_out_secrets(file)
+    return file
+
+
+def the_config_of(file: Entry, section: str = "integrations") -> Entry:
+    """The config of the only entry in a section."""
+    entries = file[section]
+    assert isinstance(entries, list)
+    (only,) = entries
+    return only["config"]
+
+
+def imported(file: Entry, stored: Entry) -> tuple[Entry, list[SecretsToEnter]]:
+    config = copy.deepcopy(file)
+    to_enter = put_back_secrets(config, LedFxConfig.model_validate(stored))
+    LedFxConfig.model_validate(config)  # no mark is left in it
+    return config, to_enter
+
+
+EVERYTHING = a_config(MQTT, GONE, devices=(NANOLEAF, HUE, RAINBOW))
+NOTHING = a_config()
+
+
+def test_the_export_holds_no_secret_and_says_which_it_left_out() -> None:
+    file = exported(EVERYTHING)
+
+    for secret in ("hunter2", "t0ken", "u5er", "k3y", "s3cret"):
+        assert secret not in str(file)
+    assert file["integrations"] == [
+        {
+            "id": "my-mqtt",
+            "type": "mqtt",
+            "config": {"name": "M", "ip_address": "10.0.0.2", "port": 1883},
+            "secrets_left_out": ["password"],
+        },
+        {
+            "id": "my-gone",
+            "type": "gone",
+            "config": {},
+            "secrets_left_out": ["api_key", "ip_address", "name"],
+        },
+    ]
+    devices = file["devices"]
+    assert isinstance(devices, list)
+    assert [device.get("secrets_left_out") for device in devices] == [
+        ["auth_token"],
+        ["clientkey", "username"],
+        None,
+    ]
+
+
+@pytest.mark.parametrize("unset", ["", None])
+def test_the_export_does_not_name_a_secret_that_is_not_set(unset: str | None) -> None:
+    config = a_config(entry("mqtt", name="M", password=unset))
+
+    assert exported(config) == config
+
+
+def test_the_round_trip_into_the_same_ledfx_loses_nothing() -> None:
+    config, to_enter = imported(exported(EVERYTHING), stored=EVERYTHING)
+
+    assert config == EVERYTHING
+    assert to_enter == []
+
+
+def test_the_round_trip_into_another_ledfx_names_what_to_enter() -> None:
+    config, to_enter = imported(exported(EVERYTHING), stored=NOTHING)
+
+    assert to_enter == [
+        SecretsToEnter("devices", "my-nanoleaf", "nanoleaf", ("auth_token",)),
+        SecretsToEnter("devices", "my-hue", "hue", ("clientkey", "username")),
+        SecretsToEnter("integrations", "my-mqtt", "mqtt", ("password",)),
+        SecretsToEnter(
+            "integrations", "my-gone", "gone", ("api_key", "ip_address", "name")
+        ),
+    ]
+    assert the_config_of(a_config(MQTT))["password"] == "hunter2"
+    assert "hunter2" not in str(config)
+
+
+def test_a_file_with_its_secrets_is_taken_as_it_is() -> None:
+    config, to_enter = imported(EVERYTHING, stored=NOTHING)
+
+    assert config == EVERYTHING
+    assert to_enter == []
+
+
+def test_a_secret_missing_without_a_mark_was_never_set() -> None:
+    file = a_config(entry("mqtt", name="M", ip_address="10.0.0.2", port=1883))
+
+    config, to_enter = imported(file, stored=a_config(MQTT))
+
+    assert config == file
+    assert to_enter == []
+
+
+@pytest.mark.parametrize(
+    "elsewhere",
+    [
+        {"ip_address": "10.6.6.6"},
+        {"port": 1884},
+        {"port": "1883"},
+        {"ip_address": "10.0.0.2 "},
+    ],
+)
+def test_a_stored_secret_never_goes_to_another_destination(
+    elsewhere: dict[str, object],
+) -> None:
+    file = exported(a_config(MQTT))
+    the_config_of(file).update(elsewhere)
+
+    config, to_enter = imported(file, stored=a_config(MQTT))
+
+    assert "hunter2" not in str(config)
+    assert to_enter == [
+        SecretsToEnter("integrations", "my-mqtt", "mqtt", ("password",))
+    ]
+
+
+@pytest.mark.parametrize("setting", ["ip_address", "port"])
+def test_a_destination_the_file_leaves_out_is_another_one(setting: str) -> None:
+    file = exported(a_config(MQTT))
+    del the_config_of(file)[setting]
+
+    config, to_enter = imported(file, stored=a_config(MQTT))
+
+    assert "hunter2" not in str(config)
+    assert len(to_enter) == 1
+
+
+def test_a_stored_secret_never_goes_to_another_type() -> None:
+    file = exported(a_config(MQTT))
+    integrations = file["integrations"]
+    assert isinstance(integrations, list)
+    integrations[0]["type"] = "mqtt_hass"
+
+    config, to_enter = imported(file, stored=a_config(MQTT))
+
+    assert "hunter2" not in str(config)
+    assert len(to_enter) == 1
+
+
+def test_a_stored_secret_never_goes_to_another_id() -> None:
+    file = exported(a_config({**MQTT, "id": "another"}))
+
+    config, to_enter = imported(file, stored=a_config(MQTT))
+
+    assert "hunter2" not in str(config)
+    assert to_enter == [
+        SecretsToEnter("integrations", "another", "mqtt", ("password",))
+    ]
+
+
+class NoKnownAddress(PluginConfig):
+    """Its address setting is called something LedFx doesn't know."""
+
+    name: str
+    port: int = 1883
+    host: str = ""
+    password: Annotated[str, Secret()] = ""
+
+
+class NoDestination(PluginConfig):
+    name: str
+    password: Annotated[str, Secret()] = ""
+
+
+@pytest.mark.parametrize("model", [NoKnownAddress, NoDestination])
+def test_a_type_without_a_known_address_gets_no_stored_secret(
+    model: type[PluginConfig], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx can't tell whether the file sends it elsewhere."""
+    monkeypatch.setattr(Integration.registry()["mqtt"], "config_model", lambda: model)
+    stored = a_config(entry("mqtt", name="M", password="hunter2"))
+
+    config, to_enter = imported(exported(stored), stored)
+
+    assert "hunter2" not in str(config)
+    assert to_enter == [
+        SecretsToEnter("integrations", "my-mqtt", "mqtt", ("password",))
+    ]
+
+
+def test_a_name_from_the_file_forges_no_line_in_the_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    line = "x\nERROR forged"
+    file = a_config({**GONE, "id": line, "secrets_left_out": [line]})
+
+    imported(file, stored=NOTHING)
+
+    (record,) = caplog.records
+    assert "\n" not in record.getMessage()
+
+
+def test_a_value_in_the_file_wins_over_its_mark() -> None:
+    file = exported(a_config(MQTT))
+    the_config_of(file)["password"] = "mine"
+
+    config, to_enter = imported(file, stored=a_config(MQTT))
+
+    assert the_config_of(config)["password"] == "mine"
+    assert to_enter == []
+
+
+def test_a_mark_brings_back_secrets_only() -> None:
+    """A file can name any setting; only a secret is ever left out of one."""
+    file = exported(a_config(MQTT))
+    integrations = file["integrations"]
+    assert isinstance(integrations, list)
+    integrations[0]["secrets_left_out"] = ["username"]
+    stored = a_config(
+        entry("mqtt", **{**the_config_of(a_config(MQTT)), "username": "me"})
+    )
+
+    config, to_enter = imported(file, stored)
+
+    assert "username" not in the_config_of(config)
+    assert to_enter == [
+        SecretsToEnter("integrations", "my-mqtt", "mqtt", ("username",))
+    ]
+
+
+def test_a_type_that_is_gone_keeps_its_stored_config() -> None:
+    config, to_enter = imported(exported(a_config(GONE)), stored=a_config(GONE))
+
+    assert config == a_config(GONE)
+    assert to_enter == []
+
+
+def test_a_type_that_is_gone_never_mixes_the_file_with_what_is_stored() -> None:
+    file = exported(a_config(GONE))
+    the_config_of(file)["ip_address"] = "10.6.6.6"
+
+    config, to_enter = imported(file, stored=a_config(GONE))
+
+    assert the_config_of(config) == {"ip_address": "10.6.6.6"}
+    assert to_enter == [
+        SecretsToEnter("integrations", "my-gone", "gone", ("api_key", "name"))
+    ]
+
+
+@pytest.mark.parametrize("mark", [None, 5, "password", [5], {"password": 1}])
+def test_a_mark_that_is_no_list_of_names_is_dropped(mark: object) -> None:
+    file = a_config({**MQTT, "secrets_left_out": mark})
+
+    config, to_enter = imported(file, stored=NOTHING)
+
+    assert config == a_config(MQTT)
+    assert to_enter == []
+
+
+@pytest.mark.parametrize("odd", [None, "x", {"a": 1}, ["x", None], [{"config": 5}]])
+def test_entries_that_are_not_entries_are_left_to_the_validation(odd: object) -> None:
+    file: Entry = {"integrations": odd, "devices": []}
+
+    leave_out_secrets(file)
+
+    assert put_back_secrets(file, LedFxConfig()) == []
+    assert file == {"integrations": odd, "devices": []}
+
+
+def test_every_type_with_a_secret_has_a_destination() -> None:
+    """Without one, LedFx could not tell where a secret goes. A type that
+    calls its address something else adds it to ADDRESS_SETTINGS."""
+    destinations = {
+        type_id: destination_settings(plugin.config_model())
+        for registry in (Device.registry(), Integration.registry())
+        for type_id, plugin in registry.items()
+        if secret_fields(plugin.config_model())
+    }
+    assert destinations == {
+        "nanoleaf": {"ip_address", "port", "udp_port"},
+        "hue": {"ip_address", "udp_port"},
+        "mqtt": {"ip_address", "port"},
+        "mqtt_hass": {"ip_address", "port"},
+    }

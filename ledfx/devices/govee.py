@@ -193,6 +193,8 @@ class Govee(NetworkedDevice[GoveeOutput]):
     Support for Govee devices with local API control
     """
 
+    NAME = "Govee"
+
     class Config(NetworkedDevice.Config):
         ip_address: Annotated[Host, OutputSetting()] = Field(
             description="Hostname or IP address of the device",
