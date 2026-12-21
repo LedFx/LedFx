@@ -1,20 +1,15 @@
-import logging
 from json import JSONDecodeError
 
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-
-_LOGGER = logging.getLogger(__name__)
+from ledfx.notifications import notify
 
 
 class NotifyEndpoint(RestEndpoint):
     """REST end-point that exposes a notification api"""
 
     ENDPOINT_PATH = "/api/notify"
-
-    def __init__(self, ledfx):
-        self.icon = ledfx.icon
 
     async def put(self, request: web.Request) -> web.Response:
         """
@@ -43,7 +38,5 @@ class NotifyEndpoint(RestEndpoint):
                 'Required attribute "text" was not provided'
             )
 
-        _LOGGER.info("notify: %s --- %s", title, text)
-        if self.icon is not None and self.icon.HAS_NOTIFICATION:
-            self.icon.notify(f"{title}:\n{text}")
+        notify(self._ledfx, title, text)
         return await self.request_success()

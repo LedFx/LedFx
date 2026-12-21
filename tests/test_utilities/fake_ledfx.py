@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from ledfx.audio_service import AudioService
+from ledfx.client_log import ClientLog
 from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
@@ -60,6 +61,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.audio_service = AudioService(ledfx)
     ledfx.settings = Settings(ledfx)
     ledfx.migration_reports = MigrationReports(ledfx)
+    ledfx.client_log = ClientLog()
     return ledfx
 
 

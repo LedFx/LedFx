@@ -24,7 +24,6 @@ from ledfx.api.get_gif_frames import GetGifFramesEndpoint
 from ledfx.api.integration_qlc import QLCEndpoint
 from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
-from ledfx.api.power import MAX_POWER_TIMEOUT
 from ledfx.api.power import InfoEndpoint as PowerEndpoint
 from ledfx.api.preset_delete import PresetDeleteEndpoint
 from ledfx.api.presets import PresetsEndpoint
@@ -38,6 +37,7 @@ from ledfx.color import (
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
+from ledfx.power import MAX_STOP_DELAY_S
 from ledfx.presets import ledfx_presets
 from ledfx.scenes import SceneManager
 from ledfx.updates import UpdateCheck
@@ -314,7 +314,7 @@ async def test_tools_force_color_with_a_bad_color_is_an_invalid_request(
     virtual.force_frame.assert_not_called()
 
 
-@pytest.mark.parametrize("timeout", ["5", True, -1, 1.5, MAX_POWER_TIMEOUT + 1])
+@pytest.mark.parametrize("timeout", ["5", True, -1, 1.5, MAX_STOP_DELAY_S + 1])
 async def test_power_rejects_a_bad_timeout(timeout: object) -> None:
     ledfx = fake_ledfx()
     status, reply = await _call(
@@ -322,7 +322,7 @@ async def test_power_rejects_a_bad_timeout(timeout: object) -> None:
     )
     assert status == 200
     assert _reason(reply) == (
-        f"Timeout must be a whole number of seconds from 0 to {MAX_POWER_TIMEOUT}"
+        f"Timeout must be a whole number of seconds from 0 to {MAX_STOP_DELAY_S}"
     )
     ledfx.loop.call_later.assert_not_called()
     ledfx.stop.assert_not_called()

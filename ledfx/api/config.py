@@ -14,7 +14,8 @@ from ledfx.configuration.models import (
 )
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
 from ledfx.errors import Invalid
-from ledfx.settings import RESTART_EXIT_CODE, ConfigNotWritten, MigrationFailed
+from ledfx.power import RESTART_EXIT_CODE
+from ledfx.settings import ConfigNotWritten, MigrationFailed
 
 RUNTIME_KEYS = ("hosts", "ledfx_presets", "configuration_version", "schema_version")
 CONFIG_KEYS = frozenset(LedFxConfig.model_fields) | frozenset(RUNTIME_KEYS)

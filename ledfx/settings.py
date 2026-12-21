@@ -30,13 +30,13 @@ from ledfx.left_out_secrets import (
     leave_out_secrets,
     put_back_secrets,
 )
+from ledfx.power import RESTART_EXIT_CODE
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
 
-RESTART_EXIT_CODE = 4
 NOT_A_CONFIG = "Imported config is not a LedFx config."
 WRITE_FAILED = "Could not write config.json; nothing was changed."
 

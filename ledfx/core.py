@@ -12,6 +12,7 @@ from typing import ClassVar
 from audio_hotplug import create_monitor
 
 from ledfx.audio_service import AudioService
+from ledfx.client_log import ClientLog
 from ledfx.configuration.fields import register_enum_source
 from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
@@ -132,6 +133,7 @@ class LedFxCore:
 
         self.log_queue = LogQueue(self.loop)
         self.log_queue.install()
+        self.client_log = ClientLog()
         self.events = Events(self)
         self.setup_visualisation_events()
         self.events.add_listener(
@@ -321,16 +323,21 @@ class LedFxCore:
         if status == "check_failed":
             if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
                 self.icon.notify("Unable to get update information", "LedFx")
-        elif status == "available" and latest is not None:
-            if self.icon and self.icon.HAS_NOTIFICATION:
-                self.icon.notify(
-                    f"New version of LedFx available: {latest.version}",
-                    "LedFx",
-                )
-                try:
-                    webbrowser.get().open(latest.url)
-                except webbrowser.Error:
-                    pass
+            return
+        if (
+            status == "available"
+            and latest is not None
+            and self.icon
+            and self.icon.HAS_NOTIFICATION
+        ):
+            self.icon.notify(
+                f"New version of LedFx available: {latest.version}",
+                "LedFx",
+            )
+            try:
+                webbrowser.get().open(latest.url)
+            except webbrowser.Error:
+                pass
 
     async def _start_or_stop_on_failure(self, open_ui: bool, pause_all: bool) -> None:
         """Start LedFx, and stop it with exit code 1 if starting fails."""
