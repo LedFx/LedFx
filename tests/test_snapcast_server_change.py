@@ -5,14 +5,17 @@ Snapcast server that it can't find.
 tests/test_sendspin_server_change.py holds the same for Sendspin.
 """
 
+import asyncio
 from collections.abc import Iterator
 from functools import partial
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
 from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.api.snapcast_server import SnapcastServerEndpoint
+from ledfx.configuration.models import SnapcastServerConfig
 from ledfx.core import LedFxCore
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import (
@@ -21,7 +24,12 @@ from ledfx.effects.audio import (
     AudioInputSource,
     PortAudioDevices,
 )
-from ledfx.events import AudioSourceErrorEvent, BaseConfigUpdateEvent
+from ledfx.events import (
+    AudioDeviceListChangedEvent,
+    AudioSourceErrorEvent,
+    BaseConfigUpdateEvent,
+)
+from ledfx.log_queue import LogQueue
 from tests.test_api_validation_responses import _call
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
@@ -105,6 +113,48 @@ async def delete(core: MagicMock) -> None:
 def test_always_on_opens_the_chosen_server_at_startup(streams: MagicMock) -> None:
     make_core(always_on=True)
     assert hosts_opened(streams) == ["192.0.2.12"]
+
+
+class ServersAreLoaded(Exception):
+    """Ends a core's start at what comes after its network audio servers."""
+
+
+def test_a_started_core_has_its_saved_servers(
+    streams: MagicMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    SNAPCAST_SERVERS.clear()
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
+    for name in (
+        "HttpServer",
+        "init_image_cache",
+        "IntegrationManager",
+        "SMTCNowPlayingProvider",
+        "MPRISNowPlayingProvider",
+        "create_monitor",
+        "register_enum_source",  # the sources are shared by every test
+    ):
+        monkeypatch.setattr(f"ledfx.core.{name}", MagicMock())
+    monkeypatch.setattr(
+        "ledfx.core.ZeroConfRunner", MagicMock(side_effect=ServersAreLoaded)
+    )
+    core = LedFxCore(str(tmp_path), offline_mode=True)
+    core.config.snapcast_servers["kitchen"] = SnapcastServerConfig(host="192.0.2.30")
+    try:
+        with pytest.raises(ServersAreLoaded):
+            core.loop.run_until_complete(core.async_start())
+        assert "SNAPCAST: kitchen" in AudioInputSource.input_devices().values()
+    finally:
+        core.thread_executor.shutdown()
+        core.loop.close()
+        asyncio.set_event_loop(None)
+
+
+def test_the_list_change_is_said_once(streams: MagicMock) -> None:
+    SNAPCAST_SERVERS.clear()
+    core = make_core(always_on=False)
+    core.load_snapcast_servers()
+    told = [call.args[0] for call in core.events.fire_event.call_args_list]
+    assert len([e for e in told if isinstance(e, AudioDeviceListChangedEvent)]) == 1
 
 
 def test_without_always_on_an_effect_opens_it(streams: MagicMock) -> None:

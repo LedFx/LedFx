@@ -776,6 +776,22 @@ class TestTiming:
                 stream._on_wire_chunk(timestamp, second)
         assert len(stream._pending) <= 61 * 60
 
+    def test_blocks_after_a_minute_of_audio_are_not_kept(self) -> None:
+        """A little FLAC can decode to hours, a block at a time."""
+        stream = self.make_stream()
+        stream._offset = 0.0
+        for second in range(100):
+            stream._schedule(np.zeros(RATE, dtype=np.float32), float(second))
+        assert len(stream._pending) <= 61 * 60
+
+    def test_mute_ends_the_flac_decoder(self) -> None:
+        """What it still decodes would be heard after the unmute."""
+        stream = self.make_stream()
+        decoder = MagicMock()
+        stream._flac_decoder = decoder
+        stream._on_server_settings({"muted": True})
+        decoder.finish.assert_called_once_with()
+
     @pytest.mark.parametrize(
         "settings",
         [
@@ -784,6 +800,8 @@ class TestTiming:
             {"bufferMs": float("inf")},
             {"bufferMs": float("nan")},
             {"latency": 10**400},
+            {"bufferMs": 3_600_001},
+            {"latency": -3_600_001},
         ],
     )
     def test_invalid_settings_are_a_protocol_error(
