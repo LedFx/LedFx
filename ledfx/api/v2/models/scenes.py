@@ -263,7 +263,7 @@ class Scene(BaseModel):
 
 class SceneCreate(BaseModel):
     """POST /scenes. virtuals says what each virtual gets. Without it the scene
-    takes what the virtuals of virtual_ids (default: all) show now."""
+    takes what the virtuals of virtual_ids (default: all) run now."""
 
     model_config = _LAZY
 

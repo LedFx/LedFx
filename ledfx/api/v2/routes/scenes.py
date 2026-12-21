@@ -32,17 +32,18 @@ async def list_scenes(ledfx: LedFxDep) -> list[Scene]:
 
 @router.post("/scenes", status=201, errors=[NotFound])
 async def create_scene(body: SceneCreate, ledfx: LedFxDep) -> Scene:
-    """Create a scene, by default from what the virtuals show now.
+    """Create a scene, by default from what the virtuals run now.
 
-    A virtual that runs nothing gets the action ignore. An unknown id in
-    virtual_ids is a 404, and one in virtuals a 422. A name another scene has,
+    A virtual that runs nothing gets the action stop, and a temporary effect
+    counts as what it replaced. An unknown id in virtual_ids is a 404, and one in
+    virtuals a 422. A name another scene has,
     ignoring case and surrounding spaces, is a 409.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     if body.virtuals is not None:
         virtuals = stored_entries(body.virtuals, {}, ledfx)
     else:
-        virtuals = ledfx.scenes.snapshot_virtuals(body.virtual_ids)
+        virtuals = ledfx.scenes.current_look(body.virtual_ids)
     scene_id = ledfx.scenes.create(
         StoredScene(
             name=body.name,
@@ -107,9 +108,12 @@ async def delete_scene(scene_id: SceneIdParam, ledfx: LedFxDep) -> None:
 async def snapshot_scene(
     scene_id: SceneIdParam, body: SceneSnapshot, ledfx: LedFxDep
 ) -> Scene:
-    """Give a scene what its virtuals show now.
+    """Give a scene what its virtuals run now.
 
-    With virtual_ids it has those virtuals afterwards, and no others.
+    A virtual that runs nothing gets the action stop, and a temporary effect
+    counts as what it replaced. Without virtual_ids, a virtual that the scene
+    ignores stays ignored. With virtual_ids the scene has those virtuals
+    afterwards, and no others.
     """
     ledfx.scenes.take_snapshot(scene_id, body.virtual_ids)
     return Scene.of(scene_id, ledfx.scenes.get_or_raise(scene_id), ledfx)
@@ -133,7 +137,10 @@ async def activate_scene(scene_id: SceneIdParam, ledfx: LedFxDep) -> SceneActiva
 
 @router.post("/scenes/{scene_id}/deactivate", status=204)
 async def deactivate_scene(scene_id: SceneIdParam, ledfx: LedFxDep) -> None:
-    """Clear the effects of the scene's virtuals."""
+    """Clear the effects of the virtuals that the scene sets.
+
+    A virtual whose action is ignore keeps its effect.
+    """
     ensure_writable(ledfx)  # safe mode answers before a 404
     ledfx.scenes.get_or_raise(scene_id)
     ledfx.scenes.deactivate(scene_id)

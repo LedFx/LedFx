@@ -375,10 +375,58 @@ async def test_create_saves_the_current_look(v2_client: Client) -> None:
     actions = {entry["virtual_id"]: entry["action"] for entry in created["virtuals"]}
     assert actions == {
         "dj bird": "activate",
-        "mirror": "ignore",
-        "empty": "ignore",
-        "matrix": "ignore",
+        "mirror": "stop",
+        "empty": "stop",
+        "matrix": "stop",
     }
+
+
+async def test_starting_a_saved_look_gives_that_look_again(v2_client: Client) -> None:
+    """Also the darkness of a light that ran nothing when it was saved."""
+    await _run_red_on_bird(v2_client)
+    created: SceneJson = await (await v2_client.post(S, json={"name": "Now"})).json()
+    matrix = "/api/v2/virtuals/matrix/effect"
+    assert (await v2_client.put(matrix, json=RED)).status == 200
+    assert (await _get(v2_client, created["id"]))["active"] is False
+
+    await v2_client.post(f"{S}/{created['id']}/activate")
+
+    assert await (await v2_client.get(matrix)).json() is None
+    assert (await _get(v2_client, created["id"]))["active"] is True
+
+
+async def _saved_for_bird(client: Client) -> EntryJson:
+    resp = await client.post(S, json={"name": "Now", "virtual_ids": ["dj bird"]})
+    assert resp.status == 201, await resp.text()
+    entry: EntryJson = (await resp.json())["virtuals"][0]
+    return entry
+
+
+async def test_a_paused_light_is_saved_with_its_effect(v2_client: Client) -> None:
+    await _run_red_on_bird(v2_client)
+    assert (await v2_client.patch(BIRD, json={"active": False})).status == 200
+
+    entry = await _saved_for_bird(v2_client)
+
+    assert entry.get("effect") == await (await v2_client.get(f"{BIRD}/effect")).json()
+
+
+async def test_a_temporary_effect_is_not_saved(v2_client: Client) -> None:
+    """What it replaced is, or "stop" when it replaced nothing."""
+    temporary = {"type": "rainbow", "config": NO_SETTINGS, "fallback_s": 60}
+    assert (await v2_client.put(f"{BIRD}/effect", json=temporary)).status == 200
+    assert (await _saved_for_bird(v2_client))["action"] == "stop"
+    await v2_client.post(f"{BIRD}/fallback")
+
+    await _run_red_on_bird(v2_client)
+    red = await (await v2_client.get(f"{BIRD}/effect")).json()
+    assert (await v2_client.put(f"{BIRD}/effect", json=temporary)).status == 200
+    await v2_client.patch(f"{S}/{PARTY}", json={"virtuals": NO_ENTRIES})
+    path = f"{S}/{PARTY}/snapshot"
+    resp = await v2_client.post(path, json={"virtual_ids": ["dj bird"]})
+    [entry] = (await resp.json())["virtuals"]
+    assert (entry["action"], entry["effect"]) == ("activate", red)
+    await v2_client.post(f"{BIRD}/fallback")
 
 
 async def test_create_can_save_the_look_of_some_lights(v2_client: Client) -> None:
@@ -430,12 +478,16 @@ async def test_a_snapshot_can_name_the_lights(v2_client: Client) -> None:
     await expect_problem(unknown, 404, "not-found")
 
 
-async def test_a_snapshot_keeps_the_entry_of_a_missing_light(
+async def test_a_snapshot_keeps_the_entries_it_does_not_set(
     v2_client: Client,
 ) -> None:
-    lost = _stored_entries(v2_client, EVERY)[LOST]
+    """Of a missing light, and of one that the scene ignores. The others get
+    what they run now, which is nothing."""
+    expected = _stored_entries(v2_client, EVERY)
+    for virtual_id in ("dj bird", "matrix", "mirror"):
+        expected[virtual_id] = SceneVirtual(action="stop")
     await v2_client.post(f"{S}/{EVERY}/snapshot", json={})
-    assert _stored_entries(v2_client, EVERY)[LOST] == lost
+    assert _stored_entries(v2_client, EVERY) == expected
     assert list(_stored(v2_client, EVERY).virtuals) == list(EVERY_ENTRY)
 
 

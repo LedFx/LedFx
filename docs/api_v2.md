@@ -70,12 +70,12 @@ Scenes:
 | Method and path | What it does |
 |---|---|
 | `GET /scenes`, `GET /scenes/{scene_id}` | List the scenes, or read one: what each of its virtuals gets, and whether it is `active` |
-| `POST /scenes` | Create a scene from what the virtuals show now (`{"name": "Party"}`; `virtual_ids` for some of them), or from `virtuals` |
+| `POST /scenes` | Create a scene from what the virtuals run now (`{"name": "Party"}`; `virtual_ids` for some of them), or from `virtuals` |
 | `PATCH /scenes/{scene_id}` | Change only what you send: `name`, `image`, `tags`, `virtuals` |
 | `DELETE /scenes/{scene_id}` | Delete a scene, and what refers to it |
-| `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals show now, or those of `virtual_ids` |
+| `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals run now, or those of `virtual_ids` |
 | `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why |
-| `POST /scenes/{scene_id}/deactivate` | Clear the effects of the scene's virtuals |
+| `POST /scenes/{scene_id}/deactivate` | Clear the effects of the virtuals that the scene sets |
 
 System:
 
@@ -244,6 +244,11 @@ Behaviour worth knowing:
 - An entry sent back as it was read is kept as it is, so a scene can hold a
   virtual, an effect type or a preset that is gone. A new or changed entry with
   one of these is a 422 at that entry.
+- Creating a scene from what the virtuals run, and a snapshot, save `stop` for a
+  virtual that runs nothing, so starting the scene makes it dark again. (v1 saves
+  `ignore`, which leaves it as it is.) A paused virtual is saved with its effect,
+  and a temporary effect counts as the one it replaced. A snapshot without
+  `virtual_ids` leaves the scene's `ignore` entries as they are.
 - A scene is `active` when its virtuals show what it gives them. A virtual that
   is gone does not count, and a scene with no other is never active.
 - v2 does not show a scene's `scene_midiactivate`, `scene_puturl` and

@@ -3400,6 +3400,15 @@ class VirtualManager:
         effect = self._running_effect(self.get_or_raise(virtual_id))
         return effect.type, effect.config
 
+    def lasting_effect(self, virtual_id: VirtualIdStr) -> PreviousEffect | None:
+        """The effect a virtual runs, also while it is paused. While a temporary
+        effect runs, the one that its end brings back. None when there is none."""
+        virtual = self.get_or_raise(virtual_id)
+        temporary = self._temporary_effects.running_on(virtual)
+        if temporary is not None:
+            return temporary.previous
+        return effect_to_bring_back(virtual)
+
     def _running_effect(self, virtual: Virtual) -> Effect:
         effect = virtual.active_effect
         if not effect or isinstance(effect, DummyEffect):

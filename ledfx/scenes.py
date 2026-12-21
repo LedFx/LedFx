@@ -140,35 +140,60 @@ class SceneManager:
             "scene", name, names, exclude_id=renamed_id, loc=NAME_IN_BODY
         )
 
-    def snapshot_virtuals(
+    def snapshot_virtuals(self) -> dict[str, SceneVirtual]:
+        """What every virtual runs now, as scene entries by virtual id: the
+        effect's type and config, or an empty entry when nothing runs.
+
+        v1-compat: v2 saves current_look."""
+        return {
+            virtual.id: self._running_effect_entry(virtual)
+            for virtual in self._ledfx.virtuals.values()
+        }
+
+    def current_look(
         self, virtual_ids: Sequence[VirtualIdStr] | None = None
     ) -> dict[VirtualIdStr, SceneVirtual]:
-        """What these virtuals (None: all) run now, as scene entries by virtual
-        id: the effect's type and config, or an empty entry when nothing runs.
+        """The entries, by virtual id, that give these virtuals (None: all) the
+        look they have now: the effect that a virtual runs, also when it is
+        paused, or "stop" when it runs none. A temporary effect counts as what
+        it replaced.
 
         Raises NotFound naming every unknown id."""
         self._ledfx.virtuals.ensure_known(virtual_ids)
         return {
-            VirtualIdStr(virtual.id): self._running_effect_entry(virtual)
+            VirtualIdStr(virtual.id): self._look_entry(VirtualIdStr(virtual.id))
             for virtual in self._ledfx.virtuals.values()
             if virtual_ids is None or virtual.id in virtual_ids
         }
 
+    def _look_entry(self, virtual_id: VirtualIdStr) -> SceneVirtual:
+        effect = self._ledfx.virtuals.lasting_effect(virtual_id)
+        if effect is None:
+            return SceneVirtual(action="stop")
+        return SceneVirtual(
+            action="activate", type=effect.type, config=effect.config.as_dict()
+        )
+
     def take_snapshot(
         self, scene_id: str, virtual_ids: Sequence[VirtualIdStr] | None = None
     ) -> None:
-        """Give a scene what these virtuals run now, and save. None: the
-        virtuals it has already; the entry of one that is gone stays.
+        """Give a scene the current look of these virtuals, and save. None: of
+        those that it sets. The entries of the others stay as they are: of a
+        virtual that is gone, and of one the scene ignores.
 
         Raises NotFound when there is no such scene or virtual."""
         ensure_writable(self._ledfx)
         scene = self.get_or_raise(scene_id)
         if virtual_ids is not None:
-            virtuals = self.snapshot_virtuals(virtual_ids)
+            virtuals = self.current_look(virtual_ids)
         else:
-            virtuals = {**scene.virtuals}
-            present = [v for v in virtuals if self._ledfx.virtuals.get(v) is not None]
-            virtuals.update(self.snapshot_virtuals(present))
+            set_by_scene = [
+                virtual_id
+                for virtual_id, entry in scene.virtuals.items()
+                if sets_its_virtual(entry)
+                and self._ledfx.virtuals.get(virtual_id) is not None
+            ]
+            virtuals = {**scene.virtuals, **self.current_look(set_by_scene)}
         self.replace(scene_id, replace_model(scene, virtuals=virtuals))
 
     def _running_effect_entry(self, virtual: "Virtual") -> SceneVirtual:

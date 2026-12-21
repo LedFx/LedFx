@@ -20869,7 +20869,7 @@
       },
       "SceneCreate": {
         "additionalProperties": false,
-        "description": "POST /scenes. virtuals says what each virtual gets. Without it the scene\ntakes what the virtuals of virtual_ids (default: all) show now.",
+        "description": "POST /scenes. virtuals says what each virtual gets. Without it the scene\ntakes what the virtuals of virtual_ids (default: all) run now.",
         "properties": {
           "image": {
             "default": "Wallpaper",
@@ -25631,7 +25631,7 @@
         ]
       },
       "post": {
-        "description": "A virtual that runs nothing gets the action ignore. An unknown id in\nvirtual_ids is a 404, and one in virtuals a 422. A name another scene has,\nignoring case and surrounding spaces, is a 409.",
+        "description": "A virtual that runs nothing gets the action stop, and a temporary effect\ncounts as what it replaced. An unknown id in virtual_ids is a 404, and one in\nvirtuals a 422. A name another scene has,\nignoring case and surrounding spaces, is a 409.",
         "operationId": "create_scene",
         "requestBody": {
           "content": {
@@ -25735,7 +25735,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Create a scene, by default from what the virtuals show now.",
+        "summary": "Create a scene, by default from what the virtuals run now.",
         "tags": [
           "scenes"
         ]
@@ -26121,6 +26121,7 @@
     },
     "/api/v2/scenes/{scene_id}/deactivate": {
       "post": {
+        "description": "A virtual whose action is ignore keeps its effect.",
         "operationId": "deactivate_scene",
         "parameters": [
           {
@@ -26200,7 +26201,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Clear the effects of the scene's virtuals.",
+        "summary": "Clear the effects of the virtuals that the scene sets.",
         "tags": [
           "scenes"
         ]
@@ -26208,7 +26209,7 @@
     },
     "/api/v2/scenes/{scene_id}/snapshot": {
       "post": {
-        "description": "With virtual_ids it has those virtuals afterwards, and no others.",
+        "description": "A virtual that runs nothing gets the action stop, and a temporary effect\ncounts as what it replaced. Without virtual_ids, a virtual that the scene\nignores stays ignored. With virtual_ids the scene has those virtuals\nafterwards, and no others.",
         "operationId": "snapshot_scene",
         "parameters": [
           {
@@ -26325,7 +26326,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Give a scene what its virtuals show now.",
+        "summary": "Give a scene what its virtuals run now.",
         "tags": [
           "scenes"
         ]
