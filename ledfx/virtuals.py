@@ -82,6 +82,7 @@ from ledfx.temporary_effects import (
 from ledfx.transitions import Transitions
 from ledfx.utils import (
     GAP,
+    MAX_ID_LENGTH,
     Teleplot,
     fps_to_sleep_interval,
     generate_id,
@@ -98,8 +99,6 @@ _LOGGER = logging.getLogger(__name__)
 # which win over /virtuals/{virtual_id}: add() refuses them.
 RESERVED_IDS = frozenset({"oneshot", "force-color"})
 
-# The longest id VirtualManager.add makes (the v2 id parameters accept no more).
-MAX_ID_LENGTH = 128
 # The most pixels a virtual's gaps may take together in a request: a matrix
 # of 512 x 512. No device bounds a gap, and the effect draws its pixels too.
 MAX_GAP_PIXELS = 512 * 512
