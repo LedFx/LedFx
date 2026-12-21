@@ -547,6 +547,64 @@ async def test_a_gradient_after_the_silence_is_stored_as_before_it(
 
 
 @pytest.mark.asyncio
+async def test_a_virtual_left_without_segments_does_not_block_the_silence_scene(
+    core_with_real_virtuals: MagicMock, tmp_path: Path
+) -> None:
+    ledfx = core_with_real_virtuals
+    deliver_events(ledfx)
+    ledfx.playlists = _Playlists()
+    ledfx.scenes = SceneManager(ledfx)
+    matrix = VirtualIdStr("matrix")
+    ledfx.virtuals.set_effect(matrix, "rainbow", cfg({}))
+    await asyncio.sleep(0)  # the events of all this are delivered
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await asyncio.sleep(0)
+    await _elapse_timeout(controller)
+    assert controller.state == "silence_active"
+
+    ledfx.virtuals.set_segments(matrix, [])
+    controller.report_volume(ledfx.config.audio.min_volume + 0.01)
+    await asyncio.sleep(0)
+    assert controller._operation is not None
+    await controller._operation
+
+    assert controller.state == "normal"
+    assert controller.status()["recovery_pending"] is False
+    assert not (tmp_path / "silence_scene_recovery.json").exists()
+    controller.stop_monitoring()
+
+
+@pytest.mark.asyncio
+async def test_a_refused_effect_is_tried_again_while_the_virtual_has_segments(
+    core_with_real_virtuals: MagicMock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ledfx = core_with_real_virtuals
+    ledfx.stopping = False
+    snapshot: SilenceRecoverySnapshot = {
+        "version": 1,
+        "phase": "active",
+        "silence_scene_id": "quiet",
+        "virtuals": {
+            "matrix": {"active": True, "effect_type": "rainbow", "effect_config": {}}
+        },
+        "playlist": {"active": False},
+    }
+    journal_path = tmp_path / "silence_scene_recovery.json"
+    journal_path.write_text(json.dumps(snapshot), encoding="utf-8")
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    monkeypatch.setattr(matrix, "set_effect", MagicMock(side_effect=RuntimeError))
+
+    outcome = await SilenceSceneController(ledfx).recover_startup()
+
+    assert outcome is StartupRecoveryOutcome.RECOVERY_PENDING
+    assert journal_path.exists()
+
+
+@pytest.mark.asyncio
 async def test_recovery_from_an_older_journal_stores_later_changes(
     core_with_real_virtuals: MagicMock, tmp_path: Path
 ) -> None:
