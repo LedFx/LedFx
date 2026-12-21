@@ -29,7 +29,7 @@ class RunningLedFx:
                 [
                     sys.executable,
                     "-m",
-                    "ledfx",
+                    "tests.test_utilities.guarded_ledfx",
                     "--offline",
                     "-p",
                     str(self.port),

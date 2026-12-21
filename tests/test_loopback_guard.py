@@ -1,0 +1,222 @@
+"""No test may reach another machine: every search LedFx has is refused.
+
+The addresses are TEST-NET ones, which belong to nobody, in case a guard that
+is broken lets something through.
+"""
+
+import asyncio
+import socket
+import sys
+
+import ifaddr
+import pytest
+import requests
+from aiohttp.test_utils import make_mocked_request
+from lifx.network.discovery.mdns import transport as lifx_mdns
+
+from ledfx.api.find_lifx import FindLifxEndpoint
+from ledfx.api.sendspin_discover import SendspinDiscoverEndpoint
+from ledfx.mdns_manager import ZeroConfRunner
+from tests.test_utilities.consts import SERVER_PATH
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.loopback_guard import LeavesThisMachine, RefusedTraffic
+
+NOT_THIS_MACHINE = "192.0.2.1"
+SHORT_FORM = pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows does not take short forms"
+)
+
+
+@pytest.fixture
+def on_a_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """mDNS searches every interface: this machine has one beyond loopback."""
+    address = ifaddr.IP(NOT_THIS_MACHINE, 24, "eth0")
+    monkeypatch.setattr(
+        ifaddr, "get_adapters", lambda: [ifaddr.Adapter("eth0", "eth0", [address])]
+    )
+
+
+@pytest.fixture
+def own_address() -> str:
+    """This machine's address on its network. Skips where it has none: the OS
+    then refuses before the guard is asked."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            sock.connect((NOT_THIS_MACHINE, 9))
+        except OSError:
+            pytest.skip("this machine has no network")
+        address: str = sock.getsockname()[0]
+        return address
+
+
+@pytest.mark.usefixtures("on_a_network")
+async def test_find_devices_and_scan_on_startup_are_refused(
+    refused_traffic: RefusedTraffic,
+) -> None:
+    with (
+        refused_traffic.expected(f"multicast group on interface {NOT_THIS_MACHINE}"),
+        pytest.raises(LeavesThisMachine),
+    ):
+        await ZeroConfRunner(fake_ledfx()).discover_wled_devices()
+
+
+@pytest.mark.usefixtures("on_a_network")
+async def test_sendspin_discover_is_refused(refused_traffic: RefusedTraffic) -> None:
+    with (
+        refused_traffic.expected(f"multicast group on interface {NOT_THIS_MACHINE}"),
+        pytest.raises(LeavesThisMachine),
+    ):
+        await SendspinDiscoverEndpoint(fake_ledfx())._discover(timeout=0.1)
+
+
+async def _find_lifx(method: str) -> None:
+    query = f"method={method}&discovery_timeout=0.1&broadcast_address=192.0.2.255"
+    await FindLifxEndpoint(fake_ledfx()).handler(
+        make_mocked_request("GET", f"/api/find_lifx?{query}")
+    )
+
+
+async def test_find_lifx_by_broadcast_is_refused(
+    refused_traffic: RefusedTraffic,
+) -> None:
+    with refused_traffic.expected("192.0.2.255 port 56700"):
+        await _find_lifx("udp")
+
+
+async def test_find_lifx_by_mdns_is_refused(
+    refused_traffic: RefusedTraffic,
+    own_address: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The OS may choose loopback for mDNS, which would be allowed.
+    monkeypatch.setattr(lifx_mdns, "_select_mdns_ipv4_address", lambda: own_address)
+    with refused_traffic.expected("224.0.0.251 port 5353"):
+        await _find_lifx("mdns")
+
+
+async def test_multicast_on_the_default_interface_is_refused(
+    refused_traffic: RefusedTraffic,
+) -> None:
+    transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
+        asyncio.DatagramProtocol, local_addr=("0.0.0.0", 0)
+    )
+    try:
+        with refused_traffic.expected("224.0.0.251 port 5353"):
+            transport.sendto(b"x", ("224.0.0.251", 5353))
+    finally:
+        transport.close()
+
+
+def test_the_live_ledfx_is_refused_too(refused_traffic: RefusedTraffic) -> None:
+    with refused_traffic.expected(f"{NOT_THIS_MACHINE} port 6742"):
+        reply = requests.post(
+            f"http://{SERVER_PATH}/api/find_openrgb",
+            json={"server": NOT_THIS_MACHINE},
+            timeout=10,
+        )
+    assert "tests may not reach other machines" in reply.text
+
+
+def test_a_dns_lookup_is_refused(refused_traffic: RefusedTraffic) -> None:
+    with (
+        refused_traffic.expected("a DNS lookup of ledfx.app"),
+        pytest.raises(LeavesThisMachine),
+    ):
+        socket.getaddrinfo("ledfx.app", 443)
+
+
+def test_a_name_given_to_a_socket_is_not_looked_up(
+    refused_traffic: RefusedTraffic,
+) -> None:
+    named = ("ledfx.app", 443)
+    with (
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock,
+        refused_traffic.expected("a DNS lookup of ledfx.app"),
+    ):
+        for use in (sock.bind, sock.connect, sock.connect_ex):
+            with pytest.raises(LeavesThisMachine):
+                use(named)
+        with pytest.raises(LeavesThisMachine):
+            sock.sendto(b"x", named)
+        if sys.platform != "win32":
+            with pytest.raises(LeavesThisMachine):
+                sock.sendmsg([b"x"], [], 0, named)
+
+
+@pytest.mark.parametrize("address", [NOT_THIS_MACHINE, "127.123.45.67"])
+def test_reverse_dns_lookups_are_refused(
+    refused_traffic: RefusedTraffic, address: str
+) -> None:
+    with refused_traffic.expected("a reverse DNS lookup of"):
+        with pytest.raises(LeavesThisMachine):
+            socket.gethostbyaddr(address)
+        with pytest.raises(LeavesThisMachine):
+            socket.getnameinfo((address, 80), 0)
+
+
+def test_this_machines_own_name_is_not_looked_up() -> None:
+    assert socket.getfqdn() == socket.gethostname()
+    assert socket.gethostbyname(socket.gethostname()) == "127.0.0.1"
+
+
+def test_expecting_one_refusal_does_not_hide_another(
+    refused_traffic: RefusedTraffic,
+) -> None:
+    with (
+        pytest.raises(AssertionError, match="a DNS lookup of ledfx.app"),
+        refused_traffic.expected(f"a reverse DNS lookup of {NOT_THIS_MACHINE}"),
+    ):
+        with pytest.raises(LeavesThisMachine):
+            socket.gethostbyaddr(NOT_THIS_MACHINE)
+        with pytest.raises(LeavesThisMachine):
+            socket.getaddrinfo("ledfx.app", 443)
+
+
+async def test_a_connection_of_asyncio_is_refused(
+    refused_traffic: RefusedTraffic,
+) -> None:
+    with (
+        refused_traffic.expected(f"{NOT_THIS_MACHINE} port 80"),
+        pytest.raises(LeavesThisMachine),
+    ):
+        await asyncio.open_connection(NOT_THIS_MACHINE, 80)
+
+
+@pytest.mark.usefixtures("own_address")
+def test_a_connected_udp_socket_may_not_send(refused_traffic: RefusedTraffic) -> None:
+    """Connecting it sends nothing, and is how LedFx learns its own address."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.connect((NOT_THIS_MACHINE, 9))
+        with (
+            refused_traffic.expected(f"{NOT_THIS_MACHINE} port 9"),
+            pytest.raises(LeavesThisMachine),
+        ):
+            sock.send(b"x")
+
+
+async def test_a_subprocess_can_be_written_to() -> None:
+    """On Windows, asyncio writes to its pipe as it does to a socket."""
+    echo = "import sys; sys.stdout.write(sys.stdin.read())"
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        echo,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+    )
+    written, _ = await process.communicate(b"hello")
+    assert written == b"hello"
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "127.0.0.1",
+        "localhost",
+        pytest.param("127.1", marks=SHORT_FORM),
+        pytest.param("2130706433", marks=SHORT_FORM),
+    ],
+)
+def test_loopback_is_allowed(host: str) -> None:
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        socket.create_connection((host, server.getsockname()[1]), timeout=5).close()
