@@ -136,17 +136,6 @@ _LIMITS: Mapping[PluginKind, Mapping[str, Sequence[object]]] = {
     "integration": _INTEGRATION_LIMITS,
 }
 
-# Keys the frontend writes into effect configs that no effect model declares.
-# Where they come from:
-# - ledfx/configuration/presets.py ignores "advanced", "diag" and
-#   "gradient_name" when comparing presets; Effect.Config declares the first two;
-# - ledfx/utils.py generate_default_config writes "gradient_name" into presets;
-# - the frontend (src/) sends only schema keys, plus "gradient_name" through
-#   presets.
-UI_ONLY_KEYS: Mapping[str, object] = {
-    "gradient_name": Annotated[str, MaxLen(MAX_TEXT)] | None
-}
-
 
 def _strict_metadata(metadata: Sequence[object]) -> list[object]:
     kept: list[object] = []
@@ -211,18 +200,16 @@ def strict_variant(
     model: type[BaseModel],
     name: str,
     *,
-    extra_fields: Mapping[str, object] | None = None,
     limits: Mapping[str, Sequence[object]] | None = None,
     leave_out: Container[str] = (),
     limit_text: bool = True,
 ) -> type[BaseModel]:
     """model as a strict, closed model called name.
 
-    extra_fields adds optional fields (None by default); limits adds
-    constraints (annotated_types) to the named fields, and a field whose default
-    they refuse is required; the fields in leave_out are left out. A secret takes
-    null, which clears it. limit_text caps a text without a bound of its own at
-    MAX_TEXT, for requests."""
+    limits adds constraints (annotated_types) to the named fields, and a field
+    whose default they refuse is required; the fields in leave_out are left out.
+    A secret takes null, which clears it. limit_text caps a text without a bound
+    of its own at MAX_TEXT, for requests."""
     fields: dict[str, tuple[object, object]] = {}
     secrets = secret_fields(model)
     for field_name, info in model.model_fields.items():
@@ -243,8 +230,6 @@ def strict_variant(
         if _has_unusable_default(info, field_limits):
             variant.default = PydanticUndefined
         fields[field_name] = (annotation, variant)
-    for key, annotation in (extra_fields or {}).items():
-        fields.setdefault(key, (annotation, None))
     return _model(name, fields)
 
 
@@ -259,7 +244,6 @@ def plugin_variant(
     return strict_variant(
         model,
         f"{_PREFIX[kind]}Config_{type_id}",
-        extra_fields=UI_ONLY_KEYS if kind == "effect" else None,
         limits=_LIMITS[kind],
         leave_out=_hidden_fields(model) - secret_fields(model),
     )

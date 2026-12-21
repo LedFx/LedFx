@@ -7103,11 +7103,14 @@
     "type": "number"
    },
    "gradient": {
-    "default": "Dancefloor",
+    "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 0, 178) 50%, rgb(0, 0, 255) 100%)",
     "description": "Color scheme for bass strobe to cycle through",
     "format": "gradient",
     "title": "Gradient",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-legacy": {
+     "default": "Dancefloor"
+    }
    },
    "color_step": {
     "default": 0.0625,

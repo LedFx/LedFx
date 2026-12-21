@@ -1076,7 +1076,7 @@
           },
           {
             "real_strobe": {
-              "schema": "c89a48a773f1e71d76ce02235392f7dac47ecaca17db2f87be1157556aa523e2",
+              "schema": "c1db9c39aa029e7805b025103a5196142be71e5f1a5beffb1728afb563cb7b84",
               "id": "real_strobe",
               "name": "Strobe",
               "category": "Classic",

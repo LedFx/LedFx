@@ -381,8 +381,7 @@ Behaviour worth knowing:
   `apply-preset` takes the type too. A built-in preset cannot be renamed or
   deleted: that is a 409.
 - A preset is `active` when the running effect has all its settings, so several
-  can be, or none. `diag`, `advanced` and `gradient_name` do not count: only the
-  UI uses them.
+  can be, or none. `diag` and `advanced` do not count: only the UI uses them.
 - Applying a preset with a stored setting that its effect type no longer takes
   is a 409 naming the setting, and nothing starts.
 - An entry of a scene has an `action`: `activate`, `stop` (clear the effect),
