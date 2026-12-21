@@ -135,8 +135,10 @@ Now playing:
 | `GET /now-playing` | The track that plays, its cover with the gradients made from it, and the settings (`config`). `track` and `artwork` are `null` when nothing plays |
 | `PATCH /now-playing` | Change only the settings you send, for example `{"config": {"gradient": {"enabled": true}}}` |
 
-- `artwork.src` is LedFx's own copy of the picture. The address it came from
-  is not shown: it can hold a token.
+- `artwork.src` is LedFx's own copy of the picture: its path in the user's
+  assets (`now_playing/now_playing.png`), which an effect's `image_source` takes.
+  It can stay the same for the next cover; `artwork.hash` changes. The address
+  the picture came from is not shown: it can hold a token.
 - An empty `virtual_ids` means every virtual for `gradient`, and none for
   `track_text` and `album_art`.
 

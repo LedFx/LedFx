@@ -1,18 +1,22 @@
 """/api/v2/now-playing over the real service."""
 
+import io
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from PIL import Image
 from pydantic import BaseModel
 
 from ledfx.api.v2.models.now_playing import NowPlayingSettings, NowPlayingSettingsUpdate
+from ledfx.assets import list_assets
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import NowPlayingConfig
 from ledfx.events import Event, Resource
 from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
+from ledfx.utils import open_image
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 
@@ -73,6 +77,7 @@ async def test_read_a_track_and_its_cover(v2_client: Client) -> None:
             source_id="sendspin",
             url="https://music.example/a.png?token=secret",
             cache_key="/config/assets/now_playing/now_playing.png",
+            asset_path="now_playing/now_playing.png",
             content_type="image/png",
             hash="0123456789abcdef",
             width=64,
@@ -88,12 +93,13 @@ async def test_read_a_track_and_its_cover(v2_client: Client) -> None:
         updated_at=1001.5,
     )
     resp = await v2_client.get(NOW_PLAYING)
-    # Without the url: it can hold a token.
+    # Without the url: it can hold a token. Nor does it say where LedFx's folders
+    # are.
     assert await resp.json() == {
         "source": "sendspin",
         "track": {"title": "Song", "artist": "Artist", "album": None, "track_id": None},
         "artwork": {
-            "src": "/config/assets/now_playing/now_playing.png",
+            "src": "now_playing/now_playing.png",
             "content_type": "image/png",
             "width": 64,
             "height": 48,
@@ -104,6 +110,25 @@ async def test_read_a_track_and_its_cover(v2_client: Client) -> None:
         "updated_at": 1001.5,
         "config": DEFAULTS,
     }
+
+
+async def test_a_cover_is_one_of_the_users_assets(
+    v2_client: Client, tmp_path: Path
+) -> None:
+    """Its src is what the list of assets calls it, and an effect can show it."""
+    picture = io.BytesIO()
+    Image.new("RGB", (8, 6), "red").save(picture, "PNG")
+    service = core_of(v2_client).now_playing
+    service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="Song"))
+    assert service.set_artwork_bytes("sendspin", picture.getvalue(), "image/png")
+
+    resp = await v2_client.get(NOW_PLAYING)
+    assert str(tmp_path) not in await resp.text()
+    src = (await resp.json())["artwork"]["src"]
+    assert [asset["path"] for asset in list_assets(str(tmp_path))] == [src]
+    shown = open_image(src, config_dir=str(tmp_path))
+    assert shown is not None
+    assert shown.size == (8, 6)
 
 
 async def test_change_only_what_is_sent(v2_client: Client) -> None:
