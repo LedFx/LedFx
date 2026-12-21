@@ -601,6 +601,49 @@ async def test_a_config_change_under_way_does_not_undo_a_reset(
     assert stored_delay(core) == 0
 
 
+class Refused(Exception):
+    """Stands in for whatever fails late in a config change."""
+
+
+def a_refused_patch(core: MagicMock) -> None:
+    """PUT /api/config with a delay of 77 ms and new melbanks, refused once
+    the audio service has applied both."""
+    core.events.fire_event = MagicMock(side_effect=Refused)
+    with pytest.raises(Refused):
+        core.settings.update(
+            {"audio": {"delay_ms": 77}, "melbanks": {"samples": 30}}
+        )
+
+
+def test_a_refused_config_change_leaves_the_source_on_the_old_config(
+    opens: SlowOpens, tmp_path: Path
+) -> None:
+    core = a_core_with_a_stored_config(tmp_path)
+    source = core.audio_service.subscribe(an_effect_callback)
+    melbanks = core.config.melbanks
+
+    a_refused_patch(core)
+
+    assert core.config.audio.delay_ms == 0
+    assert source._config.delay_ms == 0
+    assert core.config.melbanks == melbanks
+    assert source._chosen_melbanks.melbanks_config == melbanks
+
+
+def test_a_refused_config_change_still_queued_is_not_written_back(
+    opens: SlowOpens, tmp_path: Path
+) -> None:
+    core = a_core_with_a_stored_config(tmp_path)
+    changing = a_config_change_under_way(core, opens)
+
+    a_refused_patch(core)
+    opens.let_go.set()
+    changing.join(timeout=5)
+
+    assert core.config.audio.delay_ms == 20
+    assert stored_delay(core) == 20
+
+
 def test_an_effect_that_leaves_while_its_queued_open_runs_lets_the_stream_stop(
     opens: SlowOpens, monkeypatch: pytest.MonkeyPatch
 ) -> None:

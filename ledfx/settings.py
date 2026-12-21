@@ -139,6 +139,11 @@ class Settings:
             # The update fails, so none of it may stay (audio writes too).
             for name, value in previous.items():
                 setattr(config, name, value)
+            # The source took the refused settings, or has them queued.
+            if audio:
+                self._ledfx.audio_service.apply_audio_config(config.audio)
+            if melbanks:
+                self._ledfx.audio_service.apply_melbanks_config(config.melbanks)
             raise
         # After the event: a listener that fails undoes the update.
         self._ledfx.config_store.request_save()
