@@ -20,6 +20,8 @@ def clean_breadcrumb(
     URL out of its log lines."""
     if crumb.get("category") == "httplib":
         return None
+    # What a library adds to a log record, for its own use.
+    crumb.pop("data", None)
     if message := crumb.get("message"):
         crumb["message"] = without_url_secrets(message)
     return crumb
@@ -27,7 +29,17 @@ def clean_breadcrumb(
 
 def clean_event(event: "Event", hint: "Hint") -> "Event":
     """Leave what could be secret in a URL out of the message and the errors of
-    a crash report. Its breadcrumbs come from clean_breadcrumb."""
+    a crash report. Its breadcrumbs come from clean_breadcrumb.
+
+    Of the request that was answered only the method and URL stay: its query and
+    headers can hold an image's address with a login."""
+    event.pop("extra", None)
+    if request := event.get("request"):
+        event["request"] = {
+            part: without_url_secrets(str(request[part]))
+            for part in ("method", "url")
+            if part in request
+        }
     if message := event.get("message"):
         event["message"] = without_url_secrets(message)
     if logged := event.get("logentry"):
