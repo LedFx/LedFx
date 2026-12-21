@@ -99,7 +99,11 @@ async def test_messages_are_not_compressed(v2_client: Client) -> None:
 async def test_a_subscriber_hears_which_resources_change(
     live: LiveClient, v2_ledfx: MagicMock
 ) -> None:
-    assert await live.ask("subscribe_changes", 5) == {"type": "ok", "id": 5}
+    assert await live.ask("subscribe_changes", 5) == {
+        "type": "ok",
+        "id": 5,
+        "fps": None,
+    }
 
     v2_ledfx.events.fire_event(VirtualPauseEvent("strip", True))
     v2_ledfx.events.fire_event(VirtualPauseEvent("strip", False))

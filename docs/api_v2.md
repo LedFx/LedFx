@@ -532,10 +532,10 @@ itself go over REST. Every message is a JSON object with a `type`.
 ```text
 LedFx   {"type": "hello", "client_id": "0f3c…", "api_version": "2.0.0"}
 client  {"type": "subscribe_changes", "id": 1, "resources": ["virtual", "scene"]}
-LedFx   {"type": "ok", "id": 1}
+LedFx   {"type": "ok", "id": 1, "fps": null}
 LedFx   {"type": "changes", "id": 1, "changes": [{"resource": "virtual", "id": "desk", "change": "changed"}]}
 client  {"type": "close", "id": 1}
-LedFx   {"type": "ok", "id": 1}
+LedFx   {"type": "ok", "id": 1, "fps": null}
 ```
 
 - **The client chooses each `id`** (0 to 4294967295). It names what the message
@@ -560,6 +560,35 @@ LedFx   {"type": "ok", "id": 1}
   1 MB or more. Connect again after the first three. A JSON message can take
   64 KB. LedFx pings every 20 seconds.
 
+**Previews** are binary messages, `PreviewFrame`, for a subscription such as:
+
+```text
+client  {"type": "subscribe_virtual_preview", "id": 7, "virtual_id": "matrix", "max_pixels": 1024, "fps": 30}
+LedFx   {"type": "ok", "id": 7, "fps": 30}
+LedFx   <binary: 12 bytes of header, then the pixels>
+```
+
+| Bytes | Type (little-endian) | Meaning |
+|---|---|---|
+| 0 | uint8 | The kind: 1 for a preview |
+| 1 | uint8 | 0 |
+| 2-3 | uint16 | Rows (1 for a strip) |
+| 4-5 | uint16 | Columns |
+| 6-7 | uint16 | 0 |
+| 8-11 | uint32 | The `id` of the subscription |
+| 12- | uint8 | Red, green, blue of each pixel, row by row |
+
+The colours are those the lights get: `ui_brightness_boost`,
+`visualisation_fps` and `visualisation_maxlen` are for v1 only. The setting
+`preview_max_fps` (1 to 120, by default 120) caps the rate of every v2 preview:
+a lower value saves work on a small computer. A preview is never faster than its
+light is drawn, so the `ok` says the lowest of the rate asked for, that setting
+and the light's refresh rate. An effect that takes longer to draw gives fewer
+frames. A page that shows a large light small asks for `max_pixels` near the size
+of the picture: at 120 frames a second, every pixel of a 512x512 light is 94 MB a
+second for the network and the browser. A slow client gets only the newest frame.
+A light that shows nothing new sends no frames.
+
 The messages and their fields are in an AsyncAPI 3.1 document, at
 `/api/v2/asyncapi.json` and in the repository at
 `openapi/ledfx-v2-asyncapi.json`. Every client message also has its `type` and
@@ -571,13 +600,16 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 |---|---|---|---|
 | `close` | - | End what the message with this id opened. | - |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
+| `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent. | `PreviewFrame` |
+| `subscribe_virtual_preview` | `max_pixels`, `fps`, `virtual_id` | Watch what a virtual shows. | `PreviewFrame` |
 
 | LedFx message | Fields | What it says |
 |---|---|---|
+| `PreviewFrame` | binary | What a light shows now. |
 | `changes` | `changes` | What changed since the last one of these, each thing once. |
 | `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |
 | `hello` | `client_id`, `api_version` | Always the first message. |
-| `ok` | - | The message with this id was accepted. |
+| `ok` | `fps` | The message with this id was accepted. |
 
 <!-- websocket messages: end -->
 
@@ -610,7 +642,7 @@ than one call. The options of a call can differ.
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
-| `GET /api/websocket` | `GET /websocket`. Not there yet: The previews, the spectrum, the diagnostics, messages between clients, and sound and visualiser frames from the browser |
+| `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, the diagnostics, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
 ### Covered by v2

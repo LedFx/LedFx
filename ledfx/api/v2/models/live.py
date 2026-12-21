@@ -2,6 +2,8 @@
 of one family are beside its handlers, in ledfx/api/v2/live/."""
 
 import json
+import struct
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,6 +13,33 @@ from ledfx.events import Resource, ResourceChange
 
 MAX_ID = 2**32 - 1  # it has 4 bytes in a binary message
 StreamId = Annotated[int, Field(ge=0, le=MAX_ID)]
+
+
+# Little-endian: the kind, 0, rows, columns, 0, and the id it belongs to. The
+# data starts at byte 12, where a Float32Array can begin.
+_BINARY_HEADER = struct.Struct("<BBHHHI")
+_HEADER_LAYOUT = (
+    "Little-endian. Byte 0: {kind}, the kind. 1: 0. 2-3: rows. 4-5: columns."
+    " 6-7: 0. 8-11: the id of the message that opened it. From 12: "
+)
+
+
+@dataclass(frozen=True)
+class BinaryMessage:
+    """A kind of binary message from LedFx. name is its key in the AsyncAPI
+    document."""
+
+    kind: int
+    name: str
+    summary: str
+    data: str  # what follows the header
+
+    @property
+    def description(self) -> str:
+        return _HEADER_LAYOUT.format(kind=self.kind) + self.data
+
+    def pack(self, id: int, rows: int, columns: int, data: bytes) -> bytes:
+        return _BINARY_HEADER.pack(self.kind, 0, rows, columns, 0, id) + data
 
 
 class ClientMessage(BaseModel):
@@ -53,6 +82,12 @@ class Ok(ServerMessage):
 
     type: Literal["ok"] = "ok"
     id: StreamId
+    fps: int | None = Field(
+        default=None,
+        description="For a preview, the most frames a second it gets: the lowest of"
+        " what it asked for, the setting preview_max_fps and the light's refresh"
+        " rate. Else null",
+    )
 
 
 class Refused(ServerMessage):
