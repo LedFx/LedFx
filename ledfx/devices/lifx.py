@@ -36,6 +36,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, Preparation, SubVirtual
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
+    FrameDropped,
     OpenAttempt,
     OutputLost,
     OutputNotReady,
@@ -224,7 +225,8 @@ def identify(device: LifxApiDevice[DeviceState]) -> tuple[str, str]:
 
 async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
     """Ask a connected device how big it is: zones, tiles or one pixel. A
-    matrix and a strip are asked over the network."""
+    matrix and a strip are asked over the network. Raises LifxError if one
+    does not answer, or a matrix has not found its tiles yet."""
     if isinstance(device, MirrorLight):
         layout = device.layout
         _LOGGER.info(
@@ -242,8 +244,7 @@ async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
     if isinstance(device, MatrixLight):
         tiles = await device.get_device_chain()
         if not tiles:
-            _LOGGER.warning("LIFX %s: Matrix device returned no tiles", name)
-            return LifxSize()
+            raise LifxError("the matrix reported no tiles")
         layout = matrix_layout(tiles)
         pixel_count = sum(tile.width * tile.height for tile in tiles)
         _LOGGER.info(
@@ -355,11 +356,11 @@ class LifxAnimatorOutput:
             while len(hsbk_data) < self.animator.pixel_count:
                 hsbk_data.append((0, 0, 0, 3500))
 
-            self.animator.send_frame(hsbk_data)
+            stats = self.animator.send_frame(hsbk_data)
         except (LifxError, OSError) as error:
-            # A frame the Animator's flow control drops is no error: it
-            # returns, and the next frame is sent.
             raise OutputLost(f"cannot send to it: {error}") from error
+        if stats.gated:
+            raise FrameDropped("the device is behind with its answers")
 
     def close(self) -> None:
         self.animator.close()
@@ -597,10 +598,9 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
 
     def _measured_pixel_count(self) -> int | None:
         """The pixel count the device reported, or None before it is
-        detected, for a matrix that reported no tiles, or when the device
-        is not at the address it was detected at: during an edit that
-        changes the address, the destination is unknown until it is
-        looked up again."""
+        detected, or when the device is not at the address it was detected
+        at: during an edit that changes the address, the destination is
+        unknown until it is looked up again."""
         with self.device_lock:
             detection = self._detection
             detected_here = self._detected_at == self.destination
@@ -672,8 +672,8 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         """Report the matrix height as the device's rows; the VirtualManager
         gives them to the device's own virtual and saves.
 
-        A matrix that reported no tiles has no height: report nothing, since
-        a virtual needs at least one row.
+        A device that is not a detected matrix has no height: report
+        nothing, since a virtual needs at least one row.
         """
         if self.matrix_height < 1:
             return

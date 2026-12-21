@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import numpy as np
 import pytest
 from lifx import Animator, Light, MultiZoneLight
+from lifx.animation import AnimatorStats
 from lifx.exceptions import LifxNetworkError, LifxTimeoutError
 from lifx.network.connection import DeviceConnection
 from lifx.protocol import packets
@@ -20,7 +21,7 @@ from typing_extensions import override
 
 from ledfx.devices.addresses import Host
 from ledfx.devices.lifx import LifxAnimatorOutput, LifxDevice
-from ledfx.devices.output_supervisor import OutputLost
+from ledfx.devices.output_supervisor import FrameDropped, OutputLost
 from ledfx.events import DeviceGeometryChangedEvent
 from tests.test_utilities.device_context import device_context, device_context_parts
 from tests.test_utilities.device_output import settle, use_fast_retries
@@ -351,6 +352,19 @@ async def test_a_strip_without_extended_multizone_waits_for_a_config_change(
         assert "power True" not in BULBS.calls
         assert [record for record in caplog.records if record.exc_info] == []
         await device.async_shutdown()
+
+
+def test_a_frame_the_animator_holds_back_is_dropped() -> None:
+    """Its flow control sends nothing while the device is behind with its
+    answers: that frame did not go through."""
+    animator = MagicMock(spec=Animator)
+    animator.pixel_count = 1
+    animator.send_frame.return_value = AnimatorStats(
+        packets_sent=0, total_time_ms=0.0, gated=True
+    )
+    output = LifxAnimatorOutput(MagicMock(spec=Light), animator, "strip")
+    with pytest.raises(FrameDropped):
+        output.send(np.array([[255.0, 0.0, 0.0]]))
 
 
 class RecordedMatrix(FakeMatrix):

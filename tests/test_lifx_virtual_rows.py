@@ -44,6 +44,23 @@ async def test_no_tiles_reports_no_rows() -> None:
     assert await detect_matrix([]) == []
 
 
+async def test_a_matrix_with_no_tiles_yet_is_detected_again_later() -> None:
+    """A device that has not found its tiles yet answers with none: it is
+    not driven at the size its config holds."""
+    config = LifxDevice.Config.model_validate(
+        {"name": "ceiling", "ip_address": "192.0.2.1"}
+    )
+    device = LifxDevice(device_context_parts().context, config)
+    with a_matrix_on_the_network([]):
+        await device.async_initialize()
+    assert device.running_type is None
+    with a_matrix_on_the_network([tile(0.0)]):
+        await device.async_initialize()
+    assert device.running_type == "matrix"
+    assert device.pixel_count == 64
+    await device.async_shutdown()
+
+
 async def test_a_detected_height_is_reported_as_rows() -> None:
     (event,) = await detect_matrix([tile(0.0), tile(8.0)])
     assert event.rows == 16
