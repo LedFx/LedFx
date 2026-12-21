@@ -14,6 +14,7 @@ from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.integrations import Status
 from ledfx.integrations.qlc import QLC, QLCWebsocketClient
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.recorded_troubles import RecordedTroubles
 from tests.test_utilities.stand_in_qlc import ConsoleAnswer, StandInQlc
 
 
@@ -35,6 +36,11 @@ async def until(condition: Callable[[], bool]) -> None:
     async with asyncio.timeout(5):
         while not condition():
             await asyncio.sleep(0.01)
+
+
+@pytest.fixture
+def troubles(monkeypatch: pytest.MonkeyPatch) -> RecordedTroubles:
+    return RecordedTroubles(monkeypatch)
 
 
 async def test_client_disconnect_closes_its_session() -> None:
@@ -198,10 +204,10 @@ async def test_without_a_console_it_does_not_connect_and_says_why(
         with patch("ledfx.integrations.qlc.CONSOLE_TIMEOUT", 0.2):
             await integration.activate()
             await until(lambda: integration.trouble is not None)
-        assert integration.trouble is not None
-        assert integration.trouble.reason == reason
-        assert integration.status == Status.CONNECTING
-        assert await integration.get_widgets() == []
+            assert integration.trouble is not None
+            assert integration.trouble.reason == reason
+            assert integration.status == Status.CONNECTING
+            assert await integration.get_widgets() == []
         await integration.deactivate()
         assert qlc.sockets == []
 
@@ -352,54 +358,59 @@ async def test_stale_resolution_failure_keeps_the_newer_status() -> None:
     assert integration.status == Status.CONNECTED
 
 
-async def test_it_connects_again_after_qlc_closed() -> None:
+async def test_it_connects_again_after_qlc_closed(
+    troubles: RecordedTroubles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.integrations.qlc.RETRY_AFTER", 0.02)
     async with StandInQlc() as qlc:
         integration = qlc_integration(qlc.port)
         await integration.activate()
         await until(lambda: integration.status == Status.CONNECTED)
 
-        with patch("ledfx.integrations.qlc.RETRY_AFTER", 0.2):
-            await qlc.close_connections()
-            await until(lambda: integration.status == Status.CONNECTING)
-            assert integration.trouble is not None
-            assert integration.trouble.reason == "The connection to 127.0.0.1 was lost"
-            await integration._send_payload({"1": 255})  # not sent, and no error
-
-            await until(lambda: integration.status == Status.CONNECTED)
+        await qlc.close_connections()
+        await troubles.first("The connection to 127.0.0.1 was lost")
+        await until(lambda: integration.status == Status.CONNECTED)
         assert integration.trouble is None
         await integration._send_payload({"2": 0})
         await until(lambda: qlc.received == ["2|0"])
         await integration.deactivate()
 
 
-async def test_it_connects_again_after_qlc_was_restarted() -> None:
-    integration = qlc_integration(unused_port())
-    port = integration.config.port
-    with patch("ledfx.integrations.qlc.RETRY_AFTER", 0.02):
-        async with StandInQlc(port=port):
-            await integration.activate()
-            await until(lambda: integration.status == Status.CONNECTED)
-        await until(
-            lambda: (
-                integration.trouble is not None
-                and integration.trouble.reason == "No answer from 127.0.0.1"
-            )
-        )
-        async with StandInQlc(port=port):
-            await until(lambda: integration.status == Status.CONNECTED)
-            await integration.deactivate()
+async def test_it_connects_again_after_qlc_was_restarted(
+    troubles: RecordedTroubles,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr("ledfx.integrations.qlc.RETRY_AFTER", 0.02)
+    port = unused_port()
+    integration = qlc_integration(port)
+    async with StandInQlc(port=port):
+        await integration.activate()
+        await until(lambda: integration.status == Status.CONNECTED)
+    lost = await troubles.first("The connection to 127.0.0.1 was lost")
+    not_answering = await troubles.first("No answer from 127.0.0.1")
+    assert not_answering.since == lost.since
+
+    await integration._send_payload({"1": 255})
+    assert "1|255 not sent: QLC+ is not connected" in caplog.text
+
+    async with StandInQlc(port=port) as qlc:
+        await until(lambda: integration.status == Status.CONNECTED)
+        assert integration.trouble is None
+        assert qlc.received == []
+        await integration.deactivate()
 
 
-async def test_it_notices_a_qlc_that_no_longer_answers() -> None:
+async def test_it_notices_a_qlc_that_no_longer_answers(
+    troubles: RecordedTroubles, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Its computer was switched off, or the network is gone."""
+    monkeypatch.setattr("ledfx.integrations.qlc.HEARTBEAT", 0.1)
     async with StandInQlc(answers_pings=False) as qlc:
         integration = qlc_integration(qlc.port)
-        with patch("ledfx.integrations.qlc.HEARTBEAT", 0.1):
-            await integration.activate()
-            await until(lambda: integration.status == Status.CONNECTED)
-            await until(lambda: integration.status == Status.CONNECTING)
-        assert integration.trouble is not None
-        assert integration.trouble.reason == "The connection to 127.0.0.1 was lost"
+        await integration.activate()
+        await troubles.first("The connection to 127.0.0.1 was lost")
+        assert integration.status == Status.CONNECTING
         await integration.deactivate()
 
 
@@ -414,6 +425,32 @@ async def test_switched_off_it_closes_and_stays_off() -> None:
             await asyncio.sleep(0.1)
         assert len(qlc.sockets) == 1
         assert (integration.status, integration.trouble) == (Status.DISCONNECTED, None)
+
+
+async def test_switched_off_while_it_connects_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ledfx.integrations.qlc.RETRY_AFTER", 0.01)
+    asked_again = asyncio.Event()
+
+    async def only_once(request: web.Request) -> web.Response:
+        if qlc.sockets:
+            asked_again.set()
+            await asyncio.sleep(1)
+        return web.json_response({"pages": []})
+
+    async with StandInQlc(answer_console=only_once) as qlc:
+        integration = qlc_integration(qlc.port)
+        await integration.activate()
+        await until(lambda: integration.status == Status.CONNECTED)
+        await qlc.close_connections()
+        await asked_again.wait()
+
+        connecting = integration._connect_task
+        assert connecting is not None
+        await integration.deactivate()
+        await asyncio.wait_for(connecting, 5)  # ends, and without an error
+        assert integration.status == Status.DISCONNECTED
 
 
 async def test_a_message_for_a_connection_just_lost_is_logged(

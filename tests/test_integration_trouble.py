@@ -24,6 +24,7 @@ from tests.test_utilities.loopback_broker import (
     SERVER_UNAVAILABLE,
     LoopbackBroker,
 )
+from tests.test_utilities.recorded_troubles import RecordedTroubles
 from tests.test_utilities.stand_in_qlc import StandInQlc
 
 # What a library's error can hold, and a person must never be shown.
@@ -75,8 +76,9 @@ def _reason(integration: Integration) -> str | None:
     return None if trouble is None else trouble.reason
 
 
-async def _until_reason(integration: Integration, reason: str) -> None:
-    await _until(lambda: _reason(integration) == reason)
+@pytest.fixture
+def troubles(monkeypatch: pytest.MonkeyPatch) -> RecordedTroubles:
+    return RecordedTroubles(monkeypatch)
 
 
 async def _broker(answer: int = 0) -> LoopbackBroker:
@@ -103,7 +105,7 @@ async def test_no_trouble_until_something_fails(kind: str) -> None:
 
 
 @both_kinds
-async def test_a_broker_that_goes_away(kind: str) -> None:
+async def test_a_broker_that_goes_away(kind: str, troubles: RecordedTroubles) -> None:
     """First lost, then not answering: one trouble, since the loss."""
     broker = await _broker()
     integration = _integration(kind, broker.port)
@@ -111,19 +113,20 @@ async def test_a_broker_that_goes_away(kind: str) -> None:
     await _until(lambda: integration.status == Status.CONNECTED)
 
     broker.stop()
-    await _until_reason(integration, "The connection to 127.0.0.1 was lost")
-    lost = integration.trouble
-    await _until_reason(integration, "No answer from 127.0.0.1")
+    lost = await troubles.first("The connection to 127.0.0.1 was lost")
+    not_answering = await troubles.first("No answer from 127.0.0.1")
     assert integration.status == Status.CONNECTING
-    assert lost is not None and integration.trouble is not None
-    assert integration.trouble.since == lost.since
+    assert integration.trouble == not_answering
+    assert not_answering.since == lost.since
 
     await integration.deactivate_and_wait()
     assert (integration.status, integration.trouble) == (Status.DISCONNECTED, None)
 
 
 @both_kinds
-async def test_a_connection_that_comes_back_ends_the_trouble(kind: str) -> None:
+async def test_a_connection_that_comes_back_ends_the_trouble(
+    kind: str, troubles: RecordedTroubles
+) -> None:
     broker = await _broker()
     integration = _integration(kind, broker.port)
     await integration.activate()
@@ -131,10 +134,10 @@ async def test_a_connection_that_comes_back_ends_the_trouble(kind: str) -> None:
 
     broker.answers.clear()
     broker.drop_connections()
-    await _until_reason(integration, "The connection to 127.0.0.1 was lost")
+    await troubles.first("The connection to 127.0.0.1 was lost")
     await _until(broker.has_connections)
     broker.drop_connections()  # this one before its answer
-    await _until_reason(integration, "127.0.0.1 did not answer as an MQTT broker does")
+    await troubles.first("127.0.0.1 did not answer as an MQTT broker does")
 
     broker.answers.set()
     await _until(lambda: integration.status == Status.CONNECTED)
@@ -158,13 +161,14 @@ async def test_a_connection_that_comes_back_ends_the_trouble(kind: str) -> None:
         (SERVER_UNAVAILABLE, "The MQTT broker at 127.0.0.1 refused the connection"),
     ],
 )
-async def test_a_refusal_stays_the_reason(kind: str, answer: int, reason: str) -> None:
+async def test_a_refusal_stays_the_reason(
+    kind: str, answer: int, reason: str, troubles: RecordedTroubles
+) -> None:
     """Also once the broker has closed the connection it refused."""
     broker = await _broker(answer)
     integration = _integration(kind, broker.port)
     await integration.activate()
-    await _until_reason(integration, reason)
-    first = integration.trouble
+    first = await troubles.first(reason)
 
     broker.drop_connections()
     await asyncio.sleep(0.05)
@@ -175,14 +179,16 @@ async def test_a_refusal_stays_the_reason(kind: str, answer: int, reason: str) -
 
 
 @both_kinds
-async def test_something_that_is_no_mqtt_broker(kind: str) -> None:
+async def test_something_that_is_no_mqtt_broker(
+    kind: str, troubles: RecordedTroubles
+) -> None:
     broker = await _broker()
     broker.answers.clear()
     integration = _integration(kind, broker.port)
     await integration.activate()
     await _until(broker.has_connections)
     broker.drop_connections()
-    await _until_reason(integration, "127.0.0.1 did not answer as an MQTT broker does")
+    await troubles.first("127.0.0.1 did not answer as an MQTT broker does")
     await integration.deactivate_and_wait()
     broker.stop()
 
