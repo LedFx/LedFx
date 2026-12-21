@@ -396,3 +396,17 @@ async def test_a_venue_post_in_safe_mode_answers_failed(ledfx: MagicMock) -> Non
     status, body = await _post_venue(ledfx, {"name": "New"})
     assert (status, body["status"]) == (200, "failed")
     assert "safe mode" in body["payload"]["reason"]
+
+
+def test_a_resize_that_sends_the_old_pads_resets_them(mgr: VenueManager) -> None:
+    """The UI's edit dialog sends the stored color_pads with new rows and
+    cols, so a pads list of the old length has to be accepted
+    (YeonV/LedFx-Frontend-v2#133, handleEdit in VenuesPage.tsx)."""
+    venue_id, venue = mgr.create(name="Stage", rows=2, cols=2)
+    old_pads = venue.color_pads.model_dump()["pads"]
+
+    resized = mgr.update(
+        venue_id, {"color_pads": {"rows": 3, "cols": 2, "pads": old_pads}}
+    )
+
+    assert resized.color_pads.pads == _hsl_auto_palette(6)

@@ -118,7 +118,8 @@ class VenueManager:
         Supported keys in *data*: ``name``, ``color_pads``.
         To resize the grid pass ``color_pads`` with ``rows``/``cols``; the pads
         list will be re-initialised to an auto-palette unless ``pads`` is also
-        supplied.
+        supplied with one pad per cell. A list of another length is not an
+        error: the UI resizes a grid by sending its old pads with the new size.
         """
         ensure_writable(self._ledfx)
         cfg = self._venues.get(venue_id)
