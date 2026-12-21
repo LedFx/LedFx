@@ -11,7 +11,7 @@ from typing_extensions import TypedDict
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.devices.addresses import Host, address_text
 from ledfx.devices.addresses import look_up as look_up_host
-from ledfx.devices.openrgb import OpenRGB
+from ledfx.devices.openrgb import PROTOCOL_VERSION, OpenRGB
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
 from ledfx.openrgb_client import EndingOpenRGBClient
@@ -25,7 +25,11 @@ _LOGGER = logging.getLogger(__name__)
 def devices_of_server(address: str, port: int) -> list[ServerDevice]:
     """Ask the OpenRGB server at address for its devices, then disconnect.
     Blocking, for as long as EndingOpenRGBClient takes at most."""
-    client = EndingOpenRGBClient(address=address, port=port)
+    # The library's own default version also asks for the server's plugins, and
+    # OpenRGB 1.0 in server mode leaves that unanswered for 10 s.
+    client = EndingOpenRGBClient(
+        address=address, port=port, protocol_version=PROTOCOL_VERSION
+    )
     try:
         return list(client.devices)
     finally:

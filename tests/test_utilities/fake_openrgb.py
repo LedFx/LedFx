@@ -7,6 +7,8 @@ from types import ModuleType
 import pytest
 from openrgb.utils import DeviceType
 
+from ledfx.devices.openrgb import PROTOCOL_VERSION
+
 
 @dataclass(frozen=True)
 class ServerDevice:
@@ -35,7 +37,10 @@ class FakeOpenRGB:
         server = self
 
         class Client:
-            def __init__(self, address: str, port: int) -> None:
+            def __init__(
+                self, address: str, port: int, *, protocol_version: int
+            ) -> None:
+                assert protocol_version == PROTOCOL_VERSION
                 if (address, port) != server.at:
                     raise ConnectionRefusedError(111, "Connection refused")
                 server.open_clients += 1
