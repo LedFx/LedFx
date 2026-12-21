@@ -14,13 +14,15 @@ from ledfx_senders.encoders import RGBGather
 from numpy.typing import NDArray
 from typing_extensions import override
 
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.twinkly_squares import (
     TwinklyOutput,
     TwinklySquaresDevice,
     read_led_coordinates,
     start_real_time,
 )
-from tests.test_utilities.device_context import device_context
+from ledfx.events import DeviceGeometryChangedEvent
+from tests.test_utilities.device_context import device_context, device_context_parts
 from tests.test_utilities.device_output import settle
 
 
@@ -299,3 +301,80 @@ def test_a_twinkly_with_no_effect_of_its_own_still_starts(
     twinkly.mode_codes = {"movie": 1104}
     start_real_time(twinkly.address)
     assert twinkly.modes_asked[-1] == "rt"
+
+
+def squares(
+    monkeypatch: pytest.MonkeyPatch, context: DeviceContext | None = None
+) -> TwinklySquaresDevice:
+    """A device that starts and stops real-time mode without a request."""
+    monkeypatch.setattr(
+        "ledfx.devices.twinkly_squares.start_real_time", real_time_without_http
+    )
+    monkeypatch.setattr("ledfx.devices.twinkly_squares.set_mode", take_the_mode)
+    config = TwinklySquaresDevice.Config.model_validate(
+        {"name": "squares", "ip_address": "127.0.0.1", "panel_count": 1}
+    )
+    return TwinklySquaresDevice(context or device_context(), config)
+
+
+class ReportedLayout:
+    """Stands in for read_led_coordinates: a grid of rows of two LEDs."""
+
+    def __init__(self) -> None:
+        self.rows = 2
+        self.reads = 0
+
+    def read(self, destination: str) -> NDArray[np.float32]:
+        self.reads += 1
+        heights = np.linspace(-1, 1, self.rows)
+        return np.array([[x, y] for y in heights for x in (-1, 1)], dtype=np.float32)
+
+
+async def test_a_layout_changed_while_output_was_off_is_read_when_it_resumes(
+    monkeypatch: pytest.MonkeyPatch, udp_clients: FakeUDPClients
+) -> None:
+    layout = ReportedLayout()
+    monkeypatch.setattr(
+        "ledfx.devices.twinkly_squares.read_led_coordinates", layout.read
+    )
+    device = squares(monkeypatch)
+    device.activate()
+    await settle(device)
+    assert (device.pixel_count, device.matrix_height) == (4, 2)
+    device.deactivate()
+    await settle(device)
+
+    layout.rows = 4  # the user added a panel
+    device.activate()
+    await settle(device)
+    assert (device.pixel_count, device.matrix_height) == (8, 4)
+    # Its frames are gathered for the new layout.
+    device.flush(np.zeros((8, 3), dtype=np.uint8))
+    assert device.online and udp_clients.made[-1].sent
+    await device.async_shutdown()
+
+
+async def test_an_unchanged_layout_read_again_keeps_the_users_rows(
+    monkeypatch: pytest.MonkeyPatch, udp_clients: FakeUDPClients
+) -> None:
+    """The grid's rows go to the device's own virtual, whose rows the user
+    may change after: reading the same grid again must not undo that."""
+    layout = ReportedLayout()
+    monkeypatch.setattr(
+        "ledfx.devices.twinkly_squares.read_led_coordinates", layout.read
+    )
+    parts = device_context_parts()
+    device = squares(monkeypatch, parts.context)
+    for _ in range(2):
+        device.activate()
+        await settle(device)
+        device.deactivate()
+        await settle(device)
+    assert layout.reads == 2
+    rows_reported = [
+        event.rows
+        for event in parts.events.fired
+        if isinstance(event, DeviceGeometryChangedEvent) and event.rows is not None
+    ]
+    assert rows_reported == [2]
+    await device.async_shutdown()

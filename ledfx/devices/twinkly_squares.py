@@ -137,7 +137,7 @@ def start_real_time(destination: str) -> xled.HighControlInterface:
 
 class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
     """Twinkly Squares device support. Its layout is read from the device
-    before the first connect (_prepare_at), and gives the pixel count.
+    before each connect (_prepare_at), and gives the pixel count.
     Frames go over UDP: a send that fails shows the device offline, and
     the output keeps sending (ConnectionlessOutput)."""
 
@@ -186,6 +186,7 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             if not preparation.is_current():
                 raise OutputNotReady("the config changed while probing")
             old_pixel_count = self.pixel_count
+            old_layout = self._layout
             self._layout = layout
             self.matrix_width = layout.width
             self.matrix_height = layout.height
@@ -194,6 +195,9 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         # count has the VirtualManager fit the virtuals on this device.
         if self.pixel_count != old_pixel_count:
             self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))
+        if old_layout is not None and old_layout.height == layout.height:
+            # Read again, and the same: rows the user set since are kept.
+            return
         # The VirtualManager gives the grid's rows to the device's own
         # virtual and saves them.
         self._context.events.fire_event(
@@ -221,6 +225,9 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
     ) -> ConnectionlessOutput[TwinklyOutput]:
         with self.device_lock:
             layout = self._layout
+            # Used for this connect only: panels may be added or moved
+            # before the next one, which reads the layout again.
+            self._prepare_again()
         if layout is None:
             raise OutputNotReady("its layout has not been read")
         try:
