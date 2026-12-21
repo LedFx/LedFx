@@ -17,6 +17,7 @@ from ledfx.effects import drop_pulse as drop_pulse_module
 from ledfx.effects.audio import (
     SECTION_BREAKDOWN,
     SECTION_DROP,
+    SECTIONS_WIN,
     AudioAnalysisSource,
     SongSection,
 )
@@ -102,7 +103,7 @@ def test_the_tracker_is_built_on_the_first_read_and_fed_only_while_read(
     assert _OldSections.built == []
 
     got = source.sections()
-    assert _OldSections.built == [(FFT_SIZE, HOP, MIC_RATE)]
+    assert _OldSections.built == [(SECTIONS_WIN, HOP, MIC_RATE)]
     assert got == SongSection(
         section=SECTION_BREAKDOWN, intensity=0.2, riser=0.6, drop_start=False
     )
@@ -118,6 +119,18 @@ def test_the_tracker_is_built_on_the_first_read_and_fed_only_while_read(
     fed = finder.calls
     _next_block(source)
     assert finder.calls == fed  # no reader any more: not fed
+
+
+def test_the_tracker_gets_its_trained_window_not_the_analysis_fft_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _OldSections.built = []
+    monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections, raising=False)
+    source = _source(monkeypatch)
+    assert source._config.fft_size == FFT_SIZE == 4096
+
+    source.sections()
+    assert _OldSections.built == [(1024, HOP, MIC_RATE)] and SECTIONS_WIN == 1024
 
 
 def test_a_tracker_without_drop_start_reports_none(

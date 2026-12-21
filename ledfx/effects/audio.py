@@ -1431,6 +1431,10 @@ TEMPO_RANGE_BPM: dict[str, float] = {"slow": 90.0, "house": 128.0, "fast": 170.0
 
 # Song sections, as aubio.sections reports them (SongSection.section).
 SECTION_OTHER, SECTION_BUILDUP, SECTION_DROP, SECTION_BREAKDOWN = 0, 1, 2, 3
+# aubio.sections' model is trained on 1024-point windows: built with LedFx's
+# fft_size (4096) instead, it misses breakdowns and drops it finds at 1024.
+# Its window stays 1024 whatever fft_size is; hop and rate are the analysis's.
+SECTIONS_WIN = 1024
 
 
 @dataclass(frozen=True)
@@ -1874,7 +1878,7 @@ class AudioAnalysisSource(AudioInputSource):
             if make is None:
                 return None
             self._sections = make(
-                self._config.fft_size, MIC_RATE // self._config.sample_rate, MIC_RATE
+                SECTIONS_WIN, MIC_RATE // self._config.sample_rate, MIC_RATE
             )
         self._sections_demand.read()
         return self._sections_compute()
