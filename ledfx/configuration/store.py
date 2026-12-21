@@ -314,9 +314,12 @@ class ConfigStore:
 
     # ---- side files ----------------------------------------------------
     def backup(self, reason: str) -> str | None:
+        """Copy config.json beside itself, and return the copy's path or, when
+        that failed, None. Safe from any thread."""
         return backup_config_file(self.config_dir, reason)
 
     def quarantine(self, path: str, value: object, errors: list[str]) -> None:
+        assert_loop_thread(self._loop)
         found = f"{path}: {'; '.join(errors)}"
         # Both name keys, which can hold a line break; repr escapes it.
         _LOGGER.warning("Quarantined invalid config at %s", repr(found)[1:-1])
@@ -421,6 +424,7 @@ class ConfigStore:
 
     def save_now(self) -> bool:
         """Write synchronously. Returns False if blocked by safe mode or on error."""
+        assert_loop_thread(self._loop)
         if self._blocked():
             return False
         self._cancel_pending()
@@ -504,6 +508,7 @@ class ConfigStore:
 
     def flush_sync(self) -> None:
         """Shutdown path: cancel the timer and write synchronously."""
+        assert_loop_thread(self._loop)
         self.save_now()
 
     async def replace(self, data: LedFxConfig) -> bool:

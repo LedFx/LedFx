@@ -30,6 +30,7 @@ from ledfx.events import (
     ResourceChange,
     ResourceChangedEvent,
 )
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 from ledfx.playlist_order import order_after_change
 from ledfx.utils import generate_id
@@ -307,6 +308,7 @@ class PlaylistManager:
         leaves with none is deleted too, as no items means every scene. Call
         follow_deletion next, for the running one. Does not save:
         SceneManager.destroy does."""
+        assert_loop_thread(self._core.loop)
         for playlist_id, playlist in list(self._core.config.playlists.items()):
             remaining = [item for item in playlist.items if item.scene_id != scene_id]
             if len(remaining) == len(playlist.items):

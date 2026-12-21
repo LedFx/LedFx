@@ -223,7 +223,7 @@ async def test_a_stop_before_the_http_server_started_keeps_its_exit_code() -> No
     # reaches http.start(); that stop is not an error (#2260).
     core = _core()
     core.audio_device_monitor = None
-    core.http = HttpServer(MagicMock(), "127.0.0.1", 0, 0)
+    core.http = HttpServer(MagicMock(loop=None), "127.0.0.1", 0, 0)
 
     await core.async_stop(2)
 

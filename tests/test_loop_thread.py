@@ -20,6 +20,7 @@ from ledfx.loop_thread import (
     assert_loop_thread,
     call_on_loop,
     on_loop_thread,
+    raise_off_the_loop,
     start_on_loop,
 )
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
@@ -42,6 +43,83 @@ async def test_assert_loop_thread_raises_on_another_running_loop() -> None:
         pytest.raises(RuntimeError, match="event loop thread"),
     ):
         assert_loop_thread(running.loop)
+
+
+def loop_only_method(loop: asyncio.AbstractEventLoop) -> str:
+    assert_loop_thread(loop)
+    return "done"
+
+
+def test_for_users_a_call_off_the_loop_is_logged_once_and_goes_on(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr("ledfx.loop_thread._raises", False)
+    monkeypatch.setattr("ledfx.loop_thread._places_reported", set())
+    with loop_running_in_another_thread() as running:
+        answers = [loop_only_method(running.loop) for _ in range(3)]
+        first_place = [record.message for record in caplog.records]
+        answers.append(loop_only_method(running.loop))
+
+    assert answers == ["done"] * 4
+    assert len(first_place) == 1
+    assert "loop_only_method" in first_place[0]
+    assert threading.current_thread().name in first_place[0]
+    assert len(caplog.records) == 2, "another place is logged too"
+    stack = caplog.records[0].stack_info
+    assert stack is not None
+    assert "test_for_users_a_call_off_the_loop" in stack
+
+
+def other_loop_only_method(loop: asyncio.AbstractEventLoop) -> None:
+    assert_loop_thread(loop)
+
+
+def test_each_method_called_from_one_line_is_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """All that an executor or a Thread runs is called from the same line."""
+    monkeypatch.setattr("ledfx.loop_thread._raises", False)
+    monkeypatch.setattr("ledfx.loop_thread._places_reported", set())
+    with loop_running_in_another_thread() as running:
+        for method in (loop_only_method, other_loop_only_method):
+            method(running.loop)
+
+    named = [record.message.split()[0] for record in caplog.records]
+    assert named == ["loop_only_method", "other_loop_only_method"]
+
+
+class FirstManager:
+    def create_from_config(self, loop: asyncio.AbstractEventLoop) -> None:
+        assert_loop_thread(loop)
+
+
+class SecondManager:
+    def create_from_config(self, loop: asyncio.AbstractEventLoop) -> None:
+        assert_loop_thread(loop)
+
+
+def test_methods_of_the_same_name_are_logged_apart(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr("ledfx.loop_thread._raises", False)
+    monkeypatch.setattr("ledfx.loop_thread._places_reported", set())
+    with loop_running_in_another_thread() as running:
+        for manager in (FirstManager(), SecondManager(), FirstManager()):
+            manager.create_from_config(running.loop)
+
+    named = [record.message.split()[0] for record in caplog.records]
+    assert named == [
+        "FirstManager.create_from_config",
+        "SecondManager.create_from_config",
+    ]
+
+
+def test_raise_off_the_loop_makes_it_raise(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ledfx.loop_thread._raises", False)
+    with loop_running_in_another_thread() as running:
+        raise_off_the_loop()
+        with pytest.raises(RuntimeError, match="loop_only_method"):
+            loop_only_method(running.loop)
 
 
 async def test_assert_loop_thread_passes_on_the_loop() -> None:

@@ -47,11 +47,15 @@ can use it:
 
 - `on_loop_thread(loop)`: whether the caller is running inside `loop`.
 - `assert_loop_thread(loop)`: the first line of a method that is loop
-  only. It raises `RuntimeError` when `loop` is running and the caller is
-  on another thread (or inside another loop). While no loop runs (startup,
-  shutdown, tests without a loop) it does nothing, because the thread
-  that owns the object is then the only caller. `ConfigStore.transaction`
-  and `ConfigStore.mutate` use it.
+  only. When `loop` is running and the caller is on another thread (or
+  inside another loop), it raises `RuntimeError` in the tests and in dev
+  mode (`dev_mode` in the config). For users it logs an error with the
+  stack, once for each method and place that calls it, and the call goes on.
+  While no loop runs (startup, shutdown, tests without a loop) it does
+  nothing, because the thread that owns the object is then the only caller.
+  Every method that changes the state of a manager, a virtual or the config
+  store starts with it. `tests/test_loop_only_methods.py` lists the public
+  methods that don't, so a new method needs one or the other.
 - `call_on_loop(loop, fn, *args)`: queues `fn(*args)` on the loop. It
   never runs `fn` inline, even when the caller is already on the loop:
   `fn` always runs after the caller returns to the loop, so a caller
@@ -313,8 +317,8 @@ virtual.
 - **Swap shared lists as tuples.** A list that another thread iterates is
   replaced by a new tuple rather than changed in place, as
   `Events.add_listener` does with `Events._listeners`.
-- **Every public method says where it may run**: "loop only" (and, when
-  it matters, calls `assert_loop_thread`) or "safe from any thread".
+- **Every public method says where it may run**: "loop only" (and calls
+  `assert_loop_thread` first, if it changes state) or "safe from any thread".
 
 ## Examples to follow
 

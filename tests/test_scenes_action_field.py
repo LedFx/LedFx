@@ -131,6 +131,7 @@ class _DummyLedFx:
         fake = fake_ledfx({"scenes": scenes or {}})
         self.config = fake.config
         self.config_store = fake.config_store
+        self.loop = fake.loop
         presets_module.ledfx_presets.update(presets or {})
         self.events = _DummyEvents()
         self.effects = _DummyEffectRegistry()

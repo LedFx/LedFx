@@ -32,6 +32,7 @@ from ledfx.left_out_secrets import (
     leave_out_secrets,
     put_back_secrets,
 )
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.power import RESTART_EXIT_CODE
 
 if TYPE_CHECKING:
@@ -137,6 +138,7 @@ class Settings:
 
         Raises Invalid for a setting that can't be changed, and
         ValidationError for a bad value."""
+        assert_loop_thread(self._ledfx.loop)
         audio = _section(patch, "audio")
         silence_scene = _section(patch, "silence_scene")
         wled_preferences = _section(patch, "wled_preferences")

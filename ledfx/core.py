@@ -34,7 +34,7 @@ from ledfx.events import (
 from ledfx.http_manager import HttpServer
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
-from ledfx.loop_thread import start_on_loop
+from ledfx.loop_thread import raise_off_the_loop_in_dev_mode, start_on_loop
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
@@ -104,6 +104,7 @@ class LedFxCore:
             backup_config_file(config_dir, "DELETE", move=True)
 
         self.config_store = ConfigStore.load(config_dir)
+        raise_off_the_loop_in_dev_mode(self.config.dev_mode)
         self.venues = VenueManager(self)
         self.migration_reports = MigrationReports(self)
         self.asset_work = AssetWork()

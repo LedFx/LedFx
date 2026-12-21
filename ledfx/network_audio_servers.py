@@ -11,6 +11,7 @@ from ledfx.configuration.models import SendspinServerConfig, SnapcastServerConfi
 from ledfx.effects.audio import NetworkSourceKind
 from ledfx.errors import InUse, NotFound
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.utils import generate_id
 
 if TYPE_CHECKING:
@@ -52,6 +53,7 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
 
     def remove(self, server_id: str) -> None:
         """Forget a server and close its stream. Raises NotFound."""
+        assert_loop_thread(self._ledfx.loop)
         self.get_or_raise(server_id)
         del self.all()[server_id]
         self._save_and_load()

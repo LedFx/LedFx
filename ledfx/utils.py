@@ -44,6 +44,7 @@ from ledfx.color import LEDFX_GRADIENTS
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import RefusedConfig
 from ledfx.libraries.cache import ImageCache
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import stored_name_and_id
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
@@ -613,6 +614,7 @@ class RegistryLoader(Generic[RegistryObject]):
 
     def create(self, type, id=None, *args, **kwargs):
         """Loads and creates an object from the registry by type. If type is missing, logs a warning and returns None instead of raising."""
+        assert_loop_thread(self._ledfx.loop)
         if type not in self._cls.registry():
             _LOGGER.warning(
                 "Couldn't find '%s' in the %s registry. Skipping creation.",
@@ -723,6 +725,7 @@ class RegistryLoader(Generic[RegistryObject]):
         return config
 
     def destroy(self, id):
+        assert_loop_thread(self._ledfx.loop)
         if id not in self._objects:
             raise AttributeError(f"Object with id '{id}' does not exist.")
         del self._objects[id]

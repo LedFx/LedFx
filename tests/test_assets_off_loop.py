@@ -78,7 +78,9 @@ async def client(
     monkeypatch.setattr("ledfx.api.assets_fixed.LEDFX_ASSETS_PATH", str(built_in))
     init_image_cache(str(tmp_path))
     ledfx_core = MagicMock(
-        config_dir=str(tmp_path), asset_work=ledfx.assets.AssetWork()
+        config_dir=str(tmp_path),
+        asset_work=ledfx.assets.AssetWork(),
+        loop=asyncio.get_running_loop(),
     )
     ledfx_core.assets = ledfx.assets.Assets(ledfx_core)
     app = web.Application()

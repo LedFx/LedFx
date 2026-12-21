@@ -12,7 +12,12 @@ from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Event, Resource, ResourceChange, ResourceChangedEvent
-from ledfx.loop_thread import Generation, GenerationTicket, start_on_loop
+from ledfx.loop_thread import (
+    Generation,
+    GenerationTicket,
+    assert_loop_thread,
+    start_on_loop,
+)
 from ledfx.names import ensure_unique_name, name_and_id, stored_name_and_id
 from ledfx.trouble import Trouble, TroubleCode, trouble_after_failure
 from ledfx.utils import (
@@ -314,6 +319,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         self._ledfx.events.add_listener(on_shutdown, Event.LEDFX_SHUTDOWN)
 
     def create_from_config(self, config: list[IntegrationEntry]) -> None:
+        assert_loop_thread(self._ledfx.loop)
         for integration in config:
             shown = stored_name_and_id(integration.config, integration.id)
             _LOGGER.debug("Loading integration from config: %s", shown)
@@ -364,6 +370,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         Raises Invalid when the name is blank, and Conflict when another
         integration has it, ignoring case and surrounding spaces; nothing is
         created then."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         integration_class = self._class_or_raise(integration_type)
         self._check_name(integration_class.name_in(config))
@@ -483,6 +490,7 @@ class IntegrationManager(RegistryLoader[Integration]):
     def forget_scene(self, scene_id: str) -> None:
         """Drop what each integration keeps for a deleted scene (Spotify's
         triggers, QLC+'s events), and store what changed."""
+        assert_loop_thread(self._ledfx.loop)
         for integration in list(self.values()):
             if integration.forget_scene(scene_id):
                 self.store_data(integration.id)
@@ -492,6 +500,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         listeners, Spotify song triggers) after it changed them.
 
         Raises NotFound when there is no such integration."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         integration = self.get_or_raise(integration_id)
         entry = self._entry(integration_id)
