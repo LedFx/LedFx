@@ -1,10 +1,11 @@
-"""The API describing itself: the OpenAPI document and its offline docs page."""
+"""The API describing itself: the OpenAPI and AsyncAPI documents, and the offline
+docs page."""
 
 from pathlib import Path
 
 from aiohttp import hdrs, web
 
-from ledfx.api.v2.core.app import OPENAPI_KEY, V2_PREFIX
+from ledfx.api.v2.core.app import ASYNCAPI_KEY, OPENAPI_KEY, V2_PREFIX
 from ledfx.api.v2.core.encode import json_with_etag
 from ledfx.api.v2.core.problem import ProblemError
 from ledfx.api.v2.core.router import Binary, Router
@@ -42,6 +43,20 @@ async def get_openapi(request: web.Request) -> web.Response:
     a 304 while the API is unchanged.
     """
     doc = request.app[OPENAPI_KEY]
+    return json_with_etag(request, doc.body, doc.digest)
+
+
+@router.get(
+    "/asyncapi.json",
+    responses={200: Binary("application/json"), 304: Binary("application/json")},
+)
+async def get_asyncapi(request: web.Request) -> web.Response:
+    """The AsyncAPI 3.1 document for the websocket, GET /api/v2/websocket.
+
+    The ETag is the sha256 of the body. Send it back in If-None-Match to get
+    a 304 while the API is unchanged.
+    """
+    doc = request.app[ASYNCAPI_KEY]
     return json_with_etag(request, doc.body, doc.digest)
 
 

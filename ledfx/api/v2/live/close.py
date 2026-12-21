@@ -9,8 +9,11 @@ live = LiveRouter(tag="connection")
 
 
 class Close(ClientMessage):
-    """End what the message with this id opened. Nothing more comes for it
-    after the ok. Closing an id that names nothing is no error."""
+    """End what the message with this id opened.
+
+    Nothing more comes for it after the ok. Closing an id that names nothing
+    is no error.
+    """
 
     type: Literal["close"]
 

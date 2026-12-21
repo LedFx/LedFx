@@ -375,6 +375,27 @@ LedFx   {"type": "ok", "id": 1}
   1 MB or more. Connect again after the first three. A JSON message can take
   64 KB. LedFx pings every 20 seconds.
 
+The messages and their fields are in an AsyncAPI 3.1 document, at
+`/api/v2/asyncapi.json` and in the repository at
+`openapi/ledfx-v2-asyncapi.json`. Every client message also has its `type` and
+`id`.
+
+<!-- websocket messages: start. Written by python -m tests.api_v2.live_message_tables -->
+
+| Client message | Fields | What it does | LedFx sends later |
+|---|---|---|---|
+| `close` | - | End what the message with this id opened. | - |
+| `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
+
+| LedFx message | Fields | What it says |
+|---|---|---|
+| `changes` | `changes` | What changed since the last one of these, each thing once. |
+| `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |
+| `hello` | `client_id`, `api_version` | Always the first message. |
+| `ok` | - | The message with this id was accepted. |
+
+<!-- websocket messages: end -->
+
 ## What v2 covers
 
 v1 has more than v2 so far. These tables list everything v1 serves and where it

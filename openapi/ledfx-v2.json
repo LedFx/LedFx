@@ -25309,6 +25309,47 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v2/asyncapi.json": {
+      "get": {
+        "description": "The ETag is the sha256 of the body. Send it back in If-None-Match to get\na 304 while the API is unchanged.",
+        "operationId": "get_asyncapi",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "The AsyncAPI 3.1 document for the websocket, GET /api/v2/websocket.",
+        "tags": [
+          "meta"
+        ]
+      }
+    },
     "/api/v2/clients": {
       "get": {
         "operationId": "list_clients",

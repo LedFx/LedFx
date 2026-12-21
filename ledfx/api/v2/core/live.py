@@ -81,11 +81,12 @@ class BoundHandler:
         return self.spec.handler(**kwargs)
 
 
-def _type_of(model: type[ClientMessage], where: str) -> str:
+def message_type(model: type[ClientMessage] | type[ServerMessage]) -> str:
+    """The ``type`` that messages of model have."""
     field = model.model_fields.get("type")
     names = get_args(field.annotation) if field is not None else ()
     if len(names) != 1 or not isinstance(names[0], str):
-        raise BuildError(f"{where}: {model.__name__} needs a type, a Literal")
+        raise BuildError(f"{model.__name__} needs a type, a Literal")
     return names[0]
 
 
@@ -123,7 +124,7 @@ def bind_handler(spec: LiveSpec) -> BoundHandler:
         raise BuildError(f"{where}: must return a ServerMessage or None")
     return BoundHandler(
         spec=spec,
-        message_type=_type_of(model, where),
+        message_type=message_type(model),
         model=model,
         answer=answer,
         message_param=message_param,
