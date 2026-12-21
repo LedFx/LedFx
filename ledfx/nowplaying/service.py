@@ -595,6 +595,7 @@ class NowPlayingService:
                 continue
             if cover is not None:
                 withdrawn.append(cover)
+                self._ledfx.assets.say_changed(path, "removed")
         self._ledfx.loop.run_in_executor(None, _delete_covers, withdrawn, paths)
 
     def _cover_fits_track(self) -> bool:

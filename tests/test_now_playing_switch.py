@@ -8,8 +8,16 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from ledfx.assets import Assets
 from ledfx.core import LedFxCore
-from ledfx.events import Event, Events, NowPlayingClearedEvent
+from ledfx.events import (
+    Event,
+    Events,
+    NowPlayingClearedEvent,
+    Resource,
+    ResourceChange,
+    ResourceChangedEvent,
+)
 from ledfx.log_queue import LogQueue
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
@@ -48,6 +56,7 @@ def core(tmp_path: Path, finds_no_album_art: None) -> MagicMock:
     core.loop.run_in_executor.side_effect = partial(queue_work, queue)
     core.events = Events(core)
     core.settings = Settings(core)
+    core.assets = Assets(core)
     core.now_playing = NowPlayingService(core)
     core.reconcile_now_playing_runtime = partial(
         LedFxCore.reconcile_now_playing_runtime, core
@@ -209,6 +218,26 @@ def test_a_sendspin_server_sets_the_track_while_the_switch_is_off(
     play(core, "sendspin")
     assert core.now_playing.get_current().metadata.title == "T"
     assert covers(core) == ["now_playing.png"]
+
+
+def test_off_tells_the_pages_once_that_the_cover_is_gone(core: MagicMock) -> None:
+    told: list[tuple[str | None, ResourceChange]] = []
+
+    def on_change(event: ResourceChangedEvent) -> None:
+        if event.resource is Resource.ASSET:
+            told.append((event.id, event.change))
+
+    core.events.add_listener(on_change, Event.RESOURCE_CHANGED)
+    core.reconcile_now_playing_runtime("startup")
+    assert told == []  # no cover was there
+
+    core.settings.update({"now_playing_enabled": True})
+    play(core, "mpris")
+    told.clear()
+    core.settings.update({"now_playing_enabled": False})
+    core.reconcile_now_playing_runtime("again")
+
+    assert told == [("now_playing/now_playing.png", "removed")]
 
 
 def test_on_again_looks_for_the_cover_of_the_same_track(core: MagicMock) -> None:

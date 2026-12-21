@@ -7,11 +7,14 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from typing_extensions import override
 
+from ledfx.assets import Assets
+from ledfx.core import LedFxCore
 from ledfx.nowplaying.providers.smtc import (
     SOURCE_ID,
     SMTCNowPlayingProvider,
@@ -111,6 +114,7 @@ class _DummyLedFx:
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service
         self.events = _DummyEvents()
+        self.assets = Assets(cast(LedFxCore, self))
         self.now_playing = NowPlayingService(self)
 
 
