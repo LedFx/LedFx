@@ -426,6 +426,14 @@ class AudioService:
             return None
         return source.measured_volume()
 
+    def input_problem(self) -> str | None:
+        """Why no input could be opened when one was last needed, in a sentence
+        for people, or None. Safe from any thread."""
+        source = self._source
+        if source is None:
+            return None
+        return source.input_problem()
+
     @property
     def min_volume(self) -> float:
         """The volume below which audio counts as silence."""
