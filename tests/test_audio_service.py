@@ -359,34 +359,16 @@ def test_new_melbank_settings_without_a_source_wait_for_it(core: MagicMock) -> N
 # ---- a Sendspin server's change reaches its stream in turn with the idle stop ----
 
 
-def _sendspin_source(core: MagicMock, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    """A running source whose stream uses the "kitchen" Sendspin server."""
-    monkeypatch.setattr(AudioInputSource, "_last_device_name", "SENDSPIN: kitchen")
+def test_a_changed_or_removed_server_is_left_to_the_source(core: MagicMock) -> None:
+    """It checks in turn which server the stream is on: one may be opening."""
     source = MagicMock(spec=AudioAnalysisSource)
     give_audio_source(core, source)
-    return source
-
-
-def test_a_changed_server_reopens_its_stream(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source = _sendspin_source(core, monkeypatch)
 
     core.audio_service.restart_sendspin_stream("kitchen")
-    core.audio_service.restart_sendspin_stream("garage")
-
-    source.reopen_stream.assert_called_once_with()
-
-
-def test_a_removed_server_closes_its_stream(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source = _sendspin_source(core, monkeypatch)
-
     core.audio_service.close_sendspin_stream("garage")
-    core.audio_service.close_sendspin_stream("kitchen")
 
-    source.close_stream.assert_called_once_with("SENDSPIN: kitchen")
+    source.reopen_stream_on.assert_called_once_with("SENDSPIN: kitchen")
+    source.close_stream.assert_called_once_with("SENDSPIN: garage")
 
 
 class ConfigChangeWhileTheSourceStarts:

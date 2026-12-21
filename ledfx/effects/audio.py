@@ -1090,8 +1090,17 @@ class AudioInputSource:
             return
         network_source = network_audio_source(configured_name)
         if network_source:
-            server_idx = self.get_device_index_by_name(configured_name)
-            device_idx = server_idx if server_idx != -1 else None
+            # Its place in input_devices, which the stream opens from: the API
+            # can change the servers, and so the indexes, meanwhile.
+            device_idx = next(
+                (
+                    idx
+                    for idx, device in enumerate(input_devices)
+                    if f"{hostapis[device['hostapi']]['name']}: {device['name']}"
+                    == configured_name
+                ),
+                None,
+            )
         elif configured_name and (
             portaudio_started or configured_name.startswith("WEB AUDIO:")
         ):
@@ -1102,7 +1111,11 @@ class AudioInputSource:
             if named_idx != -1:
                 device_idx = named_idx
 
-        if device_idx not in valid_device_indexes:
+        if network_source:
+            is_there = device_idx is not None
+        else:
+            is_there = device_idx in valid_device_indexes
+        if not is_there:
             # For network audio sources, never fall back to a real audio
             # device — notify the frontend so the user can take action.
             if network_source:
@@ -1458,6 +1471,11 @@ class AudioInputSource:
         The stream reads its settings when it opens."""
         self._change_stream(self._reopen)
 
+    def reopen_stream_on(self, device_name: str) -> None:
+        """reopen_stream, if the stream is on this device by then: its settings
+        changed."""
+        self._change_stream(self._reopen_if_on, device_name)
+
     def close_stream(self, device_name: str) -> None:
         """Close the stream if it is on this device, as a stream change."""
         self._change_stream(self._close_if_on, device_name)
@@ -1536,7 +1554,14 @@ class AudioInputSource:
         """A stream change: close the stream, unless a change made since has
         opened one on another device."""
         if AudioInputSource._last_device_name == device_name:
+            _LOGGER.info("%s was removed; closing its stream.", device_name)
             self.deactivate()
+
+    def _reopen_if_on(self, device_name: str) -> None:
+        """A stream change: _reopen, unless the stream is on another device."""
+        if AudioInputSource._last_device_name == device_name:
+            _LOGGER.info("%s changed; reopening its stream.", device_name)
+            self._reopen()
 
     def _reopen(self) -> None:
         """A stream change: close the stream, then open it if wanted."""

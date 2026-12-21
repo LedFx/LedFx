@@ -389,21 +389,16 @@ class AudioService:
         self._close_server_stream("Snapcast", server_id)
 
     def _restart_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
+        # The source checks whether the stream is on this server, in turn with
+        # an open under way: until that ends, nobody knows which one it is on.
         source = self.source
-        if source is None or not self._uses_server(kind, server_id):
-            return
-        _LOGGER.info("%s server '%s' changed; reopening its stream.", kind, server_id)
-        source.reopen_stream()
+        if source is not None:
+            source.reopen_stream_on(network_device_name(kind, server_id))
 
     def _close_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
         source = self.source
-        if source is None or not self._uses_server(kind, server_id):
-            return
-        _LOGGER.info("%s server '%s' removed; closing its stream.", kind, server_id)
-        source.close_stream(network_device_name(kind, server_id))
-
-    def _uses_server(self, kind: NetworkSourceKind, server_id: str) -> bool:
-        return self.active_device_name == network_device_name(kind, server_id)
+        if source is not None:
+            source.close_stream(network_device_name(kind, server_id))
 
     @staticmethod
     def device_name(index: int) -> str:

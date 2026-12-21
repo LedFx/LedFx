@@ -217,6 +217,77 @@ async def test_a_new_host_reopens_the_stream(
     streams.return_value.close.assert_called_once_with()
 
 
+async def test_a_new_host_while_the_stream_opens_reopens_it(
+    streams: MagicMock,
+) -> None:
+    """The open under way has read the old host. Only once it is done is it
+    known which server the stream is on."""
+    core = make_core(always_on=False)
+
+    def change_the_host(*args: object, **kwargs: object) -> MagicMock:
+        streams.side_effect = None
+        core.snapcast_servers.update("living-room", {"host": "192.0.2.20"})
+        return streams.return_value
+
+    streams.side_effect = change_the_host
+    core.audio_service.subscribe(an_effect_callback)
+
+    assert hosts_opened(streams) == ["192.0.2.12", "192.0.2.20"]
+    streams.return_value.close.assert_called_once_with()
+
+
+async def test_a_server_removed_while_its_stream_opens_is_closed(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=False)
+
+    def remove_it(*args: object, **kwargs: object) -> MagicMock:
+        streams.side_effect = None
+        core.snapcast_servers.remove("living-room")
+        return streams.return_value
+
+    streams.side_effect = remove_it
+    core.audio_service.subscribe(an_effect_callback)
+
+    assert not AudioInputSource.stream_active()
+    assert hosts_opened(streams) == ["192.0.2.12"]
+
+
+def test_a_server_removed_during_the_open_does_not_swap_the_others(
+    streams: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The living room goes, and the kitchen moves up to its index, just after
+    the open has read the list."""
+    core = make_core(
+        always_on=False,
+        audio={"audio_device": 1, "audio_device_name": "SNAPCAST: kitchen"},
+    )
+    source = core.audio_service.start_source()
+    list_indexes = AudioInputSource.valid_device_indexes
+
+    def remove_the_living_room() -> tuple[int, ...]:
+        SNAPCAST_SERVERS.pop("living-room", None)
+        return list_indexes()
+
+    monkeypatch.setattr(
+        AudioInputSource, "valid_device_indexes", staticmethod(remove_the_living_room)
+    )
+    source.activate()
+
+    assert hosts_opened(streams) == ["192.0.2.30"]
+    assert AudioInputSource.active_device_name() == "SNAPCAST: kitchen"
+
+
+def test_a_change_to_another_server_leaves_the_stream_alone(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=True)
+    core.snapcast_servers.update("kitchen", {"host": "192.0.2.31"})
+    core.snapcast_servers.remove("kitchen")
+    assert hosts_opened(streams) == ["192.0.2.12"]
+    streams.return_value.close.assert_not_called()
+
+
 async def test_saving_the_same_settings_leaves_the_stream_alone(
     streams: MagicMock,
 ) -> None:
