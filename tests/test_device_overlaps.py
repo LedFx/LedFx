@@ -22,7 +22,7 @@ from ledfx.effects.rainbow import RainbowEffect
 from ledfx.errors import Conflict, Invalid
 from ledfx.events import VirtualPauseEvent
 from ledfx.preview import PreviewSampler
-from ledfx.virtuals import Virtual
+from ledfx.virtuals import EffectRejected, Virtual
 from tests.test_api_validation_responses import _devices
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -331,6 +331,26 @@ def test_a_device_turns_off_when_a_paused_virtual_refuses_its_effect_back(
 
     monkeypatch.setattr(RainbowEffect, "activate", refuse)
     ledfx.virtuals.fire_fallback(VirtualIdStr("left"))
+
+    assert running(ledfx) == set()
+    assert not kitchen(ledfx).is_active()
+
+
+def test_a_device_turns_off_when_the_silence_scene_gives_a_refused_effect_back(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """left was paused and ran in the silence scene only."""
+    start(ledfx, "left")
+    before = ledfx.virtuals.lasting_effect(VirtualIdStr("left"))
+    ledfx.virtuals.set_effect(VirtualIdStr("left"), "singleColor", cfg({}))
+    assert kitchen(ledfx).is_active()
+
+    def refuse(effect: RainbowEffect, virtual: Virtual) -> None:
+        raise RuntimeError("no rainbow today")
+
+    monkeypatch.setattr(RainbowEffect, "activate", refuse)
+    with pytest.raises(EffectRejected):
+        ledfx.virtuals.bring_back_effect(VirtualIdStr("left"), before, run=False)
 
     assert running(ledfx) == set()
     assert not kitchen(ledfx).is_active()
