@@ -1309,6 +1309,12 @@ class SerialDevice(Device[OutputT]):
         """Build the output that sends through the open port."""
         raise NotImplementedError
 
+    @override
+    async def _disconnect(self, output: OutputT) -> None:
+        """Close the port, off the loop: the system first waits until the
+        bytes written to it are sent, up to 30 s on Linux."""
+        await self._run_blocking(output.close)
+
 
 def open_serial_port(com_port: str, baudrate: int) -> serial.Serial:
     """Open com_port. A write that blocks for SERIAL_WRITE_TIMEOUT_S
