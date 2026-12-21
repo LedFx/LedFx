@@ -1,0 +1,47 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/find_devices",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "stored": [
+      {
+        "id": "kitchen",
+        "type": "wled",
+        "config": {
+          "name": "Kitchen",
+          "center_offset": 0,
+          "refresh_rate": 62,
+          "ip_address": "kitchen.test",
+          "sync_mode": "DDP",
+          "timeout": 1,
+          "create_segments": false,
+          "icon_name": "wled",
+          "pixel_count": 30,
+          "rgbw_led": false
+        }
+      },
+      {
+        "id": "porch",
+        "type": "wled",
+        "config": {
+          "name": "Porch",
+          "center_offset": 0,
+          "refresh_rate": 62,
+          "ip_address": "porch.test",
+          "sync_mode": "DDP",
+          "timeout": 1,
+          "create_segments": false,
+          "icon_name": "wled",
+          "pixel_count": 30,
+          "rgbw_led": false
+        }
+      }
+    ]
+  }
+]
