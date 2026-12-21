@@ -115,6 +115,18 @@ LedFx itself:
 | `POST /notifications` | Show a notification in the tray: `{"title": "Hello", "text": "world"}` |
 | `POST /logs` | Write a line to LedFx's log: `{"text": "…"}`, one a second for each address |
 
+Now playing:
+
+| Method and path | What it does |
+|---|---|
+| `GET /now-playing` | The track that plays, its cover with the gradients made from it, and the settings (`config`). `track` and `artwork` are `null` when nothing plays |
+| `PATCH /now-playing` | Change only the settings you send, for example `{"config": {"gradient": {"enabled": true}}}` |
+
+- `artwork.src` is LedFx's own copy of the picture. The address it came from
+  is not shown: it can hold a token.
+- An empty `virtual_ids` means every virtual for `gradient`, and none for
+  `track_text` and `album_art`.
+
 Sendspin servers:
 
 | Method and path | What it does |
@@ -375,8 +387,6 @@ than one call. The options of a call can differ.
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
-| `GET /api/now-playing` | `GET /now-playing` |
-| `PUT /api/now-playing` | `PATCH /now-playing` |
 | `GET /api/websocket` | The v2 websocket (not designed yet) |
 | `GET /api/log` | The v2 websocket (not designed yet) |
 
@@ -439,6 +449,8 @@ than one call. The options of a call can differ.
 | `POST /api/log` | `POST /logs` |
 | `GET /api/clients` | `GET /clients` |
 | `GET /api/comports` | `GET /serial-ports` |
+| `GET /api/now-playing` | `GET /now-playing` |
+| `PUT /api/now-playing` | `PATCH /now-playing` |
 | `GET /api/sendspin/servers` | `GET /sendspin-servers` |
 | `POST /api/sendspin/servers` | `POST /sendspin-servers` |
 | `PUT /api/sendspin/servers/{server_id}` | `PATCH /sendspin-servers/{server_id}` |

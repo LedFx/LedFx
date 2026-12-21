@@ -26,6 +26,8 @@ from ledfx.events import (
     NowPlayingGradientChangedEvent,
     NowPlayingMetadataChangedEvent,
     NowPlayingTrackChangedEvent,
+    Resource,
+    ResourceChangedEvent,
 )
 from ledfx.nowplaying.album_art.musicbrainz import MusicBrainzArtProvider
 from ledfx.nowplaying.album_art.resolver import AlbumArtResolver
@@ -474,6 +476,7 @@ class NowPlayingService:
                 )
 
         validated = NowPlayingConfig.model_validate(merged).model_dump()
+        changed = validated != self._config
         self._config = validated
 
         # Apply gradient settings
@@ -490,6 +493,8 @@ class NowPlayingService:
 
         # Persist to core config
         self._persist_config()
+        if changed:
+            self._fire_event(ResourceChangedEvent(Resource.NOW_PLAYING, None))
 
         return dict(validated)
 
