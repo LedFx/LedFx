@@ -144,8 +144,9 @@ on the loop. The device never opens or closes it itself.
   that is unwanted or out of date, and opens a missing one, retrying a
   failure with backoff.
 - **The supervisor's lock is a leaf lock.** Whether output is wanted,
-  the published output and whether the device is online sit behind the
-  supervisor's own `threading.Lock`. It is never held while the
+  the published output and why the device is offline, if it is
+  (`ledfx.trouble.Trouble`), sit behind the supervisor's own
+  `threading.Lock`. It is never held while the
   supervisor calls the device, so reading the state never waits for a
   frame being sent or a config change.
 - **Sends are counted, not locked against.** `Device.flush` sends
