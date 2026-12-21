@@ -22,6 +22,7 @@ from ledfx.api.v2.models.plugins import (
     shown_config,
 )
 from ledfx.api.v2.models.trouble import Trouble
+from ledfx.integrations.dmx_input import DMXInput
 
 if TYPE_CHECKING:
     from ledfx.integrations import Integration as IntegrationObject
@@ -52,6 +53,9 @@ class IntegrationUpdate(BaseModel):
 
     config: IntegrationConfigPatchBody
     active: bool
+    dmx_paused: bool = Field(
+        description="Only for a DMX input: whether its lights go on with their effects"
+    )
 
 
 class _LoadedIntegration(BaseModel):
@@ -75,6 +79,10 @@ class _LoadedIntegration(BaseModel):
     secrets_set: list[str] = Field(
         description="The names of the secret settings that have a value. config "
         "never has a secret: to change one, send it; to clear it, send null."
+    )
+    dmx_paused: bool | None = Field(
+        description="Whether a DMX input is paused: it goes on listening, and its "
+        "lights go on with their effects. Null for every other type."
     )
 
 
@@ -110,4 +118,5 @@ def shown_integration(integration: "IntegrationObject") -> Integration:
         status=integration.status.name.lower(),
         trouble=Trouble.of(integration.trouble),
         secrets_set=secrets_set(integration.config),
+        dmx_paused=integration.paused if isinstance(integration, DMXInput) else None,
     )

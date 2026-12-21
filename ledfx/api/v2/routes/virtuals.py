@@ -1,5 +1,7 @@
 """v2 virtuals: list, create, read, change and delete."""
 
+from typing import TYPE_CHECKING
+
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
@@ -13,9 +15,19 @@ from ledfx.api.v2.models.virtuals import (
 )
 from ledfx.configuration.models import Segment, VirtualConfig
 from ledfx.errors import ensure_writable
+from ledfx.integrations.dmx_input import compute_dmx_mapped
 from ledfx.virtuals import VirtualChanges
 
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+    from ledfx.virtuals import Virtual as VirtualObject
+
 router = Router(tag="virtuals")
+
+
+def _shown(ledfx: "LedFxCore", virtual: "VirtualObject") -> Virtual:
+    mapped_virtuals, _ = compute_dmx_mapped(ledfx)
+    return Virtual.of(virtual, dmx_mapped=virtual.id in mapped_virtuals)
 
 
 def _to_store(segments: list[VirtualSegment]) -> list[Segment]:
@@ -26,7 +38,7 @@ def _to_store(segments: list[VirtualSegment]) -> list[Segment]:
 @router.get("/virtuals")
 async def list_virtuals(ledfx: LedFxDep) -> list[Virtual]:
     """List the virtuals."""
-    return [Virtual.of(virtual) for virtual in ledfx.virtuals.values()]
+    return [_shown(ledfx, virtual) for virtual in ledfx.virtuals.values()]
 
 
 @router.post("/virtuals", status=201)
@@ -43,20 +55,20 @@ async def create_virtual(body: VirtualCreate, ledfx: LedFxDep) -> Virtual:
     virtual was made. The new virtual is inactive until an effect starts.
     """
     config = VirtualConfig.model_validate(body.config.model_dump())
-    return Virtual.of(ledfx.virtuals.add(config, _to_store(body.segments)))
+    return _shown(ledfx, ledfx.virtuals.add(config, _to_store(body.segments)))
 
 
 @router.get("/virtuals/{virtual_id}")
 async def get_virtual(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> Virtual:
     """Get a virtual."""
-    return Virtual.of(ledfx.virtuals.get_or_raise(virtual_id))
+    return _shown(ledfx, ledfx.virtuals.get_or_raise(virtual_id))
 
 
 @router.patch("/virtuals/{virtual_id}")
 async def update_virtual(
     virtual_id: VirtualIdParam, body: Partial[VirtualUpdate], ledfx: LedFxDep
 ) -> Virtual:
-    """Change a virtual's settings, segments or active state.
+    """Change a virtual's settings, segments or active state, or pause DMX for it.
 
     Only the fields sent change; a config object merges into the current one,
     and segments replace the list. All or nothing: a 4xx means nothing
@@ -66,6 +78,9 @@ async def update_virtual(
     Those bounds apply to what the change sets: a stored setting it leaves
     alone is kept even if it lies outside them. A new name another virtual
     has, ignoring case and surrounding spaces, is a 409.
+
+    dmx_paused keeps the DMX input off the virtual, which goes on with its
+    effect.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     update = body.apply(
@@ -81,8 +96,9 @@ async def update_virtual(
             else None
         ),
         active=update.active if "active" in changed else None,
+        dmx_paused=update.dmx_paused if "dmx_paused" in changed else None,
     )
-    return Virtual.of(ledfx.virtuals.patch(virtual_id, changes))
+    return _shown(ledfx, ledfx.virtuals.patch(virtual_id, changes))
 
 
 @router.delete("/virtuals/{virtual_id}", status=204)

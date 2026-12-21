@@ -161,6 +161,7 @@ class VirtualChanges:
     config: VirtualConfig | None = None
     segments: list[Segment] | None = None
     active: bool | None = None
+    dmx_paused: bool | None = None
 
 
 def unknown_device(device_id: str) -> str:
@@ -2535,7 +2536,8 @@ class VirtualManager:
         return virtual
 
     def patch(self, virtual_id: VirtualIdStr, changes: VirtualChanges) -> Virtual:
-        """Apply the parts of changes that are set: segments, config, active.
+        """Apply the parts of changes that are set: segments, config, active,
+        dmx_paused.
 
         All or nothing: if a step raises, the steps before it are undone and
         nothing is saved. Raises Invalid like set_segments and set_config, and
@@ -2591,6 +2593,8 @@ class VirtualManager:
             if "config" in attempted:
                 self._restore_transitions(shared)
             raise
+        if changes.dmx_paused is not None:
+            self.set_dmx_paused(virtual_id, changes.dmx_paused)
         return virtual
 
     def _snapshot_transitions(self, changed: Virtual) -> list[_TransitionSnapshot]:

@@ -24,7 +24,7 @@ END = "<!-- v1 coverage: end -->"
 # decided by the project owner, are operations of contributors' pull requests
 # that their web interface uses: the 7 of the venues (#1838), the 3 of the
 # DMX input (#1839) and the 3 that pause it (#1840).
-MISSING = 36
+MISSING = 33
 
 
 @dataclass(frozen=True)
@@ -89,9 +89,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "GET /api/virtuals/{virtual_id}/fallback": by(
         "POST /virtuals/{virtual_id}/fallback"
     ),
-    "PUT /api/virtuals/{virtual_id}/dmx_pause": by(
-        "PATCH /virtuals/{virtual_id}", lacks="`dmx_paused`"
-    ),
+    "PUT /api/virtuals/{virtual_id}/dmx_pause": by("PATCH /virtuals/{virtual_id}"),
     "GET /api/effects": NotCarriedOver(
         "`GET /virtuals` shows the effect that each virtual runs"
     ),
@@ -181,9 +179,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/venues/{venue_id}": by("DELETE /venues/{venue_id}"),
     "POST /api/venues/{venue_id}/override": by("PUT /venues/{venue_id}/override"),
     "DELETE /api/venues/{venue_id}/override": by("DELETE /venues/{venue_id}/override"),
-    "PUT /api/venues/{venue_id}/pause": by(
-        "PATCH /venues/{venue_id}", lacks="`dmx_paused`"
-    ),
+    "PUT /api/venues/{venue_id}/pause": by("PATCH /venues/{venue_id}"),
     # Colours and gradients
     "GET /api/colors": by("GET /colors", "GET /gradients"),
     "POST /api/colors": by("PUT /colors/{color_id}", "PUT /gradients/{gradient_id}"),
@@ -257,7 +253,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "DELETE /integrations/{integration_id}/mappings/{mapping_id}"
     ),
     "PUT /api/integrations/dmx_input/{integration_id}/pause": by(
-        "PATCH /integrations/{integration_id}/dmx"
+        "PATCH /integrations/{integration_id}"
     ),
     # Images and assets
     "GET /api/assets": by("GET /assets"),

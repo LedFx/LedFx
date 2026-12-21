@@ -42,6 +42,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.errors import InUse, Invalid, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
+from ledfx.integrations.dmx_input import telling_what_dmx_maps
 from ledfx.names import name_and_id
 from ledfx.utils import generate_id
 
@@ -151,8 +152,13 @@ class VenueManager:
         name: str | None = None,
         virtual_ids: Sequence[VirtualIdStr] | None = None,
         color_pads: VenueColorPads | None = None,
+        paused: bool | None = None,
     ) -> Venue:
         """Change what is given; all or nothing.
+
+        paused keeps the DMX input off the venue's virtuals. Pausing also takes
+        the colour of the pad that is on off them: to an operator, both are
+        "this venue's manual takeover".
 
         virtual_ids replaces the list. While a pad is on, a virtual that
         joins gets the colour the others have, and one that leaves loses it.
@@ -176,12 +182,18 @@ class VenueManager:
         if color_pads is not None:
             _check_pad_count(color_pads)
             changes["color_pads"] = color_pads.model_dump()
+        if paused is not None:
+            changes["paused"] = paused
 
         updated = replace_model(venue, **changes)
         if updated == venue:
             return venue
-        self._venues[venue_id] = updated
+        with telling_what_dmx_maps(self._ledfx):
+            self._venues[venue_id] = updated
         self._clear_colors(leaving)
+        if updated.paused and not venue.paused:
+            self._active_pads.pop(venue_id, None)
+            self._clear_colors(updated.virtual_ids)
         active = self._active_pads.get(venue_id)
         if active is not None:
             self._show(joining, active.shown)
@@ -206,7 +218,8 @@ class VenueManager:
         """Delete a venue; its virtuals lose its colour."""
         ensure_writable(self._ledfx)
         venue = self.get_or_raise(venue_id)
-        del self._venues[venue_id]
+        with telling_what_dmx_maps(self._ledfx):
+            del self._venues[venue_id]
         self._active_pads.pop(venue_id, None)
         self._clear_colors(venue.virtual_ids)
         self._ledfx.config_store.request_save()
@@ -241,24 +254,9 @@ class VenueManager:
             self.remove_virtual(owner_id, virtual_id)
 
     def set_paused(self, venue_id: str, paused: bool) -> Venue:
-        """Mute (or unmute) DMX Input takeover for all virtuals in a venue.
-
-        Pausing also clears any active color-pad override on the venue,
-        since both represent "this venue's manual takeover" from the
-        operator's perspective.
-        """
-        ensure_writable(self._ledfx)
-        venue = self.get_or_raise(venue_id)
-        if venue.paused == paused:
-            return venue
-        updated = replace_model(venue, paused=paused)
-        self._venues[venue_id] = updated
-        if paused:
-            self._active_pads.pop(venue_id, None)
-            self._clear_colors(venue.virtual_ids)
-        self._ledfx.config_store.request_save()
-        self._changed(venue_id)
-        return updated
+        """Keep the DMX input off the venue's virtuals, or let it back (see
+        update)."""
+        return self.update(venue_id, paused=paused)
 
     def is_paused(self, venue_id: str) -> bool:
         venue = self._venues.get(venue_id)

@@ -15,6 +15,7 @@ from ledfx.api.v2.models.venues import (
 )
 from ledfx.configuration.models import VenueColorPads
 from ledfx.errors import ensure_writable
+from ledfx.integrations.dmx_input import compute_dmx_mapped
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -23,9 +24,13 @@ router = Router(tag="venues")
 
 
 def _shown(ledfx: "LedFxCore", venue_id: str) -> Venue:
-    venues = ledfx.venues
+    venue = ledfx.venues.get_or_raise(venue_id)
+    _, mapped_venues = compute_dmx_mapped(ledfx)
     return Venue.of(
-        venue_id, venues.get_or_raise(venue_id), venues.active_pad(venue_id)
+        venue_id,
+        venue,
+        active_pad=ledfx.venues.active_pad(venue_id),
+        dmx_mapped=venue_id in mapped_venues,
     )
 
 
@@ -56,7 +61,7 @@ async def get_venue(venue_id: VenueIdParam, ledfx: LedFxDep) -> Venue:
 async def update_venue(
     venue_id: VenueIdParam, body: Partial[VenueUpdate], ledfx: LedFxDep
 ) -> Venue:
-    """Change a venue's name, virtuals or pads.
+    """Change a venue's name, virtuals or pads, or pause DMX for it.
 
     Only the fields sent change; virtual_ids and pads replace their list. All
     or nothing: a 4xx means nothing changed. A virtual in another venue is a
@@ -64,6 +69,9 @@ async def update_venue(
     its colour at once, and one that leaves loses it. A pads list that does
     not have one pad for each cell is a 422, so new rows or cols need new pads
     with them. Changed pads count from the next press.
+
+    dmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears
+    the pad that is on.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     current = VenueUpdateView.of(ledfx.venues.get_or_raise(venue_id))
@@ -78,6 +86,7 @@ async def update_venue(
             if "color_pads" in changed
             else None
         ),
+        paused=update.dmx_paused if "dmx_paused" in changed else None,
     )
     return _shown(ledfx, venue_id)
 

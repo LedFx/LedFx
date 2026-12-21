@@ -33,7 +33,7 @@ Virtuals:
 |---|---|
 | `GET /virtuals`, `GET /virtuals/{virtual_id}` | List virtuals, or read one: settings, segments, state and the running effect |
 | `POST /virtuals` | Create a virtual (`{"config": {"name": "Küche"}}`); the id comes from the name (`k-che`) and is in the `Location` header |
-| `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active` |
+| `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active`, `dmx_paused` |
 | `DELETE /virtuals/{virtual_id}` | Delete a virtual |
 | `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`) or clear the effect |
 | `POST /virtuals/{virtual_id}/effect/randomize`, `…/effect/reset` | Random or default settings for the running effect |
@@ -62,7 +62,7 @@ Venues:
 |---|---|
 | `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, and which pad is on (`active_pad`) |
 | `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "cols": 4}`) with a rainbow on its pads |
-| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list), `color_pads` (`pads` has one pad for each cell) |
+| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list), `color_pads` (`pads` has one pad for each cell), `dmx_paused` |
 | `DELETE /venues/{venue_id}` | Delete a venue; its virtuals stay |
 | `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour |
 
@@ -173,7 +173,7 @@ Integrations:
 |---|---|
 | `GET /integrations`, `GET /integrations/{integration_id}` | List integrations, or read one: settings, whether it is on, how its connection is, and what is wrong with it |
 | `POST /integrations` | Add an integration, switched off unless you send `active: true` (`{"type": "mqtt", "config": {"name": "Broker", "topic": "ledfx"}, "active": true}`). The answer does not wait for its connection |
-| `PATCH /integrations/{integration_id}` | Change only what you send: `config` settings, `active` |
+| `PATCH /integrations/{integration_id}` | Change only what you send: `config` settings, `active`, and `dmx_paused` of a DMX input |
 | `DELETE /integrations/{integration_id}` | Delete an integration |
 | `GET`, `POST /integrations/{integration_id}/triggers` | Spotify: list the song triggers, or let a moment of a song activate a scene (`{"scene_id": "party", "song_id": "…", "song_name": "…", "position_ms": 43764}`) |
 | `PATCH`, `DELETE …/triggers/{trigger_id}` | Spotify: change a trigger's `scene_id` or `song_name`, or delete it |
@@ -263,6 +263,11 @@ Behaviour worth knowing:
   else: one with a port, a scheme or a login is a 422. v1 stores such an address;
   v2 shows its host, or `""` when LedFx can't tell the host from a login. It
   stays until it is changed, so send only the settings that you change.
+- `dmx_paused` keeps the DMX input off the lights, which go on with their
+  effects: everywhere on the integration, or for one venue or one virtual. Each
+  shows its own pause only, and LedFx keeps it when it restarts. `dmx_mapped` on
+  a venue and a virtual says whether a DMX input controls it at all, so whether a
+  pause does anything.
 - An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
   until it is changed.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
@@ -474,7 +479,6 @@ than one call. The options of a call can differ.
 
 | v1 | Planned in v2 |
 |---|---|
-| `PUT /api/virtuals/{virtual_id}/dmx_pause` | `PATCH /virtuals/{virtual_id}`. Not there yet: `dmx_paused` |
 | `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate`. Not there yet: Activating a scene after a delay |
 | `GET /api/playlists` | `GET /playlists` |
 | `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/prev` |
@@ -482,7 +486,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `PUT /api/venues/{venue_id}/pause` | `PATCH /venues/{venue_id}`. Not there yet: `dmx_paused` |
 | `GET /api/colors` | `GET /colors`, `GET /gradients` |
 | `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
@@ -490,7 +493,6 @@ than one call. The options of a call can differ.
 | `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
 | `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PATCH /integrations/{integration_id}/mappings/{mapping_id}` |
 | `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
-| `PUT /api/integrations/dmx_input/{integration_id}/pause` | `PATCH /integrations/{integration_id}/dmx` |
 | `GET /api/assets` | `GET /assets` |
 | `POST /api/assets` | `POST /assets` |
 | `DELETE /api/assets` | `DELETE /assets` |
@@ -528,6 +530,7 @@ than one call. The options of a call can differ.
 | `DELETE /api/virtuals/{virtual_id}/effects` | `DELETE /virtuals/{virtual_id}/effect` |
 | `POST /api/virtuals/{virtual_id}/effects/delete` | `DELETE /virtuals/{virtual_id}/effects/{effect_type}` |
 | `GET /api/virtuals/{virtual_id}/fallback` | `POST /virtuals/{virtual_id}/fallback` |
+| `PUT /api/virtuals/{virtual_id}/dmx_pause` | `PATCH /virtuals/{virtual_id}` |
 | `PUT /api/effects` | `POST /virtuals/clear-effects`, `POST /virtuals/apply-config`, `POST /virtuals/set-effect` |
 | `PUT /api/virtuals_tools` | `POST /virtuals/force-color`, `DELETE /virtuals/oneshot` |
 | `POST /api/virtuals_tools` | `POST /virtuals/oneshot` |
@@ -559,6 +562,7 @@ than one call. The options of a call can differ.
 | `DELETE /api/venues/{venue_id}` | `DELETE /venues/{venue_id}` |
 | `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
 | `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
+| `PUT /api/venues/{venue_id}/pause` | `PATCH /venues/{venue_id}` |
 | `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `POST /api/config` | `POST /config/import` |
@@ -579,6 +583,7 @@ than one call. The options of a call can differ.
 | `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
+| `PUT /api/integrations/dmx_input/{integration_id}/pause` | `PATCH /integrations/{integration_id}` |
 | `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/info` | `GET /system` |

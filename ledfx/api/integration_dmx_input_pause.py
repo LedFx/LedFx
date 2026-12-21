@@ -4,7 +4,6 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.errors import ensure_writable
 from ledfx.integrations.dmx_input import DMXInput
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,10 +43,7 @@ class DMXInputPauseEndpoint(RestEndpoint):
                 'Required attribute "paused" must be true or false'
             )
 
-        # Refused in safe mode before anything changes.
-        ensure_writable(self._ledfx)
         integration.set_paused(paused)
-        self._ledfx.integrations.store_data(integration_id)
 
         return await self.request_success(
             type="success",

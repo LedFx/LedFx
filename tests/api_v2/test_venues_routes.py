@@ -52,6 +52,8 @@ async def test_read(v2_client: Client) -> None:
         "virtual_ids": ["dj bird"],
         "color_pads": {"rows": 1, "cols": 2, "pads": [RED, CYAN]},
         "active_pad": None,
+        "dmx_mapped": False,
+        "dmx_paused": False,
     }
     assert await venue(v2_client) == stage
     listed = await (await v2_client.get(A)).json()
