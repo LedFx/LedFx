@@ -324,12 +324,17 @@ class Settings:
 
 
 def _is_loopback(host: str) -> bool:
+    """Whether host is an address of this computer only, which LedFx can listen
+    on. It can't on every way to write one in IPv6, such as ::ffff:127.0.0.1."""
     if host.lower() == "localhost":
         return True
     try:
-        return ipaddress.ip_address(host).is_loopback
+        address = ipaddress.ip_address(host)
     except ValueError:  # another name
         return False
+    if isinstance(address, ipaddress.IPv6Address):
+        return address == ipaddress.IPv6Address("::1")
+    return address.is_loopback
 
 
 def _migrated(

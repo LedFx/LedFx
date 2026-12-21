@@ -447,6 +447,9 @@ async def test_there_is_no_export_of_a_config_that_did_not_load(
         ("::1", "::1"),
         ("localhost", "localhost"),
         ("192.0.2.1", "0.0.0.0"),
+        # LedFx can't listen on these: it would not start again.
+        ("::ffff:127.0.0.1", "0.0.0.0"),
+        ("::1%lo", "0.0.0.0"),
         ("127.0.0.1.elsewhere.example", "0.0.0.0"),
         ("localhost.elsewhere.example", "0.0.0.0"),
     ],
