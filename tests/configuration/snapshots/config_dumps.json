@@ -128,7 +128,7 @@
   "effects:wavelength": "2dc96e796b1107024e025a66e30cd490d1d7ff45907c34cf104d420913aadca1"
  },
  "v2_3_6_every_plugin.json": {
-  "config": "2159cbc9f407020130c10ced2c04cde12c9f8b7990534503b4e676adfd6d2429",
+  "config": "f902c770e1ab897f210ae50f3eca1781abc291584ddf57ec1dac7c17e30883ca",
   "devices:adalight": "944b53cb6d8909c2df126556be95bcc08e933f686dc910eb7e85dc44f5818dfa",
   "devices:artnet": "cd6b1a205bfda0b1f069f66da774066cf51a068790911d80f708409cb688bb59",
   "devices:ddp": "fcebb542c3f8eabe6ff136236dae9d09f167f057d44548f53c624d5e8f14fca0",

@@ -1847,8 +1847,6 @@ class AudioAnalysisSource(AudioInputSource):
         self.freq_mel_indexes = []
 
         for freq in self.freq_max_mels:
-            assert self.melbanks.melbanks_config.max_frequencies[2] >= freq
-
             self.freq_mel_indexes.append(
                 next(
                     (
@@ -2310,22 +2308,22 @@ class AudioReactiveEffect(Effect):
             "_melbank_max_idx",
             "_input_mel_length",
         ]:
-            if hasattr(self, prop):
-                delattr(self, prop)
+            # Not hasattr: it would work the value out first.
+            self.__dict__.pop(prop, None)
 
         self._melbank_interp_linspaces.cache_clear()
 
     @cached_property
     def _selected_melbank(self):
+        assert self.audio is not None  # read while the effect listens
+        max_frequencies = self.audio.melbanks.max_frequencies
         return next(
             (
                 i
-                for i, x in enumerate(
-                    self.audio.melbanks.melbanks_config.max_frequencies
-                )
+                for i, x in enumerate(max_frequencies)
                 if x >= self._virtual.frequency_range.max
             ),
-            len(self.audio.melbanks.melbanks_config.max_frequencies),
+            len(max_frequencies) - 1,  # none reaches that high: the last comes closest
         )
 
     @cached_property

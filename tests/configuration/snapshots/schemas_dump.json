@@ -150,7 +150,7 @@
     "samples": {
      "default": 24,
      "maximum": 100,
-     "minimum": 0,
+     "minimum": 1,
      "title": "Samples",
      "type": "integer"
     },
@@ -183,9 +183,10 @@
      ],
      "items": {
       "maximum": 15000,
-      "minimum": 0,
+      "minimum": 21,
       "type": "integer"
      },
+     "minItems": 3,
      "title": "Max Frequencies",
      "type": "array"
     },
@@ -238,7 +239,7 @@
     },
     "min_frequency": {
      "default": 20,
-     "maximum": 15000,
+     "maximum": 14999,
      "minimum": 20,
      "title": "Min Frequency",
      "type": "integer"
@@ -876,7 +877,7 @@
       },
       "min_frequency": {
        "default": 20,
-       "maximum": 15000,
+       "maximum": 14999,
        "minimum": 20,
        "title": "Min Frequency",
        "type": "integer"
@@ -898,7 +899,7 @@
       "samples": {
        "default": 24,
        "maximum": 100,
-       "minimum": 0,
+       "minimum": 1,
        "title": "Samples",
        "type": "integer"
       },
@@ -931,9 +932,10 @@
        ],
        "items": {
         "maximum": 15000,
-        "minimum": 0,
+        "minimum": 21,
         "type": "integer"
        },
+       "minItems": 3,
        "title": "Max Frequencies",
        "type": "array"
       },

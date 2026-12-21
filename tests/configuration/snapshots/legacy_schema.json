@@ -10874,7 +10874,7 @@
     "min_frequency": {
      "type": "integer",
      "minimum": 20,
-     "maximum": 15000,
+     "maximum": 14999,
      "title": "Min Frequency",
      "default": 20
     },
@@ -10898,7 +10898,7 @@
    "properties": {
     "samples": {
      "type": "integer",
-     "minimum": 0,
+     "minimum": 1,
      "maximum": 100,
      "title": "Samples",
      "default": 24
@@ -10929,7 +10929,7 @@
      "validators": [
       {
        "type": "integer",
-       "minimum": 0,
+       "minimum": 21,
        "maximum": 15000
       }
      ],
