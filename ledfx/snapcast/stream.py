@@ -116,6 +116,9 @@ class SnapcastAudioStream:
     TIME_SYNC_BURST_INTERVAL = 0.1
     TIME_SYNC_INTERVAL = 1.0
     TIME_SYNC_SAMPLES = 50
+    # A time reply this far from the others, twice in a row, means that one of
+    # the clocks was set or stood still (the computer slept).
+    MAX_CLOCK_STEP = 1.0
     # Audio joins what is left of the chunk before it when their times fit as
     # well as this. More is a gap: the server's source stalled.
     MAX_JOIN_ERROR = 0.005
@@ -161,6 +164,7 @@ class SnapcastAudioStream:
             maxlen=self.TIME_SYNC_SAMPLES
         )
         self._offset: float | None = None
+        self._stepped_offset: float | None = None
 
         # Stream format (from CodecHeader)
         self._codec: str | None = None
@@ -301,7 +305,7 @@ class SnapcastAudioStream:
         try:
             await self._connect_and_receive(host, port, playback)
         except (TimeoutError, OSError) as exc:
-            return f"Connection to {server} lost: {exc or type(exc).__name__}"
+            return f"Connection to {server} lost: {str(exc) or type(exc).__name__}"
         except protocol.ProtocolError as exc:
             return f"Protocol error from {server}: {exc}"
         except Exception:
@@ -406,6 +410,7 @@ class SnapcastAudioStream:
     def _reset_stream_state(self):
         self._offsets.clear()
         self._offset = None
+        self._stepped_offset = None
         self._codec = None
         self._format = None
         self._last_chunk_ts = None
@@ -437,8 +442,20 @@ class SnapcastAudioStream:
         # s2c     = client receive - server send (s2c transit - offset)
         # With symmetric transit, (c2s - s2c) / 2 is the clock offset.
         s2c = header.received - header.sent
-        self._offsets.append((latency - s2c) / 2)
+        offset = (latency - s2c) / 2
+        if self._offset is not None and self._is_step(self._offset, offset):
+            stepped, self._stepped_offset = self._stepped_offset, offset
+            if stepped is None or self._is_step(stepped, offset):
+                return  # one late reply, perhaps
+            _LOGGER.info("The clock moved by %.1fs", offset - self._offset)
+            self._offsets.clear()
+            self._clear_pending()  # placed by the old clock
+        self._stepped_offset = None
+        self._offsets.append(offset)
         self._offset = statistics.median(self._offsets)
+
+    def _is_step(self, before: float, after: float) -> bool:
+        return abs(after - before) > self.MAX_CLOCK_STEP
 
     def _on_server_settings(self, settings: dict[str, object]) -> None:
         try:

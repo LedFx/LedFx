@@ -9,6 +9,7 @@ import asyncio
 import struct
 import threading
 import time
+from collections.abc import Callable
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -255,9 +256,21 @@ class Recorder:
         return [c for c in self.calls if c[2] > 0.3]
 
 
+def wait_until(true: Callable[[], bool], seconds: float = 10) -> bool:
+    """Whether it gets true in time, on a busy machine too."""
+    end = time.monotonic() + seconds
+    while not (is_true := true()) and time.monotonic() < end:
+        time.sleep(0.01)
+    return is_true
+
+
 def run_stream(
-    server: FakeSnapserver, seconds: float, ledfx: _LedFx | None = None
+    server: FakeSnapserver,
+    seconds: float,
+    ledfx: _LedFx | None = None,
+    until: Callable[[Recorder], bool] | None = None,
 ) -> tuple[SnapcastAudioStream, Recorder]:
+    """Run a stream for seconds or, with until, till that is true."""
     recorder = Recorder()
     stream = SnapcastAudioStream(
         {"host": "127.0.0.1", "port": server.port, "client_name": "Test LEDs"},
@@ -268,7 +281,10 @@ def run_stream(
     )
     stream.start()
     try:
-        time.sleep(seconds)
+        if until is None:
+            time.sleep(seconds)
+        else:
+            wait_until(lambda: until(recorder), seconds)
     finally:
         stream.close()
     return stream, recorder
@@ -389,12 +405,12 @@ class TestSnapcastStream:
             FakeSnapserver("pcm", wav_header(), chunks) as server,
             patch.object(SnapcastAudioStream, loop, fails_once),
         ):
-            _, recorder = run_stream(server, 2.4)
+            # The second connection plays the tone.
+            _, recorder = run_stream(server, 20, until=lambda r: len(r.loud()) >= 20)
 
         assert f"Snapcast's {name} failed" in caplog.text
         assert "boom" in caplog.text
         assert len(server.hellos) == 2
-        # The second connection plays the tone.
         assert len(recorder.loud()) >= 20
 
     def test_silence_goes_on_while_the_server_is_gone(self) -> None:
@@ -576,6 +592,21 @@ def flac_frame_start(number: int) -> bytes:
     return b"\xff\xf8\x3a\x98" + coded + b"\x00" * 20
 
 
+def tell_offset(stream: SnapcastAudioStream, offset: float) -> None:
+    """A time reply from a server whose clock is this far ahead."""
+    header = protocol.Header(MessageType.TIME, 1, 1, 0.0, 0.0, 8)
+    stream._on_time(header, latency=2 * offset)
+
+
+async def test_a_timeout_is_named_in_the_log() -> None:
+    """It has no text of its own."""
+    stream = SnapcastAudioStream({"host": "x"}, lambda *a: None)
+    playback = asyncio.create_task(asyncio.sleep(0))
+    with patch.object(stream, "_connect_and_receive", side_effect=TimeoutError()):
+        error = await stream._connect_once(playback)
+    assert error == "Connection to snapserver x:1704 lost: TimeoutError"
+
+
 class TestTiming:
     """Handler-level checks that don't need a network connection."""
 
@@ -635,6 +666,24 @@ class TestTiming:
             stream._on_wire_chunk(timestamp, block)
         times = [t for t, _ in stream._pending]
         assert times == pytest.approx([11.0, 11.3, 21.0])
+
+    def test_one_late_reply_does_not_move_the_clock(self) -> None:
+        stream = self.make_stream()
+        for offset in (100.0, 130.0, 100.0, 130.0):
+            tell_offset(stream, offset)
+        assert stream._offset == pytest.approx(100.0)
+
+    @pytest.mark.parametrize("moved", [130.0, 70.0])
+    def test_a_clock_that_moved_is_followed_at_once(self, moved: float) -> None:
+        """A computer that slept: its clock stood still."""
+        stream = self.make_stream()
+        for _ in range(stream.TIME_SYNC_SAMPLES):
+            tell_offset(stream, 100.0)
+        stream._on_wire_chunk(150.0, np.zeros(RATE, dtype="<i2").tobytes())
+        for _ in range(2):
+            tell_offset(stream, moved)
+        assert stream._offset == pytest.approx(moved)
+        assert not stream._pending  # placed by the old clock
 
     def test_audio_without_end_is_a_protocol_error(self) -> None:
         stream = self.make_stream()
