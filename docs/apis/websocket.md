@@ -703,7 +703,8 @@ is downsampled to at most `visualisation_maxlen` pixels.
 The internal `virtual_update` and `device_update` events fire on every frame
 for in-process listeners only, and cannot be subscribed to over the
 websocket; subscribing to them returns an error. Use `visualisation_update` instead, filtered to one virtual with
-`"event_filter": {"vis_id": "my_virtual_id"}`.
+`"event_filter": {"vis_id": "my_virtual_id"}`. `resource_changed` is refused
+too: it is for the websocket of API v2.
 
 **Payload Example:**
 ```json
