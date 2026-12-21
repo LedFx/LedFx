@@ -91,6 +91,15 @@ class Integration(BaseRegistry):
         if msg:
             _LOGGER.info(msg)
 
+    def _show_connected(self, connected: bool) -> None:
+        """Loop only: the service accepted the connection, or the connection
+        is lost and being tried again. Changes nothing while the integration
+        is being switched off."""
+        if connected and self._status == Status.CONNECTING:
+            self._status = Status.CONNECTED
+        elif not connected and self._status == Status.CONNECTED:
+            self._status = Status.CONNECTING
+
     async def on_delete(self) -> None:
         """Clean up what the integration left outside LedFx. The manager
         awaits it once the integration is deleted and stopped. Nothing by

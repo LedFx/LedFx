@@ -299,6 +299,7 @@ class Heard:
     def __init__(self) -> None:
         self.connected: list[mqtt.Client] = []
         self.messages: list[mqtt.MQTTMessage] = []
+        self.shown: list[bool] = []
 
     def connection(self, client: mqtt.Client) -> None:
         self.connected.append(client)
@@ -310,7 +311,9 @@ class Heard:
 def _owner() -> tuple[MqttClient, Heard]:
     """An MqttClient, and what its integration heard from it."""
     heard = Heard()
-    owner = MqttClient(asyncio.get_running_loop(), heard.connection, heard.message)
+    owner = MqttClient(
+        asyncio.get_running_loop(), heard.connection, heard.message, heard.shown.append
+    )
     return owner, heard
 
 
@@ -658,6 +661,24 @@ async def test_a_slow_disconnect_does_not_undo_a_newer_activation(kind: str) -> 
     await old_disconnect
 
     assert integration.status == Status.CONNECTING
+
+
+@pytest.mark.parametrize("kind", ["mqtt_hass", "mqtt"])
+async def test_news_of_the_connection_does_not_undo_a_switch_off(kind: str) -> None:
+    """paho's news can reach the loop after the switch-off, before the
+    client stops."""
+    integration = _integration(kind)
+    await integration.activate()
+    client = await _wait_for_the_client()
+
+    client.stop_may_finish.clear()  # so that the test sees what comes between
+    _report_connection(integration, client)
+    await integration.deactivate()
+    await _until(lambda: "disconnect" in client.calls)
+    assert integration.status == Status.DISCONNECTING
+
+    client.stop_may_finish.set()
+    await _until(lambda: integration.status == Status.DISCONNECTED)
 
 
 async def test_a_cleanup_wait_that_times_out_leaves_a_newer_client_alone(
