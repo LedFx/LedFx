@@ -22,7 +22,11 @@ from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput, compute_dmx_mapped
 from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
-from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
+from tests.test_utilities.virtuals_core import (
+    enter_safe_mode,
+    reload_virtual,
+    running_core,
+)
 
 DESK = "10.0.0.2"
 RED = bytes([255, 255, 0, 0])
@@ -364,6 +368,30 @@ def test_pausing_a_virtual_under_a_dmx_pad_and_a_live_colour(core: MagicMock) ->
         integration._release_all()
 
 
+def test_a_pause_of_a_virtual_is_there_after_a_restart(core: MagicMock) -> None:
+    core.virtuals.set_dmx_paused("dj bird", True)
+    assert reload_virtual(core, "dj bird").is_dmx_paused()
+    core.virtuals.set_dmx_paused("dj bird", False)
+    assert not reload_virtual(core, "dj bird").is_dmx_paused()
+
+
+async def test_switched_off_it_forgets_what_the_desk_sent(core: MagicMock) -> None:
+    integration = listening(core, WASH)
+    send(integration, RED)
+    await integration.disconnect()
+    assert integration.get_live_dmx() == {}
+
+
+def test_a_mapping_that_keeps_failing_is_logged_once(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    integration = listening(core, WASH)
+    monkeypatch.setattr(Virtual, "set_dmx_wash", MagicMock(side_effect=ValueError))
+    for _ in range(3):
+        send(integration, RED)
+    assert len([r for r in caplog.records if "Wash" in r.getMessage()]) == 1
+
+
 def test_a_bare_list_of_mappings_still_loads(core: MagicMock) -> None:
     from_the_list = DMXInput(core, DMXInput.Config(), False, [WASH])
     kept = {"mappings": [WASH], "paused": False}
@@ -377,6 +405,9 @@ def test_a_bare_list_of_mappings_still_loads(core: MagicMock) -> None:
 def test_what_is_mapped(core: MagicMock) -> None:
     core.integrations.values.return_value = [dmx_input(core, WASH, BUTTON)]
     assert compute_dmx_mapped(core) == ({"dj bird"}, {"stage"})
+    for one in (WASH, BUTTON):  # a virtual counts for its venue, and the reverse
+        core.integrations.values.return_value = [dmx_input(core, one)]
+        assert compute_dmx_mapped(core) == ({"dj bird"}, {"stage"})
     broken: Stored = {"type": "color", "virtual_id": ["not", "text"]}
     core.integrations.values.return_value = [dmx_input(core, broken)]
     assert compute_dmx_mapped(core) == (set(), set())
