@@ -1236,7 +1236,7 @@
      "create_segments": {
       "type": "boolean",
       "title": "Create Segments",
-      "description": "Create a virtual for each OpenRGB zone",
+      "description": "Create a virtual for each OpenRGB zone when the device is added",
       "default": false
      }
     },

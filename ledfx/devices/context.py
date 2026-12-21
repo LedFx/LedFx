@@ -45,6 +45,11 @@ class DeviceSettings(Protocol):
         """WLED's default for making a virtual of each of its segments."""
         ...
 
+    @property
+    def openrgb_create_segments(self) -> bool:
+        """OpenRGB's default for making a virtual of each of its zones."""
+        ...
+
 
 class DeviceVirtuals(Protocol):
     """The one VirtualManager lookup a device makes: the virtuals that have
@@ -86,6 +91,10 @@ class CoreSettings:
     @property
     def create_segments(self) -> bool:
         return self._core.config.create_segments
+
+    @property
+    def openrgb_create_segments(self) -> bool:
+        return self._core.config.openrgb_create_segments
 
 
 class DeviceContext:

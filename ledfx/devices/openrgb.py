@@ -1,6 +1,6 @@
-import asyncio
 import logging
 import socket
+from dataclasses import dataclass
 from ipaddress import IPv4Address
 from typing import Annotated
 
@@ -8,16 +8,16 @@ import numpy as np
 from ledfx_senders.encoders import encode_openrgb
 from numpy.typing import NDArray
 from openrgb.orgb import Device as OpenRGBServerDevice
-from openrgb.utils import ControllerParsingError, SDKVersionError
 from pydantic import Field
 from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import NetworkedDevice, SubVirtual
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
+    OutputError,
     OutputLost,
     OutputNotReady,
     OutputUnsupported,
@@ -102,6 +102,47 @@ def connect_to_server(
     return OpenRGBOutput(client, device)
 
 
+@dataclass(frozen=True)
+class Zone:
+    """A zone of an OpenRGB device: a run of its LEDs."""
+
+    # Its number on the device, which it keeps when it is resized.
+    id: int
+    name: str
+    first_led: int
+    led_count: int
+
+
+def zones_of(device: OpenRGBServerDevice) -> list[Zone]:
+    """The zones that have LEDs. The library numbers a zone's LEDs as the
+    device does."""
+    return [
+        Zone(zone.id, zone.name, zone.leds[0].id, len(zone.leds))
+        for zone in device.zones
+        if zone.leds
+    ]
+
+
+@dataclass(frozen=True)
+class Layout:
+    """The LEDs of an OpenRGB device, as the server lists them."""
+
+    led_count: int
+    zones: list[Zone]
+
+
+def read_layout(
+    destination: str, port: int, client_name: str, openrgb_id: int
+) -> Layout:
+    """Ask the OpenRGB server for a device's LEDs. Raises as
+    connect_to_server. Blocking: run it in the executor."""
+    output = connect_to_server(destination, port, client_name, openrgb_id)
+    try:
+        return Layout(len(output.device.leds), zones_of(output.device))
+    finally:
+        output.close()
+
+
 class OpenRGB(NetworkedDevice[OpenRGBOutput]):
     """OpenRGB protocol device support"""
 
@@ -132,7 +173,8 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             json_schema_extra={X_REQUIRED: True},
         )
         create_segments: bool = Field(
-            False, description="Create a virtual for each OpenRGB zone"
+            False,
+            description="Create a virtual for each OpenRGB zone when the device is added",
         )
 
     config = TypedConfig(Config)
@@ -140,57 +182,60 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self._device_type = "OpenRGB"
-        self._zones: list[tuple[str, int, int]] = []
 
-    def _read_layout(self) -> tuple[int, list[tuple[str, int, int]]]:
-        """Read the LED count and the (name, start, length) of each zone. Blocking."""
-        client = EndingOpenRGBClient(
-            str(self.config.ip_address), self.config.port, self.name, PROTOCOL_VERSION
+    @override
+    async def find_sub_virtuals(self) -> list[SubVirtual]:
+        """A virtual for each zone (create_segments) of a device with two or
+        more. It also stores the LED count that the server reports.
+
+        Both only while the device is added. openrgb_id is a place in the
+        server's list, so after a start of OpenRGB it can be another device:
+        its size must not change the virtuals that the user has made."""
+        layout = await self._ask_for_layout()
+        if layout is None:
+            return []
+        if layout.led_count > 0:
+            self._set_config_values(pixel_count=layout.led_count)
+        wanted = (
+            self.config.create_segments
+            or self._context.settings.openrgb_create_segments
         )
-        try:
-            device = client.devices[self.config.openrgb_id]
-            return len(device.leds), self._zone_layout(device)
-        finally:
-            client.disconnect()
-
-    @staticmethod
-    def _zone_layout(device: OpenRGBServerDevice) -> list[tuple[str, int, int]]:
-        """(name, start, length) of each zone; a zone starts at its first LED's id."""
-        return [(z.name, z.leds[0].id, len(z.leds)) for z in device.zones if z.leds]
-
-    @override
-    async def async_initialize(self) -> None:
-        await super().async_initialize()
-        try:
-            led_count, self._zones = await asyncio.to_thread(self._read_layout)
-        except (
-            OSError,
-            IndexError,
-            SDKVersionError,
-            ControllerParsingError,
-        ) as e:
-            _LOGGER.warning(
-                "OpenRGB %s: could not read device layout from %s:%s: %s",
-                self.name,
-                self.config.ip_address,
-                self.config.port,
-                e,
+        if not wanted or len(layout.zones) < 2:
+            return []
+        return [
+            SubVirtual(
+                part=f"zone-{zone.id}",
+                name=zone.name,
+                icon_name=self.config.icon_name,
+                pixel_ranges=[(zone.first_led, zone.first_led + zone.led_count - 1)],
+                rows=1,
             )
-            return
-        if led_count > 0:
-            self._set_config_values(pixel_count=led_count)
+            for zone in layout.zones
+        ]
 
-    @override
-    async def add_postamble(self) -> None:
-        if not (
-            self.config.create_segments or self._ledfx.config.openrgb_create_segments
-        ):
-            return
-        zones = [z for z in self._zones if z[2] > 0]
-        if len(zones) < 2:
-            return
-        for name, start, length in zones:
-            self.sub_v(name, self.config.icon_name, [[start, start + length - 1]], 1)
+    async def _ask_for_layout(self) -> Layout | None:
+        """What the server says of the device, or None when it doesn't: the
+        device is then added with the LED count it was given."""
+        try:
+            if self.destination is None:
+                raise OutputNotReady("its address could not be looked up")
+            return await self._run_blocking(
+                read_layout,
+                str(self.destination),
+                self.config.port,
+                self.name,
+                self.config.openrgb_id,
+            )
+        except OutputError as reason:
+            _LOGGER.warning(
+                "Device %s: its LED count and zones were not read, so it has %s "
+                "LEDs and no virtuals for its zones. To get them, remove it and "
+                "add it again once OpenRGB answers: %s",
+                self.name,
+                self.pixel_count,
+                reason,
+            )
+            return None
 
     @override
     async def _connect_to(
@@ -202,7 +247,7 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
         with self.device_lock:
             port = self.config.port
             openrgb_id = self.config.openrgb_id
-        return await self._run_blocking(
+        output = await self._run_blocking(
             connect_to_server,
             str(destination),
             port,
@@ -210,3 +255,15 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             openrgb_id,
             discard=OpenRGBOutput.close,
         )
+        led_count = len(output.device.leds)
+        if led_count != self.pixel_count:
+            _LOGGER.warning(
+                "Device %s has %s pixels in LedFx, but OpenRGB's device %s (%s) has "
+                "%s LEDs. Check its OpenRGB ID, or change its pixel count.",
+                self.name,
+                self.pixel_count,
+                openrgb_id,
+                output.device.name,
+                led_count,
+            )
+        return output

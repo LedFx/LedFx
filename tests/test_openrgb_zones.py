@@ -1,115 +1,186 @@
-"""OpenRGB zones become per-zone virtuals with the device's global LED ranges."""
+"""Adding an OpenRGB device takes its LED count from the server and, when asked
+for, makes a virtual for each of its zones. After that, what the server says
+changes neither."""
 
 import asyncio
-from types import SimpleNamespace
-from typing import NoReturn, cast
+import json
+import logging
+from collections.abc import AsyncIterator
+from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
-from openrgb.orgb import Device
-from openrgb.utils import ControllerParsingError
 
-from ledfx.devices.openrgb import OpenRGB
+from ledfx.configuration.models import DevicePart
+from ledfx.configuration.store import ConfigStore
+from ledfx.devices.openrgb import OpenRGB, read_layout
+from tests.test_api_validation_responses import _devices
+from tests.test_openrgb_lifecycle import FakeOpenRGBServer, openrgb_server
+from tests.test_utilities.device_output import settle
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
+
+HEADERS = [("Header 1", 32), ("Header 2", 16)]
 
 
-def _zone(name: str, first: int, count: int) -> SimpleNamespace:
-    # Shape of a live openrgb.orgb.Zone: no start_idx, LEDs carry global ids.
-    return SimpleNamespace(
-        name=name, leds=[SimpleNamespace(id=first + i) for i in range(count)]
+def openrgb_with(zones: list[tuple[str, int]]) -> FakeOpenRGBServer:
+    server = FakeOpenRGBServer(["Direct"])
+    server.zones = zones
+    return server
+
+
+def core_with(config: dict[str, object], folder: Path) -> MagicMock:
+    """A core with a real DeviceManager, VirtualManager and ConfigStore. What
+    config stores is not loaded yet."""
+    core = install_virtuals(fake_ledfx(config))
+    core.config_store = ConfigStore(str(folder), core.config)
+    core.loop = asyncio.get_running_loop()
+    core.thread_executor = None  # the loop's own
+    _devices(core)
+    return core
+
+
+@pytest.fixture
+async def core(tmp_path: Path) -> AsyncIterator[MagicMock]:
+    core = core_with({}, tmp_path)
+    yield core
+    stop_virtuals(core)
+
+
+async def add(core: MagicMock, **settings: object) -> OpenRGB:
+    """Add an OpenRGB device, with one pixel unless the settings say more."""
+    config = {"name": "Board", "ip_address": "127.0.0.1", "openrgb_id": 0}
+    device = await core.devices.add_new_device(
+        "openrgb", {**config, "pixel_count": 1, **settings}
     )
+    assert isinstance(device, OpenRGB)
+    return device
 
 
-def _device(*zones: tuple[str, int]) -> Device:
-    built: list[SimpleNamespace] = []
-    first = 0
-    for name, count in zones:
-        built.append(_zone(name, first, count))
-        first += count
-    return cast("Device", SimpleNamespace(zones=built, leds=[None] * first))
+def segments_of(core: MagicMock) -> dict[str, object]:
+    return {virtual.id: virtual.segments for virtual in core.virtuals.values()}
 
 
-def test_zone_layout_uses_global_led_ids() -> None:
-    corsair = _device(("Corsair RGB Header 1", 32), ("Corsair RGB Header 2", 16))
-    assert OpenRGB._zone_layout(corsair) == [
-        ("Corsair RGB Header 1", 0, 32),
-        ("Corsair RGB Header 2", 32, 16),
+WHOLE_BOARD = {"board": [["board", 0, 47, False]]}
+BOARD_AND_ZONES = {
+    **WHOLE_BOARD,
+    "board-header-1": [["board", 0, 31, False]],
+    "board-header-2": [["board", 32, 47, False]],
+}
+
+
+def test_a_zone_without_leds_is_left_out() -> None:
+    """A header that nothing is set up on. The next zone keeps its number."""
+    server = openrgb_with([("D_LED1", 8), ("Not set up", 0), ("LED_C1", 1)])
+    with openrgb_server(server):
+        layout = read_layout("127.0.0.1", 6742, "board", 0)
+    assert layout.led_count == 9
+    assert [(z.id, z.name, z.first_led, z.led_count) for z in layout.zones] == [
+        (0, "D_LED1", 0, 8),
+        (2, "LED_C1", 8, 1),
     ]
+    assert server.clients[0].disconnected
 
 
-def test_zone_layout_skips_empty_zones() -> None:
-    board = _device(("D_LED1", 8), ("Unconfigured", 0), ("LED_C1", 1))
-    assert OpenRGB._zone_layout(board) == [("D_LED1", 0, 8), ("LED_C1", 8, 1)]
-
-
-def _fake(
-    zones: list[tuple[str, int, int]],
-    device_flag: bool = False,
-    global_flag: bool = False,
-) -> tuple[OpenRGB, list[tuple[object, ...]]]:
-    calls: list[tuple[object, ...]] = []
-
-    def sub_v(*args: object) -> None:
-        calls.append(args)
-
-    fake = SimpleNamespace(
-        config=SimpleNamespace(create_segments=device_flag, icon_name="mdi:chip"),
-        _ledfx=SimpleNamespace(
-            config=SimpleNamespace(openrgb_create_segments=global_flag)
-        ),
-        _zones=zones,
-        sub_v=sub_v,
-    )
-    return cast("OpenRGB", fake), calls
-
-
-def test_postamble_creates_one_virtual_per_zone() -> None:
-    fake, calls = _fake([("A", 0, 32), ("B", 32, 16)], global_flag=True)
-    asyncio.run(OpenRGB.add_postamble(fake))
-    assert calls == [
-        ("A", "mdi:chip", [[0, 31]], 1),
-        ("B", "mdi:chip", [[32, 47]], 1),
-    ]
-
-
-def test_postamble_device_flag_alone_is_enough() -> None:
-    fake, calls = _fake([("A", 0, 8), ("B", 8, 8)], device_flag=True)
-    asyncio.run(OpenRGB.add_postamble(fake))
-    assert len(calls) == 2
-
-
-def test_postamble_needs_a_flag() -> None:
-    fake, calls = _fake([("A", 0, 8), ("B", 8, 8)])
-    asyncio.run(OpenRGB.add_postamble(fake))
-    assert calls == []
-
-
-def test_postamble_skips_single_zone_devices() -> None:
-    fake, calls = _fake([("DRAM", 0, 8)], device_flag=True, global_flag=True)
-    asyncio.run(OpenRGB.add_postamble(fake))
-    assert calls == []
-
-
-def test_initialize_survives_unparseable_controller(
-    monkeypatch: pytest.MonkeyPatch,
+async def test_a_device_gets_the_led_count_that_openrgb_reports(
+    core: MagicMock,
 ) -> None:
-    async def resolved(self: OpenRGB) -> None:
-        return None
+    with openrgb_server(openrgb_with(HEADERS)):
+        device = await add(core)
+    assert device.pixel_count == 48
+    assert core.config.devices[0].config["pixel_count"] == 48
+    assert segments_of(core) == WHOLE_BOARD
 
-    def broken(self: OpenRGB) -> NoReturn:
-        raise ControllerParsingError("bad packet")
 
-    set_values: list[dict[str, object]] = []
+async def test_the_devices_own_setting_makes_a_virtual_for_each_zone(
+    core: MagicMock,
+) -> None:
+    with openrgb_server(openrgb_with(HEADERS)):
+        await add(core, create_segments=True)
+    assert segments_of(core) == BOARD_AND_ZONES
+    second = core.virtuals.get("board-header-2")
+    assert second.part_of == DevicePart(device_id="board", part="zone-1")
 
-    def set_config_values(self: OpenRGB, **kw: object) -> None:
-        set_values.append(kw)
 
-    monkeypatch.setattr(OpenRGB.__mro__[1], "async_initialize", resolved)
-    monkeypatch.setattr(OpenRGB, "_read_layout", broken)
-    monkeypatch.setattr(OpenRGB, "name", "x", raising=False)
-    monkeypatch.setattr(OpenRGB, "_set_config_values", set_config_values)
-    device = OpenRGB.__new__(OpenRGB)
-    device.ip_address = "127.0.0.1"
-    device.port = 6742
-    device._zones = []
-    asyncio.run(device.async_initialize())
-    assert set_values == []
-    assert device._zones == []
+async def test_the_setting_for_all_devices_does_too(core: MagicMock) -> None:
+    core.config.openrgb_create_segments = True
+    with openrgb_server(openrgb_with(HEADERS)):
+        await add(core)
+    assert segments_of(core) == BOARD_AND_ZONES
+
+
+async def test_a_single_zone_gets_no_virtual_of_its_own(core: MagicMock) -> None:
+    with openrgb_server(openrgb_with([("DRAM", 8), ("Not set up", 0)])):
+        await add(core, create_segments=True)
+    assert segments_of(core) == {"board": [["board", 0, 7, False]]}
+
+
+async def test_zones_with_the_same_name_each_get_a_virtual(core: MagicMock) -> None:
+    with openrgb_server(openrgb_with([("Fan", 8), ("Fan", 8)])):
+        await add(core, create_segments=True)
+    assert list(segments_of(core).values()) == [
+        [["board", 0, 15, False]],
+        [["board", 0, 7, False]],
+        [["board", 8, 15, False]],
+    ]
+
+
+async def test_without_a_server_a_device_is_added_as_it_was_given(
+    core: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    server = openrgb_with(HEADERS)
+    server.refusing = True
+    with openrgb_server(server):
+        device = await add(core, pixel_count=20, create_segments=True)
+    assert device.pixel_count == 20
+    assert segments_of(core) == {"board": [["board", 0, 19, False]]}
+    assert "remove it and add it again once OpenRGB answers" in caplog.text
+
+
+async def test_a_start_asks_nothing_and_restores_the_virtuals(
+    core: MagicMock, tmp_path: Path
+) -> None:
+    """It loads what is stored, whether or not OpenRGB runs by then."""
+    server = openrgb_with(HEADERS)
+    with openrgb_server(server):
+        await add(core, create_segments=True)
+        server.connections.clear()
+
+        stored = json.loads(core.config.model_dump_json())
+        started = core_with(stored, tmp_path)
+        assert segments_of(started) == {}
+        # As LedFxCore.async_start does.
+        started.devices.create_from_config(started.config.devices)
+        await started.devices.async_initialize_devices()
+        started.virtuals.create_from_config(started.config.virtuals)
+        started.virtuals.add_missing_own_virtuals()
+
+    assert server.connections == []
+    assert started.devices.get("board").pixel_count == 48
+    assert segments_of(started) == BOARD_AND_ZONES
+    assert [virtual.part_of for virtual in started.virtuals.values()] == [
+        None,
+        DevicePart(device_id="board", part="zone-0"),
+        DevicePart(device_id="board", part="zone-1"),
+    ]
+    stop_virtuals(started)
+
+
+async def test_another_led_count_later_is_told_and_not_taken(
+    core: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A header was resized, or OpenRGB lists its devices in another order."""
+    server = openrgb_with(HEADERS)
+    with openrgb_server(server):
+        device = await add(core, create_segments=True)
+        server.zones = [("Header 1", 8), ("Header 2", 16)]
+        with caplog.at_level(logging.WARNING):
+            device.activate()
+            await settle(device)
+        online = device.online
+        await device.async_shutdown()
+    assert online
+    assert device.pixel_count == 48
+    assert segments_of(core) == BOARD_AND_ZONES
+    assert "48 pixels in LedFx, but OpenRGB's device 0" in caplog.text
+    assert "has 24 LEDs" in caplog.text

@@ -30,7 +30,7 @@
       },
       {
         "core": {
-          "schema": "48931eef4639e9999b618c1ee779f3a774d771e6c008549b975eee881e68dd29"
+          "schema": "7ba134293c58dfe3396464d8b1e325603255660d72c045e8f19c913e33df92d5"
         }
       },
       {
@@ -97,7 +97,7 @@
           },
           {
             "openrgb": {
-              "schema": "392b81e851f60fada5424c760be3d819720b0d01e584f375633e09f4d1426eea",
+              "schema": "777ee2a245e0b8bf2d62e5093573657a38794610c244990e57e01dfa43f27de3",
               "id": "openrgb"
             }
           },

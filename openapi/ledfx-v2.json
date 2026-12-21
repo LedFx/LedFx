@@ -986,6 +986,10 @@
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettings"
           },
+          "openrgb_create_segments": {
+            "title": "Openrgb Create Segments",
+            "type": "boolean"
+          },
           "port": {
             "title": "Port",
             "type": "integer"
@@ -1220,6 +1224,11 @@
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettingsUpdate"
           },
+          "openrgb_create_segments": {
+            "default": false,
+            "title": "Openrgb Create Segments",
+            "type": "boolean"
+          },
           "port": {
             "default": 8888,
             "maximum": 65535,
@@ -1396,6 +1405,11 @@
           },
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettingsUpdatePartial"
+          },
+          "openrgb_create_segments": {
+            "default": false,
+            "title": "Openrgb Create Segments",
+            "type": "boolean"
           },
           "port": {
             "default": 8888,
@@ -2918,6 +2932,12 @@
             "description": "Number of pixels from the perceived center of the device",
             "title": "Center Offset",
             "type": "integer"
+          },
+          "create_segments": {
+            "default": false,
+            "description": "Create a virtual for each OpenRGB zone when the device is added",
+            "title": "Create Segments",
+            "type": "boolean"
           },
           "icon_name": {
             "default": "mdi:led-strip",
@@ -5073,6 +5093,11 @@
             "minimum": -1000000,
             "title": "Center Offset",
             "type": "integer"
+          },
+          "create_segments": {
+            "description": "Create a virtual for each OpenRGB zone when the device is added",
+            "title": "Create Segments",
+            "type": "boolean"
           },
           "icon_name": {
             "description": "https://material-ui.com/components/material-icons/",
@@ -25572,6 +25597,7 @@
                       "global_transitions",
                       "scan_on_startup",
                       "create_segments",
+                      "openrgb_create_segments",
                       "flush_on_deactivate",
                       "global_brightness",
                       "ui_brightness_boost",
@@ -25589,7 +25615,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 25,
+                  "maxItems": 26,
                   "type": "array"
                 },
                 {
