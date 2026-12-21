@@ -385,8 +385,8 @@ class AudioService:
         return self._source
 
     def measured_volume(self) -> float | None:
-        """The latest sample's filtered volume, or None before a source has
-        measured one."""
+        """The filtered volume LedFx hears now, or None while it hears
+        nothing (AudioInputSource.measured_volume)."""
         source = self._source
         if source is None:
             return None

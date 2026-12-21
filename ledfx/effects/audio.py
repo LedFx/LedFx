@@ -82,6 +82,10 @@ _Args = TypeVarTuple("_Args")
 # Lost input audio is warned about at most once in this time.
 OVERFLOW_WARNING_SECONDS = 60.0
 
+# After this long without a block, the last volume says nothing about now: a web
+# audio client can stay connected and send nothing.
+VOLUME_VALID_SECONDS = 1.0
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -664,7 +668,8 @@ class AudioInputSource:
         # audio service, which creates the source.
         self._silence_observer = silence_observer
         self.lock = threading.Lock()
-        self._has_volume_measurement = False
+        # When the last block was measured (time.monotonic).
+        self._volume_measured_at: float | None = None
         # Called on every block for their effect; any result is ignored. The
         # audio thread goes through them without the lock, so a change
         # replaces the tuple.
@@ -1594,7 +1599,7 @@ class AudioInputSource:
         self._volume = 1 + aubio.db_spl(self._raw_audio_sample) / 100
         self._volume = max(0, min(1, self._volume))
         self._volume_filter.update(self._volume)
-        self._has_volume_measurement = True
+        self._volume_measured_at = time.monotonic()
 
         # Calculate the frequency domain from the filtered data and
         # force all zeros when below the volume threshold
@@ -1639,8 +1644,15 @@ class AudioInputSource:
             return AudioInputSource._last_device_name
 
     def measured_volume(self) -> float | None:
-        """The latest sample's filtered volume, or None before the first."""
-        if not self._has_volume_measurement:
+        """The filtered volume LedFx hears now, or None while it hears
+        nothing: the stream is closed, or has sent no block for
+        VOLUME_VALID_SECONDS. Safe from any thread."""
+        measured_at = self._volume_measured_at
+        if (
+            measured_at is None
+            or not self.stream_active()
+            or time.monotonic() - measured_at > VOLUME_VALID_SECONDS
+        ):
             return None
         return self._volume_filter.value
 
