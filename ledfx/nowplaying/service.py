@@ -870,16 +870,16 @@ class NowPlayingService:
                 return updated
             except (Invalid, NotFound, Conflict) as exc:
                 _LOGGER.warning(
-                    "Now Playing %s: virtual %r refused the effect: %s",
+                    "Now Playing %s: virtual %s refused the effect: %s",
                     label,
-                    virtual_id,
+                    virtuals.log_name(virtual_id),
                     exc,
                 )
             except Exception:
                 _LOGGER.exception(
-                    "Now Playing %s: failed to set effect on virtual %r",
+                    "Now Playing %s: failed to set effect on virtual %s",
                     label,
-                    virtual_id,
+                    virtuals.log_name(virtual_id),
                 )
 
         _LOGGER.info("Applied Now Playing %s to %d virtual(s)", label, updated)

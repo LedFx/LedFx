@@ -67,7 +67,12 @@ from ledfx.events import (
     VirtualUpdateEvent,
 )
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
-from ledfx.names import ensure_unique_name, first_free_name, keeps_its_name
+from ledfx.names import (
+    ensure_unique_name,
+    first_free_name,
+    keeps_its_name,
+    name_and_id,
+)
 from ledfx.preview import DeviceFrames
 from ledfx.temporary_effects import (
     PreviousEffect,
@@ -508,7 +513,7 @@ class Virtual:
                             _LOGGER.exception(
                                 "Virtual %s: effect did not restart after the "
                                 "segment rollback",
-                                self.id,
+                                self.log_name,
                             )
                         # The VirtualManager turns off devices only the new
                         # segments activated (check_and_deactivate_devices).
@@ -526,7 +531,7 @@ class Virtual:
 
             _LOGGER.debug(
                 "Virtual %s: updated with %s segments, totalling %s pixels",
-                self.id,
+                self.log_name,
                 len(self._segments),
                 self.pixel_count,
             )
@@ -553,7 +558,9 @@ class Virtual:
             self._device_remap = {}
             return
 
-        _LOGGER.info("Virtual %s: compiling device remap for complex segments", self.id)
+        _LOGGER.info(
+            "Virtual %s: compiling device remap for complex segments", self.log_name
+        )
 
         # Group segments by device and build index arrays
         device_buffers = {}  # {device_id: {"src": list, "dst": list}}
@@ -640,11 +647,13 @@ class Virtual:
         self._refuse_once_retired()
         with self.lock:
             if not self._devices:
-                error = (
+                _LOGGER.warning(
+                    "Virtual %s: cannot activate, no configured device segments",
+                    self.log_name,
+                )
+                raise ValueError(
                     f"Virtual {self.id}: Cannot activate, no configured device segments"
                 )
-                _LOGGER.warning(error)
-                raise ValueError(error)
 
             if (
                 transition
@@ -672,7 +681,7 @@ class Virtual:
             if self._active_effect is None:
                 _LOGGER.warning(
                     "No effect was set (effect is None). Skipping activation for virtual '%s'.",
-                    self.id,
+                    self.log_name,
                 )
                 return
             self._active_effect.activate(self)
@@ -875,7 +884,7 @@ class Virtual:
         except ValueError:
             _LOGGER.warning(
                 "Virtual %s: invalid color override '%s', using white",
-                self.id,
+                self.log_name,
                 override,
             )
             return "#ffffff"
@@ -1053,7 +1062,7 @@ class Virtual:
             except Exception:
                 if start_time - self._last_render_error >= 5:
                     self._last_render_error = start_time
-                    _LOGGER.exception("Virtual %s: frame render failed", self.id)
+                    _LOGGER.exception("Virtual %s: frame render failed", self.log_name)
 
             # adjust for the frame assemble time, min allowed sleep 1 ms
             # this will be more frame accurate on high res sleep systems
@@ -1153,13 +1162,20 @@ class Virtual:
     def activate(self):
         self._refuse_once_retired()
         if not self._devices:
-            error = f"Virtual {self.id}: Cannot activate, no configured device segments"
-            _LOGGER.warning(error)
-            raise RuntimeError(error)
+            _LOGGER.warning(
+                "Virtual %s: cannot activate, no configured device segments",
+                self.log_name,
+            )
+            raise RuntimeError(
+                f"Virtual {self.id}: Cannot activate, no configured device segments"
+            )
         if not self._active_effect:
-            error = f"Virtual {self.id}: Cannot activate, no configured effect"
-            _LOGGER.warning(error)
-            raise RuntimeError(error)
+            _LOGGER.warning(
+                "Virtual %s: cannot activate, no configured effect", self.log_name
+            )
+            raise RuntimeError(
+                f"Virtual {self.id}: Cannot activate, no configured effect"
+            )
 
         if hasattr(self, "_thread"):
             self._thread.join()
@@ -1191,7 +1207,7 @@ class Virtual:
                 _LOGGER.warning(
                     "Virtual %s: render thread did not stop within %.1f s; "
                     "deactivating without it",
-                    self.id,
+                    self.log_name,
                     RENDER_THREAD_STOP_SECONDS,
                 )
         self.deactivate_segments()
@@ -1444,6 +1460,11 @@ class Virtual:
     @property
     def name(self):
         return self._config.name
+
+    @property
+    def log_name(self) -> str:
+        """The virtual as the log shows it."""
+        return name_and_id(self.name, self.id)
 
     @property
     def max_brightness(self):
@@ -1910,7 +1931,9 @@ class VirtualManager:
             virtual.clear_frame()
         except Exception:
             _LOGGER.warning(
-                "Could not blank virtual %s at shutdown", virtual.id, exc_info=True
+                "Could not blank virtual %s at shutdown",
+                virtual.log_name,
+                exc_info=True,
             )
             if virtual.active:
                 # Its render thread is not a daemon: stop it anyway.
@@ -1941,7 +1964,7 @@ class VirtualManager:
                 except (RuntimeError, ValueError) as e:
                     _LOGGER.warning(
                         "Virtual %s: failed to restore segments: %s",
-                        entry.id,
+                        name_and_id(entry.config.name, entry.id),
                         e,
                     )
                     continue
@@ -1954,7 +1977,7 @@ class VirtualManager:
                 _LOGGER.warning(
                     "Virtual %s has no device segments; skipping "
                     "effect restore to avoid startup crash",
-                    entry.id,
+                    name_and_id(entry.config.name, entry.id),
                 )
             elif entry.effect is not None:
                 try:
@@ -1973,7 +1996,7 @@ class VirtualManager:
                 except (RuntimeError, ValueError) as e:
                     _LOGGER.warning(
                         "Virtual %s: failed to restore effect: %s",
-                        entry.id,
+                        name_and_id(entry.config.name, entry.id),
                         e,
                     )
 
@@ -2102,6 +2125,11 @@ class VirtualManager:
         (Blender, Radial)."""
         return self._virtuals.get(virtual_id)
 
+    def log_name(self, virtual_id: str) -> str:
+        """The virtual as the log shows it; only its id when it is gone."""
+        virtual = self.get(virtual_id)
+        return virtual_id if virtual is None else virtual.log_name
+
     # ---- manager API (v1 and v2 call these) -------------------------------
     # Mutators check safe mode first and never await, so no other request can
     # run between their change and its save.
@@ -2220,14 +2248,14 @@ class VirtualManager:
                     "Device %s has no virtual: the one in config.json was not "
                     "valid, and is in %s. Correct it and put it back, or delete "
                     "its line there to get a new one at the next start",
-                    device.name,
+                    device.log_name,
                     QUARANTINE_FILE_NAME,
                 )
                 continue
             try:
                 self.add_for_device(device, sub_virtuals=())
             except (RuntimeError, ValueError):
-                _LOGGER.exception("Device %s still has no virtual", device.name)
+                _LOGGER.exception("Device %s still has no virtual", device.log_name)
         # A virtual already running may stream to a device that got one.
         self.check_and_deactivate_devices()
 
@@ -2254,7 +2282,7 @@ class VirtualManager:
             raise
 
     def _add_own_virtual(self, device: Device, wled_matrix_rows: int | None) -> None:
-        _LOGGER.info("Creating a virtual for device %s", device.name)
+        _LOGGER.info("Creating a virtual for device %s", device.log_name)
         # A device that detected a matrix while it was set up (LIFX).
         matrix_height = getattr(device, "matrix_height", 0)
         if matrix_height > 1:
@@ -2450,7 +2478,7 @@ class VirtualManager:
                         self._apply_segments(virtual, old_segments)
                 except Exception:
                     _LOGGER.exception(
-                        "Could not undo %s of virtual %s", step, virtual.id
+                        "Could not undo %s of virtual %s", step, virtual.log_name
                     )
             # After the config undo, which shares this virtual's old
             # transition: the others get their own back.
@@ -2489,7 +2517,7 @@ class VirtualManager:
                 )
             except Exception:
                 _LOGGER.exception(
-                    "Could not undo the transition of virtual %s", virtual.id
+                    "Could not undo the transition of virtual %s", virtual.log_name
                 )
 
     def remove(self, virtual_id: VirtualIdStr) -> None:
@@ -2530,7 +2558,10 @@ class VirtualManager:
         """
         ensure_writable(self._ledfx)
         removal = self.plan_device_removal(device_id)
-        deleted_virtual_ids: list[str] = []
+        device = self._ledfx.devices.get(device_id)
+        # Only the id for one that could not be loaded.
+        removed_device = device_id if device is None else device.log_name
+        deleted_virtuals: list[Virtual] = []
         try:
             # Saves once at the end; when shrinking a virtual fails, the
             # stored entries of the virtuals named here come back and
@@ -2541,19 +2572,23 @@ class VirtualManager:
                 self._shrink_virtuals(device_id, removal.virtuals_to_shrink)
                 for virtual in removal.other_virtuals():
                     self._delete_virtual(virtual)
-                    deleted_virtual_ids.append(virtual.id)
+                    deleted_virtuals.append(virtual)
                 # device_id is the first of them.
                 for removed_device_id in reversed(removal.device_ids):
                     for virtual in removal.own_virtuals(removed_device_id):
                         self._delete_virtual(virtual)
-                        deleted_virtual_ids.append(virtual.id)
+                        deleted_virtuals.append(virtual)
                     self._delete_device(removed_device_id)
         finally:
             # Also after an error: a virtual deleted before it is gone from
             # the registry, and the listeners must still hear of it.
-            for virtual_id in deleted_virtual_ids:
-                _LOGGER.info("Virtual %s removed with device %s", virtual_id, device_id)
-                self._ledfx.events.fire_event(VirtualRemovedEvent(virtual_id))
+            for virtual in deleted_virtuals:
+                _LOGGER.info(
+                    "Virtual %s removed with device %s",
+                    virtual.log_name,
+                    removed_device,
+                )
+                self._ledfx.events.fire_event(VirtualRemovedEvent(virtual.id))
 
     def _delete_device(self, device_id: DeviceIdStr) -> None:
         """Remove a device that has no virtuals any more, and its entry. A
@@ -2624,8 +2659,8 @@ class VirtualManager:
                     _LOGGER.info(
                         "Virtual %s paused: fitted to device %s, its pixels "
                         "would overlap another running virtual's",
-                        virtual.id,
-                        device.id,
+                        virtual.log_name,
+                        device.log_name,
                     )
                     virtual.active = False
                 if self._refit_segments(virtual, clamped_segments):
@@ -2663,7 +2698,7 @@ class VirtualManager:
             if virtual.config.rows != rows:
                 _LOGGER.info(
                     "Updating virtual %s rows from %s to %s",
-                    virtual.id,
+                    virtual.log_name,
                     virtual.config.rows,
                     rows,
                 )
@@ -2700,7 +2735,7 @@ class VirtualManager:
     def _log_kept_segments(virtual: Virtual, err: ValueError) -> None:
         _LOGGER.warning(
             "Virtual %s kept its segments after a device change: %s",
-            virtual.id,
+            virtual.log_name,
             err,
         )
 
@@ -2781,7 +2816,7 @@ class VirtualManager:
             except Exception:
                 _LOGGER.exception(
                     "Could not give virtual %s its segments back",
-                    shrunk_virtual.virtual.id,
+                    shrunk_virtual.virtual.log_name,
                 )
 
     def _delete_virtual(self, virtual: Virtual) -> None:
@@ -2937,7 +2972,7 @@ class VirtualManager:
             if virtual is changed:
                 continue
             if not hasattr(virtual, "frame_transitions"):
-                _LOGGER.info("virtual of %s has no transitions", virtual.id)
+                _LOGGER.info("virtual of %s has no transitions", virtual.log_name)
                 continue
             virtual.take_transition(config.transition_mode, config.transition_time)
 
@@ -3012,7 +3047,9 @@ class VirtualManager:
                         virtual._active_effect = old_effect
                     virtual.active = old_active
                 except Exception:
-                    _LOGGER.exception("Could not undo the activation of %s", virtual.id)
+                    _LOGGER.exception(
+                        "Could not undo the activation of %s", virtual.log_name
+                    )
                 raise
             finally:
                 # The undo may have paused the virtual again.
@@ -3249,7 +3286,9 @@ class VirtualManager:
         if not running and (entry is None or type_id not in entry.effects):
             raise NotFound("Effect", type_id)
         _LOGGER.info(
-            "Deleting effect %s for virtual %s from effects", type_id, virtual_id
+            "Deleting effect %s for virtual %s from effects",
+            type_id,
+            self.log_name(virtual_id),
         )
         if running:
             self._stop_effect(virtual)
@@ -3264,7 +3303,7 @@ class VirtualManager:
 
     def fire_fallback(self, virtual_id: VirtualIdStr) -> None:
         """End a temporary effect now (runtime only, allowed in safe mode)."""
-        _LOGGER.info("Fire fallback for virtual %s", virtual_id)
+        _LOGGER.info("Fire fallback for virtual %s", self.log_name(virtual_id))
         self._temporary_effects.end(self.get_or_raise(virtual_id))
 
     def _swap_effect(
@@ -3334,7 +3373,7 @@ class VirtualManager:
                 _LOGGER.warning(
                     "Virtual %s: could not bring back %s after its temporary "
                     "effect: %s",
-                    virtual.id,
+                    virtual.log_name,
                     previous.type,
                     err,
                 )
@@ -3527,7 +3566,7 @@ class VirtualManager:
             if fallback is not None and virtual.streaming:
                 _LOGGER.debug(
                     "Skipping virtual %s: streaming active and fallback provided",
-                    virtual_id,
+                    self.log_name(virtual_id),
                 )
                 blocked += 1
                 continue
@@ -3538,7 +3577,9 @@ class VirtualManager:
                 applied += 1
             except EffectRejected as err:
                 _LOGGER.warning(
-                    "Unable to set effect on virtual %s: %s", virtual_id, err
+                    "Unable to set effect on virtual %s: %s",
+                    self.log_name(virtual_id),
+                    err,
                 )
                 failed += 1
         if applied > 0:
@@ -3627,7 +3668,9 @@ class VirtualManager:
                 self._start_effect(self._virtuals[target_id], effect)
             except EffectRejected as err:
                 _LOGGER.warning(
-                    "Unable to copy effect to virtual %s: %s", target_id, err
+                    "Unable to copy effect to virtual %s: %s",
+                    self.log_name(target_id),
+                    err,
                 )
                 continue
             updated += 1
@@ -3687,8 +3730,8 @@ class VirtualManager:
             if other.id in in_the_way and other.active:
                 _LOGGER.info(
                     "Virtual %s paused: virtual %s runs on its pixels",
-                    other.id,
-                    virtual.id,
+                    other.log_name,
+                    virtual.log_name,
                 )
                 other.active = False
                 paused.append(other)
@@ -3707,7 +3750,9 @@ class VirtualManager:
             try:
                 paused_virtual.active = True
             except Exception:
-                _LOGGER.exception("Could not resume virtual %s", paused_virtual.id)
+                _LOGGER.exception(
+                    "Could not resume virtual %s", paused_virtual.log_name
+                )
 
     def _keeps_from_running(self, virtual: Virtual, paused: Virtual) -> bool:
         """Whether virtual, as it is registered on the devices now, keeps
@@ -3797,7 +3842,7 @@ class VirtualManager:
             if device.id not in active_devices and device.is_active():
                 _LOGGER.info(
                     "Deactivating device %s as it is not in use by any active virtuals",
-                    device.id,
+                    device.log_name,
                 )
                 device.flush_cleared_frame()
                 device.deactivate()
@@ -3808,7 +3853,7 @@ class VirtualManager:
             "-------------------------------------------------------------------------------"
         )
         _LOGGER.info(
-            "Virtual                       is_device                    Active    Streaming "
+            "%-45s %-29s%-10s%-10s", "Virtual", "Own device", "Active", "Streaming"
         )
         _LOGGER.info(
             "-------------------------------------------------------------------------------"
@@ -3821,14 +3866,22 @@ class VirtualManager:
                 virtual.is_device in active_devices and not virtual.active
             )
 
+            own_device = self._ledfx.devices.get(virtual.is_device)
             _LOGGER.info(
-                "%-29s %-29s%-10s%-10s",
-                virtual.id,
-                virtual.is_device,
+                "%-45s %-29s%-10s%-10s",
+                virtual.log_name,
+                own_device.name if own_device is not None else "-",
                 virtual.active,
                 virtual.streaming,
             )
-        _LOGGER.info("Active Devices: %s", active_devices)
+        _LOGGER.info(
+            "Active devices: %s",
+            [
+                device.log_name
+                for device in self._ledfx.devices.values()
+                if device.id in active_devices
+            ],
+        )
 
 
 def _apply_to_running_effects(
@@ -3914,7 +3967,7 @@ def _apply_to_running_effects(
         except (ValueError, RuntimeError) as exc:
             _LOGGER.warning(
                 "Effect on virtual %s refused the config: %s",
-                virtual.id,
+                virtual.log_name,
                 exc,
             )
             failed += 1

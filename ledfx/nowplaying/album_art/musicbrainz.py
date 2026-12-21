@@ -396,7 +396,7 @@ class MusicBrainzArtProvider(AlbumArtProvider):
             return None
 
         _LOGGER.debug(
-            "MusicBrainz: normalised metadata — \nartist=%r \ntitle=%r \nalbum=%r",
+            "MusicBrainz: normalised metadata — artist=%r title=%r album=%r",
             artist,
             title,
             album,

@@ -620,7 +620,8 @@ class LedFxCore:
             return
         if activated:
             _LOGGER.info(
-                "startup_scene_id; %s activated.", self.config.startup_scene_id
+                "Startup scene %s activated.",
+                self.scenes.log_name(self.config.startup_scene_id),
             )
         else:
             _LOGGER.warning(
@@ -638,13 +639,13 @@ class LedFxCore:
                 return
             if started:
                 _LOGGER.info(
-                    "startup_playlist_id: %s started.",
-                    pid,
+                    "Startup playlist %s started.",
+                    self.playlists.log_name(pid),
                 )
             else:
                 _LOGGER.warning(
-                    "startup_playlist_id: %s could not be started.",
-                    pid,
+                    "Startup playlist %s could not be started.",
+                    self.playlists.log_name(pid),
                 )
 
     def stop(self, exit_code: int) -> None:

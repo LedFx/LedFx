@@ -13,7 +13,7 @@ from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Event
 from ledfx.loop_thread import Generation, GenerationTicket, start_on_loop
-from ledfx.names import ensure_unique_name
+from ledfx.names import ensure_unique_name, name_and_id, stored_name_and_id
 from ledfx.trouble import Trouble, trouble_after_failure
 from ledfx.utils import (
     BaseRegistry,
@@ -97,7 +97,10 @@ class Integration(BaseRegistry):
         try:
             await self.connect()
         except NotAHostName:
-            _LOGGER.warning("The address of %s is not the name of a host", self.id)
+            _LOGGER.warning(
+                "The address of %s is not the name of a host",
+                name_and_id(self.name, self.id),
+            )
             if activation.is_current():
                 self._give_up(f"{self._shown_address()} is not the name of a host")
         except Exception:
@@ -284,8 +287,8 @@ class IntegrationManager(RegistryLoader[Integration]):
 
     def create_from_config(self, config: list[IntegrationEntry]) -> None:
         for integration in config:
-            name = integration.config.get("name")
-            _LOGGER.debug("Loading integration from config: %s", name)
+            shown = stored_name_and_id(integration.config, integration.id)
+            _LOGGER.debug("Loading integration from config: %s", shown)
             try:
                 if integration.type in self.types():
                     integration_class = self.get_class(integration.type)

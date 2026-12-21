@@ -99,6 +99,7 @@ class _Virtual:
 
     def __init__(self, fail_activate: bool = False) -> None:
         self.id = "v1"
+        self.log_name = "v1"
         self._active = False
         self._fail_activate = fail_activate
         self._active_effect: object = None

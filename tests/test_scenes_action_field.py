@@ -106,6 +106,9 @@ class _DummyVirtualManager:
     def get(self, virtual_id: str) -> _DummyVirtual | None:
         return self._virtuals.get(virtual_id)
 
+    def log_name(self, virtual_id: str) -> str:
+        return virtual_id
+
     def set_effect(
         self,
         virtual_id: str,
