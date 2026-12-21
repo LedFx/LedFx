@@ -1,6 +1,7 @@
 import logging
 import math
 import os
+import unicodedata
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -175,6 +176,13 @@ class Textblock:
                 target.paste(resized, (x, y), resized)
 
 
+def reads_right_to_left(text: str) -> bool:
+    """Whether the first letter with a direction is, say, Hebrew or Arabic."""
+    directions = (unicodedata.bidirectional(character) for character in text)
+    first = next((d for d in directions if d in ("L", "R", "AL")), "L")
+    return first != "L"
+
+
 class Sentence:
     # this class will construct and maintain a set of words,
     # spaces and animated dynamics for a sentence
@@ -222,6 +230,12 @@ class Sentence:
         self.word_focused_on = -1
         self.d_word_focus = 1
         self.word_focus_callback = None
+
+    def words_left_to_right(self) -> list[Textblock]:
+        """The words in the order they stand in on the display."""
+        if reads_right_to_left(self.text):
+            return self.wordblocks[::-1]
+        return self.wordblocks
 
     def update(self, dt):
         """

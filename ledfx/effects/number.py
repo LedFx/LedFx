@@ -47,6 +47,7 @@ class Number(Texter2d):
         "option_2",
         "value_option_1",
         "speed_option_1",
+        "scroll_direction",
         "alpha",
         "use_gradient",
         "impulse_decay",

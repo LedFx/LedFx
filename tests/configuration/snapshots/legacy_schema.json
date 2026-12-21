@@ -7288,6 +7288,16 @@
       "title": "Speed Option 1",
       "description": "general speed slider for text effects",
       "default": 1
+     },
+     "scroll_direction": {
+      "type": "string",
+      "enum": [
+       "Right to Left",
+       "Left to Right"
+      ],
+      "title": "Scroll Direction",
+      "description": "Which way Side Scroll moves the text",
+      "default": "Right to Left"
      }
     }
    },
@@ -7560,6 +7570,16 @@
       "description": "general speed slider for text effects",
       "default": 1
      },
+     "scroll_direction": {
+      "type": "string",
+      "enum": [
+       "Right to Left",
+       "Left to Right"
+      ],
+      "title": "Scroll Direction",
+      "description": "Which way Side Scroll moves the text",
+      "default": "Right to Left"
+     },
      "value_source": {
       "type": "string",
       "enum": [
@@ -7611,6 +7631,7 @@
     "option_2",
     "value_option_1",
     "speed_option_1",
+    "scroll_direction",
     "alpha",
     "use_gradient",
     "impulse_decay",

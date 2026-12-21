@@ -14087,6 +14087,16 @@
             "title": "Rotate",
             "type": "integer"
           },
+          "scroll_direction": {
+            "default": "Right to Left",
+            "description": "Which way Side Scroll moves the text",
+            "enum": [
+              "Right to Left",
+              "Left to Right"
+            ],
+            "title": "Scroll Direction",
+            "type": "string"
+          },
           "speed_option_1": {
             "default": 1,
             "description": "general speed slider for text effects",
@@ -17652,6 +17662,16 @@
             "minimum": 0,
             "title": "Rotate",
             "type": "integer"
+          },
+          "scroll_direction": {
+            "default": "Right to Left",
+            "description": "Which way Side Scroll moves the text",
+            "enum": [
+              "Right to Left",
+              "Left to Right"
+            ],
+            "title": "Scroll Direction",
+            "type": "string"
           },
           "speed_option_1": {
             "default": 1,
