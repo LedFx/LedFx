@@ -402,6 +402,22 @@ async def test_a_client_that_takes_not_even_the_close_is_dropped(
     assert server.served.cancelled == 0
 
 
+async def test_a_stop_drops_a_client_that_was_already_being_closed(
+    closed: list[int],
+) -> None:
+    async with serve_live(core := make_core(), ROUTERS) as server:
+        await stalled(server)
+        connection = server.connections[-1]
+        for number in range(MAX_WAITING + 1):
+            connection.send(Said(word=str(number)))
+        await asyncio.sleep(0.1)  # LedFx waits for it to take the close
+        assert not server.served.finished.is_set()
+        stop(core)
+        # Not CLOSE_SECONDS, which holds while LedFx runs.
+        await asyncio.wait_for(server.served.finished.wait(), timeout=4)
+    assert core.events._listeners == {}
+
+
 async def test_nothing_is_sent_after_the_end() -> None:
     async with serve_live(make_core(), ROUTERS) as server:
         client = await server.connect()
