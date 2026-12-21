@@ -11,6 +11,7 @@ import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 WEB_AUDIO = "WEB AUDIO"
 SENDSPIN = "SENDSPIN"
@@ -23,12 +24,14 @@ _ID_DIGITS = 10
 _ALSA_CARD_NUMBER = re.compile(r"(?<=hw:)\d+(?=,\d+\)$)")
 
 
-@dataclass(frozen=True)
-class AudioInput:
-    """An audio input as listed now. index is the number that v1 and
-    PortAudio know it by."""
+InputKind = Literal["system", "web", "sendspin"]
+InputState = Literal["running", "silent", "failed", "idle"]
 
-    index: int
+
+@dataclass(frozen=True, kw_only=True)
+class KnownInput:
+    """An audio input, whether or not it is there now."""
+
     id: str
     host_api: str
     name: str
@@ -37,6 +40,35 @@ class AudioInput:
     def full_name(self) -> str:
         """The name LedFx stores and v1 shows."""
         return f"{self.host_api}: {self.name}"
+
+    @property
+    def kind(self) -> InputKind:
+        if self.host_api == WEB_AUDIO:
+            return "web"
+        if self.host_api == SENDSPIN:
+            return "sendspin"
+        return "system"
+
+
+@dataclass(frozen=True, kw_only=True)
+class AudioInput(KnownInput):
+    """An audio input as listed now. index is the number that v1 and
+    PortAudio know it by."""
+
+    index: int
+
+
+@dataclass(frozen=True)
+class InputStatus:
+    """The audio inputs, and what LedFx does with them."""
+
+    inputs: tuple[AudioInput, ...]
+    # The chosen input when it isn't there now.
+    missing: KnownInput | None
+    chosen_id: str | None
+    active_id: str | None
+    state: InputState
+    reason: str | None
 
 
 def split_name(full_name: str) -> tuple[str, str]:
@@ -72,7 +104,12 @@ def list_inputs(names: Mapping[int, str]) -> tuple[AudioInput, ...]:
         seen[recognised] += 1
         host_api, name = split_name(full_name)
         inputs.append(
-            AudioInput(index, input_id(full_name, seen[recognised]), host_api, name)
+            AudioInput(
+                id=input_id(full_name, seen[recognised]),
+                host_api=host_api,
+                name=name,
+                index=index,
+            )
         )
     return tuple(inputs)
 

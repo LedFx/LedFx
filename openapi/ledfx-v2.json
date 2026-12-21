@@ -258,6 +258,116 @@
         "title": "ArtworkGradients",
         "type": "object"
       },
+      "AudioDevice": {
+        "description": "An audio input. host_api is the system's audio interface that lists it,\nsuch as \"ALSA\" or \"Windows WASAPI\", and null for the other kinds: a browser\nthat sends its audio (web) and a Sendspin server.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "host_api": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host Api"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "system",
+              "web",
+              "sendspin"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "host_api",
+          "available"
+        ],
+        "title": "AudioDevice",
+        "type": "object"
+      },
+      "AudioDevices": {
+        "description": "The audio inputs, and what LedFx hears.",
+        "properties": {
+          "active_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Id"
+          },
+          "chosen_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen Id"
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/AudioDevice"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "silent",
+              "failed",
+              "idle"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inputs",
+          "chosen_id",
+          "active_id",
+          "state",
+          "reason"
+        ],
+        "title": "AudioDevices",
+        "type": "object"
+      },
       "AudioSettings": {
         "properties": {
           "audio_device": {
@@ -25350,6 +25460,48 @@
         ]
       }
     },
+    "/api/v2/audio/devices": {
+      "get": {
+        "description": "An input keeps its id when it is unplugged and comes back. Equal inputs are\ntold apart by their order in the list, so when one of them goes, another\ncan take its id. The chosen input stays in the list while it is unplugged,\nwith available false.\n\nchosen_id is null until an input is chosen or first opened: with none\nchosen, LedFx opens the system's default and keeps it as the choice.\nactive_id is the input that is open now. It is another one than the chosen\none while LedFx uses a substitute.\n\nstate is running (louder than the audio setting min_volume), silent, failed\n(no input could be opened) or idle: nothing needs audio, so the input is\nclosed. reason says in a sentence what is wrong with the chosen input, and\nis null when all is well.",
+        "operationId": "list_audio_devices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioDevices"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the audio inputs, and tell what LedFx hears.",
+        "tags": [
+          "audio"
+        ]
+      }
+    },
     "/api/v2/clients": {
       "get": {
         "operationId": "list_clients",
@@ -35513,6 +35665,9 @@
     }
   },
   "tags": [
+    {
+      "name": "audio"
+    },
     {
       "name": "config"
     },

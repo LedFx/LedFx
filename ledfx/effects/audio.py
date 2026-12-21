@@ -1763,6 +1763,19 @@ class AudioInputSource:
         with AudioInputSource._class_lock:
             return AudioInputSource._last_device_name
 
+    @staticmethod
+    def active_input() -> AudioInput | None:
+        """The input that is open, or None when none is, or when it has left
+        the list. Safe from any thread."""
+        with AudioInputSource._class_lock:
+            if not AudioInputSource._audio_stream_active:
+                return None
+            full_name = AudioInputSource._last_device_name
+            index = AudioInputSource._last_active
+        if full_name is None:
+            return None
+        return AudioInputSource.find_stored_input(full_name, "", index)
+
     def measured_volume(self) -> float | None:
         """The filtered volume LedFx hears now, or None while it hears
         nothing: the stream is closed, or has sent no block for
