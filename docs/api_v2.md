@@ -170,7 +170,7 @@ Integrations:
 | Method and path | What it does |
 |---|---|
 | `GET /integrations`, `GET /integrations/{integration_id}` | List integrations, or read one: settings, whether it is on, how its connection is, and what is wrong with it |
-| `POST /integrations` | Add an integration, switched off (`{"type": "mqtt", "config": {"name": "Broker", "topic": "ledfx"}}`) |
+| `POST /integrations` | Add an integration, switched off unless you send `active: true` (`{"type": "mqtt", "config": {"name": "Broker", "topic": "ledfx"}, "active": true}`). The answer does not wait for its connection |
 | `PATCH /integrations/{integration_id}` | Change only what you send: `config` settings, `active` |
 | `DELETE /integrations/{integration_id}` | Delete an integration |
 | `GET`, `POST /integrations/{integration_id}/triggers` | Spotify: list the song triggers, or let a moment of a song activate a scene (`{"scene_id": "party", "song_id": "…", "song_name": "…", "position_ms": 43764}`) |
@@ -260,8 +260,10 @@ Behaviour worth knowing:
 - An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
   until it is changed.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
-  in one sentence for people, and `since`, the time it stopped working. While it
-  keeps failing, `since` stays and `reason` is the latest one.
+  in one sentence for people, `since`, the time it stopped working, and a `code`
+  for your program, such as `wrong_login` or `no_answer`. The spec lists the
+  codes. Treat one that you don't know as `other`. While it keeps failing,
+  `since` stays, and `reason` and `code` are the latest ones.
 - `active: true` on an integration that is on already keeps its connection. To try
   again after it gave up (`status` is `disconnected`), switch it off and on.
 - LedFx only keeps Spotify's song triggers. The client that follows Spotify's

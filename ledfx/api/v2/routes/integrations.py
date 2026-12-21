@@ -39,16 +39,19 @@ async def list_integrations(ledfx: LedFxDep) -> list[Integration]:
 
 @router.post("/integrations", status=201)
 async def create_integration(body: IntegrationCreate, ledfx: LedFxDep) -> Integration:
-    """Add an integration, switched off.
+    """Add an integration, switched on or off as active says.
 
-    To switch it on, PATCH it with active: true. A name another integration has,
-    ignoring case and surrounding spaces, is a 409.
+    The answer does not wait for its connection: the status of one that is
+    switched on is then connecting. A name another integration has, ignoring
+    case and surrounding spaces, is a 409.
     """
     ensure_writable(ledfx)  # safe mode answers before a 422
     variant = registered_variant("integration", body.type)
     config = checked_new_config(variant, body.config)
     with plugin_checks_config():
         integration = ledfx.integrations.add(body.type, config)
+    if body.active:
+        await ledfx.integrations.set_active(integration.id, True)
     return shown_integration(integration)
 
 

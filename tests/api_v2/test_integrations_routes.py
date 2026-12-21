@@ -15,6 +15,7 @@ from ledfx.integrations import IntegrationManager, Status
 from ledfx.integrations.mqtt import MQTT
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.integrations.qlc import QLC
+from ledfx.trouble import TroubleCode
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode
@@ -47,6 +48,7 @@ CONFIG: dict[str, object] = {
 
 
 class TroubleJson(TypedDict):
+    code: str
     reason: str
     since: str
 
@@ -197,6 +199,19 @@ async def test_add_answers_with_the_integration_switched_off(
     }
 
 
+async def test_add_switches_it_on_when_asked(v2_client: Client) -> None:
+    body = {"type": "qlc", "config": {"name": "New"}, "active": True}
+    resp = await v2_client.post(URL, json=body)
+    assert resp.status == 201, await resp.text()
+    added: IntegrationJson = await resp.json()
+    assert (added["active"], added["status"]) == (True, "connecting")
+    assert stored(v2_client, added["id"]).active is True
+    await asyncio.sleep(0)
+    connect = QLC.connect
+    assert isinstance(connect, AsyncMock)
+    connect.assert_awaited_once()
+
+
 async def test_a_type_whose_settings_all_have_defaults_needs_none(
     v2_client: Client,
 ) -> None:
@@ -220,7 +235,7 @@ async def test_a_type_whose_settings_all_have_defaults_needs_none(
         ({"type": "qlc", "config": {"port": "1"}}, ["body", "config", "port"]),
         ({"type": "qlc", "config": {"port": 0}}, ["body", "config", "port"]),
         ({"type": "qlc", "config": {"nosuch": 1}}, ["body", "config", "nosuch"]),
-        ({"type": "qlc", "config": {}, "active": True}, ["body", "active"]),
+        ({"type": "qlc", "config": {}, "active": "yes"}, ["body", "active"]),
     ],
 )
 async def test_add_refuses_a_bad_body(
@@ -272,9 +287,10 @@ async def test_it_says_why_it_is_not_connected_and_since_when(
     assert (await get(v2_client, "desk"))["trouble"] is None
 
     desk = core_of(v2_client).integrations.get("desk")
-    desk._failed("No answer from 192.0.2.1")
+    desk._failed(TroubleCode.NO_ANSWER, "No answer from 192.0.2.1")
     trouble = (await get(v2_client, "desk"))["trouble"]
     assert trouble is not None
+    assert trouble["code"] == "no_answer"
     assert trouble["reason"] == "No answer from 192.0.2.1"
     assert datetime.fromisoformat(trouble["since"]) == desk.trouble.since
 

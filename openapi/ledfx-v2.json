@@ -20484,6 +20484,60 @@
         "title": "InUseBy",
         "type": "object"
       },
+      "IntegrationConfigView_dmx_input": {
+        "properties": {
+          "bind_address": {
+            "default": "0.0.0.0",
+            "description": "Local address to listen on. Use 0.0.0.0 to accept Art-Net from any machine on the network (e.g. SoundSwitch on a separate PC). Use 127.0.0.1 to accept only from the same machine.",
+            "title": "Bind Address",
+            "type": "string"
+          },
+          "description": {
+            "default": "Art-Net DMX input bridge",
+            "description": "Description of this integration",
+            "title": "Description",
+            "type": "string"
+          },
+          "hold_last_look": {
+            "default": false,
+            "description": "Keep the last look when the DMX stream stops instead of releasing it",
+            "title": "Hold Last Look",
+            "type": "boolean"
+          },
+          "name": {
+            "default": "DMX Input",
+            "description": "Name of this integration instance",
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 6454,
+            "description": "Art-Net UDP port",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "stale_timeout": {
+            "default": 5.0,
+            "description": "Seconds without DMX before owned overrides are released (0 disables)",
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Stale Timeout",
+            "type": "number"
+          },
+          "update_fps": {
+            "default": 60,
+            "description": "How often incoming DMX is applied to LedFx",
+            "maximum": 120,
+            "minimum": 1,
+            "title": "Update Fps",
+            "type": "integer"
+          }
+        },
+        "title": "IntegrationConfigView_dmx_input",
+        "type": "object"
+      },
       "IntegrationConfigView_mqtt": {
         "properties": {
           "ip_address": {
@@ -20508,7 +20562,7 @@
           },
           "topic": {
             "default": "",
-            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
             "title": "Topic",
             "type": "string"
           },
@@ -20616,6 +20670,65 @@
         "title": "IntegrationConfigView_spotify",
         "type": "object"
       },
+      "IntegrationConfig_dmx_input": {
+        "additionalProperties": false,
+        "properties": {
+          "bind_address": {
+            "default": "0.0.0.0",
+            "description": "Local address to listen on. Use 0.0.0.0 to accept Art-Net from any machine on the network (e.g. SoundSwitch on a separate PC). Use 127.0.0.1 to accept only from the same machine.",
+            "maxLength": 8192,
+            "title": "Bind Address",
+            "type": "string"
+          },
+          "description": {
+            "default": "Art-Net DMX input bridge",
+            "description": "Description of this integration",
+            "maxLength": 8192,
+            "title": "Description",
+            "type": "string"
+          },
+          "hold_last_look": {
+            "default": false,
+            "description": "Keep the last look when the DMX stream stops instead of releasing it",
+            "title": "Hold Last Look",
+            "type": "boolean"
+          },
+          "name": {
+            "default": "DMX Input",
+            "description": "Name of this integration instance",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 6454,
+            "description": "Art-Net UDP port",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "stale_timeout": {
+            "default": 5.0,
+            "description": "Seconds without DMX before owned overrides are released (0 disables)",
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Stale Timeout",
+            "type": "number"
+          },
+          "update_fps": {
+            "default": 60,
+            "description": "How often incoming DMX is applied to LedFx",
+            "maximum": 120,
+            "minimum": 1,
+            "title": "Update Fps",
+            "type": "integer"
+          }
+        },
+        "title": "IntegrationConfig_dmx_input",
+        "type": "object"
+      },
       "IntegrationConfig_mqtt": {
         "additionalProperties": false,
         "properties": {
@@ -20657,7 +20770,7 @@
             "type": "integer"
           },
           "topic": {
-            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
             "maxLength": 8192,
             "minLength": 1,
             "title": "Topic",
@@ -20714,7 +20827,7 @@
             "type": "integer"
           },
           "topic": {
-            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
             "maxLength": 8192,
             "minLength": 1,
             "title": "Topic",
@@ -20859,8 +20972,17 @@
         "additionalProperties": false,
         "description": "POST /integrations. LedFx makes the id.",
         "properties": {
+          "active": {
+            "default": false,
+            "description": "Whether to switch it on",
+            "title": "Active",
+            "type": "boolean"
+          },
           "config": {
             "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_dmx_input"
+              },
               {
                 "$ref": "#/components/schemas/IntegrationConfig_mqtt"
               },
@@ -20970,6 +21092,9 @@
           "config": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/IntegrationConfig_dmx_input"
+              },
+              {
                 "$ref": "#/components/schemas/IntegrationConfig_mqtt_Partial"
               },
               {
@@ -21003,6 +21128,9 @@
           "config": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/IntegrationConfig_dmx_input"
+              },
+              {
                 "$ref": "#/components/schemas/IntegrationConfig_mqtt_Partial"
               },
               {
@@ -21019,6 +21147,73 @@
           }
         },
         "title": "IntegrationUpdate",
+        "type": "object"
+      },
+      "Integration_dmx_input": {
+        "properties": {
+          "active": {
+            "description": "Whether the integration is switched on",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "config": {
+            "$ref": "#/components/schemas/IntegrationConfigView_dmx_input"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "secrets_set": {
+            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets Set",
+            "type": "array"
+          },
+          "status": {
+            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "enum": [
+              "disconnected",
+              "connected",
+              "disconnecting",
+              "connecting"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+          },
+          "type": {
+            "const": "dmx_input",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "status",
+          "trouble",
+          "secrets_set",
+          "type",
+          "config"
+        ],
+        "title": "Integration_dmx_input",
         "type": "object"
       },
       "Integration_mqtt": {
@@ -25597,6 +25792,17 @@
       "Trouble": {
         "description": "Why something that LedFx connects to does not work, and since when.",
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TroubleCode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What kind of trouble it is. An integration always has one; null for a device"
+          },
           "reason": {
             "description": "A sentence for people, in English. Show it as it is: the wording can change.",
             "title": "Reason",
@@ -25610,11 +25816,31 @@
           }
         },
         "required": [
+          "code",
           "reason",
           "since"
         ],
         "title": "Trouble",
         "type": "object"
+      },
+      "TroubleCode": {
+        "description": "What kind of trouble it is, for programs. A later LedFx can add a code:\ntreat one you don't know as other.\n\n- no_answer: nothing answers at the address\n- unknown_host: the name of the host leads to no address\n- wrong_login: the login is missing, or was not accepted\n- refused: it answered, and turned LedFx away for another reason\n- lost: it was connected, and the connection ended\n- not_this_service: something answers, but not what LedFx looks for\n- too_old: it answers, and needs a newer version\n- unsupported: it answers, but can't do what LedFx needs\n- in_use: something else is using it\n- settings: its settings in LedFx can't work, or name what isn't there\n- local: the fault is on the computer that LedFx runs on\n- other: anything else",
+        "enum": [
+          "no_answer",
+          "unknown_host",
+          "wrong_login",
+          "refused",
+          "lost",
+          "not_this_service",
+          "too_old",
+          "unsupported",
+          "in_use",
+          "settings",
+          "local",
+          "other"
+        ],
+        "title": "TroubleCode",
+        "type": "string"
       },
       "UnknownPlugin": {
         "description": "A stored plugin whose type is not registered (its module is gone or\nfailed to load). Shown as stored; it cannot run.",
@@ -29578,6 +29804,7 @@
                       {
                         "discriminator": {
                           "mapping": {
+                            "dmx_input": "#/components/schemas/Integration_dmx_input",
                             "mqtt": "#/components/schemas/Integration_mqtt",
                             "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                             "qlc": "#/components/schemas/Integration_qlc",
@@ -29586,6 +29813,9 @@
                           "propertyName": "type"
                         },
                         "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/Integration_dmx_input"
+                          },
                           {
                             "$ref": "#/components/schemas/Integration_mqtt"
                           },
@@ -29638,7 +29868,7 @@
         ]
       },
       "post": {
-        "description": "To switch it on, PATCH it with active: true. A name another integration has,\nignoring case and surrounding spaces, is a 409.",
+        "description": "The answer does not wait for its connection: the status of one that is\nswitched on is then connecting. A name another integration has, ignoring\ncase and surrounding spaces, is a 409.",
         "operationId": "create_integration",
         "requestBody": {
           "content": {
@@ -29659,6 +29889,7 @@
                     {
                       "discriminator": {
                         "mapping": {
+                          "dmx_input": "#/components/schemas/Integration_dmx_input",
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                           "qlc": "#/components/schemas/Integration_qlc",
@@ -29667,6 +29898,9 @@
                         "propertyName": "type"
                       },
                       "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Integration_dmx_input"
+                        },
                         {
                           "$ref": "#/components/schemas/Integration_mqtt"
                         },
@@ -29761,7 +29995,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Add an integration, switched off.",
+        "summary": "Add an integration, switched on or off as active says.",
         "tags": [
           "integrations"
         ]
@@ -29876,6 +30110,7 @@
                     {
                       "discriminator": {
                         "mapping": {
+                          "dmx_input": "#/components/schemas/Integration_dmx_input",
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                           "qlc": "#/components/schemas/Integration_qlc",
@@ -29884,6 +30119,9 @@
                         "propertyName": "type"
                       },
                       "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Integration_dmx_input"
+                        },
                         {
                           "$ref": "#/components/schemas/Integration_mqtt"
                         },
@@ -29987,6 +30225,7 @@
                     {
                       "discriminator": {
                         "mapping": {
+                          "dmx_input": "#/components/schemas/Integration_dmx_input",
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                           "qlc": "#/components/schemas/Integration_qlc",
@@ -29995,6 +30234,9 @@
                         "propertyName": "type"
                       },
                       "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Integration_dmx_input"
+                        },
                         {
                           "$ref": "#/components/schemas/Integration_mqtt"
                         },

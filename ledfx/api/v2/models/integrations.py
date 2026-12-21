@@ -41,6 +41,7 @@ class IntegrationCreate(BaseModel):
 
     type: TypeId
     config: IntegrationConfigBody
+    active: bool = Field(False, description="Whether to switch it on")
 
 
 class IntegrationUpdate(BaseModel):
