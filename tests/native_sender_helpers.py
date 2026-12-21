@@ -113,9 +113,9 @@ class CaptureOSC(OSCServerDevice):
 
 
 class CapturedE131Senders:
-    """Stands in for E131Sender (patch it with this object): unicast and
-    multicast build capture senders. Keeps every one built, and where each
-    sends, oldest first."""
+    """Stands in for E131Sender (patch it with this object): unicast,
+    broadcast and multicast build capture senders. Keeps every one built, and
+    where each sends, oldest first."""
 
     def __init__(self) -> None:
         self.built: list[E131Sender] = []
@@ -131,6 +131,18 @@ class CapturedE131Senders:
     ) -> E131Sender:
         return self._build(
             layout, E131Destinations.unicast(destination), source_name, priority
+        )
+
+    def broadcast(
+        self,
+        layout: ChannelLayout,
+        destination: IPv4Address,
+        *,
+        source_name: str,
+        priority: int = 100,
+    ) -> E131Sender:
+        return self._build(
+            layout, E131Destinations.broadcast(destination), source_name, priority
         )
 
     def multicast(
