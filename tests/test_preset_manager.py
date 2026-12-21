@@ -13,6 +13,7 @@ from ledfx.api.presets import PresetsEndpoint
 from ledfx.api.virtual_presets import VirtualPresetsEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
+from ledfx.configuration.presets import configs_match
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.preset_manager import PresetManager
 from ledfx.presets import ledfx_presets
@@ -99,6 +100,49 @@ def test_matching_finds_the_first_preset_with_these_settings(
     assert users is not None
     assert (users.id, users.builtin) == ("mine", False)
     assert presets.matching("singleColor", {"color": "#654321"}) is None
+
+
+def test_every_built_in_preset_starts_with_the_settings_it_lists(
+    ledfx: MagicMock, presets: PresetManager
+) -> None:
+    """One that starts with others never shows as active: not on the virtual,
+    nor for a scene's entry."""
+    different = []
+    for effect_type in ledfx.effects.types():
+        for preset in presets.presets_of(effect_type):
+            if not preset.builtin:
+                continue
+            presets.apply(BIRD, effect_type, preset.id)
+            _, running_config = ledfx.virtuals.running_effect(BIRD)
+            if not configs_match(preset.config, running_config):
+                different.append((effect_type, preset.id))
+
+    assert different == []
+
+
+def test_matching_takes_a_setting_left_out_for_its_default(
+    ledfx: MagicMock, presets: PresetManager
+) -> None:
+    presets.apply(BIRD, "rainbow", "slow")
+    _, running_config = ledfx.virtuals.running_effect(BIRD)
+
+    # The preset stores its speed alone; the effect runs with every setting.
+    of_the_running_effect = presets.matching("rainbow", running_config.as_dict())
+    of_the_speed_alone = presets.matching("rainbow", {"speed": 0.5})
+    of_no_setting = presets.matching("rainbow", {})
+
+    assert of_the_running_effect is not None
+    assert of_the_running_effect.id == "slow"
+    assert of_the_speed_alone is not None
+    assert of_the_speed_alone.id == "slow"
+    assert of_no_setting is not None
+    assert of_no_setting.id == "reset"
+
+
+def test_no_preset_matches_an_effect_type_that_is_gone(
+    presets: PresetManager,
+) -> None:
+    assert presets.matching("nosuchtype", {"speed": 1}) is None
 
 
 def test_apply_starts_the_effect_with_the_presets_settings(

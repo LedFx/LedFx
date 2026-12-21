@@ -33,7 +33,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"fresh\", \"config\": {\"name\": \"Fresh\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"action\": \"stop\"}, \"mirror\": {\"action\": \"activate\"}}, \"active\": false}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"fresh\", \"config\": {\"name\": \"Fresh\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"matrix\": {\"action\": \"stop\"}, \"mirror\": {\"action\": \"activate\"}}, \"active\": false}}}"
   },
   {
     "request": [

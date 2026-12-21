@@ -22,6 +22,10 @@ class RandomFlashEffect(TemporalEffect):
     RUNS_PER_SEC = 50.0
 
     class Config(TemporalEffect.Config):
+        # The one speed this effect runs at (see __init__).
+        speed: CoercedFloat = Field(
+            5.0, description="Speed of the effect", ge=0.1, le=10
+        )
         hit_color: Color = Field("#FFFFFF", description="Hit color")
         hit_duration: CoercedFloat = Field(
             0.5, description="Hit duration", ge=0.1, le=5.0
