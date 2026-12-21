@@ -7,6 +7,7 @@ from ledfx.api import RestEndpoint
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.consts import PROJECT_VERSION
 from ledfx.sendspin import SENDSPIN_AVAILABLE
+from ledfx.snapcast.stream import FLAC_AVAILABLE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,6 +48,8 @@ class InfoEndpoint(RestEndpoint):
             "migration_report": _about(self._ledfx.migration_reports.newest()),
             "features": {
                 "sendspin": SENDSPIN_AVAILABLE,
+                "snapcast": True,
+                "snapcast_flac": FLAC_AVAILABLE,
             },
             "silence_scene": silence_scene.status()
             if silence_scene is not None

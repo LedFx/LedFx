@@ -22,6 +22,7 @@ from ledfx.configuration.models import (
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.core import LedFxCore
 from ledfx.events import (
+    AudioSourceErrorEvent,
     EffectSetEvent,
     Event,
     Events,
@@ -378,6 +379,27 @@ async def test_the_silence_scene_is_told_as_it_starts_and_ends(
     await controller._operation
     assert controller.state == "normal"
     assert _times_told(core) == 2  # restoring, normal
+    controller.stop_monitoring()
+
+
+@pytest.mark.parametrize("kind", ["sendspin", "snapcast"])
+@pytest.mark.parametrize("problem", ["not_found", "unavailable"])
+async def test_a_missing_network_audio_server_counts_as_silence(
+    controller_core: tuple[SimpleNamespace, Path], kind: str, problem: str
+) -> None:
+    """It sends no volume to tell the silence by."""
+    core, _journal_path = controller_core
+    core.events = Events(core)
+    controller = SilenceSceneController(cast(LedFxCore, core))
+    controller.start_monitoring()
+
+    core.events.fire_event(
+        AudioSourceErrorEvent(f"{kind}_device_{problem}", "gone", "server")
+    )
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+
+    assert controller.status()["timeout_pending"] is True
     controller.stop_monitoring()
 
 

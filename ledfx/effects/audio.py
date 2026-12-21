@@ -13,6 +13,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     ClassVar,
+    Literal,
     Protocol,
     TypedDict,
     TypeVarTuple,
@@ -72,12 +73,25 @@ from ledfx.loop_thread import (
 )
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
+from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
+from ledfx.snapcast.stream import SnapcastAudioStream
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 # Sendspin server configurations discovered or configured
 SENDSPIN_SERVERS = {}
+# Snapcast server configurations
+SNAPCAST_SERVERS = {}
+
+# Network audio sources: display name -> host API.  Their devices are named
+# "<host API>: <server id>", and are never silently replaced by a local audio
+# device when unavailable, since they may only be temporarily unreachable.
+NetworkSourceKind = Literal["Sendspin", "Snapcast"]
+NETWORK_AUDIO_SOURCES: Mapping[NetworkSourceKind, str] = {
+    "Sendspin": "SENDSPIN",
+    "Snapcast": SNAPCAST_HOSTAPI,
+}
 
 # How long the audio stream stays open after its last subscriber leaves, so
 # changing an audio effect does not close and reopen the device.
@@ -96,6 +110,29 @@ OVERFLOW_WARNING_SECONDS = 60.0
 VOLUME_VALID_SECONDS = 1.0
 
 _LOGGER = logging.getLogger(__name__)
+
+# The inputs LedFx lists itself, beside PortAudio's.
+_OWN_HOST_APIS = {"WEB AUDIO", *NETWORK_AUDIO_SOURCES.values()}
+
+
+def network_audio_source(device_name: str) -> tuple[NetworkSourceKind, str] | None:
+    """Return (display name, server id) if device_name is a network audio
+    source such as "SENDSPIN: living-room", else None."""
+    for kind, host_api in NETWORK_AUDIO_SOURCES.items():
+        prefix = f"{host_api}:"
+        if device_name.startswith(prefix):
+            return kind, device_name[len(prefix) :].strip()
+    return None
+
+
+def network_device_name(kind: NetworkSourceKind, server_id: str) -> str:
+    """The name of a network audio server's device."""
+    return f"{NETWORK_AUDIO_SOURCES[kind]}: {server_id}"
+
+
+def is_snapcast_device(device_name: str) -> bool:
+    source = network_audio_source(device_name)
+    return source is not None and source[0] == "Snapcast"
 
 
 # The shelf's corners in pre_emphasis_filter.
@@ -126,7 +163,7 @@ def pre_emphasis_filter(coeffs_type: str) -> aubio.digital_filter:
 if _sounddevice_error is not None:
     _LOGGER.warning(
         "Local audio input is unavailable: PortAudio did not start (%s). "
-        "Web audio and Sendspin sources still work.",
+        "Web audio, Sendspin and Snapcast sources still work.",
         _sounddevice_error,
     )
 
@@ -460,22 +497,24 @@ class AudioInputSource:
             self._set_config(audio_device_id=same_card.id)
 
         if found_idx == -1:
-            # For Sendspin virtual devices, never silently switch to a real
+            # For network audio sources, never silently switch to a real
             # audio device — they may simply be temporarily unreachable rather
             # than permanently removed.  Notify the frontend instead.
-            if preferred_name.startswith("SENDSPIN:"):
+            network_source = network_audio_source(preferred_name)
+            if network_source:
+                kind, server_id = network_source
                 _LOGGER.warning(
-                    "Sendspin audio device '%s' not found after device list "
+                    "%s audio device '%s' not found after device list "
                     "change. Not falling back to default audio device.",
+                    kind,
                     preferred_name,
                 )
 
                 self._report_problem(
-                    "sendspin_device_not_found",
+                    f"{kind.lower()}_device_not_found",
                     (
-                        f"Sendspin audio source "
-                        f"'{preferred_name[len('SENDSPIN:') :].strip()}' "
-                        "is no longer available. Check your Sendspin server "
+                        f"{kind} audio source '{server_id}' "
+                        f"is no longer available. Check your {kind} server "
                         "or select a different audio source."
                     ),
                     preferred_name,
@@ -640,6 +679,7 @@ class AudioInputSource:
         apis = portaudio_apis + ({"name": "WEB AUDIO"},)
         if SENDSPIN_AVAILABLE:
             apis = apis + ({"name": "SENDSPIN"},)
+        apis = apis + ({"name": SNAPCAST_HOSTAPI},)
         return apis
 
     @staticmethod
@@ -673,6 +713,18 @@ class AudioInputSource:
                 for name, config in SENDSPIN_SERVERS.items()
             )
             devices = devices + sendspin_devices
+        snapcast_idx = next(
+            i for i, h in enumerate(hostapis) if h["name"] == SNAPCAST_HOSTAPI
+        )
+        devices = devices + tuple(
+            {
+                "hostapi": snapcast_idx,
+                "name": name,
+                "max_input_channels": 1,
+                "snapcast_config": config,
+            }
+            for name, config in (() if SENDSPIN_ONLY else SNAPCAST_SERVERS.items())
+        )
         return devices
 
     @staticmethod
@@ -684,7 +736,12 @@ class AudioInputSource:
             for idx, device in enumerate(devices)
             if (
                 device["max_input_channels"] > 0
-                and "asio" not in device["name"].lower()
+                # Names from outside PortAudio are people's own: a server can
+                # be called "casio".
+                and (
+                    hostapis[device["hostapi"]]["name"] in _OWN_HOST_APIS
+                    or "asio" not in device["name"].lower()
+                )
             )
         }
 
@@ -838,24 +895,27 @@ class AudioInputSource:
 
         # Device not found by name at all. Keep the preference and use a
         # temporary runtime index until it becomes available again.
-        # For Sendspin virtual devices: do NOT fall back to a real audio device.
+        # For network audio sources: do NOT fall back to a real audio device.
         # Silently switching to a microphone/loopback when the user intended
-        # Sendspin is confusing and hard to diagnose.  Report the error and
-        # leave the config unchanged so the user can fix it.
-        if saved_name.startswith("SENDSPIN:"):
+        # a network source is confusing and hard to diagnose.  Report the
+        # error and leave the config unchanged so the user can fix it.
+        network_source = network_audio_source(saved_name)
+        if network_source:
+            kind, server_id = network_source
             _LOGGER.warning(
-                "Sendspin audio device '%s' not found in current device list "
-                "(server may be removed or SENDSPIN_SERVERS not yet loaded). "
+                "%s audio device '%s' not found in current device list "
+                "(server may be removed or not yet loaded). "
                 "Not falling back to default audio device.",
+                kind,
                 saved_name,
             )
 
             self._report_problem(
-                "sendspin_device_not_found",
+                f"{kind.lower()}_device_not_found",
                 (
-                    f"Sendspin audio source '{saved_name[len('SENDSPIN:') :].strip()}' "
-                    "not found. Check your Sendspin server configuration or "
-                    "select a different audio source."
+                    f"{kind} audio source '{server_id}' "
+                    f"not found. Check your {kind} server configuration "
+                    "or select a different audio source."
                 ),
                 saved_name,
             )
@@ -995,7 +1055,10 @@ class AudioInputSource:
         input_devices = self.query_devices()
 
         hostapis = self.query_hostapis()
-        valid_device_indexes = self.valid_device_indexes()
+        # An input added since the list above was read isn't in it yet.
+        valid_device_indexes = tuple(
+            index for index in self.valid_device_indexes() if index < len(input_devices)
+        )
         if not valid_device_indexes:
             # There are no valid audio input devices, so we can't activate the audio source.
             # We should never get here, as we check for devices on start-up.
@@ -1036,9 +1099,19 @@ class AudioInputSource:
                 "LedFx uses only Sendspin inputs here. Choose one of them."
             )
             return
-        if configured_name.startswith("SENDSPIN:"):
-            sendspin_idx = self.get_device_index_by_name(configured_name)
-            device_idx = sendspin_idx if sendspin_idx != -1 else None
+        network_source = network_audio_source(configured_name)
+        if network_source:
+            # Its place in input_devices, which the stream opens from: the API
+            # can change the servers, and so the indexes, meanwhile.
+            device_idx = next(
+                (
+                    idx
+                    for idx, device in enumerate(input_devices)
+                    if f"{hostapis[device['hostapi']]['name']}: {device['name']}"
+                    == configured_name
+                ),
+                None,
+            )
         elif configured_name and (
             portaudio_started or configured_name.startswith("WEB AUDIO:")
         ):
@@ -1049,22 +1122,28 @@ class AudioInputSource:
             if named_idx != -1:
                 device_idx = named_idx
 
-        if device_idx not in valid_device_indexes:
-            # For Sendspin virtual devices, never fall back to a real audio
+        if network_source:
+            is_there = device_idx is not None
+        else:
+            is_there = device_idx in valid_device_indexes
+        if not is_there:
+            # For network audio sources, never fall back to a real audio
             # device — notify the frontend so the user can take action.
-            if configured_name.startswith("SENDSPIN:"):
+            if network_source:
+                kind, server_id = network_source
                 _LOGGER.warning(
-                    "Sendspin audio device '%s' (index %s) is not available. "
+                    "%s audio device '%s' (index %s) is not available. "
                     "Not falling back to default audio device.",
+                    kind,
                     configured_name,
                     device_idx,
                 )
 
                 self._report_problem(
-                    "sendspin_device_unavailable",
+                    f"{kind.lower()}_device_unavailable",
                     (
-                        f"Sendspin audio source '{configured_name[len('SENDSPIN:') :].strip()}' "
-                        "is not available. Check your Sendspin server configuration "
+                        f"{kind} audio source '{server_id}' "
+                        f"is not available. Check your {kind} server configuration "
                         "or select a different audio source."
                     ),
                     configured_name,
@@ -1193,6 +1272,16 @@ class AudioInputSource:
                     ledfx=self._ledfx,
                     silence_observer=self._silence_observer,
                 )
+            elif hostapis[device["hostapi"]]["name"] == SNAPCAST_HOSTAPI:
+                stream = SnapcastAudioStream(
+                    device["snapcast_config"],
+                    self._audio_sample_callback,
+                    instance_id=self._ledfx.config.instance_id,
+                    ledfx=self._ledfx,
+                    name=device["name"],
+                )
+                # A missing server counts as silence until told otherwise.
+                self._silence_observer.report_source_unknown("snapcast_opened")
             elif self._audio is None:
                 raise OSError("PortAudio is not running")
             else:
@@ -1321,13 +1410,18 @@ class AudioInputSource:
 
     def _should_always_keep_active(self):
         """Check if the current audio source should stay active regardless of subscribers."""
+        configured_name = (
+            self._config.audio_device_name if hasattr(self, "_config") else ""
+        )
+        if is_snapcast_device(configured_name):
+            return self._ledfx.config.snapcast_always_on and not SENDSPIN_ONLY
+        return self._should_keep_sendspin_active(configured_name)
+
+    def _should_keep_sendspin_active(self, configured_name: str) -> bool:
         sendspin_always_on = self._ledfx.config.sendspin_always_on
         if not sendspin_always_on:
             return False
 
-        configured_name = (
-            self._config.audio_device_name if hasattr(self, "_config") else ""
-        )
         if configured_name or SENDSPIN_ONLY:
             return configured_name.startswith("SENDSPIN:")
 
@@ -1389,6 +1483,11 @@ class AudioInputSource:
         (an effect listening, or Sendspin's always-on), as a stream change.
         The stream reads its settings when it opens."""
         self._change_stream(self._reopen)
+
+    def reopen_stream_on(self, device_name: str) -> None:
+        """reopen_stream, if the stream is on this device by then: its settings
+        changed."""
+        self._change_stream(self._reopen_if_on, device_name)
 
     def close_stream(self, device_name: str) -> None:
         """Close the stream if it is on this device, as a stream change."""
@@ -1468,7 +1567,14 @@ class AudioInputSource:
         """A stream change: close the stream, unless a change made since has
         opened one on another device."""
         if AudioInputSource._last_device_name == device_name:
+            _LOGGER.info("%s was removed; closing its stream.", device_name)
             self.deactivate()
+
+    def _reopen_if_on(self, device_name: str) -> None:
+        """A stream change: _reopen, unless the stream is on another device."""
+        if AudioInputSource._last_device_name == device_name:
+            _LOGGER.info("%s changed; reopening its stream.", device_name)
+            self._reopen()
 
     def _reopen(self) -> None:
         """A stream change: close the stream, then open it if wanted."""
@@ -1580,7 +1686,7 @@ class AudioInputSource:
         """Stop the stream if nothing but the analysis listens and Sendspin's
         always-on does not keep it open. Blocks while the stream closes."""
         if self._should_always_keep_active():
-            _LOGGER.debug("Sendspin always-on active, skipping deactivate")
+            _LOGGER.debug("Network audio always-on active, skipping deactivate")
             return
         if self._is_idle():
             self.deactivate()
@@ -1602,7 +1708,7 @@ class AudioInputSource:
             if device_name == value:
                 return key
 
-        if SENDSPIN_ONLY or device_name.startswith("SENDSPIN:"):
+        if SENDSPIN_ONLY or network_audio_source(device_name) is not None:
             # Server IDs are exact; a similarly named server is a different input.
             return -1
 

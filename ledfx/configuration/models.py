@@ -46,6 +46,12 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.lenient import MALFORMED_ENTRY
 from ledfx.errors import Invalid
+from ledfx.snapcast.config import (
+    DEFAULT_CLIENT_NAME,
+    DEFAULT_PORT,
+    checked_client_name,
+    checked_host,
+)
 from ledfx.utils import generate_title
 
 _LOGGER = logging.getLogger(__name__)
@@ -735,6 +741,15 @@ class SendspinServerConfig(LedFxModel):
     client_name: str = "LedFx"
 
 
+class SnapcastServerConfig(LedFxModel):
+    # Checked here too: a config.json edited by hand skips the API's checks.
+    host: Annotated[str, AfterValidator(checked_host)]
+    port: int = Field(DEFAULT_PORT, ge=1, le=65535)
+    client_name: Annotated[str, AfterValidator(checked_client_name)] = (
+        DEFAULT_CLIENT_NAME
+    )
+
+
 class NowPlayingGradient(LedFxModel):
     enabled: bool = False
     variant: Literal["led_safe", "led_punchy", "led_max"] = "led_punchy"
@@ -900,6 +915,11 @@ class LedFxConfig(HoldsSecrets):
         json_schema_extra=_legacy_type("dict", {}),
     )
     sendspin_always_on: bool = True
+    snapcast_servers: dict[str, SnapcastServerConfig] = Field(
+        dict[str, SnapcastServerConfig](),
+        json_schema_extra=_legacy_type("dict", {}),
+    )
+    snapcast_always_on: bool = True
     now_playing: NowPlayingConfig = Field(
         NowPlayingConfig(), json_schema_extra=_legacy_type("dict", {})
     )

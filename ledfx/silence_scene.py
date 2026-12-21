@@ -749,6 +749,11 @@ class SilenceSceneController:
             "sendspin_device_unavailable",
         ):
             self.report_source_silence("sendspin_source_unavailable")
+        elif event.error_type in (
+            "snapcast_device_not_found",
+            "snapcast_device_unavailable",
+        ):
+            self.report_source_silence("snapcast_source_unavailable")
 
     def _on_shutdown(self, _event) -> None:
         self.stop_monitoring()
