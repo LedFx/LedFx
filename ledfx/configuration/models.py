@@ -11,6 +11,8 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    ValidationInfo,
+    field_validator,
     model_validator,
 )
 from pydantic.fields import ComputedFieldInfo, FieldInfo
@@ -281,24 +283,35 @@ class MelbankConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
     name: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
-    min_frequency: CoercedInt = Field(20, ge=20, le=15000)
+    # Below the highest maximum, so that a bad max_frequency can always go back
+    # to its default.
+    min_frequency: CoercedInt = Field(20, ge=20, le=14999)
     max_frequency: CoercedInt = Field(15000, ge=20, le=15000)
+
+    @field_validator("max_frequency")
+    @classmethod
+    def _above_min_frequency(cls, value: int, info: ValidationInfo) -> int:
+        # No filterbank can be built without a range.
+        lowest = info.data.get("min_frequency")
+        if lowest is not None and value <= lowest:
+            raise ValueError(f"max_frequency must be above min_frequency ({lowest})")
+        return value
 
 
 class MelbanksConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
-    samples: CoercedInt = Field(24, ge=0, le=100)
+    samples: CoercedInt = Field(24, ge=1, le=100)
     # 1 is infinite power (melbank.py), below 0 the response inverts.
     peak_isolation: CoercedFloat = Field(0.4, ge=0.0, le=0.99)
     coeffs_type: Literal[
         "matt_mel", "triangle", "bark", "mel", "htk", "scott", "scott_mel"
     ] = "matt_mel"
     # A tuple, so the frozen, shared model can't be changed in place either.
-    max_frequencies: tuple[Annotated[int, Field(ge=0, le=15000), coerce(int)], ...] = (
-        350,
-        2000,
-        15000,
+    # Three at least: audio.py reads the bass from the first melbank and the
+    # highs from the third. Each starts at 20 Hz (MelbankConfig).
+    max_frequencies: tuple[Annotated[int, Field(ge=21, le=15000), coerce(int)], ...] = (
+        Field((350, 2000, 15000), min_length=3)
     )
     min_frequency: CoercedInt = Field(20, ge=0, le=15000)
     normalization: MelbankNormalization = Field(
@@ -729,6 +742,20 @@ class LedFxConfig(LedFxModel):
         list[MelbankCollectionEntry](),
         json_schema_extra={X_RESTART: True, **_legacy_type("array", [])},
     )
+
+    @field_validator("melbank_collection")
+    @classmethod
+    def _none_or_enough_melbanks(
+        cls, value: list[MelbankCollectionEntry]
+    ) -> list[MelbankCollectionEntry]:
+        # The same three as in MelbanksConfig.max_frequencies.
+        if 0 < len(value) < 3:
+            raise ValueError(
+                "melbank_collection needs 3 or more melbanks, for the bass, the mids"
+                " and the highs, or none, to build them from melbanks.max_frequencies"
+            )
+        return value
+
     melbanks: MelbanksConfig = Field(
         MelbanksConfig(), json_schema_extra=_legacy_type("dict", {})
     )

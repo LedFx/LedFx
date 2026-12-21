@@ -55,7 +55,11 @@ SCENARIOS: dict[str, list[Step]] = {
         *stored("global_brightness", "scan_on_startup", "port"),
         ("PUT", CONFIG, {"user_presets": {"bars": {"x": {"name": "X", "config": {}}}}}),
         *stored("user_presets"),
-        ("PUT", CONFIG, {"melbank_collection": [{"id": "m", "config": {}}]}),
+        (
+            "PUT",
+            CONFIG,
+            {"melbank_collection": [{"id": i, "config": {}} for i in ("m", "n", "o")]},
+        ),
         *stored("melbank_collection"),
     ],
     "update_sections": [

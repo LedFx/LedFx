@@ -1,4 +1,7 @@
-"""Saved melbank settings never stop the audio, and with it LedFx, from starting."""
+"""Saved melbank settings never stop the audio, and with it LedFx, from starting.
+
+A setting it can't run with goes back to its default, with a warning that names
+it. The value stays in the quarantine file, and every other setting is kept."""
 
 import json
 from collections.abc import Iterator
@@ -7,7 +10,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.store import ConfigStore
+from ledfx.configuration.models import LedFxConfig, MelbanksConfig
+from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
 from ledfx.effects.melbank import Melbanks
 from tests.test_melbank_live_change import (
     bands_read,
@@ -18,6 +22,8 @@ from tests.test_melbank_live_change import (
 )
 
 __all__ = ["core"]  # a fixture
+
+DEFAULT_MAXIMA = LedFxConfig().melbanks.max_frequencies
 
 
 def melbank(name: str, low: int, high: int) -> dict[str, object]:
@@ -56,6 +62,99 @@ def start_with(core: MagicMock, saved: dict[str, object], config_dir: Path) -> N
     for _ in range(Melbanks.UNREAD_INTERVAL):  # so each melbank is computed
         play_a_block(source)
     bands_read(source, effect)
+
+
+def test_a_missing_melbank_brings_the_default_ones_back(
+    core: MagicMock, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    for collection in ([BASS], [BASS, HIGHS]):
+        start_with(
+            core,
+            {"melbank_collection": collection, "melbanks": {"samples": 30}},
+            tmp_path,
+        )
+
+        built = core.config.melbank_collection
+        assert [entry.config.max_frequency for entry in built] == [*DEFAULT_MAXIMA]
+        assert core.config.melbanks.samples == 30
+        assert "at melbank_collection:" in caplog.text
+        kept = (tmp_path / QUARANTINE_FILE_NAME).read_text().splitlines()
+        assert json.loads(kept[-1])["value"] == collection
+
+
+@pytest.mark.parametrize(
+    "maxima", [[], [500], [350, 2000], [0, 2000, 15000], [20, 2000, 15000]]
+)
+def test_unusable_maxima_go_back_to_the_defaults(
+    core: MagicMock,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    maxima: list[int],
+) -> None:
+    melbanks = {"max_frequencies": maxima, "samples": 30, "coeffs_type": "mel"}
+
+    start_with(core, {"melbanks": melbanks}, tmp_path)
+
+    assert core.config.melbanks.max_frequencies == DEFAULT_MAXIMA
+    assert core.config.melbanks.samples == 30
+    assert "at melbanks.max_frequencies:" in caplog.text
+
+
+def test_melbanks_without_bands_go_back_to_the_default(
+    core: MagicMock, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    start_with(core, {"melbanks": {"samples": 0, "peak_isolation": 0.5}}, tmp_path)
+
+    assert core.config.melbanks.samples == MelbanksConfig().samples
+    assert core.config.melbanks.peak_isolation == 0.5
+    assert "at melbanks.samples:" in caplog.text
+
+
+@pytest.mark.parametrize("coeffs_type", ["matt_mel", "mel"])
+@pytest.mark.parametrize("high", [3000, 9000])
+def test_a_melbank_that_ends_where_it_begins_goes_up_to_the_top(
+    core: MagicMock,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    coeffs_type: str,
+    high: int,
+) -> None:
+    start_with(
+        core,
+        {
+            "melbank_collection": [BASS, MIDS, melbank("highs", 9000, high)],
+            "melbanks": {"coeffs_type": coeffs_type},
+        },
+        tmp_path,
+    )
+
+    highs = core.config.melbank_collection[2]
+    assert (highs.id, highs.config.min_frequency) == ("highs", 9000)
+    assert highs.config.max_frequency == 15000
+    assert "at melbank_collection.2.config.max_frequency:" in caplog.text
+
+
+@pytest.mark.parametrize("coeffs_type", ["matt_mel", "mel"])
+def test_a_melbank_that_begins_at_the_top_begins_at_the_bottom(
+    core: MagicMock,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    coeffs_type: str,
+) -> None:
+    """Not even the default maximum is above it, so the minimum gives way."""
+    collection = [BASS, MIDS, melbank("highs", 15000, 15000)]
+    melbanks = {"coeffs_type": coeffs_type}
+
+    start_with(core, {"melbank_collection": collection, "melbanks": melbanks}, tmp_path)
+
+    assert [entry.id for entry in core.config.melbank_collection] == [
+        "bass",
+        "mids",
+        "highs",
+    ]
+    highs = core.config.melbank_collection[2].config
+    assert (highs.min_frequency, highs.max_frequency) == (20, 15000)
+    assert "at melbank_collection.2.config.min_frequency:" in caplog.text
 
 
 @pytest.mark.parametrize("top", [12000, 9999, 500, 21])
