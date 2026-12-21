@@ -652,6 +652,16 @@ class LedFxCore:
     def stop(self, exit_code: int) -> None:
         start_on_loop(self.loop, self.async_stop(exit_code))
 
+    async def _close_audio(self) -> None:
+        """Close the audio stream. The stop goes on, whatever happens here."""
+        try:
+            await self.audio_service.close()
+        except asyncio.CancelledError:
+            # The stream still closes on its own thread.
+            _LOGGER.debug("Stopped waiting for the audio stream to close")
+        except Exception:
+            _LOGGER.exception("Failed to close the audio stream on shutdown")
+
     async def _shut_down_executor(self) -> None:
         """Wait until the executor's work has finished and its threads have
         ended, with the loop still running: that work may itself be waiting
@@ -763,6 +773,7 @@ class LedFxCore:
                 self.config_store.flush_sync()
             except Exception:  # must not skip loop.stop() below
                 _LOGGER.exception("Failed to flush config on shutdown")
+            await self._close_audio()
             try:
                 await self._shut_down_executor()
             except asyncio.CancelledError:

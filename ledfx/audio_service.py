@@ -341,6 +341,14 @@ class AudioService:
         with that index now, or "" when there is none."""
         return AudioInputSource.input_devices().get(index, "")
 
+    async def close(self) -> None:
+        """Close the stream for good: LedFx is stopping. Loop only: the stop
+        awaits it before it shuts the executor down. Waits at most
+        SHUTDOWN_CLOSE_SECONDS (AudioInputSource.close_for_shutdown)."""
+        source = self._source
+        if source is not None:
+            await source.close_for_shutdown()
+
     @property
     def source(self) -> AudioAnalysisSource | None:
         """The audio source, or None until something starts one."""

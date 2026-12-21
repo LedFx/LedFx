@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.core import LedFxCore
@@ -69,6 +70,7 @@ async def test_shutdown_flush_survives_stop_failure() -> None:
     core.audio_device_monitor = None
     core._smtc_now_playing = None
     core._mpris_now_playing = None
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock(side_effect=RuntimeError("boom")))
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
@@ -94,6 +96,7 @@ async def test_shutdown_completes_when_flush_raises() -> None:
     core.audio_device_monitor = None
     core._smtc_now_playing = None
     core._mpris_now_playing = None
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()

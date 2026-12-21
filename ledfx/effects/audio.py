@@ -40,8 +40,6 @@ from ledfx.events import (
     AudioDeviceChangeEvent,
     AudioDeviceListChangedEvent,
     AudioSourceErrorEvent,
-    Event,
-    LedFxShutdownEvent,
 )
 from ledfx.loop_thread import Generation, GenerationTicket, call_on_loop
 from ledfx.sendspin import SENDSPIN_AVAILABLE
@@ -53,6 +51,9 @@ SENDSPIN_SERVERS = {}
 # How long the audio stream stays open after its last subscriber leaves, so
 # changing an audio effect does not close and reopen the device.
 STREAM_IDLE_SECONDS = 5.0
+# How long a stop waits for the stream to close. A Sendspin stream's close
+# takes 10 s at worst; a PortAudio open can hang in the driver.
+SHUTDOWN_CLOSE_SECONDS = 15.0
 
 _Args = TypeVarTuple("_Args")
 
@@ -618,7 +619,6 @@ class AudioInputSource:
         # earlier one does nothing.
         self._idle_period = Generation()
         self.update_config(config)
-        self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
 
     def _resolve_device_from_name(self):
         """
@@ -976,12 +976,10 @@ class AudioInputSource:
                 channels = 1
 
             if hostapis[device["hostapi"]]["name"] == "WEB AUDIO":
-                ledfx.api.websocket.ACTIVE_AUDIO_STREAM = AudioInputSource._stream = (
-                    WebAudioStream(
-                        device["client"],
-                        self._audio_sample_callback,
-                        self._config.sample_rate,
-                    )
+                stream = ledfx.api.websocket.ACTIVE_AUDIO_STREAM = WebAudioStream(
+                    device["client"],
+                    self._audio_sample_callback,
+                    self._config.sample_rate,
                 )
             elif (
                 SENDSPIN_AVAILABLE and hostapis[device["hostapi"]]["name"] == "SENDSPIN"
@@ -992,15 +990,17 @@ class AudioInputSource:
                     "Opening SendspinAudioStream for '%s'",
                     device["name"],
                 )
-                AudioInputSource._stream = SendspinAudioStream(
+                stream = SendspinAudioStream(
                     device["sendspin_config"],
                     self._audio_sample_callback,
                     instance_id=self._ledfx.config.instance_id,
                     ledfx=self._ledfx,
                     silence_observer=self._silence_observer,
                 )
+            elif self._audio is None:
+                raise OSError("PortAudio is not running")
             else:
-                AudioInputSource._stream = self._audio.InputStream(
+                stream = self._audio.InputStream(
                     samplerate=int(device["default_samplerate"]),
                     device=device_idx,
                     callback=self._audio_sample_callback,
@@ -1013,6 +1013,13 @@ class AudioInputSource:
                     **({"channels": channels} if channels is not None else {}),
                 )
 
+            if self._ledfx.stopping:
+                # The driver was slow to make it. The next core may have
+                # opened its own by now.
+                stream.close()
+                return
+            AudioInputSource._stream = stream
+
             self.resampler = samplerate.Resampler("sinc_fastest", channels=1)
 
             _LOGGER.info(
@@ -1021,9 +1028,16 @@ class AudioInputSource:
                 device.get("name", device.get("client")),
             )
 
-            AudioInputSource._stream.start()
+            stream.start()
             with AudioInputSource._class_lock:
-                AudioInputSource._audio_stream_active = True
+                wanted = not self._ledfx.stopping
+                if wanted:
+                    AudioInputSource._audio_stream_active = True
+                elif AudioInputSource._stream is stream:
+                    AudioInputSource._stream = None
+            if not wanted:
+                stream.stop()
+                stream.close()
 
         def try_open_device(dev_idx, reinit=False):
             """
@@ -1031,6 +1045,8 @@ class AudioInputSource:
             PortAudio first (clears poisoned state from WDM-KS devices).
             Returns True on success, False on failure.
             """
+            if self._ledfx.stopping:
+                return False
             if reinit:
                 self.deactivate()
                 if sd is None:
@@ -1043,7 +1059,8 @@ class AudioInputSource:
                     return False
             try:
                 open_audio_stream(dev_idx)
-                update_device_tracking(dev_idx)
+                if not self._ledfx.stopping:
+                    update_device_tracking(dev_idx)
                 return True
             except (getattr(sd, "PortAudioError", OSError), OSError) as err:
                 _LOGGER.warning("Audio device [%s] failed: %s", dev_idx, err)
@@ -1074,6 +1091,8 @@ class AudioInputSource:
             self._persist_active_device_config()
             return
 
+        if self._ledfx.stopping:
+            return
         _LOGGER.warning(
             "All audio devices failed - please retry or select a different device."
         )
@@ -1243,7 +1262,9 @@ class AudioInputSource:
 
     def wants_stream(self) -> bool:
         """Whether something keeps the stream open: an effect listening, or
-        Sendspin's always-on."""
+        Sendspin's always-on. Nothing does once LedFx is stopping."""
+        if self._ledfx.stopping:
+            return False
         return (
             len(self._callbacks) > self._subscriber_threshold
             or self._should_always_keep_active()
@@ -1258,18 +1279,14 @@ class AudioInputSource:
 
     def _arm_idle_stop(self) -> None:
         """Loop only. If the stream is idle, stop it STREAM_IDLE_SECONDS from
-        now, or at once while LedFx is stopping. Replaces a stop already
-        armed."""
+        now. Replaces a stop already armed. Not while LedFx is stopping:
+        close_for_shutdown closes the stream, idle or not."""
         self._cancel_idle_stop()
-        if not self._is_idle():
+        if self._ledfx.stopping or not self._is_idle():
             return
-        idle_period = self._idle_period.current()
-        if self._ledfx.stopping:
-            self._stop_if_idle(idle_period)
-        else:
-            self._idle_stop = self._ledfx.loop.call_later(
-                STREAM_IDLE_SECONDS, self._stop_if_idle, idle_period
-            )
+        self._idle_stop = self._ledfx.loop.call_later(
+            STREAM_IDLE_SECONDS, self._stop_if_idle, self._idle_period.current()
+        )
 
     def _cancel_idle_stop(self) -> None:
         """Loop only."""
@@ -1297,11 +1314,46 @@ class AudioInputSource:
         if idle_period.is_current():
             self.check_and_deactivate()
 
-    def _on_shutdown(self, event: LedFxShutdownEvent) -> None:
-        """Loop only. An idle stream stops now instead of after the idle
-        window; effects that let go of the stream later in the shutdown
-        stop it at once too (_arm_idle_stop)."""
-        self._arm_idle_stop()
+    async def close_for_shutdown(self) -> None:
+        """Loop only. Close the stream, whoever listens, and wait for it, but
+        at most SHUTDOWN_CLOSE_SECONDS. The next core of an in-place restart
+        shares the class's stream state: a stream left open looks open to it,
+        and it opens none of its own.
+
+        LedFx is stopping, so nothing opens the stream after this
+        (wants_stream). The close has a thread of its own, not one of the
+        executor's, as the stop waits for all of the executor's work: a
+        driver can hang. An open or a close under way on another thread
+        finishes first."""
+        self._cancel_idle_stop()
+        closed = asyncio.Event()
+        threading.Thread(
+            target=self._change_stream,
+            args=(self._close_and_tell, asyncio.get_running_loop(), closed),
+            name="audio-shutdown-close",
+            daemon=True,
+        ).start()
+        try:
+            await asyncio.wait_for(closed.wait(), SHUTDOWN_CLOSE_SECONDS)
+        except TimeoutError:
+            _LOGGER.warning(
+                "The audio stream is still busy after %s s; LedFx stops without "
+                "waiting for it.",
+                SHUTDOWN_CLOSE_SECONDS,
+            )
+            # Later, these would find the next core's stream and close it. An
+            # open still under way closes its own (open_audio_stream).
+            with self._stream_lock:
+                self._stream_changes.clear()
+
+    def _close_and_tell(
+        self, loop: asyncio.AbstractEventLoop, closed: asyncio.Event
+    ) -> None:
+        """A stream change: close the stream, then set closed on the loop."""
+        try:
+            self.deactivate()
+        finally:
+            call_on_loop(loop, closed.set)
 
     def check_and_deactivate(self):
         """Stop the stream if nothing but the analysis listens and Sendspin's
