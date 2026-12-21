@@ -2301,19 +2301,21 @@ class VirtualManager:
 
     def fit_to_device(self, device_id: DeviceIdStr) -> None:
         """Fit the virtuals on a device to its config, as a reload would. The
-        DeviceGeometryChangedEvent listener calls this after the device's
-        config changes.
+        DeviceGeometryChangedEvent listener calls this after the device is
+        added (virtuals may have segments on it from when it was missing) or
+        its config changes.
 
         The device's own virtual spans the whole device again and reads its
         refresh rate again. Another virtual's segments past the device's end
         are clamped to it (Virtual.update_segments); a running virtual the
         clamp would put on another running virtual's pixels pauses, and so
         do the virtuals in the way of a running own virtual taking the
-        whole device (_making_way_for). Each
-        active virtual on the device registers its segments again, as the
-        device may have rebuilt its output. Saves when segments changed; like the device's
-        own config change it runs in safe mode, where the save is not
-        written. Does nothing for a device removed meanwhile.
+        whole device (_making_way_for). Each active virtual on the device
+        registers its segments again, as the device may be new or have
+        rebuilt its output: at once, so that the next virtual is checked
+        against them. Saves when segments changed; like the device's own
+        config change it runs in safe mode, where the save is not written.
+        Does nothing for a device removed meanwhile.
 
         It reads the device's pixel count when it runs: the event that asked
         for it was fired earlier, and the device may have changed again since.
@@ -2338,19 +2340,14 @@ class VirtualManager:
                 virtual._compile_device_remap()
                 # Clamped once, for both the overlap check and the refit, so
                 # each clamp is logged once.
-                try:
-                    clamped_segments = [
-                        virtual.validate_segment(segment)
-                        for segment in virtual.segments
-                    ]
-                except ValueError as err:
-                    self._log_kept_segments(virtual, err)
-                    continue
+                clamped_segments = [
+                    virtual.validate_segment(segment) for segment in virtual.segments
+                ]
                 if virtual.active and self._pushed_onto_running_pixels(
                     virtual, device, clamped_segments
                 ):
                     _LOGGER.info(
-                        "Virtual %s paused: device %s shrank, and its pixels "
+                        "Virtual %s paused: fitted to device %s, its pixels "
                         "would overlap another running virtual's",
                         virtual.id,
                         device.id,
@@ -2358,7 +2355,6 @@ class VirtualManager:
                     virtual.active = False
                 if self._refit_segments(virtual, clamped_segments):
                     segments_changed = True
-        for virtual in list(self.values()):
             if virtual.active and self._uses_device(virtual, device.id):
                 virtual.deactivate_segments()
                 virtual.activate_segments(virtual.segments)
@@ -2657,13 +2653,16 @@ class VirtualManager:
         takes the virtual's gaps past MAX_GAP_PIXELS. One of the virtual's
         current segments may stay as it is when its device is missing."""
         devices = self._ledfx.devices
+        may_stay = [
+            segment for segment in current if devices.get(str(segment[0])) is None
+        ]
         gap_pixels = 0
         for index, segment in enumerate(segments):
             problem = segment_problem(
                 devices, segment.device_id, segment.start, segment.end
             )
-            missing = devices.get(segment.device_id) is None
-            if missing and list(segment) in current:
+            if list(segment) in may_stay:
+                may_stay.remove(list(segment))
                 problem = None
             if is_gap(devices, segment.device_id):
                 gap_pixels += segment.end - segment.start + 1

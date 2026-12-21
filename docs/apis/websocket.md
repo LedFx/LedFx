@@ -764,8 +764,9 @@ scenes can refetch them.
 - `virtual_id`: Identifier of the removed virtual.
 
 ### device_geometry_changed
-The `device_geometry_changed` event is emitted after a device's config
-changes, and when a matrix device (LIFX, Twinkly Squares) measures its rows.
+The `device_geometry_changed` event is emitted after a device is added or its
+config changes, and when a matrix device (LIFX, Twinkly Squares) measures its
+rows.
 The virtuals on the device are then fitted to it: the device's own virtual
 spans the whole device and takes the measured rows, and other virtuals'
 segments are clamped to the device's pixels. A client showing virtuals can
