@@ -1,0 +1,103 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/ping/strip",
+      null
+    ],
+    "status": 200,
+    "body": "{\"max_ping\": 3.0, \"avg_ping\": 2.0, \"min_ping\": 1.0, \"packetlosspercent\": 0.25}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/ping/desk-lamp",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Device desk-lamp has no IP address\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/ping/attic",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"gone.invalid did not resolve: [Errno -2] Name or service not known\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/ping/garage",
+      null
+    ],
+    "status": 202,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"A prior configuration of your OS is required to use ICMP sockets without root privileges. Read more on https://github.com/ValentinBELYN/icmplib\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/ping/nope",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Device nope was not found\"}}"
+  },
+  {
+    "stored": [
+      {
+        "id": "desk-lamp",
+        "type": "dummy",
+        "config": {
+          "name": "Desk",
+          "pixel_count": 10
+        }
+      },
+      {
+        "id": "strip",
+        "type": "ddp",
+        "config": {
+          "name": "Strip",
+          "ip_address": "127.0.0.3",
+          "pixel_count": 20
+        }
+      },
+      {
+        "id": "attic",
+        "type": "ddp",
+        "config": {
+          "name": "Attic",
+          "ip_address": "gone.invalid"
+        }
+      },
+      {
+        "id": "garage",
+        "type": "ddp",
+        "config": {
+          "name": "Garage",
+          "ip_address": "127.0.0.6"
+        }
+      },
+      {
+        "id": "tree",
+        "type": "e131",
+        "config": {
+          "name": "Tree",
+          "transmission": "multicast",
+          "universe": 1
+        }
+      },
+      {
+        "id": "arch",
+        "type": "e131",
+        "config": {
+          "name": "Arch",
+          "transmission": "multicast",
+          "universe": 10
+        }
+      }
+    ],
+    "save_requested": false
+  }
+]
