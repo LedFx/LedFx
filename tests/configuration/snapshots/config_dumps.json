@@ -57,6 +57,19 @@
   "effects:waterfall2d": "1c1ca1f0400ecc33c10701741f1da28df84c301f8eb83f5aa250193d9bf9a7fd",
   "effects:wavelength": "2dc96e796b1107024e025a66e30cd490d1d7ff45907c34cf104d420913aadca1"
  },
+ "release_2_2_1.json": {
+  "config": "2bd45dfd32095752a00bf03fe2e0d066c5feb6076fd5461f20686a36ec54b2df",
+  "devices:dummy": "5228be41c714e9c8b6a81faff339850ffce4673781ec36cc4362b2693bba6d97",
+  "devices:e131": "8f72ecd59e3f1525a616de4e596eb058d23add5464e644e377d415f8344ae592",
+  "effects:blender": "27f37acfda9f9f03a8794f80ffbbfda2d999704a8449ced171cdc4aa277adab3",
+  "effects:gradient": "5c054c22d472187d153ef85814130a17d066e8583d3921b62c2703dca150058f",
+  "effects:radial": "c5cec29607760895a6fae66ac0d5efa1cc6d449bdf2a55186d72e326447e5826",
+  "effects:rainbow": "ae418043941afe72db6f5c3044ed31fe245ab95346df3cfd949ecb654aa4c88a",
+  "effects:singleColor": "f3d3be6fe857ce3fbccb80ef03afb8fb46d5285fa25b4e510c2b2db17586e266",
+  "integrations:mqtt_hass": "6acaec88c169d4f2848416703f25afe872ae27180fa182a6a8961631f6af5c77",
+  "integrations:qlc": "d82c1ebbc95507b6ef679d112326ca0710bce6cea2b2f7695425821ee9a46a6f",
+  "integrations:spotify": "099ec76ec2aac38ebf8a9e700462a365b81329bfa0052b13d34e3505c7929f6b"
+ },
  "remapping_config.json": {
   "config": "54ad1076b6ae9ad352d93bc6f9e9013091384a766f220c401aa187bfc70da4b2",
   "devices:dummy": "3b7f2904bcb88bd368804044573af75b29280f39ea251d9685608a64b240108b",
