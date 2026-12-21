@@ -24,7 +24,7 @@ END = "<!-- v1 coverage: end -->"
 # decided by the project owner, are operations of contributors' pull requests
 # that their web interface uses: the 7 of the venues (#1838), the 3 of the
 # DMX input (#1839) and the 3 that pause it (#1840).
-MISSING = 48
+MISSING = 44
 
 
 @dataclass(frozen=True)

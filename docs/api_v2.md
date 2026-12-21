@@ -165,11 +165,21 @@ A snapserver sends flac unless it is set to another codec. When
 `features.snapcast_flac` in `GET /system` is false, LedFx can't decode flac, and
 the server's stream must use pcm.
 
+Integrations:
+
+| Method and path | What it does |
+|---|---|
+| `GET /integrations`, `GET /integrations/{integration_id}` | List integrations, or read one: settings, whether it is on, and how its connection is |
+| `POST /integrations` | Add an integration, switched off (`{"type": "mqtt", "config": {"name": "Broker", "topic": "ledfx"}}`) |
+| `PATCH /integrations/{integration_id}` | Change only what you send: `config` settings, `active` |
+| `DELETE /integrations/{integration_id}` | Delete an integration |
+
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
 type is installed again. A stored device that LedFx could not load shows as
 `{"id": "…", "name": "…", "type": "…", "available": false}`, after the others in
 the list; it can be deleted, and any other use of it is a 409.
+The same goes for a stored integration.
 
 In safe mode every change that would be saved answers
 409 (`urn:ledfx:problem:safe-mode`); reads keep working, and so do the runtime
@@ -239,9 +249,13 @@ Behaviour worth knowing:
   `frequency_min` must be below `frequency_max`, and `rotate` needs more than
   one row. Anything else is a 422 at the offending field and nothing changes.
 - No answer has the value of a secret setting (a Nanoleaf's `auth_token`, a Hue
-  bridge's `username` and `clientkey`). A device's `secrets_set` names those that
-  have a value. A `PATCH` without the setting keeps its value; `null` or `""`
+  bridge's `username` and `clientkey`, an MQTT `password`). `secrets_set` on a
+  device or an integration names those that have a value. A `PATCH` without the setting keeps its value; `null` or `""`
   clears it.
+- An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
+  until it is changed.
+- `active: true` on an integration that is on already keeps its connection. To try
+  again after it gave up (`status` is `disconnected`), switch it off and on.
 - A device's `online` is false when LedFx last failed to reach it. LedFx only
   tries while something uses the device, so `true` on an unused one means that
   nothing is known to be wrong. `POST …/ping` asks the device itself.
@@ -437,10 +451,6 @@ than one call. The options of a call can differ.
 | `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `GET /api/integrations` | `GET /integrations` |
-| `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
-| `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
-| `DELETE /api/integrations` | `DELETE /integrations/{integration_id}` |
 | `GET /api/integrations/spotify/{integration_id}` | `GET /integrations/{integration_id}/triggers` |
 | `PUT /api/integrations/spotify/{integration_id}` | `PATCH /integrations/{integration_id}/triggers/{trigger_id}` |
 | `POST /api/integrations/spotify/{integration_id}` | `POST /integrations/{integration_id}/triggers` |
@@ -529,6 +539,10 @@ than one call. The options of a call can differ.
 | `PUT /api/audio/devices` | `PATCH /config` |
 | `GET /api/schemas` | `GET /schemas` |
 | `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
+| `GET /api/integrations` | `GET /integrations` |
+| `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
+| `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
+| `DELETE /api/integrations` | `DELETE /integrations/{integration_id}` |
 | `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/info` | `GET /system` |

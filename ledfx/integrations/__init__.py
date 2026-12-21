@@ -329,14 +329,16 @@ class IntegrationManager(RegistryLoader[Integration]):
                 _LOGGER.warning("Failed to load integration: %s", e)
 
     async def set_active(self, integration_id: str, active: bool) -> None:
-        """Switch an integration on or off, and store that.
+        """Switch an integration on or off, and store that. One that is on
+        already keeps its connection.
 
-        Raises NotFound when there is no such integration."""
+        Raises NotFound when there is no such integration, and Conflict when
+        it could not be loaded."""
         ensure_writable(self._ledfx)
         integration = self.get_or_raise(integration_id)
-        if active:
+        if active and not integration.active:
             await integration.activate()
-        else:
+        elif integration.active and not active:
             await integration.deactivate()
         entry = self._entry(integration_id)
         if entry is not None:
@@ -371,17 +373,21 @@ class IntegrationManager(RegistryLoader[Integration]):
         return integration
 
     async def update(
-        self, integration_id: str, config: Mapping[str, object]
+        self,
+        integration_id: str,
+        config: Mapping[str, object],
+        *,
+        active: bool | None = None,
     ) -> Integration:
         """Give an integration a new config, and store it. The integration is
         rebuilt with its stored data (QLC+ events, Spotify triggers), and
-        started again if it is stored as active. config must already be
-        valid for the integration's type.
+        switched on or off as active says; None keeps what is stored. config
+        must already be valid for the integration's type.
 
         Raises NotFound when there is no such integration, or when it is
         removed or updated again while the old instance stops, and Conflict
-        when config renames it to another integration's name (nothing
-        changes then)."""
+        when it could not be loaded, or when config renames it to another
+        integration's name (nothing changes then)."""
         ensure_writable(self._ledfx)
         old_integration = self.get_or_raise(integration_id)
         new_name = old_integration.name_in(config)
@@ -409,10 +415,12 @@ class IntegrationManager(RegistryLoader[Integration]):
             config,
             data=None if entry is None else copy.deepcopy(entry.data),
         )
-        if stored_as_active:
+        switch_on = stored_as_active if active is None else active
+        if switch_on:
             await integration.activate()
         if entry is not None:
             entry.config = dict(config)
+            entry.active = switch_on
         self._save_change(integration_id)
         return integration
 
@@ -426,23 +434,29 @@ class IntegrationManager(RegistryLoader[Integration]):
         ensure_unique_name("integration", name, names, exclude_id=renamed_id)
 
     async def remove(self, integration_id: str) -> None:
-        """Delete an integration and its stored entry.
+        """Delete an integration and its stored entry, also one that could not
+        be loaded.
 
         Raises NotFound when there is no such integration."""
         ensure_writable(self._ledfx)
-        integration = self.get_or_raise(integration_id)
+        integration = self.get(integration_id)
+        if integration is None and self._entry(integration_id) is None:
+            raise NotFound("Integration", integration_id)
         # Unregistered and its entry removed in one step, before anything
         # awaits: while it stops, nothing can switch it back on, and an
         # integration added meanwhile under the freed id keeps its own
         # entry. The stop and clean-up below touch only this instance.
-        self.destroy(integration_id)
-        integration.release()
+        if integration is not None:
+            self.destroy(integration_id)
+            integration.release()
         self._ledfx.config.integrations = [
             entry
             for entry in self._ledfx.config.integrations
             if entry.id != integration_id
         ]
         self._save_change(integration_id, "removed")
+        if integration is None:
+            return
         if integration.active:
             await integration.deactivate_and_wait()
         await integration.on_delete()
@@ -497,10 +511,23 @@ class IntegrationManager(RegistryLoader[Integration]):
         return self.get_class(integration_type)
 
     def get_or_raise(self, integration_id: str) -> Integration:
+        """The integration; NotFound when there is none, and Conflict when it
+        is stored but could not be loaded (not_loaded)."""
         integration = self.get(integration_id)
-        if integration is None:
-            raise NotFound("Integration", integration_id)
-        return integration
+        if integration is not None:
+            return integration
+        if self._entry(integration_id) is not None:
+            raise Conflict(f"Integration {integration_id} could not be loaded")
+        raise NotFound("Integration", integration_id)
+
+    def not_loaded(self) -> list[IntegrationEntry]:
+        """The stored integrations that LedFx could not load: their type is not
+        there any more, or their settings are unusable."""
+        return [
+            entry
+            for entry in self._ledfx.config.integrations
+            if self.get(entry.id) is None
+        ]
 
     def get_of_type(
         self, integration_id: str, integration_class: type[_OneType]

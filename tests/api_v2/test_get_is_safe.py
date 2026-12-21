@@ -28,12 +28,14 @@ from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.core.router import RouteSpec, discover_routers
 from ledfx.configuration.models import (
     DeviceEntry,
+    IntegrationEntry,
     Scene,
     SendspinServerConfig,
     SnapcastServerConfig,
     Venue,
 )
 from ledfx.devices import DeviceManager
+from ledfx.integrations import IntegrationManager
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.scenes import SceneManager
 from ledfx.venues import VenueManager
@@ -55,6 +57,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "scene_id": "party",
     "server_id": "kitchen",
     "venue_id": "stage",
+    "integration_id": "broker",
 }
 
 # The only calls a GET may make on the fake core (the last name of each
@@ -128,6 +131,12 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     ]
     core.devices = DeviceManager(core, context_of_core(core))
     core.devices.create_from_config(core.config.devices)
+    core.config.integrations = [
+        IntegrationEntry(id="broker", type="mqtt", config={"name": "Broker"}),
+        IntegrationEntry(id="gone", type="gone", config={"name": "Gone"}),
+    ]
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config(core.config.integrations)
     add_virtual(
         core,
         "dj bird",
@@ -235,6 +244,8 @@ def test_layer_get_routes_are_discovered() -> None:
         "/now-playing",
         "/venues",
         "/venues/{venue_id}",
+        "/integrations",
+        "/integrations/{integration_id}",
     } <= {spec.path for spec in GET_ROUTES}
 
 

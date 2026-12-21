@@ -8,6 +8,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from ledfx.api.v2.models.ids import (
     DeviceIdParam,
+    IntegrationIdParam,
     JobIdParam,
     VirtualIdParam,
 )
@@ -25,6 +26,7 @@ from ledfx.utils import generate_id
 ID_PARAMS = [
     VirtualIdParam,
     DeviceIdParam,
+    IntegrationIdParam,
 ]
 UNUSUAL_IDS = ["dj bird", "Rainbow-lr", "bass_only", "Küche", "x" * 128]
 

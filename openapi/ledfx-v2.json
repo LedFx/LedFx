@@ -20464,6 +20464,442 @@
         "title": "InUseBy",
         "type": "object"
       },
+      "IntegrationConfigView_mqtt": {
+        "properties": {
+          "ip_address": {
+            "default": "127.0.0.1",
+            "description": "MQTT ip address",
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "name": {
+            "default": "MQTT",
+            "description": "Name of this integration instance and associated settings",
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 1883,
+            "description": "MQTT port",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "topic": {
+            "default": "",
+            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+            "title": "Topic",
+            "type": "string"
+          },
+          "username": {
+            "default": "",
+            "description": "MQTT username",
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "title": "IntegrationConfigView_mqtt",
+        "type": "object"
+      },
+      "IntegrationConfigView_mqtt_hass": {
+        "properties": {
+          "description": {
+            "default": "MQTT Integration with auto-discovery",
+            "description": "Internal Description",
+            "title": "Description",
+            "type": "string"
+          },
+          "ip_address": {
+            "default": "127.0.0.1",
+            "description": "MQTT ip address",
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "name": {
+            "default": "Home Assistant",
+            "description": "Name of this HomeAssistant instance",
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 1883,
+            "description": "MQTT port",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "topic": {
+            "default": "homeassistant",
+            "description": "HomeAssistant's discovery prefix",
+            "title": "Topic",
+            "type": "string"
+          },
+          "username": {
+            "default": "",
+            "description": "MQTT username",
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "title": "IntegrationConfigView_mqtt_hass",
+        "type": "object"
+      },
+      "IntegrationConfigView_qlc": {
+        "properties": {
+          "description": {
+            "default": "Web Api Integration for Q Light Controller Plus",
+            "description": "Description of this integration",
+            "title": "Description",
+            "type": "string"
+          },
+          "ip_address": {
+            "default": "127.0.0.1",
+            "description": "QLC+ ip address",
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "name": {
+            "default": "QLC+",
+            "description": "Name of this integration instance and associated settings",
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 9999,
+            "description": "QLC+ port",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "title": "IntegrationConfigView_qlc",
+        "type": "object"
+      },
+      "IntegrationConfigView_spotify": {
+        "properties": {
+          "description": {
+            "default": "Activate scenes with Spotify",
+            "description": "Description of this integration",
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "default": "Spotify",
+            "description": "Name of this integration instance and associated settings",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "IntegrationConfigView_spotify",
+        "type": "object"
+      },
+      "IntegrationConfig_mqtt": {
+        "additionalProperties": false,
+        "properties": {
+          "ip_address": {
+            "default": "127.0.0.1",
+            "description": "MQTT ip address",
+            "maxLength": 253,
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "name": {
+            "default": "MQTT",
+            "description": "Name of this integration instance and associated settings",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "description": "MQTT password",
+            "title": "Password"
+          },
+          "port": {
+            "default": 1883,
+            "description": "MQTT port",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "topic": {
+            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          },
+          "username": {
+            "default": "",
+            "description": "MQTT username",
+            "maxLength": 8192,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "title": "IntegrationConfig_mqtt",
+        "type": "object"
+      },
+      "IntegrationConfig_mqtt_Partial": {
+        "additionalProperties": false,
+        "properties": {
+          "ip_address": {
+            "description": "MQTT ip address",
+            "maxLength": 253,
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of this integration instance and associated settings",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MQTT password",
+            "title": "Password"
+          },
+          "port": {
+            "description": "MQTT port",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "topic": {
+            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          },
+          "username": {
+            "description": "MQTT username",
+            "maxLength": 8192,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "title": "IntegrationConfig_mqtt_Partial",
+        "type": "object"
+      },
+      "IntegrationConfig_mqtt_hass": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "MQTT Integration with auto-discovery",
+            "description": "Internal Description",
+            "maxLength": 8192,
+            "title": "Description",
+            "type": "string"
+          },
+          "ip_address": {
+            "default": "127.0.0.1",
+            "description": "MQTT ip address",
+            "maxLength": 253,
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "name": {
+            "default": "Home Assistant",
+            "description": "Name of this HomeAssistant instance",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "description": "MQTT password",
+            "title": "Password"
+          },
+          "port": {
+            "default": 1883,
+            "description": "MQTT port",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "topic": {
+            "default": "homeassistant",
+            "description": "HomeAssistant's discovery prefix",
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          },
+          "username": {
+            "default": "",
+            "description": "MQTT username",
+            "maxLength": 8192,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "title": "IntegrationConfig_mqtt_hass",
+        "type": "object"
+      },
+      "IntegrationConfig_qlc": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "Web Api Integration for Q Light Controller Plus",
+            "description": "Description of this integration",
+            "maxLength": 8192,
+            "title": "Description",
+            "type": "string"
+          },
+          "ip_address": {
+            "default": "127.0.0.1",
+            "description": "QLC+ ip address",
+            "maxLength": 253,
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "name": {
+            "default": "QLC+",
+            "description": "Name of this integration instance and associated settings",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 9999,
+            "description": "QLC+ port",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "title": "IntegrationConfig_qlc",
+        "type": "object"
+      },
+      "IntegrationConfig_spotify": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "Activate scenes with Spotify",
+            "description": "Description of this integration",
+            "maxLength": 8192,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "default": "Spotify",
+            "description": "Name of this integration instance and associated settings",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "IntegrationConfig_spotify",
+        "type": "object"
+      },
+      "IntegrationCreate": {
+        "additionalProperties": false,
+        "description": "POST /integrations. LedFx makes the id.",
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_mqtt"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_mqtt_hass"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_qlc"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_spotify"
+              }
+            ],
+            "title": "Config"
+          },
+          "type": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "config"
+        ],
+        "title": "IntegrationCreate",
+        "type": "object"
+      },
+      "IntegrationNotLoaded": {
+        "description": "A stored integration that LedFx could not load: its type is not there any\nmore, or its settings are unusable. LedFx can't tell which of its settings\nare secret, so it shows none. It can only be shown and deleted.",
+        "properties": {
+          "available": {
+            "const": false,
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type"
+        ],
+        "title": "IntegrationNotLoaded",
+        "type": "object"
+      },
       "IntegrationSchema": {
         "properties": {
           "beta": {
@@ -20501,6 +20937,288 @@
           "beta"
         ],
         "title": "IntegrationSchema",
+        "type": "object"
+      },
+      "IntegrationUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /integrations/{integration_id} (as Partial[IntegrationUpdate]): any\nof these.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_mqtt_Partial"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_mqtt_hass"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_qlc"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_spotify"
+              }
+            ],
+            "title": "Config"
+          }
+        },
+        "required": [
+          "config",
+          "active"
+        ],
+        "title": "IntegrationUpdate",
+        "type": "object"
+      },
+      "IntegrationUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /integrations/{integration_id} (as Partial[IntegrationUpdate]): any\nof these.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_mqtt_Partial"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_mqtt_hass"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_qlc"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_spotify"
+              }
+            ],
+            "title": "Config"
+          }
+        },
+        "title": "IntegrationUpdate",
+        "type": "object"
+      },
+      "Integration_mqtt": {
+        "properties": {
+          "active": {
+            "description": "Whether the integration is switched on",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "config": {
+            "$ref": "#/components/schemas/IntegrationConfigView_mqtt"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "secrets_set": {
+            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets Set",
+            "type": "array"
+          },
+          "status": {
+            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "enum": [
+              "disconnected",
+              "connected",
+              "disconnecting",
+              "connecting"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "const": "mqtt",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "status",
+          "secrets_set",
+          "type",
+          "config"
+        ],
+        "title": "Integration_mqtt",
+        "type": "object"
+      },
+      "Integration_mqtt_hass": {
+        "properties": {
+          "active": {
+            "description": "Whether the integration is switched on",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "config": {
+            "$ref": "#/components/schemas/IntegrationConfigView_mqtt_hass"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "secrets_set": {
+            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets Set",
+            "type": "array"
+          },
+          "status": {
+            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "enum": [
+              "disconnected",
+              "connected",
+              "disconnecting",
+              "connecting"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "const": "mqtt_hass",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "status",
+          "secrets_set",
+          "type",
+          "config"
+        ],
+        "title": "Integration_mqtt_hass",
+        "type": "object"
+      },
+      "Integration_qlc": {
+        "properties": {
+          "active": {
+            "description": "Whether the integration is switched on",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "config": {
+            "$ref": "#/components/schemas/IntegrationConfigView_qlc"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "secrets_set": {
+            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets Set",
+            "type": "array"
+          },
+          "status": {
+            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "enum": [
+              "disconnected",
+              "connected",
+              "disconnecting",
+              "connecting"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "const": "qlc",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "status",
+          "secrets_set",
+          "type",
+          "config"
+        ],
+        "title": "Integration_qlc",
+        "type": "object"
+      },
+      "Integration_spotify": {
+        "properties": {
+          "active": {
+            "description": "Whether the integration is switched on",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "config": {
+            "$ref": "#/components/schemas/IntegrationConfigView_spotify"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "secrets_set": {
+            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets Set",
+            "type": "array"
+          },
+          "status": {
+            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "enum": [
+              "disconnected",
+              "connected",
+              "disconnecting",
+              "connecting"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "const": "spotify",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active",
+          "status",
+          "secrets_set",
+          "type",
+          "config"
+        ],
+        "title": "Integration_spotify",
         "type": "object"
       },
       "Job": {
@@ -28244,6 +28962,547 @@
         "summary": "Rename a preset. Its id stays the same.",
         "tags": [
           "presets"
+        ]
+      }
+    },
+    "/api/v2/integrations": {
+      "get": {
+        "description": "Those that LedFx could not load come last, with available: false.",
+        "operationId": "list_integrations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "discriminator": {
+                          "mapping": {
+                            "mqtt": "#/components/schemas/Integration_mqtt",
+                            "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
+                            "qlc": "#/components/schemas/Integration_qlc",
+                            "spotify": "#/components/schemas/Integration_spotify"
+                          },
+                          "propertyName": "type"
+                        },
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/Integration_mqtt"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Integration_mqtt_hass"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Integration_qlc"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Integration_spotify"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/components/schemas/IntegrationNotLoaded"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the integrations.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "post": {
+        "description": "To switch it on, PATCH it with active: true. A name another integration has,\nignoring case and surrounding spaces, is a 409.",
+        "operationId": "create_integration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "discriminator": {
+                        "mapping": {
+                          "mqtt": "#/components/schemas/Integration_mqtt",
+                          "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
+                          "qlc": "#/components/schemas/Integration_qlc",
+                          "spotify": "#/components/schemas/Integration_spotify"
+                        },
+                        "propertyName": "type"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Integration_mqtt"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_mqtt_hass"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_qlc"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_spotify"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/IntegrationNotLoaded"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Add an integration, switched off.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v2/integrations/{integration_id}": {
+      "delete": {
+        "description": "One that is on closes its connection first.",
+        "operationId": "delete_integration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete an integration, and what it keeps: song triggers, event listeners.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "get": {
+        "operationId": "get_integration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "discriminator": {
+                        "mapping": {
+                          "mqtt": "#/components/schemas/Integration_mqtt",
+                          "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
+                          "qlc": "#/components/schemas/Integration_qlc",
+                          "spotify": "#/components/schemas/Integration_spotify"
+                        },
+                        "propertyName": "type"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Integration_mqtt"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_mqtt_hass"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_qlc"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_spotify"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/IntegrationNotLoaded"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get an integration.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "patch": {
+        "description": "Only what is sent changes, all or nothing. The settings are checked against\nthe integration's type; one the change leaves alone is kept even if it lies\noutside the bounds v2 accepts in a request. A secret that is not sent keeps\nits value; null clears it. A change of settings closes the connection of one\nthat is on, and opens it again with the new ones. The answer does not wait\nfor the connection: its status is then connecting.",
+        "operationId": "update_integration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "discriminator": {
+                        "mapping": {
+                          "mqtt": "#/components/schemas/Integration_mqtt",
+                          "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
+                          "qlc": "#/components/schemas/Integration_qlc",
+                          "spotify": "#/components/schemas/Integration_spotify"
+                        },
+                        "propertyName": "type"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Integration_mqtt"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_mqtt_hass"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_qlc"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_spotify"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/IntegrationNotLoaded"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change some of an integration's settings, or switch it on or off.",
+        "tags": [
+          "integrations"
         ]
       }
     },
@@ -36659,6 +37918,9 @@
     },
     {
       "name": "discovery"
+    },
+    {
+      "name": "integrations"
     },
     {
       "name": "jobs"
