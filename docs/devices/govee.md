@@ -127,7 +127,8 @@ Via the Add Device button in the Ledfx UI, select Govee.
 Input your desired device name in the Name field.
 
 Input number of segments as seen in the Govee app in the Pixels Count
-field, at most 255.
+field, at most 255. A light saved with more by an older LedFx loads with
+255.
 
 Input the IP address of the device in the IP Address field.
 
