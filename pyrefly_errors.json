@@ -9479,13 +9479,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/effects/temporal.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/temporal.py",
       "name": "implicit-any-parameter",
@@ -9497,13 +9490,6 @@
       "path": "ledfx/effects/temporal.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `TemporalEffect.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/temporal.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `join`",
       "severity": "error"
     },
     {
