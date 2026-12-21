@@ -3,60 +3,33 @@
 import inspect
 import json
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from http import HTTPStatus
 from typing import ClassVar
 
 from pydantic import BaseModel, TypeAdapter
-from pydantic.json_schema import (
-    GenerateJsonSchema,
-    JsonSchemaMode,
-    JsonSchemaValue,
-)
-from pydantic_core import core_schema, to_jsonable_python
-from typing_extensions import override
+from pydantic.json_schema import JsonSchemaMode, JsonSchemaValue
+from pydantic_core import to_jsonable_python
 
 from ledfx.api.v2.core.app import V2_PREFIX
 from ledfx.api.v2.core.binding import BoundRoute, BuildError
+from ledfx.api.v2.core.component_schemas import (
+    COMPONENT_REF,
+    SchemaInput,
+    check_component_names,
+    component_schemas,
+)
 from ledfx.api.v2.core.partial import partial_schema
 from ledfx.api.v2.core.problem import Problem
 from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.schema import strip_backend_keys
 
 OPENAPI_VERSION = "3.1.0"
-_REF = "#/components/schemas/{model}"
 _PROBLEM_REF = "#/components/schemas/Problem"
 _PLACEHOLDER = re.compile(r"{([^}/]+)}")
 _MUTATING = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 _NO_CONTENT = frozenset({204, 304})  # RFC 9110: these statuses never carry content
-# Core-schema node types that become named components. A tuple, not a set:
-# some nodes' "type" values are dicts, which a set lookup cannot hash.
-_NAMED = ("model", "dataclass", "typed-dict", "enum")
-
-_Input = tuple[str, JsonSchemaMode, TypeAdapter[object]]
 _REF_PREFIX = "#/components/schemas/"
-
-
-class _OpenResponses(GenerateJsonSchema):
-    """Response schemas stay open: a client that validates a response must not
-    reject a field added later. Request schemas stay closed."""
-
-    def _open(self, schema: JsonSchemaValue) -> JsonSchemaValue:
-        if self.mode == "serialization" and schema.get("additionalProperties") is False:
-            del schema["additionalProperties"]
-        return schema
-
-    @override
-    def model_schema(self, schema: core_schema.ModelSchema) -> JsonSchemaValue:
-        return self._open(super().model_schema(schema))
-
-    @override
-    def dataclass_schema(self, schema: core_schema.DataclassSchema) -> JsonSchemaValue:
-        return self._open(super().dataclass_schema(schema))
-
-    @override
-    def typed_dict_schema(self, schema: core_schema.TypedDictSchema) -> JsonSchemaValue:
-        return self._open(super().typed_dict_schema(schema))
 
 
 def build_openapi(routes: Sequence[BoundRoute], *, version: str) -> dict[str, object]:
@@ -67,9 +40,11 @@ def build_openapi(routes: Sequence[BoundRoute], *, version: str) -> dict[str, ob
 
 def _build(
     routes: Sequence[BoundRoute], version: str
-) -> tuple[dict[str, object], list[_Input]]:
+) -> tuple[dict[str, object], list[SchemaInput]]:
     routes = [r for r in routes if r.spec.in_schema]
-    inputs: list[_Input] = [("problem", "serialization", TypeAdapter[object](Problem))]
+    inputs: list[SchemaInput] = [
+        ("problem", "serialization", TypeAdapter[object](Problem))
+    ]
     for route in routes:
         op = route.operation_id
         if route.params_model is not None:
@@ -84,13 +59,7 @@ def _build(
             inputs.append((f"patch:{op}", "validation", patch))
         if route.return_adapter is not None:
             inputs.append((f"return:{op}", "serialization", route.return_adapter))
-    schemas, defs = TypeAdapter.json_schemas(
-        inputs, ref_template=_REF, schema_generator=_OpenResponses
-    )
-    # After json_schemas, which builds every adapter: one over a defer_build
-    # model holds a mock core_schema (not a dict) until then.
-    _check_component_names(adapter for _, _, adapter in inputs)
-    components: dict[str, JsonSchemaValue] = dict(defs.get("$defs", {}))
+    schemas, components = component_schemas(inputs)
 
     paths: dict[str, dict[str, object]] = {}
     for route in routes:
@@ -248,7 +217,7 @@ def _add_partial(
             raise BuildError(
                 f"component name {name + 'Partial'!r} is used by two different schemas"
             )
-    return {"$ref": _REF.format(model=f"{root_name}Partial")}
+    return {"$ref": COMPONENT_REF.format(model=f"{root_name}Partial")}
 
 
 def _with_refs(schema: JsonSchemaValue, renamed: dict[str, str]) -> JsonSchemaValue:
@@ -431,7 +400,7 @@ class _Builtins:
         spec, inputs = _build(routes, version)
         self.components = _components(spec)
         self.names: dict[str, type] = {}
-        _check_component_names((a for _, _, a in inputs), self.names)
+        check_component_names((a for _, _, a in inputs), self.names)
 
     @classmethod
     def of(cls, routes: Sequence[BoundRoute], version: str) -> "_Builtins":
@@ -471,7 +440,7 @@ def check_extension(
     component names are checked against the built-ins'."""
     base = _Builtins.of(builtins, version)
     spec, inputs = _build(extra, version)
-    _check_component_names((a for _, _, a in inputs), dict(base.names))
+    check_component_names((a for _, _, a in inputs), dict(base.names))
     for name, value in _components(spec).items():
         if base.components.get(name, value) != value:
             # One model can differ only by schema mode (an open response in
@@ -479,34 +448,3 @@ def check_extension(
             # names those apart, and it raises on a real clash.
             build_openapi([*builtins, *extra], version=version)
             return
-
-
-def _check_component_names(
-    adapters: Iterable[TypeAdapter[object]], seen: dict[str, type] | None = None
-) -> None:
-    """pydantic silently renames colliding components, so refuse them.
-    seen carries the names already taken (and receives the new ones)."""
-    seen = {} if seen is None else seen
-
-    def walk(node: object) -> None:
-        if isinstance(node, dict):
-            cls = node.get("cls")
-            if node.get("type") in _NAMED and isinstance(cls, type):
-                other = seen.setdefault(cls.__name__, cls)
-                if other is not cls:
-                    raise BuildError(
-                        f"component name {cls.__name__!r} is used by"
-                        f" {_qualname(other)} and {_qualname(cls)}"
-                    )
-            for value in node.values():
-                walk(value)
-        elif isinstance(node, (list, tuple)):
-            for value in node:
-                walk(value)
-
-    for adapter in adapters:
-        walk(adapter.core_schema)
-
-
-def _qualname(cls: type) -> str:
-    return f"{cls.__module__}.{cls.__qualname__}"
