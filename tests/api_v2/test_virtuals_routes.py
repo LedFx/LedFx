@@ -400,6 +400,19 @@ async def test_a_stored_setting_beyond_the_bounds_does_not_block_a_patch(
     assert (await (await v2_client.get(BIRD)).json())["config"]["grouping"] == 5000
 
 
+async def test_a_stored_setting_beyond_the_bounds_beside_half_an_emoji(
+    v2_client: Client,
+) -> None:
+    name = "灯 \ud83d"
+    virtual = add_virtual(core_of(v2_client), "cut", name, [])
+    virtual._config = replace_model(virtual.config, grouping=5000)  # v2 max 4096
+    resp = await v2_client.patch(f"{V}/cut", json={"config": {"rows": 2}})
+    assert resp.status == 200, await resp.text()
+    config = (await resp.json())["config"]
+    assert (config["name"], config["grouping"], config["rows"]) == (name, 5000, 2)
+    assert (virtual.config.name, virtual.config.grouping) == (name, 5000)
+
+
 @pytest.mark.filterwarnings("ignore:Pydantic serializer warnings")
 async def test_a_stored_setting_of_the_wrong_type_is_still_a_409(
     v2_client: Client,

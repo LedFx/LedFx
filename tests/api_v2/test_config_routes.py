@@ -255,6 +255,36 @@ async def test_a_stored_value_beyond_the_bounds_can_be_read(
     assert (read.status, changed.status) == (200, 200)
 
 
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"host": "ledfx\ud83d"},
+        {"allowed_hosts": ["ledfx", "灯\ud83d😀"]},
+        {
+            "melbank_collection": [
+                {"id": melbank_id, "config": {"name": "Low \ud83d"}}
+                for melbank_id in ("low", "mid", "high")
+            ]
+        },
+    ],
+    ids=["text", "list", "melbank"],
+)
+async def test_half_an_emoji_in_a_setting_stands_nothing_in_the_way(
+    v2_client: Client, config: dict[str, object]
+) -> None:
+    core_of(v2_client).settings.update(config)
+    [name] = config
+    stored_before = core_of(v2_client).config.model_dump(mode="json")[name]
+
+    read = await v2_client.get(CONFIG)
+    changed = await v2_client.patch(CONFIG, json={"global_brightness": 0.5})
+
+    assert (read.status, changed.status) == (200, 200)
+    assert (await read.json())[name] == stored_before
+    assert (await changed.json())["config"][name] == stored_before
+    assert core_of(v2_client).config.model_dump(mode="json")[name] == stored_before
+
+
 async def test_patch_is_refused_in_safe_mode(v2_client: Client) -> None:
     enter_safe_mode(core_of(v2_client))
 

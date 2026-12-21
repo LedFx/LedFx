@@ -718,6 +718,26 @@ async def test_a_stored_setting_beyond_the_bounds_is_kept(v2_client: Client) -> 
     assert (config["center_offset"], config["pixel_count"]) == (5_000_000, 8)
 
 
+@pytest.mark.parametrize(
+    "stored",
+    [
+        {"name": "Desk \ud83d", "center_offset": 5_000_000},
+        {"name": "\ud83d" * 200, "center_offset": 1},
+    ],
+    ids=["beside it", "in it"],
+)
+async def test_a_stored_setting_beyond_the_bounds_and_half_an_emoji_are_kept(
+    v2_client: Client, stored: dict[str, object]
+) -> None:
+    device = core_of(v2_client).devices.get(DESK)
+    device.update_config(stored)
+    resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"pixel_count": 8}})
+    assert resp.status == 200, await resp.text()
+    config = (await resp.json())["config"]
+    assert {name: config[name] for name in stored} == stored
+    assert (device.name, device.config.pixel_count) == (stored["name"], 8)
+
+
 async def test_a_stored_name_beyond_the_bound_is_kept(v2_client: Client) -> None:
     """Unlike center_offset, a device can't do without a name."""
     long_name = "a" * 200

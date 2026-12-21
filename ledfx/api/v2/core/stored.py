@@ -1,11 +1,11 @@
-"""Validating what LedFx has stored, as a PATCH does."""
+"""Validating what LedFx has stored, to show it or to apply a PATCH to it."""
 
 import json
 from collections.abc import Mapping
 from enum import Enum
 from typing import TypeVar
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 
 M = TypeVar("M", bound=BaseModel)
 
@@ -29,6 +29,18 @@ def validate_stored(
     return valid if readable == text else _with_halves(valid)
 
 
+def validate_stored_dict(
+    adapter: TypeAdapter[dict[str, object]], data: Mapping[str, object]
+) -> dict[str, object]:
+    """validate_stored for a TypedDict."""
+    text = json.dumps(data, ensure_ascii=False)
+    readable = text.translate(_STAND_IN)
+    valid = adapter.validate_json(readable, strict=True)
+    if readable == text:
+        return valid
+    return {name: _value_with_halves(value) for name, value in valid.items()}
+
+
 def _with_halves(model: M) -> M:
     """A copy of model with its half emojis back."""
     values = {name: getattr(model, name) for name in model.model_fields_set}
@@ -38,6 +50,9 @@ def _with_halves(model: M) -> M:
 
 
 def _value_with_halves(value: object) -> object:
+    """Leaves a tuple, a set, a SecretStr and the name of an extra field as they
+    are, stand-ins and all: no stored model that v2 shows or changes has text
+    there. One that gets it needs a case here."""
     match value:
         case BaseModel():
             return _with_halves(value)
