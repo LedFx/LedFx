@@ -79,7 +79,7 @@ def test_default_device_is_first_valid_source(tmp_path: Path) -> None:
         from ledfx.api.websocket import WEB_AUDIO_CLIENTS
         from ledfx.effects.audio import AudioInputSource
 
-        WEB_AUDIO_CLIENTS.add("browser-tab")
+        WEB_AUDIO_CLIENTS["browser-tab"] = None
         devices = AudioInputSource.query_devices()
         index = AudioInputSource.default_device_index()
         assert index is not None, devices

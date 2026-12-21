@@ -98,6 +98,7 @@ def _build(
         paths.setdefault(path, {})[route.spec.method.lower()] = _operation(
             route, schemas, components
         )
+    paths, components = _share_open_halves(paths, components)
     spec: dict[str, object] = {
         "openapi": OPENAPI_VERSION,
         "info": {
@@ -210,8 +211,8 @@ def _add_partial(
     """Register partial_schema(model) as <Name>Partial.
 
     A $def the partial schema leaves unchanged reuses the existing component
-    (an enum, say); only changed defs, and defs that refer to one, get a
-    Partial copy.
+    (an enum, say, or the -Input half of a model pydantic split); only changed
+    defs, and defs that refer to one, get a Partial copy.
     """
     raw = json.loads(json.dumps(partial_schema(model)).replace("#/$defs/", _REF_PREFIX))
     defs: dict[str, JsonSchemaValue] = raw.pop("$defs", {})
@@ -220,30 +221,198 @@ def _add_partial(
         root_name = raw["$ref"].removeprefix(_REF_PREFIX)
         raw = defs.pop(root_name)
     defs[root_name] = raw
-    changed = {
-        name
-        for name, value in defs.items()
-        if name == root_name or components.get(name) != value
+    existing = {
+        name: component
+        for name in defs
+        if name != root_name
+        and (component := _request_component(name, components)) is not None
     }
+    reused = {
+        name: component
+        for name, component in existing.items()
+        if components[component] == _with_refs(defs[name], existing)
+    }
+    changed = set(defs) - set(reused)
     while grew := {
         name
         for name, value in defs.items()
-        if name not in changed
-        and any(f'"{_REF_PREFIX}{c}"' in json.dumps(value) for c in changed)
+        if name not in changed and not _refs(value).isdisjoint(changed)
     }:
         changed |= grew
+    renamed = {other: f"{other}Partial" for other in changed} | {
+        other: component for other, component in reused.items() if other not in changed
+    }
     for name in changed:
-        text = json.dumps(defs[name])
-        for other in changed:
-            text = text.replace(
-                f'"{_REF_PREFIX}{other}"', f'"{_REF_PREFIX}{other}Partial"'
-            )
-        value = json.loads(text)
+        value = _with_refs(defs[name], renamed)
         if components.setdefault(f"{name}Partial", value) != value:
             raise BuildError(
                 f"component name {name + 'Partial'!r} is used by two different schemas"
             )
     return {"$ref": _REF.format(model=f"{root_name}Partial")}
+
+
+def _with_refs(schema: JsonSchemaValue, renamed: dict[str, str]) -> JsonSchemaValue:
+    """schema with each $ref to a key of renamed pointed at its value, and
+    each discriminator mapping target with it. Only those change (a string
+    default equal to a ref stays), and each is looked up once (a value is
+    never renamed again)."""
+
+    def rewrite(node: object) -> object:
+        if isinstance(node, dict):
+            return {key: rewrite_entry(key, value) for key, value in node.items()}
+        if isinstance(node, list):
+            return [rewrite(value) for value in node]
+        return node
+
+    def rewrite_entry(key: str, value: object) -> object:
+        if key == "$ref":
+            return _renamed_ref(value, renamed)
+        if key == "discriminator" and isinstance(value, dict):
+            mapping = value.get("mapping")
+            if isinstance(mapping, dict):
+                targets = {
+                    tag: _renamed_ref(ref, renamed) for tag, ref in mapping.items()
+                }
+                return {**value, "mapping": targets}
+        return rewrite(value)
+
+    return as_dict(rewrite(schema))
+
+
+def _renamed_ref(ref: object, renamed: dict[str, str]) -> object:
+    if isinstance(ref, str) and ref.startswith(_REF_PREFIX):
+        name = ref.removeprefix(_REF_PREFIX)
+        if name in renamed:
+            return _REF_PREFIX + renamed[name]
+    return ref
+
+
+def _refs(schema: object) -> set[str]:
+    """The component names schema's $refs point at."""
+    if isinstance(schema, dict):
+        found = {
+            ref.removeprefix(_REF_PREFIX)
+            for key, ref in schema.items()
+            if key == "$ref" and isinstance(ref, str) and ref.startswith(_REF_PREFIX)
+        }
+        return found.union(*(_refs(value) for value in schema.values()))
+    if isinstance(schema, list):
+        return set().union(*(_refs(value) for value in schema))
+    return set()
+
+
+def _request_component(name: str, components: dict[str, JsonSchemaValue]) -> str | None:
+    """The component of a request's def named name: name itself, or name-Input
+    when pydantic split the model because a response serializes it
+    differently. None when there is neither."""
+    for component in (name, f"{name}-Input"):
+        if component in components:
+            return component
+    return None
+
+
+def _share_open_halves(
+    paths: dict[str, dict[str, object]], components: dict[str, JsonSchemaValue]
+) -> tuple[dict[str, dict[str, object]], dict[str, JsonSchemaValue]]:
+    """paths and components with one component per model that pydantic split
+    only because responses are open (#2039).
+
+    Such a model's X-Input is X-Output plus "additionalProperties": false.
+    They become one open component, X: a response refers to it as it is,
+    and a request closes it where it refers to it, with
+    "unevaluatedProperties": false beside the $ref (OpenAPI 3.1 is JSON
+    Schema 2020-12, where that sees the properties the $ref declares). A
+    model keeps both halves when another schema already has the name X (a
+    PATCH body's partial copy, say).
+    """
+    shared = {
+        name.removesuffix(_SPLIT_INPUT)
+        for name, schema in components.items()
+        if name.endswith(_SPLIT_INPUT)
+        and name.removesuffix(_SPLIT_INPUT) not in components
+        and _closed_copy_of(schema, components.get(_output_half(name)))
+    }
+    halves = _SharedHalves(shared)
+    merged: dict[str, JsonSchemaValue] = {}
+    for name, schema in components.items():
+        model = halves.model_of(name)
+        if model is None:
+            merged[name] = halves.rewrite(schema)
+        elif name.endswith(_SPLIT_INPUT):
+            merged[model] = halves.rewrite(components[_output_half(name)])
+    rewritten = {path: halves.rewrite(item) for path, item in paths.items()}
+    return rewritten, merged
+
+
+_SPLIT_INPUT = "-Input"
+_SPLIT_OUTPUT = "-Output"
+
+
+def _output_half(input_name: str) -> str:
+    return input_name.removesuffix(_SPLIT_INPUT) + _SPLIT_OUTPUT
+
+
+def _closed_copy_of(request: JsonSchemaValue, response: JsonSchemaValue | None) -> bool:
+    """Is request exactly response with "additionalProperties": false added?"""
+    if response is None or request.get("additionalProperties") is not False:
+        return False
+    return {k: v for k, v in request.items() if k != "additionalProperties"} == response
+
+
+class _SharedHalves:
+    """Rewrites refs to either half of a shared model to the one component."""
+
+    def __init__(self, models: set[str]) -> None:
+        self._models = models
+
+    def model_of(self, name: str) -> str | None:
+        """The shared model name is a half of, else None."""
+        for suffix in (_SPLIT_INPUT, _SPLIT_OUTPUT):
+            model = name.removesuffix(suffix)
+            if model != name and model in self._models:
+                return model
+        return None
+
+    def rewrite(self, node: JsonSchemaValue) -> JsonSchemaValue:
+        return as_dict(self._rewrite(node))
+
+    def _rewrite(self, node: object) -> object:
+        if isinstance(node, list):
+            return [self._rewrite(value) for value in node]
+        if not isinstance(node, dict):
+            return node
+        out: dict[str, object] = {}
+        for key, value in node.items():
+            if key == "$ref" and isinstance(value, str):
+                out[key] = self._shared_ref(value)
+                if self._is_request_half(value):
+                    out["unevaluatedProperties"] = False
+            elif key == "discriminator" and isinstance(value, dict):
+                out[key] = self._discriminator(value)
+            else:
+                out[key] = self._rewrite(value)
+        return out
+
+    def _shared_ref(self, ref: str) -> str:
+        model = self.model_of(ref.removeprefix(_REF_PREFIX))
+        return ref if model is None else _REF_PREFIX + model
+
+    def _is_request_half(self, ref: str) -> bool:
+        name = ref.removeprefix(_REF_PREFIX)
+        return name.endswith(_SPLIT_INPUT) and self.model_of(name) is not None
+
+    def _discriminator(self, discriminator: dict[str, object]) -> object:
+        """A discriminator object with its mapping targets renamed, or a
+        property named discriminator, rewritten like any other schema."""
+        rewritten = self._rewrite(discriminator)
+        mapping = discriminator.get("mapping")
+        if not isinstance(rewritten, dict) or not isinstance(mapping, dict):
+            return rewritten
+        targets = {
+            tag: self._shared_ref(ref) if isinstance(ref, str) else ref
+            for tag, ref in mapping.items()
+        }
+        return {**rewritten, "mapping": targets}
 
 
 def _is_array(schema: JsonSchemaValue) -> bool:

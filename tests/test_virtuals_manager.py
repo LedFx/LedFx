@@ -13,7 +13,6 @@ from ledfx.configuration.models import (
     GlobalEffectUpdate,
     Highlight,
     OneshotParams,
-    Scene,
     Segment,
     SetEffectAllResult,
     VirtualConfig,
@@ -25,6 +24,7 @@ from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import GlobalPauseEvent, VirtualConfigUpdateEvent
 from ledfx.transitions import Transitions
 from ledfx.virtuals import (
+    MAX_ONESHOTS_PER_VIRTUAL,
     EffectRejected,
     Virtual,
     VirtualChanges,
@@ -117,7 +117,8 @@ def test_get_or_raise(ledfx: MagicMock) -> None:
 def test_add_stores_saves_and_fires(ledfx: MagicMock) -> None:
     virtual = ledfx.virtuals.add(VirtualConfig(name="Küche"))
     assert virtual.id == "k-che"
-    assert ledfx.virtuals.add(VirtualConfig(name="Küche")).id == "k-che-1"
+    # Another name that gives the same id.
+    assert ledfx.virtuals.add(VirtualConfig(name="K che")).id == "k-che-1"
     assert entry_ids(ledfx)[-2:] == ["k-che", "k-che-1"]
     assert ledfx.config.virtuals[-2].config is virtual.config
     ledfx.config_store.request_save.assert_called()
@@ -137,7 +138,9 @@ def test_add_refuses_a_reserved_id(ledfx: MagicMock, name: str) -> None:
 
 
 def test_a_generated_id_is_at_most_128_characters(ledfx: MagicMock) -> None:
-    ids = [ledfx.virtuals.add(VirtualConfig(name="a" * 300)).id for _ in range(12)]
+    # Names that differ only past the 128th character give the same id.
+    names = ["a" * 300 + str(number) for number in range(12)]
+    ids = [ledfx.virtuals.add(VirtualConfig(name=name)).id for name in names]
     assert len(set(ids)) == 12
     assert {len(i) for i in ids} == {128}
     assert ids[0] == "a" * 128
@@ -283,17 +286,12 @@ def test_set_active_without_segments_is_a_conflict(ledfx: MagicMock) -> None:
 def test_remove_drops_the_entry_then_announces_the_removal(
     ledfx: MagicMock,
 ) -> None:
-    """The SceneManager hears VirtualRemovedEvent and forgets the virtual
-    itself: the VirtualManager leaves the scenes' entries alone."""
-    ledfx.config.scenes["s"] = Scene.model_validate(
-        {"name": "S", "virtuals": {"dj bird": {"type": "singleColor", "config": {}}}}
-    )
+    """One save, before any listener hears of the removal."""
     record = saves_and_removals(ledfx)
     ledfx.virtuals.remove(BIRD)
     assert ledfx.virtuals.get(BIRD) is None
     assert "dj bird" not in entry_ids(ledfx)
     assert record == ["save", "removed dj bird"]
-    assert "dj bird" in ledfx.config.scenes["s"].virtuals
 
 
 def test_remove_device_virtual_removes_its_device(ledfx: MagicMock) -> None:
@@ -847,6 +845,44 @@ def test_oneshot_one_and_all(ledfx: MagicMock) -> None:
     assert ledfx.virtuals.clear_oneshots(BIRD) is True
     assert flashes(ledfx, "dj bird") == []
     assert ledfx.virtuals.clear_oneshots(MIRROR) is False
+
+
+def test_a_virtual_runs_at_most_max_oneshots(ledfx: MagicMock) -> None:
+    params = OneshotParams(hold_ms=60000)
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    for _ in range(MAX_ONESHOTS_PER_VIRTUAL):
+        ledfx.virtuals.oneshot(BIRD, params)
+    with pytest.raises(
+        Conflict, match=f"Virtual dj bird already runs {MAX_ONESHOTS_PER_VIRTUAL}"
+    ):
+        ledfx.virtuals.oneshot(BIRD, params)
+    ledfx.virtuals.oneshot(None, params)  # a full virtual is passed over
+    assert len(flashes(ledfx, "dj bird")) == MAX_ONESHOTS_PER_VIRTUAL
+    # Ended flashes no longer count, even before a frame removes them.
+    ledfx.virtuals.clear_oneshots(BIRD)
+    ledfx.virtuals.oneshot(BIRD, params)
+    assert len(flashes(ledfx, "dj bird")) == 1
+
+
+def test_ended_flashes_free_their_place_without_a_frame(ledfx: MagicMock) -> None:
+    # No render thread here, as when rendering is paused: no frame advances
+    # the flashes, so add_oneshot must see that these have ended.
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    for _ in range(MAX_ONESHOTS_PER_VIRTUAL):
+        ledfx.virtuals.oneshot(BIRD, OneshotParams())  # a zero-length envelope
+    ledfx.virtuals.oneshot(BIRD, OneshotParams(hold_ms=60000))
+    assert len(ledfx.virtuals.get(BIRD).oneshots) == 1
+
+
+def test_cleared_flashes_do_not_pile_up_without_a_frame(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    params = OneshotParams(hold_ms=60000)
+    for _ in range(3):
+        for _ in range(MAX_ONESHOTS_PER_VIRTUAL):
+            ledfx.virtuals.oneshot(BIRD, params)
+        ledfx.virtuals.clear_oneshots(BIRD)
+    ledfx.virtuals.oneshot(BIRD, params)
+    assert len(ledfx.virtuals.get(BIRD).oneshots) == 1
 
 
 @pytest.mark.parametrize("brightness", [-0.1, 3, float("nan")])

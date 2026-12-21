@@ -575,13 +575,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`shutdown_handler` is missing an annotation for parameter `e`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/api/notification.py",
       "name": "implicit-any-parameter",
@@ -883,13 +876,6 @@
       "severity": "error"
     },
     {
-      "column": 20,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 26,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-attribute",
@@ -918,20 +904,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send_error` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send_event` is missing an annotation for parameter `event`",
-      "severity": "error"
-    },
-    {
       "column": 28,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
@@ -939,66 +911,10 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`shutdown_handler` is missing an annotation for parameter `e`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_name_exists` is missing an annotation for parameter `name`",
-      "severity": "error"
-    },
-    {
-      "column": 40,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_name_exists` is missing an annotation for parameter `exclude_uuid`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `dict[str, dict[str, Any]]`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `dict[str, dict[str, Any]]`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_client_info_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
-      "severity": "error"
-    },
-    {
       "column": 48,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`update_client_info_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `dict[str, dict[str, Any]]`",
       "severity": "error"
     },
     {
@@ -1037,45 +953,10 @@
       "severity": "error"
     },
     {
-      "column": 53,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
-      "severity": "error"
-    },
-    {
-      "column": 69,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `sender_uuid` with type `str` in function `WebsocketConnection._filter_targets`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `sender_uuid` with type `str` in function `ledfx.events.ClientBroadcastEvent.__init__`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/api/websocket.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
-      "severity": "error"
-    },
-    {
       "column": 39,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`subscribe_event_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`notify_websocket` is missing an annotation for parameter `event`",
       "severity": "error"
     },
     {
@@ -1114,24 +995,10 @@
       "severity": "error"
     },
     {
-      "column": 36,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-assignment",
-      "concise_description": "`ndarray[tuple[int], dtype[floating[_32Bit]]]` is not assignable to attribute `data` with type `Never`",
-      "severity": "error"
-    },
-    {
       "column": 48,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`audio_stream_data_base64_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 40,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-assignment",
-      "concise_description": "`ndarray[tuple[Any, ...], dtype[floating[_32Bit]]]` is not assignable to attribute `data` with type `Never`",
       "severity": "error"
     },
     {
@@ -1146,13 +1013,6 @@
       "path": "ledfx/api/websocket.py",
       "name": "bad-argument-type",
       "concise_description": "Argument `list[Any]` is not assignable to parameter `shape` with type `tuple[Unknown, ...]` in function `ledfx.events.FrontendVisualiserDataEvent.__init__`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `client_id` with type `str` in function `ledfx.events.FrontendVisualiserDataEvent.__init__`",
       "severity": "error"
     },
     {
@@ -1702,13 +1562,6 @@
       "severity": "error"
     },
     {
-      "column": 31,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-attribute",
@@ -1723,24 +1576,10 @@
       "severity": "error"
     },
     {
-      "column": 29,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`update_config` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`update_pixels` is missing an annotation for parameter `virtual_id`",
       "severity": "error"
     },
     {
@@ -1751,38 +1590,10 @@
       "severity": "error"
     },
     {
-      "column": 25,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
       "column": 28,
       "path": "ledfx/devices/__init__.py",
       "name": "no-matching-overload",
       "concise_description": "No matching overload found for function `numpy._core.numeric.roll` called with arguments: (Unknown | None, Unknown, axis=Literal[0])",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
       "severity": "error"
     },
     {
@@ -1797,13 +1608,6 @@
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`_cleanup_virtual_from_scenes` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`sub_v` is missing an annotation for parameter `name`",
       "severity": "error"
     },
     {
@@ -1828,20 +1632,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/devices/__init__.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `NetworkedDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`activate` is missing an annotation for parameter `args`",
-      "severity": "error"
-    },
-    {
       "column": 33,
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
@@ -1856,45 +1646,10 @@
       "severity": "error"
     },
     {
-      "column": 31,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 23,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/__init__.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `SerialDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/__init__.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `SerialDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_shutdown` is missing an annotation for parameter `e`",
       "severity": "error"
     },
     {
@@ -1916,27 +1671,6 @@
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`add_new_device` is missing an annotation for parameter `device_config`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unbound-name",
-      "concise_description": "`wled_name` may be uninitialized",
-      "severity": "error"
-    },
-    {
-      "column": 50,
-      "path": "ledfx/devices/__init__.py",
-      "name": "unbound-name",
-      "concise_description": "`led_info` may be uninitialized",
-      "severity": "error"
-    },
-    {
-      "column": 41,
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_wleds_sync_mode` is missing an annotation for parameter `mode`",
       "severity": "error"
     },
     {
@@ -2129,346 +1863,10 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/devices/adalight.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/adalight.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/adalight.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/devices/adalight.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `write`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/ddp.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/ddp.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/ddp.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `DDPDevice.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/dummy.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/dummy.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/e131.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/e131.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/e131.py",
-      "name": "bad-override",
-      "concise_description": "Class member `E131Device.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/e131.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `E131Device.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/e131.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `E131Device.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send_udp` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send_udp` is missing an annotation for parameter `port`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `sendto`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_brightness` is missing an annotation for parameter `value`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `Govee.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Govee.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `Govee.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/govee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `settimeout`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `recvfrom`",
-      "severity": "error"
-    },
-    {
       "column": 15,
       "path": "ledfx/devices/govee.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Govee.async_initialize` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 22,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of type `LaunchpadLPX | LaunchpadMiniMk3 | LaunchpadMk2 | LaunchpadPro | LaunchpadProMk3 | LaunchpadS | int | str` has no attribute `layout`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of type `LaunchpadLPX | LaunchpadMiniMk3 | LaunchpadMk2 | LaunchpadPro | LaunchpadProMk3 | LaunchpadS | int | str` has no attribute `segments`",
-      "severity": "error"
-    },
-    {
-      "column": 12,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "bad-return",
-      "concise_description": "Returned type `None` is not assignable to declared return type `dict[Unknown, Unknown]`",
-      "severity": "error"
-    },
-    {
-      "column": 18,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`dump_methods` is missing an annotation for parameter `instance`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `LaunchpadDevice.CONFIG_SCHEMA` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 19,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 19,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `LaunchpadDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 23,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "bad-assignment",
-      "concise_description": "`None` is not assignable to attribute `lp` with type `Never`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `LaunchpadDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `segments`",
-      "severity": "error"
-    },
-    {
-      "column": 16,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `Check`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of type `LaunchpadLPX | LaunchpadMiniMk3 | LaunchpadMk2 | LaunchpadPro | LaunchpadProMk3 | LaunchpadS | int | str` has no attribute `Open`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "bad-return",
-      "concise_description": "Returned type `LaunchpadLPX | LaunchpadMiniMk3 | LaunchpadMk2 | LaunchpadPro | LaunchpadProMk3 | LaunchpadS | int | str` is not assignable to declared return type `str`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "bad-return",
-      "concise_description": "Returned type `None` is not assignable to declared return type `str`",
-      "severity": "error"
-    },
-    {
-      "column": 16,
-      "path": "ledfx/devices/launchpad.py",
-      "name": "bad-return",
-      "concise_description": "Returned type `None` is not assignable to declared return type `str`",
       "severity": "error"
     },
     {
@@ -3669,167 +3067,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 22,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/devices/lifx.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `LifxDevice.async_initialize` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/lifx.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `LifxDevice.pixel_count` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_build_permutation` is missing an annotation for parameter `tiles`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_collect_tile_info` is missing an annotation for parameter `tiles`",
-      "severity": "error"
-    },
-    {
-      "column": 60,
-      "path": "ledfx/devices/lifx.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `CeilingLight | HevLight | InfraredLight | Light | MatrixLight | MultiZoneLight` is not assignable to parameter `device` with type `MatrixLight` in function `lifx.animation.animator.Animator.for_matrix`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/devices/lifx.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `canvas_width`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/devices/lifx.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `canvas_height`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/devices/lifx.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `pixel_count`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/lifx.py",
-      "name": "bad-override",
-      "concise_description": "Class member `LifxDevice.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/lifx.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `LifxDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/lifx.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `LifxDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_async_flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_flush_light` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `NanoleafDevice.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/devices/nanoleaf.py",
       "name": "implicit-any-parameter",
@@ -3837,115 +3074,10 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "bad-override",
-      "concise_description": "Class member `NanoleafDevice.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `NanoleafDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `NanoleafDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/nanoleaf.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
       "column": 15,
       "path": "ledfx/devices/nanoleaf.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `NanoleafDevice.async_initialize` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/open_pixel_control.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenPixelControl.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/open_pixel_control.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenPixelControl.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "bad-override",
-      "concise_description": "Class member `OpenRGB.CONFIG_SCHEMA` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenRGB.CONFIG_SCHEMA` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "bad-override",
-      "concise_description": "Class member `OpenRGB.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenRGB.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `OpenRGB.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `sock` with type `socket` in function `OpenRGB.send_out`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/devices/openrgb.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `OpenRGBClient` has no attribute `id`",
       "severity": "error"
     },
     {
@@ -3963,90 +3095,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `RPI_WS281X.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `RPI_WS281X.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `RPI_WS281X.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`color_func` is missing an annotation for parameter `c`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/devices/rpi_ws281x.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`color_func` is missing an annotation for parameter `c`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/devices/twinkly_squares.py",
       "name": "missing-override-decorator",
@@ -4058,27 +3106,6 @@
       "path": "ledfx/devices/twinkly_squares.py",
       "name": "implicit-any-parameter",
       "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `set_rt_frame_socket`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/twinkly_squares.py",
-      "name": "bad-override",
-      "concise_description": "Class member `TwinklySquaresDevice.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -4135,125 +3162,6 @@
       "path": "ledfx/devices/utils/rgbw_conversion.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `white_mode`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/wled.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/wled.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/devices/wled.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "bad-override",
-      "concise_description": "Class member `WLEDDevice.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.resolve_address` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/wled.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.add_postamble` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/devices/wled.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `WLEDDevice.async_initialize` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/devices/zengee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/devices/zengee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/zengee.py",
-      "name": "bad-override",
-      "concise_description": "Class member `ZenggeDevice.activate` overrides parent class `NetworkedDevice` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/zengee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `ZenggeDevice.activate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/devices/zengee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `ZenggeDevice.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/devices/zengee.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`flush` is missing an annotation for parameter `data`",
       "severity": "error"
     },
     {
@@ -4558,13 +3466,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/effects/audio.py",
-      "name": "read-only",
-      "concise_description": "Cannot set field `_callbacks`",
-      "severity": "error"
-    },
-    {
       "column": 28,
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-parameter",
@@ -4576,27 +3477,6 @@
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-parameter",
       "concise_description": "`update_config` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/effects/audio.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `digital_filter` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/audio.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `pvoc` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/effects/audio.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `cvec` in module `aubio`",
       "severity": "error"
     },
     {
@@ -4618,20 +3498,6 @@
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-parameter",
       "concise_description": "`open_audio_stream` is missing an annotation for parameter `device_idx`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/audio.py",
-      "name": "bad-assignment",
-      "concise_description": "`WebAudioStream` is not assignable to attribute `ACTIVE_AUDIO_STREAM` with type `None`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/effects/audio.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `InputStream`",
       "severity": "error"
     },
     {
@@ -6966,41 +5832,6 @@
       "severity": "error"
     },
     {
-      "column": 46,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `size`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of type `Image | ImageFile | None` has no attribute `n_frames`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `seek`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `convert`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `close`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/glitch.py",
       "name": "missing-override-decorator",
@@ -7512,52 +6343,10 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "ledfx/effects/imagespin.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `rotate`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/imagespin.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `thumbnail`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/imagespin.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Image | ImageFile | Unknown | None` is not assignable to parameter `im` with type `Image | float | str | tuple[float, ...]` in function `PIL.Image.Image.paste`",
-      "severity": "error"
-    },
-    {
-      "column": 41,
-      "path": "ledfx/effects/imagespin.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `width`",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "ledfx/effects/imagespin.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `height`",
-      "severity": "error"
-    },
-    {
       "column": 5,
       "path": "ledfx/effects/keybeat2d.py",
       "name": "bad-override",
       "concise_description": "Class member `Keybeat2d.HIDDEN_KEYS` overrides parent class `GifBase` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 16,
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
       "severity": "error"
     },
     {
@@ -7593,27 +6382,6 @@
       "path": "ledfx/effects/keybeat2d.py",
       "name": "implicit-any-parameter",
       "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 47,
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Image | ImageFile | None` is not assignable to parameter `im` with type `Image` in function `PIL.ImageSequence.Iterator.__init__`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `close`",
       "severity": "error"
     },
     {
@@ -8128,111 +6896,6 @@
       "severity": "error"
     },
     {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 18,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `meltohz` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 18,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `meltohz` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `hztomel` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 18,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `meltohz` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
       "column": 32,
       "path": "ledfx/effects/melbank.py",
       "name": "implicit-any-parameter",
@@ -8244,13 +6907,6 @@
       "path": "ledfx/effects/melbank.py",
       "name": "implicit-any-parameter",
       "concise_description": "`scott_to_hertz` is missing an annotation for parameter `scott`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
       "severity": "error"
     },
     {
@@ -8268,45 +6924,10 @@
       "severity": "error"
     },
     {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/melbank.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `filterbank` in module `aubio`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/melbank.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__call__` is missing an annotation for parameter `frequency_domain`",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "ledfx/effects/melbank.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__call__` is missing an annotation for parameter `filter_banks`",
-      "severity": "error"
-    },
-    {
-      "column": 56,
-      "path": "ledfx/effects/melbank.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__call__` is missing an annotation for parameter `filter_banks_filtered`",
       "severity": "error"
     },
     {
@@ -12300,13 +10921,6 @@
       "severity": "error"
     },
     {
-      "column": 35,
-      "path": "ledfx/http_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`start_tcpsite` is missing an annotation for parameter `ssl_context`",
-      "severity": "error"
-    },
-    {
       "column": 34,
       "path": "ledfx/http_manager.py",
       "name": "implicit-any-parameter",
@@ -12398,66 +11012,10 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 22,
       "path": "ledfx/integrations/mqtt.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `flags`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `rc`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `msg`",
       "severity": "error"
     },
     {
@@ -12500,13 +11058,6 @@
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
       "severity": "error"
     },
     {
@@ -12559,24 +11110,10 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
       "column": 34,
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_connect` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_connect` is missing an annotation for parameter `flags`",
       "severity": "error"
     },
     {
@@ -12622,24 +11159,10 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `client`",
-      "severity": "error"
-    },
-    {
       "column": 34,
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_message` is missing an annotation for parameter `userdata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_message` is missing an annotation for parameter `msg`",
       "severity": "error"
     },
     {
@@ -12703,13 +11226,6 @@
       "path": "ledfx/integrations/qlc.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/integrations/qlc.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`restore_from_data` is missing an annotation for parameter `data`",
       "severity": "error"
     },
     {
@@ -14183,13 +12699,6 @@
       "severity": "error"
     },
     {
-      "column": 23,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`destroy` is missing an annotation for parameter `scene_id`",
-      "severity": "error"
-    },
-    {
       "column": 25,
       "path": "ledfx/scenes.py",
       "name": "implicit-any-parameter",
@@ -14988,13 +13497,6 @@
       "severity": "error"
     },
     {
-      "column": 34,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_get_sync_settings` is missing an annotation for parameter `ip_address`",
-      "severity": "error"
-    },
-    {
       "column": 37,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -15009,20 +13511,6 @@
       "severity": "error"
     },
     {
-      "column": 38,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_inactivity_timeout` is missing an annotation for parameter `timeout`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_sync_mode` is missing an annotation for parameter `mode`",
-      "severity": "error"
-    },
-    {
       "column": 31,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -15034,27 +13522,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`resolve_destination` is missing an annotation for parameter `executor`",
-      "severity": "error"
-    },
-    {
-      "column": 47,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_destination` is missing an annotation for parameter `destination`",
-      "severity": "error"
-    },
-    {
-      "column": 60,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_destination` is missing an annotation for parameter `port`",
-      "severity": "error"
-    },
-    {
-      "column": 71,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_destination` is missing an annotation for parameter `timeout`",
       "severity": "error"
     },
     {
@@ -15650,13 +14117,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`open_gif` is missing an annotation for parameter `force_refresh`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`open_gif` is missing an annotation for parameter `config_dir`",
       "severity": "error"
     },
     {
@@ -17134,20 +15594,6 @@
       "path": "tests/test_api_assets.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_thumbnail_get_all_parameters` is missing an annotation for parameter `sample_animated_gif_bytes`",
-      "severity": "error"
-    },
-    {
-      "column": 56,
-      "path": "tests/test_api_assets_cached_urls.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_download_uncached_url_returns_error` is missing an annotation for parameter `mock_urlopen`",
-      "severity": "error"
-    },
-    {
-      "column": 57,
-      "path": "tests/test_api_assets_cached_urls.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_thumbnail_uncached_url_returns_error` is missing an annotation for parameter `mock_urlopen`",
       "severity": "error"
     },
     {
@@ -18726,34 +17172,6 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`capture_update` is missing an annotation for parameter `self_ais`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`capture_update` is missing an annotation for parameter `cfg`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "bad-assignment",
-      "concise_description": "`(cfg: Unknown) -> None` is not assignable to attribute `update_config` with type `(config: Unknown) -> None`",
-      "severity": "error"
-    },
-    {
-      "column": 41,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "implicit-any-lambda",
-      "concise_description": "Type of lambda parameter `cfg` is unknown",
-      "severity": "error"
-    },
-    {
       "column": 68,
       "path": "tests/test_audio_device_persistence.py",
       "name": "implicit-any-parameter",
@@ -19031,13 +17449,6 @@
       "path": "tests/test_audio_device_persistence.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_delay_only_update_keeps_selected_device` is missing an annotation for parameter `mock_resolve`",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "read-only",
-      "concise_description": "Cannot set field `_callbacks`",
       "severity": "error"
     },
     {
@@ -23003,31 +21414,10 @@
       "severity": "error"
     },
     {
-      "column": 44,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_name_exists_empty` is missing an annotation for parameter `websocket_connection`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_name_exists_found` is missing an annotation for parameter `websocket_connection`",
-      "severity": "error"
-    },
-    {
       "column": 51,
       "path": "tests/test_websocket_clients.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_name_exists_exclude_self` is missing an annotation for parameter `websocket_connection`",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_update_metadata` is missing an annotation for parameter `websocket_connection`",
       "severity": "error"
     },
     {
@@ -23322,13 +21712,6 @@
       "path": "tests/test_websocket_clients.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_concurrent_metadata_updates` is missing an annotation for parameter `mock_ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "tests/test_websocket_clients.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_concurrent_name_checks` is missing an annotation for parameter `mock_ledfx`",
       "severity": "error"
     }
   ]

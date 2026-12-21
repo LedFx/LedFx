@@ -279,10 +279,13 @@ controlled by a single virtual in ledfx.
 
 ### What are Gap Devices?
 
-Gap devices are special placeholder devices automatically created by the
-matrix editor in the frontend when building discontiguous LED layouts.
-These placeholders represent empty spaces in matrix configurations where
-no physical LEDs exist.
+The empty cells of a matrix, where no physical LEDs exist, are gaps: segments
+of the virtual that go to no device. In the API, a gap is a segment with the
+device id `gap`, and it needs no device.
+
+Frontends up to 2.2.0 send `gap-` and the virtual's id instead, and the matrix
+editor makes a placeholder device with that name. These are gap devices. LedFx
+treats their segments as gaps too.
 
 ### Identification
 

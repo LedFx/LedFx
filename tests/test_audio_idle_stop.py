@@ -8,15 +8,15 @@ the work handed to the executor.
 """
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 
 from ledfx.configuration.models import AudioConfig, LedFxConfig
-from ledfx.effects.audio import AudioInputSource
-from ledfx.events import Events, LedFxShutdownEvent
+from ledfx.effects.audio import AudioInputSource, SilenceObserver
+from ledfx.events import Events
 from tests.test_utilities.fake_loop import FakeLoop
 
 
@@ -66,7 +66,7 @@ def source(
 ) -> Iterator[AudioInputSource]:
     monkeypatch.setattr(AudioInputSource, "update_config", keep_config)
     threads_before = set(threading.enumerate())
-    audio = AudioInputSource(core, {})
+    audio = AudioInputSource(core, {}, MagicMock(spec=SilenceObserver))
     audio.subscribe(an_effect_callback)
     core.loop.run_ready()
     yield audio
@@ -184,22 +184,20 @@ def test_an_unsubscribe_from_a_render_thread_arms_the_stop_on_the_loop(
     assert len(core.loop.armed_timers) == 1
 
 
-def test_shutdown_stops_an_idle_stream_without_waiting_out_the_window(
+async def test_shutdown_stops_an_idle_stream_without_waiting_out_the_window(
     source: AudioInputSource, core: FakeCore, stream: MagicMock
 ) -> None:
     source.unsubscribe(an_effect_callback)
     core.loop.run_ready()
     core.stopping = True
 
-    core.events.fire_event(LedFxShutdownEvent())
-    core.loop.run_ready()
+    await source.close_for_shutdown()
 
     assert core.loop.armed_timers == []
-    assert core.loop.run_executor_jobs() == 1
     stream.close.assert_called_once_with()
 
 
-def test_no_thread_is_left_to_hold_the_exit(
+async def test_no_thread_is_left_to_hold_the_exit(
     source: AudioInputSource, core: FakeCore
 ) -> None:
     threads_before = set(threading.enumerate())
@@ -207,23 +205,210 @@ def test_no_thread_is_left_to_hold_the_exit(
     source.unsubscribe(an_effect_callback)
     core.loop.run_ready()
     core.stopping = True
-    core.events.fire_event(LedFxShutdownEvent())
-    core.loop.run_ready()
+    await source.close_for_shutdown()
 
     assert new_non_daemon_threads(threads_before) == []
 
 
-def test_an_effect_that_leaves_during_shutdown_stops_the_stream_at_once(
+async def test_shutdown_closes_the_stream_an_effect_still_listens_to(
     source: AudioInputSource, core: FakeCore, stream: MagicMock
 ) -> None:
+    """The effect lets go of the stream later, and asks nothing of the
+    executor, which may have shut down."""
     core.stopping = True
-    core.events.fire_event(LedFxShutdownEvent())
-    core.loop.run_ready()
-    assert stream_is_open(stream)  # an effect still listens
 
+    await source.close_for_shutdown()
+    stream.close.assert_called_once_with()
     source.unsubscribe(an_effect_callback)
     core.loop.run_ready()
 
     assert core.loop.armed_timers == []
-    assert core.loop.run_executor_jobs() == 1
+    assert core.loop.executor_jobs == []
     stream.close.assert_called_once_with()
+
+
+class SubscribeDuringTheIdleCheck:
+    """Stands in for the source's _is_idle: answers as the real one does,
+    then has an effect subscribe from a render thread before the stop goes
+    on to close the stream, the window CodeRabbit raised on #2238."""
+
+    def __init__(self, source: AudioInputSource) -> None:
+        self.source = source
+        self.real_is_idle = source._is_idle
+        self.render_thread: threading.Thread | None = None
+
+    def __call__(self) -> bool:
+        idle = self.real_is_idle()
+        if self.render_thread is None:
+            self.render_thread = threading.Thread(
+                target=self.source.subscribe, args=(an_effect_callback,), daemon=True
+            )
+            self.render_thread.start()
+            # Give the subscribe the time to finish, as it did before the
+            # stream lock; with the lock it waits for the stop.
+            self.render_thread.join(timeout=0.2)
+        return idle
+
+
+def reopen_stream(source: AudioInputSource) -> None:
+    """Stands in for AudioInputSource.activate: a new stream, no device."""
+    AudioInputSource._stream = MagicMock()
+    AudioInputSource._audio_stream_active = True
+
+
+def test_an_effect_that_subscribes_while_the_stop_decides_keeps_a_stream(
+    source: AudioInputSource,
+    core: FakeCore,
+    stream: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The stop and a subscribe are one at a time: the subscribe either
+    comes first and the stop spares the stream, or comes after and opens a
+    new one. Before, the stop could close the stream the subscriber had
+    just found open."""
+    monkeypatch.setattr(AudioInputSource, "activate", reopen_stream)
+    source.unsubscribe(an_effect_callback)
+    core.loop.advance(5.0)
+    racing = SubscribeDuringTheIdleCheck(source)
+    monkeypatch.setattr(source, "_is_idle", racing)
+
+    core.loop.run_executor_jobs()
+    assert racing.render_thread is not None
+    racing.render_thread.join(timeout=5)
+
+    assert an_effect_callback in source._callbacks
+    assert AudioInputSource._audio_stream_active
+
+
+SENDSPIN_CONFIG: dict[str, object] = {"audio_device_name": "SENDSPIN: kitchen"}
+
+
+def keep_config_and_open(source: AudioInputSource, config: dict[str, object]) -> None:
+    """Stands in for AudioInputSource.update_config: keeps the config and,
+    as the real one does, opens the stream if something wants it."""
+    keep_config(source, config)
+    if source.wants_stream() and not AudioInputSource._audio_stream_active:
+        source.activate()
+
+
+class AlwaysOnBackDuringTheClose:
+    """Stands in for the source's deactivate: while the idle stop closes the
+    stream, Sendspin's always-on is switched back on and the service hands
+    the source its config again from the loop, then the close goes on."""
+
+    def __init__(self, source: AudioInputSource, core: FakeCore) -> None:
+        self.source = source
+        self.core = core
+        self.real_deactivate = source.deactivate
+        self.loop_thread: threading.Thread | None = None
+
+    def __call__(self) -> None:
+        if self.loop_thread is None:
+            self.core.config = LedFxConfig.model_validate({"sendspin_always_on": True})
+            self.loop_thread = threading.Thread(
+                target=self.source.update_config_in_turn,
+                args=(SENDSPIN_CONFIG,),
+                daemon=True,
+            )
+            self.loop_thread.start()
+            self.loop_thread.join(timeout=0.2)
+        self.real_deactivate()
+
+
+def test_always_on_switched_back_on_during_the_stop_keeps_a_stream(
+    source: AudioInputSource,
+    core: FakeCore,
+    stream: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The last decision wins: always-on off starts a stop, always-on on
+    while it closes the stream opens a new one once the close is done."""
+    monkeypatch.setattr(AudioInputSource, "update_config", keep_config_and_open)
+    monkeypatch.setattr(AudioInputSource, "activate", reopen_stream)
+    keep_config(source, SENDSPIN_CONFIG)
+    source.unsubscribe(an_effect_callback)
+    core.loop.run_ready()
+    source.release_unused_stream()  # always-on is off: stop now, off the loop
+    racing = AlwaysOnBackDuringTheClose(source, core)
+    monkeypatch.setattr(source, "deactivate", racing)
+
+    assert core.loop.run_executor_jobs() == 1
+    assert racing.loop_thread is not None
+    racing.loop_thread.join(timeout=5)
+
+    stream.close.assert_called_once_with()
+    assert AudioInputSource._audio_stream_active
+
+
+class ServerChangeDuringTheOpen:
+    """Stands in for the source's activate: while an effect's subscribe
+    opens the stream, the audio service applies a Sendspin server change
+    from the loop (change: the source's reopen_stream or close_stream),
+    then the open goes on. Keeps every stream it opens."""
+
+    def __init__(self, change: Callable[[], None]) -> None:
+        self.change = change
+        self.opened: list[MagicMock] = []
+        self.loop_thread: threading.Thread | None = None
+
+    def __call__(self) -> None:
+        if self.loop_thread is None:
+            self.loop_thread = threading.Thread(target=self.change, daemon=True)
+            self.loop_thread.start()
+            self.loop_thread.join(timeout=0.2)
+        opened = MagicMock()
+        self.opened.append(opened)
+        AudioInputSource._stream = opened
+        AudioInputSource._audio_stream_active = True
+
+
+def a_subscribe_opens_the_stream_during(
+    source: AudioInputSource,
+    core: FakeCore,
+    racing: ServerChangeDuringTheOpen,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the stream closed and nobody listening, an effect subscribes
+    and its open races the server change."""
+    source.unsubscribe(an_effect_callback)
+    core.loop.run_ready()
+    monkeypatch.setattr(AudioInputSource, "_stream", None)
+    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
+    monkeypatch.setattr(source, "activate", racing)
+
+    source.subscribe(an_effect_callback)
+    assert racing.loop_thread is not None
+    racing.loop_thread.join(timeout=5)
+
+
+@pytest.mark.usefixtures("stream")
+def test_a_server_changed_while_a_subscribe_opens_the_stream_reopens_it(
+    source: AudioInputSource, core: FakeCore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reopen waits for the open, then closes that stream and opens one
+    with the new settings. Before, it found no stream to close, opened its
+    own, and the subscribe's open replaced it: a stream left open and the
+    old settings kept."""
+    racing = ServerChangeDuringTheOpen(source.reopen_stream)
+
+    a_subscribe_opens_the_stream_during(source, core, racing, monkeypatch)
+
+    first, reopened = racing.opened
+    first.close.assert_called_once_with()
+    assert AudioInputSource._stream is reopened
+
+
+@pytest.mark.usefixtures("stream")
+def test_a_server_removed_while_a_subscribe_opens_the_stream_closes_it(
+    source: AudioInputSource, core: FakeCore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The close waits for the open, then closes the stream. Before, it
+    found no stream to close, and the subscribe then opened one on the
+    removed server."""
+    racing = ServerChangeDuringTheOpen(source.close_stream)
+
+    a_subscribe_opens_the_stream_during(source, core, racing, monkeypatch)
+
+    [opened] = racing.opened
+    opened.close.assert_called_once_with()
+    assert not AudioInputSource._audio_stream_active

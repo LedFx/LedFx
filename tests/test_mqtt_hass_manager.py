@@ -5,7 +5,6 @@ import inspect
 import json
 import logging
 from collections.abc import Callable, Iterator
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -16,6 +15,7 @@ from ledfx.configuration.models import Preset, Scene
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual
+from tests.test_utilities.mqtt_message import mqtt_message
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     enter_safe_mode,
@@ -34,19 +34,13 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 @pytest.fixture
 def integration(ledfx: MagicMock) -> MQTT_HASS:
-    integration = MQTT_HASS.__new__(MQTT_HASS)
-    integration._active = False  # Integration.__del__ reads it
-    integration._config = SimpleNamespace(topic="ha")
-    integration._client = MagicMock()
-    integration._ledfx = ledfx
-    return integration
+    return MQTT_HASS(ledfx, MQTT_HASS.Config(name="HA", topic="ha"), False, None)
 
 
 def send(integration: MQTT_HASS, target: str, payload: object) -> None:
     integration._handle_message(
-        SimpleNamespace(
-            topic=f"ha/light/{target}/set", payload=json.dumps(payload).encode()
-        )
+        MagicMock(),
+        mqtt_message(f"ha/light/{target}/set", json.dumps(payload).encode()),
     )
 
 
@@ -448,7 +442,7 @@ def test_safe_mode_changes_nothing_and_logs_at_debug(
             ("ledfxtransitiontime", "2"),
         ):
             integration._handle_message(
-                SimpleNamespace(topic=f"ha/number/{target}/set", payload=value.encode())
+                MagicMock(), mqtt_message(f"ha/number/{target}/set", value.encode())
             )
 
     assert running(ledfx, "dj bird") == "singleColor"
@@ -470,7 +464,7 @@ def test_a_transition_applies_to_every_virtual_without_a_leaked_toggle(
         ("ledfxtransitiontime", "1.5"),
     ):
         integration._handle_message(
-            SimpleNamespace(topic=f"ha/number/{target}/set", payload=value.encode())
+            MagicMock(), mqtt_message(f"ha/number/{target}/set", value.encode())
         )
 
     for virtual in ledfx.virtuals.values():
@@ -498,7 +492,7 @@ def test_a_bad_transition_is_a_warning(
 
     with caplog.at_level(logging.WARNING):
         integration._handle_message(
-            SimpleNamespace(topic=f"ha/number/{target}/set", payload=payload)
+            MagicMock(), mqtt_message(f"ha/number/{target}/set", payload)
         )
 
     assert {virtual.id: virtual.config for virtual in ledfx.virtuals.values()} == (
@@ -512,8 +506,8 @@ def test_a_bad_transition_is_a_warning(
 def test_commands_go_through_the_manager(
     ledfx: MagicMock, integration: MQTT_HASS, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A direct Virtual.set_effect or update_config makes the counts differ."""
-    direct: dict[str, list[object]] = {"set_effect": [], "update_config": []}
+    """A direct Virtual.set_effect or replace_config makes the counts differ."""
+    direct: dict[str, list[object]] = {"set_effect": [], "replace_config": []}
 
     def spy(name: str) -> Callable[..., object]:
         original = getattr(Virtual, name)
@@ -536,7 +530,7 @@ def test_commands_go_through_the_manager(
     send(integration, "dj bird", {"state": "on", "color": [255, 0, 0]})
     send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
     integration._handle_message(
-        SimpleNamespace(topic="ha/number/ledfxtransitiontime/set", payload=b"1")
+        MagicMock(), mqtt_message("ha/number/ledfxtransitiontime/set", b"1")
     )
 
     assert managed["set_effect"].call_count == 2
@@ -545,7 +539,7 @@ def test_commands_go_through_the_manager(
     assert managed["set_config"].call_count == len(ledfx.virtuals.values())
     # Each manager call reaches the virtual once; nothing reaches it directly.
     assert len(direct["set_effect"]) == 2
-    assert direct["update_config"] == []
+    assert len(direct["replace_config"]) == managed["set_config"].call_count
 
 
 def test_source_has_no_direct_virtual_changes() -> None:
@@ -624,17 +618,17 @@ def test_a_colour_list_with_a_non_number_is_one_warning(
     assert [r.levelno for r in caplog.records] == [logging.WARNING]
 
 
-def test_home_assistant_initialized_with_no_virtuals(
+def test_connecting_with_no_virtuals(
     ledfx: MagicMock, integration: MQTT_HASS, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(ledfx.virtuals, "_virtuals", {})
-    monkeypatch.setattr(hass_module.AudioInputSource, "input_devices", MagicMock())
-    client = MagicMock()
-    integration._client = client
-
-    integration._handle_message(
-        SimpleNamespace(topic="ledfx/state", payload=b'"HomeAssistant initialized"')
+    monkeypatch.setattr(
+        hass_module.AudioInputSource, "input_devices", MagicMock(return_value={})
     )
+    ledfx.scenes.names.return_value = list[str]()  # published as JSON
+    client = MagicMock()
+
+    integration._handle_connect(client)
 
     published = [c.args[0] for c in client.publish.call_args_list]
     assert "ha/switch/ledfxplay/state" in published
@@ -650,10 +644,9 @@ def test_the_scene_selector_offers_every_scene(
     ledfx.scenes = SceneManager(ledfx)
     ledfx.config.scenes["party"] = Scene(name="Party")
     ledfx.config.scenes["chill"] = Scene(name="Chill")
-    integration._listeners = []
     client = MagicMock()
 
-    integration._handle_connect(client, 0)
+    integration._handle_connect(client)
 
     selector_configs = [
         call.args[1]
@@ -661,4 +654,4 @@ def test_the_scene_selector_offers_every_scene(
         if call.args[0] == "ha/select/ledfxsceneselect/config"
     ]
     assert len(selector_configs) == 1
-    assert json.loads(selector_configs[0])["options"] == ["party", "chill"]
+    assert json.loads(selector_configs[0])["options"] == ["Party", "Chill"]

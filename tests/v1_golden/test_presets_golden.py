@@ -87,6 +87,8 @@ SCENARIOS: dict[str, list[Step]] = {
         rename("reset", "X", "ledfx_presets"),
         ("PUT", "/api/effects/nosuchtype/presets", rename("slow", "X")[2]),
         rename("no-such-preset", "X"),
+        # Another rainbow preset's name, ignoring case and spaces.
+        rename("slow", " FAST"),
         ("PUT", SINGLE_COLOR, rename("slow", "X")[2]),
         ("PUT", RAINBOW, Raw("{not json")),
         ("GET", RAINBOW, None),

@@ -1,24 +1,35 @@
 import logging
 import threading
 import time
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from functools import cached_property
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 from pydantic import ValidationError
 
-from ledfx.color import build_gradient_config, parse_color, validate_color
+from ledfx import now_playing_references
+from ledfx.color import (
+    RGB,
+    Gradient,
+    build_gradient_config,
+    parse_color,
+    parse_gradient,
+    validate_color,
+    validate_color_or_gradient,
+)
 from ledfx.configuration.fields import (
     DeviceIdStr,
     EnumSource,
+    LiveIds,
     VirtualIdStr,
     register_enum_source,
 )
 from ledfx.configuration.models import (
     ApplyConfigResult,
+    DevicePart,
     EffectEntry,
     GlobalEffectUpdate,
     Highlight,
@@ -31,8 +42,9 @@ from ledfx.configuration.models import (
 )
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
-from ledfx.devices import Device, SubVirtual
-from ledfx.effects import DummyEffect, Effect
+from ledfx.configuration.store import QUARANTINE_FILE_NAME
+from ledfx.devices import Device, SegmentPixels, SubVirtual
+from ledfx.effects import DummyEffect, Effect, settings_without_virtual
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
 from ledfx.effects.melbank import (
     MAX_FREQ,
@@ -46,11 +58,15 @@ from ledfx.events import (
     EffectSetEvent,
     Event,
     GlobalPauseEvent,
+    Resource,
+    ResourceChangedEvent,
     VirtualConfigUpdateEvent,
     VirtualPauseEvent,
     VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
+from ledfx.names import ensure_unique_name, first_free_name, keeps_its_name
+from ledfx.preview import DeviceFrames
 from ledfx.temporary_effects import (
     PreviousEffect,
     TemporaryEffects,
@@ -58,12 +74,16 @@ from ledfx.temporary_effects import (
 )
 from ledfx.transitions import Transitions
 from ledfx.utils import (
+    GAP,
     Teleplot,
     fps_to_sleep_interval,
     generate_id,
     get_icon_name,
     is_gap_device,
 )
+
+if TYPE_CHECKING:
+    from ledfx.devices import DeviceManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,11 +93,19 @@ RESERVED_IDS = frozenset({"oneshot", "force-color"})
 
 # The longest id VirtualManager.add makes (the v2 id parameters accept no more).
 MAX_ID_LENGTH = 128
+# The most pixels a virtual's gaps may take together in a request: a matrix
+# of 512 x 512. No device bounds a gap, and the effect draws its pixels too.
+MAX_GAP_PIXELS = 512 * 512
 
 # How long Virtual.deactivate waits for the render thread to finish its
 # frame. The slowest frame rate sleeps 0.1 s between frames, so only a frame
 # stuck in a flush (a device that does not answer) takes this long.
 RENDER_THREAD_STOP_SECONDS = 1.0
+
+# The most one-shots (flashes) a virtual runs at once. Each runs on every
+# frame inside the virtual's lock, so a flood of them slows the render thread
+# and then the API, which takes the same lock to add one (#2040).
+MAX_ONESHOTS_PER_VIRTUAL = 64
 
 
 class EffectRejected(Conflict):
@@ -134,20 +162,29 @@ def unknown_device(device_id: str) -> str:
     return f"Unknown device: {device_id}"
 
 
+def is_gap(devices: "DeviceManager", device_id: str) -> bool:
+    """Whether a segment with this device id is a gap: pixels of the effect
+    that go to no device. Its id is GAP, or "gap-<virtual id>" as the 2.1.9
+    and 2.2.0 frontends send it, with or without the dummy device they make.
+    Any other device that has such an id is a device."""
+    device = devices.get(device_id)
+    if device is not None:
+        return is_gap_device(device)
+    return device_id == GAP or device_id.startswith("gap-")
+
+
 def segment_problem(
     devices, device_id: str, start: int, end: int, *, exempt_gaps: bool = True
 ) -> tuple[str, str] | None:
     """The first thing wrong with a run of a device's pixels: (field, reason),
-    or None. Gap devices (placeholders) are exempt from the checks unless
-    exempt_gaps is False (a highlight lights real pixels). The one rule behind
-    the strict request checks (segments, highlight) and the load path's repair."""
-    if exempt_gaps and device_id.startswith("gap-"):
+    or None. Gaps (see is_gap) are exempt from the checks unless exempt_gaps
+    is False (a highlight lights real pixels). The one rule behind the strict
+    request checks (segments, highlight) and the load path's repair."""
+    if exempt_gaps and is_gap(devices, device_id):
         return None
     device = devices.get(device_id)
     if device is None:
         return "device_id", unknown_device(device_id)
-    if exempt_gaps and is_gap_device(device):
-        return None
     last = device.pixel_count - 1
     if start > end:
         return "start", "start must not be after end"
@@ -185,18 +222,60 @@ def repaired_frequency(config: VirtualConfig) -> VirtualConfig:
 
 def repaired_config(config: VirtualConfig) -> VirtualConfig:
     """config as stored data is repaired: the frequency range made valid (see
-    repaired_frequency) and a rotate on one row zeroed. For the load path and
-    legacy callers; the manager's request methods refuse such a config."""
+    repaired_frequency) and a rotate on one row zeroed. For the rows a device
+    measures (set_device_rows); the manager's request methods refuse such a
+    config."""
     config = repaired_frequency(config)
     if config.rows <= 1 and config.rotate != 0:
         config = replace_model(config, rotate=0)
     return config
 
 
+def _apply_gradient_override(
+    frame: np.ndarray, lut: np.ndarray, lut_size: int
+) -> np.ndarray:
+    """Recolour *frame* using a gradient LUT indexed by per-pixel hue.
+
+    The effect's per-pixel **brightness** (HSV value = max RGB channel) is
+    preserved so beats, scrolls, and animations continue to show motion.
+    The *hue* of each pixel is used to select which gradient colour to use,
+    so a scrolling rainbow remaps cleanly to the override gradient palette.
+
+    Args:
+        frame:    N×3 float array (0–255), the assembled effect output.
+        lut:      L×3 float array (0–255), pre-sampled gradient at L positions.
+        lut_size: number of LUT entries (L).
+
+    Returns:
+        N×3 float array with gradient colours scaled by the effect's brightness.
+    """
+    f = frame / 255.0  # (N, 3) in [0, 1]
+    r, g, b = f[:, 0], f[:, 1], f[:, 2]
+    maxc = np.maximum(np.maximum(r, g), b)  # HSV value (brightness)
+    minc = np.minimum(np.minimum(r, g), b)
+    diff = maxc - minc
+
+    hue = np.zeros(len(frame), dtype=float)
+    chromatic = diff > 1e-6
+    mr = chromatic & (r == maxc)
+    mg = chromatic & (g == maxc) & ~mr
+    mb = chromatic & (b == maxc) & ~mr & ~mg
+    hue[mr] = ((g[mr] - b[mr]) / diff[mr]) % 6
+    hue[mg] = (b[mg] - r[mg]) / diff[mg] + 2
+    hue[mb] = (r[mb] - g[mb]) / diff[mb] + 4
+    hue /= 6.0  # normalise to [0, 1]
+
+    indices = np.clip((hue * (lut_size - 1)).astype(int), 0, lut_size - 1)
+    # Scale gradient colour by the effect's per-pixel brightness
+    return lut[indices] * maxc[:, np.newaxis]
+
+
 class Virtual:
     # Set by VirtualManager.create.
     is_device: str | Literal[False] = False
     auto_generated: bool = False
+    # The device part this virtual was made for, if any.
+    part_of: DevicePart | None = None
 
     _paused = False
     _active = False
@@ -216,9 +295,11 @@ class Virtual:
         )
         return config
 
-    def __init__(self, ledfx, config: VirtualConfig):
+    def __init__(self, ledfx, config: VirtualConfig, device_frames: DeviceFrames):
         self._ledfx = ledfx
         self._config = config
+        # Where the frames this virtual's devices send go (_send_to_device).
+        self._device_frames = device_frames
         # the multiplier to fade in/out of an effect. -ve values mean fading
         # in, +ve mean fading out
         self.fade_timer = 0
@@ -239,6 +320,13 @@ class Virtual:
         # Precompiled device remap structure for fast pixel mapping
         # Maps virtual indices to device indices per device
         self._device_remap: dict = {}
+
+        # Color override: when set, overpaints assembled_frame before flush.
+        # Effects keep running in the background; override is instant on/off.
+        self._color_override: str | None = None
+        self._color_override_frame: np.ndarray | None = None
+        # For gradient overrides: 1024-entry LUT sampled by per-pixel hue.
+        self._color_override_lut: np.ndarray | None = None
 
         self._debug_flush_total = 0.0
         self._debug_last_report = time.perf_counter()
@@ -261,10 +349,7 @@ class Virtual:
         # Group segments by device for batch adding
         segments_by_device = {}
         for device_id, start_pixel, end_pixel, _invert in segments:
-            # Skip gap devices - they are configuration placeholders, never
-            # registered in the device registry (so device will be None)
-            if device_id.startswith("gap-"):
-                continue
+            # A gap lights nothing, so there is no device to activate.
             device = self._ledfx.devices.get(device_id)
             if device is None or is_gap_device(device):
                 continue
@@ -302,12 +387,17 @@ class Virtual:
         )
         if problem is None:
             return segment
-        if problem[0] == "device_id":
-            msg = f"Invalid device id: {device_id}"
-            _LOGGER.warning(msg)
-            raise ValueError(msg)
-
         device = self._ledfx.devices.get(device_id)
+        if device is None:
+            # Kept as it is, so that the other segments keep their pixels of
+            # the effect, and nothing is lost if the device comes back.
+            _LOGGER.warning(
+                "Virtual '%s': its segment on %s lights nothing, as there is no "
+                "such device",
+                self.name,
+                device_id,
+            )
+            return segment
         _LOGGER.warning(
             "Invalid segment pixels in Virtual '%s': segment('%s' (%s, %s)) valid pixels between (0, %s)",
             self.name,
@@ -347,6 +437,9 @@ class Virtual:
             self._active_effect._deactivate()
             if self.pixel_count > 0:
                 self._active_effect.activate(self)
+        # Grouping changes the frame size, so rebuild any active override.
+        if self._color_override is not None:
+            self._apply_color_override_to_effect()
 
     def update_segments(self, segments_config):
         """
@@ -371,10 +464,11 @@ class Virtual:
                 for item in segments_config
             ]
             _segments = [self.validate_segment(s) for s in segments_config]
+            changed = _segments != self._segments
 
             _pixel_count = self.pixel_count
 
-            if _segments != self._segments:
+            if changed:
                 if self._active:
                     self.deactivate_segments()
                     # try to register this new set of segments
@@ -422,6 +516,9 @@ class Virtual:
                         # The VirtualManager turns off devices only the new
                         # segments activated (check_and_deactivate_devices).
                         raise
+                    # Rebuild override frame if pixel count changed
+                    if self._color_override is not None:
+                        self._apply_color_override_to_effect()
 
                 mode = self._config.transition_mode
                 self.frame_transitions = self.transitions[mode]
@@ -435,6 +532,10 @@ class Virtual:
                 self.id,
                 len(self._segments),
                 self.pixel_count,
+            )
+        if changed:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, self.id)
             )
 
     def _compile_device_remap(self):
@@ -464,10 +565,9 @@ class Virtual:
         for device_id, device_start, device_end, reverse in self._segments:
             segment_width = device_end - device_start + 1
 
-            # Skip gap devices - they are placeholders for empty space
+            # Skip gaps - they are placeholders for empty space
             # But still advance virtual_offset to consume those pixels from the virtual's buffer
-            device = self._ledfx.devices.get(device_id)
-            if is_gap_device(device):
+            if is_gap(self._ledfx.devices, device_id):
                 virtual_offset += segment_width
                 continue
 
@@ -578,6 +678,9 @@ class Virtual:
                 )
                 return
             self._active_effect.activate(self)
+            # Re-apply any active colour override to the new effect
+            if self._color_override is not None:
+                self._apply_color_override_to_effect()
             self._ledfx.events.fire_event(
                 EffectSetEvent(
                     self._active_effect.name,
@@ -636,6 +739,21 @@ class Virtual:
         if self.clear_handle is not None:
             self.clear_handle.cancel()
             self.clear_handle = None
+
+    def reset_effect_settings_naming(self, deleted_id: VirtualIdStr) -> None:
+        """Give each setting that names a deleted virtual its default, in
+        the running effect and in the one fading out. Stores nothing."""
+        with self.lock:
+            shown = (self._active_effect, self._transition_effect)
+        for effect in shown:
+            # A transition's placeholder (DummyEffect) has no settings.
+            if not isinstance(effect, Effect):
+                continue
+            changes = settings_without_virtual(
+                effect.config_model(), effect.config.as_dict(), deleted_id
+            )
+            if changes:
+                effect.update_config(changes)
 
     def clear_transition_effect(self):
         effect, self._transition_effect = self._transition_effect, None
@@ -702,13 +820,125 @@ class Virtual:
         self.flush(self.assembled_frame)
         self._fire_update_event()
 
+    _GRADIENT_LUT_SIZE = 1024
+
+    def _build_override_frame(self):
+        """Build override data from the stored color/gradient string.
+
+        Returns:
+            (spatial_frame, gradient_lut) where:
+            - spatial_frame: N×3 float array, gradient sampled at pixel positions.
+              Used for solid colors, and as the static "preview" for gradients.
+            - gradient_lut: 1024×3 float array sampled uniformly 0→1, or None for
+              solid colors. Used at render time: per-pixel hue → LUT index → color.
+        """
+        # Frames are assembled at the grouped size, so match it here.
+        n = self.effective_pixel_count
+        if self._color_override is None or not n:
+            return None, None
+
+        parsed = parse_gradient(self._valid_color_override())
+
+        if isinstance(parsed, RGB):
+            spatial = np.tile([parsed.red, parsed.green, parsed.blue], (n, 1)).astype(
+                float
+            )
+            return spatial, None  # solid colour: no LUT needed
+
+        # Gradient: build spatial frame (for static pad preview) + LUT
+        def _sample_hex(gradient: Gradient, pos: float) -> tuple[int, int, int]:
+            hex_c = gradient.sample(pos)
+            return (
+                int(hex_c[1:3], 16),
+                int(hex_c[3:5], 16),
+                int(hex_c[5:7], 16),
+            )
+
+        spatial = np.empty((n, 3), dtype=float)
+        for i in range(n):
+            r, g, b = _sample_hex(parsed, i / max(n - 1, 1))
+            spatial[i] = [r, g, b]
+
+        lut_size = self._GRADIENT_LUT_SIZE
+        lut = np.empty((lut_size, 3), dtype=float)
+        for i in range(lut_size):
+            r, g, b = _sample_hex(parsed, i / (lut_size - 1))
+            lut[i] = [r, g, b]
+
+        return spatial, lut
+
+    def _valid_color_override(self) -> str:
+        """The override, or white if it does not parse or is a gradient with
+        no colours (same for every effect)."""
+        override = self._color_override or ""
+        try:
+            validate_color_or_gradient(override)
+        except ValueError:
+            _LOGGER.warning(
+                "Virtual %s: invalid color override '%s', using white",
+                self.id,
+                override,
+            )
+            return "#ffffff"
+        return override
+
+    def _apply_color_override_to_effect(self):
+        """Internal: route override to the effect or to post-processing.
+
+        Called (inside self.lock) whenever the override is activated or the
+        pixel count changes while an override is active.
+        """
+        from ledfx.effects.gradient import GradientEffect
+
+        if self._color_override is None:
+            return
+
+        if isinstance(self._active_effect, GradientEffect):
+            # The effect handles colour natively — inject the override gradient
+            # so animations (roll, modulation, etc.) continue unaffected.
+            self._active_effect.set_gradient_override(self._valid_color_override())
+            # No post-processing needed
+            self._color_override_frame = None
+            self._color_override_lut = None
+        else:
+            # Fallback: post-process the assembled frame for effects that don't
+            # expose a gradient config (e.g. Energy, custom solid-colour effects).
+            self._color_override_frame, self._color_override_lut = (
+                self._build_override_frame()
+            )
+
+    def set_color_override(self, color_or_gradient: str):
+        """Activate a persistent colour override on this virtual.
+
+        For GradientEffect-based effects the override is injected directly into
+        the effect's gradient curve, so all animations continue in the new
+        colours (identical to changing the effect's colour via the UI).
+
+        For other effects the assembled frame is post-processed each cycle
+        using a luminance-preserving tint.
+        """
+        with self.lock:
+            self._color_override = color_or_gradient
+            self._apply_color_override_to_effect()
+
+    def clear_color_override(self):
+        """Remove the colour override; the running effect is immediately visible again."""
+        from ledfx.effects.gradient import GradientEffect
+
+        with self.lock:
+            self._color_override = None
+            self._color_override_frame = None
+            self._color_override_lut = None
+            if isinstance(self._active_effect, GradientEffect):
+                self._active_effect.clear_gradient_override()
+
     def _fire_update_event(self, frame=None):
         if frame is None:
             frame = self.assembled_frame
 
         physical = self._effective_to_physical_pixels(frame)
         sampler = self._ledfx.preview_sampler
-        if sampler.wants(False, self.id):
+        if sampler.wants_virtual(self.id):
             # The renderer reuses its buffer, so the sampler gets its own copy.
             sampler.submit(False, self.id, physical.copy(), self.rows)
         if self._ledfx.events.has_listeners(Event.VIRTUAL_UPDATE):
@@ -778,6 +1008,25 @@ class Virtual:
                         # )
                         self.assembled_frame = self.assemble_frame()
                         if self.assembled_frame is not None and not self._paused:
+                            # Apply color override as a gel/tint keeping the effect's animation.
+                            if self._color_override_lut is not None:
+                                # Gradient override: map each pixel's hue to the gradient LUT,
+                                # preserving the effect's per-pixel brightness (animation).
+                                self.assembled_frame = _apply_gradient_override(
+                                    self.assembled_frame,
+                                    self._color_override_lut,
+                                    self._GRADIENT_LUT_SIZE,
+                                )
+                            elif self._color_override_frame is not None:
+                                # Solid colour override: tint by per-pixel luminance so the
+                                # effect's brightness pattern (beats, pulses) is preserved.
+                                luminance = (
+                                    np.max(self.assembled_frame, axis=1, keepdims=True)
+                                    / 255.0
+                                )
+                                self.assembled_frame = (
+                                    self._color_override_frame * luminance
+                                )
                             if not self._config.preview_only:
                                 # self._ledfx.thread_executor.submit(self.flush)
                                 # await self._ledfx.loop.run_in_executor(
@@ -945,15 +1194,7 @@ class Virtual:
         if pixels is None:
             pixels = self.assembled_frame
 
-        # Where we update oneshots
-        oneshot_index = 0
-        while oneshot_index < len(self._oneshots):
-            oneshot = self._oneshots[oneshot_index]
-            oneshot.update()
-            if not oneshot.active:
-                self._oneshots.remove(oneshot)
-            else:
-                oneshot_index += 1
+        self._advance_oneshots()
 
         if self._config.mapping == "span":
             # In span mode we can calculate the final pixels once for all segments
@@ -1043,7 +1284,7 @@ class Virtual:
                         for oneshot in self._oneshots:
                             oneshot.apply(seg, start, stop)
                         data.append((seg, device_start, device_end))
-                device.update_pixels(self.id, data)
+                self._send_to_device(device, data)
 
     def _flush_complex_segments(self, pixels):
         """
@@ -1071,7 +1312,17 @@ class Virtual:
                     # Use new scatter mode: send pixels with dst indices
                     data = [(seg, dst_indices)]
 
-                    device.update_pixels(self.id, data)
+                    self._send_to_device(device, data)
+
+    def _send_to_device(self, device: Device, data: Sequence[SegmentPixels]) -> None:
+        """Hand this virtual's segments to the device. When the device sends
+        its frame (this is its priority virtual), publish that frame: the
+        device preview and DeviceUpdateEvent, on this render thread."""
+        sent_frame = device.update_pixels(
+            self.id, data, copy_sent_frame=self._device_frames.wanted(device.id)
+        )
+        if sent_frame is not None:
+            self._device_frames.publish(device.id, sent_frame)
 
     def render_calibration(self, data, device, segments, device_id):
         """
@@ -1130,15 +1381,34 @@ class Virtual:
 
             data.append((pattern, self._hl_start, self._hl_end))
 
-    def add_oneshot(self, oneshot: Oneshot):
+    def add_oneshot(self, oneshot: Oneshot) -> bool:
+        """Start a one-shot. False if the virtual is not active, or already
+        runs MAX_ONESHOTS_PER_VIRTUAL of them."""
         if not self._active:
             return False
 
         oneshot.pixel_count = self.pixel_count
         oneshot.init()
         with self.lock:
+            # Without frames (paused, preview only) nothing else drops the
+            # flashes that have ended.
+            self._advance_oneshots()
+            if len(self._oneshots) >= MAX_ONESHOTS_PER_VIRTUAL:
+                return False
             self._oneshots.append(oneshot)
         return True
+
+    def _advance_oneshots(self) -> None:
+        """Bring each one-shot to now and drop those that have ended: their
+        envelope elapsed, or they were cleared. Call with self.lock held."""
+        oneshot_index = 0
+        while oneshot_index < len(self._oneshots):
+            oneshot = self._oneshots[oneshot_index]
+            oneshot.update()
+            if not oneshot.active:
+                self._oneshots.remove(oneshot)
+            else:
+                oneshot_index += 1
 
     @property
     def name(self):
@@ -1194,10 +1464,9 @@ class Virtual:
         for device_id, device_start, device_end, inverse in self._segments:
             segment_width = device_end - device_start + 1
 
-            # Skip gap devices - they are placeholders for empty space
+            # Skip gaps - they are placeholders for empty space
             # But still advance data_start to consume those pixels from the virtual's buffer
-            device = self._ledfx.devices.get(device_id)
-            if is_gap_device(device):
+            if is_gap(self._ledfx.devices, device_id):
                 data_start += segment_width
                 continue
 
@@ -1231,7 +1500,7 @@ class Virtual:
         return [
             self._ledfx.devices.get(device_id)
             for device_id in {segment[0] for segment in self._segments}
-            if not device_id.startswith("gap-")
+            if not is_gap(self._ledfx.devices, device_id)
             and self._ledfx.devices.get(device_id) is not None
         ]
 
@@ -1312,17 +1581,6 @@ class Virtual:
         if entry is not None:
             entry.config = self._config
 
-    def update_config(self, changes: Mapping[str, object]) -> None:
-        """Merge changes into the config, validate the result and apply it.
-
-        Raises ValidationError, before changing anything, if the result is invalid.
-        A reversed or zero-width frequency range is repaired and rotate is
-        zeroed on one row (the manager's request methods refuse both).
-        """
-        old = self._config
-        new = repaired_config(replace_model(old, **changes))
-        self.replace_config(new)
-
     def replace_config(self, new: VirtualConfig) -> None:
         """Make new the config, as it is (no repair), and apply what changed."""
         old = self._config
@@ -1384,13 +1642,18 @@ class Virtual:
         """Run this transition, at runtime and in the stored entry; nothing
         else in the config changes. The VirtualManager shares one virtual's
         transition this way (global_transitions), and puts one back."""
+        old = self._config
         self.frame_transitions = self.transitions[transition_mode]
         self._config = replace_model(
-            self._config,
+            old,
             transition_mode=transition_mode,
             transition_time=transition_time,
         )
         self._sync_entry()
+        if self._config != old:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, self.id)
+            )
 
     @cached_property
     def effective_pixel_count(self):
@@ -1497,6 +1760,22 @@ class _DeviceRemoval:
             return True
         return self.uses_a_removed_device(virtual) and self.kept_segments(virtual) == []
 
+    def own_virtuals(self, device_id: DeviceIdStr) -> list[Virtual]:
+        """The virtuals to remove that are the device's own."""
+        return [
+            virtual
+            for virtual in self.virtuals_to_remove
+            if virtual.is_device == device_id
+        ]
+
+    def other_virtuals(self) -> list[Virtual]:
+        """The virtuals to remove that are no removed device's own."""
+        return [
+            virtual
+            for virtual in self.virtuals_to_remove
+            if virtual.is_device not in self.device_ids
+        ]
+
     def shrinking_virtual_ids(self) -> list[str]:
         return [
             virtual_to_shrink.virtual.id
@@ -1521,8 +1800,10 @@ class VirtualManager:
 
     PACKAGE_NAME = "ledfx.virtuals"
 
-    def __init__(self, ledfx):
+    def __init__(self, ledfx, device_frames: DeviceFrames):
         self._ledfx = ledfx
+        # Handed to every virtual this creates.
+        self._device_frames = device_frames
         self._virtuals = {}
         self._paused = False
         self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
@@ -1587,6 +1868,7 @@ class VirtualManager:
                 config=entry.config,
                 is_device=entry.is_device,
                 auto_generated=entry.auto_generated,
+                part_of=entry.part_of,
                 ledfx=self._ledfx,
             )
 
@@ -1686,17 +1968,21 @@ class VirtualManager:
         _config = kwargs.pop("config", None)
         _is_device = kwargs.pop("is_device", False)
         _auto_generated = kwargs.pop("auto_generated", False)
+        _part_of = kwargs.pop("part_of", None)
 
         if _config is not None:
             _config = VirtualConfig.model_validate(_config)
-            obj = Virtual(*args, config=_config, **kwargs)
+            obj = Virtual(
+                *args, config=_config, device_frames=self._device_frames, **kwargs
+            )
         else:
-            obj = Virtual(*args, **kwargs)
+            obj = Virtual(*args, device_frames=self._device_frames, **kwargs)
 
         # Attach some common properties
         obj._id = id
         obj.is_device = _is_device
         obj.auto_generated = _auto_generated
+        obj.part_of = _part_of
 
         # Store the object into the internal list and return it
         self._virtuals[id] = obj
@@ -1707,8 +1993,8 @@ class VirtualManager:
             raise AttributeError(f"Object with id '{id}' does not exist.")
         # Its temporary effect's timer must not run once it is gone.
         self._temporary_effects.drop(self._virtuals[id])
-        del self._virtuals[id]
         self._ledfx.preview_sampler.forget(False, id)
+        del self._virtuals[id]
 
     def __iter__(self):
         return iter(self._virtuals)
@@ -1732,6 +2018,19 @@ class VirtualManager:
         it looks through a copy of the registry, taken in one step."""
         for virtual in tuple(self._virtuals.values()):
             if virtual.is_device == device_id:
+                return virtual
+        return None
+
+    def part_virtual(self, device_id: str, part: str) -> Virtual | None:
+        """The virtual made for a part of the device (VirtualEntry.part_of),
+        or None. Safe from any thread, as own_virtual."""
+        for virtual in tuple(self._virtuals.values()):
+            part_of = virtual.part_of
+            if (
+                part_of is not None
+                and part_of.device_id == device_id
+                and part_of.part == part
+            ):
                 return virtual
         return None
 
@@ -1776,9 +2075,10 @@ class VirtualManager:
         """Create a virtual (id from its name, made unique) and store it.
 
         Raises Invalid (loc body.config.<field>) for a frequency range with
-        min >= max or a rotate with one row, and Invalid (loc body.config.name)
-        when the name gives a reserved id (RESERVED_IDS); nothing is created
-        then."""
+        min >= max or a rotate with one row, Invalid (loc body.config.name)
+        when the name gives a reserved id (RESERVED_IDS), and Conflict (loc
+        body.config.name) when another virtual has the name (check_name);
+        nothing is created then."""
         ensure_writable(self._ledfx)
         self._check_config(config, None)
         virtual_id = generate_id(config.name)[:MAX_ID_LENGTH]
@@ -1787,13 +2087,14 @@ class VirtualManager:
                 f"The id '{virtual_id}' is reserved; give the virtual another name",
                 loc=("body", "config", "name"),
             )
+        self.check_name(config.name)
         virtual = self.create(
             id=virtual_id,
             config=config,
             is_device=False,
             ledfx=self._ledfx,
         )
-        self._ledfx.config.virtuals.append(
+        self._ledfx.config_store.add_virtual(
             VirtualEntry(
                 id=virtual.id,
                 config=virtual.config,
@@ -1801,39 +2102,154 @@ class VirtualManager:
                 auto_generated=virtual.auto_generated,
             )
         )
-        self._ledfx.config_store.request_save()
         self._ledfx.events.fire_event(
             VirtualConfigUpdateEvent(virtual.id, virtual.config)
         )
         return virtual
 
+    def add_missing_own_virtuals(self) -> None:
+        """Give each device that has no own virtual one, as an add does, with
+        all its pixels and no effect. The core calls this once the devices
+        and virtuals of config.json exist.
+
+        An add that failed before adds were all or nothing left such a
+        device, and an edited config.json can hold one. The UI shows and
+        deletes a device through its virtual, so the user could do nothing
+        about it.
+
+        A device whose own virtual is in the quarantine file gets none: the
+        user can put that one back. No device gets one at this start when
+        something was dropped that is not in that file: it may have been
+        its virtual. A device that was never reached gets one pixel, and
+        fit_to_device gives the virtual all of them once the device reports
+        its size."""
+        devices_with_one = {entry.is_device for entry in self._ledfx.config.virtuals}
+        devices_without = [
+            device
+            for device in self._ledfx.devices.values()
+            if device.id not in devices_with_one and not is_gap_device(device)
+        ]
+        if not devices_without:
+            return
+        if self._ledfx.config_store.quarantine_failed:
+            _LOGGER.warning(
+                "Devices without a virtual get none, since something that was "
+                "dropped from config.json could not be written to %s",
+                QUARANTINE_FILE_NAME,
+            )
+            return
+        try:
+            quarantined = self._ledfx.config_store.devices_of_quarantined_virtuals()
+        except OSError as err:
+            _LOGGER.warning(
+                "Devices without a virtual get none, since %s can't be read: %s",
+                QUARANTINE_FILE_NAME,
+                err,
+            )
+            return
+        for device in devices_without:
+            if device.id in quarantined:
+                _LOGGER.warning(
+                    "Device %s has no virtual: the one in config.json was not "
+                    "valid, and is in %s. Correct it and put it back, or delete "
+                    "its line there to get a new one at the next start",
+                    device.name,
+                    QUARANTINE_FILE_NAME,
+                )
+                continue
+            try:
+                self.add_for_device(device, sub_virtuals=())
+            except (RuntimeError, ValueError):
+                _LOGGER.exception("Device %s still has no virtual", device.name)
+        # A virtual already running may stream to a device that got one.
+        self.check_and_deactivate_devices()
+
+    def add_for_device(
+        self,
+        device: Device,
+        sub_virtuals: Sequence[SubVirtual],
+        wled_matrix_rows: int | None = None,
+    ) -> None:
+        """Create and store a new device's own virtual, which spans the
+        whole device, and a virtual for each of its parts
+        (add_sub_virtuals): all of them or, when one fails, none. Like the
+        rest of device creation it runs in safe mode."""
+        config = self._ledfx.config
+        entries_before = list(config.virtuals)
+        ids_before = set(self._virtuals)
+        try:
+            self._add_own_virtual(device, wled_matrix_rows)
+            self.add_sub_virtuals(DeviceIdStr(device.id), sub_virtuals)
+        except BaseException:
+            config.virtuals = entries_before
+            for new_id in set(self._virtuals) - ids_before:
+                self.destroy(new_id)
+            raise
+
+    def _add_own_virtual(self, device: Device, wled_matrix_rows: int | None) -> None:
+        _LOGGER.info("Creating a virtual for device %s", device.name)
+        # A device that detected a matrix while it was set up (LIFX).
+        matrix_height = getattr(device, "matrix_height", 0)
+        if matrix_height > 1:
+            rows = matrix_height
+        elif wled_matrix_rows is not None:
+            rows = wled_matrix_rows
+        else:
+            rows = getattr(device.config, "rows", 1)
+        virtual = self.create(
+            id=generate_id(device.name)[:MAX_ID_LENGTH],
+            config={
+                # An add has refused a name that a virtual has; a device in
+                # config.json may have one.
+                "name": first_free_name(device.name, self.names()),
+                "icon_name": device.config.icon_name,
+                "rows": rows,
+            },
+            ledfx=self._ledfx,
+            is_device=device.id,
+        )
+        virtual.update_segments([[device.id, 0, device.pixel_count - 1, False]])
+        self._ledfx.config_store.add_virtual(
+            VirtualEntry(
+                id=virtual.id,
+                config=virtual.config,
+                segments=virtual.segments,
+                is_device=device.id,
+                auto_generated=False,
+            )
+        )
+
     def add_sub_virtuals(
         self, device_id: DeviceIdStr, sub_virtuals: Sequence[SubVirtual]
     ) -> None:
         """Create and store a virtual for each part of a new device (see
-        Device.find_sub_virtuals), and save when there is any.
+        Device.find_sub_virtuals) that has none yet. The config store saves
+        each one it adds.
 
         Each is named "<device name>-<part name>", spans the part's pixels,
-        has no transition, and is auto-generated. DeviceManager.add_new_device
-        calls this once the device and its own virtual exist; like the rest of
-        device creation it runs in safe mode, where the save is not written.
-        Raises NotFound for an unknown device."""
+        has no transition, is auto-generated, and records its device and
+        part (part_of): a part that has a virtual is found by that link,
+        never by name. add_for_device calls this once the device and its own
+        virtual exist; like the rest of device creation it runs in safe
+        mode, where the save is not written. Raises NotFound for an unknown
+        device."""
         device = self._ledfx.devices.get(device_id)
         if device is None:
             raise NotFound("Device", device_id)
         for sub_virtual in sub_virtuals:
-            self._add_sub_virtual(device, sub_virtual)
-        if sub_virtuals:
-            self._ledfx.config_store.request_save()
+            if self.part_virtual(device_id, sub_virtual.part) is None:
+                self._add_sub_virtual(device, sub_virtual)
 
     def _add_sub_virtual(self, device: Device, sub_virtual: SubVirtual) -> None:
-        name = f"{device.name}-{sub_virtual.name}"
+        taken_names = [*self._names().values(), *self._device_names().values()]
+        name = first_free_name(f"{device.name}-{sub_virtual.name}", taken_names)
+        part_of = DevicePart(device_id=DeviceIdStr(device.id), part=sub_virtual.part)
         _LOGGER.info("Creating a virtual for device %s", name)
         icon_name = get_icon_name(name)
         if icon_name == "wled" and sub_virtual.icon_name is not None:
             icon_name = sub_virtual.icon_name
         virtual = self.create(
-            id=generate_id(name),
+            id=generate_id(name)[:MAX_ID_LENGTH],
             config={
                 "name": name,
                 "icon_name": icon_name,
@@ -1842,17 +2258,19 @@ class VirtualManager:
             },
             ledfx=self._ledfx,
             auto_generated=True,
+            part_of=part_of,
         )
         virtual.update_segments(
             [[device.id, start, end, False] for start, end in sub_virtual.pixel_ranges]
         )
-        self._ledfx.config.virtuals.append(
+        self._ledfx.config_store.add_virtual(
             VirtualEntry(
                 id=virtual.id,
                 config=virtual.config,
                 segments=virtual.segments,
                 is_device=False,
                 auto_generated=True,
+                part_of=part_of,
             )
         )
 
@@ -1862,12 +2280,14 @@ class VirtualManager:
         """Replace the segments.
 
         Raises Invalid (loc body.segments.<i>.<field>) for a segment that
-        names an unknown device or pixels outside it (gap devices are exempt),
-        or when the new set cannot be activated; nothing changes then.
+        names an unknown device (but one the virtual has already may stay) or
+        pixels outside it, for gaps that take too many pixels (see
+        _check_segments), or when the new set cannot be activated; nothing
+        changes then.
         """
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
-        self._check_segments(segments)
+        self._check_segments(segments, virtual.segments)
         self._apply_segments(virtual, segments)
         self._ledfx.config_store.request_save()
         return virtual
@@ -1876,15 +2296,24 @@ class VirtualManager:
         """Replace the config.
 
         Raises Invalid (loc body.config.<field>) when the change sets
-        frequency_min >= frequency_max, or a rotate with one row; nothing
-        changes then. A stored value the change leaves alone is not checked.
+        frequency_min >= frequency_max, or a rotate with one row, and
+        Conflict when it renames the virtual to another virtual's name
+        (check_name); nothing changes then. A stored value the change leaves
+        alone is not checked.
         """
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         self._check_config(config, virtual.config)
+        self.check_name(config.name, renamed=virtual)
         self._apply_config(virtual, config)
         self._ledfx.config_store.request_save()
         return virtual
+
+    def rename(self, virtual_id: VirtualIdStr, name: str) -> Virtual:
+        """Give a virtual a new name, and save. Raises Conflict like
+        set_config."""
+        virtual = self.get_or_raise(virtual_id)
+        return self.set_config(virtual_id, replace_model(virtual.config, name=name))
 
     def set_active(self, virtual_id: VirtualIdStr, active: bool) -> Virtual:
         """Activate or deactivate. Raises Conflict when activating is refused
@@ -1909,7 +2338,7 @@ class VirtualManager:
 
         All or nothing: if a step raises, the steps before it are undone and
         nothing is saved. Raises Invalid like set_segments and set_config, and
-        Conflict like set_active.
+        Conflict like set_config and set_active.
         """
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
@@ -1917,9 +2346,10 @@ class VirtualManager:
         old_config = virtual.config
         # Every request input is checked before the first change.
         if changes.segments is not None:
-            self._check_segments(changes.segments)
+            self._check_segments(changes.segments, virtual.segments)
         if changes.config is not None:
             self._check_config(changes.config, old_config)
+            self.check_name(changes.config.name, renamed=virtual)
         # A new transition is shared to every other virtual.
         shared = (
             self._snapshot_transitions(virtual) if changes.config is not None else []
@@ -1996,17 +2426,19 @@ class VirtualManager:
                 )
 
     def remove(self, virtual_id: VirtualIdStr) -> None:
-        """Delete a virtual, save, then fire VirtualRemovedEvent (the
-        SceneManager drops the virtual from its scenes when it hears it). A device's
-        own virtual goes with its device (see remove_device)."""
+        """Delete a virtual and every stored reference to it
+        (_forget_references), save once, then fire VirtualRemovedEvent. A
+        device's own virtual goes with its device (see remove_device). When a
+        step raises, the virtual is still there, stopped, and the delete can
+        be repeated."""
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         owner_id = self._owner_device_id(virtual)
         if owner_id is not None:
             self.remove_device(owner_id)
             return
-        self._delete_virtual(virtual)
-        self._ledfx.config_store.request_save()
+        with self._ledfx.config_store.transaction(virtuals=()):
+            self._delete_virtual(virtual)
         self._ledfx.events.fire_event(VirtualRemovedEvent(virtual.id))
 
     def remove_device(self, device_id: DeviceIdStr) -> None:
@@ -2019,6 +2451,11 @@ class VirtualManager:
         device's own takes that device too. Saves once, then fires
         VirtualRemovedEvent for each deleted virtual; when a later step
         raises, it still fires for each virtual deleted before it.
+
+        The device goes right after its own virtual, and those two go last:
+        the UI deletes a device through that virtual, so a removal that
+        failed can be repeated. Another device that goes too does so in the
+        same way before, so none is left without its own virtual.
 
         Raises NotFound for an unknown device, and Conflict when a virtual
         refuses its remaining segments (its effect does not restart on
@@ -2037,41 +2474,57 @@ class VirtualManager:
                 virtuals=removal.shrinking_virtual_ids()
             ):
                 self._shrink_virtuals(device_id, removal.virtuals_to_shrink)
-                # The devices still exist here, so each cleared frame
-                # reaches them.
-                for virtual in removal.virtuals_to_remove:
+                for virtual in removal.other_virtuals():
                     self._delete_virtual(virtual)
                     deleted_virtual_ids.append(virtual.id)
-                for removed_device_id in removal.device_ids:
-                    self._ledfx.devices.destroy(removed_device_id)
-                config = self._ledfx.config
-                config.devices = [
-                    entry
-                    for entry in config.devices
-                    if entry.id not in removal.device_ids
-                ]
+                # device_id is the first of them.
+                for removed_device_id in reversed(removal.device_ids):
+                    for virtual in removal.own_virtuals(removed_device_id):
+                        self._delete_virtual(virtual)
+                        deleted_virtual_ids.append(virtual.id)
+                    self._delete_device(removed_device_id)
         finally:
             # Also after an error: a virtual deleted before it is gone from
-            # the registry, and the SceneManager must still forget it.
+            # the registry, and the listeners must still hear of it.
             for virtual_id in deleted_virtual_ids:
                 _LOGGER.info("Virtual %s removed with device %s", virtual_id, device_id)
                 self._ledfx.events.fire_event(VirtualRemovedEvent(virtual_id))
 
+    def _delete_device(self, device_id: DeviceIdStr) -> None:
+        """Remove a device that has no virtuals any more, and its entry. A
+        part of it that stays (shrunk, or moved off it by the user) becomes
+        an ordinary virtual."""
+        for virtual in self.values():
+            if virtual.part_of is None or virtual.part_of.device_id != device_id:
+                continue
+            virtual.part_of = None
+            entry = virtual.entry
+            if entry is not None:
+                entry.part_of = None
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+            )
+        self._ledfx.devices.destroy(device_id)
+        config = self._ledfx.config
+        config.devices = [entry for entry in config.devices if entry.id != device_id]
+
     def fit_to_device(self, device_id: DeviceIdStr) -> None:
         """Fit the virtuals on a device to its config, as a reload would. The
-        DeviceGeometryChangedEvent listener calls this after the device's
-        config changes.
+        DeviceGeometryChangedEvent listener calls this after the device is
+        added (virtuals may have segments on it from when it was missing) or
+        its config changes.
 
         The device's own virtual spans the whole device again and reads its
         refresh rate again. Another virtual's segments past the device's end
         are clamped to it (Virtual.update_segments); a running virtual the
         clamp would put on another running virtual's pixels pauses, and so
         do the virtuals in the way of a running own virtual taking the
-        whole device (_making_way_for). Each
-        active virtual on the device registers its segments again, as the
-        device may have rebuilt its output. Saves when segments changed; like the device's
-        own config change it runs in safe mode, where the save is not
-        written. Does nothing for a device removed meanwhile.
+        whole device (_making_way_for). Each active virtual on the device
+        registers its segments again, as the device may be new or have
+        rebuilt its output: at once, so that the next virtual is checked
+        against them. Saves when segments changed; like the device's own
+        config change it runs in safe mode, where the save is not written.
+        Does nothing for a device removed meanwhile.
 
         It reads the device's pixel count when it runs: the event that asked
         for it was fired earlier, and the device may have changed again since.
@@ -2091,21 +2544,19 @@ class VirtualManager:
                         segments_changed = True
                 virtual.invalidate_cached_props()
             elif self._uses_device(virtual, device.id):
+                # The device may be new, and missing until now.
+                virtual.invalidate_cached_props()
+                virtual._compile_device_remap()
                 # Clamped once, for both the overlap check and the refit, so
                 # each clamp is logged once.
-                try:
-                    clamped_segments = [
-                        virtual.validate_segment(segment)
-                        for segment in virtual.segments
-                    ]
-                except ValueError as err:
-                    self._log_kept_segments(virtual, err)
-                    continue
+                clamped_segments = [
+                    virtual.validate_segment(segment) for segment in virtual.segments
+                ]
                 if virtual.active and self._pushed_onto_running_pixels(
                     virtual, device, clamped_segments
                 ):
                     _LOGGER.info(
-                        "Virtual %s paused: device %s shrank, and its pixels "
+                        "Virtual %s paused: fitted to device %s, its pixels "
                         "would overlap another running virtual's",
                         virtual.id,
                         device.id,
@@ -2113,7 +2564,6 @@ class VirtualManager:
                     virtual.active = False
                 if self._refit_segments(virtual, clamped_segments):
                     segments_changed = True
-        for virtual in list(self.values()):
             if virtual.active and self._uses_device(virtual, device.id):
                 virtual.deactivate_segments()
                 virtual.activate_segments(virtual.segments)
@@ -2254,8 +2704,9 @@ class VirtualManager:
                 )
 
     def _delete_virtual(self, virtual: Virtual) -> None:
-        """Stop a virtual, clear it off its devices and forget it: the
-        registry and its stored entry. Does not save, and does not fire
+        """Stop a virtual, clear it off its devices, drop every reference to
+        it, and then the virtual itself: last, so that a delete that failed
+        can be repeated. Does not save, and does not fire
         VirtualRemovedEvent: the caller fires it once the change is saved."""
         self._stop_effect(virtual)
         # Finish the clear now: a deferred clear_frame would run after destroy
@@ -2267,9 +2718,85 @@ class VirtualManager:
         # While the devices still exist: those it leaves unused send their
         # last black frame and turn off.
         self.check_and_deactivate_devices()
+        self._forget_references(VirtualIdStr(virtual.id))
         self.destroy(virtual.id)
         config = self._ledfx.config
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
+
+    def _forget_references(self, virtual_id: VirtualIdStr) -> None:
+        """Drop a deleted virtual from all that names it: the scenes, its
+        venue, the now-playing settings, and the effects of the other virtuals. An
+        effect setting that names it takes its default, in the running
+        effect, the stored ones and the one a temporary effect brings back.
+        User presets keep it. The caller saves."""
+        self._ledfx.scenes.forget_virtual(virtual_id)
+        self._ledfx.venues.cleanup_virtual(virtual_id)
+        now_playing_references.forget_virtual(self._ledfx, virtual_id)
+        self._temporary_effects.forget_virtual(virtual_id)
+        for virtual in self.values():
+            virtual.reset_effect_settings_naming(virtual_id)
+            if virtual.entry is not None:
+                self._reset_stored_settings_naming(virtual_id, virtual.entry)
+
+    def _reset_stored_settings_naming(
+        self, deleted_id: VirtualIdStr, entry: VirtualEntry
+    ) -> None:
+        stored = list(entry.effects.items())
+        if entry.effect is not None:
+            stored.append((entry.effect.type, entry.effect))
+        changed = False
+        for effect_type, effect in stored:
+            changes = self._ledfx.effects.stored_settings_without_virtual(
+                effect_type, effect.config, deleted_id
+            )
+            effect.config.update(changes)
+            changed = changed or bool(changes)
+        if changed:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, entry.id)
+            )
+
+    def check_name(self, name: str, renamed: Virtual | None = None) -> None:
+        """Conflict (loc body.config.name) when another virtual, or a device
+        other than the virtual's own, is called name, ignoring case and
+        surrounding spaces: a device holds its name even once its own
+        virtual is renamed. renamed is the virtual being renamed, or None
+        for a new one: it may keep its name or change its case, even when a
+        config stored before names were unique gives another the same."""
+        if renamed is None:
+            ensure_unique_name("virtual", name, self._names())
+            ensure_unique_name("device", name, self._device_names())
+        elif not keeps_its_name(renamed.name, name):
+            ensure_unique_name("virtual", name, self._names(), exclude_id=renamed.id)
+            ensure_unique_name(
+                "device", name, self._device_names(leaving_out=renamed.is_device)
+            )
+
+    def check_name_for_device(self, name: str, own_virtual: Virtual | None) -> None:
+        """Conflict when a virtual other than own_virtual is called name,
+        which own_virtual's device is about to take. Unlike check_name, it
+        refuses a name own_virtual already shares with another virtual: the
+        device doesn't have it yet."""
+        names = self._names()
+        if own_virtual is not None:
+            del names[own_virtual.id]
+        ensure_unique_name("virtual", name, names)
+
+    def _names(self) -> dict[str, str]:
+        """Each virtual's name by its id."""
+        return {virtual.id: virtual.name for virtual in self.values()}
+
+    def _device_names(
+        self, leaving_out: str | Literal[False] = False
+    ) -> dict[str, str]:
+        """The name of each device, and of each one being added, by its id,
+        leaving out the device whose id is leaving_out (a virtual's
+        is_device: False for a user virtual)."""
+        return {
+            device_id: name
+            for device_id, name in self._ledfx.devices.names().items()
+            if device_id != leaving_out
+        }
 
     def _check_config(
         self, config: VirtualConfig, current: VirtualConfig | None
@@ -2333,13 +2860,34 @@ class VirtualManager:
                 continue
             virtual.take_transition(config.transition_mode, config.transition_time)
 
-    def _check_segments(self, segments: list[Segment]) -> None:
+    def _check_segments(
+        self, segments: list[Segment], current: Sequence[Sequence[object]] = ()
+    ) -> None:
         """Invalid for a segment on an unknown device or outside its pixels
-        (see segment_problem)."""
+        (see segment_problem), and for a gap that ends before it starts or
+        takes the virtual's gaps past MAX_GAP_PIXELS. One of the virtual's
+        current segments may stay as it is when its device is missing."""
+        devices = self._ledfx.devices
+        may_stay = [
+            segment for segment in current if devices.get(str(segment[0])) is None
+        ]
+        gap_pixels = 0
         for index, segment in enumerate(segments):
             problem = segment_problem(
-                self._ledfx.devices, segment.device_id, segment.start, segment.end
+                devices, segment.device_id, segment.start, segment.end
             )
+            if list(segment) in may_stay:
+                may_stay.remove(list(segment))
+                problem = None
+            if is_gap(devices, segment.device_id):
+                gap_pixels += segment.end - segment.start + 1
+                if segment.start > segment.end:
+                    problem = "start", "start must not be after end"
+                elif gap_pixels > MAX_GAP_PIXELS:
+                    problem = (
+                        "end",
+                        f"a virtual's gaps take at most {MAX_GAP_PIXELS} pixels",
+                    )
             if problem is not None:
                 field, reason = problem
                 raise Invalid(reason, loc=("body", "segments", index, field))
@@ -2615,6 +3163,9 @@ class VirtualManager:
         if entry is not None:
             entry.effects.pop(type_id, None)
         self._ledfx.config_store.request_save()
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+        )
 
     def fire_fallback(self, virtual_id: VirtualIdStr) -> None:
         """End a temporary effect now (runtime only, allowed in safe mode)."""
@@ -2875,14 +3426,19 @@ class VirtualManager:
         return SetEffectAllResult(applied, blocked, failed)
 
     def oneshot(self, virtual_id: VirtualIdStr | None, params: OneshotParams) -> None:
-        """Flash one virtual (Conflict if it is not active), or every active one."""
+        """Flash one virtual (Conflict if it is not active, or already runs
+        MAX_ONESHOTS_PER_VIRTUAL flashes), or every active one that has room."""
         if virtual_id is None:
             for virtual in self.values():
                 virtual.add_oneshot(_flash(params))
             return
         virtual = self.get_or_raise(virtual_id)
-        if virtual.add_oneshot(_flash(params)) is False:
+        if not virtual.active:
             raise Conflict(f"Virtual {virtual_id} is not active")
+        if virtual.add_oneshot(_flash(params)) is False:
+            raise Conflict(
+                f"Virtual {virtual_id} already runs {MAX_ONESHOTS_PER_VIRTUAL} flashes"
+            )
 
     def clear_oneshots(self, virtual_id: VirtualIdStr | None) -> bool:
         """End the flashes on one virtual or all; False if none were running."""
@@ -2968,10 +3524,13 @@ class VirtualManager:
         return [virtual.name for virtual in self._virtuals.values()]
 
     def enum_source(self) -> EnumSource:
-        """These virtuals as the choices of an effect setting that names a
-        virtual (radial's source_virtual), as the legacy /api/schema lists
-        them. The core registers it as the "virtuals" enum source."""
-        return EnumSource(options=self.ids, names=self.names)
+        """These virtuals as the choices of a setting that names a virtual
+        (radial's source_virtual, blender's mask), as the legacy /api/schema
+        lists them. An API write may name only one of them, or none (""). The
+        core registers it as the "virtuals" enum source."""
+        return EnumSource(
+            options=self.ids, names=self.names, validate=LiveIds("virtual", self.ids)
+        )
 
     @contextmanager
     def _making_way_for(
@@ -3111,10 +3670,11 @@ class VirtualManager:
         for virtual in self.values():
             if virtual.active:
                 for device_id, _, _, _ in virtual.segments:
-                    active_devices.add(device_id)
+                    if self._ledfx.devices.get(device_id) is not None:
+                        active_devices.add(device_id)
 
         for device in self._ledfx.devices.values():
-            if device.id not in active_devices and device.is_activation_requested():
+            if device.id not in active_devices and device.is_active():
                 _LOGGER.info(
                     "Deactivating device %s as it is not in use by any active virtuals",
                     device.id,

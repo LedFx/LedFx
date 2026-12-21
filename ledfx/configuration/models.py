@@ -5,18 +5,21 @@ from dataclasses import dataclass
 from typing import Annotated, Literal, NamedTuple, TypeVar
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
     Field,
     JsonValue,
+    ValidationInfo,
+    field_validator,
     model_validator,
 )
 from pydantic.fields import ComputedFieldInfo, FieldInfo
 from pydantic.json_schema import JsonDict, SkipJsonSchema
 from typing_extensions import override
 
-from ledfx.color import validate_color
+from ledfx.color import validate_color, validate_color_or_gradient
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_LEGACY,
@@ -43,7 +46,7 @@ from ledfx.utils import generate_title
 _LOGGER = logging.getLogger(__name__)
 
 # JSON Schema readOnly: the UI shows the value but must not edit it. What the API
-# accepts is ledfx.api.utils.PERMITTED_KEYS, per /api/config section.
+# accepts is PERMITTED_KEYS (permitted_keys.py), per section.
 _RO: JsonDict = {X_READONLY: True}
 
 
@@ -194,17 +197,17 @@ class AudioAnalysisConfig(LedFxModel):
         description=(
             "Method used to detect onsets. superflux reports onsets sooner "
             "than hfc but misses more of them in full mixes; for faster onsets "
-            "on most music, use hfc with onset_low_latency on."
+            "on most music, use hfc (with onset_low_latency on or auto)."
         ),
     )
-    # A choice, not a bool: "auto" follows the method (on for superflux, off
-    # for the rest), which a switch in the settings UI could not show.
+    # A choice, not a bool: "auto" follows the method (off for energy and
+    # wphase, on for the rest), which a switch in the settings UI could not show.
     onset_low_latency: Literal["auto", "on", "off"] = Field(
         "auto",
         description=(
             "Report each onset on the frame of its peak instead of waiting to "
-            "confirm it: 40-60 ms sooner, but less accurate with methods other "
-            "than superflux. auto: on for superflux, off for the other methods."
+            "confirm it: 40-60 ms sooner. auto: on for every method but energy "
+            "and wphase, which gain nothing from it."
         ),
     )
     pitch_tolerance: CoercedFloat = Field(
@@ -261,7 +264,7 @@ class SilenceSceneConfig(LedFxModel):
     """Settings for temporarily activating a scene while audio is silent."""
 
     enabled: bool = Field(False, description="Enable automatic silence scene handling")
-    scene_id: str | None = Field(
+    scene_id: SceneId | None = Field(
         None, description="Scene to activate after the configured silence timeout"
     )
     timeout_seconds: CoercedFloat = Field(
@@ -280,24 +283,35 @@ class MelbankConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
     name: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
-    min_frequency: CoercedInt = Field(20, ge=20, le=15000)
+    # Below the highest maximum, so that a bad max_frequency can always go back
+    # to its default.
+    min_frequency: CoercedInt = Field(20, ge=20, le=14999)
     max_frequency: CoercedInt = Field(15000, ge=20, le=15000)
+
+    @field_validator("max_frequency")
+    @classmethod
+    def _above_min_frequency(cls, value: int, info: ValidationInfo) -> int:
+        # No filterbank can be built without a range.
+        lowest = info.data.get("min_frequency")
+        if lowest is not None and value <= lowest:
+            raise ValueError(f"max_frequency must be above min_frequency ({lowest})")
+        return value
 
 
 class MelbanksConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
-    samples: CoercedInt = Field(24, ge=0, le=100)
+    samples: CoercedInt = Field(24, ge=1, le=100)
     # 1 is infinite power (melbank.py), below 0 the response inverts.
     peak_isolation: CoercedFloat = Field(0.4, ge=0.0, le=0.99)
     coeffs_type: Literal[
         "matt_mel", "triangle", "bark", "mel", "htk", "scott", "scott_mel"
     ] = "matt_mel"
     # A tuple, so the frozen, shared model can't be changed in place either.
-    max_frequencies: tuple[Annotated[int, Field(ge=0, le=15000), coerce(int)], ...] = (
-        350,
-        2000,
-        15000,
+    # Three at least: audio.py reads the bass from the first melbank and the
+    # highs from the third. Each starts at 20 Hz (MelbankConfig).
+    max_frequencies: tuple[Annotated[int, Field(ge=21, le=15000), coerce(int)], ...] = (
+        Field((350, 2000, 15000), min_length=3)
     )
     min_frequency: CoercedInt = Field(20, ge=0, le=15000)
     normalization: MelbankNormalization = Field(
@@ -370,7 +384,7 @@ class WledPreferences(LedFxModel):
 
 
 # Frozen: Virtual.config and the virtual's config entry share one instance, so
-# a change replaces the model (Virtual.update_config), never writes into it.
+# a change replaces the model (VirtualManager.set_config), never writes into it.
 class VirtualConfig(LedFxModel):
     model_config = ConfigDict(frozen=True)
 
@@ -447,12 +461,25 @@ class DeviceEntry(LedFxModel):
     config: dict[str, object]
 
 
+class DevicePart(LedFxModel):
+    """Which device a part virtual belongs to (a WLED segment, a LIFX
+    Mirror ring, a Launchpad pad group), and which of its parts it is."""
+
+    device_id: DeviceId
+    # The device's own key for the part: "segment-0", "front", "topbar".
+    # None when LedFx can't tell which part it is (a link given to a
+    # virtual an older config stored).
+    part: str | None
+
+
 class VirtualEntry(LedFxModel):
     id: str
     config: VirtualConfig
     segments: list[list[object]] = []
     is_device: DeviceId | Literal[False] = False
     auto_generated: bool = False
+    # Set on a device part's virtual (VirtualManager.add_sub_virtuals).
+    part_of: DevicePart | None = Field(None, json_schema_extra=_UNSET)
     # None (never toggled) is not written, so a save never pauses virtuals.
     active: bool | None = Field(None, json_schema_extra=_UNSET)
     effect: Annotated[EffectEntry | None, BeforeValidator(_empty_to_none)] = Field(
@@ -652,6 +679,35 @@ class NowPlayingConfig(LedFxModel):
     album_art: NowPlayingAlbumArt = NowPlayingAlbumArt()
 
 
+# A pad is drawn as it is, so one that does not parse, or a gradient with no
+# colour stops, is refused here rather than when it is drawn.
+PadColor = Annotated[str, AfterValidator(validate_color_or_gradient)]
+
+
+class VenuePad(LedFxModel):
+    """A color-override pad: a solid color or a gradient string."""
+
+    color: PadColor | None = Field(None, json_schema_extra=_UNSET)
+    gradient: PadColor | None = Field(None, json_schema_extra=_UNSET)
+
+
+# The frontend's pad-grid editor caps each axis at 16. The bound also stops a
+# huge grid from allocating rows*cols pads (see VenueManager.create/update).
+VENUE_GRID_MAX = 16
+
+
+class VenueColorPads(LedFxModel):
+    rows: int = Field(4, ge=1, le=VENUE_GRID_MAX)
+    cols: int = Field(4, ge=1, le=VENUE_GRID_MAX)
+    pads: list[VenuePad] = []  # row-major
+
+
+class Venue(LedFxModel):
+    name: str
+    virtual_ids: list[VirtualId] = []
+    color_pads: VenueColorPads = VenueColorPads()
+
+
 class ImageCacheConfig(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
@@ -664,7 +720,7 @@ class LedFxConfig(LedFxModel):
 
     host: str = Field("0.0.0.0", json_schema_extra={X_RESTART: True})
     port: int = Field(8888, json_schema_extra={X_RESTART: True})
-    port_s: int = Field(8443, json_schema_extra={X_RESTART: True})
+    port_s: int = Field(8443, title="HTTPS Port", json_schema_extra={X_RESTART: True})
     dev_mode: bool = Field(False, json_schema_extra={X_RESTART: True})
     devices: list[DeviceEntry] = Field(
         list[DeviceEntry](), json_schema_extra=_legacy_type("array", [])
@@ -686,6 +742,20 @@ class LedFxConfig(LedFxModel):
         list[MelbankCollectionEntry](),
         json_schema_extra={X_RESTART: True, **_legacy_type("array", [])},
     )
+
+    @field_validator("melbank_collection")
+    @classmethod
+    def _none_or_enough_melbanks(
+        cls, value: list[MelbankCollectionEntry]
+    ) -> list[MelbankCollectionEntry]:
+        # The same three as in MelbanksConfig.max_frequencies.
+        if 0 < len(value) < 3:
+            raise ValueError(
+                "melbank_collection needs 3 or more melbanks, for the bass, the mids"
+                " and the highs, or none, to build them from melbanks.max_frequencies"
+            )
+        return value
+
     melbanks: MelbanksConfig = Field(
         MelbanksConfig(), json_schema_extra=_legacy_type("dict", {})
     )
@@ -738,6 +808,9 @@ class LedFxConfig(LedFxModel):
     sendspin_always_on: bool = True
     now_playing: NowPlayingConfig = Field(
         NowPlayingConfig(), json_schema_extra=_legacy_type("dict", {})
+    )
+    venues: dict[str, Venue] = Field(
+        dict[str, Venue](), json_schema_extra=_legacy_type("dict", {})
     )
     allowed_origins: list[str] = Field(
         list[str](),

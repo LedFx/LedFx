@@ -13,11 +13,11 @@ from enum import Enum
 from typing import TYPE_CHECKING, TypedDict, TypeGuard
 
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.effects import without_missing_virtuals
 from ledfx.events import (
     AudioSourceErrorEvent,
     BaseConfigUpdateEvent,
     Event,
-    SceneDeletedEvent,
     SilenceSceneEnteredEvent,
     SilenceSceneExitedEvent,
 )
@@ -26,7 +26,6 @@ from ledfx.playlists import PlaylistRecoveryCheckpoint
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
-    from ledfx.effects.audio import AudioAnalysisSource
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -67,7 +66,9 @@ class SilenceSceneController:
         self._operation: asyncio.Task[None] | None = None
         self._operation_lock = asyncio.Lock()
         self._monitoring = False
-        self._audio_source: AudioAnalysisSource | None = None
+        # Whether the controller listens to the audio, which keeps the
+        # stream open while the silence scene is enabled.
+        self._audio_subscribed = False
         self._override_active = False
         self._resume_after_activation = False
         self._journal: SilenceRecoverySnapshot | None = None
@@ -88,7 +89,6 @@ class SilenceSceneController:
         ):
             ledfx.events.add_listener(self._on_user_operation, event_type)
         ledfx.events.add_listener(self._on_config_update, Event.BASE_CONFIG_UPDATE)
-        ledfx.events.add_listener(self._on_scene_deleted, Event.SCENE_DELETED)
         ledfx.events.add_listener(
             self._on_audio_device_change, Event.AUDIO_INPUT_DEVICE_CHANGED
         )
@@ -123,14 +123,9 @@ class SilenceSceneController:
                 False, self._last_reason or "audio_source_unavailable"
             )
             return
-        if self._ledfx.audio is not None and getattr(
-            self._ledfx.audio, "_has_volume_measurement", False
-        ):
-            volume = self._ledfx.audio.volume()
-            if volume is not None:
-                self._handle_activity(
-                    volume > self._ledfx.config.audio.min_volume, "audio"
-                )
+        volume = self._ledfx.audio_service.measured_volume()
+        if volume is not None:
+            self._handle_activity(volume > self._ledfx.config.audio.min_volume, "audio")
 
     def stop_monitoring(self) -> None:
         self._monitoring = False
@@ -138,33 +133,20 @@ class SilenceSceneController:
         self._release_audio_monitor()
 
     def _ensure_audio_monitor(self) -> None:
-        source = self._ledfx.audio
-        if source is None:
-            try:
-                from ledfx.effects.audio import AudioAnalysisSource
-
-                source = AudioAnalysisSource(
-                    self._ledfx, self._ledfx.config.audio.model_dump()
-                )
-                self._ledfx.audio = source
-            except Exception:
-                _LOGGER.exception("Could not start audio monitoring for silence scene")
-                return
-        if source is self._audio_source:
+        if self._audio_subscribed:
             return
-        self._release_audio_monitor()
         try:
-            source.subscribe(self._keep_audio_source_active)
+            self._ledfx.audio_service.subscribe(self._keep_audio_source_active)
         except Exception:
-            _LOGGER.exception("Could not subscribe to audio for silence monitoring")
+            _LOGGER.exception("Could not start audio monitoring for silence scene")
             return
-        self._audio_source = source
+        self._audio_subscribed = True
 
     def _release_audio_monitor(self) -> None:
-        if self._audio_source is None:
+        if not self._audio_subscribed:
             return
-        self._audio_source.unsubscribe(self._keep_audio_source_active)
-        self._audio_source = None
+        self._ledfx.audio_service.unsubscribe(self._keep_audio_source_active)
+        self._audio_subscribed = False
 
     def _keep_audio_source_active(self) -> None:
         pass
@@ -416,6 +398,10 @@ class SilenceSceneController:
                         config = self._ledfx.effects.validate_config(
                             effect_type, effect_config
                         )
+                        # A virtual it names may have been deleted meanwhile.
+                        config = without_missing_virtuals(
+                            config, self._ledfx.virtuals.ids()
+                        )
                         self._ledfx.virtuals.set_effect(
                             VirtualIdStr(virtual_id), effect_type, config, store=False
                         )
@@ -433,7 +419,12 @@ class SilenceSceneController:
                     complete = False
 
         playlist = snapshot.get("playlist", {"active": False})
-        if playlist.get("active"):
+        playlist_id = playlist.get("playlist_id")
+        if playlist.get("active") and playlist_id not in self._ledfx.playlists.ids():
+            _LOGGER.warning(
+                "Recovery snapshot references missing playlist %s", playlist_id
+            )
+        elif playlist.get("active"):
             try:
                 with self._ledfx.events.automated():
                     if not await self._ledfx.playlists.restore_checkpoint(playlist):
@@ -637,10 +628,11 @@ class SilenceSceneController:
             self._operation = None
 
     def _on_config_update(self, event: BaseConfigUpdateEvent) -> None:
-        if "audio" in event.config and self._ledfx.audio is not None:
+        if "audio" in event.config:
             self._last_reported_active = None
-            if getattr(self._ledfx.audio, "_has_volume_measurement", False):
-                self.report_volume(self._ledfx.audio.volume())
+            volume = self._ledfx.audio_service.measured_volume()
+            if volume is not None:
+                self.report_volume(volume)
         if "silence_scene" not in event.config:
             return
         self._cancel_timer()
@@ -679,18 +671,6 @@ class SilenceSceneController:
                 self._operation = None
         if restored and self._state == "normal" and self._silent is True:
             self._handle_activity(False, "configuration")
-
-    def _on_scene_deleted(self, event: SceneDeletedEvent) -> None:
-        if event.scene_id != self._ledfx.config.silence_scene.scene_id:
-            return
-        self._cancel_timer()
-        if self._state == "silence_pending":
-            self._set_state("normal")
-            return
-        if self._state in ("silence_active", "activating"):
-            if self._operation and not self._operation.done():
-                self._operation.cancel()
-            self._operation = asyncio.create_task(self._restore_for_config_change())
 
     def _on_audio_device_change(self, _event) -> None:
         self.report_source_unknown("audio_source_changed")

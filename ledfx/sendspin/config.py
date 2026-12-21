@@ -3,11 +3,6 @@
 import logging
 import urllib.parse
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Protocol
-
-if TYPE_CHECKING:
-    from ledfx.configuration.models import LedFxConfig
-    from ledfx.effects.audio import AudioAnalysisSource
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -24,15 +19,6 @@ MANUFACTURER = "LedFx Developers"
 # position.  ~2 seconds at 48 kHz / 16-bit / stereo (192 000 B/s) gives
 # enough headroom for network jitter while keeping latency reasonable.
 BUFFER_CAPACITY = 384000
-
-
-class _LedFx(Protocol):
-    """Core state needed by Sendspin's always-on startup helper."""
-
-    @property
-    def config(self) -> "LedFxConfig": ...
-
-    audio: "AudioAnalysisSource | None"
 
 
 def validate_sendspin_server_url(url: object) -> tuple[bool, str]:
@@ -119,65 +105,3 @@ def is_always_on(
             exc,
         )
         return False
-
-
-def eager_start(ledfx: _LedFx) -> None:
-    """Eagerly start the audio subsystem if sendspin_always_on is enabled
-    and the configured audio device is a Sendspin source.
-
-    Called from core startup after sendspin servers are loaded so the
-    Sendspin audio stream begins immediately, even when no audio-reactive
-    effect is active yet.
-    """
-    config = ledfx.config
-    if not config.sendspin_always_on:
-        return
-
-    audio_config = config.audio.model_dump()
-    device_idx = config.audio.audio_device
-    device_name = config.audio.audio_device_name
-
-    _LOGGER.debug(
-        "eager_start: audio_device=%s audio_device_name=%r sendspin_always_on=%s",
-        device_idx,
-        device_name,
-        config.sendspin_always_on,
-    )
-
-    # Lazy import to break circular dependency:
-    # audio.py → sendspin/config.py → audio.py
-    from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
-
-    # Check by name first (more reliable than index which can shift when the
-    # number of sounddevice devices changes between sessions).  Fall back to
-    # the index-based check for configs that pre-date name persistence.
-    name_is_sendspin = device_name.startswith("SENDSPIN:")
-    idx_is_sendspin = is_always_on(
-        device_idx,
-        AudioInputSource.query_devices,
-        AudioInputSource.query_hostapis,
-    )
-    _LOGGER.debug(
-        "eager_start: name_is_sendspin=%s idx_is_sendspin=%s",
-        name_is_sendspin,
-        idx_is_sendspin,
-    )
-
-    if not (name_is_sendspin or idx_is_sendspin):
-        return
-
-    _LOGGER.info(
-        "Sendspin always-on: eagerly starting audio (device %s, name=%r)",
-        device_idx,
-        device_name,
-    )
-
-    existing_audio = ledfx.audio
-    if existing_audio is not None:
-        # Runtime path: apply current config and allow audio.py to activate
-        # immediately when always-on + Sendspin conditions are met.
-        existing_audio.update_config(audio_config)
-        return
-
-    # Boot-time path: no audio instance exists yet.
-    ledfx.audio = AudioAnalysisSource(ledfx, audio_config)

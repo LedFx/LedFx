@@ -10,6 +10,7 @@ from lifx.network import UdpTransport, create_message, parse_message
 from lifx.protocol import packets
 
 from ledfx.api import RestEndpoint
+from ledfx.names import is_blank
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,6 +86,8 @@ class FindLifxEndpoint(RestEndpoint):
             try:
                 label = await device.get_label()
             except (LifxError, OSError):
+                label = ""
+            if is_blank(label):
                 label = f"LIFX {device.serial[-6:]}"
 
             device_info = {
@@ -111,8 +114,10 @@ class FindLifxEndpoint(RestEndpoint):
                     )
                 else:
                     try:
+                        # The label is the bulb's, not the user's choice: a
+                        # name in use is numbered rather than refused.
                         device_config = {
-                            "name": label,
+                            "name": self._ledfx.devices.first_free_name(label),
                             "ip_address": device.ip,
                             "serial": device.serial,
                         }

@@ -1,12 +1,14 @@
 """Real LedFx adapter lifecycle plus independent local UDP wire checks."""
 
 import asyncio
+import errno
+import logging
 import socket
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from functools import partial
+from ipaddress import IPv4Address
 from typing import TypeVar
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import numpy as np
 import pytest
@@ -18,37 +20,55 @@ from ledfx_senders import (
 )
 
 from ledfx.devices import Device
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.ddp import DDPDevice
-from ledfx.devices.native_packet import NativePacketDevice
+from ledfx.devices.native_packet import (
+    NativePacketDevice,
+    PacedOutput,
+)
 from ledfx.devices.open_pixel_control import OpenPixelControl
 from ledfx.devices.osc import OSCServerDevice
-from ledfx.devices.udp import UDPRealtimeDevice
+from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.devices.udp import UDPRealtimeDevice, keepalive_interval
 from ledfx.devices.wled import WLEDDevice
 from ledfx.events import Event
+from tests.native_sender_helpers import (
+    NativeSender,
+    native_sender,
+    sender_that_receives,
+)
+from tests.test_utilities.device_context import device_context, device_context_parts
+from tests.test_utilities.device_output import (
+    settle,
+    use_fast_retries,
+)
+from tests.test_utilities.fake_wled import fake_wled
 
 TDevice = TypeVar(
     "TDevice", bound=DDPDevice | OpenPixelControl | OSCServerDevice | UDPRealtimeDevice
 )
 
+# Seconds a test waits for a lost output to be reopened.
+RETRY_WAIT_S = 3
 
-def device(cls: type[TDevice]) -> TDevice:
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
+
+def device(cls: type[TDevice], context: DeviceContext | None = None) -> TDevice:
+    """A device of cls on the test's running loop, given context or a new
+    one. Call from an async test."""
     d = cls(
-        core,
+        context if context is not None else device_context(),
         cls.config_model().model_validate(
             {"name": "test", "ip_address": "127.0.0.1", "pixel_count": 1}
         ),
     )
-    d._destination = "127.0.0.1"
     d._virtuals_objs = []
     return d
 
 
 def make_capture(
     d: DDPDevice | OpenPixelControl | OSCServerDevice | UDPRealtimeDevice,
-    destination: str,
-):
+    destination: IPv4Address,
+) -> DDPSender | OPCSender | PacedOutput[OSCSender] | PacedOutput[UDPRealtimeSender]:
     if isinstance(d, DDPDevice):
         return DDPSender._test_sender(
             d.pixel_count * 3,
@@ -58,85 +78,169 @@ def make_capture(
             port=d.config.port,
         )
     if isinstance(d, OSCServerDevice):
-        return OSCSender._test_sender(
-            destination=destination,
-            pixel_count=d.pixel_count,
-            path=d.config.path,
-            send_type=d.config.send_type,
-            starting_addr=d.config.starting_addr,
-            mode="capture",
+        return PacedOutput(
+            OSCSender._test_sender(
+                destination=destination,
+                pixel_count=d.pixel_count,
+                path=d.config.path,
+                send_type=d.config.send_type,
+                starting_addr=d.config.starting_addr,
+                mode="capture",
+            )
         )
     if isinstance(d, UDPRealtimeDevice):
-        return UDPRealtimeSender._test_sender(
-            destination=destination,
-            pixel_count=d.pixel_count,
-            packet_type=d.config.udp_packet_type,
-            timeout=d.config.timeout,
-            minimise_traffic=d.config.minimise_traffic,
-            keepalive_interval=d._keepalive_interval(),
-            mode="capture",
+        return PacedOutput(
+            UDPRealtimeSender._test_sender(
+                destination=destination,
+                pixel_count=d.pixel_count,
+                packet_type=d.config.udp_packet_type,
+                timeout=d.config.timeout,
+                minimise_traffic=d.config.minimise_traffic,
+                keepalive_interval=keepalive_interval(d.config),
+                mode="capture",
+            )
         )
     return OPCSender._test_sender(
-        d.pixel_count, destination=destination, mode="capture", channel=d.config.channel
+        d.pixel_count,
+        destination=destination,
+        mode="capture",
+        channel=d.config.channel,
     )
+
+
+class CaptureSenders:
+    """Builds capture senders from a device's config, in place of its
+    _make_sender, and keeps every one built (unwrapped), oldest first."""
+
+    def __init__(
+        self, device: DDPDevice | OpenPixelControl | OSCServerDevice | UDPRealtimeDevice
+    ) -> None:
+        self.device = device
+        self.built: list[NativeSender] = []
+
+    def make_sender(
+        self, destination: IPv4Address
+    ) -> (
+        DDPSender | OPCSender | PacedOutput[OSCSender] | PacedOutput[UDPRealtimeSender]
+    ):
+        sender = make_capture(self.device, destination)
+        self.built.append(native_sender(sender))
+        return sender
 
 
 @pytest.mark.parametrize(
     "cls", [DDPDevice, OpenPixelControl, OSCServerDevice, UDPRealtimeDevice]
 )
-def test_transactional_replacement_and_close(
+async def test_transactional_replacement_and_close(
     cls: type[DDPDevice]
     | type[OpenPixelControl]
     | type[OSCServerDevice]
     | type[UDPRealtimeDevice],
 ) -> None:
     d = device(cls)
-    with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
+    senders = CaptureSenders(d)
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
         d.activate()
-        old = d._sender
+        await settle(d)
+        old = sender_that_receives(d, senders.built)
         assert old is not None
         assert old is not None and not hasattr(d, "_sock")
         d.flush(np.ones((1, 3)))
         d.update_config({"name": "renamed"})
-        assert d._sender is old
+        await settle(d)
+        assert sender_that_receives(d, senders.built) is old
         d.update_config({"pixel_count": 481})
-        current = d._sender
+        await settle(d)
+        current = sender_that_receives(d, senders.built)
         assert current is not None
         assert old.closed and current is not old
         assert d._pixels is not None
         assert d._pixels.shape == (481, 3)
         d.flush(np.ones((481, 3)))
-        with (
-            patch.object(d, "_make_sender", side_effect=OSError("bind failed")),
-            pytest.raises(OSError),
-        ):
-            d.update_config({"pixel_count": 2})
-        assert d._sender is current and not current.closed and d.pixel_count == 481
         d.deactivate()
-        assert current.closed and d._sender is None
+        await settle(d)
+        assert current.closed and sender_that_receives(d, senders.built) is None
         d.deactivate()
+        await settle(d)
+
+
+# OSC validates a config by building a sender from it, so a sender that
+# cannot be built rejects its config (test_osc_invalid_native_path...).
+@pytest.mark.parametrize("cls", [DDPDevice, OpenPixelControl, UDPRealtimeDevice])
+async def test_a_sender_that_cannot_be_built_takes_the_device_offline(
+    cls: type[DDPDevice] | type[OpenPixelControl] | type[UDPRealtimeDevice],
+) -> None:
+    # Building a sender is part of opening the output: a failure is retried
+    # with backoff, and no longer rejects the config. The out-of-date
+    # sender closes, as it was built for the config the device no longer has.
+    d = device(cls)
+    senders = CaptureSenders(d)
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
+        d.activate()
+        await settle(d)
+    current = sender_that_receives(d, senders.built)
+    assert current is not None
+    with patch.object(d, "_make_sender", side_effect=OSError("bind failed")):
+        d.update_config({"pixel_count": 2})
+        await settle(d)
+    assert d.pixel_count == 2
+    assert sender_that_receives(d, senders.built) is None and current.closed
+    assert not d.online and d.is_active()
+    d.deactivate()
+    await settle(d)
+
+
+async def test_a_stored_config_that_cannot_build_a_sender_waits_for_a_change(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Stored before the check existed: more pixels than one OPC frame
+    # holds. It can never open, so it is not retried until it changes.
+    d = OpenPixelControl(
+        device_context(),
+        OpenPixelControl.Config.model_validate(
+            {"name": "test", "ip_address": "127.0.0.1", "pixel_count": 21835}
+        ),
+    )
+    d._virtuals_objs = []
+    with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
+        d.activate()
+        await settle(d)
+    assert not d.online
+    [warning] = caplog.records
+    assert "unsupported until its config changes" in warning.getMessage()
+    assert warning.exc_info is None
+    d.deactivate()
+    await settle(d)
 
 
 @pytest.mark.parametrize(
     "cls", [DDPDevice, OpenPixelControl, OSCServerDevice, UDPRealtimeDevice]
 )
-def test_configuration_validation_preserves_live_sender(
+async def test_configuration_validation_preserves_live_sender(
     cls: type[DDPDevice]
     | type[OpenPixelControl]
     | type[OSCServerDevice]
     | type[UDPRealtimeDevice],
 ) -> None:
     d = device(cls)
-    with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
+    senders = CaptureSenders(d)
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
         d.activate()
-        old = d._sender
+        await settle(d)
+        old = sender_that_receives(d, senders.built)
         assert old is not None
         with pytest.raises(ValueError):
             d.update_config(
                 {"pixel_count": 21835 if cls is OpenPixelControl else 2**32}
             )
-        assert d._sender is old and not old.closed and d.pixel_count == 1
+        await settle(d)
+        assert (
+            sender_that_receives(d, senders.built) is old
+            and not old.closed
+            and d.pixel_count == 1
+        )
         d.deactivate()
+        await settle(d)
 
 
 @pytest.mark.parametrize(
@@ -149,35 +253,37 @@ async def test_pending_resolution_cannot_resurrect(
     | type[UDPRealtimeDevice],
 ) -> None:
     d = device(cls)
-    d._destination = None
-    d._ledfx.loop = asyncio.get_running_loop()
     entered, release = asyncio.Event(), asyncio.Event()
 
-    async def resolve(*args: object) -> str:
+    async def resolve(*args: object) -> IPv4Address:
         entered.set()
         await release.wait()
-        return "127.0.0.1"
+        return IPv4Address("127.0.0.1")
 
-    with patch("ledfx.devices.resolve_destination", side_effect=resolve):
+    senders = CaptureSenders(d)
+    with (
+        patch("ledfx.devices.context.look_up", side_effect=resolve),
+        patch.object(d, "_make_sender", side_effect=senders.make_sender),
+    ):
         d.activate()
         await entered.wait()
         d.deactivate()
         release.set()
-        await asyncio.sleep(0)
-        await asyncio.sleep(0)
-    assert d._sender is None and d._destination is None and not d.is_active()
+        await settle(d)
+    assert senders.built == [] and d.destination is None and not d.is_active()
 
 
 @pytest.mark.parametrize(
     "cls", [DDPDevice, OpenPixelControl, OSCServerDevice, UDPRealtimeDevice]
 )
-def test_virtual_callbacks_run_outside_ownership(
+async def test_virtual_callbacks_run_outside_ownership(
     cls: type[DDPDevice]
     | type[OpenPixelControl]
     | type[OSCServerDevice]
     | type[UDPRealtimeDevice],
 ) -> None:
-    d = device(cls)
+    parts = device_context_parts()
+    d = device(cls, parts.context)
 
     def check(event: Event) -> None:
         # The device's callback into the virtuals is now the geometry event.
@@ -186,46 +292,77 @@ def test_virtual_callbacks_run_outside_ownership(
             assert acquired
             pool.submit(d.device_lock.release).result(timeout=2)
 
-    d._ledfx.events.fire_event.side_effect = check
+    parts.events.check_on_fire = check
     d.update_config({"name": "changed"})
-    d._ledfx.events.fire_event.assert_called_once()
+    assert len(parts.events.fired) == 1
 
 
-def test_ddp_offline_and_recovery_events():
-    d = device(DDPDevice)
-    with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
+class QuietSpellClock:
+    """The clock a ConnectionlessOutput times its quiet spell with, moved
+    by the test."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def time(self) -> float:
+        return self.now
+
+
+async def test_ddp_offline_and_recovery_events(monkeypatch: pytest.MonkeyPatch):
+    # Online again only after a spell with no failed send.
+    monkeypatch.setattr("ledfx.devices.native_packet.QUIET_BEFORE_REACHABLE_S", 2.0)
+    clock = QuietSpellClock()
+    monkeypatch.setattr("ledfx.devices.native_packet.reachability_clock", clock.time)
+    parts = device_context_parts()
+    d = device(DDPDevice, parts.context)
+    senders = CaptureSenders(d)
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
         d.activate()
-        sender = d._sender
+        await settle(d)
+        # Count only the events the failed and recovered sends fire.
+        parts.events.fired.clear()
+        [sender] = senders.built
         with patch.object(sender, "send", side_effect=OSError("UDP failed")):
             d.flush(np.zeros((1, 3)))
             d.flush(np.zeros((1, 3)))
-        assert not d.is_online() and d.connection_warning
-        assert d._ledfx.events.fire_event.call_count == 1
+        # Offline once, however many sends fail; the sender stays open.
+        # The event fires on the loop.
+        assert not d.online and senders.built == [sender] and not sender.closed
+        await asyncio.sleep(0)
+        assert len(parts.events.fired) == 1
+        clock.now = 1.9  # just short of the quiet spell
         d.flush(np.zeros((1, 3)))
-        assert d.is_online() and not d.connection_warning
-        assert d._ledfx.events.fire_event.call_count == 2
+        assert not d.online
+        clock.now = 2.0
+        d.flush(np.zeros((1, 3)))
+        assert d.online
+        await asyncio.sleep(0)
+        assert len(parts.events.fired) == 2
         d.deactivate()
+        await settle(d)
 
 
 @pytest.mark.parametrize(
     "cls", [DDPDevice, OpenPixelControl, OSCServerDevice, UDPRealtimeDevice]
 )
-def test_close_waits_for_inflight_send(
+async def test_close_waits_for_inflight_send(
     cls: type[DDPDevice]
     | type[OpenPixelControl]
     | type[OSCServerDevice]
     | type[UDPRealtimeDevice],
 ) -> None:
     d = device(cls)
+    senders = CaptureSenders(d)
     entered, release, closed = threading.Event(), threading.Event(), threading.Event()
 
     def send(_: object, **kwargs: object) -> None:
         entered.set()
         assert release.wait(3)
 
-    with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
         d.activate()
-        old = d._sender
+        await settle(d)
+        old = sender_that_receives(d, senders.built)
         assert old is not None
         with (
             patch.object(old, "send", side_effect=send),
@@ -243,14 +380,14 @@ def test_close_waits_for_inflight_send(
             release.set()
             inflight.result(timeout=2)
             closing.result(timeout=2)
+        await settle(d)
         assert old.closed and closed.is_set()
 
 
-def test_wled_delegates_to_native_ddp_loopback():
-    core = MagicMock()
+async def test_wled_delegates_to_native_ddp_loopback():
     d = WLEDDevice(
-        core,
-        WLEDDevice.config_model().model_validate(
+        device_context(),
+        WLEDDevice.Config.model_validate(
             {
                 "name": "wled",
                 "ip_address": "127.0.0.1",
@@ -259,15 +396,17 @@ def test_wled_delegates_to_native_ddp_loopback():
             }
         ),
     )
-    d._destination = "127.0.0.1"
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+    with (
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver,
+        patch("ledfx.devices.wled.WLED", return_value=fake_wled(481)),
+    ):
         receiver.bind(("127.0.0.1", 0))
         receiver.settimeout(1)
-        d.device_configs["DDP"]["port"] = receiver.getsockname()[1]
+        d.sync_modes.ddp.port = receiver.getsockname()[1]
         d.activate()
-        assert isinstance(d.subdevice, DDPDevice)
-        assert not hasattr(d.subdevice, "_sock")
+        await settle(d)
         d.flush(np.ones((481, 3)))
+        # DDP headers: the WLED device sends through a DDP sender.
         first = receiver.recvfrom(65535)[0]
         final = receiver.recvfrom(65535)[0]
         assert first[:4] == bytes([0x40, 2, 11, 1]) and len(first) == 1450
@@ -275,10 +414,13 @@ def test_wled_delegates_to_native_ddp_loopback():
             4, "big"
         )
         assert first[10:] + final[10:] == bytes([1]) * 1443
-        sender = d.subdevice._sender
-        assert sender is not None
         d.deactivate()
-        assert sender.closed
+        await settle(d)
+        # The sender is closed: a frame after deactivating sends nothing.
+        d.flush(np.full((481, 3), 2))
+        receiver.settimeout(0.1)
+        with pytest.raises(TimeoutError):
+            receiver.recvfrom(65535)
 
 
 def test_shared_base_is_not_registered():
@@ -287,11 +429,10 @@ def test_shared_base_is_not_registered():
     assert OpenPixelControl in Device.registry().values()
 
 
-def test_wled_udp_uses_native_sender_and_full_static_refresh() -> None:
-    core = MagicMock()
+async def test_wled_udp_uses_native_sender_and_full_static_refresh() -> None:
     d = WLEDDevice(
-        core,
-        WLEDDevice.config_model().model_validate(
+        device_context(),
+        WLEDDevice.Config.model_validate(
             {
                 "name": "test",
                 "ip_address": "127.0.0.1",
@@ -300,22 +441,26 @@ def test_wled_udp_uses_native_sender_and_full_static_refresh() -> None:
             }
         ),
     )
-    d._destination = "127.0.0.1"
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+    with (
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver,
+        patch("ledfx.devices.wled.WLED", return_value=fake_wled(978)),
+    ):
         receiver.bind(("127.0.0.1", 0))
         receiver.settimeout(1)
-        d.device_configs["UDP"]["port"] = receiver.getsockname()[1]
-        with patch("ledfx.devices.udp.time.monotonic", return_value=0):
-            d.activate()
-            assert isinstance(d.subdevice, UDPRealtimeDevice)
-            assert not hasattr(d.subdevice, "_sock")
+        d.sync_modes.udp.port = receiver.getsockname()[1]
+        d.activate()
+        await settle(d)
+        # Only around the sends: the patch replaces time.monotonic for every
+        # module, the event loop's clock too.
+        with patch("ledfx.devices.native_packet.time.monotonic", return_value=0):
             d.flush(np.ones((978, 3)))
         first = [receiver.recvfrom(65535)[0] for _ in range(2)]
-        with patch("ledfx.devices.udp.time.monotonic", return_value=2):
+        with patch("ledfx.devices.native_packet.time.monotonic", return_value=2):
             d.flush(np.ones((978, 3)))
         assert [receiver.recvfrom(65535)[0] for _ in range(2)] == first
         assert [int.from_bytes(p[2:4], "big") for p in first] == [0, 489]
         d.deactivate()
+        await settle(d)
 
 
 @pytest.mark.parametrize(
@@ -325,20 +470,25 @@ async def test_unchanged_dns_preserves_native_sender_and_frame(
     cls: type[TDevice],
 ) -> None:
     d = device(cls)
-    with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
+    senders = CaptureSenders(d)
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
         d.activate()
-    old, pixels = d._sender, d._pixels
-    lookup_started_before = d._address_lookup()
-    assert old is not None and pixels is not None
+        await settle(d)
+    built_before = len(senders.built)
+    old = senders.built[-1]
+    pixels = d._pixels
+    assert pixels is not None
     pixels[:] = [[17, 34, 51]]
     d.flush(pixels)
     try:
-        with patch("ledfx.devices.resolve_destination", return_value="127.0.0.1"):
+        with patch(
+            "ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")
+        ):
             await d.resolve_address()
-        assert d._sender is old and not old.closed
+            await settle(d)
+        # No sender was built for the unchanged address.
+        assert len(senders.built) == built_before and not old.closed
         assert d._pixels is pixels
-        # An unchanged address supersedes nothing: earlier work still applies.
-        assert lookup_started_before.is_current()
         np.testing.assert_array_equal(pixels, [[17, 34, 51]])
         pixels[:] = [[18, 35, 52]]
         d.flush(pixels)
@@ -347,6 +497,7 @@ async def test_unchanged_dns_preserves_native_sender_and_frame(
             assert [packet[0][1] & 0x0F for packet in packets] == [2, 3]
     finally:
         d.deactivate()
+        await settle(d)
 
 
 @pytest.mark.parametrize(
@@ -356,41 +507,49 @@ async def test_native_stateful_resolved_destination_change(
     cls: type[TDevice],
 ) -> None:
     d = device(cls)
-    with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
+    senders = CaptureSenders(d)
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
         d.activate()
-        old, pixels = d._sender, d._pixels
-        lookup_started_before = d._address_lookup()
+        await settle(d)
+        old, pixels = sender_that_receives(d, senders.built), d._pixels
         assert pixels is not None
         pixels[:] = [[17, 34, 51]]
         try:
             with patch(
-                "ledfx.devices.resolve_destination",
-                return_value="127.0.0.2",
+                "ledfx.devices.context.look_up",
+                return_value=IPv4Address("127.0.0.2"),
             ):
                 await d.resolve_address()
-            assert old is not None and old.closed and d._sender is not old
-            assert d._destination == "127.0.0.2"
-            # The new sender supersedes work started for the old one.
-            assert not lookup_started_before.is_current()
+                await settle(d)
+            assert (
+                old is not None
+                and old.closed
+                and sender_that_receives(d, senders.built) is not old
+            )
+            assert d.destination == IPv4Address("127.0.0.2")
             assert d._pixels is pixels and d.is_active()
             np.testing.assert_array_equal(pixels, [[17, 34, 51]])
             d.flush(pixels)
-            assert d._sender is not None
-            assert d._sender._engine.captures()[0][1].startswith("127.0.0.2:")
+            sender = sender_that_receives(d, senders.built)
+            assert sender is not None
+            assert sender._engine.captures()[0][1].startswith("127.0.0.2:")
         finally:
             d.deactivate()
+            await settle(d)
 
 
 @pytest.mark.parametrize(
     "mode", ["One_Argument", "Three_Arguments", "Three_Addresses", "All_To_One"]
 )
-def test_osc_validation_closes_public_sender_without_publishing(mode: str) -> None:
+async def test_osc_validation_closes_public_sender_without_publishing(
+    mode: str,
+) -> None:
     d = device(OSCServerDevice)
     d._config = d.config.model_copy(update={"send_type": mode})
     public_factory = d._make_sender
-    probes: list[OSCSender] = []
+    probes: list[PacedOutput[OSCSender]] = []
 
-    def make_probe(destination: str) -> OSCSender:
+    def make_probe(destination: IPv4Address) -> PacedOutput[OSCSender]:
         probe = public_factory(destination)
         probes.append(probe)
         return probe
@@ -400,51 +559,63 @@ def test_osc_validation_closes_public_sender_without_publishing(mode: str) -> No
         patch.object(OSCSender, "_test_sender", side_effect=AssertionError("test API")),
     ):
         d._validate_configuration()
-    assert len(probes) == 1 and probes[0].closed
-    assert d._sender is None and not d._requested
+    assert len(probes) == 1 and probes[0].sender.closed
+    assert not d.is_active()
 
 
 @pytest.mark.parametrize("path", ["missing-leading-slash", "/invalid\0path"])
-def test_osc_invalid_native_path_preserves_live_sender(path: str) -> None:
+async def test_osc_invalid_native_path_preserves_live_sender(path: str) -> None:
     d = device(OSCServerDevice)
-    d.activate()
-    live = d._sender
+    senders = CaptureSenders(d)
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
+        d.activate()
+        await settle(d)
+    live = sender_that_receives(d, senders.built)
     assert live is not None
     try:
         with pytest.raises(ValueError):
             d.update_config({"path": path})
-        assert d._sender is live and not live.closed
+        assert sender_that_receives(d, senders.built) is live and not live.closed
         assert d.config.path == "/0/dmx/{address}"
     finally:
         d.deactivate()
+        await settle(d)
     assert live.closed
 
 
-def test_osc_output_paths_and_refresh_rate_reconfigure_native() -> None:
+async def test_osc_output_paths_and_refresh_rate_reconfigure_native() -> None:
     d = device(OSCServerDevice)
-    with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
+    senders = CaptureSenders(d)
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
         d.activate()
-        old = d._sender
+        await settle(d)
+        old = sender_that_receives(d, senders.built)
         d.update_config({"path": "/new/{address:04d}", "starting_addr": 17})
+        await settle(d)
         assert old is not None and old.closed
         d.flush(np.zeros((1, 3)))
-        assert d._sender is not None
-        assert d._sender._engine.captures()[0][0].startswith(b"/new/0017\0")
+        sender = senders.built[-1]
+        assert sender._engine.captures()[0][0].startswith(b"/new/0017\0")
         d.deactivate()
+        await settle(d)
     u = device(UDPRealtimeDevice)
-    with patch.object(u, "_make_sender", side_effect=partial(make_capture, u)):
+    udp_senders = CaptureSenders(u)
+    with patch.object(u, "_make_sender", side_effect=udp_senders.make_sender):
         u.activate()
-        old = u._sender
+        await settle(u)
+        old = sender_that_receives(u, udp_senders.built)
         u.update_config({"refresh_rate": 30})
+        await settle(u)
         assert old is not None and old.closed
-        assert u._keepalive_interval() == 14 / 30
+        assert keepalive_interval(u.config) == 14 / 30
         u.deactivate()
+        await settle(u)
 
 
 @pytest.mark.parametrize(
     "change", [{"port": 9001}, {"path": "/other/{address}"}, {"starting_addr": 1}]
 )
-def test_actual_osc_coexistence_rules(change: dict[str, object]) -> None:
+async def test_actual_osc_coexistence_rules(change: dict[str, object]) -> None:
     from ledfx.devices import DeviceManager
 
     registry = object.__new__(DeviceManager)
@@ -460,29 +631,120 @@ def test_actual_osc_coexistence_rules(change: dict[str, object]) -> None:
 @pytest.mark.parametrize(
     "cls", [DDPDevice, OpenPixelControl, OSCServerDevice, UDPRealtimeDevice]
 )
-async def test_resolved_candidate_failure_preserves_published_state(
+async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline(
     cls: type[TDevice],
 ) -> None:
+    # The sender for the old address closes: the address it sends to is no
+    # longer the device's. The device stays wanted and retries.
     d = device(cls)
-    with patch.object(d, "_make_sender", side_effect=partial(make_capture, d)):
+    senders = CaptureSenders(d)
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
         d.activate()
-    old, online = d._sender, d._online
-    lookup_started_before = d._address_lookup()
-    callback = MagicMock()
+        await settle(d)
+    old = sender_that_receives(d, senders.built)
     try:
         with (
             patch(
-                "ledfx.devices.resolve_destination",
-                return_value="127.0.0.2",
+                "ledfx.devices.context.look_up",
+                return_value=IPv4Address("127.0.0.2"),
             ),
             patch.object(d, "_make_sender", side_effect=OSError("candidate failed")),
-            pytest.raises(OSError, match="candidate failed"),
         ):
-            await d.resolve_address(callback)
-        assert d._destination == "127.0.0.1" and d._online == online
-        assert d._sender is old and old is not None and not old.closed
-        # The failed candidate superseded nothing: earlier work still applies.
-        assert lookup_started_before.is_current()
-        callback.assert_not_called()
+            await d.resolve_address()
+            await settle(d)
+        assert d.destination == IPv4Address("127.0.0.2") and not d.online
+        assert (
+            sender_that_receives(d, senders.built) is None
+            and old is not None
+            and old.closed
+        )
+        assert d.is_active()
     finally:
         d.deactivate()
+        await settle(d)
+
+
+async def test_a_failed_refresh_leaves_a_streaming_device_online() -> None:
+    # The frames it sends say whether the device answers, not a lookup.
+    d = device(DDPDevice)
+    with patch.object(d, "_make_sender", side_effect=CaptureSenders(d).make_sender):
+        d.activate()
+        await settle(d)
+        with patch(
+            "ledfx.devices.context.look_up",
+            new=AsyncMock(side_effect=OutputNotReady("DNS failed")),
+        ):
+            await d.resolve_address()
+        await settle(d)
+        assert d.online
+        d.flush(np.ones((1, 3)))
+        assert d.online
+        d.deactivate()
+        await settle(d)
+
+
+async def test_a_refresh_that_finds_a_new_address_looks_it_up_once() -> None:
+    d = device(DDPDevice)
+    lookups: list[str] = []
+
+    async def resolve(host: str, *args: object) -> IPv4Address:
+        lookups.append(host)
+        return IPv4Address("127.0.0.2")
+
+    with patch.object(d, "_make_sender", side_effect=CaptureSenders(d).make_sender):
+        d.activate()
+        await settle(d)
+        with patch("ledfx.devices.context.look_up", side_effect=resolve):
+            await d.resolve_address()
+            await settle(d)
+        assert lookups == ["127.0.0.1"] and d.destination == IPv4Address("127.0.0.2")
+        d.deactivate()
+        await settle(d)
+
+
+async def test_a_sender_whose_every_send_fails_is_built_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A connected UDP socket keeps the source address it connected from:
+    # after the host's own address changes (a DHCP renew), every send fails
+    # until the device builds a new sender.
+    use_fast_retries(monkeypatch)
+    monkeypatch.setattr("ledfx.devices.native_packet.FAILING_BEFORE_LOST_S", 10.0)
+    monkeypatch.setattr("ledfx.devices.native_packet.QUIET_BEFORE_REACHABLE_S", 2.0)
+    clock = QuietSpellClock()
+    monkeypatch.setattr("ledfx.devices.native_packet.reachability_clock", clock.time)
+    parts = device_context_parts()
+    d = device(DDPDevice, parts.context)
+    senders = CaptureSenders(d)
+    with patch.object(d, "_make_sender", side_effect=senders.make_sender):
+        d.activate()
+        await settle(d)
+        [stale] = senders.built
+        no_network = OSError(errno.ENETUNREACH, "Network is unreachable")
+        with patch.object(stale, "send", side_effect=no_network):
+            d.flush(np.zeros((1, 3)))
+            clock.now = 9.9
+            d.flush(np.zeros((1, 3)))
+            assert senders.built == [stale] and not d.online
+            await asyncio.sleep(0)
+            # Count only what the rebuild announces from here on.
+            parts.events.fired.clear()
+            clock.now = 10.0
+            d.flush(np.zeros((1, 3)))
+        async with asyncio.timeout(RETRY_WAIT_S):
+            while len(senders.built) < 2:
+                await asyncio.sleep(0.01)
+        await settle(d)
+        fresh = senders.built[1]
+        assert stale.closed
+        with patch.object(fresh, "send", side_effect=no_network):
+            d.flush(np.zeros((1, 3)))
+        # Still out of reach: offline throughout, and nothing announced.
+        await asyncio.sleep(0)
+        assert not d.online and len(parts.events.fired) == 0
+        clock.now = 12.0
+        assert sender_that_receives(d, senders.built) is fresh
+        await asyncio.sleep(0)
+        assert d.online and len(parts.events.fired) == 1
+        d.deactivate()
+        await settle(d)

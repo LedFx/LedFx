@@ -18,7 +18,7 @@ import urllib.parse
 import urllib.request
 from abc import ABC
 from collections import deque
-from collections.abc import Callable, Coroutine, MutableMapping
+from collections.abc import Callable, MutableMapping
 from contextlib import suppress
 from datetime import UTC
 from functools import lru_cache
@@ -36,11 +36,11 @@ from platform import (
 # from asyncio import coroutines, ensure_future
 from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
 
-import netifaces
 import numpy as np
+import psutil
 import requests
 from dotenv import load_dotenv
-from PIL import Image, ImageFont
+from PIL import Image, ImageFile, ImageFont
 
 from ledfx.color import (
     LEDFX_COLORS,
@@ -53,7 +53,6 @@ from ledfx.color import (
 from ledfx.consts import LEDFX_ASSETS_PATH, PROJECT_VERSION
 from ledfx.events import ColorsUpdatedEvent
 from ledfx.libraries.cache import ImageCache
-from ledfx.loop_thread import start_on_loop
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
@@ -131,16 +130,6 @@ def fps_to_sleep_interval(fps):
     return max(0.001, sleep_res * (sleep_ticks - 1))
 
 
-def async_fire_and_forget(
-    coro: Coroutine[object, object, object], loop: asyncio.AbstractEventLoop
-) -> None:
-    """start_on_loop (ledfx/loop_thread.py) with its arguments the other way
-    round. Kept only for the device callers that the supervisor layers
-    rewrite; it is deleted with the last of them. New code calls
-    start_on_loop."""
-    start_on_loop(loop, coro)
-
-
 def get_local_ip():
     """Uses a socket to find the first non-loopback ip address
 
@@ -159,32 +148,57 @@ def get_local_ip():
             return "127.0.0.1"
 
 
-def check_if_ip_is_broadcast(thisip):
+def check_if_ip_is_broadcast(thisip: str) -> bool:
     """
     Check if provided IP is the broadcast address of
     one of the network interfaces
+
+    Each interface's broadcast address is worked out from its address and
+    netmask, so the answer is the same on every OS: psutil reports none on
+    Windows. A broadcast address the OS reports counts too.
 
     Returns:
         True if IP is a broadcast address, False otherwise.
 
     """
     try:
-        # iterate over all interfaces
-        for iface in netifaces.interfaces():
-            iface = netifaces.ifaddresses(iface)
-            # iterate over all ipv4 address (if available) for this interface
-            if netifaces.AF_INET in iface:
-                for ip in iface[netifaces.AF_INET]:
-                    # check if a broadcast address is set and compare
-                    if "broadcast" in ip and ip["broadcast"] == thisip:
-                        return True
-
-        # no matching broadcast address found
-        return False
-
-    except OSError as e:
+        interfaces = psutil.net_if_addrs()
+    except (OSError, RuntimeError) as e:  # psutil raises RuntimeError on Windows
         _LOGGER.warning("Unable to check if ip is a broadcast address: %s", e)
         return False
+
+    for addresses in interfaces.values():
+        for address in addresses:
+            if address.family != socket.AF_INET:
+                continue
+            if address.broadcast == thisip:
+                return True
+            # A point-to-point link names its peer and has no broadcast.
+            if address.ptp is not None:
+                continue
+            if subnet_broadcast(address.address, address.netmask) == thisip:
+                return True
+    return False
+
+
+def subnet_broadcast(address: str, netmask: str | None) -> str | None:
+    """The broadcast address of the IPv4 subnet address is on, or None when
+    it has none: no netmask, a loopback, a /31 or /32 (point-to-point) or an
+    address or netmask that does not parse."""
+    if netmask is None:
+        return None
+    try:
+        network = ipaddress.IPv4Interface(f"{address}/{netmask}").network
+    except ValueError:
+        return None
+    if network.is_loopback or network.prefixlen >= 31:
+        return None
+    return str(network.broadcast_address)
+
+
+# Seconds to wait for a WLED's JSON API: an ESP8266 on a busy network can
+# take over a second to answer.
+WLED_INFO_TIMEOUT_S = 3.0
 
 
 class WLED:
@@ -192,14 +206,8 @@ class WLED:
     A collection of WLED helper functions
     """
 
-    SYNC_MODES: ClassVar[dict[str, int]] = {"DDP": 4048, "E131": 5568, "ARTNET": 6454}
-
     def __init__(self, ip_address):
         self.ip_address = ip_address
-        self.reboot_flag = False
-
-    async def get_sync_settings(self):
-        self.sync_settings = await WLED._get_sync_settings(self.ip_address)
 
     @staticmethod
     async def _wled_request(method, ip_address, endpoint, timeout=0.5, **kwargs):
@@ -219,26 +227,6 @@ class WLED:
 
         return response
 
-    @staticmethod
-    async def _get_sync_settings(ip_address):
-        response = await WLED._wled_request(requests.get, ip_address, "json/cfg")
-        return response.json()
-
-    async def flush_sync_settings(self):
-        """
-        JSON API call to flush wled sync settings to the device. Will reboot if required.
-        """
-        # {'rb': True} must be sent to the '/state' endpoint
-        # if self.reboot_flag:
-        #     self.sync_settings["rb"] = True
-        await WLED._wled_request(
-            requests.post,
-            self.ip_address,
-            "json/cfg",
-            data=self.sync_settings,
-        )
-        self.reboot_flag = False
-
     async def get_config(self):
         """
             Uses a JSON API call to determine if the device is WLED or WLED compatible
@@ -250,7 +238,10 @@ class WLED:
             config: dict, with all wled configuration info
         """
         _LOGGER.info("WLED %s: Attempting to contact device...", self.ip_address)
-        response = await WLED._wled_request(requests.get, self.ip_address, "json/info")
+        # Read here, so a test can shorten it.
+        response = await WLED._wled_request(
+            requests.get, self.ip_address, "json/info", timeout=WLED_INFO_TIMEOUT_S
+        )
 
         wled_config = response.json()
 
@@ -346,126 +337,6 @@ class WLED:
 
         _LOGGER.info("WLED %s: Set brightness to %s.", self.ip_address, brightness)
 
-    def enable_realtime_gamma(self):
-        """
-        Updates internal sync settings to enable realtime gamma
-
-        {"if": {"live": {"no-gc": True|False}}}
-        """
-
-        self.sync_settings["if"]["live"]["no-gc"] = False
-
-        _LOGGER.info("WLED %s: Enabled realtime gamma correction", self.ip_address)
-
-    def force_max_brightness(self):
-        """
-        Updates internal sync settings to enable "Force Max Brightness"
-
-        {"if": {"live": {"maxbri": True|False}}}
-        """
-        self.sync_settings["if"]["live"]["maxbri"] = True
-
-        _LOGGER.info("WLED %s: Enabled force max brightness", self.ip_address)
-
-    def multirgb_dmx_mode(self):
-        """
-        Updates DMX mode to "Multi RGB"
-
-        {"if": {"live": {"dmx": {"mode": 0-6}}}}
-        """
-        self.sync_settings["if"]["live"]["dmx"]["mode"] = 4
-
-        _LOGGER.info("WLED %s: Enabled Multi RGB", self.ip_address)
-
-    def first_universe(self):
-        """
-        Updates first universe to "1"
-
-        {"if": {"live": {"dmx": {"uni": 1}}}}
-        """
-        self.sync_settings["if"]["live"]["dmx"]["uni"] = 1
-
-        _LOGGER.info("WLED %s: Set first Universe = 1", self.ip_address)
-
-    def first_dmx_address(self):
-        """
-        Updates first dmx address to "1"
-
-        {"if": {"live": {"dmx": {"addr": 1}}}}
-        """
-        self.sync_settings["if"]["live"]["dmx"]["addr"] = 1
-
-        _LOGGER.info("WLED %s: Set first DMX address = 1", self.ip_address)
-
-    def get_inactivity_timeout(self):
-        """
-        Get inactivity timeout from internal sync settings
-
-        {"if": {"live": {"timeout": 25(2.5s)}}}
-        """
-        return self.sync_settings["if"]["live"]["timeout"]
-
-    def set_inactivity_timeout(self, timeout=2.5):
-        """
-        Updates internal sync settings to set timeout for wled effect virtual after ledfx streaming finishes
-
-        Args:
-            timeout: int/float, seconds
-        """
-        tout = self.sync_settings["if"]["live"]["timeout"]
-        if tout * 10 == timeout:
-            return
-
-        self.sync_settings["if"]["live"]["timeout"] = timeout * 10
-
-        _LOGGER.info("Set WLED device at %s timeout to %ss", self.ip_address, timeout)
-
-    def set_sync_mode(self, mode):
-        """
-        Updates internal sync settings to set sync mode
-
-        Args:
-            mode: str, in ["ddp", "e131", "artnet" or "udp"]
-        """
-        mode = mode.upper()
-
-        # Not an assert: python-for-android compiles with -OO, which strips
-        # asserts, and an unknown mode then failed later as a bare KeyError.
-        if mode not in WLED.SYNC_MODES:
-            raise ValueError(
-                f"Invalid WLED sync mode '{mode}', expected one of "
-                f"{sorted(WLED.SYNC_MODES)}"
-            )
-
-        if mode == "udp":
-            # if realtime udp is already enabled, we're good to go
-            if self.sync_settings["if"]["live"]["en"]:
-                return
-            else:
-                self.sync_settings["if"]["live"]["en"] = True
-
-        else:
-            # make sure the mode isn't already set, if so no need to go on.
-            # for clarity, this is a reverse dict lookup
-            if mode == self.get_sync_mode():
-                return
-            port = WLED.SYNC_MODES[mode]
-            self.sync_settings["if"]["live"]["port"] = port
-
-        self.reboot_flag = True
-
-        _LOGGER.info("Set WLED device at %s to sync mode '%s'", self.ip_address, mode)
-
-    def get_sync_mode(self):
-        """
-        Reverse dict lookup of current sync mode by port
-
-        {"if": {"live": {"port": 5568|6454|4048}}}
-        """
-        sync_port = self.sync_settings["if"]["live"]["port"]
-
-        return next(key for key, value in WLED.SYNC_MODES.items() if value == sync_port)
-
     async def reboot(self):
         """
         JSON API Post to reboot wled device
@@ -488,37 +359,6 @@ def empty_queue(pending: queue.Queue[QueuedItem]) -> None:
     for _ in range(pending.qsize()):
         pending.get_nowait()
         pending.task_done()
-
-
-async def resolve_destination(loop, executor, destination, port=7777, timeout=3):
-    """Uses asyncio's non blocking DNS funcs to attempt domain lookup
-
-    Args:
-        loop: ledfx event loop (ledfx.loop)
-        executor: ledfx executor (ledfx.thread_executor)
-        destination (string): The domain name to be resolved.
-        timeout, optional (int/float): timeout for the operation
-
-    Returns:
-        On success: string containing the resolved IP address.
-        On failure: boolean false.
-    """
-    try:
-        ipaddress.ip_address(destination)
-        return destination
-
-    except ValueError:
-        cleaned_dest = destination.rstrip(".")
-        try:
-            dest = await loop.run_in_executor(
-                executor, socket.gethostbyname, cleaned_dest
-            )
-            _LOGGER.debug("Resolved %s to %s", cleaned_dest, dest)
-            return dest
-            # dest = await loop.getaddrinfo(cleaned_dest, port)
-            # return dest[0][4][0]
-        except socket.gaierror:
-            raise ValueError(f"Failed to resolve destination {cleaned_dest}")
 
 
 def read_ledfx_dotenv():
@@ -613,6 +453,11 @@ def generate_title(id):
 
     """
     return re.sub("[^a-zA-Z0-9]", " ", id).title()
+
+
+# The device id of a segment that is a gap: pixels of the effect that go to
+# no device (see ledfx.virtuals.is_gap).
+GAP = "gap"
 
 
 def is_gap_device(device) -> bool:
@@ -764,15 +609,9 @@ class BaseRegistry(ABC):
         self._save_config()
 
     def _save_config(self) -> None:
-        """Write the running config to the device's stored entry, and ask
-        for the config to be saved."""
-        store = getattr(getattr(self, "_ledfx", None), "config_store", None)
-        if store is None or not self.id:
-            return
-        entry = store.device_entry(self.id)
-        if entry is not None:
-            entry.config = self._config.as_dict()
-            store.request_save()
+        """Write the running config to the plugin's stored entry, and ask
+        for the config to be saved. Nothing here: Device, the one plugin
+        that changes its own config, writes its entry."""
 
     def __init_subclass__(cls, **kwargs):
         """Automatically register the class"""
@@ -807,6 +646,11 @@ class BaseRegistry(ABC):
     def type(self) -> str:
         """Returns the type for the object"""
         return getattr(self, "_type", None)
+
+    def identify(self, id: str, type: str) -> None:
+        """Give a new object its id and its type."""
+        self._id = id
+        self._type = type
 
 
 # The kind of object a RegistryLoader holds: a Device, an Effect and so on.
@@ -878,14 +722,7 @@ class RegistryLoader(Generic[RegistryObject]):
             )
             return None
 
-        id = id or type
-
-        # Find the first valid id based on what is already in the registry
-        dupe_id = id
-        dupe_index = 1
-        while id in self._objects:
-            id = f"{dupe_id}-{dupe_index}"
-            dupe_index = dupe_index + 1
+        id = self._first_free_id(id or type)
 
         # Create the new object based on the registry entries and validate the schema.
         _cls = self._cls.registry().get(type)
@@ -917,13 +754,24 @@ class RegistryLoader(Generic[RegistryObject]):
         else:
             obj = _cls(*args, **kwargs)
 
-        # Attach some common properties
-        obj._id = id
-        obj._type = type
+        obj.identify(id, type)
 
         # Store the object into the internal list and return it
         self._objects[id] = obj
         return obj
+
+    def _first_free_id(self, wanted: str) -> str:
+        """wanted, or the first of "<wanted>-1", "<wanted>-2", ... that is
+        free."""
+        free_id = wanted
+        suffix = 1
+        while self._is_id_taken(free_id):
+            free_id = f"{wanted}-{suffix}"
+            suffix += 1
+        return free_id
+
+    def _is_id_taken(self, id: str) -> bool:
+        return id in self._objects
 
     def validate_leniently(
         self,
@@ -1316,7 +1164,7 @@ def validate_local_image_path(file_path: str) -> tuple[bool, str | None]:
 
 def _validate_and_open_image(
     resolved_path: str, original_path: str, check_size: bool = True
-) -> Image.Image | None:
+) -> ImageFile.ImageFile | None:
     """
     Validate and open an image file with security checks.
 
@@ -1368,6 +1216,7 @@ def _validate_and_open_image(
     # Validate PIL format and dimensions
     if not validate_pil_image(gif):
         _LOGGER.warning("Invalid PIL format or dimensions: %s", original_path)
+        gif.close()
         return None
 
     # Protect against single frame image like png, jpg
@@ -1377,7 +1226,9 @@ def _validate_and_open_image(
     return gif
 
 
-def open_gif(gif_path, force_refresh=False, config_dir=None):
+def open_gif(
+    gif_path: str, force_refresh: bool = False, config_dir: str | None = None
+) -> ImageFile.ImageFile | None:
     """
     Open a GIF image from a URL or local file path with file type validation.
 
@@ -2307,8 +2158,6 @@ def get_sorted_physical_ips() -> list[str]:
     Logs interface decisions and IPs for triage.
     """
     try:
-        import psutil
-
         ip_usage_list = []
 
         # Heuristics for physical interfaces

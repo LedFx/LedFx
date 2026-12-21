@@ -1,0 +1,72 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/scenes",
+      {
+        "id": "plain",
+        "action": "activate"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"Activated Plain\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes/stopper",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"stopper\", \"config\": {\"name\": \"Stopper\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"action\": \"stop\"}, \"matrix\": {}}, \"active\": false}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird",
+      {
+        "active": false
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"active\": false}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes/stopper",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"stopper\", \"config\": {\"name\": \"Stopper\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"action\": \"stop\"}, \"matrix\": {}}, \"active\": true}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes/plain",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": true}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird",
+      {
+        "active": true
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"active\": true}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes/stopper",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"stopper\", \"config\": {\"name\": \"Stopper\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"action\": \"stop\"}, \"matrix\": {}}, \"active\": false}}}"
+  }
+]

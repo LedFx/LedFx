@@ -29,7 +29,8 @@ async def create_virtual(body: VirtualCreate, ledfx: LedFxDep) -> Virtual:
 
     Its id is made from the name (lowercase, other characters as "-") and
     made unique with a numeric suffix; it is at most 128 characters, so a long
-    name is cut. The new virtual has no segments.
+    name is cut. The new virtual has no segments. A name another virtual
+    has, ignoring case and surrounding spaces, is a 409.
     """
     config = VirtualConfig.model_validate(body.config.model_dump())
     return Virtual.of(ledfx.virtuals.add(config))
@@ -53,7 +54,8 @@ async def update_virtual(
     and pixels inside it (start not after end), frequency_min must be below
     frequency_max, and rotate needs more than one row; anything else is 422.
     Those bounds apply to what the change sets: a stored setting it leaves
-    alone is kept even if it lies outside them.
+    alone is kept even if it lies outside them. A new name another virtual
+    has, ignoring case and surrounding spaces, is a 409.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     update = body.apply(

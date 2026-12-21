@@ -1,37 +1,38 @@
 import logging
+from ipaddress import IPv4Address
+from typing import Annotated
 
-import numpy as np
 from ledfx_senders import DDPSender
-from numpy.typing import NDArray
 from pydantic import Field
+from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED
+from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
+from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import NativePacketDevice
-from ledfx.events import DevicesUpdatedEvent
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class DDPDevice(NativePacketDevice):
+class DDPDevice(NativePacketDevice[DDPSender]):
     """DDP device support"""
 
     class Config(NetworkedDevice.Config):
-        pixel_count: int = Field(
+        pixel_count: Annotated[int, OutputSetting()] = Field(
             1,
             description="Number of individual pixels",
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        port: int = Field(
+        port: Annotated[int, OutputSetting()] = Field(
             4048,
             description="Port for the UDP device",
             ge=1,
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        destination_id: int = Field(
+        destination_id: Annotated[int, OutputSetting()] = Field(
             1,
             description="DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
             ge=1,
@@ -40,48 +41,32 @@ class DDPDevice(NativePacketDevice):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self._device_type = "DDP"
-        self.frame_count = 0
-        self.connection_warning = False
 
-    OUTPUT_KEYS = ("ip_address", "pixel_count", "port", "destination_id")
-
+    @override
     def _validate_configuration(self) -> None:
-        if not 1 <= self.config.pixel_count * 3 <= 2**32 - 1:
-            raise ValueError("DDP channel count exceeds offset range")
+        check_ddp_config(self.config)
 
-    def _make_sender(self, destination: str) -> DDPSender:
-        return DDPSender(
-            self.config.pixel_count * 3,
-            destination=destination,
-            port=self.config.port,
-            destination_id=self.config.destination_id,
-        )
+    @override
+    def _make_sender(self, destination: IPv4Address) -> DDPSender:
+        return ddp_sender(self.config, destination)
 
-    def flush(self, data: NDArray[np.generic]) -> None:
-        event = False
-        with self.device_lock:
-            if not isinstance(self._sender, DDPSender):
-                return
-            try:
-                self._sender.send(data)
-                self.frame_count += 1
-                if self.connection_warning:
-                    _LOGGER.info("DDP connection to %s re-established.", self.name)
-                    self.connection_warning = False
-                    self._online = True
-                    event = True
-            except OSError as error:
-                # A valid attempted frame advances the native wire sequence too.
-                self.frame_count += 1
-                if not self.connection_warning:
-                    _LOGGER.warning(
-                        "Error in DDP connection to %s: %s", self.name, error
-                    )
-                    self.connection_warning = True
-                    self._online = False
-                    event = True
-        if event:
-            self._ledfx.events.fire_event(DevicesUpdatedEvent(self.id))
+
+# Shared with WLED, which streams DDP to a WLED device.
+
+
+def check_ddp_config(config: DDPDevice.Config) -> None:
+    """Raise ValueError if no DDP sender can be built from config."""
+    if not 1 <= config.pixel_count * 3 <= 2**32 - 1:
+        raise ValueError("DDP channel count exceeds offset range")
+
+
+def ddp_sender(config: DDPDevice.Config, destination: IPv4Address) -> DDPSender:
+    return DDPSender(
+        config.pixel_count * 3,
+        destination=destination,
+        port=config.port,
+        destination_id=config.destination_id,
+    )

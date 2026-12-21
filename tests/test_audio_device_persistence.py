@@ -10,11 +10,12 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pydantic import ValidationError
 
+from ledfx.audio_service import AudioService
 from ledfx.configuration.models import AudioConfig, AudioInputConfig, validate_dict
 from ledfx.core import LedFxCore
-from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.events import AudioDeviceListChangedEvent
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -368,8 +369,6 @@ class TestAudioDevicesApi:
         recovery while still preventing the old persisted name from overriding
         the user's explicit live selection.
         """
-        from ledfx.api.config import ConfigEndpoint
-
         # Existing config: device 17 (loopback) with its name persisted
         existing_audio = {
             "audio_device": 17,
@@ -383,26 +382,17 @@ class TestAudioDevicesApi:
 
         mock_ledfx = make_mock_ledfx(dict(existing_audio))
 
-        # Wire up a mock AudioInputSource that records the config it receives
-        mock_ais = make_ais(config=dict(existing_audio), ledfx=mock_ledfx)
-        received_configs = []
-
-        def capture_update(self_ais, cfg):
-            received_configs.append(dict(cfg))
-
-        mock_ais.update_config = lambda cfg: capture_update(mock_ais, cfg)
-        mock_ledfx.audio = mock_ais
-
-        endpoint = object.__new__(ConfigEndpoint)
-        endpoint._ledfx = mock_ledfx
+        # A running source, which records the config it receives
+        source = MagicMock(spec=AudioAnalysisSource)
+        give_audio_source(mock_ledfx, source)
 
         # Frontend sends only audio_device=5 (user picks Stereo Mix)
-        endpoint.apply_patch({"audio": {"audio_device": 5}})
+        mock_ledfx.settings.update({"audio": {"audio_device": 5}})
 
         # The merged config passed to update_config must have the new index
         # and the new device's name, not the stale persisted name.
-        assert len(received_configs) == 1
-        merged = received_configs[0]
+        source.update_config_in_turn.assert_called_once()
+        merged = source.update_config_in_turn.call_args.args[0]
         assert merged["audio_device"] == 5
         assert (
             merged["audio_device_name"]
@@ -425,6 +415,7 @@ class TestSendspinDeviceListEvent:
             {"sendspin_servers": {"demo": {"server_url": "ws://demo"}}}
         ).config_store
         core.events = MagicMock()
+        core.audio_service = MagicMock(spec=AudioService)
 
         from ledfx.effects.audio import SENDSPIN_SERVERS
 
@@ -514,7 +505,7 @@ class TestUpdateDeviceConfig:
 
 
 # ===========================================================================
-# §7.6 — handle_device_list_change() integration
+# §7.6 — recover_device_after_list_change() integration
 # ===========================================================================
 
 
@@ -533,7 +524,7 @@ class TestHandleDeviceListChangeIntegration:
             ledfx=ledfx,
         )
 
-        # Simulate what handle_device_list_change does when it finds device at new index
+        # Simulate what recover_device_after_list_change does when it finds device at new index
         ais._update_device_config(18)
 
         assert ais._config.audio_device == 18
@@ -578,7 +569,7 @@ class TestHandleDeviceListChangeIntegration:
         AudioInputSource._last_device_name = LOOPBACK_NAME
         AudioInputSource._last_active = 17
         try:
-            ais.handle_device_list_change()
+            ais.recover_device_after_list_change()
         finally:
             AudioInputSource._last_device_name = None
             AudioInputSource._last_active = None
@@ -689,7 +680,7 @@ class TestHandleDeviceListChangeIntegration:
             ledfx=ledfx,
         )
 
-        ais.handle_device_list_change()
+        ais.recover_device_after_list_change()
 
         assert ais._config.audio_device_name == "SENDSPIN: living-room"
         mock_default.assert_not_called()
@@ -770,7 +761,7 @@ class TestHandleDeviceListChangeIntegration:
         AudioInputSource._last_device_name = DEVICES_AFTER_REMOVAL[0]
         AudioInputSource._last_active = 0
         try:
-            ais.handle_device_list_change()
+            ais.recover_device_after_list_change()
         finally:
             AudioInputSource._last_device_name = None
             AudioInputSource._last_active = None

@@ -10,6 +10,7 @@ from aiohttp.test_utils import AioHTTPTestCase
 from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.configuration.models import Scene
+from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -25,6 +26,8 @@ class MockLedFx:
         self.virtuals = {}
         self.effects = MagicMock()
         self.events = MagicMock()
+        self.integrations = MagicMock()
+        self.playlists = PlaylistManager(self)
         self.scenes = SceneManager(self)
 
 

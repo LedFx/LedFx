@@ -1,5 +1,6 @@
 """Device publication must not block rendering behind a virtual callback."""
 
+import asyncio
 import socket
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -10,12 +11,17 @@ import numpy as np
 
 from ledfx.configuration.models import VirtualConfig
 from ledfx.devices.artnet import ArtNetDevice
-from ledfx.events import Event
+from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.virtuals import Virtual
+from tests.test_utilities.device_context import device_context_parts
+from tests.test_utilities.device_output import settle
+from tests.test_utilities.fake_ledfx import core_device_frames
 
 
-def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
-    core = MagicMock()
+async def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
+    parts = device_context_parts()
+    # The virtual's own core: it finds the device through it.
+    virtual_core = MagicMock()
     rendering, callback = threading.Event(), threading.Event()
 
     class BoundedLock:
@@ -37,7 +43,7 @@ def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
         receiver.bind(("127.0.0.1", 0))
         receiver.settimeout(2)
         device = ArtNetDevice(
-            core,
+            parts.context,
             ArtNetDevice.Config.model_validate(
                 {
                     "name": "Art-Net",
@@ -49,23 +55,28 @@ def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
             ),
         )
         device.__dict__["_id"] = "device"
-        device._destination = "127.0.0.1"
         device._virtuals_objs = []
-        virtual = Virtual(core, VirtualConfig.model_validate({"name": "attached"}))
+        virtual = Virtual(
+            virtual_core,
+            VirtualConfig.model_validate({"name": "attached"}),
+            device_frames=core_device_frames(virtual_core),
+        )
         virtual.__dict__["_id"] = "attached"
         virtual.is_device = device.id
         virtual._segments = [[device.id, 0, 0, False]]
-        core.devices.get.return_value = device
-        core.config_store.virtual_entry.return_value = None
-        core.virtuals.__iter__.return_value = (virtual.id,)
-        core.virtuals.get.return_value = virtual
+        virtual_core.devices.get.return_value = device
+        virtual_core.config_store.virtual_entry.return_value = None
+        virtual_core.virtuals.__iter__.return_value = (virtual.id,)
+        virtual_core.virtuals.get.return_value = virtual
+        parts.virtuals.by_id[virtual.id] = virtual
         lock = BoundedLock()
 
         def report_geometry(event: Event) -> None:
             # The device's callback into the virtuals is now this event.
-            callback.set()
+            if isinstance(event, DeviceGeometryChangedEvent):
+                callback.set()
 
-        core.events.fire_event.side_effect = report_geometry
+        parts.events.check_on_fire = report_geometry
 
         def render() -> None:
             with lock:
@@ -76,6 +87,7 @@ def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
                 device.flush(np.full((2, 3), 73, dtype=np.uint8))
 
         device.activate()
+        await settle(device)
         try:
             with (
                 patch.object(virtual, "lock", lock),
@@ -84,11 +96,14 @@ def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
                 rendered = executor.submit(render)
                 assert rendering.wait(2)
                 configured = executor.submit(device.update_config, {"pixel_count": 2})
-                configured.result(timeout=4)
-                rendered.result(timeout=4)
+                await asyncio.wait_for(asyncio.wrap_future(configured), 4)
+                await asyncio.wait_for(asyncio.wrap_future(rendered), 4)
             assert callback.is_set() and device.pixel_count == 2
-            # Replacing Art-Net emits a blackout first. Require the rendered frame,
-            # not just that the workers completed without deadlocking.
+            # The frame rendered during the change was dropped: the output
+            # open then was for one pixel. Once the output for two pixels
+            # is open, a frame reaches the wire.
+            await settle(device)
+            device.flush(np.full((2, 3), 73, dtype=np.uint8))
             while True:
                 packet = receiver.recv(1024)
                 if packet[18:] == bytes([73] * 6):
@@ -96,3 +111,4 @@ def test_artnet_render_sends_while_configuration_waits_for_virtual() -> None:
             assert packet[:8] == b"Art-Net\x00"
         finally:
             device.deactivate()
+            await settle(device)

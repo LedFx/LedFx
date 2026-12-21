@@ -36,7 +36,6 @@ hiddenimports = [
     "pybase64",
     "packaging",
     "packaging.version",
-    "netifaces",
     "dotenv",
     "lifx",
     "lifx.exceptions",

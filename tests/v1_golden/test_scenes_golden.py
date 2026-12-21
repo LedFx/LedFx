@@ -18,6 +18,7 @@ from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.api.virtual import VirtualEndpoint
 from ledfx.configuration.models import Scene
+from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 from tests.v1_golden.harness import (
@@ -146,6 +147,16 @@ SCENARIOS: dict[str, list[Step]] = {
         ("GET", "/api/virtuals/matrix", None),
         ("GET", "/api/virtuals/mirror", None),
     ],
+    # "stop" matches a virtual that is switched off, though it keeps its effect.
+    "switched_off": [
+        put("plain", "activate"),
+        ("GET", f"{S}/stopper", None),
+        ("PUT", BIRD, {"active": False}),
+        ("GET", f"{S}/stopper", None),
+        ("GET", f"{S}/plain", None),
+        ("PUT", BIRD, {"active": True}),
+        ("GET", f"{S}/stopper", None),
+    ],
     # What /api/config stores after a scene stops or deactivates an effect.
     "stored_effect": [
         put("plain", "activate"),
@@ -176,13 +187,14 @@ SCENARIOS: dict[str, list[Step]] = {
         ("GET", f"{S}/fresh", None),
         # No virtuals: a snapshot of what every virtual runs now.
         put("plain", "activate"),
-        ("POST", S, {"name": "Fresh"}),
+        # "Fresh!" and "Fresh?" are new names that give the id of "Fresh".
+        ("POST", S, {"name": "Fresh!"}),
         ("GET", f"{S}/fresh-1", None),
         # snapshot wins over the virtuals sent with it.
         (
             "POST",
             S,
-            {"name": "Fresh", "snapshot": True, "virtuals": {"matrix": {}}},
+            {"name": "Fresh?", "snapshot": True, "virtuals": {"matrix": {}}},
         ),
         (
             "POST",
@@ -208,13 +220,15 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", S, Raw("{not json")),
         ("POST", S, {"name": "Bad action", "virtuals": {"dj bird": {"action": 5}}}),
         ("POST", S, {"name": "Bad tags", "virtuals": {}, "scene_tags": 5}),
+        # A name another scene has, ignoring case and surrounding spaces.
+        ("POST", S, {"name": " plain ", "virtuals": {}}),
         ("GET", S, None),
     ],
     # POST with an id updates that scene: only the fields it sends change.
     "update": [
         ("POST", S, {"id": "plain", "name": "Plain Two"}),
         ("GET", f"{S}/plain", None),
-        ("POST", S, {"id": "Plain", "virtuals": {"matrix": {"action": "ignore"}}}),
+        ("POST", S, {"id": "plain", "virtuals": {"matrix": {"action": "ignore"}}}),
         ("GET", f"{S}/plain", None),
         (
             "POST",
@@ -232,6 +246,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", S, {"id": "plain", "snapshot": True}),
         ("GET", f"{S}/plain", None),
         ("POST", S, {"id": "nothere", "name": "Nothere"}),
+        ("POST", S, {"id": "plain", "name": "stopper"}),
         ("POST", S, {"id": "plain", "scene_tags": 5}),
         ("GET", f"{S}/plain", None),
     ],
@@ -241,19 +256,33 @@ SCENARIOS: dict[str, list[Step]] = {
         ("PUT", S, {"id": "plain", "action": "rename"}),
         ("PUT", S, {"id": "plain", "action": "rename", "name": 5}),
         ("PUT", S, {"id": "nothere", "action": "rename", "name": "X"}),
+        ("PUT", S, {"id": "plain", "action": "rename", "name": "STOPPER"}),
         ("GET", f"{S}/plain", None),
     ],
     "delete": [
         ("DELETE", S, {"id": "plain"}),
         ("DELETE", S, {"id": "plain"}),
-        ("DELETE", S, {"id": "Refused"}),
+        ("DELETE", S, {"id": "refused"}),
         ("DELETE", S, {}),
         ("DELETE", S, {"id": 5}),
         ("DELETE", S, Raw("{not json")),
         ("DELETE", f"{S}/stopper", None),
         ("DELETE", f"{S}/stopper", None),
-        ("DELETE", f"{S}/Actions", None),
+        ("DELETE", f"{S}/actions", None),
         ("GET", S, None),
+    ],
+    # A scene is found by its id exactly as given: its name is not its id,
+    # even when the id was made from it.
+    "by_name": [
+        ("GET", f"{S}/Plain", None),
+        put("Plain", "activate"),
+        put("Plain", "deactivate"),
+        ("PUT", S, {"id": "Plain", "action": "activate_in", "ms": 5}),
+        ("PUT", S, {"id": "Plain", "action": "rename", "name": "Renamed"}),
+        ("POST", S, {"id": "Plain", "name": "Renamed"}),
+        ("DELETE", S, {"id": "Plain"}),
+        ("DELETE", f"{S}/Plain", None),
+        ("GET", f"{S}/plain", None),
     ],
     "safe_mode": [
         put("plain", "activate"),
@@ -277,6 +306,7 @@ async def test_v1_scenes_family_is_unchanged(
     name: str, ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ledfx.scenes = SceneManager(ledfx)
+    ledfx.playlists = PlaylistManager(ledfx)
     for scene_id, config in SCENE_CONFIGS.items():
         ledfx.config.scenes[scene_id] = Scene.model_validate(config)
     if name == "bad_entries":

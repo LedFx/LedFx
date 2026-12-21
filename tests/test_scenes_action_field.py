@@ -8,14 +8,13 @@ test_scenes_manager.py.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from unittest.mock import patch
 
 import pytest
 
 import ledfx.presets as presets_module
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.events import VirtualRemovedEvent
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -30,11 +29,6 @@ def builtin_presets():
 class _DummyEvents:
     def fire_event(self, *_, **__):
         pass
-
-    def add_listener(
-        self, callback: Callable[[VirtualRemovedEvent], None], event_type: str
-    ) -> None:
-        """The SceneManager listens for removed virtuals; these tests remove none."""
 
 
 class _DummyVirtual:
@@ -162,7 +156,7 @@ def test_action_ignore_leaves_virtual_unchanged():
         "v1": _DummyVirtual("v1", initial_effect),
     }
 
-    manager, ledfx = _build_scenes_manager(scenes, virtuals)  # noqa: RUF059
+    manager, _ = _build_scenes_manager(scenes, virtuals)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -186,7 +180,7 @@ def test_action_stop_clears_effect():
         "v1": _DummyVirtual("v1", _DummyEffect("bars", {"speed": 5})),
     }
 
-    manager, ledfx = _build_scenes_manager(scenes, virtuals)  # noqa: RUF059
+    manager, _ = _build_scenes_manager(scenes, virtuals)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -342,7 +336,7 @@ def test_legacy_empty_object_behaves_as_ignore():
         "v1": _DummyVirtual("v1", initial_effect),
     }
 
-    manager, ledfx = _build_scenes_manager(scenes, virtuals)  # noqa: RUF059
+    manager, _ = _build_scenes_manager(scenes, virtuals)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -405,7 +399,7 @@ def test_mixed_actions_in_scene():
         "v4": _DummyVirtual("v4"),
     }
 
-    manager, ledfx = _build_scenes_manager(scenes, virtuals)  # noqa: RUF059
+    manager, _ = _build_scenes_manager(scenes, virtuals)
     result = manager.activate(scene_id)
 
     assert result is True
@@ -516,7 +510,7 @@ def test_scene_activation_skips_missing_virtuals():
         # "missing-virtual" not in the system
     }
 
-    manager, ledfx = _build_scenes_manager(scenes, virtuals)  # noqa: RUF059
+    manager, _ = _build_scenes_manager(scenes, virtuals)
     result = manager.activate(scene_id)
 
     assert result is True

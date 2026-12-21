@@ -36,12 +36,13 @@ from ledfx.color import (
 )
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.spotify import Spotify
+from ledfx.playlists import PlaylistManager
 from ledfx.presets import ledfx_presets
 from ledfx.scenes import SceneManager
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_api_validation_responses import _call, _reason, _request
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 
 
 async def test_unknown_device_is_named_in_the_reason() -> None:
@@ -56,6 +57,7 @@ async def test_unknown_device_is_named_in_the_reason() -> None:
 async def test_device_post_reports_the_global_pause() -> None:
     ledfx = fake_ledfx()
     ledfx.devices.get.return_value = MagicMock(type="dummy")
+    ledfx.devices.refresh_address = AsyncMock()
     # A stand-in with the VirtualManager class's surface: only its public paused
     # property gives the answer; its private _paused reads as a Mock.
     ledfx.virtuals = MagicMock(spec=VirtualManager)
@@ -229,7 +231,7 @@ def _tool_virtual() -> tuple[MagicMock, MagicMock]:
     ledfx = fake_ledfx()
     virtual = MagicMock(id="v1")
     virtual.add_oneshot.return_value = True
-    ledfx.virtuals = VirtualManager(ledfx)
+    ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     ledfx.virtuals._virtuals["v1"] = virtual
     return ledfx, virtual
 
@@ -338,6 +340,7 @@ async def test_power_answers_at_once_and_stops_later() -> None:
 def _with_scene() -> MagicMock:
     ledfx = fake_ledfx({"scenes": {"s1": {"name": "S1"}}})
     ledfx.scenes = SceneManager(ledfx)
+    ledfx.playlists = PlaylistManager(ledfx)
     return ledfx
 
 
@@ -485,6 +488,44 @@ async def test_find_lifx_closes_a_device_when_its_scan_is_cancelled(step: str) -
     device.close.assert_awaited_once()
 
 
+async def test_find_lifx_adds_a_bulb_under_the_first_free_name() -> None:
+    """A bulb's label is not the user's choice: one in use is numbered,
+    not refused, or the bulb would not be added."""
+    ledfx = fake_ledfx()
+    device = MagicMock(serial="d073d5000001", ip="10.0.0.9")
+    device.get_label = AsyncMock(return_value="Lamp")
+    device.close = AsyncMock()
+    ledfx.devices.first_free_name = MagicMock(return_value="Lamp (2)")
+    ledfx.devices.add_new_device = AsyncMock()
+
+    await FindLifxEndpoint(ledfx)._process_discovered_device(device, True, set())
+
+    ledfx.devices.first_free_name.assert_called_once_with("Lamp")
+    added_config = ledfx.devices.add_new_device.call_args.args[1]
+    assert added_config["name"] == "Lamp (2)"
+
+
+@pytest.mark.parametrize(
+    "label",
+    [AsyncMock(return_value=""), AsyncMock(side_effect=OSError("no answer"))],
+    ids=["empty", "no-answer"],
+)
+async def test_find_lifx_names_a_bulb_without_a_label_by_its_serial(
+    label: AsyncMock,
+) -> None:
+    ledfx = fake_ledfx()
+    device = MagicMock(serial="d073d5000001", ip="192.0.2.9")
+    device.get_label = label
+    device.close = AsyncMock()
+
+    found = await FindLifxEndpoint(ledfx)._process_discovered_device(
+        device, False, set()
+    )
+
+    assert found is not None
+    assert found["label"] == "LIFX 000001"
+
+
 # Blocking network calls must run off the event loop thread.
 
 
@@ -572,7 +613,7 @@ async def test_openrgb_connects_off_the_loop(method: str) -> None:
     device.name = "strip"
     client = MagicMock(devices=[device])
     connect, threads = _record_thread(client)
-    with patch("ledfx.api.find_openrgb.OpenRGBClient", connect):
+    with patch("ledfx.api.find_openrgb.EndingOpenRGBClient", connect):
         status, reply = await _call(
             FindOpenRGBDevicesEndpoint(fake_ledfx()), method, {}
         )
@@ -588,7 +629,7 @@ async def test_openrgb_connects_off_the_loop(method: str) -> None:
 
 async def test_openrgb_disconnects_after_listing() -> None:
     client = MagicMock(devices=[])
-    with patch("ledfx.api.find_openrgb.OpenRGBClient", return_value=client):
+    with patch("ledfx.api.find_openrgb.EndingOpenRGBClient", return_value=client):
         await _call(FindOpenRGBDevicesEndpoint(fake_ledfx()), "GET")
     client.disconnect.assert_called_once_with()
 
@@ -602,6 +643,7 @@ def _spotify() -> tuple[MagicMock, Spotify]:
             "integrations": [{"id": "sp", "type": "spotify", "data": {}}],
         }
     )
+    ledfx.scenes = SceneManager(ledfx)
     ledfx.integrations = IntegrationManager(ledfx)
     ledfx.integrations.create_from_config(ledfx.config.integrations)
     spotify = ledfx.integrations.get("sp")

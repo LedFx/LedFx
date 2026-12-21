@@ -29,6 +29,8 @@ class InfoEndpoint(RestEndpoint):
             "is_release": os.getenv("IS_RELEASE", "false").lower(),
             "developer_mode": self._ledfx.config.dev_mode,
             "config_error": self._ledfx.config_store.error,
+            # Which ids the last update changed. None has changed any yet.
+            "migration_report": None,
             "features": {
                 "sendspin": SENDSPIN_AVAILABLE,
             },

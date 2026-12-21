@@ -1,36 +1,246 @@
 import logging
-import threading
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from typing import ClassVar, Literal
+import math
+import os
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from ipaddress import IPv4Address
+from typing import Annotated, Literal, assert_never
 
+from ledfx_senders import DDPSender, UDPRealtimeSender
 from pydantic import Field
+from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import override
 
-import ledfx.devices as device_api
+from ledfx.configuration.fields import OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, SubVirtual
-from ledfx.devices.ddp import DDPDevice
-from ledfx.devices.e131 import E131Device
-from ledfx.devices.native_packet import NativePacketDevice
-from ledfx.devices.udp import UDPRealtimeDevice
-from ledfx.utils import WLED, wled_support_DDP
+from ledfx.devices import NetworkedDevice, Preparation, SubVirtual
+from ledfx.devices.addresses import address_text
+from ledfx.devices.context import DeviceContext
+from ledfx.devices.ddp import DDPDevice, check_ddp_config, ddp_sender
+from ledfx.devices.e131 import (
+    E131Device,
+    E131Output,
+    channel_layout,
+    e131_sender,
+    start_e131_output,
+)
+from ledfx.devices.native_packet import (
+    ConnectionlessOutput,
+    NativePacketDevice,
+    PacedOutput,
+)
+from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.devices.udp import (
+    UDPPacketType,
+    UDPRealtimeDevice,
+    check_udp_realtime_config,
+    udp_realtime_sender,
+)
+from ledfx.events import DeviceGeometryChangedEvent
+from ledfx.utils import WLED
 
 _LOGGER = logging.getLogger(__name__)
 
+# Seconds between probes of a WLED device while it streams: one that was
+# given a new LED count is refitted, and one whose HTTP API stops
+# answering shows offline.
+WLED_PROBE_PERIOD_S = 30.0
+# Names seconds to use instead of WLED_PROBE_PERIOD_S: the test rig
+# probes more often, to see a new LED count within seconds.
+PROBE_PERIOD_VARIABLE = "LEDFX_WLED_PROBE_PERIOD_S"
 
-class WLEDDevice(NetworkedDevice):
+
+def wled_probe_period() -> float:
+    """The seconds between probes of a streaming WLED device: those
+    LEDFX_WLED_PROBE_PERIOD_S gives, if it gives a positive, finite
+    number, else WLED_PROBE_PERIOD_S."""
+    text = os.environ.get(PROBE_PERIOD_VARIABLE)
+    if text is None:
+        return WLED_PROBE_PERIOD_S
+    try:
+        seconds = float(text)
+    except ValueError:
+        seconds = 0.0
+    if not (seconds > 0 and math.isfinite(seconds)):
+        _LOGGER.warning(
+            "%s=%r is not a positive, finite number of seconds: probing every %s s",
+            PROBE_PERIOD_VARIABLE,
+            text,
+            WLED_PROBE_PERIOD_S,
+        )
+        return WLED_PROBE_PERIOD_S
+    return seconds
+
+
+# What a WLED device streams through, by sync mode.
+WLEDSender = PacedOutput[UDPRealtimeSender] | DDPSender | E131Output
+SyncModeName = Literal["DDP", "UDP", "E131"]
+
+
+@dataclass(frozen=True)
+class SenderRuntime:
+    """Where a sender's background work runs: an E1.31 sender is serviced
+    every 0.25 s, on the loop and in the executor."""
+
+    device_name: str
+    context: DeviceContext
+
+
+class SyncMode(ABC):
+    """How a WLED device streams in one sync mode: the sender settings it
+    adds to the device's own, their check, and the sender it opens."""
+
+    @abstractmethod
+    def check(self, wled: "WLEDDevice.Config") -> None:
+        """Raise ValueError unless the device's config can stream in this
+        mode."""
+
+    @abstractmethod
+    def open(
+        self,
+        wled: "WLEDDevice.Config",
+        destination: IPv4Address,
+        runtime: SenderRuntime,
+    ) -> WLEDSender:
+        """The sender for the device's config, to destination. Loop
+        only."""
+
+
+@dataclass
+class UDPRealtimeMode(SyncMode):
+    """WLED's UDP realtime protocol, for builds before 0.13."""
+
+    port: int = 21324
+    udp_packet_type: UDPPacketType = "DNRGB"
+    timeout: int = 1
+    minimise_traffic: bool = True
+
+    def sender_config(self, wled: "WLEDDevice.Config") -> UDPRealtimeDevice.Config:
+        return UDPRealtimeDevice.Config(
+            name=wled.name,
+            ip_address=wled.ip_address,
+            pixel_count=wled.led_count(),
+            refresh_rate=wled.refresh_rate,
+            port=self.port,
+            udp_packet_type=self.udp_packet_type,
+            timeout=self.timeout,
+            minimise_traffic=self.minimise_traffic,
+        )
+
+    @override
+    def check(self, wled: "WLEDDevice.Config") -> None:
+        check_udp_realtime_config(self.sender_config(wled))
+
+    @override
+    def open(
+        self,
+        wled: "WLEDDevice.Config",
+        destination: IPv4Address,
+        runtime: SenderRuntime,
+    ) -> WLEDSender:
+        return PacedOutput(udp_realtime_sender(self.sender_config(wled), destination))
+
+
+@dataclass
+class DDPMode(SyncMode):
+    """DDP, which WLED 0.13 and later receive."""
+
+    port: int = 4048
+    destination_id: int = 1
+
+    def sender_config(self, wled: "WLEDDevice.Config") -> DDPDevice.Config:
+        return DDPDevice.Config(
+            name=wled.name,
+            ip_address=wled.ip_address,
+            pixel_count=wled.led_count(),
+            refresh_rate=wled.refresh_rate,
+            port=self.port,
+            destination_id=self.destination_id,
+        )
+
+    @override
+    def check(self, wled: "WLEDDevice.Config") -> None:
+        check_ddp_config(self.sender_config(wled))
+
+    @override
+    def open(
+        self,
+        wled: "WLEDDevice.Config",
+        destination: IPv4Address,
+        runtime: SenderRuntime,
+    ) -> WLEDSender:
+        return ddp_sender(self.sender_config(wled), destination)
+
+
+@dataclass
+class E131Mode(SyncMode):
+    """E1.31 (sACN), unicast to the device."""
+
+    universe: int = 1
+    universe_size: int = 510
+    channel_offset: int = 0
+    packet_priority: int = 100
+
+    def sender_config(self, wled: "WLEDDevice.Config") -> E131Device.Config:
+        return E131Device.Config(
+            name=wled.name,
+            ip_address=wled.ip_address,
+            pixel_count=wled.led_count(),
+            refresh_rate=wled.refresh_rate,
+            universe=self.universe,
+            universe_size=self.universe_size,
+            channel_offset=self.channel_offset,
+            packet_priority=self.packet_priority,
+        )
+
+    @override
+    def check(self, wled: "WLEDDevice.Config") -> None:
+        channel_layout(self.sender_config(wled))
+
+    @override
+    def open(
+        self,
+        wled: "WLEDDevice.Config",
+        destination: IPv4Address,
+        runtime: SenderRuntime,
+    ) -> WLEDSender:
+        sender = e131_sender(self.sender_config(wled), destination, runtime.device_name)
+        return start_e131_output(sender, runtime.context, runtime.device_name)
+
+
+@dataclass
+class SyncModes:
+    """A WLED device's sync modes, with the sender settings of each. One
+    set per device, so a change to one device's (a test's port) leaves
+    the others alone."""
+
+    udp: UDPRealtimeMode = field(default_factory=UDPRealtimeMode)
+    ddp: DDPMode = field(default_factory=DDPMode)
+    e131: E131Mode = field(default_factory=E131Mode)
+
+    def named(self, name: SyncModeName) -> SyncMode:
+        """The mode the config's sync_mode names."""
+        match name:
+            case "UDP":
+                return self.udp
+            case "DDP":
+                return self.ddp
+            case "E131":
+                return self.e131
+            case _:
+                assert_never(name)
+
+
+class WLEDDevice(NativePacketDevice[WLEDSender]):
     """
     Dedicated WLED device support
     This class fetches its config (px count, etc) from the WLED device
-    at launch, and lets the user choose a sync mode to use.
+    at launch, and lets the user choose a sync mode to use. It streams
+    through the UDP realtime, DDP or E1.31 sender for that mode.
     """
 
-    # The settings setup_subdevice copies into the sender.
-    OUTPUT_KEYS = ("sync_mode", "name", "ip_address", "pixel_count", "refresh_rate")
-
     class Config(NetworkedDevice.Config):
-        sync_mode: Literal["DDP", "UDP", "E131"] = Field(
+        sync_mode: Annotated[SyncModeName, OutputSetting()] = Field(
             "DDP",
             description="Streaming protocol to WLED device. Recommended: DDP for 0.13 or later. Use UDP for older versions.",
         )
@@ -44,148 +254,127 @@ class WLEDDevice(NetworkedDevice):
             False, description="Import WLED segments into LedFx"
         )
         icon_name: str = Field("wled", description="Icon for the device*")
+        # Read from the device by its probe, not set by the user: left out
+        # of the schema. None until a probe has found it.
+        pixel_count: Annotated[SkipJsonSchema[int | None], OutputSetting()] = Field(
+            None, ge=1
+        )
+
+        def led_count(self) -> int:
+            """The LED count to stream: the probed one, or 1 until a probe
+            finds it."""
+            if self.pixel_count is None:
+                return 1
+            return self.pixel_count
 
     config = TypedConfig(Config)
 
-    SYNC_MODES: ClassVar[dict[str, type[NativePacketDevice] | type[E131Device]]] = {
-        "UDP": UDPRealtimeDevice,
-        "DDP": DDPDevice,
-        "E131": E131Device,
-    }
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
+        self.sync_modes = SyncModes()
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
-        self.device_lock = threading.RLock()
-        self._destination = None
-        self._generation = 0
-        self._requested = False
-        self.subdevice: NativePacketDevice | E131Device | None = None
+    @property
+    def wled(self) -> WLED:
+        """The device's JSON API: at the address its host last resolved
+        to, or at the host itself until a lookup finds it. Made afresh
+        each time, so it follows an address change."""
+        with self.device_lock:
+            destination = self.destination
+            host = self.config.ip_address
+        if destination is None:
+            return WLED(str(host))
+        return WLED(address_text(destination))
 
-        # moved DEVICE_CONFIGS class var to device_configs instance var as it is manipulated in seperate instances
-        # see https://github.com/LedFx/LedFx/pull/237
-        self.device_configs: dict[str, dict[str, object]] = {
-            "UDP": {
-                "name": None,
-                "ip_address": None,
-                "pixel_count": None,
-                "port": 21324,
-                "udp_packet_type": "DNRGB",
-                "timeout": 1,
-                "minimise_traffic": True,
-            },
-            "DDP": {
-                "name": None,
-                "port": 4048,
-                "ip_address": None,
-                "pixel_count": None,
-                "destination_id": 1,
-            },
-            "E131": {
-                "name": None,
-                "ip_address": None,
-                "pixel_count": None,
-                "universe": 1,
-                "universe_size": 510,
-                "channel_offset": 0,
-                "packet_priority": 100,
-            },
-        }
+    @property
+    @override
+    def pixel_count(self) -> int:
+        return self.config.led_count()
 
     @override
-    @contextmanager
-    def _config_update_context(self, config: dict[str, object]) -> Iterator[None]:
-        # Device.update_config releases this boundary before virtual callbacks.
-        with self.device_lock, super()._config_update_context(config):
-            yield
+    def _output_setting_names(self) -> frozenset[str]:
+        # Also in the sender's settings (SyncMode.sender_config): the E1.31
+        # source name, and the UDP keepalive interval.
+        return super()._output_setting_names() | {"name", "refresh_rate"}
 
-    def config_updated(self, config):
-        with self.device_lock:
-            if self.subdevice is None or self._output_changed():
-                self.setup_subdevice()
-
-    def setup_subdevice(self):
-        with self.device_lock:
-            device = self.SYNC_MODES[self.config.sync_mode]
-            config = self.device_configs[self.config.sync_mode].copy()
-            config["name"] = self.config.name
-            config["ip_address"] = self.config.ip_address
-            config["pixel_count"] = self.pixel_count
-            config["refresh_rate"] = self.config.refresh_rate
-            candidate = device(self._ledfx, device.Config.model_validate(config))
-            candidate._destination = self._destination
-            try:
-                if self._requested:
-                    candidate.activate()
-            except Exception:
-                candidate.deactivate()
-                raise
-            old = self.subdevice
-            self.subdevice = candidate
-            self._generation += 1
-            self._built_settings = self._output_settings()
-            if old is not None:
-                old.deactivate()
-
-    def activate(self):
-        with self.device_lock:
-            self._requested = True
-            if self.subdevice is None:
-                self.setup_subdevice()
-            else:
-                self.subdevice.activate()
-            super().activate()
-
-    def deactivate(self):
-        with self.device_lock:
-            self._requested = False
-            self._generation += 1
-            if self.subdevice is not None:
-                self.subdevice.deactivate()
-            super().deactivate()
+    def _sync_mode(self) -> SyncMode:
+        return self.sync_modes.named(self.config.sync_mode)
 
     @override
-    async def resolve_address(
-        self, success_callback: Callable[[], object] | None = None
+    def _validate_configuration(self) -> None:
+        self._sync_mode().check(self.config)
+
+    @override
+    def _make_sender(self, destination: IPv4Address) -> WLEDSender:
+        runtime = SenderRuntime(device_name=self.name, context=self._context)
+        return self._sync_mode().open(self.config, destination, runtime)
+
+    @override
+    async def _disconnect(self, output: ConnectionlessOutput[WLEDSender]) -> None:
+        # Chosen by the output, not by the config's sync mode: the output
+        # closing may be one the config has since left.
+        if isinstance(output.sender, E131Output):
+            await output.sender.stop_service()
+        output.close()
+
+    @override
+    async def _prepare_at(
+        self, destination: IPv4Address, preparation: Preparation
     ) -> None:
-        with self.device_lock:
-            address, generation = self.config.ip_address, self._generation
+        """Read the LED count and colour mode from the device, and store
+        them: a new LED count reopens the output, and refits the virtuals
+        on the device. Raises OutputNotReady if the device does not answer,
+        or the preparation went stale meanwhile: the probe runs again,
+        before the next connect, or behind the output (see
+        _can_connect_before_preparing)."""
+        wled = WLED(address_text(destination))
         try:
-            destination = await device_api.resolve_destination(
-                self._ledfx.loop, self._ledfx.thread_executor, address
-            )
-        except ValueError as error:
-            with self.device_lock:
-                if generation == self._generation and address == self.config.ip_address:
-                    self._online = False
-                    _LOGGER.warning("Device %s: %s", self.name, error)
-            return
+            wled_config = await wled.get_config()
+            led_count = wled_config["leds"]["count"]
+            rgbw = wled_config["leds"]["rgbw"]
+        except (ValueError, KeyError, TypeError) as error:
+            # WLED._wled_request reports a failed request as ValueError; a
+            # reply without the LED info is a KeyError, and one of the
+            # wrong shape a TypeError. Not ready, not a bug: the probe is
+            # retried with backoff.
+            raise OutputNotReady(f"probing it failed: {error}") from error
+        if type(led_count) is not int or led_count < 1:
+            # A device still starting up can report no LEDs. Keep the
+            # stored count, and probe again with backoff.
+            raise OutputNotReady(f"probing it failed: it reported {led_count!r} LEDs")
         with self.device_lock:
-            if generation != self._generation or address != self.config.ip_address:
-                return
-            child = self.subdevice
-            if child is not None:
-                # Parent ownership precedes child ownership and its sender lock.
-                with child.device_lock:
-                    previous = child._destination
-                    child._destination = destination
-                    try:
-                        if self._requested and (
-                            previous != destination or child._sender is None
-                        ):
-                            child.activate()
-                    except Exception:
-                        child._destination = previous
-                        raise
-                    child._online = True
-            self._destination = destination
-            self._online = True
-        if success_callback is not None:
-            success_callback()
+            if not preparation.is_current():
+                raise OutputNotReady("superseded while probing")
+            led_count_changed = led_count != self.config.pixel_count
+            # Not the firmware name: the stored name is the user's choice.
+            self._set_config_values(pixel_count=led_count, rgbw_led=rgbw)
+        if led_count_changed:
+            # Outside device_lock: the virtuals take their own locks.
+            self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))
 
-    def flush(self, data):
-        with self.device_lock:
-            if self.subdevice is not None:
-                self.subdevice.flush(data)
+    @override
+    def _probe_period(self) -> float | None:
+        """A streaming WLED is probed every wled_probe_period(): a new
+        LED count refits its virtuals, and one whose HTTP API stops
+        answering (within WLED_INFO_TIMEOUT_S) shows offline."""
+        return wled_probe_period()
+
+    @override
+    def _can_connect_before_preparing(self) -> bool:
+        """A device whose LED count is stored streams from it at once, and
+        is probed behind its output; one never probed waits for its
+        probe."""
+        return self.config.pixel_count is not None
+
+    @override
+    async def async_initialize(self) -> None:
+        """Look the address up and probe the device when it is added or
+        loaded, so its LED count is known before its virtuals are made. If
+        it does not answer, that is logged at info (nothing is failing to
+        stream yet), and its first open probes it."""
+        try:
+            await self._prepare_after_adding()
+        except OutputNotReady as reason:
+            _LOGGER.info("Device %s: not probed: %s", self.name, reason)
 
     @override
     async def find_sub_virtuals(self) -> list[SubVirtual]:
@@ -193,8 +382,23 @@ class WLEDDevice(NetworkedDevice):
         device has more than one segment or is a matrix."""
         _LOGGER.debug("Doing post creation things for WLED...")
         sub_virtuals: list[SubVirtual] = []
-        if self.config.create_segments or self._ledfx.config.create_segments:
-            segments = await self.wled.get_segments()
+        if self.config.pixel_count is None:
+            _LOGGER.info(
+                "Device %s: its segments were not imported: it was never probed",
+                self.name,
+            )
+            return sub_virtuals
+        if self.config.create_segments or self._context.settings.create_segments:
+            try:
+                segments = await self.wled.get_segments()
+            except (ValueError, KeyError, TypeError) as error:
+                # The device is added without them, as before.
+                _LOGGER.warning(
+                    "Device %s: its segments were not imported: %s", self.name, error
+                )
+                return sub_virtuals
+            if not segments:
+                return sub_virtuals
             isMatrix = segments[0].get("stopY", 0) > 0
             if len(segments) > 1 or isMatrix:
                 for seg in segments:
@@ -204,6 +408,9 @@ class WLEDDevice(NetworkedDevice):
                         if not rows > 1:
                             sub_virtuals.append(
                                 SubVirtual(
+                                    # WLED's segment id, a slot that keeps its
+                                    # number when the segment is renamed.
+                                    part=f"segment-{seg['id']}",
                                     name=name,
                                     icon_name=None,
                                     pixel_ranges=[
@@ -213,33 +420,3 @@ class WLEDDevice(NetworkedDevice):
                                 )
                             )
         return sub_virtuals
-
-    async def async_initialize(self):
-        await super().async_initialize()
-        # if not self._destination:
-        #     self.setup_subdevice()
-        #     return
-        self.wled = WLED(self._destination)
-        wled_config = await self.wled.get_config()
-
-        led_info = wled_config["leds"]
-        wled_count = led_info["count"]
-        wled_rgbmode = led_info["rgbw"]
-        wled_build = wled_config["vid"]
-
-        # Not the firmware name: the stored name is the user's choice.
-        self._set_config_values(pixel_count=wled_count, rgbw_led=wled_rgbmode)
-        self.setup_subdevice()
-
-        # Currently *assuming* that this PR gets released in 0.13
-        # https://github.com/Aircoookie/WLED/pull/1944
-        if wled_support_DDP(wled_build):
-            _LOGGER.info("WLED Build Supports Sync Setting API: %s", wled_build)
-            await self.wled.get_sync_settings()
-        # self.wled.enable_realtime_gamma()
-        # self.wled.set_inactivity_timeout(self.config.timeout)
-        # self.wled.first_universe()
-        # self.wled.first_dmx_address()
-        # self.wled.multirgb_dmx_mode()
-
-        # await self.wled.flush_sync_settings()

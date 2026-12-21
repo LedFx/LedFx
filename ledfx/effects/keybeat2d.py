@@ -1,7 +1,8 @@
 import logging
 import os
+from dataclasses import dataclass
 
-from PIL import ImageEnhance, ImageSequence
+from PIL import Image, ImageEnhance, ImageSequence
 from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, CoercedInt
@@ -9,14 +10,38 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.effects.gifbase import GifBase
 from ledfx.effects.twod import Twod
+from ledfx.effects.utils.image_asset import ImageAsset, LoadedImage
 from ledfx.utils import (
     clip_at_limit,
     extract_positive_integers,
     get_mono_font,
-    open_gif,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _close_frames(frames: list[Image.Image]) -> None:
+    """Release the image memory of frames no longer drawn."""
+    for frame in frames:
+        frame.close()
+
+
+@dataclass(frozen=True)
+class BrightenedFrames:
+    """Keybeat2d's FrameRecipe: every frame of the GIF in RGB, at a
+    brightness. It runs in the executor, as part of the load. Recipes
+    with the same brightness compare equal, so a config change that keeps
+    the brightness loads nothing."""
+
+    brightness: float
+
+    def __call__(self, image: Image.Image) -> list[Image.Image]:
+        brightened: list[Image.Image] = []
+        for frame in ImageSequence.Iterator(image):
+            in_rgb = frame.convert("RGB")
+            brightened.append(ImageEnhance.Brightness(in_rgb).enhance(self.brightness))
+            in_rgb.close()
+        return brightened
 
 
 class Keybeat2d(Twod, GifBase):
@@ -84,113 +109,87 @@ class Keybeat2d(Twod, GifBase):
 
     config = TypedConfig(Config)
 
-    last_gif = None
+    DEFAULT_GIF_PATH = os.path.join(LEDFX_ASSETS_PATH, "gifs", "skull.gif")
 
     def __init__(self, ledfx, config):
+        # Before super().__init__, whose first config_updated uses them.
+        self.image = ImageAsset(ledfx, self, self.DEFAULT_GIF_PATH)
+        self.loaded: LoadedImage | None = None  # none until the GIF arrives
+        # The loaded frames to play, in order: references, not copies.
+        self.post_frames: list[Image.Image] = []
+        # post_frames resized to the matrix.
+        self.frames: list[Image.Image] = []
         super().__init__(ledfx, config)
         self.min_vol = 0
         self.min_vol_found_in_last_beat = False
         self.above_min_vol = False
 
     def deactivate(self):
-        """Clean up PIL Images when effect is deactivated"""
-        # Close orig_frames
-        if hasattr(self, "orig_frames") and self.orig_frames:
-            for frame in self.orig_frames:
-                try:
-                    frame.close()
-                except Exception:  # noqa: BLE001, S110
-                    pass
-
-        # Close post_frames
-        if hasattr(self, "post_frames") and self.post_frames:
-            for frame in self.post_frames:
-                try:
-                    frame.close()
-                except Exception:  # noqa: BLE001, S110
-                    pass
-
-        # Close frames
-        if hasattr(self, "frames") and self.frames:
-            for frame in self.frames:
-                try:
-                    frame.close()
-                except Exception:  # noqa: BLE001, S110
-                    pass
+        """Clean up PIL Images when effect is deactivated. The loaded GIF
+        stays: the virtual reactivates this effect when its pixel count
+        changes, and do_once then resizes the frames again."""
+        _close_frames(self.frames)
+        self.frames = []
 
         # CRITICAL: Call parent deactivate to unsubscribe from audio callbacks and cleanup parent resources
         super().deactivate()
 
     def config_updated(self, config):
         super().config_updated(config)
-        self.stretch_h = self.config.stretch_horizontal / 100.0
-        self.stretch_v = self.config.stretch_vertical / 100.0
-        self.center_h = self.config.center_horizontal / 100.0
-        self.center_v = self.config.center_vertical / 100.0
-
         self.image_location = self.config.image_location
 
         self.ping_pong = self.config.ping_pong
         self.ping_pong_skip = self.config.ping_pong_skip
-        self.force_fit = self.config.force_fit
         self.force_aspect = self.config.keep_aspect_ratio
         self.fake_beat = self.config.fake_beat
         self.deep_diag = self.config.deep_diag
         self.half_beat = self.config.half_beat
 
-        # Explicitly close PIL Images before clearing lists to release C-level memory
-        if hasattr(self, "frames") and self.frames:
-            for frame in self.frames:
-                try:
-                    frame.close()
-                except Exception:  # noqa: BLE001, S110
-                    pass
+        self.image.try_a_failed_location_again()
+        self._prepare_frames()
+
+    def image_loaded(self, loaded: LoadedImage) -> None:
+        """Loop, holding self.lock: animate the new GIF from the next frame."""
+        previous = self.loaded
+        self.loaded = loaded
+        self._prepare_frames()  # stops referring to the previous frames
+        if previous is not None:
+            previous.close()
+        self.init = True
+
+    def _prepare_frames(self) -> None:
+        """Work out the frames to play, and the beat frames among them, from
+        the loaded frames (none until the GIF arrives) and the config."""
+        loaded_frames: list[Image.Image] = (
+            self.loaded.frames if self.loaded is not None else []
+        )
+        # Read afresh each time: do_once swaps them for a rotated matrix,
+        # and a forced fit centres the image.
+        self.stretch_h = self.config.stretch_horizontal / 100.0
+        self.stretch_v = self.config.stretch_vertical / 100.0
+        self.center_h = self.config.center_horizontal / 100.0
+        self.center_v = self.config.center_vertical / 100.0
+        # The default skull always fills the matrix.
+        showing_the_default = self.loaded is not None and self.loaded.is_fallback
+        self.force_fit = self.config.force_fit or showing_the_default
+
+        _close_frames(self.frames)
         self.frames = []
         self.reverse = False
 
-        self.gif = None
-        self.default = os.path.join(LEDFX_ASSETS_PATH, "gifs", "skull.gif")
-
-        # attempt to load gif, default on error or no url to test pattern
-        if self.last_gif != self.image_location:
-            # Close old orig_frames before loading new ones
-            if hasattr(self, "orig_frames") and self.orig_frames:
-                for frame in self.orig_frames:
-                    try:
-                        frame.close()
-                    except Exception:  # noqa: BLE001, S110
-                        pass
-
-            if self.image_location:
-                self.gif = open_gif(
-                    self.image_location, config_dir=self._ledfx.config_dir
-                )
-
-            if self.gif is None:
-                self.gif = open_gif(self.default, config_dir=self._ledfx.config_dir)
-                self.force_fit = True
-
-            iterator = ImageSequence.Iterator(self.gif)
-            self.orig_frames = []
-
-            for frame in iterator:
-                self.orig_frames.append(frame.convert("RGB"))
-            self.gif.close()
-
-        self.last_gif = self.image_location
         self.beat = 0.0  # beat oscillator
         self.frame_c = 0  # current frame index to render
         self.frame_s = 0  # seq frame index for when wrapping around
         self.f_beat = 0.0  # fake beat oscillator
 
-        self.framecount = len(self.orig_frames)
+        self.framecount = len(loaded_frames)
         self.beat_frames = clip_at_limit(
             sorted(extract_positive_integers(self.config.beat_frames)),
-            len(self.orig_frames),
+            len(loaded_frames),
         )
         self.skip_frames = clip_at_limit(
             sorted(extract_positive_integers(self.config.skip_frames)),
-            len(self.orig_frames),
+            len(loaded_frames),
         )
 
         if self.logsec.diag:
@@ -205,29 +204,12 @@ class Keybeat2d(Twod, GifBase):
                 self.skip_frames,
             )
 
-        # Close old post_frames before creating new ones
-        # Important: post_frames are enhanced copies, different objects from orig_frames
-        if hasattr(self, "post_frames") and self.post_frames:
-            for frame in self.post_frames:
-                try:
-                    frame.close()
-                except Exception:  # noqa: BLE001, S110
-                    pass
-
-        # Create working list from orig_frames (shallow copy - just references)
-        self.post_frames = self.orig_frames.copy()
-        # remove any frames that are in skip_frames
-        for frame_index in self.skip_frames:
-            self.post_frames[frame_index] = None
-
-        # strip out None frames
-        self.post_frames = [img for img in self.post_frames if img is not None]
-
-        # Apply brightness enhancement - this creates NEW PIL Image objects
-        # The enhance() method returns a new image, leaving originals untouched
+        # Working list from the loaded frames (just references, already
+        # brightened in the load), without the skip_frames
         self.post_frames = [
-            ImageEnhance.Brightness(frame).enhance(self.config.image_brightness)
-            for frame in self.post_frames
+            frame
+            for frame_index, frame in enumerate(loaded_frames)
+            if frame_index not in self.skip_frames
         ]
 
         if self.logsec.diag:
@@ -349,6 +331,12 @@ class Keybeat2d(Twod, GifBase):
 
     def do_once(self):
         super().do_once()
+        # Blank or empty, or if it cannot be opened: the skull.
+        self.image.request(
+            self.config.image_location, BrightenedFrames(self.config.image_brightness)
+        )
+        if not self.post_frames:
+            return  # the GIF has not arrived yet: draw leaves the matrix blank
         # defer things that can't be done when pixel_count is not known
 
         if self.rotate == 1 or self.rotate == 3:
@@ -470,6 +458,8 @@ class Keybeat2d(Twod, GifBase):
         self.m_draw.text((0, 0), diag_string, fill=color, font=self.font)
 
     def draw(self):
+        if not self.frames:
+            return  # the GIF has not arrived yet: a blank frame
         beat_kick = False
         skip_beat = False
 

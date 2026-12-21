@@ -57,17 +57,22 @@ def test_onset_uses_its_own_short_window(monkeypatch: pytest.MonkeyPatch) -> Non
     # Pitch and tempo keep the long window.
     assert built["pitch"] == [("pyinfft", FFT_SIZE, HOP, MIC_RATE)]
     assert built["tempo"] == [("default", FFT_SIZE, HOP, MIC_RATE)]
-    assert source._onset.get_threshold() == pytest.approx(ONSET_THRESHOLDS["hfc"])
+    # hfc on "auto" runs the low-latency picker, with its threshold for the window.
+    assert source._onset.get_threshold() == pytest.approx(
+        LOW_LATENCY_THRESHOLDS[ONSET_WINDOW]["hfc"]
+    )
 
 
 @pytest.mark.parametrize("method", ["phase", "wphase", "specdiff"])
 def test_onset_methods_without_a_retuned_threshold_keep_aubios(
     monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
-    source, _ = _analysis(monkeypatch, onset_method=method)
+    source, _ = _analysis(monkeypatch, onset_method=method, onset_low_latency="off")
 
-    # pyrefly: ignore[missing-attribute]
-    default = aubio.onset(method, ONSET_WINDOW, HOP, MIC_RATE).get_threshold()
+    # aubio's threshold for its default picker.
+    stock = aubio.onset(method, ONSET_WINDOW, HOP, MIC_RATE)
+    stock.set_low_latency(0)
+    default = stock.get_threshold()
     assert method not in ONSET_THRESHOLDS
     assert source._onset.get_threshold() == pytest.approx(default)
 
@@ -76,7 +81,7 @@ def test_onset_methods_without_a_retuned_threshold_keep_aubios(
 def test_onset_threshold_is_set_per_method(
     monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
-    source, _ = _analysis(monkeypatch, onset_method=method)
+    source, _ = _analysis(monkeypatch, onset_method=method, onset_low_latency="off")
 
     assert source._onset.get_threshold() == pytest.approx(ONSET_THRESHOLDS[method])
 
@@ -95,8 +100,8 @@ def test_short_window_reports_onsets_sooner() -> None:
     signal = signal.astype(np.float32)
 
     def latencies(window: int, threshold: float | None) -> list[float]:
-        # pyrefly: ignore[missing-attribute]
         onset = aubio.onset("hfc", window, HOP, MIC_RATE)
+        onset.set_low_latency(0)  # the picker ONSET_THRESHOLDS is for
         if threshold is not None:
             onset.set_threshold(threshold)
         found = []
@@ -164,7 +169,7 @@ def test_every_frequency_range_averages_a_band(
     bands = len(source.melbanks.melbank_processors[2].melbank_frequencies)
     source.melbanks.melbanks = tuple(np.full(bands, 0.5) for _ in range(3))
 
-    source.freq_power()
+    source.beat_power()
 
     assert all(0 <= s.start < s.stop <= bands for s in source.freq_mel_slices)
     assert source.freq_power_raw == pytest.approx([0.5] * 4)
@@ -191,8 +196,10 @@ def test_onset_threshold_follows_the_peak_picker(method: str, low_latency: str) 
 
     onset = source._onset
     window = SUPERFLUX_MIN_WINDOW if method == "superflux" else ONSET_WINDOW
-    picker_on = low_latency == "on" or (low_latency == "auto" and method == "superflux")
-    stock = aubio.onset(method, window, HOP, MIC_RATE)  # pyrefly: ignore[missing-attribute]
+    picker_on = low_latency == "on" or (
+        low_latency == "auto" and method not in {"energy", "wphase"}
+    )
+    stock = aubio.onset(method, window, HOP, MIC_RATE)
     stock.set_low_latency(int(picker_on))
     chosen = (LOW_LATENCY_THRESHOLDS[window] if picker_on else ONSET_THRESHOLDS).get(
         method, stock.get_threshold()
@@ -217,7 +224,7 @@ def test_every_new_option_runs_through_the_installed_aubio(
         tempo_range="fast",
         beat_oscillator_source="phase",
     )
-    pvoc = aubio.pvoc(FFT_SIZE, HOP)  # pyrefly: ignore[missing-attribute]
+    pvoc = aubio.pvoc(FFT_SIZE, HOP)
     monkeypatch.setattr(source, "volume", lambda filtered=True: 1.0)
     rng = np.random.default_rng(0)
 
@@ -226,8 +233,11 @@ def test_every_new_option_runs_through_the_installed_aubio(
         source._frequency_domain = pvoc(source._raw_audio_sample)
         source._invalidate_caches()
         source.melbanks()
+        for index in range(len(source.melbanks.melbanks)):
+            source.melbanks.want(index)
         source.freq_power()
 
+        assert np.isfinite(source.lows_power())
         assert np.isfinite(float(source.pitch()))
         assert isinstance(source.onset(), bool)
         assert isinstance(source.bpm_beat_now(), bool)

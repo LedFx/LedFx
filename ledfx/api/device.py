@@ -62,19 +62,13 @@ class DeviceEndpoint(RestEndpoint):
         _LOGGER.debug("Updating device %s with config %s", device_id, device_config)
 
         try:
-            device.update_config(device_config, runtime=True)
+            self._ledfx.devices.update_device_config(device, device_config)
         except ValidationError as err:
             return await self.validation_error(err)
         except ValueError as msg:
             error_message = f"Error updating device {device_id}: {msg}"
             _LOGGER.warning(error_message)
             return await self.invalid_request(error_message)
-        # Update and save the configuration
-        # Persist the merged, validated config: a partial PUT must not drop keys.
-        entry = self._ledfx.config_store.device_entry(device_id)
-        if entry is not None:
-            entry.config = device.config.as_dict()
-        self._ledfx.config_store.request_save()
         return await self.request_success()
 
     async def post(self, device_id, request) -> web.Response:
@@ -97,8 +91,7 @@ class DeviceEndpoint(RestEndpoint):
             return await self.invalid_request(error_message)
 
         try:
-            if device.type == "wled":
-                await device.resolve_address()
+            await self._ledfx.devices.refresh_address(device)
 
             response = {"status": "success", "virtuals": {}}
             response["paused"] = self._ledfx.virtuals.paused

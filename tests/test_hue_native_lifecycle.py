@@ -1,31 +1,46 @@
-"""Native Hue publication and bounded control-plane ownership."""
+"""Hue streaming on the device output lifecycle: the zone and the DTLS
+stream, and the bounded HTTPS control plane. A fake bridge stands in for
+requests.request, and fake senders for HueSender."""
 
 import asyncio
+import logging
 import threading
-from collections.abc import AsyncIterator, Mapping
-from types import SimpleNamespace
-from typing import cast
+from collections.abc import AsyncIterator, Iterator, Mapping
+from dataclasses import dataclass
+from ipaddress import IPv4Address
+from json import dumps
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
-from ledfx_senders import HueSender
+import requests
 from ledfx_senders.frames import Frame
 
+from ledfx.audio_service import AudioService
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.core import LedFxCore
 from ledfx.devices import DeviceManager
-from ledfx.devices.hue import (
-    HueControlSettings,
-    HueDevice,
-    HueRetirement,
-    HueSettings,
-)
+from ledfx.devices.hue import HueDevice, _order_by_position
+from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.log_queue import LogQueue
-from ledfx.loop_thread import GenerationTicket
 from ledfx.virtuals import Virtual
+from tests.test_utilities.device_context import context_of_core, device_context
+from tests.test_utilities.device_output import (
+    settle,
+    use_fast_retries,
+)
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    install_virtuals,
+    no_render,
+    stop_virtuals,
+)
 
 ZONE = "12345678-1234-1234-1234-123456789abc"
+OTHER_ZONE = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+# Longer than the supervisor's first retry delay (1 s).
+REOPEN_TIMEOUT_S = 3.0
 
 
 def config(**changes: object) -> HueDevice.Config:
@@ -45,40 +60,235 @@ def config(**changes: object) -> HueDevice.Config:
     )
 
 
-def test_constructor_does_no_pairing_or_network() -> None:
-    with (
-        patch.object(HueDevice, "_hue_register") as register,
-        patch.object(HueDevice, "_check_hue_bridge") as check,
-    ):
-        device = HueDevice(MagicMock(), config(hue_application_id=None))
-        # A new device has no stored auth identity at all.
-        device = HueDevice(
-            MagicMock(),
-            HueDevice.Config.model_validate(
-                {"name": "new", "ip_address": "127.0.0.1", "group_name": "Room"}
-            ),
-        )
-        assert register.call_count == 0
-        assert check.call_count == 0
-        assert not device.is_active()
+def unpaired_config() -> HueDevice.Config:
+    """A Hue just added: no credentials, no zone."""
+    return HueDevice.Config.model_validate(
+        {"name": "new", "ip_address": "127.0.0.1", "group_name": "Room"}
+    )
 
 
-class ControlledSender:
+@dataclass(frozen=True)
+class BridgeRequest:
+    """One HTTPS request the bridge received, as requests.request got it."""
+
+    method: str
+    url: str
+    timeout: tuple[float, float]
+    verify: bool
+
+
+@dataclass(frozen=True)
+class ZoneAction:
+    """A zone start or stop the bridge received."""
+
+    bridge: str
+    application_key: str | None
+    zone: str
+    action: str
+
+
+def reply(
+    body: object, status: int = 200, headers: Mapping[str, str] | None = None
+) -> requests.Response:
+    response = requests.Response()
+    response.status_code = status
+    response._content = dumps(body).encode()
+    response.headers.update(headers or {})
+    return response
+
+
+def zone_id(name: str) -> str:
+    """The id of the bridge's zone named name: ZONE for "Room", OTHER_ZONE
+    for any other."""
+    return ZONE if name == "Room" else OTHER_ZONE
+
+
+class FakeBridge:
+    """A Hue bridge's HTTPS API, in place of requests.request. It pairs,
+    passes the firmware check, and has one entertainment zone, ZONE, named
+    "Room", with channels 7 and 12. It records each zone action, and the
+    thread each request ran on."""
+
+    def __init__(self) -> None:
+        self.zone_actions: list[ZoneAction] = []
+        self.request_threads: list[int] = []
+        # (path, application key) of each GET.
+        self.reads: list[tuple[str, str | None]] = []
+        self.link_button_pressed = True
+        self.revoked_usernames: set[str] = set()
+        self.zone_names = ["Room"]
+        # The application id /auth/v1 reports, by username.
+        self.application_ids: dict[str, str] = {}
+        # Malformed replies: a zone with no data, a zone action answered
+        # with a list.
+        self.zone_without_data = False
+        self.zone_actions_answer_a_list = False
+        # Paths whose GET times out.
+        self.unanswered_paths: set[str] = set()
+        self.channel_ids = [7, 12]
+        # The y position the zone reports for each channel.
+        self.channel_position: object = 0
+        # A whole position for a channel, in place of the y one above.
+        self.channel_positions: dict[int, dict[str, object]] = {}
+        self.requests: list[BridgeRequest] = []
+        # How many zone stops fail (time out) before one succeeds.
+        self.failing_stops = 0
+        # Zone actions are answered with errors, or refused (HTTP 403).
+        self.reject_zone_actions = False
+        self.refuse_zone_actions = False
+        self.start_entered = threading.Event()
+        self._start_released = threading.Event()
+        self._start_released.set()
+        self.stop_entered = threading.Event()
+        self._stop_released = threading.Event()
+        self._stop_released.set()
+        # A GET of held_path waits until release_read.
+        self.held_path: str | None = None
+        self.read_entered = threading.Event()
+        self._read_released = threading.Event()
+        self._read_released.set()
+
+    def actions(self) -> list[str]:
+        return [zone_action.action for zone_action in self.zone_actions]
+
+    def hold_start(self) -> None:
+        """Make the next zone start wait until release_start."""
+        self._start_released.clear()
+
+    def release_start(self) -> None:
+        self._start_released.set()
+
+    def hold_stop(self) -> None:
+        """Make the next zone stop wait until release_stop."""
+        self._stop_released.clear()
+
+    def release_stop(self) -> None:
+        self._stop_released.set()
+
+    def hold_read(self, path: str) -> None:
+        """Make GETs of path wait until release_read."""
+        self.held_path = path
+        self._read_released.clear()
+
+    def release_read(self) -> None:
+        self._read_released.set()
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        json: dict[str, object] | None,
+        headers: Mapping[str, str],
+        timeout: tuple[float, float],
+        verify: bool,
+        allow_redirects: bool,
+    ) -> requests.Response:
+        self.request_threads.append(threading.get_ident())
+        self.requests.append(BridgeRequest(method, url, timeout, verify))
+        host = url.split("/")[2]
+        path = "/".join(url.split("/")[3:])
+        key = headers.get("hue-application-key")
+        if method == "PUT":
+            assert json is not None
+            return self._zone_action(host, key, path, str(json["action"]))
+        if method == "POST":
+            return self._pair()
+        self.reads.append((path, key))
+        if path == self.held_path:
+            self.read_entered.set()
+            assert self._read_released.wait(3), "the test did not release the read"
+        if path in self.unanswered_paths:
+            raise requests.ConnectTimeout("bounded read")
+        return self._read(path, key)
+
+    def _zone_action(
+        self, host: str, key: str | None, path: str, action: str
+    ) -> requests.Response:
+        zone = path.rsplit("/", 1)[-1]
+        self.zone_actions.append(ZoneAction(host, key, zone, action))
+        if action == "start":
+            self.start_entered.set()
+            assert self._start_released.wait(3), "the test did not release the start"
+        if action == "stop":
+            self.stop_entered.set()
+            assert self._stop_released.wait(3), "the test did not release the stop"
+        if self.zone_actions_answer_a_list:
+            return reply([])
+        if self.refuse_zone_actions:
+            return reply({}, status=403)
+        if self.reject_zone_actions:
+            return reply({"errors": [{"description": "zone in use"}]})
+        if action == "stop" and self.failing_stops > 0:
+            self.failing_stops -= 1
+            raise requests.ConnectTimeout("bounded stop")
+        return reply({"errors": []})
+
+    def _pair(self) -> requests.Response:
+        if not self.link_button_pressed:
+            return reply([{"error": {"description": "link button not pressed"}}])
+        return reply([{"success": {"username": "paired", "clientkey": "22" * 16}}])
+
+    def _read(self, path: str, key: str | None) -> requests.Response:
+        if path == "api/config":
+            return reply({"swversion": "1948086000"})
+        if path == "auth/v1":
+            identity = self.application_ids.get(key or "", "opaque-discovered")
+            return reply({}, headers={"hue-application-id": identity})
+        if path == "clip/v2/resource/entertainment_configuration":
+            zones = [
+                {"id": zone_id(name), "id_v1": "/groups/1", "metadata": {"name": name}}
+                for name in self.zone_names
+            ]
+            return reply({"data": zones})
+        zone_paths = {
+            f"clip/v2/resource/entertainment_configuration/{zone}"
+            for zone in (ZONE, OTHER_ZONE)
+        }
+        if path in zone_paths and self.zone_without_data:
+            return reply({"data": []})
+        if path in zone_paths:
+            channels = [
+                {
+                    "channel_id": channel,
+                    "position": self.channel_positions.get(
+                        channel, {"x": 0, "y": self.channel_position, "z": 0}
+                    ),
+                }
+                for channel in self.channel_ids
+            ]
+            return reply({"data": [{"channels": channels}]})
+        username = path.removeprefix("api/")
+        if username in self.revoked_usernames:
+            return reply([{"error": {"type": 1, "description": "unauthorized user"}}])
+        return reply([])
+
+
+class FakeSender:
+    """Stands in for one HueSender. A blocked one's connect waits until it
+    is released or closed."""
+
     def __init__(
-        self, *, blocked: bool = False, failure: Exception | None = None
+        self,
+        *,
+        blocked: bool = False,
+        failure: Exception | None = None,
+        keepalive_failure: Exception | None = None,
     ) -> None:
         self.entered = threading.Event()
+        # Raised by the keepalive only.
+        self.keepalive_failure = keepalive_failure
         self.release = threading.Event()
         if not blocked:
             self.release.set()
         self.failure = failure
         self.closed = False
-        self.sent: list[Frame] = []
-        self.services = 0
+        self.frames: list[Frame] = []
+        self.service_threads: list[int] = []
 
     def connect(self) -> None:
         self.entered.set()
-        assert self.release.wait(2), "test did not release candidate"
+        assert self.release.wait(2), "the test did not release the connect"
         if self.failure:
             raise self.failure
         if self.closed:
@@ -91,619 +301,468 @@ class ControlledSender:
     def send(self, frame: Frame) -> None:
         if self.failure:
             raise self.failure
-        self.sent.append(frame)
+        self.frames.append(frame)
 
     def service(self) -> None:
-        self.services += 1
+        self.service_threads.append(threading.get_ident())
         if self.failure:
             raise self.failure
+        if self.keepalive_failure:
+            raise self.keepalive_failure
 
 
-async def idle(device: HueDevice) -> None:
-    for _ in range(100):
-        tasks = list(device._lifecycle_tasks)
-        if tasks:
-            await asyncio.gather(*tasks, return_exceptions=True)
-        await asyncio.sleep(0)
-        if not device._lifecycle_tasks:
-            return
-    pytest.fail("owned lifecycle tasks did not drain")
+class FakeSenders:
+    """Builds senders in place of HueSender: the queued ones in order, then
+    plain ones. Records each sender built, and the zone and channels it
+    was built for."""
+
+    def __init__(self) -> None:
+        self.queued: list[FakeSender] = []
+        self.built: list[FakeSender] = []
+        self.zones: list[str] = []
+        self.channel_ids: list[tuple[int, ...]] = []
+        self.psk_identities: list[bytes] = []
+
+    def __call__(
+        self,
+        *,
+        destination: str,
+        psk_identity: bytes,
+        client_key: bytes,
+        entertainment_id: str,
+        channel_ids: tuple[int, ...],
+        port: int,
+        connect_timeout: float,
+        send_timeout: float,
+        close_timeout: float,
+    ) -> FakeSender:
+        sender = self.queued.pop(0) if self.queued else FakeSender()
+        self.built.append(sender)
+        self.zones.append(entertainment_id)
+        self.channel_ids.append(channel_ids)
+        self.psk_identities.append(psk_identity)
+        return sender
 
 
-@HueDevice.no_registration
-class HueFixture(HueDevice):
-    zone_actions: list[str]
-    senders: list[ControlledSender]
-    snapshots: list[HueSettings]
+def streaming_to(device: HueDevice, senders: FakeSenders) -> FakeSender | None:
+    """The sender frames go to, or None while no stream is open. Sends one
+    frame to find out."""
+    counts = [len(sender.frames) for sender in senders.built]
+    device.flush(np.zeros((2, 3)))
+    for sender, count in zip(senders.built, counts, strict=True):
+        if len(sender.frames) > count:
+            return sender
+    return None
 
 
-def _no_virtuals(device: HueDevice) -> list[Virtual]:
-    return []
+async def wait_for_stream(
+    device: HueDevice, senders: FakeSenders, sender: FakeSender
+) -> None:
+    """Wait until frames go to sender: a lost stream reopens after a
+    backoff."""
+    async with asyncio.timeout(REOPEN_TIMEOUT_S):
+        while streaming_to(device, senders) is not sender:
+            await asyncio.sleep(0.01)
 
 
 @pytest.fixture
-async def hue_device(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[HueFixture]:
-    device = HueFixture(
-        MagicMock(
-            loop=asyncio.get_running_loop(), thread_executor=None, virtuals=MagicMock()
-        ),
-        config(),
-    )
-    device._destination = "127.0.0.1"
-    actions: list[str] = []
-    senders: list[ControlledSender] = []
-    settings: list[HueSettings] = []
-
-    def request(
-        method: str, endpoint: str, data: dict[str, object] | None = None
-    ) -> tuple[object, Mapping[str, str]]:
-        if data and "action" in data:
-            actions.append(str(data["action"]))
-        return {"data": list[object](), "errors": list[object]()}, {}
-
-    def factory(snapshot: HueSettings) -> HueSender:
-        settings.append(snapshot)
-        return cast(HueSender, senders.pop(0))
-
-    def https(
-        bridge: str,
-        username: str | None,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        return request(method, endpoint, data)
-
-    monkeypatch.setattr(device, "_https_request", https)
-    monkeypatch.setattr(device, "_sender_for_settings", factory)
-    device.zone_actions = actions
-    device.senders = senders
-    device.snapshots = settings
-    yield device
-    await device.async_shutdown()
+def bridge() -> Iterator[FakeBridge]:
+    fake = FakeBridge()
+    with patch("ledfx.devices.hue.requests.request", side_effect=fake.request):
+        yield fake
 
 
-async def test_failed_candidate_is_never_published(hue_device: HueFixture) -> None:
-    hue_device.senders.append(ControlledSender(failure=ConnectionError("rejected")))
-    hue_device.activate()
-    await idle(hue_device)
-    assert hue_device._sender is None
-    assert not hue_device.is_active()
-    assert hue_device.zone_actions == ["start", "stop"]
+@pytest.fixture
+def senders() -> Iterator[FakeSenders]:
+    fake = FakeSenders()
+    with patch("ledfx.devices.hue.HueSender", side_effect=fake):
+        yield fake
 
 
-async def test_old_rollback_precedes_successor_start(hue_device: HueFixture) -> None:
-    first, second = ControlledSender(blocked=True), ControlledSender()
-    hue_device.senders.extend([first, second])
-    hue_device.activate()
-    await asyncio.to_thread(first.entered.wait, 2)
-    assert not hue_device.is_active()
-    hue_device.deactivate()
-    hue_device.activate()
-    await idle(hue_device)
-    assert first.closed
-    assert hue_device.zone_actions == ["start", "stop", "start"]
-    assert hue_device._sender is second
-    assert hue_device.is_active()
+@pytest.fixture
+async def device(bridge: FakeBridge, senders: FakeSenders) -> AsyncIterator[HueDevice]:
+    """A paired Hue, on the test's running loop."""
+    hue = HueDevice(device_context(), config())
+    yield hue
+    await hue.async_shutdown()
 
 
-async def test_deactivation_interrupts_executor_connect(hue_device: HueFixture) -> None:
-    sender = ControlledSender(blocked=True)
-    hue_device.senders.append(sender)
-    hue_device.activate()
-    assert await asyncio.to_thread(sender.entered.wait, 2)
-    hue_device.deactivate()
-    await idle(hue_device)
-    assert sender.closed
-    assert hue_device.zone_actions == ["start", "stop"]
-    assert not hue_device.is_active()
+def test_constructing_a_hue_makes_no_request(bridge: FakeBridge) -> None:
+    HueDevice(MagicMock(), config(hue_application_id=None))
+    device = HueDevice(MagicMock(), unpaired_config())
+    assert bridge.request_threads == []
+    assert not device.is_active()
 
 
-async def test_cancelled_before_lock_does_not_stop_zone(hue_device: HueFixture) -> None:
-    await hue_device._lifecycle_lock.acquire()
-    hue_device.activate()
-    await asyncio.sleep(0)
-    task = next(iter(hue_device._lifecycle_tasks))
-    task.cancel()
-    hue_device.deactivate()
-    hue_device._lifecycle_lock.release()
-    await idle(hue_device)
-    assert hue_device.zone_actions == []
-
-
-async def test_config_change_uses_old_lease_and_new_channels(
-    hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch
+async def test_a_stream_starts_the_zone_then_connects(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
 ) -> None:
-    first, second = ControlledSender(blocked=True), ControlledSender()
-    hue_device.senders.extend([first, second])
-    hue_device.activate()
-    assert await asyncio.to_thread(first.entered.wait, 2)
-    monkeypatch.setattr(HueDevice, "_virtuals_objs", property(_no_virtuals))
-    hue_device.update_config(
-        {
-            "entertainment_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-            "channel_ids": [12, 7],
-        }
-    )
-    await idle(hue_device)
-    assert first.closed
-    assert hue_device.zone_actions == ["start", "stop", "start"]
-    assert hue_device.snapshots[0].entertainment_id == ZONE
-    assert hue_device.snapshots[1].channel_ids == (12, 7)
-    assert hue_device._sender is second
+    device.activate()
+    await settle(device)
+    assert bridge.actions() == ["start"]
+    assert streaming_to(device, senders) is senders.built[0]
+    assert senders.channel_ids == [(7, 12)]
+    assert device.online
 
 
-async def test_failed_stop_blocks_successor_and_explicit_retry(
-    hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch
+async def test_hue_sends_no_frame_until_its_stream_connects(
+    device: HueDevice, senders: FakeSenders
 ) -> None:
-    first, second = ControlledSender(), ControlledSender()
-    hue_device.senders.extend([first, second])
-    hue_device.activate()
-    await idle(hue_device)
-    fail_stop = True
-
-    def request(
-        method: str, endpoint: str, data: dict[str, object] | None = None
-    ) -> tuple[object, Mapping[str, str]]:
-        assert data is not None
-        hue_device.zone_actions.append(str(data["action"]))
-        if data["action"] == "stop" and fail_stop:
-            raise TimeoutError("bounded stop")
-        return {"errors": list[object]()}, {}
-
-    def https(
-        bridge: str,
-        username: str | None,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        return request(method, endpoint, data)
-
-    monkeypatch.setattr(hue_device, "_https_request", https)
-    hue_device.deactivate()
-    hue_device.activate()
-    await idle(hue_device)
-    assert not hue_device.is_active()
-    assert hue_device.zone_actions.count("start") == 1
-    fail_stop = False
-    hue_device.activate()
-    await idle(hue_device)
-    assert hue_device._sender is second
-    assert hue_device.zone_actions[-2:] == ["stop", "start"]
+    sender = FakeSender(blocked=True)
+    senders.queued.append(sender)
+    device.activate()
+    try:
+        assert await asyncio.to_thread(sender.entered.wait, 1)
+        assert streaming_to(device, senders) is None
+    finally:
+        sender.release.set()
+    await settle(device)
+    assert streaming_to(device, senders) is sender
 
 
-async def test_idempotent_deactivate(hue_device: HueFixture) -> None:
-    hue_device.senders.append(ControlledSender())
-    hue_device.activate()
-    await idle(hue_device)
-    hue_device.deactivate()
-    hue_device.deactivate()
-    await idle(hue_device)
-    assert hue_device.zone_actions == ["start", "stop"]
-
-
-async def test_failed_zone_start_never_constructs_candidate(
-    hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch
+async def test_a_failed_connect_stops_the_zone_and_streams_nothing(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
 ) -> None:
-    def request(*args: object) -> tuple[object, Mapping[str, str]]:
-        raise TimeoutError("bounded start")
-
-    def https(
-        bridge: str,
-        username: str | None,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        return request(method, endpoint, data)
-
-    monkeypatch.setattr(hue_device, "_https_request", https)
-    hue_device.activate()
-    await idle(hue_device)
-    assert hue_device._sender is None
-    assert hue_device.snapshots == []
-    assert hue_device.zone_actions == []
+    senders.queued.append(FakeSender(failure=ConnectionError("rejected")))
+    device.activate()
+    await settle(device)
+    assert streaming_to(device, senders) is None
+    assert not device.online
+    assert bridge.actions() == ["start", "stop"]
 
 
-async def test_array_mapping_and_single_flight_recovery(hue_device: HueFixture) -> None:
-    first, second = ControlledSender(), ControlledSender()
-    hue_device.senders.extend([first, second])
-    hue_device.activate()
-    await idle(hue_device)
-    frame = np.zeros((2, 3), dtype=np.uint8)
-    hue_device.flush(frame)
-    assert first.sent[0] is frame
-    assert hue_device.snapshots[0].channel_ids == (7, 12)
-    assert hue_device.snapshots[0].psk_identity == b"opaque-application"
-    first.failure = ConnectionError("lost")
-    for _ in range(20):
-        hue_device.flush(frame)
-    await idle(hue_device)
-    assert hue_device._sender is second
-    assert hue_device.zone_actions == ["start", "stop", "start"]
-
-
-@pytest.mark.parametrize("failure", [ConnectionError("connect"), TimeoutError("read")])
-def test_https_request_is_bounded(failure: Exception) -> None:
-    device = HueDevice(MagicMock(), config())
-    with (
-        patch("ledfx.devices.hue.requests.request", side_effect=failure) as request,
-        pytest.raises(type(failure)),
+async def test_a_failed_zone_start_builds_no_sender(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    bridge.failing_stops = 0
+    with patch(
+        "ledfx.devices.hue.requests.request",
+        side_effect=requests.ConnectTimeout("bounded start"),
     ):
-        device._request_sync("GET", "/api/config")
-    assert request.call_args.args == ("GET", "https://127.0.0.1/api/config")
-    assert request.call_args.kwargs["timeout"] == (3.0, 5.0)
-    assert request.call_args.kwargs["verify"] is False
+        device.activate()
+        await settle(device)
+    assert senders.built == []
+    assert not device.online
 
 
-async def test_default_device_shutdown_is_noop() -> None:
-    from ledfx.devices.ddp import DDPDevice
-
-    device = object.__new__(DDPDevice)
-    device._active = False
-    await device.async_shutdown()
-
-
-async def test_core_drains_hue_before_global_cancellation(
-    hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch
+async def test_deactivating_during_the_zone_start_stops_it_without_connecting(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
 ) -> None:
-    from unittest.mock import AsyncMock
-
-    from ledfx.core import LedFxCore
-    from ledfx.devices import DeviceManager
-
-    hue_device.senders.append(ControlledSender())
-    hue_device.activate()
-    await idle(hue_device)
-    shutdown_finished = []
-
-    async def shutdown() -> None:
-        await hue_device.async_shutdown()
-        shutdown_finished.append(True)
-
-    registry = MagicMock()
-    registry.values.return_value = [SimpleNamespace(async_shutdown=shutdown)]
-    core = object.__new__(LedFxCore)
-    core.loop = MagicMock()
-    core.events = MagicMock()
-    core.preview_sampler = MagicMock()
-    core.audio_device_monitor = None
-    core._smtc_now_playing = core._mpris_now_playing = None
-    core.http = MagicMock(stop=AsyncMock())
-    core.devices = MagicMock(
-        async_shutdown_devices=lambda: DeviceManager.async_shutdown_devices(registry)
-    )
-    core.config_store = MagicMock()
-    core.thread_executor = MagicMock()
-    core.exit_code = 0
-    core.log_queue = MagicMock(spec=LogQueue)
-
-    async def remaining_task() -> None:
-        try:
-            await asyncio.Event().wait()
-        finally:
-            assert shutdown_finished == [True]
-            assert hue_device.zone_actions == ["start", "stop"]
-
-    remaining = asyncio.create_task(remaining_task())
-    await asyncio.sleep(0)
-
-    def all_tasks() -> set[asyncio.Task[object]]:
-        assert shutdown_finished == [True]
-        assert hue_device.zone_actions == ["start", "stop"]
-        assert not hue_device._lifecycle_tasks
-        current = asyncio.current_task()
-        assert current is not None
-        return {current, remaining}
-
-    monkeypatch.setattr("ledfx.core.asyncio.all_tasks", all_tasks)
-    await core.async_stop(0)
-    core.thread_executor.shutdown.assert_called_once()
-    assert remaining.cancelled()
+    bridge.hold_start()
+    device.activate()
+    assert await asyncio.to_thread(bridge.start_entered.wait, 2)
+    device.deactivate()
+    bridge.release_start()
+    await settle(device)
+    assert bridge.actions() == ["start", "stop"]
+    assert senders.built == [], "no DTLS connect once output is unwanted"
 
 
-async def test_cancelled_candidate_closes_before_waiting_for_executor(
-    hue_device: HueFixture,
+async def test_deactivating_interrupts_a_running_connect(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
 ) -> None:
-    sender = ControlledSender(blocked=True)
-    hue_device.senders.append(sender)
-    hue_device.activate()
+    sender = FakeSender(blocked=True)
+    senders.queued.append(sender)
+    device.activate()
     assert await asyncio.to_thread(sender.entered.wait, 2)
-    activation = next(iter(hue_device._lifecycle_tasks))
-    activation.cancel()
-    for _ in range(10):
-        await asyncio.sleep(0.01)
-        if sender.closed:
-            break
-    assert sender.closed, (
-        "native connect must be interrupted before draining its future"
-    )
-    await idle(hue_device)
-    assert hue_device.zone_actions == ["start", "stop"]
-    assert hue_device._sender is None
+    device.deactivate()
+    # Closing the sender ends its connect well before the test's 2 s
+    # release timeout would.
+    async with asyncio.timeout(1):
+        await settle(device)
+    assert sender.closed
+    assert bridge.actions() == ["start", "stop"]
 
 
-async def test_stop_uses_original_endpoint_and_credentials(
-    hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch
+async def test_wanting_output_again_after_an_interrupted_connect_streams(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
 ) -> None:
-    first, second = ControlledSender(), ControlledSender()
-    hue_device.senders.extend([first, second])
-    calls = []
+    interrupted, second = FakeSender(blocked=True), FakeSender()
+    senders.queued.extend([interrupted, second])
+    device.activate()
+    assert await asyncio.to_thread(interrupted.entered.wait, 2)
+    device.deactivate()
+    device.activate()
+    await wait_for_stream(device, senders, second)
+    assert interrupted.closed
+    assert bridge.actions() == ["start", "stop", "start"]
+    assert device.online
 
-    def https(
-        bridge: str,
-        username: str | None,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        assert data is not None
-        calls.append((bridge, username, endpoint, data["action"]))
-        return {"errors": list[object]()}, {}
 
-    monkeypatch.setattr(hue_device, "_https_request", https)
-    monkeypatch.setattr(HueDevice, "_virtuals_objs", property(_no_virtuals))
-    hue_device.activate()
-    await idle(hue_device)
-    hue_device.update_config(
-        {
-            "ip_address": "127.0.0.2",
-            "username": "new-user",
-            "entertainment_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-        }
+async def test_shutdown_interrupts_a_running_connect(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    sender = FakeSender(blocked=True)
+    senders.queued.append(sender)
+    device.activate()
+    assert await asyncio.to_thread(sender.entered.wait, 2)
+    async with asyncio.timeout(1):
+        await device.async_shutdown()
+    assert sender.closed
+    assert bridge.actions() == ["start", "stop"]
+
+
+async def test_shutdown_during_a_long_zone_start_stops_the_zone(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    bridge.hold_start()
+    device.activate()
+    assert await asyncio.to_thread(bridge.start_entered.wait, 2)
+    shutdown = asyncio.create_task(device.async_shutdown())
+    await asyncio.sleep(0.2)
+    assert not shutdown.done(), "the zone start must finish, to be stopped"
+    bridge.release_start()
+    async with asyncio.timeout(2):
+        await shutdown
+    assert bridge.actions() == ["start", "stop"]
+    assert senders.built == []
+
+
+async def test_a_config_change_stops_the_old_zone_with_its_old_credentials(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    device.activate()
+    await settle(device)
+    device.update_config({"ip_address": "127.0.0.2", "username": "new-user"})
+    await settle(device)
+    stop, start = bridge.zone_actions[1:3]
+    assert stop == ZoneAction("127.0.0.1", "user", ZONE, "stop")
+    assert (start.bridge, start.application_key, start.action) == (
+        "127.0.0.2",
+        "new-user",
+        "start",
     )
-    await idle(hue_device)
-    assert calls[1] == (
-        "127.0.0.1",
-        "user",
-        f"/clip/v2/resource/entertainment_configuration/{ZONE}",
-        "stop",
-    )
-    assert calls[2][:2] == ("127.0.0.2", "new-user")
 
 
-async def test_initialization_moves_pairing_and_discovery_off_loop(
+async def test_a_config_change_mid_connect_streams_the_new_channels(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    first, second = FakeSender(blocked=True), FakeSender()
+    senders.queued.extend([first, second])
+    device.activate()
+    assert await asyncio.to_thread(first.entered.wait, 2)
+    device.update_config({"channel_ids": [12, 7]})
+    await settle(device)
+    assert first.closed
+    assert bridge.actions() == ["start", "stop", "start"]
+    assert senders.channel_ids == [(7, 12), (12, 7)]
+    assert streaming_to(device, senders) is second
+
+
+async def test_a_zone_whose_stop_failed_is_stopped_before_the_next_starts(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    first, second = FakeSender(), FakeSender()
+    senders.queued.extend([first, second])
+    device.activate()
+    await settle(device)
+    # The stop on deactivate fails, and so do the three tries before the
+    # next start.
+    bridge.failing_stops = 4
+    device.deactivate()
+    await settle(device)
+    device.activate()
+    await settle(device)
+    assert bridge.actions().count("start") == 1
+    assert not device.online
+    # The supervisor retries after its backoff: the old zone stops first.
+    await wait_for_stream(device, senders, second)
+    assert bridge.actions()[-2:] == ["stop", "start"]
+
+
+async def test_shutdown_stops_a_zone_whose_stop_failed_once(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+    await device.async_shutdown()
+    assert bridge.actions() == ["start", "stop", "stop"]
+
+
+@pytest.mark.parametrize("refusal", ["errors", "forbidden"])
+async def test_a_refused_zone_start_waits_for_a_config_change(
+    bridge: FakeBridge,
+    senders: FakeSenders,
+    refusal: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    loop_thread = threading.get_ident()
-    calls = []
-    device = HueDevice(
-        MagicMock(
-            loop=asyncio.get_running_loop(), thread_executor=None, virtuals=MagicMock()
-        ),
-        HueDevice.Config.model_validate(
-            {"name": "new", "ip_address": "127.0.0.1", "group_name": "Room"}
-        ),
-    )
-    monkeypatch.setattr(HueDevice, "_virtuals_objs", property(_no_virtuals))
+    use_fast_retries(monkeypatch)
+    device = HueDevice(device_context(), config())
+    if refusal == "errors":
+        bridge.reject_zone_actions = True
+    else:
+        bridge.refuse_zone_actions = True
+    device.activate()
+    await settle(device)
+    # Past the supervisor's retry delays: not retried.
+    await asyncio.sleep(0.4)
+    assert bridge.actions().count("start") == 1
+    assert senders.built == []
+    assert not device.online
+    bridge.reject_zone_actions = bridge.refuse_zone_actions = False
+    device.update_config({"udp_port": 2101})
+    await settle(device)
+    assert bridge.actions()[-1] == "start"
+    assert device.online
+    await device.async_shutdown()
 
-    def request(
-        bridge: str,
-        username: str | None,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        assert threading.get_ident() != loop_thread
-        calls.append((method, endpoint))
-        if method == "POST":
-            return [{"success": {"username": "paired", "clientkey": "11" * 16}}], {}
-        if endpoint == "api/config":
-            return {"swversion": "1948086000"}, {}
-        if endpoint == "/auth/v1":
-            return dict[str, object](), {"hue-application-id": "opaque-discovered"}
-        if endpoint.endswith(ZONE):
-            return {
-                "data": [
-                    {
-                        "channels": [
-                            {"channel_id": 12, "position": {"x": 1, "y": 2, "z": 3}},
-                            {"channel_id": 7, "position": {"x": 4, "y": 5, "z": 6}},
-                        ]
-                    }
-                ]
-            }, {}
-        return {
-            "data": [{"id": ZONE, "id_v1": "/groups/1", "metadata": {"name": "Room"}}]
-        }, {}
 
-    monkeypatch.setattr(device, "_https_request", request)
-    assert calls == []
+async def test_a_lost_stream_reopens_with_backoff(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    first, second = FakeSender(), FakeSender()
+    senders.queued.extend([first, second])
+    device.activate()
+    await settle(device)
+    await asyncio.sleep(0.25)
+    assert first.service_threads
+    first.failure = ConnectionError("idle transport loss")
+    await asyncio.sleep(0.5)
+    # Lost and stopped, and not reopened at once.
+    assert first.closed
+    assert bridge.actions() == ["start", "stop"]
+    assert len(senders.built) == 1
+    assert not device.online
+    await wait_for_stream(device, senders, second)
+    assert bridge.actions() == ["start", "stop", "start"]
+
+
+async def test_the_keepalive_runs_off_the_loop(
+    device: HueDevice, senders: FakeSenders
+) -> None:
+    device.activate()
+    await settle(device)
+    await asyncio.sleep(0.25)
+    [sender] = senders.built
+    assert sender.service_threads
+    assert threading.get_ident() not in sender.service_threads
+
+
+async def test_a_failed_send_reopens_without_stopping_the_new_keepalive(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    first, second = FakeSender(), FakeSender()
+    senders.queued.extend([first, second])
+    device.activate()
+    await settle(device)
+    first.failure = ConnectionError("render failure")
+    await asyncio.to_thread(device.flush, np.zeros((2, 3)))
+    await wait_for_stream(device, senders, second)
+    assert bridge.actions() == ["start", "stop", "start"]
+    assert first.closed and not second.closed
+    calls = len(second.service_threads)
+    await asyncio.sleep(0.25)
+    assert len(second.service_threads) > calls, "the old stream must not stop it"
+
+
+async def test_deactivating_twice_stops_the_zone_once(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    device.activate()
+    await settle(device)
+    device.deactivate()
+    device.deactivate()
+    await settle(device)
+    assert bridge.actions() == ["start", "stop"]
+
+
+async def test_adding_a_hue_pairs_then_discovers_its_zone_off_the_loop(
+    bridge: FakeBridge,
+) -> None:
+    bridge.channel_ids = [12, 7]
+    device = HueDevice(device_context(), unpaired_config())
     await device.async_initialize()
-    assert device.config.as_dict()["username"] == "paired"
-    assert device.config.as_dict()["channel_ids"] == (12, 7)
-    assert device.config.as_dict()["hue_application_id"] == "opaque-discovered"
-    assert device.config.as_dict()["pixel_count"] == 2
+    stored = device.config.as_dict()
+    assert stored["username"] == "paired"
+    assert stored["channel_ids"] == (12, 7)
+    assert stored["hue_application_id"] == "opaque-discovered"
+    assert stored["pixel_count"] == 2
+    assert threading.get_ident() not in bridge.request_threads
     assert not device.is_active()
     await device.async_shutdown()
 
 
-async def test_idle_service_and_recovery_are_bounded(hue_device: HueFixture) -> None:
-    first = ControlledSender()
-    failures = [ControlledSender(failure=TimeoutError("bounded")) for _ in range(3)]
-    hue_device.senders.extend([first, *failures])
-    hue_device.activate()
-    await idle(hue_device)
-    await asyncio.sleep(0.12)
-    assert first.services >= 1
-    first.failure = ConnectionError("idle transport loss")
-    await asyncio.sleep(0.12)
-    await idle(hue_device)
-    assert len(hue_device.snapshots) == 4
-    assert hue_device._sender is None
-    assert hue_device._recovery_task is None
-    await asyncio.sleep(0.3)
-    assert len(hue_device.snapshots) == 4
-
-
-async def test_stale_failed_snapshot_cannot_invalidate_successor(
-    hue_device: HueFixture,
+async def test_an_idle_hue_shows_online_when_its_bridge_answers(
+    bridge: FakeBridge,
 ) -> None:
-    first, second = ControlledSender(), ControlledSender()
-    hue_device.senders.extend([first, second])
-    hue_device.activate()
-    await idle(hue_device)
-    # A render thread sent through the first sender in its session, and
-    # reports the failure only after the device was reactivated.
-    first_session = hue_device._output_generation.current()
-    hue_device.deactivate()
-    hue_device.activate()
-    await idle(hue_device)
-    hue_device._sender_failed(cast(HueSender, first), first_session)
-    await idle(hue_device)
-    assert hue_device._sender is second
-    assert hue_device.zone_actions == ["start", "stop", "start"]
+    device = HueDevice(device_context(), config())
+    await device.async_initialize()
+    assert device.online and not device.is_active()
+    await device.async_shutdown()
 
 
-async def test_deactivate_during_address_resolution_never_starts_zone(
-    hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    entered, release = asyncio.Event(), asyncio.Event()
-
-    async def resolve(*args: object, **kwargs: object) -> None:
-        entered.set()
-        await release.wait()
-        hue_device._destination = "127.0.0.1"
-
-    hue_device._destination = None
-    hue_device.senders.append(ControlledSender())
-    monkeypatch.setattr(hue_device, "resolve_address", resolve)
-    hue_device.activate()
-    await entered.wait()
-    hue_device.deactivate()
-    release.set()
-    await idle(hue_device)
-    assert hue_device.zone_actions == []
-    assert hue_device._sender is None
+async def test_revoked_credentials_pair_again(bridge: FakeBridge) -> None:
+    bridge.revoked_usernames = {"user"}
+    device = HueDevice(device_context(), config())
+    await device.async_initialize()
+    stored = device.config.as_dict()
+    assert stored["username"] == "paired"
+    assert stored["clientkey"] == "22" * 16
+    # Discovered again, for the new username.
+    assert stored["hue_application_id"] == "opaque-discovered"
+    assert ("auth/v1", "paired") in bridge.reads
+    await device.async_shutdown()
 
 
-async def test_cancelled_start_drains_and_rolls_back_before_successor(
-    hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    entered, release = threading.Event(), threading.Event()
-    calls: list[str] = []
-
-    def https(
-        bridge: str,
-        username: str | None,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        assert data is not None
-        action = str(data["action"])
-        calls.append(action)
-        if len(calls) == 1:
-            entered.set()
-            assert release.wait(2)
-        return {"errors": list[object]()}, {}
-
-    monkeypatch.setattr(hue_device, "_https_request", https)
-    hue_device.senders.append(ControlledSender())
-    hue_device.activate()
-    assert await asyncio.to_thread(entered.wait, 2)
-    activation = next(iter(hue_device._lifecycle_tasks))
-    activation.cancel()
-    hue_device.deactivate()
-    hue_device.activate()
-    release.set()
-    await idle(hue_device)
-    assert calls == ["start", "stop", "start"]
-    assert hue_device._sender is not None
+async def test_a_hue_whose_zone_is_missing_cannot_be_added(bridge: FakeBridge) -> None:
+    bridge.zone_names = []
+    device = HueDevice(device_context(), unpaired_config())
+    with pytest.raises(ValueError, match="Entertainment zone"):
+        await device.async_initialize()
+    await device.async_shutdown()
 
 
 async def test_pairing_failure_destroys_unsaved_registry_entry(
-    monkeypatch: pytest.MonkeyPatch,
+    bridge: FakeBridge,
 ) -> None:
-    from ledfx.devices import DeviceManager
-
-    core = MagicMock()
+    bridge.link_button_pressed = False
+    core = fake_ledfx()
     core.loop = asyncio.get_running_loop()
     core.thread_executor = None
-    registry = MagicMock()
-    registry._ledfx = core
-    registry.get_class.return_value = HueDevice
-    core.devices = registry
-    registry.values.return_value = list[HueDevice]()
-    device = HueDevice(
-        core,
-        HueDevice.Config.model_validate(
-            {"name": "new", "ip_address": "127.0.0.1", "group_name": "Room"}
-        ),
-    )
-    device.__dict__["_id"] = "new"
-    registry.create.return_value = device
-
-    def reject(*args: object) -> tuple[object, Mapping[str, str]]:
-        return [{"error": {"description": "link button"}}], {}
-
-    monkeypatch.setattr(device, "_https_request", reject)
+    devices = DeviceManager(core, context_of_core(core))
+    core.devices = devices
     with pytest.raises(ValueError, match="Link Button"):
-        await DeviceManager.add_new_device(
-            registry,
+        await devices.add_new_device(
             "hue",
             {"name": "new", "ip_address": "127.0.0.1", "group_name": "Room"},
         )
-    registry.destroy.assert_called_once_with(device.id)
-    core.config.devices.append.assert_not_called()
+    assert list(devices.values()) == []
+    assert core.config.devices == []
 
 
-async def test_repeated_cancellation_cannot_abandon_zone_start(
-    hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    entered, release = threading.Event(), threading.Event()
-    calls: list[str] = []
-
-    def https(
-        bridge: str,
-        username: str | None,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        assert data is not None
-        calls.append(str(data["action"]))
-        if len(calls) == 1:
-            entered.set()
-            assert release.wait(2)
-        return {"errors": list[object]()}, {}
-
-    monkeypatch.setattr(hue_device, "_https_request", https)
-    hue_device.activate()
-    assert await asyncio.to_thread(entered.wait, 2)
-    activation = next(iter(hue_device._lifecycle_tasks))
-    activation.cancel()
-    await asyncio.sleep(0)
-    activation.cancel()
-    await asyncio.sleep(0.02)
-    assert not activation.done(), (
-        "owned zone acquisition must drain despite repeated cancellation"
-    )
-    release.set()
-    await idle(hue_device)
-    assert calls == ["start", "stop"]
-
-
-async def test_old_dns_result_does_not_replace_new_generation(
-    hue_device: HueFixture,
+async def test_an_unresolved_bridge_address_is_logged(
+    device: HueDevice,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    entered, release = asyncio.Event(), asyncio.Event()
+    async def fail(*args: object) -> IPv4Address:
+        raise OutputNotReady("bridge.local does not resolve")
 
-    async def resolve(*args: object) -> str:
-        entered.set()
-        await release.wait()
-        return "127.0.0.3"
+    monkeypatch.setattr("ledfx.devices.context.look_up", fail)
+    with caplog.at_level(logging.WARNING):
+        await device.resolve_address()
+    assert not device.online
+    assert "bridge.local does not resolve" in caplog.text
 
-    monkeypatch.setattr("ledfx.devices.resolve_destination", resolve)
-    task = asyncio.create_task(hue_device.resolve_address())
-    await entered.wait()
-    hue_device.deactivate()
-    hue_device._destination = "127.0.0.2"
-    release.set()
-    await task
-    assert hue_device._destination == "127.0.0.2"
+
+async def test_every_bridge_request_is_bounded_https(
+    bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    device = HueDevice(device_context(), unpaired_config())
+    await device.async_initialize()
+    device.activate()
+    await settle(device)
+    await device.async_shutdown()
+    # The zone's start and stop too, not only pairing and discovery.
+    assert bridge.actions() == ["start", "stop"]
+    assert bridge.requests
+    for request in bridge.requests:
+        assert request.url.startswith("https://127.0.0.1/")
+        assert request.timeout == (3.0, 5.0)
+        assert request.verify is False
 
 
 def test_credentials_and_zone_metadata_persist_without_frontend_fields() -> None:
@@ -723,149 +782,94 @@ def test_credentials_and_zone_metadata_persist_without_frontend_fields() -> None
     assert stored["username"] == "user"
     assert stored["clientkey"] == "11" * 16
     assert stored["hue_application_id"] == "opaque-application"
-    assert stored["channel_ids"] == [7, 12]
+    # Declared as a tuple, which Hue writes: stored JSON holds a list.
+    assert stored["channel_ids"] == (7, 12)
 
 
-def test_https_errors_do_not_expose_credentials() -> None:
-    import requests
-
-    device = HueDevice(MagicMock(), config())
+async def test_bridge_errors_do_not_log_credentials(
+    senders: FakeSenders, caplog: pytest.LogCaptureFixture
+) -> None:
+    device = HueDevice(device_context(), config(username="secret-user"))
     with (
         patch(
             "ledfx.devices.hue.requests.request",
             side_effect=requests.ConnectionError("https://127.0.0.1/api/secret-user"),
         ),
-        pytest.raises(ConnectionError) as error,
+        caplog.at_level(logging.DEBUG),
     ):
-        device._request_sync("GET", "api/user")
-    assert "secret-user" not in str(error.value)
+        device.activate()
+        await settle(device)
+        await device.async_shutdown()
+    assert "opening its output failed" in caplog.text
+    assert "secret-user" not in caplog.text
 
 
-async def test_superseded_recovery_does_not_suppress_successor_recovery(
-    hue_device: HueFixture,
+@pytest.mark.parametrize(
+    "bad", [None, "1.5", True, float("nan"), float("inf"), 10**309]
+)
+async def test_a_zone_with_a_non_numeric_channel_position_does_not_stream(
+    bridge: FakeBridge,
+    senders: FakeSenders,
+    caplog: pytest.LogCaptureFixture,
+    bad: object,
 ) -> None:
-    first, second, third = ControlledSender(), ControlledSender(), ControlledSender()
-    hue_device.senders.extend([first, second, third])
-    hue_device.activate()
-    await idle(hue_device)
-    first.failure = ConnectionError("old failure")
-    hue_device.flush(np.zeros((2, 3)))
-    hue_device.deactivate()
-    hue_device.activate()
-    await asyncio.sleep(0)
-    for _ in range(100):
-        if hue_device._sender is second:
-            break
-        await asyncio.sleep(0.005)
-    assert hue_device._sender is second
-    second.failure = ConnectionError("new failure")
-    hue_device.flush(np.zeros((2, 3)))
-    await idle(hue_device)
-    assert hue_device._sender is third
+    bridge.channel_position = bad
+    device = HueDevice(device_context(), config(entertainment_id=None))
+    with caplog.at_level(logging.WARNING):
+        device.activate()
+        await settle(device)
+    # A zone the bridge describes wrongly is a reply it cannot use.
+    assert "did not answer its discovery" in caplog.text
+    assert "start" not in bridge.actions()
+    assert senders.built == []
+    assert not device.online
+    await device.async_shutdown()
 
 
-@pytest.mark.parametrize("invalidation", ["deactivate", "flush_failure"])
-async def test_retirement_is_ordered_with_cross_thread_reactivation(
-    hue_device: HueFixture,
-    monkeypatch: pytest.MonkeyPatch,
-    invalidation: str,
+@pytest.mark.parametrize("axis", ["x", "y", "z"])
+async def test_a_non_numeric_position_on_any_axis_does_not_stream(
+    bridge: FakeBridge,
+    senders: FakeSenders,
+    caplog: pytest.LogCaptureFixture,
+    axis: str,
 ) -> None:
-    first, second = ControlledSender(), ControlledSender()
-    hue_device.senders.extend([first, second])
-    hue_device.activate()
-    await idle(hue_device)
-    entered, release = threading.Event(), threading.Event()
-    errors: list[BaseException] = []
-    original = hue_device._queue_retirement
-
-    def delayed_queue(retirement: HueRetirement) -> None:
-        entered.set()
-        assert release.wait(2)
-        original(retirement)
-
-    def invalidate() -> None:
-        try:
-            if invalidation == "deactivate":
-                hue_device.deactivate()
-            else:
-                first.failure = ConnectionError("render failure")
-                hue_device.flush(np.zeros((2, 3)))
-        except Exception as error:  # noqa: BLE001 - surface worker failures in the test
-            errors.append(error)
-
-    monkeypatch.setattr(hue_device, "_queue_retirement", delayed_queue)
-    worker = threading.Thread(target=invalidate)
-    worker.start()
-    assert await asyncio.to_thread(entered.wait, 2)
-    try:
-        hue_device.activate()
-        await idle(hue_device)
-        assert hue_device._sender is second
-    finally:
-        release.set()
-        await asyncio.to_thread(worker.join, 2)
-        monkeypatch.setattr(hue_device, "_queue_retirement", original)
-    assert not worker.is_alive()
-    assert errors == []
-    await idle(hue_device)
-    assert hue_device.zone_actions == ["start", "stop", "start"]
-    assert first.closed and not second.closed
-    assert hue_device.is_active()
-    await asyncio.sleep(0.12)
-    assert second.services >= 1, "old retirement must not cancel successor service"
+    bridge.channel_positions = {7: {"x": 0, "y": 0, "z": 0, axis: float("nan")}}
+    device = HueDevice(device_context(), config(entertainment_id=None))
+    with caplog.at_level(logging.WARNING):
+        device.activate()
+        await settle(device)
+    assert "did not answer its discovery" in caplog.text
+    assert senders.built == []
+    await device.async_shutdown()
 
 
-async def test_shutdown_drains_retirement_before_delayed_dispatch(
-    hue_device: HueFixture,
-    monkeypatch: pytest.MonkeyPatch,
+async def test_config_update_log_omits_credentials(
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    sender = ControlledSender()
-    hue_device.senders.append(sender)
-    hue_device.activate()
-    await idle(hue_device)
-    entered, release = threading.Event(), threading.Event()
-    original = hue_device._queue_retirement
-
-    def delayed_queue(retirement: HueRetirement) -> None:
-        if threading.current_thread() is not threading.main_thread():
-            entered.set()
-            assert release.wait(2)
-        original(retirement)
-
-    monkeypatch.setattr(hue_device, "_queue_retirement", delayed_queue)
-    worker = threading.Thread(target=hue_device.deactivate)
-    worker.start()
-    assert await asyncio.to_thread(entered.wait, 2)
-    try:
-        await asyncio.wait_for(hue_device.async_shutdown(), 1)
-        assert hue_device.zone_actions == ["start", "stop"]
-        assert sender.closed
-        assert not hue_device._pending_retirements
-        assert not hue_device._lifecycle_tasks
-    finally:
-        release.set()
-        await asyncio.to_thread(worker.join, 2)
-        monkeypatch.setattr(hue_device, "_queue_retirement", original)
-    await asyncio.sleep(0)
-    assert not hue_device._lifecycle_tasks
-    assert hue_device.zone_actions == ["start", "stop"]
+    device = HueDevice(device_context(), config())
+    with caplog.at_level("INFO", logger="ledfx.devices"):
+        device.update_config({"username": "secret-user", "clientkey": "ab" * 16})
+    assert "clientkey" in caplog.text
+    assert "secret-user" not in caplog.text
+    assert "ab" * 16 not in caplog.text
 
 
 @pytest.mark.parametrize("failure", ["http", "event"])
 async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
-    hue_device: HueFixture,
+    device: HueDevice,
+    bridge: FakeBridge,
+    senders: FakeSenders,
     failure: str,
 ) -> None:
-    sender = ControlledSender()
-    hue_device.senders.append(sender)
-    hue_device.activate()
-    await idle(hue_device)
+    device.activate()
+    await settle(device)
+    [sender] = senders.built
     order: list[str] = []
-    registry = MagicMock()
-    registry.values.return_value = [hue_device]
+    devices = DeviceManager(fake_ledfx(), device_context())
+    devices._objects = {"hue": device}
 
     async def drain_devices() -> None:
-        await DeviceManager.async_shutdown_devices(registry)
+        await devices.async_shutdown_devices()
         order.append("devices")
 
     def flush_config() -> None:
@@ -873,11 +877,9 @@ async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
         order.append("config")
 
     def stop_executor() -> None:
-        assert hue_device.zone_actions == ["start", "stop"]
+        assert bridge.actions() == ["start", "stop"]
         assert sender.closed
-        assert not hue_device._lifecycle_tasks
-        assert not hue_device._pending_retirements
-        assert all(task.done() for task in hue_device._service_tasks)
+        assert streaming_to(device, senders) is None
         assert order == ["devices", "config"]
         order.append("executor")
 
@@ -887,6 +889,7 @@ async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
     core.preview_sampler = MagicMock()
     core.audio_device_monitor = None
     core._smtc_now_playing = core._mpris_now_playing = None
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(
         async_shutdown_devices=AsyncMock(side_effect=drain_devices)
@@ -899,7 +902,7 @@ async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
         # The real registry shutdown listener deactivates outputs synchronously,
         # queuing Hue work that the awaited hook must drain after HTTP fails.
         def shutdown_event(event: object) -> None:
-            hue_device.deactivate()
+            device.deactivate()
 
         core.events.fire_event.side_effect = shutdown_event
         core.http.stop.side_effect = RuntimeError("HTTP shutdown failure")
@@ -913,313 +916,644 @@ async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
     core.loop.stop.assert_called_once_with()
     assert core.exit_code == 1
     assert order == ["devices", "config", "executor"]
-    assert not hue_device.is_active()
+    assert not device.is_active()
 
 
-def owned_virtual(device: HueFixture, monkeypatch: pytest.MonkeyPatch) -> Virtual:
-    from ledfx.virtuals import VirtualManager
-    from tests.test_utilities.fake_ledfx import fake_ledfx
-    from tests.test_utilities.virtuals_core import add_virtual
-
-    core = device._ledfx
-    stored = fake_ledfx()
-    core.config = stored.config
-    core.config_store = stored.config_store
+def hue_with_owner_virtual(
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[HueDevice, MagicMock]:
+    """A paired Hue on a core running the real VirtualManager, with one
+    virtual, "owner", on both its channels and running an effect: the
+    virtual activates the device. No render thread runs, so only the
+    test sends frames. Returns the device and its core."""
+    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    core = install_virtuals(fake_ledfx())
+    core.loop = asyncio.get_running_loop()
+    core.thread_executor = None
+    device = HueDevice(context_of_core(core), config())
     device.__dict__["_id"] = "hue"
+    core.devices = MagicMock()
     core.devices.values.return_value = [device]
-
-    def lookup(key: str) -> HueDevice | None:
-        return device if key == "hue" else None
-
-    core.devices.get.side_effect = lookup
-    core.virtuals = VirtualManager(core)
-    virtual = add_virtual(core, "owner", "Owner", [["hue", 0, 1, False]])
-    virtual._active = True
-    virtual.activate_segments(virtual.segments)
-    return virtual
+    core.devices.get.side_effect = {"hue": device}.get
+    add_virtual(
+        core,
+        "owner",
+        "Owner",
+        [["hue", 0, 1, False]],
+        effect={"type": "singleColor", "config": {}},
+    )
+    return device, core
 
 
 @pytest.mark.parametrize("remove", [False, True])
-async def test_last_virtual_cancels_pending_connect(
-    hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch, remove: bool
+async def test_the_last_virtual_going_interrupts_a_pending_connect(
+    bridge: FakeBridge,
+    senders: FakeSenders,
+    monkeypatch: pytest.MonkeyPatch,
+    remove: bool,
 ) -> None:
-    sender = ControlledSender(blocked=True)
-    hue_device.senders.append(sender)
-    owned_virtual(hue_device, monkeypatch)
-    assert await asyncio.to_thread(sender.entered.wait, 1)
-    assert not hue_device.is_active()
-    if remove:
-        hue_device._ledfx.virtuals.remove(VirtualIdStr("owner"))
-    else:
-        hue_device._ledfx.virtuals.set_runtime_active(VirtualIdStr("owner"), False)
+    sender = FakeSender(blocked=True)
+    senders.queued.append(sender)
+    device, core = hue_with_owner_virtual(monkeypatch)
     try:
-        assert not hue_device._requested
+        assert await asyncio.to_thread(sender.entered.wait, 1)
+        assert streaming_to(device, senders) is None
+        if remove:
+            core.virtuals.remove(VirtualIdStr("owner"))
+        else:
+            core.virtuals.set_runtime_active(VirtualIdStr("owner"), False)
+        assert not device.is_active()
     finally:
         # Do not let an expected RED leave a blocked worker behind.
         sender.release.set()
-    await idle(hue_device)
+    await settle(device)
     assert sender.closed
-    assert hue_device.zone_actions == ["start", "stop"]
-    assert hue_device._sender is None
-    assert not hue_device._segments
+    assert bridge.actions() == ["start", "stop"]
+    assert streaming_to(device, senders) is None
+    stop_virtuals(core)
+    await device.async_shutdown()
 
 
-async def test_last_virtual_cancels_delayed_recovery(
-    hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch
+async def test_the_last_virtual_going_cancels_the_reopen_of_a_lost_stream(
+    bridge: FakeBridge, senders: FakeSenders, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    sender = ControlledSender()
-    hue_device.senders.extend([sender, ControlledSender()])
-    owned_virtual(hue_device, monkeypatch)
-    await idle(hue_device)
-    delayed = asyncio.Event()
-    release = asyncio.Event()
-    original_sleep = asyncio.sleep
-
-    async def sleep(delay: float) -> None:
-        if delay in (0.25, 0.5, 1.0):
-            delayed.set()
-            await release.wait()
-        else:
-            await original_sleep(delay)
-
-    monkeypatch.setattr("ledfx.devices.hue.asyncio.sleep", sleep)
+    use_fast_retries(monkeypatch)
+    sender = FakeSender()
+    senders.queued.append(sender)
+    device, core = hue_with_owner_virtual(monkeypatch)
+    await settle(device)
     sender.failure = ConnectionError("lost transport")
-    hue_device.flush(np.zeros((2, 3)))
-    await asyncio.wait_for(delayed.wait(), 1)
-    assert not hue_device.is_active()
-    hue_device._ledfx.virtuals.set_runtime_active(VirtualIdStr("owner"), False)
-    try:
-        assert not hue_device._requested
-    finally:
-        release.set()
-    await idle(hue_device)
+    device.flush(np.zeros((2, 3)))
+    await settle(device)
+    assert not device.online
+    core.virtuals.set_runtime_active(VirtualIdStr("owner"), False)
+    assert not device.is_active()
+    # Past the supervisor's retry delays: nothing reopened.
+    await asyncio.sleep(0.4)
+    await settle(device)
     assert sender.closed
-    assert hue_device.zone_actions == ["start", "stop"]
-    assert len(hue_device.snapshots) == 1
-    assert hue_device._sender is None
+    assert bridge.actions() == ["start", "stop"]
+    assert len(senders.built) == 1
+    assert streaming_to(device, senders) is None
+    stop_virtuals(core)
+    await device.async_shutdown()
 
 
-async def test_activation_keeps_caller_generation_across_delayed_dispatch(
-    hue_device: HueFixture, monkeypatch: pytest.MonkeyPatch
+async def test_new_credentials_stream_with_their_own_application_id(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
 ) -> None:
-    first, unexpected = ControlledSender(), ControlledSender()
-    hue_device.senders.extend([first, unexpected])
-    paused, release = threading.Event(), threading.Event()
-    original = hue_device._schedule_activation
-
-    def dispatch(session: GenerationTicket) -> None:
-        if threading.current_thread() is not threading.main_thread():
-            paused.set()
-            assert release.wait(2)
-        original(session)
-
-    monkeypatch.setattr(hue_device, "_schedule_activation", dispatch)
-    caller = asyncio.create_task(asyncio.to_thread(hue_device.activate))
-    assert await asyncio.to_thread(paused.wait, 1)
-    hue_device.activate()
-    await idle(hue_device)
-    assert hue_device._sender is first
-    release.set()
-    await caller
-    await idle(hue_device)
-    assert hue_device._sender is first
-    assert len(hue_device.snapshots) == 1
-    assert hue_device.zone_actions == ["start"]
-    await hue_device.async_shutdown()
-    assert first.closed
-    assert hue_device.zone_actions == ["start", "stop"]
+    # The DTLS identity is the application id of the username in use: a
+    # cached one belongs to the old username.
+    bridge.application_ids = {"user": "identity-of-user", "user2": "identity-of-user2"}
+    device.activate()
+    await settle(device)
+    device.update_config({"username": "user2", "clientkey": "33" * 16})
+    await settle(device)
+    assert senders.psk_identities[-1] == b"identity-of-user2"
+    device.deactivate()
+    await settle(device)
 
 
-async def test_duplicate_session_dispatch_cannot_replace_published_sender(
-    hue_device: HueFixture,
+async def test_a_new_zone_name_streams_to_that_zone(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
 ) -> None:
-    first, unexpected = ControlledSender(), ControlledSender()
-    hue_device.senders.extend([first, unexpected])
-    hue_device.activate()
-    await idle(hue_device)
-    # The activation of the session already published runs a second time.
-    await hue_device._activate_session(hue_device._output_generation.current())
-    assert hue_device._sender is first
-    assert len(hue_device.snapshots) == 1
-    assert hue_device.zone_actions == ["start"]
+    bridge.zone_names = ["Room", "Kitchen"]
+    device.activate()
+    await settle(device)
+    assert senders.zones == [ZONE]
+    device.update_config({"group_name": "Kitchen"})
+    await settle(device)
+    assert senders.zones == [ZONE, OTHER_ZONE]
+    assert streaming_to(device, senders) is senders.built[-1]
+    device.deactivate()
+    await settle(device)
 
 
-@pytest.mark.parametrize("stage", ["pairing", "discovery"])
-async def test_initialization_does_not_publish_replaced_bridge_results(
-    monkeypatch: pytest.MonkeyPatch, stage: str
+async def test_an_open_deactivated_while_an_earlier_zone_stops_starts_nothing(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
 ) -> None:
-    from ledfx.api.device import DeviceEndpoint
-    from tests.test_utilities.fake_ledfx import fake_ledfx
+    # A zone whose stop failed is stopped before the next start. If output
+    # is no longer wanted once that stop succeeds, nothing starts.
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+    bridge.stop_entered.clear()
+    bridge.hold_stop()
+    device.activate()
+    assert await asyncio.to_thread(bridge.stop_entered.wait, 2)
+    device.deactivate()
+    bridge.release_stop()
+    await settle(device)
+    assert bridge.actions() == ["start", "stop", "stop"]
 
-    core = fake_ledfx()
+
+async def test_a_bridge_that_does_not_answer_when_loaded_is_offline(
+    bridge: FakeBridge,
+) -> None:
+    bridge.unanswered_paths = {"api/user"}
+    device = HueDevice(device_context(), config())
+    with pytest.raises(ConnectionError):
+        await device.async_initialize()
+    assert not device.online
+    await device.async_shutdown()
+
+
+async def test_a_bridge_that_does_not_answer_when_loaded_still_has_its_address(
+    bridge: FakeBridge,
+) -> None:
+    # Its address is known, so adding the same bridge again is refused.
+    bridge.unanswered_paths = {"api/user"}
+    device = HueDevice(device_context(), config())
+    with pytest.raises(ConnectionError):
+        await device.async_initialize()
+    assert device.destination == IPv4Address("127.0.0.1")
+    await device.async_shutdown()
+
+
+async def test_a_pairing_failure_from_a_replaced_bridge_leaves_it_online(
+    bridge: FakeBridge,
+) -> None:
+    bridge.unanswered_paths = {"api/user"}
+    bridge.hold_read("api/user")
+    device = HueDevice(device_context(), config())
+    loading = asyncio.create_task(device.async_initialize())
+    assert await asyncio.to_thread(bridge.read_entered.wait, 2)
+    # Moved while the old bridge's pairing check runs: that check's
+    # failure says nothing about the new one.
+    device.update_config({"ip_address": "127.0.0.2"})
+    await settle(device)
+    online_at_the_new_address = device.online
+    bridge.release_read()
+    with pytest.raises(ConnectionError):
+        await loading
+    assert device.online == online_at_the_new_address
+    await device.async_shutdown()
+
+
+async def test_a_hue_with_a_channel_count_but_no_channels_is_not_added(
+    bridge: FakeBridge,
+) -> None:
+    # The client gave a channel count, but the zone was never discovered:
+    # its channels and their positions are unknown.
+    bridge.unanswered_paths = {"api/config"}
+    device = HueDevice(
+        device_context(), config(entertainment_id=None, channel_ids=None)
+    )
+    with pytest.raises(ValueError, match="discover"):
+        await device.async_initialize()
+    await device.async_shutdown()
+
+
+async def test_a_hue_whose_zone_could_not_be_discovered_is_not_added(
+    bridge: FakeBridge,
+) -> None:
+    # Paired, but the bridge did not answer its discovery: with no channel
+    # count, its virtual could not be made.
+    bridge.unanswered_paths = {"api/config"}
+    device = HueDevice(device_context(), unpaired_config())
+    with pytest.raises(ValueError, match="discover"):
+        await device.async_initialize()
+    await device.async_shutdown()
+
+
+async def test_a_hue_whose_bridge_address_does_not_resolve_is_not_added(
+    bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fail(*args: object) -> IPv4Address:
+        raise OutputNotReady("bridge.local does not resolve")
+
+    monkeypatch.setattr("ledfx.devices.context.look_up", fail)
+    device = HueDevice(device_context(), unpaired_config())
+    with pytest.raises(ValueError, match="discover"):
+        await device.async_initialize()
+    await device.async_shutdown()
+
+
+async def test_discovering_the_zone_when_added_is_no_failure(
+    bridge: FakeBridge, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Storing the zone reopens any output: that must not count as
+    # superseding the discovery that found it.
+    device = HueDevice(device_context(), unpaired_config())
+    with caplog.at_level(logging.INFO, logger="ledfx.devices"):
+        await device.async_initialize()
+    assert device.pixel_count == 2
+    assert "not discovered" not in caplog.text
+    await device.async_shutdown()
+
+
+async def test_the_refresh_rate_is_set_only_when_the_zone_is_first_discovered(
+    bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    added = HueDevice(device_context(), unpaired_config())
+    await added.async_initialize()
+    assert added.config.refresh_rate == 30
+    await added.async_shutdown()
+
+    # The user's own rate stays when the zone is discovered again.
+    own_rate = config(refresh_rate=60).refresh_rate
+    assert own_rate != 30
+    device = HueDevice(device_context(), config(refresh_rate=60))
+    bridge.zone_names = ["Room", "Kitchen"]
+    device.activate()
+    await settle(device)
+    device.update_config({"group_name": "Kitchen"})
+    await settle(device)
+    assert senders.zones[-1] == OTHER_ZONE
+    assert device.config.refresh_rate == own_rate
+    device.deactivate()
+    await settle(device)
+
+
+@pytest.mark.parametrize("malformed", ["zone without data", "zone action list"])
+async def test_a_malformed_bridge_reply_is_not_ready_not_a_bug(
+    bridge: FakeBridge,
+    senders: FakeSenders,
+    caplog: pytest.LogCaptureFixture,
+    malformed: str,
+) -> None:
+    if malformed == "zone without data":
+        bridge.zone_without_data = True
+    else:
+        bridge.zone_actions_answer_a_list = True
+    device = HueDevice(device_context(), config(entertainment_id=None))
+    with caplog.at_level(logging.WARNING):
+        device.activate()
+        await settle(device)
+    assert not device.online and senders.built == []
+    warnings = [
+        record for record in caplog.records if record.levelno >= logging.WARNING
+    ]
+    assert warnings, "the failure is warned about"
+    assert all(record.exc_info is None for record in warnings), "not as a bug"
+    await device.async_shutdown()
+
+
+async def test_a_keepalive_that_fails_unexpectedly_reopens_the_stream(
+    bridge: FakeBridge, senders: FakeSenders, caplog: pytest.LogCaptureFixture
+) -> None:
+    senders.queued.append(FakeSender(keepalive_failure=RuntimeError("a bug")))
+    device = HueDevice(device_context(), config())
+    with caplog.at_level(logging.ERROR):
+        device.activate()
+        async with asyncio.timeout(REOPEN_TIMEOUT_S):
+            while len(senders.built) < 2:
+                await asyncio.sleep(0.01)
+        await settle(device)
+    assert senders.built[0].closed
+    assert streaming_to(device, senders) is senders.built[1]
+    assert "a bug" in caplog.text
+    device.deactivate()
+    await settle(device)
+
+
+# Entertainment-area positions as the bridge reports them, keyed by channel id.
+# Channels are numbered in the order lights were added, not by layout.
+POSITIONS = {
+    "0": [0.8, 0.0, 0.0],  # right
+    "1": [-0.8, 0.0, 0.0],  # left
+    "2": [0.0, 0.5, 0.0],  # middle, further along y
+    "3": [0.0, -0.5, 0.0],  # middle, nearer along y
+}
+WITHOUT_CHANNEL_2 = {k: v for k, v in POSITIONS.items() if k != "2"}
+
+
+def channel_order(**changes: object) -> tuple[int, ...]:
+    four_lights: dict[str, object] = {
+        "pixel_count": 4,
+        "channel_ids": [0, 1, 2, 3],
+        "pixel_lights": POSITIONS,
+    }
+    device = HueDevice(MagicMock(), config(**(four_lights | changes)))
+    return device._channel_ids()
+
+
+NEW_DEVICE = {"name": "Hue", "ip_address": "127.0.0.1", "group_name": "Room"}
+
+
+def test_new_devices_default_to_position_order() -> None:
+    assert HueDevice.Config.model_validate(NEW_DEVICE).pixel_order == "position"
+
+
+def test_existing_zones_keep_channel_order_on_upgrade() -> None:
+    # A device saved before pixel_order existed has an entertainment_id but no
+    # pixel_order: it must keep the bridge order it has always streamed in.
+    assert channel_order() == (0, 1, 2, 3)
+    saved = HueDevice.Config.model_validate(
+        {**NEW_DEVICE, "entertainment_id": ZONE, "pixel_lights": POSITIONS}
+    )
+    assert saved.pixel_order == "channel"
+    # Once saved, the choice is explicit and survives a reload unchanged.
+    assert HueDevice.Config.model_validate(saved.as_dict()).pixel_order == "channel"
+
+
+@pytest.mark.parametrize("choice", ["channel", "position"])
+def test_explicit_pixel_order_always_wins(choice: str) -> None:
+    for data in (NEW_DEVICE, {**NEW_DEVICE, "entertainment_id": ZONE}):
+        assert (
+            HueDevice.Config.model_validate({**data, "pixel_order": choice}).pixel_order
+            == choice
+        )
+
+
+async def test_new_device_keeps_position_order_after_discovery() -> None:
+    # Discovery stores entertainment_id on a brand-new device; that must not
+    # flip it to channel order, because pixel_order is already set by then.
+    device = HueDevice(device_context(), HueDevice.Config.model_validate(NEW_DEVICE))
+    device.update_config(
+        {
+            "entertainment_id": ZONE,
+            "pixel_count": 4,
+            "channel_ids": [0, 1, 2, 3],
+            "pixel_lights": POSITIONS,
+        }
+    )
+    assert device.config.pixel_order == "position"
+    assert device._channel_ids() == (1, 3, 2, 0)
+    await device.async_shutdown()
+
+
+async def test_a_new_hue_streams_its_discovered_lights_by_position(
+    bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    # Discovery from the bridge, end to end: channel 7 is on the right and
+    # channel 12 on the left, so the stream sends 12 first.
+    bridge.channel_positions = {
+        7: {"x": 0.5, "y": 0, "z": 0},
+        12: {"x": -0.5, "y": 0, "z": 0},
+    }
+    device = HueDevice(device_context(), config(entertainment_id=None))
+    assert device.config.pixel_order == "position"
+    device.activate()
+    await settle(device)
+    assert device.config.as_dict()["entertainment_id"] == ZONE
+    assert device.config.pixel_order == "position"
+    assert senders.channel_ids == [(12, 7)]
+    device.deactivate()
+    await settle(device)
+    await device.async_shutdown()
+
+
+async def test_partial_update_keeps_channel_order_on_upgraded_device() -> None:
+    # An upgraded device has no stored pixel_order. update_config merges a
+    # partial change onto the stored config, so an unrelated key must not
+    # re-derive the order and move the device off its bridge order.
+    device = HueDevice(
+        device_context(),
+        HueDevice.Config.model_validate(
+            {
+                **NEW_DEVICE,
+                "entertainment_id": ZONE,
+                "pixel_count": 4,
+                "channel_ids": [0, 1, 2, 3],
+                "pixel_lights": POSITIONS,
+            }
+        ),
+    )
+    assert device.config.pixel_order == "channel"
+    device.update_config({"udp_port": 2101})
+    assert device.config.udp_port == 2101
+    assert device.config.pixel_order == "channel"
+    assert device._channel_ids() == (0, 1, 2, 3)
+    await device.async_shutdown()
+
+
+@pytest.mark.parametrize("entertainment_id", [None, ""])
+def test_unpaired_devices_default_to_position_order(
+    entertainment_id: str | None,
+) -> None:
+    # A device that never discovered a zone has no working order to preserve,
+    # so an empty entertainment_id must not count as an upgraded device.
+    saved = HueDevice.Config.model_validate(
+        {**NEW_DEVICE, "entertainment_id": entertainment_id}
+    )
+    assert saved.pixel_order == "position"
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected_order", "expected_channels"),
+    [
+        # Saved before pixel_order existed: stays on bridge order.
+        ({"entertainment_id": ZONE}, "channel", (0, 1, 2, 3)),
+        # Saved with an explicit choice: kept.
+        (
+            {"entertainment_id": ZONE, "pixel_order": "position"},
+            "position",
+            (1, 3, 2, 0),
+        ),
+        ({"entertainment_id": ZONE, "pixel_order": "channel"}, "channel", (0, 1, 2, 3)),
+        # Added but never paired: sorts by position.
+        ({}, "position", (1, 3, 2, 0)),
+    ],
+)
+async def test_saved_devices_load_through_the_registry_with_their_order(
+    stored: dict[str, object],
+    expected_order: str,
+    expected_channels: tuple[int, ...],
+) -> None:
+    # The startup path: a raw config.json device entry goes through the real
+    # manager (DeviceEntry -> DeviceManager.create_from_config -> create).
+    entry = {
+        "id": "hue-room",
+        "type": "hue",
+        "config": {
+            **NEW_DEVICE,
+            "pixel_count": 4,
+            "channel_ids": [0, 1, 2, 3],
+            "pixel_lights": POSITIONS,
+            **stored,
+        },
+    }
+    core = fake_ledfx({"devices": [entry]})
     core.loop = asyncio.get_running_loop()
     core.thread_executor = None
-    device = HueDevice(
-        core,
-        config(username=None, clientkey=None, hue_application_id=None),
-    )
-    device.__dict__["_id"] = "hue"
-    core.devices.get.return_value = device
-    monkeypatch.setattr(HueDevice, "_virtuals_objs", property(_no_virtuals))
-    entered, release = threading.Event(), threading.Event()
-    calls: list[tuple[str, str | None, str]] = []
+    core.devices = registry = DeviceManager(core, context_of_core(core))
+    registry.create_from_config(core.config.devices)
 
-    def https(
-        bridge: str,
-        username: str | None,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        calls.append((bridge, username, endpoint))
-        if (stage == "pairing" and method == "POST") or (
-            stage == "discovery"
-            and endpoint == "/clip/v2/resource/entertainment_configuration"
-        ):
-            entered.set()
-            assert release.wait(2)
-        if method == "POST":
-            return [{"success": {"username": "old-user", "clientkey": "22" * 16}}], {}
-        if endpoint == "api/config":
-            return {"swversion": "1948086000"}, {}
-        if endpoint == "/auth/v1":
-            return dict[str, object](), {"hue-application-id": "old-identity"}
-        if endpoint.endswith(ZONE):
-            return {
-                "data": [
-                    {
-                        "channels": [
-                            {"channel_id": 99, "position": {"x": 0, "y": 0, "z": 0}}
-                        ]
-                    }
-                ]
-            }, {}
-        return {"data": [{"id": ZONE, "metadata": {"name": "Room"}}]}, {}
-
-    monkeypatch.setattr(device, "_https_request", https)
-    initialization = asyncio.create_task(device.async_initialize())
-    assert await asyncio.to_thread(entered.wait, 1)
-    replacement = config(
-        ip_address="127.0.0.2",
-        group_name="Replacement",
-        username="new-user",
-        clientkey="33" * 16,
-        hue_application_id="new-identity",
-        channel_ids=[4, 5],
-        entertainment_id="87654321-4321-4321-4321-cba987654321",
-    ).as_dict()
-    request = MagicMock(json=AsyncMock(return_value={"config": replacement}))
-    response = await DeviceEndpoint(core).put("hue", request)
-    assert response.status == 200
-    release.set()
-    await initialization
-    stored = device.config.as_dict()
-    for key, value in replacement.items():
-        assert stored[key] == value, key
-    assert all(bridge == "127.0.0.1" for bridge, _, _ in calls)
-    assert not device.is_active()
-    await device.async_shutdown()
+    device = registry.get_device("hue-room")
+    assert isinstance(device, HueDevice)
+    assert device.config.pixel_order == expected_order
+    assert device._channel_ids() == expected_channels
+    await DeviceManager.async_shutdown_devices(registry)
 
 
-async def test_repeat_activation_during_connect_keeps_one_zone_start(
-    hue_device: HueFixture,
+def test_position_order_sorts_left_to_right_then_by_depth() -> None:
+    assert channel_order(pixel_order="position") == (1, 3, 2, 0)
+
+
+def test_position_order_breaks_exact_ties_by_channel() -> None:
+    same = [0.0, 0.0, 0.0]
+    assert channel_order(
+        pixel_order="position",
+        channel_ids=[5, 2, 9],
+        pixel_count=3,
+        pixel_lights={"5": same, "2": same, "9": same},
+    ) == (2, 5, 9)
+
+
+def test_position_order_sorts_by_height_last() -> None:
+    assert channel_order(
+        pixel_order="position",
+        channel_ids=[0, 1],
+        pixel_count=2,
+        pixel_lights={"0": [0.0, 0.0, 1.0], "1": [0.0, 0.0, -1.0]},
+    ) == (1, 0)
+
+
+def test_position_order_sorts_by_depth_before_height() -> None:
+    """Two lights at the same x: y decides, though z would order them the
+    other way."""
+    assert channel_order(
+        pixel_order="position",
+        channel_ids=[0, 1],
+        pixel_count=2,
+        pixel_lights={"0": [0.0, 1.0, -1.0], "1": [0.0, -1.0, 1.0]},
+    ) == (1, 0)
+
+
+@pytest.mark.parametrize(
+    "pixel_lights",
+    [
+        None,
+        {"0": [0.8, 0.0, 0.0], "1": [-0.8, 0.0, 0.0]},  # channel 2 missing
+        {**POSITIONS, "2": [0.0, 0.5]},  # wrong arity
+        {**POSITIONS, "2": [0.0, float("nan"), 0.0]},
+    ],
+)
+def test_position_order_keeps_bridge_order_without_usable_positions(
+    pixel_lights: object,
 ) -> None:
-    failed, blocked = (
-        ControlledSender(failure=ConnectionError("x")),
-        ControlledSender(blocked=True),
+    changes: dict[str, object] = {"pixel_order": "position"}
+    if pixel_lights is not None:
+        changes["pixel_lights"] = pixel_lights
+    device = HueDevice(
+        MagicMock(),
+        config(pixel_count=3, channel_ids=[0, 1, 2], **changes),
     )
-    hue_device.senders.extend([failed, blocked])
-    hue_device.activate()
-    await idle(hue_device)
-    hue_device.activate()
-    assert await asyncio.to_thread(blocked.entered.wait, 2)
-    hue_device.activate()
-    blocked.release.set()
-    await idle(hue_device)
-    assert hue_device._sender is blocked
-    assert hue_device.zone_actions == ["start", "stop", "start"]
+    assert device._channel_ids() == (0, 1, 2)
 
 
-async def test_rejected_credentials_pair_again(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("axis", [0, 1, 2])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_position_order_keeps_bridge_order_for_an_unusable_value_on_any_axis(
+    axis: int, bad: object
+) -> None:
+    point: list[object] = [0.0, 0.5, 0.0]
+    point[axis] = bad
+    assert channel_order(
+        pixel_order="position", pixel_lights={**POSITIONS, "2": point}
+    ) == (0, 1, 2, 3)
+
+
+@pytest.mark.parametrize("axis", [0, 1, 2])
+@pytest.mark.parametrize("bad", [None, "1.5", True, 10**309])
+def test_position_sort_gives_up_on_a_non_number_on_any_axis(
+    axis: int, bad: object
+) -> None:
+    # The config refuses these when it loads (see the next test), so they
+    # reach the sort only through a raw mapping: it still gives up.
+    point: list[object] = [0.0, 0.5, 0.0]
+    point[axis] = bad
+    assert _order_by_position((0, 1, 2, 3), {**POSITIONS, "2": point}) is None
+
+
+@pytest.mark.parametrize("bad", [None, "1.5", True, 10**309])
+def test_the_config_refuses_a_position_that_is_not_a_number(bad: object) -> None:
+    # Without strict floats, true would load as 1.0 and "1.5" as 1.5, and be
+    # sorted as coordinates.
+    with pytest.raises(ValueError):
+        config(
+            pixel_order="position",
+            pixel_lights={"7": [bad, 0.0, 0.0], "12": [0.0, 0.0, 0.0]},
+        )
+
+
+@pytest.mark.parametrize("point", [[True, 0.0, 0.0], "0,0,0", None])
+def test_position_sort_gives_up_on_a_malformed_point(point: object) -> None:
+    assert _order_by_position((0, 1, 2, 3), {**POSITIONS, "2": point}) is None
+
+
+def test_position_order_fallback_warns_once_per_device(
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     device = HueDevice(
-        MagicMock(
-            loop=asyncio.get_running_loop(), thread_executor=None, virtuals=MagicMock()
+        MagicMock(),
+        config(
+            pixel_count=4,
+            channel_ids=[0, 1, 2, 3],
+            pixel_lights=WITHOUT_CHANNEL_2,
+            pixel_order="position",
         ),
-        config(),
     )
-    monkeypatch.setattr(HueDevice, "_virtuals_objs", property(_no_virtuals))
-
-    def request(
-        bridge: str,
-        username: str | None,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        if endpoint == "api/user":
-            return [{"error": {"type": 1, "description": "unauthorized user"}}], {}
-        if method == "POST":
-            return [{"success": {"username": "paired", "clientkey": "22" * 16}}], {}
-        if endpoint == "api/config":
-            return {"swversion": "1948086000"}, {}
-        if endpoint == "/auth/v1":
-            assert username == "paired"
-            return dict[str, object](), {"hue-application-id": "new-identity"}
-        if endpoint.endswith(ZONE):
-            return {
-                "data": [
-                    {
-                        "channels": [
-                            {"channel_id": 7, "position": {"x": 0, "y": 0, "z": 0}}
-                        ]
-                    }
-                ]
-            }, {}
-        return {"data": [{"id": ZONE, "metadata": {"name": "Room"}}]}, {}
-
-    monkeypatch.setattr(device, "_https_request", request)
-    await device.async_initialize()
-    stored = device.config.as_dict()
-    assert stored["username"] == "paired"
-    assert stored["clientkey"] == "22" * 16
-    assert stored["hue_application_id"] == "new-identity"
-    await device.async_shutdown()
+    with caplog.at_level("WARNING", logger="ledfx.devices.hue"):
+        assert device._channel_ids() == (0, 1, 2, 3)
+        assert device._channel_ids() == (0, 1, 2, 3)
+    warnings = [r for r in caplog.records if "no usable light positions" in r.message]
+    assert len(warnings) == 1
 
 
-@pytest.mark.parametrize("bad", [None, "1.5", True, float("nan"), float("inf")])
-def test_discovery_rejects_non_numeric_channel_positions(
-    monkeypatch: pytest.MonkeyPatch, bad: object
+@pytest.mark.parametrize(
+    ("pixel_order", "pixel_lights"),
+    [("position", POSITIONS), ("channel", WITHOUT_CHANNEL_2)],
+)
+def test_no_fallback_warning_when_positions_are_used_or_not_wanted(
+    caplog: pytest.LogCaptureFixture, pixel_order: str, pixel_lights: object
 ) -> None:
-    device = HueDevice(MagicMock(), config())
-
-    def request(
-        settings: HueControlSettings,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        if endpoint.endswith(ZONE):
-            position = {"x": 0, "y": bad, "z": 0}
-            return {
-                "data": [{"channels": [{"channel_id": 7, "position": position}]}]
-            }, {}
-        return {"data": [{"id": ZONE, "metadata": {"name": "Room"}}]}, {}
-
-    monkeypatch.setattr(device, "_control_request", request)
-    settings = HueControlSettings("127.0.0.1", "Room", "user", "11" * 16, "app")
-    with pytest.raises(TypeError, match="Invalid Hue channel position"):
-        device._discover(settings)
+    with caplog.at_level("WARNING", logger="ledfx.devices.hue"):
+        channel_order(pixel_order=pixel_order, pixel_lights=pixel_lights)
+    assert "no usable light positions" not in caplog.text
 
 
-def test_config_update_log_omits_credentials(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+def test_position_order_accepts_integer_positions() -> None:
+    assert channel_order(
+        pixel_order="position",
+        channel_ids=[0, 1, 2],
+        pixel_count=3,
+        pixel_lights={"0": [1, 0, 0], "1": [-1, 0, 0], "2": [0, 0, 0]},
+    ) == (1, 2, 0)
+
+
+def test_position_order_applies_to_legacy_configs_without_channel_ids() -> None:
+    device = HueDevice(
+        MagicMock(),
+        HueDevice.Config.model_validate(
+            {
+                "name": "Hue",
+                "ip_address": "127.0.0.1",
+                "group_name": "Room",
+                "pixel_count": 4,
+                "pixel_lights": POSITIONS,
+                "pixel_order": "position",
+            }
+        ),
+    )
+    assert device._channel_ids() == (1, 3, 2, 0)
+
+
+def test_unknown_pixel_order_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        config(pixel_order="random")
+
+
+async def test_changing_pixel_order_reopens_with_sorted_channels(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
 ) -> None:
-    device = HueDevice(MagicMock(), config())
-    monkeypatch.setattr(HueDevice, "_virtuals_objs", property(_no_virtuals))
-    with caplog.at_level("INFO", logger="ledfx.devices"):
-        device.update_config({"username": "secret-user", "clientkey": "ab" * 16})
-    assert "clientkey" in caplog.text
-    assert "secret-user" not in caplog.text
-    assert "ab" * 16 not in caplog.text
+    bridge.channel_positions = {
+        7: {"x": 0.5, "y": 0, "z": 0},
+        12: {"x": -0.5, "y": 0, "z": 0},
+    }
+    device.activate()
+    await settle(device)
+    # The fixture's device was saved with a zone: it keeps bridge order.
+    assert device.config.pixel_order == "channel"
+    assert senders.channel_ids == [(7, 12)]
+
+    device.update_config({"pixel_order": "position"})
+    await settle(device)
+    assert senders.built[0].closed
+    assert senders.channel_ids == [(7, 12), (12, 7)]
+    assert streaming_to(device, senders) is senders.built[1]
+    device.deactivate()
+    await settle(device)

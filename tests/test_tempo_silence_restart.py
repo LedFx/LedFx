@@ -64,18 +64,18 @@ def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
     )
     s = AudioAnalysisSource.__new__(AudioAnalysisSource)
     s._ledfx = fake_ledfx({})
+    s._silence_observer = s._ledfx.audio_service
     s._config = AudioConfig.model_validate({})
     s.initialise_analysis()
     # What _activate_inner sets up for a stream.
     s.delay_queue = None
     s.pre_emphasis = None
-    # pyrefly: ignore[missing-attribute]
     s._phase_vocoder = aubio.pvoc(FFT_SIZE, HOP)
-    # pyrefly: ignore[missing-attribute]
     s._frequency_domain_null = aubio.cvec(FFT_SIZE)
-    # The analysis callback that runs the tracker on every frame.
-    # pyrefly: ignore[read-only]
+    # The analysis callback that runs the tracker on every frame. It returns
+    # the bar phase, which the source drops.
     s._callbacks = [s.bar_oscillator]
+    s._failing_callbacks = set()
     return s
 
 
@@ -91,6 +91,12 @@ def _silence(frames: int) -> list[np.ndarray]:
 def _play(source: AudioAnalysisSource, frames: list[np.ndarray]) -> None:
     for frame in frames:
         source._audio_sample_callback(frame, HOP, None, None)
+
+
+def _recording(source: AudioAnalysisSource) -> _RecordingTempo:
+    """The source's tracker, which the fixture made a _RecordingTempo."""
+    assert isinstance(source._tempo, _RecordingTempo)
+    return source._tempo
 
 
 def _heard_the_music_only(tracker: _RecordingTempo, music: list[np.ndarray]) -> bool:
@@ -109,7 +115,7 @@ def test_the_tracker_hears_the_music_from_its_first_frame(
     music = _music(90)
     _play(source, _silence(silent_frames) + music)
 
-    assert _heard_the_music_only(source._tempo, music)
+    assert _heard_the_music_only(_recording(source), music)
 
 
 def test_silence_after_music_starts_a_fresh_tracker(
@@ -134,12 +140,12 @@ def test_a_short_gap_keeps_the_tracker(source: AudioAnalysisSource) -> None:
     gap = RESTART_FRAMES - 1
     _play(source, music + _silence(gap) + music)
 
-    tracker = source._tempo
+    tracker = _recording(source)
     assert len(tracker.heard) == 2 * len(music) + gap
 
 
 def test_no_beat_is_reported_in_silence(source: AudioAnalysisSource) -> None:
     _play(source, _silence(RESTART_FRAMES * 2))
 
-    assert source._tempo.heard == []
+    assert _recording(source).heard == []
     assert source.bpm_beat_now() is False

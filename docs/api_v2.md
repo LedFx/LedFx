@@ -57,10 +57,18 @@ Behaviour worth knowing:
 - `PATCH` is all-or-nothing: if any part is refused, nothing changes. Arrays in
   a `PATCH` replace the stored array wholesale, so send every item complete.
 - v2 never adjusts a value it was sent. A segment must name a known device and
-  pixels inside it (start not after end; gap devices are exempt from the device
-  and pixel checks), `frequency_min` must be below `frequency_max`, and
-  `rotate` needs more than one row. Anything else is a 422 at the offending
-  field and nothing changes.
+  pixels inside it, start not after end. A `device_id` of `"gap"` names no
+  device: its pixels are the empty cells of a matrix, and only their number
+  counts. A virtual's gaps take at most 262144 pixels together.
+  A segment whose device is gone or did not load stays in the virtual: its
+  pixels count and light nothing, and a `PATCH` may send it back unchanged.
+  `frequency_min` must be below `frequency_max`, and `rotate` needs more than
+  one row. Anything else is a 422 at the offending field and nothing changes.
+- An effect setting that names a virtual (blender's `mask`, `foreground` and
+  `background`, radial's `source_virtual`) takes the id of a virtual there is,
+  or `""` for none. Any other id is a 422 at `body.config.<setting>`. Settings a
+  request leaves out are not checked. `source_virtual` also takes `unknown`,
+  which was its default.
 - Responses show stored values even when they lie outside the bounds v2 accepts
   in a request. A `PATCH` holds only the settings it sends to those bounds: a
   stored value beyond them (v1 and old files can store one) is kept and does not
@@ -99,6 +107,153 @@ Behaviour worth knowing:
 - `PUT …/effect` without a `config` restores the settings the virtual last used
   for the type; if one of them no longer passes the type's checks, that is a 409
   naming the field, and nothing starts.
+
+## What v2 covers
+
+v1 has more than v2 so far. These tables list everything v1 serves and where it
+is in v2. Paths in the v2 column start with `/api/v2`. The plan for what is
+missing is [issue #2370](https://github.com/LedFx/LedFx/issues/2370).
+
+Covered means that v2 can do each thing the v1 call does, sometimes with more
+than one call. The options of a call can differ.
+
+<!-- v1 coverage: start. Written by python -m tests.api_v2.v1_coverage -->
+
+### Still v1 only
+
+| v1 | Planned in v2 |
+|---|---|
+| `GET /api/virtuals` | `GET /virtuals`, `GET /system`. Not there yet: Whether LedFx is paused |
+| `PUT /api/virtuals` | `PATCH /system` |
+| `GET /api/devices` | `GET /devices` |
+| `POST /api/devices` | `POST /devices` |
+| `GET /api/devices/{device_id}` | `GET /devices/{device_id}` |
+| `PUT /api/devices/{device_id}` | `PATCH /devices/{device_id}` |
+| `POST /api/devices/{device_id}` | `POST /devices/{device_id}/activate` |
+| `DELETE /api/devices/{device_id}` | `DELETE /devices/{device_id}` |
+| `GET /api/ping/{device_id}` | `POST /devices/{device_id}/ping` |
+| `GET /api/effects/{effect_id}/presets` | `GET /effects/{effect_type}/presets` |
+| `PUT /api/effects/{effect_id}/presets` | `PATCH /effects/{effect_type}/presets/{preset_id}` |
+| `DELETE /api/effects/{effect_id}/presets` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
+| `DELETE /api/effects/{effect_id}/presets/{preset_id}` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
+| `GET /api/virtuals/{virtual_id}/presets` | `GET /virtuals/{virtual_id}/presets` |
+| `PUT /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/apply-preset` |
+| `POST /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/save-preset` |
+| `GET /api/scenes` | `GET /scenes` |
+| `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate` |
+| `POST /api/scenes` | `POST /scenes`, `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/snapshot` |
+| `DELETE /api/scenes` | `DELETE /scenes/{scene_id}` |
+| `GET /api/scenes/{scene_id}` | `GET /scenes/{scene_id}` |
+| `DELETE /api/scenes/{scene_id}` | `DELETE /scenes/{scene_id}` |
+| `GET /api/playlists` | `GET /playlists` |
+| `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/prev` |
+| `POST /api/playlists` | `POST /playlists`, `PUT /playlists/{playlist_id}` |
+| `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
+| `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
+| `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
+| `GET /api/venues` | `GET /venues` |
+| `POST /api/venues` | `POST /venues` |
+| `GET /api/venues/{venue_id}` | `GET /venues/{venue_id}` |
+| `PUT /api/venues/{venue_id}` | `PATCH /venues/{venue_id}`, `PUT /venues/{venue_id}/virtuals/{virtual_id}`, `DELETE /venues/{venue_id}/virtuals/{virtual_id}` |
+| `DELETE /api/venues/{venue_id}` | `DELETE /venues/{venue_id}` |
+| `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
+| `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
+| `GET /api/colors` | `GET /colors`, `GET /gradients` |
+| `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
+| `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
+| `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
+| `GET /api/config` | `GET /config`, `GET /config/export` |
+| `PUT /api/config` | `PATCH /config`, `POST /system/restart` |
+| `POST /api/config` | `POST /config/import`, `POST /system/restart` |
+| `DELETE /api/config` | `POST /config/reset`, `POST /system/restart` |
+| `GET /api/audio/devices` | `GET /audio/devices` |
+| `PUT /api/audio/devices` | `PATCH /config` |
+| `GET /api/schemas` | `GET /schemas` |
+| `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
+| `GET /api/integrations` | `GET /integrations` |
+| `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
+| `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
+| `DELETE /api/integrations` | `DELETE /integrations/{integration_id}` |
+| `GET /api/integrations/spotify/{integration_id}` | `GET /integrations/{integration_id}/triggers` |
+| `PUT /api/integrations/spotify/{integration_id}` | `PATCH /integrations/{integration_id}/triggers/{trigger_id}` |
+| `POST /api/integrations/spotify/{integration_id}` | `POST /integrations/{integration_id}/triggers` |
+| `DELETE /api/integrations/spotify/{integration_id}` | `DELETE /integrations/{integration_id}/triggers/{trigger_id}` |
+| `GET /api/integrations/qlc/{integration_id}` | `GET /integrations/{integration_id}/listeners`, `GET /integrations/{integration_id}/widgets`, `GET /integrations/{integration_id}/event-types` |
+| `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
+| `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
+| `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
+| `GET /api/assets` | `GET /assets` |
+| `POST /api/assets` | `POST /assets` |
+| `DELETE /api/assets` | `DELETE /assets` |
+| `GET /api/assets_fixed` | `GET /assets` |
+| `GET /api/assets/download` | `GET /images/content` |
+| `GET /api/assets/thumbnail` | `GET /images/thumbnail` |
+| `POST /api/get_gif_frames` | `GET /images/frames` |
+| `GET /api/cache/images` | `GET /image-cache` |
+| `DELETE /api/cache/images` | `DELETE /image-cache` |
+| `POST /api/cache/images/refresh` | `POST /image-cache/refresh` |
+| `GET /api/find_devices` | `POST /discovery/{kind}`, `POST /devices` |
+| `POST /api/find_devices` | `POST /discovery/{kind}`, `POST /devices` |
+| `GET /api/find_lifx` | `POST /discovery/{kind}`, `POST /devices` |
+| `POST /api/find_lifx` | `POST /discovery/{kind}` |
+| `GET /api/find_openrgb` | `POST /discovery/{kind}` |
+| `POST /api/find_openrgb` | `POST /discovery/{kind}` |
+| `GET /api/find_launchpad` | `POST /discovery/{kind}` |
+| `GET /api/sendspin/discover` | `POST /discovery/{kind}` |
+| `POST /api/get_nanoleaf_token` | `POST /discovery/{kind}` |
+| `GET /api/info` | `GET /system`. Not there yet: All but the name and version: the features, the config error, the silence scene, the URL and the build |
+| `GET /api/check_for_updates` | `GET /system/updates` |
+| `POST /api/power` | `POST /system/shutdown`, `POST /system/restart` |
+| `PUT /api/notify` | `POST /notifications` |
+| `POST /api/log` | `POST /logs` |
+| `GET /api/clients` | `GET /clients` |
+| `GET /api/comports` | `GET /serial-ports` |
+| `GET /api/now-playing` | `GET /now-playing` |
+| `PUT /api/now-playing` | `PATCH /now-playing` |
+| `GET /api/sendspin/servers` | `GET /sendspin-servers` |
+| `POST /api/sendspin/servers` | `POST /sendspin-servers` |
+| `PUT /api/sendspin/servers/{server_id}` | `PATCH /sendspin-servers/{server_id}` |
+| `DELETE /api/sendspin/servers/{server_id}` | `DELETE /sendspin-servers/{server_id}` |
+| `GET /api/websocket` | The v2 websocket (not designed yet) |
+| `GET /api/log` | The v2 websocket (not designed yet) |
+
+### Covered by v2
+
+| v1 | v2 |
+|---|---|
+| `POST /api/virtuals` | `POST /virtuals`, `PATCH /virtuals/{virtual_id}` |
+| `GET /api/virtuals/{virtual_id}` | `GET /virtuals/{virtual_id}` |
+| `PUT /api/virtuals/{virtual_id}` | `PATCH /virtuals/{virtual_id}` |
+| `POST /api/virtuals/{virtual_id}` | `PATCH /virtuals/{virtual_id}` |
+| `DELETE /api/virtuals/{virtual_id}` | `DELETE /virtuals/{virtual_id}` |
+| `GET /api/virtuals/{virtual_id}/effects` | `GET /virtuals/{virtual_id}/effect`, `GET /virtuals/{virtual_id}/effects` |
+| `PUT /api/virtuals/{virtual_id}/effects` | `PATCH /virtuals/{virtual_id}/effect`, `PUT /virtuals/{virtual_id}/effect`, `POST /virtuals/{virtual_id}/effect/randomize`, `POST /virtuals/{virtual_id}/effect/reset` |
+| `POST /api/virtuals/{virtual_id}/effects` | `PUT /virtuals/{virtual_id}/effect`, `POST /virtuals/{virtual_id}/effect/randomize` |
+| `DELETE /api/virtuals/{virtual_id}/effects` | `DELETE /virtuals/{virtual_id}/effect` |
+| `POST /api/virtuals/{virtual_id}/effects/delete` | `DELETE /virtuals/{virtual_id}/effects/{effect_type}` |
+| `GET /api/virtuals/{virtual_id}/fallback` | `POST /virtuals/{virtual_id}/fallback` |
+| `PUT /api/effects` | `POST /virtuals/clear-effects`, `POST /virtuals/apply-config`, `POST /virtuals/set-effect` |
+| `PUT /api/virtuals_tools` | `POST /virtuals/force-color`, `DELETE /virtuals/oneshot` |
+| `POST /api/virtuals_tools` | `POST /virtuals/oneshot` |
+| `PUT /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/force-color`, `PUT /virtuals/{virtual_id}/calibration`, `PUT /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/oneshot`, `POST /virtuals/{virtual_id}/copy-effect` |
+| `POST /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/oneshot` |
+
+### Not carried over
+
+| v1 | Why |
+|---|---|
+| `GET /api/effects` | `GET /virtuals` shows the effect that each virtual runs |
+| `GET /api/virtuals_tools` | It only lists tool names, and in v2 each tool is a path of its own |
+| `GET /api/virtuals_tools/{virtual_id}` | It only lists tool names, and in v2 each tool is a path of its own |
+| `DELETE /api/virtuals/{virtual_id}/presets` | It deletes no preset: it clears the effect, as `DELETE /virtuals/{virtual_id}/effect` does |
+| `GET /api/schema` | The old schema format; `GET /api/schemas` replaced it in v1 already |
+| `POST /api/assets/download` | The same as its GET |
+| `POST /api/assets/thumbnail` | The same as its GET |
+| `POST /api/clients` | A client reaches the other clients over the websocket |
+
+<!-- v1 coverage: end -->
+
+## Reference
 
 <iframe src="_static/api-v2/index.html" title="LedFx API v2 reference"
         style="width: 100%; height: 80vh; border: 0;"></iframe>

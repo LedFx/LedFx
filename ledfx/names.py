@@ -1,0 +1,128 @@
+"""Names: the labels users give their devices, virtuals, scenes, presets,
+playlists and integrations.
+
+A name is unique within its kind, compared ignoring case and surrounding
+spaces: "Kitchen" and " kitchen " are the same name. A device and a
+virtual are different kinds, so a device and its own virtual share their
+name. Only creating and renaming check it: a stored config that already
+holds two such names loads as it is.
+
+A name may not be blank either: nothing but spaces can't be read or chosen
+in a list. That too is only checked when creating and renaming.
+"""
+
+from collections.abc import Iterable, Mapping
+
+from typing_extensions import override
+
+from ledfx.errors import Conflict, Invalid
+
+# Where a clash is reported: the name inside a config object (virtuals,
+# devices), or at the top of the request body (scenes, playlists).
+NAME_IN_CONFIG: tuple[str, ...] = ("body", "config", "name")
+NAME_IN_BODY: tuple[str, ...] = ("body", "name")
+
+
+def comparable_name(name: str) -> str:
+    """The form names are compared in: without surrounding spaces, and
+    casefolded."""
+    return name.strip().casefold()
+
+
+def is_same_name(first: str, second: str) -> bool:
+    """Whether two names are the same, ignoring case and surrounding
+    spaces."""
+    return comparable_name(first) == comparable_name(second)
+
+
+def is_blank(name: str) -> bool:
+    """Whether a name holds nothing but spaces."""
+    return name.strip() == ""
+
+
+def keeps_its_name(stored_name: str, name: str) -> bool:
+    """Whether name, given to something called stored_name, keeps its
+    name: unchanged, or with only its case or surrounding spaces changed.
+    A stored blank name is kept only as it is."""
+    if name == stored_name:
+        return True
+    return not is_blank(name) and is_same_name(stored_name, name)
+
+
+def ensure_unique_name(
+    kind: str,
+    name: str,
+    existing: Mapping[str, str],
+    exclude_id: str | None = None,
+    *,
+    loc: tuple[str | int, ...] = NAME_IN_CONFIG,
+) -> None:
+    """Raise Invalid when name is blank, and NameInUse when a {kind} other
+    than exclude_id is already called name.
+
+    existing maps the id of each {kind} to its name. exclude_id is the one
+    being renamed, which may keep its name or change its case, even when it
+    was stored before names were checked: blank, or with the name of
+    another. A stored blank name may only be kept as it is."""
+    if (
+        exclude_id is not None
+        and exclude_id in existing
+        and keeps_its_name(existing[exclude_id], name)
+    ):
+        return
+    if is_blank(name):
+        raise Invalid(f"{_with_article(kind)} needs a name", loc=loc)
+    for other_id, other_name in existing.items():
+        if other_id != exclude_id and is_same_name(other_name, name):
+            raise NameInUse(kind, other_id, other_name, loc=loc)
+
+
+def _with_article(kind: str) -> str:
+    article = "An" if kind[0] in "aeiou" else "A"
+    return f"{article} {kind}"
+
+
+class NameInUse(Conflict):
+    """A name that the {kind} holder_id, called holder_name, already has.
+
+    The detail, which v2 answers, is a sentence for people. str(), which v1
+    answers and the log shows, adds the holder's id to it."""
+
+    def __init__(
+        self,
+        kind: str,
+        holder_id: str,
+        holder_name: str,
+        *,
+        loc: tuple[str | int, ...] = NAME_IN_CONFIG,
+    ) -> None:
+        super().__init__(
+            f'{_with_article(kind)} called "{holder_name}" already exists', loc=loc
+        )
+        self.kind = kind
+        self.holder_id = holder_id
+        self.holder_name = holder_name
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.detail} ({self.holder_id})"
+
+    def __reduce__(self):
+        return (
+            type(self),
+            (self.kind, self.holder_id, self.holder_name),
+            self.__dict__,
+        )
+
+
+def first_free_name(name: str, taken: Iterable[str]) -> str:
+    """name, or the first of "name (2)", "name (3)", ... that is not the
+    same as any name in taken. For names LedFx picks itself, such as a
+    device's part or a discovered device, where refusing would lose it."""
+    taken_names = {comparable_name(other) for other in taken}
+    candidate = name
+    number = 2
+    while comparable_name(candidate) in taken_names:
+        candidate = f"{name} ({number})"
+        number += 1
+    return candidate

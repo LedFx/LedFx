@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from typing import get_args
 
 import pytest
 from annotated_types import MaxLen
@@ -16,6 +17,7 @@ from ledfx.api.v2.models.plugins import (
     PluginKind,
     UnknownPlugin,
     effect_config_partial_union,
+    effect_config_union,
     effect_state,
     effect_state_union,
     plugin_variant,
@@ -131,6 +133,12 @@ def test_the_partial_union_accepts_any_subset() -> None:
     adapter: TypeAdapter[object] = TypeAdapter(effect_config_partial_union())
     adapter.validate_json("{}", strict=True)
     adapter.validate_json('{"speed": 2.0}', strict=True)
+
+
+def test_the_partial_union_reuses_variants_with_nothing_required() -> None:
+    # Every effect setting has a default, so each variant already takes any
+    # subset: the PATCH body documents the variants, not a copy of each.
+    assert get_args(effect_config_partial_union()) == get_args(effect_config_union())
 
 
 def test_effect_state_of_a_registered_type_keeps_declared_keys() -> None:

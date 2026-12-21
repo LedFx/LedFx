@@ -152,7 +152,7 @@ def _legacy_object(
                 prop = _legacy_value(raw, defs)
             except ValueError as exc:
                 raise ValueError(f"{schema.get('title')}.{name}: {exc}") from exc
-        prop["title"] = generate_title(name)
+        prop["title"] = raw.get("title", generate_title(name))
         if "description" in raw:
             prop["description"] = raw["description"]
         if not raw.get(X_OMIT_DEFAULT):

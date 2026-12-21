@@ -222,7 +222,11 @@ def effect_config_union() -> object:
 
 def _partial(variant: type[BaseModel]) -> type[BaseModel]:
     """variant with every field optional: the same annotations and checks (so
-    null stays refused), no null branch in the schema (as Partial[M])."""
+    null stays refused), no null branch in the schema (as Partial[M]). A
+    variant with no required field already takes any subset, and is reused
+    rather than copied (#2025)."""
+    if not any(info.is_required() for info in variant.model_fields.values()):
+        return variant
     fields: dict[str, tuple[object, object]] = {}
     for name, info in variant.model_fields.items():
         optional = copy.copy(info)

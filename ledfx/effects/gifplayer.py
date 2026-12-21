@@ -1,7 +1,7 @@
 import logging
 import os
 
-from PIL import Image
+from PIL import Image, ImageSequence
 from pydantic import Field
 
 from ledfx.configuration.fields import CoercedInt
@@ -9,7 +9,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.effects.gifbase import GifBase
 from ledfx.effects.twod import Twod
-from ledfx.utils import open_gif
+from ledfx.effects.utils.image_asset import ImageAsset, LoadedImage
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ class GifPlayer(Twod, GifBase):
         "background_mode",
     ]
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + ["blur", "resize_method"]
-    DEFAULT_GIF_PATH = f"{os.path.join(LEDFX_ASSETS_PATH, 'animated.gif')}"
+    DEFAULT_GIF_PATH = os.path.join(LEDFX_ASSETS_PATH, "animated.gif")
 
     class Config(Twod.Config, GifBase.Config):
         image_location: str = Field("", description="Load GIF from URL/local file")
@@ -37,14 +37,24 @@ class GifPlayer(Twod, GifBase):
     config = TypedConfig(Config)
 
     def __init__(self, ledfx, config):
+        # Before super().__init__, whose first config_updated uses it.
+        self.image = ImageAsset(ledfx, self, self.DEFAULT_GIF_PATH)
+        self.loaded: LoadedImage | None = None
+        self.frames: list[Image.Image] = []  # none until the GIF arrives
         super().__init__(ledfx, config)
 
     def config_updated(self, config):
         super().config_updated(config)
         self.gif_fps = self.config.gif_fps
         self.bounce = self.config.bounce
-        self.frames = []
-        self.current_frame = 0
+        self.init = True
+        self.image.try_a_failed_location_again()
+
+    def image_loaded(self, loaded: LoadedImage) -> None:
+        """Loop, holding self.lock: play the new GIF from the next frame."""
+        if self.loaded is not None:
+            self.loaded.close()
+        self.loaded = loaded
         self.init = True
 
     def audio_data_updated(self, data):
@@ -53,28 +63,18 @@ class GifPlayer(Twod, GifBase):
 
     def do_once(self):
         super().do_once()
-
-        gif_path = self.config.image_location
-        config_dir = self._ledfx.config_dir
-        # If for some unknown reason the url_path is blank (someone saved a preset with no string)/
-        if gif_path == "":
-            # Show animated LedFx logo
-            self.gif = open_gif(self.DEFAULT_GIF_PATH, config_dir=config_dir)
-        else:
-            # Try to open the url
-            self.gif = open_gif(gif_path, config_dir=config_dir)
-        # If the URL doesn't work
-        if self.gif is None:
-            # Show the animated LedFx logo
-            self.gif = open_gif(self.DEFAULT_GIF_PATH, config_dir=config_dir)
-
-        self.process_gif()
-        # Seed the frame data with the first frame
-        self.frame_data = self.frames[0]
+        # Blank or empty: the animated LedFx logo.
+        self.image.request(self.config.image_location)
+        if self.loaded is not None:  # until the GIF arrives, draw nothing
+            self.process_gif(self.loaded.image)
+            # Seed the frame data with the first frame
+            self.frame_data = self.frames[0]
         self.gif_frame_duration = 1 / self.gif_fps
         self.last_frame_time = self.now
 
     def draw(self):
+        if not self.frames:
+            return  # the GIF has not arrived yet: a blank frame
         self.step_gif_if_time_elapsed()
         self.matrix.paste(self.frame_data)
 
@@ -100,12 +100,13 @@ class GifPlayer(Twod, GifBase):
             self.frame_data = self.frames[self.current_frame]
             self.last_frame_time = self.now
 
-    def process_gif(self):
+    def process_gif(self, gif: Image.Image) -> None:
         """
         Process the GIF frames and store them in the frames object.
 
         This method iterates over each frame of the GIF, applies necessary transformations,
-        and stores the processed frames.
+        and stores the processed frames. The GIF stays open: do_once re-runs
+        on matrix/rotation changes and processes it again.
 
         Returns:
             None
@@ -113,11 +114,10 @@ class GifPlayer(Twod, GifBase):
         # do_once re-runs on matrix/rotation changes; start from an empty frame list.
         self.frames = []
         self.current_frame = 0
-        black_background = Image.new("RGBA", self.gif.size, (0, 0, 0))
+        black_background = Image.new("RGBA", gif.size, (0, 0, 0))
         # For every frame
-        for frame_index in range(self.gif.n_frames):
-            self.gif.seek(frame_index)
-            raw_frame_data = self.gif.convert("RGBA")
+        for frame in ImageSequence.Iterator(gif):
+            raw_frame_data = frame.convert("RGBA")
             # We need to alpha composite to change the white to black for transparent pixels
             composite_frame_data = Image.alpha_composite(
                 black_background, raw_frame_data
@@ -129,5 +129,3 @@ class GifPlayer(Twod, GifBase):
             )
             # Add the frame to our frames object
             self.frames.append(final_frame_data)
-        # Close image
-        self.gif.close()

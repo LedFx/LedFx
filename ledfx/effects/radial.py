@@ -30,9 +30,9 @@ class Radial2d(Twod):
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []
 
     class Config(Twod.Config):
-        source_virtual: Annotated[str, FromSource("virtuals", legacy=True)] = Field(
-            "unknown", description="The virtual from which to source the 1d pixels"
-        )
+        source_virtual: Annotated[
+            str, FromSource("virtuals", legacy=True, former_unset="unknown")
+        ] = Field("", description="The virtual from which to source the 1d pixels")
         edges: CoercedInt = Field(0, description="Edges count of mapping", ge=0, le=8)
         x_offset: CoercedFloat = Field(
             0.5, description="X offset for center point", ge=0.0, le=1.0

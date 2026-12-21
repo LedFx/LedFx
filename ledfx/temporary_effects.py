@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.effects import Effect
+from ledfx.effects import Effect, settings_without_virtual
 from ledfx.events import EffectCycleCompleteEvent, Event
 from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
 
@@ -157,6 +157,22 @@ class TemporaryEffects:
         running = self._running_on(virtual)
         if running is not None:
             self._forget(running)
+
+    def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
+        """virtual_id was deleted: the effects to bring back no longer name
+        it in their settings, which take their defaults. Loop only."""
+        assert_loop_thread(self._loop)
+        for temporary in self._running.values():
+            previous = temporary.previous
+            if previous is None:
+                continue
+            changes = settings_without_virtual(
+                type(previous.config), previous.config.as_dict(), virtual_id
+            )
+            if changes:
+                temporary.previous = PreviousEffect(
+                    type=previous.type, config=previous.config.with_values(**changes)
+                )
 
     def set_resume_active(self, virtual: Virtual, active: bool) -> None:
         """virtual was paused or resumed while its temporary effect runs:

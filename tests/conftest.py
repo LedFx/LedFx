@@ -6,8 +6,12 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+from collections.abc import Iterator
+from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 import requests
@@ -18,12 +22,22 @@ from lifx_emulator.repositories import DeviceRepository
 
 from tests.test_definitions.all_effects import get_ledfx_effects
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
+from tests.test_utilities import loopback_guard
 from tests.test_utilities.consts import BASE_PORT, SERVER_PATH
+from tests.test_utilities.running_ledfx import LISTENING
 from tests.test_utilities.test_utils import TEST_CONFIG_DIR
 
 # Every v2 response is checked against its declared type and status. Set
 # before the LedFx subprocess starts, so the live server checks too.
 os.environ["LEDFX_API_VALIDATE_RESPONSES"] = "1"
+
+# Nothing the tests do may reach another machine. LedFx processes that they
+# start inherit the variable, and guard themselves (guarded_ledfx.py).
+_refusals_fd, _refusals_path = tempfile.mkstemp(prefix="ledfx-refused-traffic-")
+os.close(_refusals_fd)
+os.environ[loopback_guard.RECORD_VARIABLE] = _refusals_path
+_refused_traffic = loopback_guard.RefusedTraffic(Path(_refusals_path))
+loopback_guard.install()
 
 # The live LedFx child process, and where its stdout and stderr go
 ledfx: subprocess.Popen[bytes] | None = None
@@ -171,6 +185,13 @@ def _on_sigterm(signum: int, frame: object) -> None:
 atexit.register(_reap_ledfx, 0)  # last resort; a no-op after a clean finish
 
 
+def _has_its_port() -> bool:
+    """Whether the LedFx started here listens on BASE_PORT. If another one took
+    the port first, that one answers the tests, and is stopped after them."""
+    with open(LEDFX_OUT, encoding="utf-8", errors="replace") as f:
+        return LISTENING in f.read()
+
+
 def _wait_until_ready(proc: subprocess.Popen[bytes], timeout: float = 60) -> None:
     """Poll /api/info until LedFx answers; fail at once if the child dies."""
     deadline = time.monotonic() + timeout
@@ -180,7 +201,10 @@ def _wait_until_ready(proc: subprocess.Popen[bytes], timeout: float = 60) -> Non
                 f"LedFx exited with code {proc.returncode} before it was ready"
             )
         try:
-            if requests.get(f"http://{SERVER_PATH}/api/info", timeout=2).ok:
+            if (
+                _has_its_port()
+                and requests.get(f"http://{SERVER_PATH}/api/info", timeout=2).ok
+            ):
                 return
         except requests.RequestException:
             pass
@@ -215,7 +239,7 @@ def _start_ledfx() -> None:
             [
                 sys.executable,
                 "-m",
-                "ledfx",
+                "tests.test_utilities.guarded_ledfx",
                 "-p",
                 f"{BASE_PORT}",
                 "--offline",
@@ -234,6 +258,33 @@ def _start_ledfx() -> None:
     all_effects = get_ledfx_effects()
     audio_configs = get_ledfx_audio_configs()
     # To add another test group, add it here, and then in test_apis.py
+
+
+@pytest.fixture
+def refused_traffic() -> loopback_guard.RefusedTraffic:
+    """For the tests of the guard, which expect a refusal."""
+    return _refused_traffic
+
+
+def _describe(refusals: list[str]) -> str:
+    return "\n".join(["Tests may not reach other machines, and one tried:", *refusals])
+
+
+@pytest.fixture(autouse=True)
+def stays_on_this_machine() -> Iterator[None]:
+    """Fails a test during which something tried to reach another machine."""
+    yield
+    if refusals := _refused_traffic.take():
+        pytest.fail(_describe(refusals), pytrace=False)
+
+
+@pytest.fixture
+def finds_no_album_art(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A new track's album art is looked up at musicbrainz.org: find none."""
+    monkeypatch.setattr(
+        "ledfx.nowplaying.album_art.musicbrainz.MusicBrainzArtProvider.resolve",
+        AsyncMock(return_value=None),
+    )
 
 
 def pytest_report_header(config: pytest.Config) -> str:
@@ -288,6 +339,11 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         _reap_ledfx(0)
         _stop_lifx_emulator()
         faulthandler.cancel_dump_traceback_later()
+    refusals = _refused_traffic.take()
+    os.unlink(_refusals_path)
+    if refusals:  # after the last test, by the live LedFx, say
+        print("\n" + _describe(refusals), file=sys.stderr)
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
     if problem:
         print("\n" + _ledfx_diagnostics(problem), file=sys.stderr)
     elif exitstatus == 0 and "LEDFX_TEST_CONFIG_DIR" not in os.environ:

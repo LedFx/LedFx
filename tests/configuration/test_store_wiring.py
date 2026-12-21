@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.core import LedFxCore
@@ -21,54 +22,42 @@ def test_create_backup_keeps_move_semantics_for_clear_config(tmp_path: Path) -> 
     assert len(backups) == 1 and backups[0].endswith(".json")
 
 
-def test_mqtt_on_message_runs_handler_on_loop() -> None:
+def test_mqtt_callbacks_run_their_handlers_on_loop() -> None:
     # The paho thread must not touch config directly. on_connect
     # iterates devices, virtuals and scenes, and runs on every reconnect, so it
     # hops to the loop too.
-    from ledfx.integrations.mqtt_hass import MQTT_HASS
+    from paho.mqtt.client import ConnectFlags
+    from paho.mqtt.packettypes import PacketTypes
+    from paho.mqtt.reasoncodes import ReasonCode
 
-    integration = MQTT_HASS.__new__(MQTT_HASS)
-    integration._active = False  # Integration.__del__ reads it
-    integration._ledfx = MagicMock()
+    from ledfx.integrations.mqtt import MqttClient
+
+    loop = MagicMock()
+    on_connected, on_message = MagicMock(), MagicMock()
+    owner = MqttClient(loop, on_connected, on_message)
     client, msg = MagicMock(), MagicMock()
-    MQTT_HASS.on_message(integration, client, None, msg)
-    MQTT_HASS.on_connect(integration, client, None, {}, 0)
-    calls = integration._ledfx.loop.call_soon_threadsafe.call_args_list
-    assert [c.args for c in calls] == [
-        (integration._handle_message, msg),
-        (integration._handle_connect, client, 0),
-    ]
-    client.subscribe.assert_not_called()  # nothing ran on the paho thread
-
-
-def test_plain_mqtt_callbacks_run_on_loop() -> None:
-    from ledfx.integrations.mqtt import MQTT
-
-    integration = MQTT.__new__(MQTT)
-    integration._active = False  # Integration.__del__ reads it
-    integration._ledfx = MagicMock()
-    client, msg = MagicMock(), MagicMock()
-    MQTT.on_message(integration, client, None, msg)
-    MQTT.on_connect(integration, client, None, {}, 0)
-    calls = integration._ledfx.loop.call_soon_threadsafe.call_args_list
-    assert calls[0].args == (integration._handle_message, msg)
-    assert calls[1].args == (integration._handle_connect, client, 0)
+    owner.on_message(client, None, msg)
+    accepted = ReasonCode(PacketTypes.CONNACK, "Success")
+    owner.on_connect(client, None, ConnectFlags(session_present=False), accepted, None)
+    # Each was handed to the loop with what paho reported, and nothing ran
+    # on the paho thread.
+    handed_over = [call.args[1:] for call in loop.call_soon_threadsafe.call_args_list]
+    assert handed_over == [(client, msg), (client, accepted)]
+    on_connected.assert_not_called()
+    on_message.assert_not_called()
 
 
 def test_mqtt_callback_after_loop_closed_is_dropped(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     # paho 2.1 re-raises callback exceptions, which would kill its thread.
-    from ledfx.integrations.mqtt_hass import MQTT_HASS
+    from ledfx.integrations.mqtt import MqttClient
 
-    integration = MQTT_HASS.__new__(MQTT_HASS)
-    integration._active = False  # Integration.__del__ reads it
-    integration._ledfx = MagicMock()
-    integration._ledfx.loop.call_soon_threadsafe.side_effect = RuntimeError(
-        "Event loop is closed"
-    )
+    loop = MagicMock()
+    loop.call_soon_threadsafe.side_effect = RuntimeError("Event loop is closed")
+    owner = MqttClient(loop, MagicMock(), MagicMock())
     with caplog.at_level("DEBUG", logger="ledfx.loop_thread"):
-        MQTT_HASS.on_message(integration, MagicMock(), None, MagicMock())
+        owner.on_message(MagicMock(), None, MagicMock())
     assert any("Event loop closed" in r.getMessage() for r in caplog.records)
 
 
@@ -81,6 +70,7 @@ async def test_shutdown_flush_survives_stop_failure() -> None:
     core.audio_device_monitor = None
     core._smtc_now_playing = None
     core._mpris_now_playing = None
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock(side_effect=RuntimeError("boom")))
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
@@ -106,6 +96,7 @@ async def test_shutdown_completes_when_flush_raises() -> None:
     core.audio_device_monitor = None
     core._smtc_now_playing = None
     core._mpris_now_playing = None
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()

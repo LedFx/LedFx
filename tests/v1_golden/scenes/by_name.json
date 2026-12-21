@@ -1,0 +1,102 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/scenes/Plain",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/scenes",
+      {
+        "id": "Plain",
+        "action": "activate"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/scenes",
+      {
+        "id": "Plain",
+        "action": "deactivate"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/scenes",
+      {
+        "id": "Plain",
+        "action": "activate_in",
+        "ms": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/scenes",
+      {
+        "id": "Plain",
+        "action": "rename",
+        "name": "Renamed"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "id": "Plain",
+        "name": "Renamed"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene with id 'Plain' does not exist. To create a new scene, omit the 'id' field.\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/scenes",
+      {
+        "id": "Plain"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/scenes/Plain",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene not found\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/scenes/plain",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}}}"
+  }
+]

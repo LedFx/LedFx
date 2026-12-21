@@ -1,10 +1,12 @@
 """The superflux onset method and the low-latency peak picker."""
 
+import typing
+
 import pytest
 from pydantic import ValidationError
 
-from ledfx.api.utils import PERMITTED_KEYS
-from ledfx.configuration.models import AudioConfig
+from ledfx.configuration.models import AudioAnalysisConfig, AudioConfig
+from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import (
     LOW_LATENCY_THRESHOLDS,
@@ -28,8 +30,8 @@ class _FakeOnset:
         self.params = params
         self.low_latency_calls: list[int] = []
         self.threshold: float | None = None
-        # As in aubio: the low-latency picker is on by default for superflux.
-        self.low_latency = int(method == "superflux")
+        # aubio's own default picker; LedFx's choice must not depend on it.
+        self.low_latency = 0
 
     def set_threshold(self, threshold: float) -> int:
         self.threshold = threshold
@@ -44,6 +46,12 @@ class _FakeOnset:
 
     def get_low_latency(self) -> int:
         return self.low_latency
+
+
+def _fake(onset: object) -> _FakeOnset:
+    """An onset create_onset built after _use made aubio.onset a _FakeOnset."""
+    assert isinstance(onset, _FakeOnset)
+    return onset
 
 
 def _use(monkeypatch: pytest.MonkeyPatch, onset_class: type[_FakeOnset]) -> None:
@@ -83,21 +91,49 @@ def test_onset_low_latency_is_settable_through_the_api() -> None:
 # ---- create_onset -------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("low_latency", "calls"), [("auto", []), ("on", [1]), ("off", [0])]
+class _FakeOnsetPickerOn(_FakeOnset):
+    """An aubio whose own default is the low-latency picker for every method."""
+
+    def __init__(self, method: str, *params: int) -> None:
+        super().__init__(method, *params)
+        self.low_latency = 1
+
+
+ONSET_METHODS: tuple[str, ...] = typing.get_args(
+    AudioAnalysisConfig.model_fields["onset_method"].annotation
 )
-@pytest.mark.parametrize("method", ["hfc", "superflux"])
-def test_low_latency_is_set_only_when_chosen(
-    monkeypatch: pytest.MonkeyPatch, method: str, low_latency: str, calls: list[int]
+
+
+@pytest.mark.parametrize("fake", [_FakeOnset, _FakeOnsetPickerOn])
+@pytest.mark.parametrize("method", ONSET_METHODS)
+def test_auto_uses_the_low_latency_picker_but_for_energy_and_wphase(
+    monkeypatch: pytest.MonkeyPatch, method: str, fake: type[_FakeOnset]
 ) -> None:
-    _use(monkeypatch, _FakeOnset)
+    """As aubio-ledfx 0.6.0 does, whatever the installed aubio's default."""
+    _use(monkeypatch, fake)
 
-    onset = create_onset(method, low_latency, *FFT_PARAMS)
+    onset = _fake(create_onset(method, "auto", *FFT_PARAMS))
 
-    assert isinstance(onset, _FakeOnset)
     assert onset.method == method
-    assert onset.params == FFT_PARAMS
-    assert onset.low_latency_calls == calls
+    assert onset.get_low_latency() == int(method not in {"energy", "wphase"})
+
+
+@pytest.mark.parametrize("fake", [_FakeOnset, _FakeOnsetPickerOn])
+@pytest.mark.parametrize(("low_latency", "enable"), [("on", 1), ("off", 0)])
+@pytest.mark.parametrize("method", ONSET_METHODS)
+def test_an_explicit_setting_overrides_auto(
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    low_latency: str,
+    enable: int,
+    fake: type[_FakeOnset],
+) -> None:
+    _use(monkeypatch, fake)
+
+    onset = _fake(create_onset(method, low_latency, *FFT_PARAMS))
+
+    assert onset.low_latency_calls == [enable]
+    assert onset.get_low_latency() == enable
 
 
 def test_analysis_builds_its_onset_detector_with_create_onset(
@@ -128,7 +164,7 @@ def test_low_latency_picker_gets_its_threshold_for_the_window(
 ) -> None:
     _use(monkeypatch, _FakeOnset)
 
-    onset = create_onset(method, "on", window, HOP, MIC_RATE, {method: 9.0})
+    onset = _fake(create_onset(method, "on", window, HOP, MIC_RATE, {method: 9.0}))
 
     assert onset.low_latency_calls == [1]
     assert onset.threshold == LOW_LATENCY_THRESHOLDS[window][method]
@@ -139,11 +175,11 @@ def test_superflux_auto_gets_the_low_latency_threshold(
 ) -> None:
     _use(monkeypatch, _FakeOnset)
 
-    onset = create_onset("superflux", "auto", 1024, HOP, MIC_RATE)
+    onset = _fake(create_onset("superflux", "auto", 1024, HOP, MIC_RATE))
 
     # superflux never runs with a window shorter than SUPERFLUX_MIN_WINDOW.
     assert onset.params == (SUPERFLUX_MIN_WINDOW, HOP, MIC_RATE)
-    assert onset.low_latency_calls == []
+    assert onset.get_low_latency() == 1
     assert onset.threshold == LOW_LATENCY_THRESHOLDS[SUPERFLUX_MIN_WINDOW]["superflux"]
 
 
@@ -155,8 +191,8 @@ def test_default_picker_takes_the_given_threshold_for_the_built_method(
     _use(monkeypatch, _FakeOnset)
     thresholds = {"hfc": 0.5, "superflux": 0.7}
 
-    hfc = create_onset("hfc", "off", 1024, HOP, MIC_RATE, thresholds)
-    superflux = create_onset("superflux", "off", 1024, HOP, MIC_RATE, thresholds)
+    hfc = _fake(create_onset("hfc", "off", 1024, HOP, MIC_RATE, thresholds))
+    superflux = _fake(create_onset("superflux", "off", 1024, HOP, MIC_RATE, thresholds))
 
     assert hfc.threshold == 0.5
     assert superflux.method == "superflux"
@@ -168,8 +204,8 @@ def test_default_picker_without_thresholds_keeps_aubios(
 ) -> None:
     _use(monkeypatch, _FakeOnset)
 
-    assert create_onset("hfc", "auto", *FFT_PARAMS).threshold is None
-    assert create_onset("hfc", "off", *FFT_PARAMS).threshold is None
+    assert _fake(create_onset("wphase", "auto", *FFT_PARAMS)).threshold is None
+    assert _fake(create_onset("hfc", "off", *FFT_PARAMS)).threshold is None
 
 
 @pytest.mark.parametrize(

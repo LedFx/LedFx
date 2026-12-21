@@ -1,4 +1,4 @@
-"""Config keys the /api/config endpoints accept per section."""
+"""The settings a client can change, per section (Settings.update)."""
 
 from ledfx.configuration.paths import _default_wled_settings
 

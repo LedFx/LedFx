@@ -1,0 +1,322 @@
+"""A device without its own virtual has no card in the UI and can't be
+removed there. LedFx gives it one when it loads its config."""
+
+import asyncio
+import json
+import logging
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+from typing import IO
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
+from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
+from ledfx.core import LedFxCore
+from ledfx.devices.wled import WLEDDevice
+from ledfx.events import Events
+from ledfx.log_queue import LogQueue
+from ledfx.utils import WLED
+from ledfx.virtuals import MAX_ID_LENGTH, Virtual
+from tests.test_api_validation_responses import _devices
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
+
+STRIP = {"id": "strip", "type": "dummy", "config": {"name": "Strip", "pixel_count": 10}}
+LAMP = {"id": "lamp", "type": "dummy", "config": {"name": "Lamp", "pixel_count": 5}}
+
+
+def own_virtual_entry(device_id: str, name: str, last_pixel: int) -> dict[str, object]:
+    return {
+        "id": device_id,
+        "config": {"name": name},
+        "segments": [[device_id, 0, last_pixel, False]],
+        "is_device": device_id,
+    }
+
+
+LAMPS_OWN = own_virtual_entry("lamp", "Lamp", 4)
+
+
+def write_config(config_dir: Path, config: Mapping[str, object]) -> None:
+    (config_dir / "config.json").write_text(
+        json.dumps({"schema_version": CURRENT_SCHEMA_VERSION, **config})
+    )
+
+
+class Starts:
+    """Starts LedFx's devices and virtuals from the config.json in a folder,
+    as often as a test asks for."""
+
+    def __init__(self, config_dir: Path) -> None:
+        self.config_dir = config_dir
+        self._cores: list[MagicMock] = []
+
+    def start(
+        self,
+        *,
+        safe_mode: bool = False,
+        loop: asyncio.AbstractEventLoop | None = None,
+    ) -> MagicMock:
+        """The started core. Without a loop, no event reaches a listener."""
+        core = fake_ledfx()
+        if loop is not None:
+            core.loop = loop
+        core.events = Events(core)
+        install_virtuals(core)
+        core.config_store = ConfigStore.load(str(self.config_dir))
+        core.config = core.config_store.data
+        if safe_mode:
+            core.config_store.error = "config.json could not be backed up"
+        _devices(core).create_from_config(core.config.devices)
+        core.virtuals.create_from_config(core.config.virtuals)
+        core.virtuals.add_missing_own_virtuals()
+        self._cores.append(core)
+        return core
+
+    def stop_all(self) -> None:
+        for core in self._cores:
+            stop_virtuals(core)
+
+
+@pytest.fixture
+def starts(tmp_path: Path) -> Iterator[Starts]:
+    starts = Starts(tmp_path)
+    yield starts
+    starts.stop_all()
+
+
+def own_virtual(core: MagicMock, device_id: str) -> Virtual:
+    virtual = core.virtuals.own_virtual(device_id)
+    assert isinstance(virtual, Virtual)
+    return virtual
+
+
+def stored_virtual_ids(config_dir: Path) -> list[str]:
+    stored = json.loads((config_dir / "config.json").read_text())
+    return [entry["id"] for entry in stored["virtuals"]]
+
+
+def test_a_device_without_its_own_virtual_gets_one(
+    starts: Starts, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Logged once for the device, and nothing for one that has its own."""
+    write_config(starts.config_dir, {"devices": [STRIP, LAMP], "virtuals": [LAMPS_OWN]})
+    with caplog.at_level(logging.INFO, logger="ledfx.virtuals"):
+        core = starts.start()
+    virtual = own_virtual(core, "strip")
+    assert (virtual.name, virtual.segments) == ("Strip", [["strip", 0, 9, False]])
+    assert virtual.active_effect is None
+    assert list(core.virtuals) == ["lamp", "strip"]
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno >= logging.INFO and "Strip" in record.getMessage()
+    ] == ["Creating a virtual for device Strip"]
+    assert "Creating a virtual for device Lamp" not in caplog.text
+
+
+def test_a_new_own_virtual_is_streamed_to_by_a_running_virtual(
+    starts: Starts,
+) -> None:
+    span = {
+        "id": "span",
+        "config": {"name": "Span"},
+        "segments": [["strip", 0, 9, False]],
+        "active": True,
+        "effect": {"type": "singleColor", "config": {"color": "#ff0000"}},
+    }
+    write_config(starts.config_dir, {"devices": [STRIP], "virtuals": [span]})
+    core = starts.start()
+    assert core.virtuals.get("span").active
+    assert own_virtual(core, "strip").streaming
+
+
+def test_a_long_device_name_gives_an_id_that_can_be_addressed(
+    starts: Starts,
+) -> None:
+    long_name = "Strip " + "x" * 200
+    device = {**STRIP, "config": {**STRIP["config"], "name": long_name}}
+    write_config(starts.config_dir, {"devices": [device], "virtuals": []})
+    core = starts.start()
+    virtual = own_virtual(core, "strip")
+    assert virtual.name == long_name
+    assert len(virtual.id) == MAX_ID_LENGTH
+
+
+def test_a_second_start_adds_nothing(starts: Starts) -> None:
+    write_config(starts.config_dir, {"devices": [STRIP]})
+    starts.start()
+    assert stored_virtual_ids(starts.config_dir) == ["strip"]
+    assert list(starts.start().virtuals) == ["strip"]
+    assert stored_virtual_ids(starts.config_dir) == ["strip"]
+
+
+def test_nothing_is_saved_in_safe_mode(starts: Starts) -> None:
+    write_config(starts.config_dir, {"devices": [STRIP]})
+    before = (starts.config_dir / "config.json").read_text()
+    core = starts.start(safe_mode=True)
+    assert list(core.virtuals) == ["strip"]
+    assert (starts.config_dir / "config.json").read_text() == before
+
+
+def test_a_gap_placeholder_gets_none(starts: Starts) -> None:
+    gap = {"id": "gap-wall", "type": "dummy", "config": {"name": "gap-wall"}}
+    write_config(starts.config_dir, {"devices": [gap]})
+    assert list(starts.start().virtuals) == []
+
+
+def test_a_name_another_virtual_has_is_numbered(starts: Starts) -> None:
+    users = {"id": "strip", "config": {"name": "strip "}}
+    write_config(starts.config_dir, {"devices": [STRIP], "virtuals": [users]})
+    virtual = own_virtual(starts.start(), "strip")
+    assert (virtual.id, virtual.name) == ("strip-1", "Strip (2)")
+
+
+def test_a_quarantined_own_virtual_is_not_replaced(
+    starts: Starts, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A second one would stand in the way of putting the first back. The
+    quarantine file still tells at the next start."""
+    damaged = {**own_virtual_entry("strip", "Strip", 9), "config": dict[str, object]()}
+    write_config(starts.config_dir, {"devices": [STRIP], "virtuals": [damaged]})
+    for _start in range(2):
+        caplog.clear()
+        assert list(starts.start().virtuals) == []
+        assert "Strip" in caplog.text and QUARANTINE_FILE_NAME in caplog.text
+
+    repaired = own_virtual_entry("strip", "Strip", 9)
+    write_config(starts.config_dir, {"devices": [STRIP], "virtuals": [repaired]})
+    assert list(starts.start().virtuals) == ["strip"]
+
+
+def test_a_quarantine_file_that_cannot_be_read_adds_nothing(starts: Starts) -> None:
+    """LedFx can't tell then whether the device's virtual is in it."""
+    write_config(starts.config_dir, {"devices": [STRIP]})
+    (starts.config_dir / QUARANTINE_FILE_NAME).mkdir()
+    assert list(starts.start().virtuals) == []
+
+
+def test_a_quarantine_file_with_a_byte_order_mark_is_read(starts: Starts) -> None:
+    """Windows's Notepad can put one at the start of a file."""
+    write_config(starts.config_dir, {"devices": [STRIP]})
+    record = {"path": "virtuals.0", "value": own_virtual_entry("strip", "Strip", 9)}
+    quarantine = starts.config_dir / QUARANTINE_FILE_NAME
+    quarantine.write_text(json.dumps(record), encoding="utf-8-sig")
+    assert list(starts.start().virtuals) == []
+
+
+def test_a_dropped_virtual_that_was_not_recorded_is_not_replaced(
+    starts: Starts, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The disk is full, say. Nothing tells then whose virtual it was."""
+    damaged = {**own_virtual_entry("strip", "Strip", 9), "config": dict[str, object]()}
+    write_config(starts.config_dir, {"devices": [STRIP], "virtuals": [damaged]})
+
+    def open_when_the_disk_is_full(
+        path: str,
+        mode: str = "r",
+        *,
+        encoding: str | None = None,
+        errors: str | None = None,
+    ) -> IO[str]:
+        if mode == "a":
+            raise OSError("disk full")
+        return open(path, mode, encoding=encoding, errors=errors)
+
+    with patch(
+        "ledfx.configuration.store.open", open_when_the_disk_is_full, create=True
+    ):
+        core = starts.start()
+    assert list(core.virtuals) == []
+    assert "Devices without a virtual get none" in caplog.text
+
+
+def test_other_quarantine_records_do_not_matter(starts: Starts) -> None:
+    """Nor does a line that the user's editor damaged."""
+    write_config(starts.config_dir, {"devices": [STRIP]})
+    (starts.config_dir / QUARANTINE_FILE_NAME).write_bytes(
+        b"not json\n"
+        b"\xff not even text\n"
+        b'{"path": "devices.0", "value": {"id": "strip"}}\n'
+        b'{"path": "integrations.0", "value": {"is_device": "strip"}}\n'
+        b'{"path": "virtuals.0.config.rows", "value": -1}\n'
+    )
+    assert list(starts.start().virtuals) == ["strip"]
+
+
+def test_a_device_that_fails_does_not_stop_the_next(
+    starts: Starts, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_config(starts.config_dir, {"devices": [STRIP, LAMP]})
+    update_segments = Virtual.update_segments
+
+    def refuse_the_strip(virtual: Virtual, segments: list[list[object]]) -> None:
+        if virtual.is_device == "strip":
+            raise ValueError("refused")
+        update_segments(virtual, segments)
+
+    monkeypatch.setattr(Virtual, "update_segments", refuse_the_strip)
+    core = starts.start()
+    assert list(core.virtuals) == ["lamp"]
+    assert "Strip" in caplog.text
+
+
+async def test_a_wled_not_reached_yet_is_fitted_when_it_answers(
+    starts: Starts,
+) -> None:
+    """Its virtual has one pixel until the device says how many LEDs it
+    has."""
+    wled = {
+        "id": "shelf",
+        "type": "wled",
+        "config": {"name": "Shelf", "ip_address": "192.0.2.5"},
+    }
+    write_config(starts.config_dir, {"devices": [wled]})
+    core = starts.start(loop=asyncio.get_running_loop())
+    virtual = own_virtual(core, "shelf")
+    assert virtual.segments == [["shelf", 0, 0, False]]
+
+    device = core.devices.get("shelf")
+    assert isinstance(device, WLEDDevice)
+    answer = {"leds": {"count": 30, "rgbw": False}}
+    with patch.object(WLED, "get_config", AsyncMock(return_value=answer)):
+        await device.async_initialize()
+    await asyncio.sleep(0)
+    assert virtual.segments == [["shelf", 0, 29, False]]
+
+
+class VirtualsAreLoaded(Exception):
+    """Ends a core's start before it loads integrations and opens its port."""
+
+
+def test_a_starting_core_does_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
+    integrations = MagicMock()
+    integrations.create_from_config.side_effect = VirtualsAreLoaded
+    monkeypatch.setattr(
+        "ledfx.core.IntegrationManager", MagicMock(return_value=integrations)
+    )
+    for name in (
+        "HttpServer",
+        "init_image_cache",
+        "SMTCNowPlayingProvider",
+        "MPRISNowPlayingProvider",
+        "ZeroConfRunner",
+        # The sources are shared by every test.
+        "register_enum_source",
+    ):
+        monkeypatch.setattr(f"ledfx.core.{name}", MagicMock())
+    write_config(tmp_path, {"devices": [STRIP]})
+    core = LedFxCore(str(tmp_path), offline_mode=True)
+    try:
+        with pytest.raises(VirtualsAreLoaded):
+            core.loop.run_until_complete(core.async_start())
+        assert list(core.virtuals) == ["strip"]
+    finally:
+        core.thread_executor.shutdown()
+        core.loop.close()
+        asyncio.set_event_loop(None)
