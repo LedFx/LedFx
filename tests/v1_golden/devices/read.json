@@ -1,0 +1,94 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/devices",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"devices\": {\"desk-lamp\": {\"config\": {\"name\": \"Desk\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"pixel_count\": 10}, \"id\": \"desk-lamp\", \"type\": \"dummy\", \"online\": true, \"virtuals\": [\"desk-light\"], \"active_virtuals\": [\"desk-light\"], \"own_virtual_id\": \"desk-light\"}, \"strip\": {\"config\": {\"name\": \"Strip\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.3\", \"pixel_count\": 20, \"port\": 4048, \"destination_id\": 1}, \"id\": \"strip\", \"type\": \"ddp\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": \"strip\"}, \"attic\": {\"config\": {\"name\": \"Attic\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"gone.invalid\", \"pixel_count\": 1, \"port\": 4048, \"destination_id\": 1}, \"id\": \"attic\", \"type\": \"ddp\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"garage\": {\"config\": {\"name\": \"Garage\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.6\", \"pixel_count\": 1, \"port\": 4048, \"destination_id\": 1}, \"id\": \"garage\", \"type\": \"ddp\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"tree\": {\"config\": {\"name\": \"Tree\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"transmission\": \"multicast\", \"ip_address\": null, \"pixel_count\": 1, \"universe\": 1, \"universe_size\": 510, \"channel_offset\": 0, \"packet_priority\": 100, \"channel_count\": 3, \"universe_end\": 1}, \"id\": \"tree\", \"type\": \"e131\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"arch\": {\"config\": {\"name\": \"Arch\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"transmission\": \"multicast\", \"ip_address\": null, \"pixel_count\": 1, \"universe\": 10, \"universe_size\": 510, \"channel_offset\": 0, \"packet_priority\": 100, \"channel_count\": 3, \"universe_end\": 10}, \"id\": \"arch\", \"type\": \"e131\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/devices/desk-lamp",
+      null
+    ],
+    "status": 200,
+    "body": "{\"name\": \"Desk\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"pixel_count\": 10}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/devices/strip",
+      null
+    ],
+    "status": 200,
+    "body": "{\"name\": \"Strip\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.3\", \"pixel_count\": 20, \"port\": 4048, \"destination_id\": 1}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/devices/nope",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Device nope was not found\"}}"
+  },
+  {
+    "stored": [
+      {
+        "id": "desk-lamp",
+        "type": "dummy",
+        "config": {
+          "name": "Desk",
+          "pixel_count": 10
+        }
+      },
+      {
+        "id": "strip",
+        "type": "ddp",
+        "config": {
+          "name": "Strip",
+          "ip_address": "127.0.0.3",
+          "pixel_count": 20
+        }
+      },
+      {
+        "id": "attic",
+        "type": "ddp",
+        "config": {
+          "name": "Attic",
+          "ip_address": "gone.invalid"
+        }
+      },
+      {
+        "id": "garage",
+        "type": "ddp",
+        "config": {
+          "name": "Garage",
+          "ip_address": "127.0.0.6"
+        }
+      },
+      {
+        "id": "tree",
+        "type": "e131",
+        "config": {
+          "name": "Tree",
+          "transmission": "multicast",
+          "universe": 1
+        }
+      },
+      {
+        "id": "arch",
+        "type": "e131",
+        "config": {
+          "name": "Arch",
+          "transmission": "multicast",
+          "universe": 10
+        }
+      }
+    ],
+    "save_requested": false
+  }
+]
