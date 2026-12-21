@@ -268,6 +268,7 @@ async def test_an_added_device_gets_a_light_for_each_of_its_virtuals() -> None:
     for virtual in added:
         assert light_names(client, virtual.id) == [f"⮑ {virtual.name}"]
         assert published(client, f"homeassistant/light/{virtual.id}/state") != []
+        assert published(client, f"homeassistant/light/{virtual.id}/meta") != []
 
 
 async def test_a_renamed_virtual_renames_its_light() -> None:
@@ -337,6 +338,43 @@ async def test_a_virtual_deleted_right_after_it_was_added_gets_no_light() -> Non
     core.virtuals.remove(virtual.id)
     await asyncio.sleep(0)
     assert set(published(client, f"homeassistant/light/{virtual.id}/config")) == {""}
+
+
+@pytest.mark.parametrize("reconnects", [True, False])
+async def test_a_virtual_deleted_while_the_broker_is_away_takes_its_light_along(
+    reconnects: bool,
+) -> None:
+    """At the next connection, or when Home Assistant starts after it."""
+    core, integration, client = connected("homeassistant")
+    client.is_connected.return_value = False
+    core.virtuals.remove(VirtualIdStr("first"))
+    await asyncio.sleep(0)
+
+    client.reset_mock()
+    client.is_connected.return_value = True
+    if reconnects:
+        integration._handle_connect(client)
+    else:
+        await answer_online(integration, client)
+    light = "homeassistant/light/first"
+    for topic in ("config", "state", "meta"):
+        assert published(client, f"{light}/{topic}") == [""]
+
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert published(client, f"{light}/config") == []
+
+
+async def test_a_name_without_a_light_while_the_broker_is_away() -> None:
+    core, integration, client = connected("homeassistant")
+    client.is_connected.return_value = False
+    core.virtuals.rename(VirtualIdStr("first"), "First-mask")
+    await asyncio.sleep(0)
+
+    client.reset_mock()
+    client.is_connected.return_value = True
+    integration._handle_connect(client)
+    assert published(client, "homeassistant/light/first/config") == [""]
 
 
 OLD_LIGHTS: dict[str, object] = {"pending_retractions": ["desk", "dj bird"]}

@@ -214,8 +214,17 @@ class MQTT_HASS(Integration):
         client.publish(f"{self.config.topic}/light/{virtual_id}/config", "")
         self._forget_state(client, f"light/{virtual_id}/state")
         self._forget_state(client, f"light/{virtual_id}/meta")
-        self._virtuals_with_states.discard(virtual_id)
+        if client.is_connected():
+            # Else paho dropped it all, and the next connection does it again.
+            self._virtuals_with_states.discard(virtual_id)
         self._announced_lights.pop(virtual_id, None)
+
+    def _remove_lights_left_over(self, client: mqtt.Client) -> None:
+        """Those that went while the broker was away."""
+        for virtual_id in sorted(self._virtuals_with_states):
+            virtual = self._ledfx.virtuals.get(virtual_id)
+            if virtual is None or not self._has_light(virtual):
+                self._remove_light(client, virtual_id)
 
     def _remove_lights_of_old_ids(self, client: mqtt.Client) -> None:
         """Before the new lights are announced, so that those can have the
@@ -436,6 +445,7 @@ class MQTT_HASS(Integration):
         for status_topic in self._home_assistant_status_topics():
             self._subscribe(client, status_topic)
         self._remove_lights_of_old_ids(client)
+        self._remove_lights_left_over(client)
         self._announce(client)
 
     def _home_assistant_status_topics(self) -> set[str]:
@@ -961,6 +971,7 @@ class MQTT_HASS(Integration):
             # Paho would drop it all. The next connection announces everything.
             return
         self._remove_lights_of_old_ids(client)
+        self._remove_lights_left_over(client)
         self._announce(client)
         self._forget_old_ids()
 
