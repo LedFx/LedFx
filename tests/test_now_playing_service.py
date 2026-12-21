@@ -1643,6 +1643,106 @@ class TestAlbumArtAutoApplication:
         assert _running(ledfx_with_virtuals, BIRD) == ""
 
 
+RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
+
+
+def _solid(colour: tuple[int, int, int]) -> str:
+    return f"linear-gradient(90deg, rgb{colour} 0%, rgb{colour} 100%)"
+
+
+def _shown(effect: Effect) -> tuple[int, ...]:
+    """The colour the effect draws with now."""
+    assert isinstance(effect, GradientEffect)
+    return tuple(int(channel) for channel in effect.get_gradient_color(0.5))
+
+
+class TestVenuePadAndAlbumGradient:
+    """A venue's pad, then a manual pick, then the album, then the effect's
+    own gradient."""
+
+    @pytest.fixture
+    def service(
+        self, service_v: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> NowPlayingService:
+        ledfx_with_virtuals.now_playing = service_v
+        service_v.gradient_enabled = True
+        return service_v
+
+    @staticmethod
+    def _effect(core: MagicMock, source: str) -> Effect:
+        effect = _start(core, BIRD, "gradient")
+        effect.update_config({"gradient": _solid(WHITE), "gradient_source": source})
+        return effect
+
+    @staticmethod
+    def _play_album(service: NowPlayingService, colour: tuple[int, int, int]) -> None:
+        cover = io.BytesIO()
+        Image.new("RGB", (8, 8), colour).save(cover, format="PNG")
+        with patch(
+            "ledfx.nowplaying.service.extract_gradient_metadata",
+            return_value={"led_punchy": {"gradient": _solid(colour)}},
+        ):
+            service.set_artwork_bytes("sendspin", cover.getvalue(), "image/png")
+
+    @pytest.mark.parametrize("source", ["auto", "album"])
+    def test_the_album_is_back_after_the_pad(
+        self, service: NowPlayingService, ledfx_with_virtuals: MagicMock, source: str
+    ) -> None:
+        light = ledfx_with_virtuals.virtuals.get_or_raise(BIRD)
+        effect = self._effect(ledfx_with_virtuals, source)
+        self._play_album(service, GREEN)
+        assert _shown(effect) == GREEN
+
+        light.set_color_override(_solid(RED))
+        assert _shown(effect) == RED
+
+        light.clear_color_override()
+        assert _shown(effect) == GREEN
+
+    @pytest.mark.parametrize("source", ["auto", "album"])
+    def test_an_album_that_starts_under_the_pad_shows_after_it(
+        self, service: NowPlayingService, ledfx_with_virtuals: MagicMock, source: str
+    ) -> None:
+        light = ledfx_with_virtuals.virtuals.get_or_raise(BIRD)
+        effect = self._effect(ledfx_with_virtuals, source)
+        light.set_color_override(_solid(RED))
+
+        for colour in (GREEN, BLUE):
+            self._play_album(service, colour)
+            assert _shown(effect) == RED
+
+        light.clear_color_override()
+        assert _shown(effect) == BLUE
+
+    def test_a_cover_cleared_under_the_pad_leaves_the_effects_own(
+        self, service: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> None:
+        light = ledfx_with_virtuals.virtuals.get_or_raise(BIRD)
+        effect = self._effect(ledfx_with_virtuals, "album")
+        self._play_album(service, GREEN)
+        light.set_color_override(_solid(RED))
+
+        service.clear_artwork("sendspin")
+        assert _shown(effect) == RED
+
+        light.clear_color_override()
+        assert _shown(effect) == WHITE
+
+    def test_the_pad_beats_a_manual_pick_which_beats_the_album(
+        self, service: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> None:
+        light = ledfx_with_virtuals.virtuals.get_or_raise(BIRD)
+        effect = self._effect(ledfx_with_virtuals, "manual")
+        self._play_album(service, GREEN)
+        assert _shown(effect) == WHITE
+
+        light.set_color_override(_solid(RED))
+        assert _shown(effect) == RED
+
+        light.clear_color_override()
+        assert _shown(effect) == WHITE
+
+
 class TestAlbumArtDurationSchema:
     """Tests that the duration=0 schema change works correctly."""
 
