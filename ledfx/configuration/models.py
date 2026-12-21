@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Annotated, Literal, NamedTuple, TypeVar
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -16,7 +17,7 @@ from pydantic.fields import ComputedFieldInfo, FieldInfo
 from pydantic.json_schema import JsonDict
 from typing_extensions import override
 
-from ledfx.color import validate_color
+from ledfx.color import validate_color, validate_color_or_gradient
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_LEGACY,
@@ -45,7 +46,7 @@ from ledfx.utils import generate_title
 _LOGGER = logging.getLogger(__name__)
 
 # JSON Schema readOnly: the UI shows the value but must not edit it. What the API
-# accepts is ledfx.api.utils.PERMITTED_KEYS, per /api/config section.
+# accepts is PERMITTED_KEYS (permitted_keys.py), per section.
 _RO: JsonDict = {X_READONLY: True}
 
 
@@ -681,6 +682,35 @@ class NowPlayingConfig(LedFxModel):
     album_art: NowPlayingAlbumArt = NowPlayingAlbumArt()
 
 
+# A pad is drawn as it is, so one that does not parse, or a gradient with no
+# colour stops, is refused here rather than when it is drawn.
+PadColor = Annotated[str, AfterValidator(validate_color_or_gradient)]
+
+
+class VenuePad(LedFxModel):
+    """A color-override pad: a solid color or a gradient string."""
+
+    color: PadColor | None = Field(None, json_schema_extra=_UNSET)
+    gradient: PadColor | None = Field(None, json_schema_extra=_UNSET)
+
+
+# The frontend's pad-grid editor caps each axis at 16. The bound also stops a
+# huge grid from allocating rows*cols pads (see VenueManager.create/update).
+VENUE_GRID_MAX = 16
+
+
+class VenueColorPads(LedFxModel):
+    rows: int = Field(4, ge=1, le=VENUE_GRID_MAX)
+    cols: int = Field(4, ge=1, le=VENUE_GRID_MAX)
+    pads: list[VenuePad] = []  # row-major
+
+
+class Venue(LedFxModel):
+    name: str
+    virtual_ids: list[VirtualId] = []
+    color_pads: VenueColorPads = VenueColorPads()
+
+
 class ImageCacheConfig(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
@@ -767,6 +797,9 @@ class LedFxConfig(LedFxModel):
     sendspin_always_on: bool = True
     now_playing: NowPlayingConfig = Field(
         NowPlayingConfig(), json_schema_extra=_legacy_type("dict", {})
+    )
+    venues: dict[str, Venue] = Field(
+        dict[str, Venue](), json_schema_extra=_legacy_type("dict", {})
     )
     allowed_origins: list[str] = Field(
         list[str](),

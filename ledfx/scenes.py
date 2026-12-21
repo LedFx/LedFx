@@ -44,6 +44,17 @@ def is_empty(virtual_config: SceneVirtual) -> bool:
     return not virtual_config.model_dump()
 
 
+def shows_an_effect(virtual: "Virtual") -> bool:
+    """False when virtual has no effect, when it is switched off (it keeps its
+    effect then), and while its last effect fades out (a DummyEffect holds the
+    effect's place until the fade is over). A global pause freezes virtuals
+    but switches none off."""
+    effect = virtual.active_effect
+    if effect is None or isinstance(effect, DummyEffect):
+        return False
+    return virtual.active
+
+
 class SceneManager:
     """Manages the stored scenes."""
 
@@ -443,8 +454,7 @@ class SceneManager:
                 continue
 
             elif action == "stop":
-                # Virtual should have no active effect
-                if current_effect is not None:
+                if shows_an_effect(virtual):
                     return False
 
             elif action == "forceblack":

@@ -11,6 +11,7 @@ from aiohttp import web
 from ledfx.api.config import ConfigEndpoint
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.store import ConfigStore
+from ledfx.settings import Settings
 
 LEGACY = os.path.join(os.path.dirname(__file__), "legacy", "v2_3_5_equalizer.json")
 
@@ -29,6 +30,7 @@ def _setup(tmp_path: Path) -> tuple[ConfigEndpoint, ConfigStore, MagicMock]:
     assert store.save_now()
     core = MagicMock()
     core.config_store = store
+    core.settings = Settings(core)
     return ConfigEndpoint(core), store, core
 
 
@@ -53,6 +55,7 @@ async def test_delete_backs_up_writes_defaults_and_leaves_safe_mode(
     assert store.error
     core = MagicMock()
     core.config_store = store
+    core.settings = Settings(core)
 
     response = await ConfigEndpoint(core).delete()
 
@@ -151,6 +154,7 @@ async def test_unreadable_config_can_be_reset_or_imported(
         assert store.error
         core = MagicMock()
         core.config_store = store
+        core.settings = Settings(core)
 
         response = await _call(ConfigEndpoint(core), method)
         readable = os.access(path, os.R_OK)

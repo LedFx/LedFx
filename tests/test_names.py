@@ -28,6 +28,8 @@ def test_a_taken_name_is_a_conflict_naming_the_holder() -> None:
     existing = {"kitchen": "Kitchen", "desk": "Desk"}
     with pytest.raises(Conflict) as clash:
         ensure_unique_name("virtual", " kitchen", existing)
+    # v2 answers the detail, for people. v1 answers the text with the id.
+    assert clash.value.detail == 'A virtual called "Kitchen" already exists'
     assert str(clash.value) == 'A virtual called "Kitchen" already exists (kitchen)'
     assert clash.value.loc == ("body", "config", "name")
 

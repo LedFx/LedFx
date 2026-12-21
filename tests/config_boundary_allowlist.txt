@@ -1,6 +1,5 @@
 ledfx/api/audio_devices.py:core-config:1
-ledfx/api/config.py:config-store:3
-ledfx/api/config.py:core-config:2
+ledfx/api/config.py:core-config:1
 ledfx/api/device.py:config-store:2
 ledfx/api/find_lifx.py:core-config:2
 ledfx/api/info.py:config-store:1

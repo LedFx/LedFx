@@ -1,0 +1,141 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "global_brightness": 0.5,
+        "scan_on_startup": true
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "port": 8888
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "port": 9999,
+        "global_brightness": "0.25"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"LedFx is restarting to apply the new configuration\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "global_brightness"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"global_brightness\": 0.25}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "scan_on_startup"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"scan_on_startup\": true}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "port"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"port\": 9999}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "user_presets": {
+          "bars": {
+            "x": {
+              "name": "X",
+              "config": {}
+            }
+          }
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "user_presets"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"user_presets\": {\"bars\": {\"x\": {\"name\": \"X\", \"config\": {}}}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "melbank_collection": [
+          {
+            "id": "m",
+            "config": {}
+          }
+        ]
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"LedFx is restarting to apply the new configuration\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "melbank_collection"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"melbank_collection\": [{\"id\": \"m\", \"config\": {\"min_frequency\": 20, \"max_frequency\": 15000}}]}"
+  },
+  {
+    "stop_codes": [
+      4,
+      4
+    ]
+  }
+]

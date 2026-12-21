@@ -40,6 +40,7 @@ from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.preview import CoreDeviceFrames, PreviewSampler
 from ledfx.scenes import SceneManager
+from ledfx.settings import Settings
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.utils import (
@@ -49,6 +50,7 @@ from ledfx.utils import (
     get_sorted_physical_ips,
     init_image_cache,
 )
+from ledfx.venues import VenueManager
 from ledfx.virtuals import VirtualManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,8 +94,10 @@ class LedFxCore:
             backup_config_file(config_dir, "DELETE", move=True)
 
         self.config_store = ConfigStore.load(config_dir)
+        self.venues = VenueManager(self)
         if not self.config.instance_id:
             self.config.instance_id = str(uuid.uuid4())
+        self.settings = Settings(self)
         self.hosts = get_sorted_physical_ips()
         if clear_effects:
             _LOGGER.warning("Clearing active effects.")

@@ -2,13 +2,14 @@ import asyncio
 import logging
 import threading
 from collections.abc import Callable
+from typing import Annotated
 
 import paho.mqtt.client as mqtt
 from paho.mqtt.properties import Properties
 from paho.mqtt.reasoncodes import ReasonCode
 from pydantic import Field
 
-from ledfx.configuration.fields import X_REQUIRED, CoercedInt
+from ledfx.configuration.fields import X_REQUIRED, CoercedInt, Secret
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import SafeMode
 
@@ -296,7 +297,7 @@ class MQTT(Integration):
             json_schema_extra={X_REQUIRED: True},
         )
         username: str = Field("", description="MQTT username")
-        password: str = Field("", description="MQTT password")
+        password: Annotated[str, Secret()] = Field("", description="MQTT password")
 
     config = TypedConfig(Config)
 
