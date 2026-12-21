@@ -22,6 +22,7 @@ Effects
    matrix/radial
    matrix/smoke
    matrix/soap
+   matrix/texter
    matrix/waterfall
    matrix/number
 

@@ -5460,6 +5460,16 @@
     "title": "Speed Option 1",
     "type": "number"
    },
+   "scroll_direction": {
+    "default": "Right to Left",
+    "description": "Which way Side Scroll moves the text",
+    "enum": [
+     "Right to Left",
+     "Left to Right"
+    ],
+    "title": "Scroll Direction",
+    "type": "string"
+   },
    "value_source": {
     "default": "BPM",
     "description": "Source of the value to display",
@@ -8840,6 +8850,16 @@
     "minimum": 0.0,
     "title": "Speed Option 1",
     "type": "number"
+   },
+   "scroll_direction": {
+    "default": "Right to Left",
+    "description": "Which way Side Scroll moves the text",
+    "enum": [
+     "Right to Left",
+     "Left to Right"
+    ],
+    "title": "Scroll Direction",
+    "type": "string"
    }
   },
   "type": "object"

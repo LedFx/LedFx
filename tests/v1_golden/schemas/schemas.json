@@ -853,7 +853,7 @@
           },
           {
             "number": {
-              "schema": "a88cd0718d6b656d574e7819e0f6045ed7f99ca5f5f5d0daf272e94b8fde9aae",
+              "schema": "534af6826d9e4a589eeb90153ae2e2c625eb4221695193435dd68878d70b9fb1",
               "id": "number",
               "name": "Number",
               "category": "Diagnostic",
@@ -869,6 +869,7 @@
                 "option_2",
                 "value_option_1",
                 "speed_option_1",
+                "scroll_direction",
                 "alpha",
                 "use_gradient",
                 "impulse_decay",
@@ -1268,7 +1269,7 @@
           },
           {
             "texter2d": {
-              "schema": "a9ee382c1988f9cc2edda9309b01a2c51b8ff3cc0690a7043dc7dd6d0d9356ac",
+              "schema": "1e05ed61e675345277e5e19fb61f2daf37e12d560c6238285aa45066a7c5a1eb",
               "id": "texter2d",
               "name": "Texter",
               "category": "Matrix",

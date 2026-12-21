@@ -3,7 +3,7 @@ import math
 import random
 from collections import deque
 from enum import Enum
-from typing import Annotated
+from typing import Annotated, Literal
 
 import numpy as np
 from PIL import Image
@@ -97,6 +97,9 @@ class Texter2d(Twod, GradientEffect):
         speed_option_1: CoercedFloat = Field(
             1, description="general speed slider for text effects", ge=0.0, le=3
         )
+        scroll_direction: Literal["Right to Left", "Left to Right"] = Field(
+            "Right to Left", description="Which way Side Scroll moves the text"
+        )
 
     config = TypedConfig(Config)
 
@@ -114,6 +117,7 @@ class Texter2d(Twod, GradientEffect):
         self.value_option_1 = self.config.value_option_1
         self.deep_diag = self.config.deep_diag
         self.use_gradient = self.config.use_gradient
+        self.scrolls_right = self.config.scroll_direction == "Left to Right"
         # putting text_color into a list so that it can be treated the same as a gradient list
         self.text_color = [parse_color(self.config.text_color)]
         self.resize_method = RESIZE_METHOD_MAPPING[self.config.resize_method]
@@ -152,7 +156,8 @@ class Texter2d(Twod, GradientEffect):
         if self.deep_diag:
             self.overlay = Overlay(self.r_height, self.r_width)
 
-        getattr(self, self.text_effect_funcs["init"])()
+        if self.sentence.wordcount > 0:
+            getattr(self, self.text_effect_funcs["init"])()
 
     def audio_data_updated(self, data):
         # Grab your audio input here, such as bar oscillator
@@ -221,38 +226,40 @@ class Texter2d(Twod, GradientEffect):
     ############################################################################
 
     def side_scroll_init(self):
-        # first we need to set every word to be in a position off screen
-        # each word will be offset by the word before and a space
-        # first we need the first word width in screen units
-
+        # Positions are in screen units: -1 is the left edge, 1 the right one.
         self.base_speed = self.speed_option_1
+        self.scroll_velocity = (self.base_speed, 0.0 if self.scrolls_right else 0.5)
 
-        if self.base_speed != 0:
-            offset = 1
+        space = self.sentence.space_block.w_width
+        # Right to Left keeps the order it had before the text could move right.
+        words = (
+            self.sentence.words_left_to_right()
+            if self.scrolls_right
+            else self.sentence.wordblocks
+        )
+        width = sum(word.w_width + space for word in words) - space
+
+        if self.base_speed == 0:
+            left = -width / 2  # centered
+        elif self.scrolls_right:
+            left = -1 - width  # off the left edge
         else:
-            # we want to center the text, so we need to know the overall sentence size
-            # we can then calculate the offset to center the text
-            sentence_width = 0
-            for idx, word in enumerate(self.sentence.wordblocks):
-                sentence_width += word.w_width
-                sentence_width += self.sentence.space_block.w_width
-            # remove the trailing space implication
-            sentence_width -= self.sentence.space_block.w_width
-            offset = -sentence_width / 2
+            left = 1  # off the right edge
 
-        for idx, word in enumerate(self.sentence.wordblocks):
-            offset += word.w_width / 2
-            word.pose.set_vectors(offset, 0, 0, 1, 10000)
-            word.pose.d_pos = (self.base_speed, 0.5)
-            offset += word.w_width / 2
-            offset += self.sentence.space_block.w_width
+        for word in words:
+            word.pose.set_vectors(left + word.w_width / 2, 0, 0, 1, 10000)
+            word.pose.d_pos = self.scroll_velocity
+            left += word.w_width + space
+
+        self.last_to_leave = words[0] if self.scrolls_right else words[-1]
 
     def side_scroll_func(self):
-        if (
-            self.sentence.wordblocks[-1].pose.x
-            + self.sentence.wordblocks[-1].w_width / 2
-            < -1
-        ):
+        word = self.last_to_leave
+        if self.scrolls_right:
+            scrolled_past = word.pose.x - word.w_width / 2 > 1
+        else:
+            scrolled_past = word.pose.x + word.w_width / 2 < -1
+        if scrolled_past:
             self.side_scroll_init()
             # The text has scrolled through once: report it.
             virtual = self._virtual
@@ -262,10 +269,10 @@ class Texter2d(Twod, GradientEffect):
                 )
         for word in self.sentence.wordblocks:
             if self.option_1 and self.base_speed != 0:
+                speed, angle = self.scroll_velocity
                 word.pose.d_pos = (
-                    self.base_speed
-                    + (self.lows_impulse * self.multiplier * self.base_speed),
-                    0.5,
+                    speed * (1 + self.lows_impulse * self.multiplier),
+                    angle,
                 )
             if self.alpha:
                 word.pose.alpha = min(1.0, 0.1 + self.lows_impulse * self.multiplier)
