@@ -322,7 +322,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         # The sender whose DTLS connect is running, so a connect that is no
         # longer wanted can be ended early (_interrupt_open). Guarded by
         # device_lock.
-        self._connecting: HueSender | None = None
+        self._connecting: tuple[HueSender, OpenAttempt] | None = None
         # Closes started by _interrupt_open, waited for at shutdown. Loop
         # only.
         self._interrupts: set[asyncio.Task[None]] = set()
@@ -664,7 +664,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 if not attempt.is_current():
                     raise OutputNotReady("superseded while the Hue zone started")
                 sender = self._sender_for_settings(settings)
-                self._connecting = sender
+                self._connecting = (sender, attempt)
             try:
                 await self._run_blocking(sender.connect)
             finally:
@@ -690,10 +690,15 @@ class HueDevice(NetworkedDevice[HueOutput]):
     @override
     def _interrupt_open(self) -> None:
         """Close the sender whose DTLS connect is running: its connect
-        raises at once, and _connect_to stops the zone. Loop only."""
+        raises at once, and _connect_to stops the zone. The stale open may
+        have ended already: the connect of the next one is left alone.
+        Loop only."""
         with self.device_lock:
-            sender = self._connecting
-        if sender is None:
+            connecting = self._connecting
+        if connecting is None:
+            return
+        sender, attempt = connecting
+        if attempt.is_current():
             return
         closing = asyncio.create_task(self._run_blocking(sender.close))
         self._interrupts.add(closing)

@@ -494,6 +494,23 @@ async def test_deactivating_interrupts_a_running_connect(
     assert bridge.actions() == ["start", "stop"]
 
 
+async def test_a_late_interrupt_leaves_the_next_connect_alone(
+    device: HueDevice, senders: FakeSenders
+) -> None:
+    """The interrupt of an open that went stale is queued on the loop: the
+    next open can be connecting by the time it runs."""
+    sender = FakeSender(blocked=True)
+    senders.queued = [sender]
+    device.activate()
+    assert await asyncio.to_thread(sender.entered.wait, 2)
+    device._interrupt_open()
+    await asyncio.sleep(0.05)
+    sender.release.set()
+    await settle(device)
+    assert not sender.closed
+    assert streaming_to(device, senders) is sender
+
+
 async def test_wanting_output_again_after_an_interrupted_connect_streams(
     device: HueDevice, bridge: FakeBridge, senders: FakeSenders
 ) -> None:
