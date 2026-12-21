@@ -9,14 +9,11 @@ from ledfx.color import parse_gradient
 from ledfx.virtuals import Virtual
 
 
-@pytest.mark.parametrize("segment", [["no-such-device", 0, 9, False], ["too", "short"]])
-def test_invalid_segment_logs_a_warning(
-    caplog: pytest.LogCaptureFixture, segment: list[object]
-) -> None:
+def test_invalid_segment_logs_a_warning(caplog: pytest.LogCaptureFixture) -> None:
     virtual = Virtual.__new__(Virtual)
     virtual._ledfx = SimpleNamespace(devices={})
     with pytest.raises(ValueError):
-        virtual.validate_segment(segment)
+        virtual.validate_segment(["too", "short"])
     assert [r.levelno for r in caplog.records] == [logging.WARNING]
 
 

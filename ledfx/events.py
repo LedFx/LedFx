@@ -265,8 +265,8 @@ class DevicesUpdatedEvent(Event):
 
 
 class DeviceGeometryChangedEvent(Event):
-    """Event emitted after a device's config changes, and when a matrix
-    device measures its rows. The VirtualManager fits the virtuals on the
+    """Event emitted after a device is added or its config changes, and when a
+    matrix device measures its rows. The VirtualManager fits the virtuals on the
     device to it.
 
     It carries no pixel count: the listener reads the device's count when

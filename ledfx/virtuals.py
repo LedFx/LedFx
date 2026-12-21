@@ -387,12 +387,17 @@ class Virtual:
         )
         if problem is None:
             return segment
-        if problem[0] == "device_id":
-            msg = f"Invalid device id: {device_id}"
-            _LOGGER.warning(msg)
-            raise ValueError(msg)
-
         device = self._ledfx.devices.get(device_id)
+        if device is None:
+            # Kept as it is, so that the other segments keep their pixels of
+            # the effect, and nothing is lost if the device comes back.
+            _LOGGER.warning(
+                "Virtual '%s': its segment on %s lights nothing, as there is no "
+                "such device",
+                self.name,
+                device_id,
+            )
+            return segment
         _LOGGER.warning(
             "Invalid segment pixels in Virtual '%s': segment('%s' (%s, %s)) valid pixels between (0, %s)",
             self.name,
@@ -2275,13 +2280,14 @@ class VirtualManager:
         """Replace the segments.
 
         Raises Invalid (loc body.segments.<i>.<field>) for a segment that
-        names an unknown device or pixels outside it, for gaps that take too
-        many pixels (see _check_segments), or when the new set cannot be
-        activated; nothing changes then.
+        names an unknown device (but one the virtual has already may stay) or
+        pixels outside it, for gaps that take too many pixels (see
+        _check_segments), or when the new set cannot be activated; nothing
+        changes then.
         """
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
-        self._check_segments(segments)
+        self._check_segments(segments, virtual.segments)
         self._apply_segments(virtual, segments)
         self._ledfx.config_store.request_save()
         return virtual
@@ -2340,7 +2346,7 @@ class VirtualManager:
         old_config = virtual.config
         # Every request input is checked before the first change.
         if changes.segments is not None:
-            self._check_segments(changes.segments)
+            self._check_segments(changes.segments, virtual.segments)
         if changes.config is not None:
             self._check_config(changes.config, old_config)
             self.check_name(changes.config.name, renamed=virtual)
@@ -2504,19 +2510,21 @@ class VirtualManager:
 
     def fit_to_device(self, device_id: DeviceIdStr) -> None:
         """Fit the virtuals on a device to its config, as a reload would. The
-        DeviceGeometryChangedEvent listener calls this after the device's
-        config changes.
+        DeviceGeometryChangedEvent listener calls this after the device is
+        added (virtuals may have segments on it from when it was missing) or
+        its config changes.
 
         The device's own virtual spans the whole device again and reads its
         refresh rate again. Another virtual's segments past the device's end
         are clamped to it (Virtual.update_segments); a running virtual the
         clamp would put on another running virtual's pixels pauses, and so
         do the virtuals in the way of a running own virtual taking the
-        whole device (_making_way_for). Each
-        active virtual on the device registers its segments again, as the
-        device may have rebuilt its output. Saves when segments changed; like the device's
-        own config change it runs in safe mode, where the save is not
-        written. Does nothing for a device removed meanwhile.
+        whole device (_making_way_for). Each active virtual on the device
+        registers its segments again, as the device may be new or have
+        rebuilt its output: at once, so that the next virtual is checked
+        against them. Saves when segments changed; like the device's own
+        config change it runs in safe mode, where the save is not written.
+        Does nothing for a device removed meanwhile.
 
         It reads the device's pixel count when it runs: the event that asked
         for it was fired earlier, and the device may have changed again since.
@@ -2536,21 +2544,19 @@ class VirtualManager:
                         segments_changed = True
                 virtual.invalidate_cached_props()
             elif self._uses_device(virtual, device.id):
+                # The device may be new, and missing until now.
+                virtual.invalidate_cached_props()
+                virtual._compile_device_remap()
                 # Clamped once, for both the overlap check and the refit, so
                 # each clamp is logged once.
-                try:
-                    clamped_segments = [
-                        virtual.validate_segment(segment)
-                        for segment in virtual.segments
-                    ]
-                except ValueError as err:
-                    self._log_kept_segments(virtual, err)
-                    continue
+                clamped_segments = [
+                    virtual.validate_segment(segment) for segment in virtual.segments
+                ]
                 if virtual.active and self._pushed_onto_running_pixels(
                     virtual, device, clamped_segments
                 ):
                     _LOGGER.info(
-                        "Virtual %s paused: device %s shrank, and its pixels "
+                        "Virtual %s paused: fitted to device %s, its pixels "
                         "would overlap another running virtual's",
                         virtual.id,
                         device.id,
@@ -2558,7 +2564,6 @@ class VirtualManager:
                     virtual.active = False
                 if self._refit_segments(virtual, clamped_segments):
                     segments_changed = True
-        for virtual in list(self.values()):
             if virtual.active and self._uses_device(virtual, device.id):
                 virtual.deactivate_segments()
                 virtual.activate_segments(virtual.segments)
@@ -2855,16 +2860,25 @@ class VirtualManager:
                 continue
             virtual.take_transition(config.transition_mode, config.transition_time)
 
-    def _check_segments(self, segments: list[Segment]) -> None:
+    def _check_segments(
+        self, segments: list[Segment], current: Sequence[Sequence[object]] = ()
+    ) -> None:
         """Invalid for a segment on an unknown device or outside its pixels
         (see segment_problem), and for a gap that ends before it starts or
-        takes the virtual's gaps past MAX_GAP_PIXELS."""
+        takes the virtual's gaps past MAX_GAP_PIXELS. One of the virtual's
+        current segments may stay as it is when its device is missing."""
         devices = self._ledfx.devices
+        may_stay = [
+            segment for segment in current if devices.get(str(segment[0])) is None
+        ]
         gap_pixels = 0
         for index, segment in enumerate(segments):
             problem = segment_problem(
                 devices, segment.device_id, segment.start, segment.end
             )
+            if list(segment) in may_stay:
+                may_stay.remove(list(segment))
+                problem = None
             if is_gap(devices, segment.device_id):
                 gap_pixels += segment.end - segment.start + 1
                 if segment.start > segment.end:
@@ -3656,7 +3670,8 @@ class VirtualManager:
         for virtual in self.values():
             if virtual.active:
                 for device_id, _, _, _ in virtual.segments:
-                    active_devices.add(device_id)
+                    if self._ledfx.devices.get(device_id) is not None:
+                        active_devices.add(device_id)
 
         for device in self._ledfx.devices.values():
             if device.id not in active_devices and device.is_active():

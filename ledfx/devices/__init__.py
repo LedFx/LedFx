@@ -1496,6 +1496,8 @@ class DeviceManager(RegistryLoader[Device]):
         finally:
             del self._being_added[device.id]
         self._ledfx.events.fire_event(DeviceCreatedEvent(device.name))
+        # A virtual may have segments on it from when it was missing.
+        self._ledfx.events.fire_event(DeviceGeometryChangedEvent(device.id))
         return device
 
     def _store_new_device(
