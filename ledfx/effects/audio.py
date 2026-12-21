@@ -1206,9 +1206,12 @@ class AudioInputSource:
 
     def _open_if_wanted(self) -> None:
         """A stream change: open the stream if it is closed and something
-        wants it."""
+        wants it. Then the loop checks for the idle stop again: a subscriber
+        that left while the stream opened, here or in a hotplug's reopen,
+        found no open stream to stop."""
         if self.wants_stream() and not AudioInputSource._audio_stream_active:
             self.activate()
+        call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
     def _reopen(self) -> None:
         """A stream change: close the stream, then open it if wanted."""
