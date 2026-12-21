@@ -1,0 +1,155 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/virtuals/dj%20bird/effects",
+      {
+        "type": "singleColor",
+        "config": {
+          "color": "green-forest"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#228b22\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/effects",
+      {
+        "type": "singleColor",
+        "config": {
+          "color": "mine"
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"color\"], \"msg\": \"Value error, Invalid color: mine\", \"input\": \"mine\"}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/effects",
+      {
+        "type": "singleColor",
+        "config": {
+          "color": "tomato"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff6347\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/effects",
+      {
+        "type": "singleColor",
+        "config": {
+          "color": "col_0123456789"
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"color\"], \"msg\": \"Value error, Invalid color: col_0123456789\", \"input\": \"col_0123456789\"}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/virtuals/dj%20bird/effects",
+      {
+        "type": "rainbow",
+        "config": {
+          "background_color": "Dawn"
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"background_color\"], \"msg\": \"Value error, Invalid color: Dawn\", \"input\": \"Dawn\"}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/virtuals/dj%20bird/effects",
+      {
+        "type": "gradient",
+        "config": {
+          "gradient": "Dancefloor"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"gradient\": \"Dancefloor\", \"gradient_roll\": 0.0, \"speed\": 1.0}, \"name\": \"Gradient\", \"type\": \"gradient\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/effects",
+      {
+        "type": "gradient",
+        "config": {
+          "gradient": "Dawn"
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"gradient\"], \"msg\": \"Value error, Invalid gradient: Dawn\", \"input\": \"Dawn\"}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/effects",
+      {
+        "type": "gradient",
+        "config": {
+          "gradient": "dancefloor"
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"gradient\"], \"msg\": \"Value error, Invalid gradient: dancefloor\", \"input\": \"dancefloor\"}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/effects",
+      {
+        "type": "gradient",
+        "config": {
+          "gradient": "red"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"gradient\": \"red\", \"gradient_roll\": 0.0, \"speed\": 1.0}, \"name\": \"Gradient\", \"type\": \"gradient\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/effects",
+      {
+        "type": "gradient",
+        "config": {
+          "gradient": "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"gradient\": \"linear-gradient(90deg, #ff0000 0%, #ffff00 100%)\", \"gradient_roll\": 0.0, \"speed\": 1.0}, \"name\": \"Gradient\", \"type\": \"gradient\"}}"
+  },
+  {
+    "user_colors": {
+      "mine": "#010203",
+      "other": "#040506",
+      "both": "#070809"
+    },
+    "user_gradients": {
+      "Dawn": "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)",
+      "both": "linear-gradient(90deg, #0000ff 0%, #800080 100%)"
+    },
+    "saves": 10,
+    "colors_updated": 0
+  }
+]
