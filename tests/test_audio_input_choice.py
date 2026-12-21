@@ -16,7 +16,7 @@ from ledfx.effects.audio import (
     PortAudioDevices,
 )
 from ledfx.errors import Invalid
-from ledfx.events import BaseConfigUpdateEvent
+from ledfx.events import BaseConfigUpdateEvent, Resource, ResourceChangedEvent
 from tests.test_audio_config_change_stream import a_core
 from tests.test_portaudio_restart import (
     FakePortAudio,
@@ -100,6 +100,38 @@ def test_v1s_event_of_a_change_does_not_show_the_id(
         if isinstance(call.args[0], BaseConfigUpdateEvent)
     ]
     assert event.config == {"audio": {"audio_device": 0, "audio_device_name": MIC}}
+
+
+def test_choosing_by_index_is_said_without_a_stream(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """v1's PUT /api/audio/devices. The source says it when it opens one."""
+    list_devices(monkeypatch, {0: MIC, 1: LINE})
+    core = core_with({})
+    core.events = MagicMock()
+    core.audio_service.select_device(1)
+    said = [call.args[0] for call in core.events.fire_event.call_args_list]
+    assert [
+        event.resource for event in said if isinstance(event, ResourceChangedEvent)
+    ] == [Resource.CONFIG, Resource.AUDIO_DEVICE]
+
+
+@pytest.mark.parametrize(
+    ("change", "said"), [({"audio_device": 1}, True), ({"min_volume": 0.5}, False)]
+)
+def test_a_change_of_the_config_says_the_input_when_it_chooses_another(
+    monkeypatch: pytest.MonkeyPatch, change: dict[str, object], said: bool
+) -> None:
+    """Whether a new min_volume makes the input silent, it says itself."""
+    list_devices(monkeypatch, {0: MIC, 1: LINE})
+    core = core_with({})
+    core.events = MagicMock()
+    core.settings.update({"audio": change})
+    told = [call.args[0] for call in core.events.fire_event.call_args_list]
+    resources = [
+        event.resource for event in told if isinstance(event, ResourceChangedEvent)
+    ]
+    assert resources.count(Resource.AUDIO_DEVICE) == (1 if said else 0)
 
 
 def test_a_client_of_v1_cannot_set_the_id(monkeypatch: pytest.MonkeyPatch) -> None:
