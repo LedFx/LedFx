@@ -1,8 +1,9 @@
-"""Build the v2 spec without a running core (``--dump-openapi`` and the tests)."""
+"""Build the v2 documents without a running core (``--dump-openapi``,
+``--dump-asyncapi`` and the tests)."""
 
 from aiohttp import web
 
-from ledfx.api.v2.core.app import OPENAPI_KEY, mount_v2
+from ledfx.api.v2.core.app import ASYNCAPI_KEY, OPENAPI_KEY, mount_v2
 from ledfx.devices import Device
 from ledfx.effects import Effect
 from ledfx.integrations import Integration
@@ -29,3 +30,10 @@ def build_standalone_spec() -> dict[str, object]:
     app = web.Application()
     mount_v2(app, None)
     return app[OPENAPI_KEY].spec
+
+
+def build_standalone_asyncapi() -> dict[str, object]:
+    """The AsyncAPI document of the v2 websocket. It needs no plugins."""
+    app = web.Application()
+    mount_v2(app, None)
+    return app[ASYNCAPI_KEY].spec

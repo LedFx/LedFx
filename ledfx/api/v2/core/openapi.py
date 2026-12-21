@@ -1,6 +1,5 @@
 """Build the OpenAPI 3.1 document for /api/v2 from the bound route table."""
 
-import inspect
 import json
 import re
 from collections.abc import Sequence
@@ -18,6 +17,7 @@ from ledfx.api.v2.core.component_schemas import (
     SchemaInput,
     check_component_names,
     component_schemas,
+    summary_and_description,
 )
 from ledfx.api.v2.core.partial import partial_schema
 from ledfx.api.v2.core.problem import Problem
@@ -91,11 +91,7 @@ def _operation(
     spec, op = route.spec, route.operation_id
     placeholders = _PLACEHOLDER.findall(spec.path)
     operation: dict[str, object] = {"operationId": op, "tags": [spec.tag]}
-    summary, _, description = (inspect.getdoc(spec.handler) or "").partition("\n")
-    if summary:
-        operation["summary"] = summary.strip()
-    if description.strip():
-        operation["description"] = description.strip()
+    operation.update(summary_and_description(spec.handler))
 
     parameters: list[dict[str, object]] = []
     if route.params_model is not None:
