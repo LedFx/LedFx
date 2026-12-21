@@ -115,7 +115,7 @@
           },
           {
             "spi_ws281x": {
-              "schema": "18baf59ef28033c7e439109f37143c03ad76d552852ef025db450092860008c4",
+              "schema": "240eb019578ee42a4a602a1c28dd952d8204ba4dff6f3727e0eb0855d8248e0e",
               "id": "spi_ws281x"
             }
           },

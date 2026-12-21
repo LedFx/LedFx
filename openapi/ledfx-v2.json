@@ -3280,8 +3280,8 @@
             "type": "integer"
           },
           "color_order": {
-            "default": "RGB",
-            "description": "Color order",
+            "default": "GRB",
+            "description": "Order the strip takes its colors in, GRB for most strips. White always comes last",
             "enum": [
               "RGB",
               "RBG",
@@ -3367,7 +3367,7 @@
           },
           "spi_bus": {
             "default": 0,
-            "description": "Raspberry Pi SPI bus the LEDs are connected to (bus 1 requires special setup)",
+            "description": "SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup",
             "enum": [
               0,
               1
@@ -3377,7 +3377,7 @@
           },
           "white_mode": {
             "default": "None",
-            "description": "White channel handling mode, if RGB leave as None",
+            "description": "None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them",
             "enum": [
               "None",
               "Zero",
@@ -5558,7 +5558,7 @@
             "type": "integer"
           },
           "color_order": {
-            "description": "Color order",
+            "description": "Order the strip takes its colors in, GRB for most strips. White always comes last",
             "enum": [
               "RGB",
               "RBG",
@@ -5646,7 +5646,7 @@
             "type": "integer"
           },
           "spi_bus": {
-            "description": "Raspberry Pi SPI bus the LEDs are connected to (bus 1 requires special setup)",
+            "description": "SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup",
             "enum": [
               0,
               1
@@ -5655,7 +5655,7 @@
             "type": "integer"
           },
           "white_mode": {
-            "description": "White channel handling mode, if RGB leave as None",
+            "description": "None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them",
             "enum": [
               "None",
               "Zero",

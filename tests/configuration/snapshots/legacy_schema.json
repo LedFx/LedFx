@@ -1446,7 +1446,7 @@
        1
       ],
       "title": "Spi Bus",
-      "description": "Raspberry Pi SPI bus the LEDs are connected to (bus 1 requires special setup)",
+      "description": "SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup",
       "default": 0
      },
      "color_order": {
@@ -1460,8 +1460,8 @@
        "BGR"
       ],
       "title": "Color Order",
-      "description": "Color order",
-      "default": "RGB"
+      "description": "Order the strip takes its colors in, GRB for most strips. White always comes last",
+      "default": "GRB"
      },
      "white_mode": {
       "type": "string",
@@ -1472,7 +1472,7 @@
        "Accurate"
       ],
       "title": "White Mode",
-      "description": "White channel handling mode, if RGB leave as None",
+      "description": "None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them",
       "default": "None"
      }
     },

@@ -1,4 +1,18 @@
+"""WS281x and SK6812 strips on the data pin (MOSI) of an SPI bus, written
+through Linux's spidev driver. Works on a Raspberry Pi 5, whose pins the
+rpi_ws281x library can't drive.
+
+A strip has no clock wire: how long the data wire stays high says whether a
+bit is 0 or 1. Each bit of colour is sent as four SPI bits, high ones first,
+and the SPI clock sets how long each lasts (StripTiming). The strip shows a
+frame once the wire has been low for a while, so each frame ends in zeros.
+"""
+
 import logging
+import math
+import sys
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated, Literal, Protocol
 
 import numpy as np
@@ -31,11 +45,43 @@ try:
 except ImportError:
     spidev_installed = False
 
-LED_FREQ_HZ = 800000
+
+@dataclass(frozen=True)
+class StripTiming:
+    """The SPI bits a kind of strip reads as a 0 and as a 1, and the clock
+    to send them at.
+
+    The kernel divides the bus's own clock by an even number, so the real
+    clock is this one or a little slower: 3.23 MHz becomes 3.226 MHz on a
+    Pi 5 (200 MHz / 62) and 3.205 MHz on a Pi whose core runs at 250 or 500
+    MHz. Every time below is for those real clocks."""
+
+    clock_hz: int
+    zero: int
+    one: int
+
+
+# 0 is high for 310 ns and low for 930 ns, 1 the other way round. The
+# WS2812B's data sheet allows 250-550 and 700-1000 ns for a 0, 650-950 and
+# 300-600 ns for a 1. Asking for 3.2 MHz gives 3.125 MHz on a Pi 5: a 1 is
+# then high for 960 ns.
+WS2812B = StripTiming(clock_hz=3_230_000, zero=0b1000, one=0b1110)
+# 0 is high for 330 ns and low for 980 ns, 1 is high and low for 660 ns. The
+# SK6812's data sheet allows 150-450 and 750-1050 ns for a 0, 450-750 ns for
+# both halves of a 1; a newer one wants a 1 high for at least 650 ns.
+SK6812 = StripTiming(clock_hz=3_050_000, zero=0b1000, one=0b1100)
+
+# How long the wire is low after a frame. The data sheets ask for 50 or 280
+# us (WS2812B), and 80 or 200 us (SK6812).
+RESET_S = 300e-6
+# SPI bytes for one colour of one LED: 8 bits, at 4 SPI bits each.
+SPI_BYTES_PER_COLOUR = 4
+# The bus's first chip select, as in /dev/spidev0.0: a strip has no wire for
+# it.
 SPI_DEVICE = 0
-# The SPI bits sent for a 0 and a 1.
-ZERO = 0b1000
-ONE = 0b1110
+# The most bytes the kernel sends without a pause, and its default.
+LARGEST_WRITE_FILE = Path("/sys/module/spidev/parameters/bufsiz")
+DEFAULT_LARGEST_WRITE = 4096
 
 
 class SpiPort(Protocol):
@@ -46,22 +92,13 @@ class SpiPort(Protocol):
     def close(self) -> None: ...
 
 
-def spi_patterns() -> NDArray[np.uint8]:
-    """The four SPI bytes that send each of the 256 values of a colour,
-    highest bit first: one SPI byte holds two of its bits."""
-    bits = np.unpackbits(np.arange(256, dtype=np.uint8)[:, np.newaxis], axis=1)
-    sent = np.where(bits == 1, ONE, ZERO)
-    return (sent[:, 0::2] << 4 | sent[:, 1::2]).astype(np.uint8)
-
-
-def open_spi(bus: int) -> SpiPort:
-    """Open the SPI bus at four SPI bits for each bit of colour. Blocks: run
-    it off the loop."""
+def open_spi(bus: int, clock_hz: int) -> SpiPort:
+    """Open the SPI bus. Blocks: run it off the loop."""
     spi = spidev.SpiDev()
     try:
         spi.open(bus, SPI_DEVICE)
         spi.mode = 0
-        spi.max_speed_hz = 4 * LED_FREQ_HZ
+        spi.max_speed_hz = clock_hz
     except OSError:
         spi.close()
         raise
@@ -73,19 +110,42 @@ def close_spi(spi: SpiPort) -> None:
     spi.close()
 
 
-class SpiStripOutput:
-    """An open SPI bus with a strip on its data pin (MOSI)."""
+def largest_write() -> int:
+    """The most bytes the kernel sends without a pause. Blocks: run it off
+    the loop."""
+    try:
+        return int(LARGEST_WRITE_FILE.read_text(encoding="ascii"))
+    except (OSError, ValueError):
+        return DEFAULT_LARGEST_WRITE
 
-    def __init__(self, spi: SpiPort, output_mode: OutputMode) -> None:
+
+def spi_patterns(timing: StripTiming) -> NDArray[np.uint8]:
+    """The SPI bytes that send each of the 256 values of a colour, highest
+    bit first: one row a value, two of its bits in each byte."""
+    values = np.arange(256, dtype=np.uint8)[:, np.newaxis]
+    sent = np.where(np.unpackbits(values, axis=1) == 1, timing.one, timing.zero)
+    return (sent[:, 0::2] << 4 | sent[:, 1::2]).astype(np.uint8)
+
+
+class SpiStripOutput:
+    """An open SPI bus with a strip on its data pin. A send returns once the
+    whole frame is on the wire: about 30 us for an RGB LED, 42 us for an
+    RGBW one."""
+
+    def __init__(
+        self, spi: SpiPort, output_mode: OutputMode, timing: StripTiming
+    ) -> None:
         self.spi = spi
         self.output_mode = output_mode
-        self.patterns = spi_patterns()
+        self.patterns = spi_patterns(timing)
+        self.reset = np.zeros(math.ceil(RESET_S * timing.clock_hz / 8), dtype=np.uint8)
 
     def send(self, frame: NDArray[np.generic]) -> None:
         values = np.clip(np.rint(frame), 0, 255).astype(np.uint8)
         colours = self.output_mode.apply(values)
+        sent = np.concatenate([self.patterns[colours].ravel(), self.reset])
         try:
-            self.spi.writebytes2(self.patterns[colours].ravel())
+            self.spi.writebytes2(sent)
         except OSError as error:
             raise OutputLost(str(error)) from error
 
@@ -94,7 +154,7 @@ class SpiStripOutput:
 
 
 class SPI_WS281X(Device[SpiStripOutput]):
-    """RPi WS281X device support via SPI (works with RPi 5)"""
+    """WS281x and SK6812 strips over SPI, for any Raspberry Pi"""
 
     NAME = "Raspberry Pi SPI (WS281x)"
 
@@ -107,18 +167,18 @@ class SPI_WS281X(Device[SpiStripOutput]):
         )
         spi_bus: Annotated[Literal[0, 1], OutputSetting()] = Field(
             0,
-            description="Raspberry Pi SPI bus the LEDs are connected to (bus 1 requires special setup)",
+            description="SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup",
             json_schema_extra={X_REQUIRED: True},
         )
         color_order: Annotated[str, OneOf(RGB_MAPPING), OutputSetting()] = Field(
-            "RGB",
-            description="Color order",
+            "GRB",
+            description="Order the strip takes its colors in, GRB for most strips. White always comes last",
         )
         white_mode: Annotated[
             str, OneOf(WHITE_FUNCS_MAPPING.keys()), OutputSetting()
         ] = Field(
             "None",
-            description="White channel handling mode, if RGB leave as None",
+            description="None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them",
         )
 
     config = TypedConfig(Config)
@@ -127,21 +187,62 @@ class SPI_WS281X(Device[SpiStripOutput]):
         super().__init__(context, config)
         self._device_type = "SPI_WS281X"
 
+    @property
+    @override
+    def address(self) -> str:
+        return f"/dev/spidev{self.config.spi_bus}.{SPI_DEVICE}"
+
     @override
     async def _connect(self, attempt: OpenAttempt) -> SpiStripOutput:
         if not spidev_installed:
+            if sys.platform != "linux":
+                raise OutputUnsupported(
+                    "spidev is only for Linux",
+                    told="It works only when LedFx runs on a Raspberry Pi, or on another Linux computer with an SPI bus",
+                )
             raise OutputUnsupported(
-                "the spidev module is not installed",
-                told="The spidev package is not installed. Install it with 'pip install spidev'",
+                "the spidev package is not installed",
+                told="The spidev package is not installed. Install it with: pip install 'ledfx[spi]'",
             )
         with self.device_lock:
-            bus = self.config.spi_bus
-            output_mode = OutputMode(self.config.color_order, self.config.white_mode)
+            config = self.config
+            address = self.address
+        output_mode = OutputMode(config.color_order, config.white_mode)
+        timing = WS2812B if config.white_mode == "None" else SK6812
+        limit = await self._run_blocking(largest_write)
         try:
-            spi = await self._run_blocking(open_spi, bus, discard=close_spi)
+            spi = await self._run_blocking(
+                open_spi, config.spi_bus, timing.clock_hz, discard=close_spi
+            )
+        except FileNotFoundError as error:
+            if config.spi_bus == 0:
+                raise OutputNotReady(
+                    f"there is no {address}",
+                    told="SPI is turned off. On a Raspberry Pi, turn it on with 'sudo raspi-config', under Interface Options",
+                ) from error
+            raise OutputNotReady(
+                f"there is no {address}",
+                told="SPI bus 1 is turned off. On a Raspberry Pi, add dtoverlay=spi1-1cs to /boot/firmware/config.txt and restart it",
+            ) from error
+        except PermissionError as error:
+            raise OutputNotReady(
+                f"no permission to open {address}",
+                told="LedFx may not use SPI. Add the user it runs as to the group spi, log that user in again and restart LedFx",
+            ) from error
         except OSError as error:
             raise OutputNotReady(
-                f"SPI bus {bus} could not be opened: {error}",
-                told="The SPI bus could not be opened. On a Raspberry Pi, turn SPI on with 'sudo raspi-config'",
+                f"{address} could not be opened: {error}",
+                told="The SPI bus could not be opened",
             ) from error
-        return SpiStripOutput(spi, output_mode)
+        bytes_per_led = output_mode.channels_per_pixel * SPI_BYTES_PER_COLOUR
+        if config.pixel_count * bytes_per_led > limit:
+            _LOGGER.warning(
+                "Device %s: Linux sends %s LEDs over SPI without a pause, and "
+                "this strip has %s: the LEDs after that may flicker. On a "
+                "Raspberry Pi, add spidev.bufsiz=32768 to the line in "
+                "/boot/firmware/cmdline.txt and restart it",
+                self.name,
+                limit // bytes_per_led,
+                config.pixel_count,
+            )
+        return SpiStripOutput(spi, output_mode, timing)
