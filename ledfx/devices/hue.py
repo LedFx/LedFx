@@ -264,6 +264,9 @@ class HueDevice(NetworkedDevice[HueOutput]):
         # Zones whose stop failed: stopped before the next one starts, and
         # at shutdown. Loop only.
         self._failed_leases: list[HueZoneLease] = []
+        # Set once _drain begins, the last to stop the zones above. Loop
+        # only.
+        self._draining = False
         # The sender whose DTLS connect is running, so a connect that is no
         # longer wanted can be ended early (_interrupt_open). Guarded by
         # device_lock.
@@ -412,34 +415,45 @@ class HueDevice(NetworkedDevice[HueOutput]):
     ) -> None:
         await self._run_blocking(self._zone_action_sync, lease, action)
 
-    async def _stop_failed_zones(self, attempt: OpenAttempt | None) -> bool:
+    async def _stop_failed_zones(self, attempt: OpenAttempt) -> bool:
         """Stop the zones whose stop failed, trying each ZONE_STOP_TRIES
         times. Whether all are stopped. Each is taken off the list while
         its stop runs, and put back if it fails, so a shutdown and an open
-        never stop one zone twice. Given an open's attempt, it gives up
-        once the attempt goes stale. Loop only."""
+        never stop one zone twice. It gives up once the open's attempt goes
+        stale. Loop only."""
         while self._failed_leases:
             lease = self._failed_leases.pop(0)
-            if not await self._stop_zone(lease, attempt):
-                self._failed_leases.append(lease)
+            try:
+                await self._run_blocking(self._stop_zone_sync, lease, attempt)
+            finally:
+                if lease.started:
+                    await self._stop_zone_later(lease)
+            if lease.started:
                 return False
         return True
 
-    async def _stop_zone(
-        self, lease: HueZoneLease, attempt: OpenAttempt | None
-    ) -> bool:
-        """Try to stop one zone, up to ZONE_STOP_TRIES times. Whether it
-        stopped. Loop only."""
+    def _stop_zone_sync(self, lease: HueZoneLease, attempt: OpenAttempt | None) -> None:
+        """Try to stop one zone, up to ZONE_STOP_TRIES times: lease.started
+        is false once it stopped. Runs in the executor, all tries in one
+        call, so a cancel of the waiter doesn't cut them short."""
         for _ in range(ZONE_STOP_TRIES):
             if attempt is not None and not attempt.is_current():
-                return False
+                return
             try:
-                await self._zone_action(lease, "stop")
+                self._zone_action_sync(lease, "stop")
             except Exception:  # noqa: BLE001 - contain arbitrary control-plane failures
                 _LOGGER.warning("Hue zone cleanup retry failed")
-                continue
-            return True
-        return False
+            else:
+                return
+
+    async def _stop_zone_later(self, lease: HueZoneLease) -> None:
+        """Leave a zone whose stop failed for the next open, or _drain, to
+        stop. Once _drain has begun, nothing may look at the list again, so
+        the zone is tried again here. Loop only."""
+        if self._draining:
+            await self._run_blocking(self._stop_zone_sync, lease, None)
+        else:
+            self._failed_leases.append(lease)
 
     @override
     async def _prepare_at(
@@ -584,34 +598,51 @@ class HueDevice(NetworkedDevice[HueOutput]):
 
     @override
     async def _disconnect(self, output: HueOutput) -> None:
-        """Stop the keepalive, close the stream, then stop the zone."""
-        if output.service is not None:
-            output.service.cancel()
-            await asyncio.wait({output.service})
-        await self._stop_session(output.lease, output.sender)
+        """Stop the keepalive, close the stream, then stop the zone. The
+        core may cancel this at shutdown: each step still runs."""
+        try:
+            if output.service is not None:
+                output.service.cancel()
+                await asyncio.wait({output.service})
+        finally:
+            await self._stop_session(output.lease, output.sender)
 
     async def _stop_session(
         self, lease: HueZoneLease, sender: HueSender | None
     ) -> None:
-        """Close the stream, then stop the zone if it started. A zone whose
-        stop fails is stopped before the next one starts. Loop only."""
-        if sender is not None:
-            try:
+        """Close the stream, then stop the zone if it started, even if
+        cancelled meanwhile. A zone whose stop fails is stopped before the
+        next one starts, or by _drain. Loop only."""
+        try:
+            if sender is not None:
                 await self._run_blocking(sender.close)
-            except Exception:  # noqa: BLE001 - the zone must still stop
-                _LOGGER.warning("Hue sender close failed")
-        if lease.started:
-            try:
-                await self._zone_action(lease, "stop")
-            except Exception:  # noqa: BLE001 - retried before the next start
-                self._failed_leases.append(lease)
-                _LOGGER.warning("Hue zone cleanup failed")
+        except Exception:  # noqa: BLE001 - the zone must still stop
+            _LOGGER.warning("Hue sender close failed")
+        finally:
+            if lease.started:
+                await self._stop_started_zone(lease)
+
+    async def _stop_started_zone(self, lease: HueZoneLease) -> None:
+        try:
+            await self._zone_action(lease, "stop")
+        except Exception:  # noqa: BLE001 - _stop_zone_later tries again
+            _LOGGER.warning("Hue zone cleanup failed")
+        finally:
+            # The worker records a stop, even one whose waiter was cancelled.
+            if lease.started:
+                await self._stop_zone_later(lease)
 
     @override
     async def _drain(self) -> None:
+        # From here on, a zone whose stop fails is tried again at once
+        # (_stop_zone_later): an open or close may still be running, past
+        # _stop_output's wait for it.
+        self._draining = True
         if self._interrupts:
             await asyncio.wait(set(self._interrupts))
-        await self._stop_failed_zones(None)
+        while self._failed_leases:
+            lease = self._failed_leases.pop(0)
+            await self._run_blocking(self._stop_zone_sync, lease, None)
         await super()._drain()
 
     def _control_request(

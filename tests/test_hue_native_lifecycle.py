@@ -282,6 +282,10 @@ class FakeSender:
             self.release.set()
         self.failure = failure
         self.closed = False
+        # Closing waits until this is set.
+        self.close_released = threading.Event()
+        self.close_released.set()
+        self.close_entered = threading.Event()
         self.frames: list[Frame] = []
         self.service_threads: list[int] = []
 
@@ -294,6 +298,8 @@ class FakeSender:
             raise ConnectionError("closed")
 
     def close(self) -> None:
+        self.close_entered.set()
+        assert self.close_released.wait(3), "the test did not release the close"
         self.closed = True
         self.release.set()
 
@@ -579,6 +585,91 @@ async def test_shutdown_stops_a_zone_whose_stop_failed_once(
     await settle(device)
     await device.async_shutdown()
     assert bridge.actions() == ["start", "stop", "stop"]
+
+
+def other_tasks() -> set[asyncio.Task[object]]:
+    """The tasks left running besides the test's own."""
+    return asyncio.all_tasks() - {asyncio.current_task()}
+
+
+async def cancel_the_rest() -> None:
+    """Cancel every other task, as the core does once its wait for the
+    devices is over. They end only when their blocking calls do."""
+    for task in other_tasks():
+        task.cancel()
+    await asyncio.sleep(0.05)
+
+
+async def test_a_zone_whose_stop_fails_after_the_drain_is_stopped_again(
+    device: HueDevice, bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(device, "OUTPUT_CLOSE_TIMEOUT_S", 0.05)
+    bridge.hold_start()
+    bridge.failing_stops = 1
+    device.activate()
+    assert await asyncio.to_thread(bridge.start_entered.wait, 2)
+    # Its wait for the open is over, and no zone has started: nothing to
+    # drain yet.
+    await device.async_shutdown()
+    assert bridge.actions() == ["start"]
+    bridge.release_start()
+    await asyncio.wait(other_tasks(), timeout=2)
+    assert bridge.actions() == ["start", "stop", "stop"]
+
+
+async def test_a_zone_stop_the_core_cancels_is_still_tried_again(
+    device: HueDevice, bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    device.activate()
+    await settle(device)
+    monkeypatch.setattr(device, "OUTPUT_CLOSE_TIMEOUT_S", 0.05)
+    bridge.hold_stop()
+    bridge.failing_stops = 1
+    await device.async_shutdown()
+    left = other_tasks()
+    await cancel_the_rest()
+    bridge.release_stop()
+    await asyncio.wait(left, timeout=2)
+    assert bridge.actions() == ["start", "stop", "stop"]
+
+
+async def test_a_stream_close_the_core_cancels_still_stops_the_zone(
+    device: HueDevice,
+    bridge: FakeBridge,
+    senders: FakeSenders,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    device.activate()
+    await settle(device)
+    monkeypatch.setattr(device, "OUTPUT_CLOSE_TIMEOUT_S", 0.05)
+    [sender] = senders.built
+    sender.close_released.clear()
+    await device.async_shutdown()
+    left = other_tasks()
+    await cancel_the_rest()
+    sender.close_released.set()
+    await asyncio.wait(left, timeout=2)
+    assert bridge.actions() == ["start", "stop"]
+
+
+async def test_a_retried_stop_the_core_cancels_uses_all_its_tries(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 3
+    device.deactivate()
+    await settle(device)
+    bridge.stop_entered.clear()
+    bridge.hold_stop()
+    stopping = asyncio.create_task(device.async_shutdown())
+    assert await asyncio.to_thread(bridge.stop_entered.wait, 2)
+    stopping.cancel()
+    await asyncio.sleep(0.05)
+    bridge.release_stop()
+    with pytest.raises(asyncio.CancelledError):
+        await stopping
+    assert bridge.actions() == ["start", "stop", "stop", "stop", "stop"]
 
 
 @pytest.mark.parametrize("refusal", ["errors", "forbidden"])
