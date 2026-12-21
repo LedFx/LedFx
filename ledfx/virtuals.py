@@ -58,6 +58,8 @@ from ledfx.events import (
     EffectSetEvent,
     Event,
     GlobalPauseEvent,
+    Resource,
+    ResourceChangedEvent,
     VirtualConfigUpdateEvent,
     VirtualPauseEvent,
     VirtualRemovedEvent,
@@ -457,10 +459,11 @@ class Virtual:
                 for item in segments_config
             ]
             _segments = [self.validate_segment(s) for s in segments_config]
+            changed = _segments != self._segments
 
             _pixel_count = self.pixel_count
 
-            if _segments != self._segments:
+            if changed:
                 if self._active:
                     self.deactivate_segments()
                     # try to register this new set of segments
@@ -524,6 +527,10 @@ class Virtual:
                 self.id,
                 len(self._segments),
                 self.pixel_count,
+            )
+        if changed:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, self.id)
             )
 
     def _compile_device_remap(self):
@@ -1637,6 +1644,7 @@ class Virtual:
             transition_time=transition_time,
         )
         self._sync_entry()
+        self._ledfx.events.fire_event(ResourceChangedEvent(Resource.VIRTUAL, self.id))
 
     @cached_property
     def effective_pixel_count(self):
@@ -2483,6 +2491,9 @@ class VirtualManager:
             entry = virtual.entry
             if entry is not None:
                 entry.part_of = None
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+            )
         self._ledfx.devices.destroy(device_id)
         config = self._ledfx.config
         config.devices = [entry for entry in config.devices if entry.id != device_id]
@@ -2724,11 +2735,16 @@ class VirtualManager:
         stored = list(entry.effects.items())
         if entry.effect is not None:
             stored.append((entry.effect.type, entry.effect))
+        changed = False
         for effect_type, effect in stored:
-            effect.config.update(
-                self._ledfx.effects.stored_settings_without_virtual(
-                    effect_type, effect.config, deleted_id
-                )
+            changes = self._ledfx.effects.stored_settings_without_virtual(
+                effect_type, effect.config, deleted_id
+            )
+            effect.config.update(changes)
+            changed = changed or bool(changes)
+        if changed:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, entry.id)
             )
 
     def check_name(self, name: str, renamed: Virtual | None = None) -> None:
@@ -3129,6 +3145,9 @@ class VirtualManager:
         if entry is not None:
             entry.effects.pop(type_id, None)
         self._ledfx.config_store.request_save()
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+        )
 
     def fire_fallback(self, virtual_id: VirtualIdStr) -> None:
         """End a temporary effect now (runtime only, allowed in safe mode)."""
