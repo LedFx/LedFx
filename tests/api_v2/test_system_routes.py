@@ -1,0 +1,368 @@
+"""/api/v2/system and the small routes beside it, over the shared functions v1
+calls too."""
+
+import datetime
+import logging
+from datetime import UTC
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+import requests
+import serial.tools.list_ports
+
+from ledfx.api.websocket import WebsocketConnection
+from ledfx.consts import PROJECT_VERSION
+from ledfx.events import GlobalPauseEvent
+from ledfx.power import RESTART_EXIT_CODE, SHUTDOWN_EXIT_CODE
+from ledfx.silence_scene import SilenceSceneController
+from tests.api_v2.virtuals_client import Client, core_of, expect_problem
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import enter_safe_mode, install_virtuals
+
+SYSTEM = "/api/v2/system"
+POWER = [("shutdown", SHUTDOWN_EXIT_CODE), ("restart", RESTART_EXIT_CODE)]
+
+
+class Icon(MagicMock):
+    HAS_NOTIFICATION = True
+
+
+@pytest.fixture
+def v2_ledfx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    monkeypatch.delenv("IS_RELEASE", raising=False)
+    monkeypatch.delenv("GITHUB_SHA", raising=False)
+    monkeypatch.setattr("ledfx.api.v2.models.system.SENDSPIN_AVAILABLE", True)
+    core = install_virtuals(fake_ledfx())
+    core.config_dir = str(tmp_path)
+    core.http.base_url = "http://10.0.0.2:8888"
+    core.hosts = ["10.0.0.2", "10.0.0.3"]
+    core.icon = Icon()
+    core.silence_scene = SilenceSceneController(core)
+    return core
+
+
+# --- GET and PATCH /system ----------------------------------------------------
+
+
+async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -> None:
+    resp = await v2_client.get(SYSTEM)
+
+    assert resp.status == 200
+    assert await resp.json() == {
+        "name": "LedFx Controller",
+        "version": PROJECT_VERSION,
+        "api_versions": ["v1", "v2"],
+        "github_sha": None,
+        "is_release": False,
+        "dev_mode": False,
+        "url": "http://10.0.0.2:8888",
+        "hosts": ["10.0.0.2", "10.0.0.3"],
+        "config_error": None,
+        "restart_required": False,
+        "paused": False,
+        "features": {"sendspin": True},
+        "silence_scene": {
+            "state": "normal",
+            "audio_silent": None,
+            "reason": None,
+            "recovery_pending": False,
+        },
+    }
+
+
+async def test_get_of_a_release_in_safe_mode_that_is_still_starting(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("IS_RELEASE", "true")
+    monkeypatch.setenv("GITHUB_SHA", "abc1234")
+    core = core_of(v2_client)
+    enter_safe_mode(core)
+    core.silence_scene = None  # not created yet
+    core.config.dev_mode = True
+
+    body = await (await v2_client.get(SYSTEM)).json()
+
+    assert body["dev_mode"] is True
+    assert (body["is_release"], body["github_sha"]) == (True, "abc1234")
+    assert body["config_error"] == core.config_store.error
+    assert body["silence_scene"] is None
+
+
+async def test_get_says_what_the_silence_scene_does(v2_client: Client) -> None:
+    status = {
+        "state": "silence_active",
+        "audio_silent": True,
+        "reason": "audio",
+        "recovery_pending": True,
+    }
+    core_of(v2_client).silence_scene = MagicMock(**status, last_reason="audio")
+
+    body = await (await v2_client.get(SYSTEM)).json()
+
+    assert body["silence_scene"] == status
+
+
+async def test_get_says_that_a_changed_setting_waits_for_a_restart(
+    v2_client: Client,
+) -> None:
+    for port, waits in ((9999, True), (8888, False)):
+        await v2_client.patch("/api/v2/config", json={"port": port})
+
+        body = await (await v2_client.get(SYSTEM)).json()
+
+        assert body["restart_required"] is waits
+
+
+@pytest.mark.parametrize("safe_mode", [False, True])
+async def test_pause_is_a_value(v2_client: Client, safe_mode: bool) -> None:
+    core = core_of(v2_client)
+    if safe_mode:  # nothing is stored, so it works there too
+        enter_safe_mode(core)
+
+    for paused in (True, True, False):  # sent twice, it stays paused
+        resp = await v2_client.patch(SYSTEM, json={"paused": paused})
+        assert resp.status == 200
+        assert (await resp.json())["paused"] is paused
+        assert core.virtuals.paused is paused
+        assert (await (await v2_client.get(SYSTEM)).json())["paused"] is paused
+
+    fired = [call.args[0] for call in core.events.fire_event.call_args_list]
+    assert [e.paused for e in fired if isinstance(e, GlobalPauseEvent)] == [
+        True,
+        True,
+        False,
+    ]
+
+
+async def test_an_empty_patch_changes_nothing(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    core.virtuals.set_paused(True)
+    core.events.fire_event.reset_mock()
+
+    resp = await v2_client.patch(SYSTEM, json={})
+
+    assert (await resp.json())["paused"] is True
+    core.events.fire_event.assert_not_called()
+
+
+@pytest.mark.parametrize("body", [{"paused": 1}, {"paused": None}, {"name": "x"}])
+async def test_patch_refuses_anything_else(
+    v2_client: Client, body: dict[str, object]
+) -> None:
+    resp = await v2_client.patch(SYSTEM, json=body)
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", *body]
+
+
+# --- updates ------------------------------------------------------------------
+
+
+def github_answers(
+    monkeypatch: pytest.MonkeyPatch, answer: str | requests.RequestException
+) -> MagicMock:
+    """Answer the update check with a release of three days ago, or fail it."""
+    monkeypatch.setenv("IS_RELEASE", "true")
+    published = datetime.datetime.now(UTC) - datetime.timedelta(days=3, hours=1)
+    release = MagicMock()
+    release.json.return_value = {
+        "tag_name": f"v{answer}",
+        "published_at": published.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "html_url": f"https://github.com/LedFx/LedFx/releases/tag/v{answer}",
+    }
+    get = MagicMock(side_effect=[release if isinstance(answer, str) else answer])
+    monkeypatch.setattr(requests, "get", get)
+    return get
+
+
+@pytest.mark.parametrize(
+    ("version", "status"), [("99.0.0", "available"), (PROJECT_VERSION, "up_to_date")]
+)
+async def test_updates_names_the_latest_release(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, version: str, status: str
+) -> None:
+    github_answers(monkeypatch, version)
+
+    resp = await v2_client.get(f"{SYSTEM}/updates")
+
+    assert resp.status == 200
+    assert await resp.json() == {
+        "status": status,
+        "current_version": PROJECT_VERSION,
+        "latest": {
+            "version": version,
+            "age_days": 3,
+            "url": f"https://github.com/LedFx/LedFx/releases/tag/v{version}",
+        },
+    }
+
+
+async def test_updates_says_when_the_check_failed(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    github_answers(monkeypatch, requests.ConnectionError("no network"))
+    body = await (await v2_client.get(f"{SYSTEM}/updates")).json()
+    assert (body["status"], body["latest"]) == ("check_failed", None)
+
+
+async def test_updates_asks_nobody_when_ledfx_is_no_release(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    get = github_answers(monkeypatch, "99.0.0")
+    monkeypatch.delenv("IS_RELEASE")
+    body = await (await v2_client.get(f"{SYSTEM}/updates")).json()
+    assert (body["status"], body["latest"]) == ("not_a_release", None)
+    get.assert_not_called()
+
+
+# --- shutdown and restart -----------------------------------------------------
+
+
+@pytest.mark.parametrize(("action", "exit_code"), POWER)
+async def test_shutdown_and_restart_answer_and_then_stop(
+    v2_client: Client, action: str, exit_code: int
+) -> None:
+    core = core_of(v2_client)
+    enter_safe_mode(core)  # a restart is a way out of it
+
+    assert (await v2_client.post(f"{SYSTEM}/{action}")).status == 202
+    later = await v2_client.post(f"{SYSTEM}/{action}", json={"delay_s": 2.5})
+    assert later.status == 202
+    assert await later.read() == b""
+
+    assert [call.args for call in core.loop.call_later.call_args_list] == [
+        (0, core.stop, exit_code),
+        (2.5, core.stop, exit_code),
+    ]
+
+
+@pytest.mark.parametrize("delay_s", [-1, 3601, "5", True, None])
+@pytest.mark.parametrize(("action", "exit_code"), POWER)
+async def test_a_bad_delay_is_refused(
+    v2_client: Client, action: str, exit_code: int, delay_s: object
+) -> None:
+    resp = await v2_client.post(f"{SYSTEM}/{action}", json={"delay_s": delay_s})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "delay_s"]
+    core_of(v2_client).loop.call_later.assert_not_called()
+
+
+# --- notifications, logs, clients, serial ports -------------------------------
+
+
+async def test_a_notification_shows_in_the_tray(v2_client: Client) -> None:
+    resp = await v2_client.post(
+        "/api/v2/notifications", json={"title": "Hello", "text": "world"}
+    )
+    assert resp.status == 204
+    core_of(v2_client).icon.notify.assert_called_once_with("Hello:\nworld")
+
+
+@pytest.mark.parametrize(
+    ("field", "value"), [("title", ""), ("title", "x" * 65), ("text", "x" * 181)]
+)
+async def test_a_notification_fits_what_windows_shows(
+    v2_client: Client, field: str, value: str
+) -> None:
+    body = {"title": "Hello", "text": "world", field: value}
+    resp = await v2_client.post("/api/v2/notifications", json=body)
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", field]
+    core_of(v2_client).icon.notify.assert_not_called()
+
+
+async def test_a_client_writes_one_line_a_second_to_the_log(
+    v2_client: Client, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, "ledfx.client_log")
+
+    first = await v2_client.post("/api/v2/logs", json={"text": "page loaded"})
+    second = await v2_client.post("/api/v2/logs", json={"text": "again"})
+
+    assert first.status == 204
+    await expect_problem(second, 429, "rate-limited")
+    assert caplog.messages == ["Frontend log: page loaded"]
+
+
+@pytest.mark.parametrize("text", ["", "\n\u00e9", "x" * 201])
+async def test_a_line_without_text_or_too_long_is_refused(
+    v2_client: Client, text: str
+) -> None:
+    resp = await v2_client.post("/api/v2/logs", json={"text": text})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "text"]
+
+
+async def test_clients_lists_who_is_connected(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    known = {
+        "ip": "10.0.0.7",
+        "name": "Phone",
+        "type": "controller",
+        "device_id": "d1",
+        "connected_at": 1000.5,
+    }
+    # One that connected and has not said who it is.
+    new = {
+        "ip": None,
+        "name": None,
+        "type": "unknown",
+        "device_id": None,
+        "connected_at": None,
+    }
+    monkeypatch.setattr(
+        WebsocketConnection, "client_metadata", {"c1": known, "c2": new}
+    )
+
+    resp = await v2_client.get("/api/v2/clients")
+
+    assert resp.status == 200
+    assert await resp.json() == [
+        {"id": "c1", **known, "connected_at": "1970-01-01T00:16:40.500000Z"},
+        {"id": "c2", **new},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("said", "shown"),
+    [
+        (5, "5"),
+        (["a"], "['a']"),
+        ({"a": 1}, "{'a': 1}"),
+        ("half an emoji: \ud83d", "half an emoji: ?"),
+        ("Phone \U0001f4f1", "Phone \U0001f4f1"),
+    ],
+)
+async def test_clients_shows_whatever_a_client_says_it_is(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, said: object, shown: str
+) -> None:
+    """The websocket takes any JSON for these two."""
+    monkeypatch.setattr(WebsocketConnection, "client_metadata", {})
+    socket = WebsocketConnection(core_of(v2_client))
+    socket.uid = "c1"
+    about = {"name": said, "device_id": said, "type": "mobile"}
+    socket.set_client_info_handler({"id": 1, "data": about})
+
+    resp = await v2_client.get("/api/v2/clients")
+
+    assert resp.status == 200
+    [client] = await resp.json()
+    assert (client["name"], client["device_id"]) == (shown, shown)
+
+
+async def test_serial_ports_lists_the_ports_present_now(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        serial.tools.list_ports,
+        "comports",
+        lambda: [
+            SimpleNamespace(device="/dev/ttyUSB0"),
+            SimpleNamespace(device="COM3"),
+        ],
+    )
+    resp = await v2_client.get("/api/v2/serial-ports")
+    assert resp.status == 200
+    assert await resp.json() == [{"id": "/dev/ttyUSB0"}, {"id": "COM3"}]

@@ -1232,6 +1232,83 @@
         "title": "ConfigUpdated",
         "type": "object"
       },
+      "ConnectedClient": {
+        "description": "A client with an open websocket. It names itself, so its name can be null.",
+        "properties": {
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "enum": [
+              "controller",
+              "visualiser",
+              "mobile",
+              "display",
+              "api",
+              "not-set",
+              "unknown"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "device_id",
+          "ip",
+          "connected_at"
+        ],
+        "title": "ConnectedClient",
+        "type": "object"
+      },
       "CopyEffect": {
         "additionalProperties": false,
         "description": "POST /virtuals/{virtual_id}/copy-effect: start this virtual's effect,\nwith its settings, on the targets.",
@@ -19142,6 +19219,20 @@
         "title": "EntryPreset",
         "type": "object"
       },
+      "Features": {
+        "description": "What this LedFx can do beyond what every LedFx can.",
+        "properties": {
+          "sendspin": {
+            "title": "Sendspin",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sendspin"
+        ],
+        "title": "Features",
+        "type": "object"
+      },
       "ForceColor": {
         "additionalProperties": false,
         "properties": {
@@ -19454,6 +19545,22 @@
           "settings"
         ],
         "title": "LeftOutSecrets",
+        "type": "object"
+      },
+      "LogLine": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "LogLine",
         "type": "object"
       },
       "MelbankEntry": {
@@ -19868,6 +19975,28 @@
           "acknowledged"
         ],
         "title": "MigrationReportUpdate",
+        "type": "object"
+      },
+      "Notification": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 180,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text"
+        ],
+        "title": "Notification",
         "type": "object"
       },
       "ObjectSchema": {
@@ -20705,6 +20834,29 @@
           "type"
         ],
         "title": "ProblemDetailError",
+        "type": "object"
+      },
+      "Release": {
+        "properties": {
+          "age_days": {
+            "title": "Age Days",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "age_days",
+          "url"
+        ],
+        "title": "Release",
         "type": "object"
       },
       "RemovedReference": {
@@ -21660,6 +21812,20 @@
         "title": "SchemaNode",
         "type": "object"
       },
+      "SerialPort": {
+        "description": "A serial port, by the name that com_port in a device's config takes.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "SerialPort",
+        "type": "object"
+      },
       "SetEffectAll": {
         "additionalProperties": false,
         "description": "POST /virtuals/set-effect: start one effect on these virtuals\n(default: all). Without config, the type's defaults start.",
@@ -22102,7 +22268,77 @@
         "title": "SilenceSceneSettingsUpdate",
         "type": "object"
       },
+      "SilenceSceneStatus": {
+        "description": "What the silence scene is doing. Its settings are in GET /config.",
+        "properties": {
+          "audio_silent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null until LedFx has listened to the audio",
+            "title": "Audio Silent"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What last changed audio_silent, such as audio",
+            "title": "Reason"
+          },
+          "recovery_pending": {
+            "description": "Whether LedFx has yet to bring back what played before",
+            "title": "Recovery Pending",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "normal",
+              "silence_pending",
+              "activating",
+              "silence_active",
+              "restoring",
+              "startup_recovery",
+              "recovery_failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "audio_silent",
+          "reason",
+          "recovery_pending"
+        ],
+        "title": "SilenceSceneStatus",
+        "type": "object"
+      },
+      "StopRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "delay_s": {
+            "default": 0,
+            "maximum": 3600,
+            "minimum": 0,
+            "title": "Delay S",
+            "type": "number"
+          }
+        },
+        "title": "StopRequest",
+        "type": "object"
+      },
       "SystemInfo": {
+        "description": "LedFx itself: what it is, and how it runs.",
         "properties": {
           "api_versions": {
             "items": {
@@ -22115,8 +22351,77 @@
             "title": "Api Versions",
             "type": "array"
           },
+          "config_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why LedFx is in safe mode, or null when it is not",
+            "title": "Config Error"
+          },
+          "dev_mode": {
+            "title": "Dev Mode",
+            "type": "boolean"
+          },
+          "features": {
+            "$ref": "#/components/schemas/Features"
+          },
+          "github_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The commit of this build, or null if unknown",
+            "title": "Github Sha"
+          },
+          "hosts": {
+            "description": "The IP addresses of LedFx's computer",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hosts",
+            "type": "array"
+          },
+          "is_release": {
+            "title": "Is Release",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
+            "type": "string"
+          },
+          "paused": {
+            "description": "Whether every virtual is paused",
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "restart_required": {
+            "description": "Whether a changed setting waits for a restart",
+            "title": "Restart Required",
+            "type": "boolean"
+          },
+          "silence_scene": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SilenceSceneStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null while LedFx starts"
+          },
+          "url": {
+            "description": "Where a browser finds LedFx",
+            "title": "Url",
             "type": "string"
           },
           "version": {
@@ -22127,9 +22432,46 @@
         "required": [
           "name",
           "version",
-          "api_versions"
+          "api_versions",
+          "github_sha",
+          "is_release",
+          "dev_mode",
+          "url",
+          "hosts",
+          "config_error",
+          "restart_required",
+          "paused",
+          "features",
+          "silence_scene"
         ],
         "title": "SystemInfo",
+        "type": "object"
+      },
+      "SystemUpdate": {
+        "additionalProperties": false,
+        "description": "What a client can change about the running LedFx. Nothing of it is saved.",
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "title": "SystemUpdate",
+        "type": "object"
+      },
+      "SystemUpdatePartial": {
+        "additionalProperties": false,
+        "description": "What a client can change about the running LedFx. Nothing of it is saved.",
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "title": "SystemUpdate",
         "type": "object"
       },
       "UnknownPlugin": {
@@ -22156,6 +22498,43 @@
           "config"
         ],
         "title": "UnknownPlugin",
+        "type": "object"
+      },
+      "Updates": {
+        "description": "Whether there is a newer LedFx.",
+        "properties": {
+          "current_version": {
+            "title": "Current Version",
+            "type": "string"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Release"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest release, or null when LedFx did not get one"
+          },
+          "status": {
+            "enum": [
+              "not_a_release",
+              "check_failed",
+              "up_to_date",
+              "available"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "current_version",
+          "latest"
+        ],
+        "title": "Updates",
         "type": "object"
       },
       "Virtual": {
@@ -23332,6 +23711,50 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v2/clients": {
+      "get": {
+        "operationId": "list_clients",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectedClient"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the clients with an open websocket.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/api/v2/config": {
       "get": {
         "description": "With key, which can be repeated, only those settings: key=audio is the\naudio section. The settings are as they are stored. Devices, virtuals,\nscenes and the like have routes of their own.",
@@ -23610,7 +24033,7 @@
     },
     "/api/v2/config/import": {
       "post": {
-        "description": "LedFx backs up the config it has, and takes a file of an older version\ntoo. A value that is not valid takes its default. Secrets the export left\nout come back for a device or integration that LedFx still has, with the\nsame id, type and address; secrets_to_enter names the others.\n\nLedFx keeps its own host, allowed_origins, allowed_hosts and\nallow_null_origin: a file never changes who may reach LedFx.\nsettings_kept names those in which the file differs; PATCH /config\nchanges them.\n\nThe file's integrations replace LedFx's, with the servers they connect\nto, such as an MQTT broker. Warn the user before importing a file from\nsomeone else.\n\nIt also works in safe mode, and ends it.",
+        "description": "LedFx backs up the config it has, and takes a file of an older version\ntoo. A value that is not valid takes its default. Secrets the export left\nout come back for a device or integration that LedFx still has, with the\nsame id, type and address; secrets_to_enter names the others.\n\nLedFx keeps its own host, allowed_origins, allowed_hosts and\nallow_null_origin: a file never lets anyone new reach LedFx.\nsettings_kept names those in which the file differs; PATCH /config\nchanges them. Only when config.json did not load does LedFx take the\nfile's host, if it is a loopback address.\n\nThe file's integrations replace LedFx's, with the servers they connect\nto, such as an MQTT broker. Warn the user before importing a file from\nsomeone else.\n\nIt also works in safe mode, and ends it.",
         "operationId": "import_config",
         "requestBody": {
           "content": {
@@ -25546,6 +25969,206 @@
         ]
       }
     },
+    "/api/v2/logs": {
+      "post": {
+        "description": "LedFx keeps the printable ASCII characters of the text, and refuses a text\nwithout any. Each address can write one line a second.",
+        "operationId": "write_log",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogLine"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Write a line to LedFx's log.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/notifications": {
+      "post": {
+        "description": "It shows in the tray, where LedFx has an icon there, and in the log.",
+        "operationId": "create_notification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Notification"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Show a notification on LedFx's computer.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/api/v2/openapi.json": {
       "get": {
         "description": "The ETag is the sha256 of the body. Send it back in If-None-Match to get\na 304 while the API is unchanged.",
@@ -26619,6 +27242,50 @@
         ]
       }
     },
+    "/api/v2/serial-ports": {
+      "get": {
+        "operationId": "list_serial_ports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SerialPort"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the serial ports that LedFx's computer has now.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/api/v2/system": {
       "get": {
         "operationId": "get_system",
@@ -26654,7 +27321,107 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Get the server's name, version and API versions.",
+        "summary": "Get what LedFx is and how it runs.",
+        "tags": [
+          "system"
+        ]
+      },
+      "patch": {
+        "description": "LedFx does not save it: after a restart nothing is paused. It also works in\nsafe mode.",
+        "operationId": "update_system",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemInfo"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Pause every virtual, or let them all go on.",
         "tags": [
           "system"
         ]
@@ -26824,6 +27591,236 @@
           }
         },
         "summary": "Remember that the user has seen the report.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/restart": {
+      "post": {
+        "operationId": "restart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Restart LedFx, at once or after delay_s.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/shutdown": {
+      "post": {
+        "operationId": "shut_down",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Shut LedFx down, at once or after delay_s.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/updates": {
+      "get": {
+        "description": "LedFx asks GitHub each time, unless it is not a release itself.",
+        "operationId": "get_updates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Updates"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Look for a newer LedFx.",
         "tags": [
           "system"
         ]

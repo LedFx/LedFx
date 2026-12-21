@@ -153,11 +153,8 @@ async def test_a_create_links_to_its_item(v2_client: Client) -> None:
 async def test_system_reports_the_api_versions(v2_client: Client) -> None:
     response = await v2_client.get("/api/v2/system")
     assert response.status == 200
-    assert await response.json() == {
-        "name": "LedFx Controller",
-        "version": PROJECT_VERSION,
-        "api_versions": ["v1", "v2"],
-    }
+    body = await response.json()
+    assert (body["version"], body["api_versions"]) == (PROJECT_VERSION, ["v1", "v2"])
 
 
 ORIGIN = "http://localhost:3000"  # a local origin the policy allows

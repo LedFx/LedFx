@@ -8,7 +8,7 @@ import logging
 import os
 import time
 from enum import Enum
-from typing import TYPE_CHECKING, NotRequired, TypedDict, TypeGuard
+from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict, TypeGuard
 
 from pydantic import ValidationError
 
@@ -31,6 +31,17 @@ if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
+
+
+SilenceSceneState = Literal[
+    "normal",
+    "silence_pending",
+    "activating",
+    "silence_active",
+    "restoring",
+    "startup_recovery",
+    "recovery_failed",
+]
 
 
 class StartupRecoveryOutcome(Enum):
@@ -63,7 +74,7 @@ class SilenceSceneController:
     def __init__(self, ledfx: LedFxCore) -> None:
         self._ledfx = ledfx
         self._journal_path = os.path.join(ledfx.config_dir, SILENCE_RECOVERY_FILE_NAME)
-        self._state = "normal"
+        self._state: SilenceSceneState = "normal"
         self._silent: bool | None = None
         self._timer: asyncio.TimerHandle | None = None
         self._operation: asyncio.Task[None] | None = None
@@ -99,8 +110,23 @@ class SilenceSceneController:
         ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
 
     @property
-    def state(self) -> str:
+    def state(self) -> SilenceSceneState:
         return self._state
+
+    @property
+    def audio_silent(self) -> bool | None:
+        """Whether the audio is silent, or None until it was heard."""
+        return self._silent
+
+    @property
+    def last_reason(self) -> str | None:
+        """What last changed audio_silent."""
+        return self._last_reason
+
+    @property
+    def recovery_pending(self) -> bool:
+        """Whether what played before the silence scene is still to come back."""
+        return self._journal is not None or self._recovery_failed
 
     def status(self) -> dict[str, object]:
         settings = self._ledfx.config.silence_scene
@@ -114,7 +140,7 @@ class SilenceSceneController:
             "restoring": self._state in ("restoring", "startup_recovery"),
             "state": self._state,
             "reason": self._last_reason,
-            "recovery_pending": self._journal is not None or self._recovery_failed,
+            "recovery_pending": self.recovery_pending,
         }
 
     def start_monitoring(self) -> None:
@@ -713,7 +739,7 @@ class SilenceSceneController:
             self._timer.cancel()
             self._timer = None
 
-    def _set_state(self, state: str) -> None:
+    def _set_state(self, state: SilenceSceneState) -> None:
         if self._state == state:
             return
         old_state = self._state
