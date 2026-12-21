@@ -523,6 +523,7 @@ NOT_READ_ONLY = {
         "venues",
         "image_cache",
         "silence_scene",
+        "migration_report",
     )
 }
 

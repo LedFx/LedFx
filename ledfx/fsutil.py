@@ -2,6 +2,7 @@
 
 import contextlib
 import os
+import tempfile
 
 
 def fsync_directory(directory: str | os.PathLike[str]) -> None:
@@ -19,3 +20,24 @@ def fsync_directory(directory: str | os.PathLike[str]) -> None:
             os.fsync(fd)
         finally:
             os.close(fd)
+
+
+def write_atomically(path: str, text: str) -> None:
+    """Replace the file at path: after a crash it holds its old text or all of
+    the new one. Only its owner can read it. Raises OSError, or ValueError
+    when UTF-8 can't hold the text."""
+    directory = os.path.dirname(path)
+    descriptor, temporary = tempfile.mkstemp(
+        dir=directory, prefix=f".{os.path.basename(path)}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, path)
+        fsync_directory(directory)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(temporary)
+        raise

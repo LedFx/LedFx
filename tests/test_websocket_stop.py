@@ -1,11 +1,13 @@
 """What the websocket endpoints do with their clients when LedFx stops."""
 
 import asyncio
+import logging
 import struct
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from socket import create_server
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 from aiohttp import (
@@ -19,7 +21,9 @@ from aiohttp import (
 
 from ledfx.api.log import LogEndpoint, LogWebsocket
 from ledfx.api.websocket import WebsocketEndpoint
+from ledfx.core import LedFxCore
 from ledfx.events import Events, LedFxShutdownEvent
+from ledfx.log_queue import LogQueue
 
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 
@@ -82,10 +86,20 @@ def make_core() -> SimpleNamespace:
     core = SimpleNamespace(
         loop=asyncio.get_running_loop(),
         stopping=False,
-        log_queue=SimpleNamespace(queue=asyncio.Queue()),
+        log_queue=LogQueue(asyncio.get_running_loop()),
     )
     core.events = Events(core)
     return core
+
+
+def write_log(core: SimpleNamespace, message: str) -> None:
+    core.log_queue.handle(
+        logging.LogRecord("ledfx.test", logging.INFO, __file__, 1, message, None, None)
+    )
+
+
+async def next_line(socket: ClientWebSocketResponse) -> str:
+    return (await socket.receive_json(timeout=5))["msg"]
 
 
 def stop(core: SimpleNamespace) -> None:
@@ -97,8 +111,8 @@ async def test_the_log_websocket_closes_with_service_restart_when_ledfx_stops() 
     core = make_core()
     async with serve(LogEndpoint(core).handler) as served:
         socket = await served.connect()
-        core.log_queue.queue.put_nowait(SimpleNamespace(msg="hello"))
-        assert await socket.receive_json(timeout=5) == {"msg": "hello"}
+        write_log(core, "hello")
+        assert await next_line(socket) == "hello"
 
         stop(core)
         closed = await socket.receive(timeout=5)
@@ -123,7 +137,7 @@ async def test_a_log_websocket_that_was_opening_when_the_stop_began_is_closed() 
     listens for the shutdown event. handle() starts after that check."""
     core = make_core()
     core.stopping = True
-    async with serve(LogWebsocket(core, core.log_queue.queue).handle) as served:
+    async with serve(LogWebsocket(cast(LedFxCore, core)).handle) as served:
         socket = await served.connect()
         closed = await socket.receive(timeout=5)
         await asyncio.wait_for(served.finished.wait(), timeout=5)
@@ -199,7 +213,7 @@ async def test_a_client_is_dropped_when_the_sender_was_waiting_for_room() -> Non
         transport = served.transport
         assert transport is not None
         await fill_send_buffer(transport)
-        core.log_queue.queue.put_nowait(SimpleNamespace(msg="x" * 1_000_000))
+        write_log(core, "x" * 1_000_000)
         await asyncio.sleep(0.1)
 
         stop(core)
@@ -216,7 +230,7 @@ async def test_a_client_that_is_only_behind_gets_the_close_code() -> None:
         transport = served.transport
         assert transport is not None
         await fill_send_buffer(transport)
-        core.log_queue.queue.put_nowait(SimpleNamespace(msg="x" * 1_000_000))
+        write_log(core, "x" * 1_000_000)
         await asyncio.sleep(0.1)
 
         stop(core)
@@ -240,8 +254,8 @@ async def test_a_stalled_log_client_holds_up_neither_the_next_one_nor_the_stop()
         await fill_send_buffer(transport)
 
         second = await asyncio.wait_for(open_log(served), timeout=4)
-        core.log_queue.queue.put_nowait(SimpleNamespace(msg="hello"))
-        assert await second.receive_json(timeout=5) == {"msg": "hello"}
+        write_log(core, "hello")
+        assert await next_line(second) == "hello"
 
         stop(core)
         closed = await second.receive(timeout=5)
@@ -250,13 +264,10 @@ async def test_a_stalled_log_client_holds_up_neither_the_next_one_nor_the_stop()
     assert closed.data == WSCloseCode.SERVICE_RESTART
 
 
-@both_endpoints
-async def test_a_stop_limits_a_close_that_had_already_begun(
-    endpoint: Endpoint, connect: Connect
-) -> None:
+async def test_a_stop_limits_a_close_that_had_already_begun() -> None:
     core = make_core()
-    async with serve(endpoint(core).handler) as served:
-        socket = await connect(served)
+    async with serve(WebsocketEndpoint(core).handler) as served:
+        socket = await open_events(served)
         await socket.send_str("not JSON")  # the server closes the websocket
         await asyncio.sleep(0.2)
         assert not served.finished.is_set()
@@ -265,14 +276,13 @@ async def test_a_stop_limits_a_close_that_had_already_begun(
         await asyncio.wait_for(served.finished.wait(), timeout=4)
 
 
-@both_endpoints
 async def test_a_slow_client_still_gets_its_time_while_ledfx_keeps_running(
-    endpoint: Endpoint, connect: Connect, monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("ledfx.api.websocket_stop.STOP_CLOSE_TIMEOUT", 0.05)
     core = make_core()
-    async with serve(endpoint(core).handler) as served:
-        socket = await connect(served)
+    async with serve(WebsocketEndpoint(core).handler) as served:
+        socket = await open_events(served)
         await socket.send_str("not JSON")  # the server closes the websocket
         await asyncio.sleep(0.5)
         assert not served.finished.is_set()

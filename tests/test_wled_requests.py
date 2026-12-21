@@ -1,8 +1,11 @@
-"""WLED's JSON API helpers: requests blocks, so it runs off the loop."""
+"""WLED's JSON API helpers: what they send, and that every answer ends."""
 
 import asyncio
+import re
 import threading
+from collections.abc import AsyncIterator, Awaitable, Callable
 from concurrent.futures import Executor, ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, patch
 
@@ -14,35 +17,157 @@ from ledfx.devices.wled import WLEDDevice
 from ledfx.utils import WLED
 from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_wled_http import http_answered_by
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
-
-def ok_response() -> requests.Response:
-    response = requests.Response()
-    response.status_code = 200
-    return response
+# What a test's server does with a connection.
+Answer = Callable[[asyncio.StreamWriter], Awaitable[None]]
+HEAD = b"HTTP/1.1 200 OK\r\n"
 
 
-async def test_a_wled_request_runs_off_the_event_loop() -> None:
-    loop_thread = threading.current_thread()
-    request_threads: list[threading.Thread] = []
+@asynccontextmanager
+async def wled_that(answer: Answer) -> AsyncIterator[WLED]:
+    """A server on loopback that answers each request so."""
 
-    def get(url: str, *, timeout: float) -> requests.Response:
-        request_threads.append(threading.current_thread())
-        return ok_response()
+    async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            await reader.readuntil(b"\r\n\r\n")
+            await answer(writer)
+        except ConnectionError:
+            pass  # LedFx left
+        finally:
+            writer.close()
 
-    await WLED._wled_request(get, "192.0.2.1", "json/info")
+    server = await asyncio.start_server(serve, "127.0.0.1", 0)
+    try:
+        yield WLED(f"127.0.0.1:{server.sockets[0].getsockname()[1]}")
+    finally:
+        server.close()
 
-    assert len(request_threads) == 1
-    assert request_threads[0] is not loop_thread
+
+async def drip(writer: asyncio.StreamWriter, data: bytes) -> None:
+    while True:
+        writer.write(data)
+        await writer.drain()
+        await asyncio.sleep(0.02)
 
 
-async def test_a_failed_wled_request_is_reported_as_a_value_error() -> None:
-    def get(url: str, *, timeout: float) -> requests.Response:
-        raise requests.ConnectionError("unreachable")
+async def a_header_a_little_at_a_time(writer: asyncio.StreamWriter) -> None:
+    writer.write(HEAD + b"X-Slow: ")
+    await drip(writer, b"x")
 
-    with pytest.raises(ValueError, match="Failed to connect"):
-        await WLED._wled_request(get, "192.0.2.1", "json/info")
+
+async def a_body_a_little_at_a_time(writer: asyncio.StreamWriter) -> None:
+    writer.write(HEAD + b"\r\n")
+    await drip(writer, b" ")
+
+
+async def a_body_without_end(writer: asyncio.StreamWriter) -> None:
+    writer.write(HEAD + b"\r\n")
+    while True:
+        writer.write(b" " * 65536)
+        await writer.drain()
+
+
+async def json_nested_deeply(writer: asyncio.StreamWriter) -> None:
+    writer.write(HEAD + b"\r\n" + b"[" * 200_000 + b"]" * 200_000)
+
+
+async def nothing(writer: asyncio.StreamWriter) -> None:
+    """Close the connection."""
+
+
+async def an_error(writer: asyncio.StreamWriter) -> None:
+    writer.write(b"HTTP/1.1 501 Not Implemented\r\n\r\n")
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        (a_header_a_little_at_a_time, "Failed to connect"),
+        (a_body_a_little_at_a_time, "Failed to connect"),
+        (a_body_without_end, "Failed to connect"),
+        (json_nested_deeply, "nested too deeply"),
+        (nothing, "Failed to connect"),
+        (an_error, "API Error - 501"),
+    ],
+)
+async def test_a_bad_answer_is_a_value_error_and_soon(
+    monkeypatch: pytest.MonkeyPatch, answer: Answer, reason: str
+) -> None:
+    monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 0.5)
+    async with wled_that(answer) as wled, asyncio.timeout(5):
+        with pytest.raises(ValueError, match=reason):
+            await wled.get_config()
+
+
+async def test_a_name_cut_off_within_a_character_does_not_lose_the_wled() -> None:
+    """WLED keeps a name's first 32 bytes, so an umlaut can lose its second."""
+
+    async def cut_off_name(writer: asyncio.StreamWriter) -> None:
+        writer.write(HEAD + b'\r\n{"brand": "WLED", "name": "K\xc3"}')
+
+    async with wled_that(cut_off_name) as wled:
+        config = await wled.get_config()
+    assert config["name"] == "K\N{REPLACEMENT CHARACTER}"
+
+
+async def test_a_wled_that_says_nothing_is_not_given_the_whole_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def silence(writer: asyncio.StreamWriter) -> None:
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr("ledfx.utils.WLED_INFO_TIMEOUT_S", 0.1)
+    monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 60.0)
+    async with wled_that(silence) as wled, asyncio.timeout(5):
+        with pytest.raises(ValueError, match="Failed to connect"):
+            await wled.get_config()
+
+
+async def test_a_proxy_in_the_environment_is_not_used(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def info(writer: asyncio.StreamWriter) -> None:
+        writer.write(HEAD + b'\r\n{"brand": "WLED"}')
+
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")  # nothing is there
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    async with wled_that(info) as wled:
+        assert await wled.get_config() == {"brand": "WLED"}
+
+
+async def test_an_endless_answer_is_cut_off_at_its_size_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 60.0)
+    monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_BYTES", 100_000)
+    async with wled_that(a_body_without_end) as wled, asyncio.timeout(5):
+        with pytest.raises(ValueError, match="Failed to connect"):
+            await wled.get_config()
+
+
+async def test_it_reads_the_info_and_sets_the_brightness() -> None:
+    requests_seen: list[bytes] = []
+
+    async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        head = await reader.readuntil(b"\r\n\r\n")
+        length = re.search(rb"Content-Length: (\d+)", head)
+        body = await reader.readexactly(int(length[1])) if length else b""
+        requests_seen.append(head.partition(b"\r\n")[0] + b" " + body)
+        writer.write(HEAD + b'\r\n{"brand": "WLED", "name": "K\xc3\xbcche"}')
+        writer.close()
+
+    server = await asyncio.start_server(serve, "127.0.0.1", 0)
+    wled = WLED(f"127.0.0.1:{server.sockets[0].getsockname()[1]}")
+    assert (await wled.get_config())["name"] == "Küche"
+    await wled.set_brightness(255)
+    server.close()
+    assert requests_seen == [
+        b"GET /json/info HTTP/1.1 ",
+        b"POST //json/state HTTP/1.1 bri=255",
+    ]
 
 
 async def test_two_adds_of_one_wled_address_register_one_device() -> None:
@@ -70,7 +195,7 @@ async def test_two_adds_of_one_wled_address_register_one_device() -> None:
         return IPv4Address(host)
 
     with (
-        patch("ledfx.utils.requests.get", side_effect=get),
+        patch("ledfx.utils.WLED._http", http_answered_by(get)),
         patch("ledfx.devices.context.look_up", side_effect=resolve),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
     ):
@@ -136,7 +261,7 @@ async def test_a_wled_that_reports_no_leds_is_not_added(
     core.loop = asyncio.get_running_loop()
     core.devices = DeviceManager(core, context_of_core(core))
     with (
-        patch("ledfx.utils.requests.get", side_effect=LedCountReply(count_json)),
+        patch("ledfx.utils.WLED._http", http_answered_by(LedCountReply(count_json))),
         patch("ledfx.devices.context.look_up", side_effect=resolve_to_one_address),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
         pytest.raises(ValueError, match=f"reported {reported} LEDs"),
@@ -147,6 +272,32 @@ async def test_a_wled_that_reports_no_leds_is_not_added(
     stop_virtuals(core)
 
 
+def cut_off_name_reply(url: str, *, timeout: float) -> requests.Response:
+    """WLED keeps a name's first 32 bytes, here two of an emoji's four."""
+    reply = kitchen_reply(url, timeout=timeout)
+    reply._content = reply.content.replace(
+        b"Kitchen", b"Kitchen lights, all of them, \xf0\x9f"
+    )
+    return reply
+
+
+async def test_a_wled_whose_name_was_cut_off_within_a_character_is_added() -> None:
+    core = install_virtuals(fake_ledfx())
+    core.loop = asyncio.get_running_loop()
+    core.devices = DeviceManager(core, context_of_core(core))
+    with (
+        patch("ledfx.utils.WLED._http", http_answered_by(cut_off_name_reply)),
+        patch("ledfx.devices.context.look_up", side_effect=resolve_to_one_address),
+        patch.object(WLEDDevice, "async_initialize", AsyncMock()),
+    ):
+        await core.devices.add_new_device("wled", {"ip_address": "192.0.2.7"})
+    [entry] = core.config.devices
+    assert (
+        entry.config["name"] == "Kitchen lights, all of them, \N{REPLACEMENT CHARACTER}"
+    )
+    stop_virtuals(core)
+
+
 async def test_a_wled_add_compares_the_host_as_it_is_stored() -> None:
     # "WLED.Local." and "wled.local" are one host: the second add is the
     # same device, even before either address was looked up by the device.
@@ -154,7 +305,7 @@ async def test_a_wled_add_compares_the_host_as_it_is_stored() -> None:
     core.loop = asyncio.get_running_loop()
     core.devices = DeviceManager(core, context_of_core(core))
     with (
-        patch("ledfx.utils.requests.get", side_effect=kitchen_reply),
+        patch("ledfx.utils.WLED._http", http_answered_by(kitchen_reply)),
         patch("ledfx.devices.context.look_up", side_effect=resolve_to_one_address),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
     ):
@@ -189,7 +340,7 @@ async def test_probing_a_wled_asks_only_for_its_info() -> None:
             {"name": "kitchen", "ip_address": "127.0.0.1"}
         ),
     )
-    with patch("ledfx.utils.requests.get", side_effect=get):
+    with patch("ledfx.utils.WLED._http", http_answered_by(get)):
         await device.async_initialize()
     assert requested == ["http://127.0.0.1/json/info"]
     await device.async_shutdown()
@@ -217,7 +368,7 @@ async def test_a_wled_that_was_never_probed_still_answers_for_its_nodes() -> Non
             {"name": "kitchen", "ip_address": "wled-kitchen.local", "pixel_count": 30}
         ),
     )
-    with patch("ledfx.utils.requests.get", side_effect=get):
+    with patch("ledfx.utils.WLED._http", http_answered_by(get)):
         nodes = await device.wled.get_nodes()
     assert nodes == {"nodes": []}
     assert requested == ["http://wled-kitchen.local/json/nodes"]

@@ -40,6 +40,14 @@ Virtuals:
 | `POST /virtuals/force-color`, `/virtuals/{virtual_id}/force-color` | Show one colour |
 | `PUT /virtuals/{virtual_id}/calibration`, `PUT`/`DELETE …/highlight`, `POST …/copy-effect` | Calibration tools, and copying an effect to other virtuals |
 
+System:
+
+| Method and path | What it does |
+|---|---|
+| `GET /system` | The server's name, version and API versions |
+| `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept. `null` when it changed nothing |
+| `PATCH /system/migration-report` | `{"acknowledged": true}`: the user has seen it, so clients show no message about it. The report stays, for clients that store ids |
+
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
 type is installed again. In safe mode every change that would be saved answers
@@ -237,6 +245,8 @@ than one call. The options of a call can differ.
 | `POST /api/virtuals_tools` | `POST /virtuals/oneshot` |
 | `PUT /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/force-color`, `PUT /virtuals/{virtual_id}/calibration`, `PUT /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/oneshot`, `POST /virtuals/{virtual_id}/copy-effect` |
 | `POST /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/oneshot` |
+| `GET /api/migration_report` | `GET /system/migration-report` |
+| `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
 
 ### Not carried over
 

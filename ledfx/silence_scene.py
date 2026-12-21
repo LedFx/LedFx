@@ -3,16 +3,15 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import json
 import logging
 import os
-import tempfile
 import time
 from enum import Enum
-from typing import TYPE_CHECKING, TypedDict, TypeGuard
+from typing import TYPE_CHECKING, NotRequired, TypedDict, TypeGuard
 
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.consts import SILENCE_RECOVERY_FILE_NAME
 from ledfx.effects import without_missing_virtuals
 from ledfx.events import (
     AudioSourceErrorEvent,
@@ -21,8 +20,9 @@ from ledfx.events import (
     SilenceSceneEnteredEvent,
     SilenceSceneExitedEvent,
 )
-from ledfx.fsutil import fsync_directory
+from ledfx.fsutil import fsync_directory, write_atomically
 from ledfx.playlists import PlaylistRecoveryCheckpoint
+from ledfx.temporary_effects import PreviousEffect
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -41,6 +41,8 @@ class VirtualRecoverySnapshot(TypedDict):
     active: bool
     effect_type: str | None
     effect_config: dict[str, object] | None
+    # Whether the effect ran without being stored. Older journals lack it.
+    runs_unstored: NotRequired[bool]
 
 
 class SilenceRecoverySnapshot(TypedDict, total=False):
@@ -57,9 +59,7 @@ class SilenceSceneController:
 
     def __init__(self, ledfx: LedFxCore) -> None:
         self._ledfx = ledfx
-        self._journal_path = os.path.join(
-            ledfx.config_dir, "silence_scene_recovery.json"
-        )
+        self._journal_path = os.path.join(ledfx.config_dir, SILENCE_RECOVERY_FILE_NAME)
         self._state = "normal"
         self._silent: bool | None = None
         self._timer: asyncio.TimerHandle | None = None
@@ -372,6 +372,7 @@ class SilenceSceneController:
                 "active": bool(virtual.active),
                 "effect_type": effect_type,
                 "effect_config": effect_config,
+                "runs_unstored": getattr(effect, "runs_unstored", False),
             }
         return captured
 
@@ -402,8 +403,13 @@ class SilenceSceneController:
                         config = without_missing_virtuals(
                             config, self._ledfx.virtuals.ids()
                         )
-                        self._ledfx.virtuals.set_effect(
-                            VirtualIdStr(virtual_id), effect_type, config, store=False
+                        self._ledfx.virtuals.bring_back_effect(
+                            VirtualIdStr(virtual_id),
+                            PreviousEffect(
+                                type=effect_type,
+                                config=config,
+                                runs_unstored=saved.get("runs_unstored", False),
+                            ),
                         )
                     else:
                         self._ledfx.virtuals.clear_effect(
@@ -516,6 +522,8 @@ class SilenceSceneController:
                 return False
             if effect_config is not None and not isinstance(effect_config, dict):
                 return False
+            if not isinstance(saved.get("runs_unstored", False), bool):
+                return False
         if not isinstance(playlist.get("active"), bool):
             return False
         if playlist["active"]:
@@ -551,22 +559,9 @@ class SilenceSceneController:
         return True
 
     def _write_journal(self, snapshot: SilenceRecoverySnapshot) -> bool:
-        directory = os.path.dirname(self._journal_path)
         try:
-            fd, temporary = tempfile.mkstemp(
-                dir=directory, prefix=".silence-scene.", suffix=".tmp"
-            )
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as file:
-                    json.dump(snapshot, file, separators=(",", ":"), allow_nan=False)
-                    file.flush()
-                    os.fsync(file.fileno())
-                os.replace(temporary, self._journal_path)
-                fsync_directory(directory)
-            except BaseException:
-                with contextlib.suppress(OSError):
-                    os.unlink(temporary)
-                raise
+            text = json.dumps(snapshot, separators=(",", ":"), allow_nan=False)
+            write_atomically(self._journal_path, text)
             return True
         except (OSError, TypeError, ValueError) as err:
             _LOGGER.error("Failed to persist silence recovery snapshot: %s", err)

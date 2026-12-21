@@ -65,6 +65,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
+from ledfx.loop_thread import call_on_loop
 from ledfx.names import ensure_unique_name, first_free_name, keeps_its_name
 from ledfx.preview import DeviceFrames
 from ledfx.temporary_effects import (
@@ -279,6 +280,7 @@ class Virtual:
 
     _paused = False
     _active = False
+    _retired = False  # set by retire
     _output_thread = None
     _active_effect = None
     _transition_effect = None
@@ -640,6 +642,7 @@ class Virtual:
             RuntimeError: If an error occurs while setting the active effect.
 
         """
+        self._refuse_once_retired()
         with self.lock:
             if not self._devices:
                 error = (
@@ -816,9 +819,10 @@ class Virtual:
         Force all pixels in device to color
         Use for pre-clearing in calibration scenarios
         """
-        self.assembled_frame = np.full((self.effective_pixel_count, 3), color)
-        self.flush(self.assembled_frame)
-        self._fire_update_event()
+        with self.lock:  # as the render thread draws its own frames
+            self.assembled_frame = np.full((self.effective_pixel_count, 3), color)
+            self.flush(self.assembled_frame)
+            self._fire_update_event()
 
     _GRADIENT_LUT_SIZE = 1024
 
@@ -1114,13 +1118,29 @@ class Virtual:
                         self.transitions, frame, transition_frame, weight
                     )
                 if self.transition_frame_counter == self.transition_frame_total:
-                    self.clear_transition_effect()
+                    # This is the render thread: the loop stops the effect that
+                    # faded out, and takes it out of its registry.
+                    finished, self._transition_effect = self._transition_effect, None
+                    call_on_loop(self._ledfx.loop, self._discard_effect, finished)
 
             np.multiply(frame, self._config.max_brightness, frame)
             np.multiply(frame, self._ledfx.config.global_brightness, frame)
         return frame
 
+    def retire(self) -> None:
+        """LedFx is stopping: refuse every effect and activation from now on.
+
+        The loop still runs for seconds after the lights have gone dark. An
+        effect started then would light them again, and the process would wait
+        for its render thread for ever."""
+        self._retired = True
+
+    def _refuse_once_retired(self) -> None:
+        if self._retired:
+            raise RuntimeError(f"Virtual {self.id}: LedFx is stopping")
+
     def activate(self):
+        self._refuse_once_retired()
         if not self._devices:
             error = f"Virtual {self.id}: Cannot activate, no configured device segments"
             _LOGGER.warning(error)
@@ -1544,11 +1564,20 @@ class Virtual:
         # Store as both the active effect to protect existing code, and one of effects
         entry = self.entry
         if entry is not None:
-            config = effect.config.as_dict()
-            entry.effects[effect.type] = EffectEntry(type=effect.type, config=config)
-            entry.effect = EffectEntry(type=effect.type, config=config)
+            self.remember_settings(effect)
+            entry.effect = EffectEntry(type=effect.type, config=effect.config.as_dict())
             entry.last_effect = effect.type
+            effect.runs_unstored = False
             self._ledfx.config_store.request_save()
+
+    def remember_settings(self, effect: Effect) -> None:
+        """Store effect's settings as those its type starts with on this
+        virtual when none are given. The virtual's stored effect stays."""
+        entry = self.entry
+        if entry is not None:
+            entry.effects[effect.type] = EffectEntry(
+                type=effect.type, config=effect.config.as_dict()
+            )
 
     def get_effects_config(self, effect_type):
         """
@@ -1583,59 +1612,63 @@ class Virtual:
 
     def replace_config(self, new: VirtualConfig) -> None:
         """Make new the config, as it is (no repair), and apply what changed."""
-        old = self._config
-        reactivate_effect = False
-        mapping_changed = new.mapping != old.mapping
-        if mapping_changed:
-            self.invalidate_cached_props()
-            reactivate_effect = True
-
-        if (
-            new.transition_mode != old.transition_mode
-            or new.transition_time != old.transition_time
-        ):
-            self.frame_transitions = self.transitions[new.transition_mode]
-
-        if (new.frequency_min, new.frequency_max) != (
-            old.frequency_min,
-            old.frequency_max,
-        ):
-            self.frequency_range = FrequencyRange(new.frequency_min, new.frequency_max)
-            # Clear cached effect properties so the changes take effect
-            if self._active_effect is not None and hasattr(
-                self._active_effect, "clear_melbank_freq_props"
-            ):
-                self._active_effect.clear_melbank_freq_props()
-
-        if self._active_effect is not None:
-            # if a virtual level config change impacts a 2d effect layout, then trigger an init
-            if (new.rows != old.rows or new.rotate != old.rotate) and hasattr(
-                self._active_effect, "set_init"
-            ):
-                self._active_effect.set_init()
-
-            if new.grouping != old.grouping:
-                # The effect needs to be reactivated later after the config has been applied
-                reactivate_effect = True
+        # The render thread draws each frame under this lock: it sees all of the
+        # change or none of it. A frame halfway would work out the sizes again,
+        # and keep them, from a config that is only half applied.
+        with self.lock:
+            old = self._config
+            self._config = new
+            self._sync_entry()
+            reactivate_effect = False
+            mapping_changed = new.mapping != old.mapping
+            if mapping_changed:
                 self.invalidate_cached_props()
+                reactivate_effect = True
 
-        self._config = new
-        self._sync_entry()
+            if (
+                new.transition_mode != old.transition_mode
+                or new.transition_time != old.transition_time
+            ):
+                self.frame_transitions = self.transitions[new.transition_mode]
 
-        old_complex_segments = self.complex_segments
-        self.complex_segments = new.complex_segments
+            if (new.frequency_min, new.frequency_max) != (
+                old.frequency_min,
+                old.frequency_max,
+            ):
+                self.frequency_range = FrequencyRange(
+                    new.frequency_min, new.frequency_max
+                )
+                # Clear cached effect properties so the changes take effect
+                if self._active_effect is not None and hasattr(
+                    self._active_effect, "clear_melbank_freq_props"
+                ):
+                    self._active_effect.clear_melbank_freq_props()
 
-        # Recompile remap if complex_segments changed OR if mapping changed while complex_segments is True
-        if old_complex_segments != self.complex_segments or (
-            self.complex_segments and mapping_changed
-        ):
-            self._compile_device_remap()
+            if self._active_effect is not None:
+                # if a virtual level config change impacts a 2d effect layout, then trigger an init
+                if (new.rows != old.rows or new.rotate != old.rotate) and hasattr(
+                    self._active_effect, "set_init"
+                ):
+                    self._active_effect.set_init()
 
-        self._ledfx.events.fire_event(VirtualConfigUpdateEvent(self.id, self._config))
+                if new.grouping != old.grouping:
+                    reactivate_effect = True
+                    self.invalidate_cached_props()
 
-        if reactivate_effect:
-            # The render thread clears a finished transition under this lock.
-            with self.lock:
+            old_complex_segments = self.complex_segments
+            self.complex_segments = new.complex_segments
+
+            # Recompile remap if complex_segments changed OR if mapping changed while complex_segments is True
+            if old_complex_segments != self.complex_segments or (
+                self.complex_segments and mapping_changed
+            ):
+                self._compile_device_remap()
+
+            self._ledfx.events.fire_event(
+                VirtualConfigUpdateEvent(self.id, self._config)
+            )
+
+            if reactivate_effect:
                 self._reactivate_effect()
 
     def take_transition(self, transition_mode: str, transition_time: float) -> None:
@@ -1806,6 +1839,8 @@ class VirtualManager:
         self._device_frames = device_frames
         self._virtuals = {}
         self._paused = False
+        # Set at shutdown: no virtual may run an effect again (Virtual.retire).
+        self._retired = False
         self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
         self._ledfx.events.add_listener(
             self._on_device_geometry_changed, Event.DEVICE_GEOMETRY_CHANGED
@@ -1824,14 +1859,20 @@ class VirtualManager:
             self.set_device_rows(device_id, event.rows)
 
     def _on_shutdown(self, e: Event) -> None:
-        """Blank every virtual, then deactivate the devices.
+        """Blank every virtual for good, then deactivate the devices.
+
+        Whoever asks for an effect after this is refused, on a virtual
+        created later too.
 
         The black frame reaches only active devices, so the devices are
         deactivated here, after it, and not by a listener of their own.
         """
         try:
-            self.fire_all_fallbacks()
+            self._end_temporary_effects_for_shutdown()
+            # Bringing an effect back, above, was the last start.
+            self._retired = True
             for virtual in list(self.values()):
+                virtual.retire()
                 self._blank_for_shutdown(virtual)
             # Devices whose cleared segments were not flushed send black.
             self.check_and_deactivate_devices()
@@ -1839,6 +1880,12 @@ class VirtualManager:
             devices = getattr(self._ledfx, "devices", None)
             if devices is not None:
                 devices.deactivate_devices()
+
+    def _end_temporary_effects_for_shutdown(self) -> None:
+        try:
+            self.fire_all_fallbacks()
+        except Exception:  # the lights must go dark all the same
+            _LOGGER.exception("Could not end the temporary effects at shutdown")
 
     @staticmethod
     def _blank_for_shutdown(virtual: Virtual) -> None:
@@ -1983,6 +2030,8 @@ class VirtualManager:
         obj.is_device = _is_device
         obj.auto_generated = _auto_generated
         obj.part_of = _part_of
+        if self._retired:
+            obj.retire()
 
         # Store the object into the internal list and return it
         self._virtuals[id] = obj
@@ -3012,6 +3061,17 @@ class VirtualManager:
             self._ledfx.config_store.request_save()
         return virtual
 
+    def bring_back_effect(
+        self, virtual_id: VirtualIdStr, previous: PreviousEffect
+    ) -> None:
+        """Run what ran on a virtual before something else took over for a
+        while (a silence scene). Nothing is stored; a later change is, unless
+        the effect ran unstored before too. Raises as set_effect does."""
+        virtual = self.set_effect(
+            virtual_id, previous.type, previous.config, store=False
+        )
+        self._running_effect(virtual).runs_unstored = previous.runs_unstored
+
     def patch_effect(
         self,
         virtual_id: VirtualIdStr,
@@ -3050,7 +3110,10 @@ class VirtualManager:
                 raise _invalid_config(err) from err
             except (ValueError, RuntimeError) as err:
                 raise Invalid(str(err), loc=("body", "config")) from err
-            virtual.update_effect_config(effect)
+            if self._temporary_effects.is_running(virtual):
+                virtual.remember_settings(effect)
+            else:
+                virtual.update_effect_config(effect)
         self._ledfx.config_store.request_save()
         return virtual
 
@@ -3221,14 +3284,11 @@ class VirtualManager:
         clear the virtual if nothing ran before it, and pause the virtual
         again unless resume_active. The temporary effect cuts out with no
         transition (TemporaryEffects has already let it go, so _swap_effect
-        would not know), and the result is stored as the virtual's effect
-        and pause state."""
+        would not know). What it brings back is stored as the virtual's
+        effect and pause state, unless it ran unstored before."""
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             if previous is None:
                 self._fade_out_then_pause(virtual, transition=False)
-                entry = virtual.entry
-                if entry is not None:
-                    entry.effect = None
                 return
             effect = self._ledfx.effects.create(
                 ledfx=self._ledfx, type=previous.type, config=previous.config
@@ -3247,13 +3307,15 @@ class VirtualManager:
                     err,
                 )
                 return
-            virtual.update_effect_config(effect)
+            effect.runs_unstored = previous.runs_unstored
+            if not previous.runs_unstored:
+                virtual.update_effect_config(effect)
             if not resume_active:
                 # Bringing the effect back ran the virtual; it was paused.
                 virtual.active = False
                 self.check_and_deactivate_devices()
             entry = virtual.entry
-            if entry is not None:
+            if entry is not None and not previous.runs_unstored:
                 entry.active = virtual.active
 
     def _start_effect(
@@ -3273,29 +3335,36 @@ class VirtualManager:
         nothing: its end brings back the previous effect and pause state.
         keep_active is for a restart of the running effect
         (a colour patch, randomize, reset): the virtual keeps its pause state,
-        at runtime and stored.
+        at runtime and stored. A temporary effect stays one: its time runs on,
+        and only its settings are remembered for its type.
 
         Raises EffectRejected (the effect unregistered) when the virtual
         refuses it, and then no temporary effect starts."""
         was_active = virtual.active
         previous = effect_to_bring_back(virtual)
         starts_temporary = fallback is not None
+        restarts_temporary = keep_active and self._temporary_effects.is_running(virtual)
         try:
             self._swap_effect(virtual, effect, temporary=starts_temporary)
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
             raise EffectRejected(effect, str(err)) from err
-        if fallback is None:
-            self._temporary_effects.drop(virtual)
-        else:
+        if fallback is not None:
             self._temporary_effects.start(
                 virtual, effect, fallback, previous, resume_active=was_active
             )
+        elif restarts_temporary:
+            self._temporary_effects.restarted(virtual, effect)
+        else:
+            self._temporary_effects.drop(virtual)
         # A temporary effect stores nothing: its end brings back what is
         # stored, effect and pause state.
-        stores_effect = store and not starts_temporary
+        stores_effect = store and not starts_temporary and not restarts_temporary
+        effect.runs_unstored = not stores_effect
         if stores_effect:
             virtual.update_effect_config(effect)
+        elif restarts_temporary:
+            virtual.remember_settings(effect)
         if keep_active:
             if virtual.active != was_active:
                 virtual.active = was_active
@@ -3723,7 +3792,8 @@ def _apply_to_running_effects(
     2. Skips virtuals without an active effect or with a ``DummyEffect``.
     3. Filters *config_updates* against the effect's schema and
        ``HIDDEN_KEYS``.
-    4. Calls ``update_config`` / ``update_effect_config``.
+    4. Calls ``update_config``, and ``update_effect_config`` unless the
+       effect runs unstored.
 
     Args:
         virtuals: iterable of ``Virtual`` instances (e.g. ``ledfx.virtuals.values()``).
@@ -3769,7 +3839,8 @@ def _apply_to_running_effects(
 
         try:
             eff.update_config(effect_config_update)
-            virtual.update_effect_config(eff)
+            if not eff.runs_unstored:
+                virtual.update_effect_config(eff)
             updated += 1
         except (ValueError, RuntimeError) as exc:
             _LOGGER.warning(

@@ -1,0 +1,200 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "Night": "linear-gradient(90deg, #0000ff 0%, #800080 100%)",
+        "sky": "#87ceeb"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Saved Night, sky\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "mine": "#ffffff"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Saved mine\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "Dawn": "linear-gradient(90deg, #0000ff 0%, #800080 100%)"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Saved Dawn\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "mine": "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Saved mine\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "MINE": "#000001",
+        " mine ": "#000002",
+        "": "#000003"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Saved MINE,  mine , \"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "party": "Dancefloor"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Saved party\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "tomato": "rgb(255, 99, 71)"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Saved tomato\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "Rainbow": "#010101",
+        "red": "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Saved Rainbow, red\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "Rainbow": "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Cannot overwrite built-in gradient: Rainbow\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "ok": "#ffffff",
+        "red": "#010101"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Cannot overwrite built-in color: red\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "css": "linear-gradient(nonsense)"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"css is not a valid color or gradient\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Saved \"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      []
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body must be a JSON object\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "raw": "null"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body must be a JSON object\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/colors",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/colors",
+      null
+    ],
+    "status": 200,
+    "body": "{\"colors\": {\"builtin\": {\"red\": \"#ff0000\", \"orange-deep\": \"#ff2800\", \"orange\": \"#ff7800\", \"yellow\": \"#ffc800\", \"yellow-acid\": \"#a0ff00\", \"green\": \"#00ff00\", \"green-forest\": \"#228b22\", \"green-spring\": \"#00ff7f\", \"green-teal\": \"#008080\", \"green-turquoise\": \"#00c78c\", \"green-coral\": \"#00ff32\", \"cyan\": \"#00ffff\", \"blue\": \"#0000ff\", \"blue-light\": \"#4169e1\", \"blue-navy\": \"#000080\", \"blue-aqua\": \"#00ffff\", \"purple\": \"#800080\", \"pink\": \"#ff00b2\", \"magenta\": \"#ff00ff\", \"black\": \"#000000\", \"white\": \"#ffffff\", \"gold\": \"#ffd700\", \"hotpink\": \"#ff69b4\", \"lightblue\": \"#add8e6\", \"lightgreen\": \"#98fb98\", \"lightpink\": \"#ffb6c1\", \"lightyellow\": \"#ffffe0\", \"maroon\": \"#800000\", \"mint\": \"#bdfcc9\", \"olive\": \"#556b2f\", \"peach\": \"#ff6464\", \"plum\": \"#dda0dd\", \"sepia\": \"#5e2612\", \"skyblue\": \"#87ceeb\", \"steelblue\": \"#4682b4\", \"tan\": \"#d2b48c\", \"violetred\": \"#d02090\"}, \"user\": {\"mine\": \"#ffffff\", \"other\": \"#040506\", \"both\": \"#070809\", \"sky\": \"#87ceeb\", \"MINE\": \"#000001\", \" mine \": \"#000002\", \"\": \"#000003\", \"tomato\": \"#ff6347\", \"Rainbow\": \"#010101\"}}, \"gradients\": {\"builtin\": {\"Rainbow\": \"linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)\", \"Dancefloor\": \"linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 0, 178) 50%, rgb(0, 0, 255) 100%)\", \"Plasma\": \"linear-gradient(90deg, rgb(0, 0, 255) 0%, rgb(128, 0, 128) 25%, rgb(255, 0, 0) 50%, rgb(255, 40, 0) 75%, rgb(255, 200, 0) 100%)\", \"Ocean\": \"linear-gradient(90deg, rgb(0, 255, 255) 0%, rgb(0, 0, 255) 100%)\", \"Viridis\": \"linear-gradient(90deg, rgb(128, 0, 128) 0%, rgb(0, 0, 255) 25%, rgb(0, 128, 128) 50%, rgb(0, 255, 0) 75%, rgb(255, 200, 0) 100%)\", \"Jungle\": \"linear-gradient(90deg, rgb(0, 255, 0) 0%, rgb(34, 139, 34) 50%, rgb(255, 120, 0) 100%)\", \"Spring\": \"linear-gradient(90deg, rgb(255, 0, 178) 0%, rgb(255, 40, 0) 50%, rgb(255, 200, 0) 100%)\", \"Winter\": \"linear-gradient(90deg, rgb(0, 199, 140) 0%, rgb(0, 255, 50) 100%)\", \"Frost\": \"linear-gradient(90deg, rgb(0, 0, 255) 0%, rgb(0, 255, 255) 33%, rgb(128, 0, 128) 66%, rgb(255, 0, 178) 99%)\", \"Sunset\": \"linear-gradient(90deg, rgb(0, 0, 128) 0%, rgb(255, 120, 0) 50%, rgb(255, 0, 0) 100%)\", \"Borealis\": \"linear-gradient(90deg, rgb(255, 40, 0) 0%, rgb(128, 0, 128) 33%, rgb(0, 199, 140) 66%, rgb(0, 255, 0) 99%)\", \"Rust\": \"linear-gradient(90deg, rgb(255, 40, 0) 0%, rgb(255, 0, 0) 100%)\", \"Winamp\": \"linear-gradient(90deg, rgb(0, 255, 0) 0%, rgb(255, 200, 0) 25%, rgb(255, 120, 0) 50%, rgb(255, 40, 0) 75%, rgb(255, 0, 0) 100%)\"}, \"user\": {\"Dawn\": \"linear-gradient(90deg, #0000ff 0%, #800080 100%)\", \"both\": \"linear-gradient(90deg, #0000ff 0%, #800080 100%)\", \"Night\": \"linear-gradient(90deg, #0000ff 0%, #800080 100%)\", \"mine\": \"linear-gradient(90deg, #ff0000 0%, #ffff00 100%)\", \"party\": \"Dancefloor\", \"red\": \"linear-gradient(90deg, #ff0000 0%, #ffff00 100%)\"}}}"
+  },
+  {
+    "user_colors": {
+      "mine": "#ffffff",
+      "other": "#040506",
+      "both": "#070809",
+      "sky": "#87ceeb",
+      "MINE": "#000001",
+      " mine ": "#000002",
+      "": "#000003",
+      "tomato": "#ff6347",
+      "Rainbow": "#010101"
+    },
+    "user_gradients": {
+      "Dawn": "linear-gradient(90deg, #0000ff 0%, #800080 100%)",
+      "both": "linear-gradient(90deg, #0000ff 0%, #800080 100%)",
+      "Night": "linear-gradient(90deg, #0000ff 0%, #800080 100%)",
+      "mine": "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)",
+      "party": "Dancefloor",
+      "red": "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
+    },
+    "saves": 12,
+    "colors_updated": 12
+  }
+]
