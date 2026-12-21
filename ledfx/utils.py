@@ -1712,56 +1712,6 @@ def generate_default_config(ledfx_effects, effect_id):
     return config
 
 
-def inject_missing_default_keys(presets, defaults):
-    """Inject missing keys from defaults into presets
-    This happens when static or user presets are defined and there are
-    new keys added to the effect config schema later
-    Args:
-        presets (dict): The current presets.
-        defaults (dict): The current defaults.
-    Returns:
-        dict: The updated presets.
-    """
-    for preset in presets.values():
-        default_preset = defaults["reset"]["config"]
-        for key, value in default_preset.items():
-            if key not in preset["config"]:
-                preset["config"][key] = value
-    return presets
-
-
-def generate_defaults(ledfx_presets, ledfx_effects, effect_id):
-    """Generate default presets for an effect.
-    appends effect class defaults to presets
-    This is done at run time, as defaults may not reference all effects
-    So we have to just deal with it when used
-
-    Args:
-        ledfx_presets (dict): The current presets.
-        ledfx_effects (dict): The current effects.
-        effect_id (str): The ID of the effect.
-
-    Returns:
-        dict: The default presets for the effect.
-    """
-    if effect_id in ledfx_presets:
-        presets = ledfx_presets[effect_id]
-    else:
-        presets = {}
-
-    default = {
-        "reset": {
-            "config": generate_default_config(ledfx_effects, effect_id),
-            "name": "reset",
-        }
-    }
-
-    presets = inject_missing_default_keys(presets, default)
-
-    default.update(presets)
-    return default
-
-
 def log_packages():
     _LOGGER.debug("%s : %s : %s", system(), release(), processor())
     _LOGGER.debug(

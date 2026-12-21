@@ -102,9 +102,7 @@ class SceneManager:
         definition takes the name away, and Conflict when it takes another
         scene's name."""
         ensure_writable(self._ledfx)
-        replaced_scene = self.get(scene_id)
-        if replaced_scene is None:
-            raise NotFound("Scene", scene_id)
+        replaced_scene = self.get_or_raise(scene_id)
         self._check_name(scene.name, renamed_id=scene_id)
         self._scenes[scene_id] = scene
         self.save_to_config()
@@ -118,9 +116,7 @@ class SceneManager:
         is blank, Conflict when another scene has it, and ValidationError
         for a name the Scene model refuses (the name is then unchanged)."""
         ensure_writable(self._ledfx)
-        scene = self.get(scene_id)
-        if scene is None:
-            raise NotFound("Scene", scene_id)
+        scene = self.get_or_raise(scene_id)
         # The model checks the name on a copy first, so a value it refuses
         # (v1 passes the request's value on) is a ValidationError, not a
         # clash.
@@ -343,7 +339,7 @@ class SceneManager:
             )
         return generate_default_config(self._ledfx.effects, effect_type)
 
-    def deactivate(self, scene_id):
+    def deactivate(self, scene_id: str) -> bool:
         """Deactivate the effects defined in a scene by clearing those virtuals."""
         ensure_writable(self._ledfx)
         self.cancel_pending(scene_id)
@@ -429,7 +425,7 @@ class SceneManager:
                     )
                 )
 
-    def is_active(self, scene_id):
+    def is_active(self, scene_id: str) -> bool:
         """Return True when the current virtual state matches the scene definition.
 
         Handles all action types: ignore, stop, forceblack, activate.
@@ -531,6 +527,12 @@ class SceneManager:
 
     def get(self, scene_id: str) -> Scene | None:
         return self._scenes.get(scene_id)
+
+    def get_or_raise(self, scene_id: str) -> Scene:
+        scene = self._scenes.get(scene_id)
+        if scene is None:
+            raise NotFound("Scene", scene_id)
+        return scene
 
     def last_activated(self) -> Scene | None:
         """The scene activated last since LedFx started; None before the
