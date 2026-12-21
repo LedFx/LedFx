@@ -21058,6 +21058,17 @@
             "title": "Status",
             "type": "string"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+          },
           "type": {
             "const": "mqtt",
             "title": "Type",
@@ -21069,6 +21080,7 @@
           "name",
           "active",
           "status",
+          "trouble",
           "secrets_set",
           "type",
           "config"
@@ -21113,6 +21125,17 @@
             "title": "Status",
             "type": "string"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+          },
           "type": {
             "const": "mqtt_hass",
             "title": "Type",
@@ -21124,6 +21147,7 @@
           "name",
           "active",
           "status",
+          "trouble",
           "secrets_set",
           "type",
           "config"
@@ -21168,6 +21192,17 @@
             "title": "Status",
             "type": "string"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+          },
           "type": {
             "const": "qlc",
             "title": "Type",
@@ -21179,6 +21214,7 @@
           "name",
           "active",
           "status",
+          "trouble",
           "secrets_set",
           "type",
           "config"
@@ -21223,6 +21259,17 @@
             "title": "Status",
             "type": "string"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+          },
           "type": {
             "const": "spotify",
             "title": "Type",
@@ -21234,6 +21281,7 @@
           "name",
           "active",
           "status",
+          "trouble",
           "secrets_set",
           "type",
           "config"
@@ -25544,6 +25592,28 @@
           }
         },
         "title": "TriggerUpdate",
+        "type": "object"
+      },
+      "Trouble": {
+        "description": "Why something that LedFx connects to does not work, and since when.",
+        "properties": {
+          "reason": {
+            "description": "A sentence for people, in English. Show it as it is: the wording can change.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "since": {
+            "description": "When it stopped working, in UTC, by the clock of the machine LedFx runs on",
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "since"
+        ],
+        "title": "Trouble",
         "type": "object"
       },
       "UnknownPlugin": {

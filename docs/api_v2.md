@@ -169,7 +169,7 @@ Integrations:
 
 | Method and path | What it does |
 |---|---|
-| `GET /integrations`, `GET /integrations/{integration_id}` | List integrations, or read one: settings, whether it is on, and how its connection is |
+| `GET /integrations`, `GET /integrations/{integration_id}` | List integrations, or read one: settings, whether it is on, how its connection is, and what is wrong with it |
 | `POST /integrations` | Add an integration, switched off (`{"type": "mqtt", "config": {"name": "Broker", "topic": "ledfx"}}`) |
 | `PATCH /integrations/{integration_id}` | Change only what you send: `config` settings, `active` |
 | `DELETE /integrations/{integration_id}` | Delete an integration |
@@ -255,10 +255,13 @@ Behaviour worth knowing:
   one row. Anything else is a 422 at the offending field and nothing changes.
 - No answer has the value of a secret setting (a Nanoleaf's `auth_token`, a Hue
   bridge's `username` and `clientkey`, an MQTT `password`). `secrets_set` on a
-  device or an integration names those that have a value. A `PATCH` without the setting keeps its value; `null` or `""`
-  clears it.
+  device or an integration names those that have a value. A `PATCH` without the
+  setting keeps its value; `null` or `""` clears it.
 - An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
   until it is changed.
+- An integration that is switched on and can't connect has a `trouble`: a `reason`
+  in one sentence for people, and `since`, the time it stopped working. While it
+  keeps failing, `since` stays and `reason` is the latest one.
 - `active: true` on an integration that is on already keeps its connection. To try
   again after it gave up (`status` is `disconnected`), switch it off and on.
 - LedFx only keeps Spotify's song triggers. The client that follows Spotify's

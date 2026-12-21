@@ -3,6 +3,7 @@ connect of each type that would is replaced."""
 
 import asyncio
 from collections.abc import AsyncIterator
+from datetime import datetime
 from typing import NotRequired, TypedDict, get_args
 from unittest.mock import AsyncMock, MagicMock
 
@@ -45,6 +46,11 @@ CONFIG: dict[str, object] = {
 }
 
 
+class TroubleJson(TypedDict):
+    reason: str
+    since: str
+
+
 class IntegrationJson(TypedDict):
     id: str
     name: str
@@ -52,6 +58,7 @@ class IntegrationJson(TypedDict):
     config: NotRequired[dict[str, object]]
     active: NotRequired[bool]
     status: NotRequired[str]
+    trouble: NotRequired[TroubleJson | None]
     secrets_set: NotRequired[list[str]]
     available: NotRequired[bool]
 
@@ -116,6 +123,7 @@ async def test_an_integration(v2_client: Client) -> None:
         },
         "active": False,
         "status": "disconnected",
+        "trouble": None,
         "secrets_set": ["password"],
     }
 
@@ -255,6 +263,23 @@ async def test_patch_switches_it_on_and_off(v2_client: Client) -> None:
     off = await patch(v2_client, "desk", {"active": False})
     assert (off["active"], off["status"]) == (False, "disconnected")
     assert not stored(v2_client, "desk").active
+
+
+async def test_it_says_why_it_is_not_connected_and_since_when(
+    v2_client: Client,
+) -> None:
+    await patch(v2_client, "desk", {"active": True})
+    assert (await get(v2_client, "desk"))["trouble"] is None
+
+    desk = core_of(v2_client).integrations.get("desk")
+    desk._failed("No answer from 192.0.2.1")
+    trouble = (await get(v2_client, "desk"))["trouble"]
+    assert trouble is not None
+    assert trouble["reason"] == "No answer from 192.0.2.1"
+    assert datetime.fromisoformat(trouble["since"]) == desk.trouble.since
+
+    off = await patch(v2_client, "desk", {"active": False})
+    assert off["trouble"] is None
 
 
 async def test_switching_on_what_is_on_keeps_its_connection(v2_client: Client) -> None:

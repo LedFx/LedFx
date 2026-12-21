@@ -21,6 +21,7 @@ from ledfx.api.v2.models.plugins import (
     secrets_set,
     shown_config,
 )
+from ledfx.api.v2.models.trouble import Trouble
 
 if TYPE_CHECKING:
     from ledfx.integrations import Integration as IntegrationObject
@@ -65,6 +66,11 @@ class _LoadedIntegration(BaseModel):
         "keeps trying; one that is switched on and disconnected gave up, until it "
         "is switched off and on again."
     )
+    trouble: Trouble | None = Field(
+        description="Why the integration is not connected, and since when. Null "
+        "until something has failed, while it is connected, and while it is "
+        "switched off."
+    )
     secrets_set: list[str] = Field(
         description="The names of the secret settings that have a value. config "
         "never has a secret: to change one, send it; to clear it, send null."
@@ -101,5 +107,6 @@ def shown_integration(integration: "IntegrationObject") -> Integration:
         config=shown_config("integration", integration.type, config),
         active=integration.active,
         status=integration.status.name.lower(),
+        trouble=Trouble.of(integration.trouble),
         secrets_set=secrets_set(integration.config),
     )
