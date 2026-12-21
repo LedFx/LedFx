@@ -71,6 +71,8 @@ class FakeTwinkly:
         # Seconds a token lasts, as a login says.
         self.token_lasts_s = 14400
         self.booted_at = time.monotonic()
+        # Seconds its answers to gestalt spend on the way.
+        self.uptime_arrives_after_s = 0.0
         self._logins = 0
         self._token = ""
         self._closing = threading.Event()
@@ -103,6 +105,8 @@ class FakeTwinkly:
                 else:
                     status = 401
                     body = b"Invalid Token"
+                if path == "gestalt":
+                    twinkly._closing.wait(twinkly.uptime_arrives_after_s)
                 try:
                     self.send_response(status)
                     self.send_header("Content-Length", str(len(body)))

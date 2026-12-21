@@ -5,6 +5,7 @@ the output is opened again."""
 import asyncio
 import logging
 import threading
+import time
 from collections.abc import AsyncIterator, Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -20,7 +21,12 @@ from ledfx.devices.govee import Govee
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.output_supervisor import OutputT
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
-from ledfx.devices.twinkly_squares import TwinklySquaresDevice, controller
+from ledfx.devices.twinkly_squares import (
+    TwinklySquaresDevice,
+    ask_for_real_time,
+    controller,
+    start_real_time,
+)
 from tests.test_govee_lifecycle import (
     STREAMING_ON,
     FakeGoveeSocket,
@@ -392,6 +398,44 @@ async def test_a_twinkly_another_app_took_over_is_left_to_it(
         twinkly.is_reachable = True
         await ask_uptime_often(twinkly)
         assert twinkly.modes_asked.count("rt") == 1
+
+
+async def test_a_twinkly_whose_answer_is_slow_has_not_restarted(
+    twinkly: FakeTwinkly,
+) -> None:
+    async with running_squares():
+        await wait_until(lambda: twinkly.mode_reads > 1)
+        twinkly.uptime_arrives_after_s = 0.5
+        twinkly.end_the_token()
+        modes_asked = twinkly.modes_asked.copy()
+        reads = twinkly.gestalt_reads
+        await wait_until(lambda: twinkly.gestalt_reads > reads + 1)
+        # Closing the output would have changed the mode.
+        assert twinkly.modes_asked == modes_asked
+
+
+async def test_a_twinkly_that_restarted_before_a_long_pause_forgot(
+    twinkly: FakeTwinkly,
+) -> None:
+    """Its power was cut a minute after its output opened, two hours ago:
+    LedFx was paused, and asks only now."""
+    ctrl = await asyncio.to_thread(start_real_time, "127.0.0.1")
+    twinkly.cut_the_power()
+    twinkly.booted_at -= 7140
+    started_at = time.monotonic() - 7200
+    assert await ask_for_real_time(ctrl, started_at) is FORGOT
+
+
+async def test_a_twinkly_that_started_as_ledfx_opened_it_has_not_restarted(
+    twinkly: FakeTwinkly,
+) -> None:
+    """The two clocks were read at slightly different times, or move in
+    steps."""
+    ctrl = await asyncio.to_thread(start_real_time, "127.0.0.1")
+    twinkly.end_the_token()
+    started_at = time.monotonic() - 5
+    twinkly.booted_at = started_at + 0.05
+    assert await ask_for_real_time(ctrl, started_at) is GIVEN_AWAY
 
 
 async def ask_uptime_often(twinkly: FakeTwinkly) -> None:

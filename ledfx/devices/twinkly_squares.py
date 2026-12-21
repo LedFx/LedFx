@@ -40,6 +40,11 @@ REQUEST_TIMEOUT_S = (3.0, 5.0)
 FRAME_PORT = 7777
 # Seconds the device has to answer whether it still streams.
 QUESTION_TIMEOUT_S = 2.0
+# How much shorter than LedFx had it open a device's uptime can be without a
+# restart: in seconds, as clocks move in steps (of 16 ms on Windows with
+# Python 3.11), and as a share, as no two run at the same speed.
+UPTIME_SLACK_S = 0.1
+UPTIME_SLACK_SHARE = 0.001
 
 
 class ModeReply(TypedDict):
@@ -210,6 +215,9 @@ async def ask_for_real_time(
     meanwhile."""
     token = {AUTH_HEADER_NAME: str(ctrl.session.access_token)}
     timeout = aiohttp.ClientTimeout(total=QUESTION_TIMEOUT_S)
+    # Read before the device reads its uptime: a slow answer would look like
+    # a restart otherwise.
+    open_for_s = time.monotonic() - started_at
     try:
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.get(
@@ -232,8 +240,8 @@ async def ask_for_real_time(
         return SessionAnswer.NO_ANSWER
     except ValueError:  # an odd reply
         return SessionAnswer.MAY_STREAM
-    # Its clock and this one's can differ a little.
-    if gestalt["uptime"] / 1000 < 0.9 * (time.monotonic() - started_at):
+    slack_s = UPTIME_SLACK_S + UPTIME_SLACK_SHARE * open_for_s
+    if gestalt["uptime"] / 1000 < open_for_s - slack_s:
         return SessionAnswer.FORGOT  # it has restarted
     if status == 401 and ctrl.session.client.token_expired:
         return SessionAnswer.FORGOT
