@@ -313,7 +313,9 @@ class ConfigStore:
         return backup_config_file(self.config_dir, reason)
 
     def quarantine(self, path: str, value: object, errors: list[str]) -> None:
-        _LOGGER.warning("Quarantined invalid config at %s: %s", path, "; ".join(errors))
+        found = f"{path}: {'; '.join(errors)}"
+        # Both name keys, which can hold a line break; repr escapes it.
+        _LOGGER.warning("Quarantined invalid config at %s", repr(found)[1:-1])
         record = {
             "time": datetime.datetime.now().astimezone().isoformat(),
             "path": path,
