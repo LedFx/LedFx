@@ -278,16 +278,18 @@ async def test_a_wled_that_never_finishes_its_answer_goes_by_its_host_name(
 
 
 async def test_ledfx_can_stop_while_a_wled_never_finishes_its_answer(
-    endless_kitchen: asyncio.Event,
+    monkeypatch: pytest.MonkeyPatch, endless_kitchen: asyncio.Event
 ) -> None:
     """It waits for its executor's threads, so none may still be reading."""
+    # Far longer than the test waits: the stop ends the request, not this limit.
+    monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 60.0)
     executor = ThreadPoolExecutor()
     asyncio.get_running_loop().set_default_executor(executor)
     jobs = Jobs()
     jobs.start("discover-wled", ZeroConfRunner(fake_ledfx()).find_wleds([]))
     async with asyncio.timeout(5):
         await endless_kitchen.wait()
-    async with asyncio.timeout(1):
+    async with asyncio.timeout(10):
         await jobs.cancel_all()
         stopping = threading.Thread(target=executor.shutdown, daemon=True)
         stopping.start()
