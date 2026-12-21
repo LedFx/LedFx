@@ -66,6 +66,7 @@
    /apis/sendspin_servers
    /apis/now_playing
    /apis/playlists
+   /apis/venues
    /apis/global
 
 .. toctree::

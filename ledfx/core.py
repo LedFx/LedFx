@@ -49,6 +49,7 @@ from ledfx.utils import (
     get_sorted_physical_ips,
     init_image_cache,
 )
+from ledfx.venues import VenueManager
 from ledfx.virtuals import VirtualManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,6 +93,7 @@ class LedFxCore:
             backup_config_file(config_dir, "DELETE", move=True)
 
         self.config_store = ConfigStore.load(config_dir)
+        self.venues = VenueManager(self)
         if not self.config.instance_id:
             self.config.instance_id = str(uuid.uuid4())
         self.hosts = get_sorted_physical_ips()

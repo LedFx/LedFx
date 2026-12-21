@@ -149,6 +149,13 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
+| `GET /api/venues` | `GET /venues` |
+| `POST /api/venues` | `POST /venues` |
+| `GET /api/venues/{venue_id}` | `GET /venues/{venue_id}` |
+| `PUT /api/venues/{venue_id}` | `PATCH /venues/{venue_id}`, `PUT /venues/{venue_id}/virtuals/{virtual_id}`, `DELETE /venues/{venue_id}/virtuals/{virtual_id}` |
+| `DELETE /api/venues/{venue_id}` | `DELETE /venues/{venue_id}` |
+| `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
+| `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
 | `GET /api/colors` | `GET /colors`, `GET /gradients` |
 | `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
