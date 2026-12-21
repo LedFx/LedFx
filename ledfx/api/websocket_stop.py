@@ -68,7 +68,7 @@ class _StopLimit:
             self._timer.cancel()
 
 
-async def _flushed(request: web.Request) -> None:
+async def flushed(request: web.Request) -> None:
     """Wait until the client has taken all that was sent, or is gone."""
     while (
         request.transport is not None and request.transport.get_write_buffer_size() > 0
@@ -77,9 +77,12 @@ async def _flushed(request: web.Request) -> None:
 
 
 async def close_socket(
-    ledfx: "LedFxCore", request: web.Request, socket: web.WebSocketResponse
+    ledfx: "LedFxCore",
+    request: web.Request,
+    socket: web.WebSocketResponse,
+    code: WSCloseCode = WSCloseCode.OK,
 ) -> None:
-    """Close a websocket.
+    """Close a websocket with code.
 
     When LedFx stops, ask the client to come back: the web UI's client never
     reconnects after a normal close. A client that reads nothing, or never
@@ -90,7 +93,7 @@ async def close_socket(
     try:
         try:
             await socket.close(
-                code=WSCloseCode.SERVICE_RESTART if ledfx.stopping else WSCloseCode.OK
+                code=WSCloseCode.SERVICE_RESTART if ledfx.stopping else code
             )
         except asyncio.CancelledError:
             # aiohttp raises this at once when the sender was cancelled while
@@ -99,6 +102,6 @@ async def close_socket(
                 raise
         if ledfx.stopping:
             # Nothing sends what is left in the buffer once the loop has stopped.
-            await _flushed(request)
+            await flushed(request)
     finally:
         limit.cancel()

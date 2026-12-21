@@ -256,7 +256,9 @@ def _is_body(annotation: object) -> bool:
     return isinstance(annotation, type) and issubclass(annotation, BaseModel)
 
 
-def _depends(annotation: object) -> Depends | None:
+def dependency(annotation: object) -> Depends | None:
+    """What gives the value of a parameter annotated so, if it depends on the
+    request."""
     if get_origin(annotation) is Annotated:
         for meta in get_args(annotation)[1:]:
             if isinstance(meta, Depends):
@@ -326,7 +328,7 @@ def bind(spec: RouteSpec) -> BoundRoute:
                 f"{where}: parameter {param_name!r} needs a type annotation "
                 "(string annotations are not supported)"
             )
-        dep = _depends(annotation)
+        dep = dependency(annotation)
         if annotation is web.Request:
             request_param = param_name
         elif dep is not None:
