@@ -133,20 +133,13 @@ There are a collection of system level tests run as a test clamp around the rest
 
 These are run as part of the CI actions when raising a PR and must run clean green before a PR is merged.
 
-To run these local and / or develop more tests
+To run these local and / or develop more tests, launch the suite of tests with uv which will ensure dependencies are installed
 
-1) Ensure you have local loopback installed, or you may hit failures once audio effects are under test
+``` console
+$ uv run pytest -vv
+```
 
-    ``` console
-    $ uv run ledfx-loopback-install
-    ```
-
-2) launch the suite of tests with uv which will ensure dependencies are installed
-
-
-    ``` console
-    $ uv run pytest -vv
-    ```
+The tests stay on your machine and off its audio devices: LedFx hears fake inputs, and a test that tries to reach another machine or a real audio device fails.
 
 ### The v2 OpenAPI spec
 

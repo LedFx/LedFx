@@ -18,7 +18,13 @@ _STACK_DEPTH = 12
 
 def record(what: str) -> None:
     """Record that a guard refused what, and where that was asked for."""
-    stack = "".join(traceback.format_stack()[-_STACK_DEPTH:])
+    # Without Python's own frames of an import, which would crowd out who asked.
+    frames = [
+        frame
+        for frame in traceback.extract_stack()
+        if not frame.filename.startswith("<frozen importlib")
+    ]
+    stack = "".join(traceback.format_list(frames[-_STACK_DEPTH:]))
     refusal = f"{what}, from process {os.getpid()}:\n{stack}"
     with open(os.environ[RECORD_VARIABLE], "a", encoding="utf-8") as refusals:
         refusals.write(json.dumps(refusal) + "\n")

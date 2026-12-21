@@ -22,7 +22,7 @@ from lifx_emulator.repositories import DeviceRepository
 
 from tests.test_definitions.all_effects import get_ledfx_effects
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
-from tests.test_utilities import loopback_guard
+from tests.test_utilities import audio_input_guard, loopback_guard
 from tests.test_utilities.consts import BASE_PORT, SERVER_PATH
 from tests.test_utilities.refusals import RECORD_VARIABLE, Refusals
 from tests.test_utilities.running_ledfx import LISTENING
@@ -32,13 +32,15 @@ from tests.test_utilities.test_utils import TEST_CONFIG_DIR
 # before the LedFx subprocess starts, so the live server checks too.
 os.environ["LEDFX_API_VALIDATE_RESPONSES"] = "1"
 
-# Nothing the tests do may reach another machine. LedFx processes that they
-# start inherit the variable, and guard themselves (guarded_ledfx.py).
+# Nothing the tests do may reach another machine, or this one's audio devices.
+# LedFx processes that they start inherit the variable, and guard themselves
+# (guarded_ledfx.py).
 _refusals_fd, _refusals_path = tempfile.mkstemp(prefix="ledfx-refusals-")
 os.close(_refusals_fd)
 os.environ[RECORD_VARIABLE] = _refusals_path
 _refusals = Refusals(Path(_refusals_path))
 loopback_guard.install()
+audio_input_guard.install()
 
 # The live LedFx child process, and where its stdout and stderr go
 ledfx: subprocess.Popen[bytes] | None = None
@@ -268,12 +270,13 @@ def refusals() -> Refusals:
 
 
 def _describe(refused: list[str]) -> str:
-    return "\n".join(["Tests may not reach other machines, and one tried:", *refused])
+    return "\n".join(["A guard refused what a test tried:", *refused])
 
 
 @pytest.fixture(autouse=True)
 def stays_on_this_machine() -> Iterator[None]:
-    """Fails a test during which something tried to reach another machine."""
+    """Fails a test during which something tried to reach another machine, or an
+    audio device of this one."""
     yield
     if refused := _refusals.take():
         pytest.fail(_describe(refused), pytrace=False)

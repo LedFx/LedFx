@@ -13,14 +13,12 @@ from ledfx.events import Events
 from tests.test_audio_idle_stop import FakeCore, keep_config
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
-
-if audio_module.sd is None:
-    pytest.skip("PortAudio cannot start here", allow_module_level=True)
+from tests.test_utilities.fake_sounddevice import CallbackFlags
 
 BLOCK = np.zeros(MIC_RATE // 60, np.float32)
-NO_FLAGS = audio_module.sd.CallbackFlags(0x0)
-INPUT_UNDERFLOW = audio_module.sd.CallbackFlags(0x1)
-INPUT_OVERFLOW = audio_module.sd.CallbackFlags(0x2)
+NO_FLAGS = CallbackFlags(0x0)
+INPUT_UNDERFLOW = CallbackFlags(0x1)
+INPUT_OVERFLOW = CallbackFlags(0x2)
 
 
 class FakeClock:
