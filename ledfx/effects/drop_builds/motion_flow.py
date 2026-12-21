@@ -10,9 +10,9 @@ from ledfx.effects.drop_builds import BuildBlock, BuildStyle
 HUE_LOW, HUE_HIGH = 0.86, 0.42
 SPEED = 0.4  # how many wavelengths the waves travel in a beat, at rest
 WIND_UP = 2.5  # and this many times as far at the end of a build
-MAX_RATE = 3.5  # wavelengths a second at most, or the waves count as flashing
+MAX_RATE = 2.0  # wavelengths a second at most, or the waves count as flashing
 WAVES = 2.5  # waves over the lit part of each half of the strip at rest
-WAVES_WOUND = 3.0  # and at the end of a build
+WAVES_WOUND = 3.5  # and at the end of a build
 FRONT = 0.06  # how much of a wave is its rising front
 TAIL = 0.7  # and how its tail fades: under 1 stays bright longer
 LOW = 0.12  # how bright the strip stays between the crests
@@ -27,6 +27,7 @@ ACCENT = 0.25  # the music jumping this far over its level is an accent,
 ACCENT_S = 0.15  # which sends in a bright stretch this long
 STRONG_GAP_S = 0.53  # full pulses are this far apart: two flashes a second
 STRONG = 0.45  # how much of the brightness a full pulse adds, gone by the next beat
+SPARED = 0.8  # and how much less at the end of a build: the drop needs the flashes
 WEAK = 0.06  # and a beat between: too little to count as a flash
 MIN_LEVEL = 0.01  # a melbank under this is silence
 PAST = 400  # audio blocks of loudness and hue the waves carry in
@@ -63,7 +64,8 @@ class Style(BuildStyle):
         self.now = now
         if block.beat:
             every = int(np.ceil(STRONG_GAP_S / period))  # each beat, or each second one
-            self.pulse = STRONG if block.beats % every == 0 else WEAK
+            full = STRONG * (1 - SPARED * self.wind)
+            self.pulse = full if block.beats % every == 0 else WEAK
             self.pulse_t, self.period = now, period
         self.wind = max(
             min(block.build, self.wind + dt / WIND_S), self.wind - dt / UNWIND_S
