@@ -13,13 +13,16 @@ import io
 import logging
 import threading
 from collections.abc import Callable
+from concurrent.futures import Future
 from dataclasses import dataclass
 from enum import Enum, auto
+from functools import partial
 from time import monotonic
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, TypeVar
 
 from PIL import Image
 
+from ledfx.loop_thread import call_on_loop
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.utilities.security_utils import MAX_IMAGE_SIZE_BYTES
 
@@ -29,6 +32,35 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 SOURCE_ID = "sendspin"
+
+_T = TypeVar("_T")
+
+
+async def _on_its_own_thread(work: Callable[[], _T]) -> _T:
+    """asyncio.to_thread, but outside the executor, whose work a stop waits
+    for: a cancelled caller is free at once, and the thread ends by itself."""
+    loop = asyncio.get_running_loop()
+    done: asyncio.Future[_T] = loop.create_future()
+
+    def finish(outcome: Future[_T]) -> None:
+        if done.cancelled():
+            return
+        error = outcome.exception()
+        if error is not None:
+            done.set_exception(error)
+        else:
+            done.set_result(outcome.result())
+
+    def run() -> None:
+        outcome: Future[_T] = Future()
+        try:
+            outcome.set_result(work())
+        except Exception as exc:  # noqa: BLE001 - raised in the caller
+            outcome.set_exception(exc)
+        call_on_loop(loop, finish, outcome)
+
+    threading.Thread(target=run, daemon=True, name="CoverDownload").start()
+    return await done
 
 
 @dataclass
@@ -271,7 +303,8 @@ class SendspinNowPlayingProvider:
         """Give the binary channel first chance; never block audio on HTTP."""
         await asyncio.sleep(0.5)
         # Cancelling a waiter cannot stop urllib in a thread. Keep that task
-        # alive and wait for its slot before starting the latest request.
+        # alive and wait for its slot before starting the latest request. The
+        # download's time limit bounds this wait too.
         if self._download and not self._download.done():
             await asyncio.shield(self._download)
         if monotonic() < self._retries.get(url, (0, 0))[0]:
@@ -288,7 +321,7 @@ class SendspinNowPlayingProvider:
     ) -> tuple[bytes, str] | tuple[None, None]:
         # A cancelled waiter must not lose backoff for a failed HTTP request.
         epoch = self._epoch
-        result = await asyncio.to_thread(service._download_image, url)
+        result = await _on_its_own_thread(partial(service._download_image, url))
         if epoch == self._epoch and (not result[0] or result[1] is None):
             self._record_failure(url)
         return result

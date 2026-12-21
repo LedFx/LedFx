@@ -50,12 +50,11 @@ from ledfx.nowplaying.normalise import (
 )
 from ledfx.utilities.gradient_extraction import extract_gradient_metadata
 from ledfx.utilities.security_utils import (
-    DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
     build_browser_request,
     error_for_log,
     is_allowed_image_extension,
-    safe_urlopen,
+    safe_urlopen_within,
     url_for_log,
     validate_pil_image,
     validate_url_safety,
@@ -91,6 +90,8 @@ _EXTENSION_MAP = {
 _NOW_PLAYING_ASSET_DIR = "now_playing"
 # Fixed base filename for the single artwork file
 _ARTWORK_FILENAME = "now_playing"
+# A cover is worth this long: the next one waits for it.
+ARTWORK_DOWNLOAD_SECONDS = 10.0
 
 
 @dataclass
@@ -988,8 +989,8 @@ class NowPlayingService:
 
         try:
             req = build_browser_request(url)
-            with safe_urlopen(
-                req, timeout=DOWNLOAD_TIMEOUT, allow_private=True
+            with safe_urlopen_within(
+                ARTWORK_DOWNLOAD_SECONDS, req, allow_private=True
             ) as resp:
                 content_length = resp.headers.get("Content-Length")
                 if content_length and int(content_length) > MAX_IMAGE_SIZE_BYTES:
@@ -997,30 +998,31 @@ class NowPlayingService:
                     return None, None
 
                 data = resp.read(MAX_IMAGE_SIZE_BYTES + 1)
-                if len(data) > MAX_IMAGE_SIZE_BYTES:
-                    _LOGGER.warning("Artwork exceeded size limit during download")
-                    return None, None
-
                 content_type = resp.headers.get("Content-Type", "image/jpeg")
-                content_type = content_type.split(";")[0].strip().lower()
 
-                # Validate the downloaded image
-                try:
-                    img = Image.open(io.BytesIO(data))
-                    if not validate_pil_image(img):
-                        _LOGGER.warning(
-                            "Downloaded image failed validation: %s",
-                            url_for_log(url),
-                        )
-                        return None, None
-                except Exception:  # noqa: BLE001
+            if len(data) > MAX_IMAGE_SIZE_BYTES:
+                _LOGGER.warning("Artwork exceeded size limit during download")
+                return None, None
+
+            content_type = content_type.split(";")[0].strip().lower()
+
+            # Validate the downloaded image
+            try:
+                img = Image.open(io.BytesIO(data))
+                if not validate_pil_image(img):
                     _LOGGER.warning(
-                        "Downloaded data is not a valid image: %s",
+                        "Downloaded image failed validation: %s",
                         url_for_log(url),
                     )
                     return None, None
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning(
+                    "Downloaded data is not a valid image: %s",
+                    url_for_log(url),
+                )
+                return None, None
 
-                return data, content_type
+            return data, content_type
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning(
                 "Failed to download artwork from %s: %s",

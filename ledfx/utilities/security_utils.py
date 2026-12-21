@@ -14,11 +14,16 @@ import mimetypes
 import os
 import re
 import socket
+import ssl
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import partial
+from time import monotonic
 
 from PIL import Image
+from typing_extensions import Buffer, override
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -517,12 +522,58 @@ def validate_url_safety(url: str, allow_private: bool = False) -> tuple[bool, st
         return False, f"URL validation error: {type(e).__name__}"
 
 
+class _Deadline:
+    """When a whole download must be done. A socket's own timeout does not
+    limit the whole: it starts again with every byte."""
+
+    def __init__(self, seconds: float) -> None:
+        self._end = monotonic() + seconds
+
+    @property
+    def passed(self) -> bool:
+        return monotonic() >= self._end
+
+    def time_left(self) -> float:
+        """Seconds left, for a socket's timeout. TimeoutError if there are none."""
+        left = self._end - monotonic()
+        if left <= 0:
+            raise TimeoutError("The download's time is up")
+        return left
+
+
+# Each read gets the time that is left, so it ends by itself. A shutdown() from
+# another thread would not do: on Windows it does not wake a read.
+
+
+class _DeadlineSocket(socket.socket):
+    deadline: _Deadline | None = None
+
+    @override
+    def recv_into(self, buffer: Buffer, nbytes: int = 0, flags: int = 0) -> int:
+        if self.deadline is not None:
+            self.settimeout(self.deadline.time_left())
+        return super().recv_into(buffer, nbytes, flags)
+
+
+class _DeadlineTLSSocket(ssl.SSLSocket):
+    deadline: _Deadline | None = None
+
+    @override
+    def recv_into(
+        self, buffer: Buffer, nbytes: int | None = None, flags: int = 0
+    ) -> int:
+        if self.deadline is not None:
+            self.settimeout(self.deadline.time_left())
+        return super().recv_into(buffer, nbytes, flags)
+
+
 def _create_validated_connection(
     address: tuple[str, int],
     timeout: float | None = None,
     source_address: tuple[str, int] | None = None,
     *,
     allow_private: bool = False,
+    deadline: _Deadline | None = None,
 ) -> socket.socket:
     """socket.create_connection that connects only to addresses it validated.
 
@@ -543,13 +594,18 @@ def _create_validated_connection(
 
     error: OSError | None = None
     for family, socktype, proto, _, sockaddr in addr_info:
-        sock = socket.socket(family, socktype, proto)
+        sock = _DeadlineSocket(family, socktype, proto)
+        sock.deadline = deadline
         try:
+            if deadline is not None:
+                timeout = deadline.time_left()
             if timeout is not None:
                 sock.settimeout(timeout)
             if source_address:
                 sock.bind(source_address)
             sock.connect(sockaddr)
+            if deadline is not None:  # for a TLS handshake
+                sock.settimeout(deadline.time_left())
             return sock
         except OSError as exc:
             error = exc
@@ -558,41 +614,90 @@ def _create_validated_connection(
 
 
 class _ValidatedHTTPConnection(http.client.HTTPConnection):
-    def __init__(self, *args, allow_private: bool = False, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(
+        self,
+        host: str,
+        port: int | None = None,
+        timeout: float | None = None,
+        source_address: tuple[str, int] | None = None,
+        blocksize: int = 8192,
+        *,
+        allow_private: bool = False,
+        deadline: _Deadline | None = None,
+    ) -> None:
+        super().__init__(host, port, timeout, source_address, blocksize)
         self._create_connection = partial(
-            _create_validated_connection, allow_private=allow_private
+            _create_validated_connection, allow_private=allow_private, deadline=deadline
         )
 
 
 class _ValidatedHTTPSConnection(http.client.HTTPSConnection):
     # TLS SNI and certificate checks still use the hostname (self.host).
-    def __init__(self, *args, allow_private: bool = False, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        self._create_connection = partial(
-            _create_validated_connection, allow_private=allow_private
+    def __init__(
+        self,
+        host: str,
+        port: int | None = None,
+        timeout: float | None = None,
+        source_address: tuple[str, int] | None = None,
+        blocksize: int = 8192,
+        *,
+        context: ssl.SSLContext | None = None,
+        allow_private: bool = False,
+        deadline: _Deadline | None = None,
+    ) -> None:
+        if deadline is not None:
+            context = context or ssl.create_default_context()
+            context.sslsocket_class = _DeadlineTLSSocket
+        super().__init__(
+            host,
+            port,
+            timeout=timeout,
+            source_address=source_address,
+            context=context,
+            blocksize=blocksize,
         )
+        self._create_connection = partial(
+            _create_validated_connection, allow_private=allow_private, deadline=deadline
+        )
+        self._deadline = deadline
+
+    @override
+    def connect(self) -> None:
+        super().connect()
+        if isinstance(self.sock, _DeadlineTLSSocket):
+            self.sock.deadline = self._deadline
 
 
 class _ValidatedHTTPHandler(urllib.request.HTTPHandler):
-    def __init__(self, allow_private: bool) -> None:
+    def __init__(self, allow_private: bool, deadline: _Deadline | None) -> None:
         super().__init__()
         self._allow_private = allow_private
+        self._deadline = deadline
 
     def http_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
         return self.do_open(
-            partial(_ValidatedHTTPConnection, allow_private=self._allow_private), req
+            partial(
+                _ValidatedHTTPConnection,
+                allow_private=self._allow_private,
+                deadline=self._deadline,
+            ),
+            req,
         )
 
 
 class _ValidatedHTTPSHandler(urllib.request.HTTPSHandler):
-    def __init__(self, allow_private: bool) -> None:
+    def __init__(self, allow_private: bool, deadline: _Deadline | None) -> None:
         super().__init__()
         self._allow_private = allow_private
+        self._deadline = deadline
 
     def https_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
         return self.do_open(
-            partial(_ValidatedHTTPSConnection, allow_private=self._allow_private),
+            partial(
+                _ValidatedHTTPSConnection,
+                allow_private=self._allow_private,
+                deadline=self._deadline,
+            ),
             req,
             context=self._context,
         )
@@ -602,6 +707,7 @@ def safe_urlopen(
     request: urllib.request.Request | str,
     timeout: float,
     allow_private: bool = False,
+    deadline: _Deadline | None = None,
 ) -> http.client.HTTPResponse:
     """urlopen that re-validates every connection, including redirects.
 
@@ -614,14 +720,32 @@ def safe_urlopen(
     for handler in (
         urllib.request.ProxyHandler({}),
         urllib.request.UnknownHandler(),
-        _ValidatedHTTPHandler(allow_private),
-        _ValidatedHTTPSHandler(allow_private),
+        _ValidatedHTTPHandler(allow_private, deadline),
+        _ValidatedHTTPSHandler(allow_private, deadline),
         urllib.request.HTTPDefaultErrorHandler(),
         urllib.request.HTTPRedirectHandler(),
         urllib.request.HTTPErrorProcessor(),
     ):
         opener.add_handler(handler)
     return opener.open(request, timeout=timeout)
+
+
+@contextmanager
+def safe_urlopen_within(
+    seconds: float,
+    request: urllib.request.Request | str,
+    allow_private: bool = False,
+) -> Iterator[http.client.HTTPResponse]:
+    """safe_urlopen for a response that must be read within seconds in all,
+    however slowly the server sends. TimeoutError when it is not."""
+    deadline = _Deadline(seconds)
+    try:
+        with safe_urlopen(request, seconds, allow_private, deadline) as response:
+            yield response
+    except Exception as exc:
+        if deadline.passed:
+            raise TimeoutError(f"Not done within {seconds} s") from exc
+        raise
 
 
 # =============================================================================

@@ -2,6 +2,7 @@
 
 import errno
 import io
+import ipaddress
 import os
 import time
 from pathlib import Path
@@ -25,7 +26,9 @@ from ledfx.nowplaying.models import (
     TrackMetadata,
 )
 from ledfx.nowplaying.service import NowPlayingService
+from ledfx.utilities import security_utils
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.slow_server import HEADERS, slow_server
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 
 
@@ -338,6 +341,25 @@ class TestNowPlayingServiceSetArtworkBytes:
         assert service.get_current().artwork.url == url
         if url == "a":
             assert not ledfx.events.fired
+
+    def test_a_cover_server_that_drips_does_not_hold_the_next_cover(
+        self,
+        service: NowPlayingService,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        # 127.0.0.1 stands in for a server on the network.
+        blocked = [ipaddress.ip_network("192.0.2.0/24")]
+        monkeypatch.setattr(security_utils, "ALWAYS_BLOCKED_IP_NETWORKS", blocked)
+        monkeypatch.setattr("ledfx.nowplaying.service.ARTWORK_DOWNLOAD_SECONDS", 0.3)
+        started = time.monotonic()
+
+        with slow_server(HEADERS + b"x", drip=b"x") as port:
+            image = service._download_image(f"http://127.0.0.1:{port}/a.png")
+
+        assert image == (None, None)
+        assert time.monotonic() - started < 3
+        assert "Not done within 0.3 s" in caplog.text
 
     @pytest.mark.parametrize("fail_copy", [False, True])
     def test_assets_on_separate_mount(self, service, fail_copy):

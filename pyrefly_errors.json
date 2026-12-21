@@ -12643,34 +12643,6 @@
       "severity": "error"
     },
     {
-      "column": 25,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `args`",
-      "severity": "error"
-    },
-    {
-      "column": 62,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `kwargs`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `args`",
-      "severity": "error"
-    },
-    {
-      "column": 62,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `kwargs`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/utilities/security_utils.py",
       "name": "missing-override-decorator",

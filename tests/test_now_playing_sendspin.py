@@ -3,6 +3,7 @@
 import asyncio
 import io
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
@@ -454,6 +455,42 @@ async def test_streamed_cover_stays_until_the_channel_replaces_it(
         assert Path(cover.cache_key).read_bytes() == replacement
         assert state.current_gradient != gradient
         download.assert_not_called()
+
+
+async def test_a_stop_does_not_wait_for_a_cover_server(
+    provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
+) -> None:
+    """LedFx's stop cancels every task, then waits for its executor's work."""
+    loop = asyncio.get_running_loop()
+    executor = ThreadPoolExecutor()
+    loop.set_default_executor(executor)
+    downloading = asyncio.Event()
+    server_answers = threading.Event()
+
+    def download(url: str) -> tuple[None, None]:
+        loop.call_soon_threadsafe(downloading.set)
+        server_answers.wait(10)
+        return None, None
+
+    with patch.object(ledfx.now_playing, "_download_image", download):
+        provider.on_metadata(
+            _ServerStatePayload(
+                _SessionUpdateMetadata(title="A", artwork_url="https://example.com/a")
+            )
+        )
+        try:
+            await asyncio.wait_for(downloading.wait(), 5)
+            tasks = asyncio.all_tasks() - {asyncio.current_task()}
+            for task in tasks:
+                task.cancel()
+            await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), 2)
+            with ThreadPoolExecutor(1) as another_thread:
+                stopped = loop.run_in_executor(another_thread, executor.shutdown)
+                done, _ = await asyncio.wait([stopped], timeout=2)
+                server_answers.set()
+            assert done
+        finally:
+            server_answers.set()
 
 
 @pytest.mark.parametrize("reset", ["empty", "track"])
