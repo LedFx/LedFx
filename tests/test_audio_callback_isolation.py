@@ -62,11 +62,31 @@ def errors_in(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
 def test_the_others_still_get_every_block(source: AudioAnalysisSource) -> None:
     broken, healthy = Subscriber(), Subscriber()
     broken.failing = True
-    source._callbacks = [broken, healthy]
+    source._callbacks = (broken, healthy)
 
     play(source, 10)
 
     assert (broken.calls, healthy.calls) == (10, 10)
+
+
+def test_one_that_leaves_during_a_block_costs_nobody_the_block(
+    source: AudioAnalysisSource,
+) -> None:
+    """A transition's old effect leaves on a render thread, which can be
+    while the audio thread goes through the subscribers. The one after it
+    then missed a block."""
+    before, after = Subscriber(), Subscriber()
+
+    def leaves() -> None:
+        source.unsubscribe(before)
+        source.unsubscribe(leaves)
+
+    for subscriber in (before, leaves, after):
+        source.subscribe(subscriber)
+
+    play(source, 10)
+
+    assert (before.calls, after.calls) == (1, 10)
 
 
 def test_the_source_lets_go_of_a_failed_subscriber_that_leaves(
@@ -87,7 +107,7 @@ def test_a_failure_is_logged_once_until_the_subscriber_works_again(
     source: AudioAnalysisSource, caplog: pytest.LogCaptureFixture
 ) -> None:
     subscriber = Subscriber()
-    source._callbacks = [subscriber]
+    source._callbacks = (subscriber,)
 
     subscriber.failing = True
     play(source, 10)

@@ -673,8 +673,11 @@ class AudioInputSource:
         self._silence_observer = silence_observer
         self.lock = threading.Lock()
         self._has_volume_measurement = False
-        # Called on every block for their effect; any result is ignored.
-        self._callbacks: list[Callable[[], object]] = []
+        # Called on every block for their effect; any result is ignored. The
+        # audio thread goes through them without the lock, so a change
+        # replaces the tuple.
+        self._callbacks: tuple[Callable[[], object], ...] = ()
+        self._callbacks_lock = threading.Lock()  # held to replace it
         self._input_overflows = InputOverflows(ledfx.loop)
         # The callbacks that failed on the last block.
         self._failing_callbacks: set[Callable[[], object]] = set()
@@ -1229,7 +1232,8 @@ class AudioInputSource:
         close is done. A stop armed when the last subscriber left is
         cancelled, on the loop: asked for before the open, whose own idle
         check may arm a new one."""
-        self._callbacks.append(callback)
+        with self._callbacks_lock:
+            self._callbacks = (*self._callbacks, callback)
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._cancel_idle_stop)
         self._change_stream(self._open_if_wanted)
@@ -1238,15 +1242,19 @@ class AudioInputSource:
         """Register the source's own work on every block, as the analysis
         does. It runs while the stream is open but does not keep it open,
         so building a source opens no stream."""
-        self._callbacks.extend(callbacks)
-        self._subscriber_threshold = len(self._callbacks)
+        with self._callbacks_lock:
+            self._callbacks = (*self._callbacks, *callbacks)
+            self._subscriber_threshold = len(self._callbacks)
 
     def unsubscribe(self, callback):
         """Unregisters a callback with the input source. Safe from any
         thread: a render thread lets go of a transition's old effect. The
         loop then arms the stream's stop, if nothing else listens."""
-        if callback in self._callbacks:
-            self._callbacks.remove(callback)
+        with self._callbacks_lock:
+            left = list(self._callbacks)
+            if callback in left:
+                left.remove(callback)
+            self._callbacks = tuple(left)
         self._failing_callbacks.discard(callback)
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
