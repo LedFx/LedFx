@@ -5,6 +5,7 @@ import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from unittest.mock import patch
 
 import numpy as np
@@ -56,11 +57,39 @@ class FakeComms:
         self.sock = sock
 
 
+@dataclass
+class FakeLED:
+    id: int  # its number on the device, not in its zone
+
+
+@dataclass
+class FakeZone:
+    id: int
+    name: str
+    leds: list[FakeLED]
+
+
 class FakeRGBDevice:
-    def __init__(self, device_id: int, modes: list[str], sock: FakeSocket) -> None:
+    """zones: the name and the LED count of each."""
+
+    def __init__(
+        self,
+        device_id: int,
+        modes: list[str],
+        sock: FakeSocket,
+        zones: list[tuple[str, int]],
+    ) -> None:
         self.id = device_id
+        self.name = "Fake keyboard"
         self.modes = [FakeMode(mode) for mode in modes]
         self.comms = FakeComms(sock)
+        self.leds: list[FakeLED] = []
+        self.zones: list[FakeZone] = []
+        for name, led_count in zones:
+            first = len(self.leds)
+            leds = [FakeLED(first + number) for number in range(led_count)]
+            self.leds += leds
+            self.zones.append(FakeZone(len(self.zones), name, leds))
 
 
 class FakeClient:
@@ -81,6 +110,7 @@ class FakeOpenRGBServer:
     def __init__(self, modes: list[str]) -> None:
         self.sock = FakeSocket()
         self.modes = modes
+        self.zones = [("Keys", 2)]
         self.clients: list[FakeClient] = []
         self.connections: list[tuple[str, int]] = []
         self.connected_on: list[threading.Thread] = []
@@ -93,7 +123,7 @@ class FakeOpenRGBServer:
         if self.refusing:
             raise ConnectionRefusedError("OpenRGB is not running")
         self.connections.append((address, port))
-        client = FakeClient([FakeRGBDevice(0, self.modes, self.sock)])
+        client = FakeClient([FakeRGBDevice(0, self.modes, self.sock, self.zones)])
         self.clients.append(client)
         return client
 
