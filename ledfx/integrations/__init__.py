@@ -46,6 +46,19 @@ class Status(IntEnum):
 HOST_NOT_SHOWN = "the address in its settings"
 
 
+class NotAHostName(Exception):
+    """The address of an integration can't be the name of a host: a part of it
+    is empty or too long."""
+
+
+def check_host_name(host: str) -> None:
+    """Raise NotAHostName where a look-up of host would raise a UnicodeError."""
+    try:
+        host.encode("idna")
+    except UnicodeError:
+        raise NotAHostName from None
+
+
 @BaseRegistry.no_registration
 class Integration(BaseRegistry):
     # Every registered integration sets both.
@@ -83,8 +96,7 @@ class Integration(BaseRegistry):
             return
         try:
             await self.connect()
-        except UnicodeError:
-            # From the look-up of a name with an empty or a too long part.
+        except NotAHostName:
             _LOGGER.warning("The address of %s is not the name of a host", self.id)
             if activation.is_current():
                 self._give_up(f"{self._shown_address()} is not the name of a host")

@@ -16,7 +16,7 @@ from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import SafeMode
 
 # from ledfx.events import Event
-from ledfx.integrations import HOST_NOT_SHOWN, Integration
+from ledfx.integrations import HOST_NOT_SHOWN, Integration, check_host_name
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
@@ -141,12 +141,12 @@ class MqttClient:
     ) -> StartedClient | None:
         """Loop only. Returns None, starting nothing, when something newer
         was started or stopped while the previous client was stopping. Raises
-        UnicodeError for a host that can't be a host's name."""
+        NotAHostName for a host that can't be a host's name."""
         no_newer_change = await self.stop()
         if not no_newer_change:
             return None
-        # As the look-up does. There the UnicodeError would end paho's thread.
-        host.encode("idna")
+        # In paho's look-up, it would end paho's thread.
+        check_host_name(host)
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         client.on_connect = self.on_connect
         client.on_connect_fail = self.on_connect_fail
@@ -389,7 +389,6 @@ class MQTT(Integration):
         )
         self._data = []
         self._listeners = []
-        _LOGGER.info("CONFIG: %s", self._config)
 
     def _handle_connect(self, client: mqtt.Client) -> None:
         """Loop only: the client connected to the broker."""
@@ -439,7 +438,7 @@ class MQTT(Integration):
         return host_for_people(self.config.ip_address)
 
     async def connect(self):
-        _LOGGER.info("Connecting to MQTT at %s", self.config.ip_address)
+        _LOGGER.info("Connecting to MQTT at %s", self._shown_address())
         await self._mqtt.connect(
             self.config.ip_address,
             self.config.port,

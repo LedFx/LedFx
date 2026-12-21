@@ -936,7 +936,7 @@ class MQTT_HASS(Integration):
             _LOGGER.warning(
                 "Could not reach the MQTT broker at %s to remove LedFx "
                 "from Home Assistant",
-                self.config.ip_address,
+                self._shown_address(),
             )
             return
         for config_topic in (
