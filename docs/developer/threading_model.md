@@ -195,6 +195,15 @@ on the loop. The device never opens or closes it itself.
   `LEDFX_WLED_PROBE_PERIOD_S` sets another period), and waits up to
   `WLED_INFO_TIMEOUT_S` (3 s) for each reply: an ESP8266 on a busy
   network can take over a second to answer.
+- **Sessions.** Some devices show LedFx's frames only after a request
+  made when the output opens: a Nanoleaf over UDP, a Twinkly and a Govee.
+  One that lost its power forgets that, and nothing fails. The device
+  makes a `SessionWatch` (`ledfx/devices/session_watch.py`) with its
+  output, and stops it first in `_disconnect`. Its task on the loop asks
+  the device every `CHECK_PERIOD_S` (5 s) whether it still streams, only
+  while it gets frames, and reports the output lost when it does not. A
+  Govee can't tell: it is reported when it answers again after three
+  questions without an answer.
 - **Connectionless outputs.** A UDP sender has no connection to lose.
   `ConnectionlessOutput` (`ledfx/devices/native_packet.py`) keeps it
   published when a send fails, and reports only the change: offline at

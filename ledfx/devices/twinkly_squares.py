@@ -6,13 +6,15 @@ from dataclasses import dataclass
 from ipaddress import IPv4Address
 
 import numpy as np
+import requests
 import xled
 from ledfx_senders.encoders import RGBGather
 from numpy.typing import NDArray
-from pydantic import Field
+from pydantic import Field, TypeAdapter
 from requests import PreparedRequest, Response
 from requests.adapters import HTTPAdapter
-from typing_extensions import override
+from typing_extensions import TypedDict, override
+from xled.auth import AUTH_HEADER_NAME
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
@@ -24,6 +26,7 @@ from ledfx.devices.output_supervisor import (
     OutputNotReady,
     OutputUnsupported,
 )
+from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.events import DeviceGeometryChangedEvent
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,6 +37,18 @@ PANEL_LEDS = 64
 REQUEST_TIMEOUT_S = (3.0, 5.0)
 # The device's UDP port for real-time frames.
 FRAME_PORT = 7777
+# The same for the question whether it still streams: shorter, as the
+# output closes only once that has ended.
+QUESTION_TIMEOUT_S = (1.0, 2.0)
+
+
+class ModeReply(TypedDict):
+    """The part of the reply to led/mode that is read."""
+
+    mode: str
+
+
+MODE_REPLY = TypeAdapter(ModeReply)
 
 
 class TimedAdapter(HTTPAdapter):
@@ -175,11 +190,35 @@ def leave_real_time(ctrl: xled.HighControlInterface) -> None:
     set_mode(ctrl, "movie")
 
 
+def ask_for_real_time(ctrl: xled.HighControlInterface) -> SessionAnswer:
+    """Ask the device whether it is still in real-time mode, for the token
+    the frames are sent with. A request of its own: ctrl would log in again
+    when the token has ended, and have none for the frames meanwhile.
+    Blocking HTTP: run it in the executor."""
+    try:
+        response = requests.get(
+            f"{ctrl.base_url}led/mode",
+            headers={AUTH_HEADER_NAME: ctrl.session.access_token},
+            timeout=QUESTION_TIMEOUT_S,
+            allow_redirects=False,
+        )
+    except requests.RequestException:
+        return SessionAnswer.NO_ANSWER
+    if response.status_code >= 500:
+        return SessionAnswer.NO_ANSWER  # busy, or still starting
+    try:
+        mode = MODE_REPLY.validate_json(response.content)["mode"]
+    except ValueError:  # the token has ended (HTTP 401), or an odd reply
+        return SessionAnswer.DOES_NOT_SAY_SO
+    return SessionAnswer.STREAMS if mode == "rt" else SessionAnswer.DOES_NOT_SAY_SO
+
+
 class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
     """Twinkly Squares device support. Its layout is read from the device
     before each connect (_prepare_at), and gives the pixel count.
     Frames go over UDP: a send that fails shows the device offline, and
-    the output keeps sending (ConnectionlessOutput)."""
+    the output keeps sending (ConnectionlessOutput). A device that left
+    real-time mode is started again (SessionWatch)."""
 
     NAME = "Twinkly Squares"
 
@@ -198,6 +237,8 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         self._device_type = "TwinklySquares"
         # What the device reported, once it has been probed.
         self._layout: TwinklyLayout | None = None
+        # Watches the device of the output, while there is one; loop only.
+        self._watch: SessionWatch | None = None
         self.matrix_width = 0
         self.matrix_height = 0
         self._set_config_values(pixel_count=self._expected_pixel_count())
@@ -278,12 +319,27 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             )
         except (OSError, ValueError) as error:
             raise OutputNotReady(f"could not start real-time mode: {error}") from error
-        return ConnectionlessOutput(
+        output = ConnectionlessOutput(
             TwinklyOutput(ctrl, layout.gather), self._supervisor, self.name
         )
+        self._watch = SessionWatch(
+            self._context.loop,
+            self.name,
+            ask=lambda: self._run_blocking(ask_for_real_time, ctrl),
+            frames_sent=lambda: output.frames_sent,
+            report_forgotten=lambda: self._supervisor.report_lost(
+                output,
+                "the Twinkly left real-time mode",
+                told="The Twinkly stopped showing LedFx's colours",
+            ),
+        )
+        return output
 
     @override
     async def _disconnect(self, output: ConnectionlessOutput[TwinklyOutput]) -> None:
+        if self._watch is not None:
+            await self._watch.stop()
+            self._watch = None
         try:
             await self._run_blocking(output.close)
         except (OSError, ValueError) as error:

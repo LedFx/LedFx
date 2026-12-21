@@ -1,0 +1,261 @@
+"""A device that forgets its session (its power was cut, or something else
+took it over) takes frames and shows none of them. SessionWatch notices, and
+the output is opened again."""
+
+import asyncio
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager
+from unittest.mock import patch
+
+import numpy as np
+import pytest
+import xled
+
+from ledfx.devices import Device
+from ledfx.devices.nanoleaf import NanoleafDevice
+from ledfx.devices.output_supervisor import OutputT
+from ledfx.devices.session_watch import SessionAnswer, SessionWatch
+from ledfx.devices.twinkly_squares import TwinklySquaresDevice, controller
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle, use_fast_retries
+from tests.test_utilities.fake_nanoleaf import (
+    EXTERNAL_CONTROL,
+    TOKEN,
+    CaptureNanoleafSenders,
+    FakeNanoleaf,
+    running_nanoleaf,
+)
+from tests.test_utilities.fake_twinkly import FakeTwinkly, FakeUDPClients
+
+STREAMS = SessionAnswer.STREAMS
+SILENT = SessionAnswer.NO_ANSWER
+OTHER = SessionAnswer.DOES_NOT_SAY_SO
+# Seconds a test waits to see that nothing happens: many checks.
+MANY_CHECKS_S = 0.3
+
+
+@pytest.fixture(autouse=True)
+def fast_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ask, and retry, every few milliseconds instead of seconds."""
+    monkeypatch.setattr("ledfx.devices.session_watch.CHECK_PERIOD_S", 0.02)
+    monkeypatch.setattr("ledfx.devices.session_watch.ASK_AGAIN_S", 0.01)
+    use_fast_retries(monkeypatch)
+
+
+async def wait_until(condition: Callable[[], bool]) -> None:
+    async with asyncio.timeout(3):
+        while not condition():
+            await asyncio.sleep(0.005)
+
+
+@asynccontextmanager
+async def streaming(device: Device[OutputT]) -> AsyncIterator[None]:
+    """Send device frames, as a virtual that runs does."""
+
+    async def send_frames() -> None:
+        while True:
+            device.flush(np.full((device.pixel_count, 3), 9, dtype=np.uint8))
+            await asyncio.sleep(0.005)
+
+    frames = asyncio.create_task(send_frames())
+    try:
+        yield
+    finally:
+        frames.cancel()
+
+
+class ScriptedDevice:
+    """Answers a SessionWatch as told: the last answer repeats."""
+
+    def __init__(self, *answers: SessionAnswer) -> None:
+        self.answers = list(answers)
+        self.asked = 0
+        self.frames = 0
+        self.sends_frames = True
+        self.forgotten = 0
+
+    async def ask(self) -> SessionAnswer:
+        self.asked += 1
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+    def frames_sent(self) -> int:
+        self.frames += self.sends_frames
+        return self.frames
+
+    def report(self) -> None:
+        self.forgotten += 1
+
+
+@asynccontextmanager
+async def watching(device: ScriptedDevice) -> AsyncIterator[None]:
+    watch = SessionWatch(
+        asyncio.get_running_loop(),
+        "lamp",
+        device.ask,
+        device.frames_sent,
+        device.report,
+    )
+    try:
+        yield
+    finally:
+        await watch.stop()
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        pytest.param([STREAMS, OTHER], id="it said that it streams before"),
+        pytest.param([SILENT, SILENT, SILENT, OTHER], id="it was away"),
+        pytest.param([STREAMS, SILENT, OTHER], id="it was silent once"),
+    ],
+)
+async def test_a_forgotten_session_is_reported_once(
+    answers: list[SessionAnswer],
+) -> None:
+    device = ScriptedDevice(*answers)
+    async with watching(device):
+        await wait_until(lambda: device.forgotten > 0)
+        await asyncio.sleep(MANY_CHECKS_S)
+    assert device.forgotten == 1
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        pytest.param([STREAMS], id="it streams"),
+        pytest.param([STREAMS, SILENT, SILENT, SILENT, STREAMS], id="only away"),
+        pytest.param([SILENT], id="it never answers"),
+        pytest.param([OTHER], id="it never says that it streams"),
+        pytest.param([OTHER, SILENT, SILENT, OTHER], id="two answers lost"),
+    ],
+)
+async def test_a_session_that_may_still_run_is_left_alone(
+    answers: list[SessionAnswer],
+) -> None:
+    device = ScriptedDevice(*answers)
+    async with watching(device):
+        await wait_until(lambda: device.asked > len(answers) + 5)
+    assert device.forgotten == 0
+
+
+async def test_a_device_that_gets_no_frames_is_not_asked() -> None:
+    """LedFx is paused: a Twinkly goes back to its own effects, and opening
+    its output again would only have it do so once more."""
+    device = ScriptedDevice(STREAMS, OTHER)
+    device.sends_frames = False
+    async with watching(device):
+        await asyncio.sleep(MANY_CHECKS_S)
+        assert (device.asked, device.forgotten) == (0, 0)
+        device.sends_frames = True
+        await wait_until(lambda: device.forgotten == 1)
+
+
+async def test_a_stopped_watch_asks_no_more() -> None:
+    device = ScriptedDevice(STREAMS)
+    async with watching(device):
+        await wait_until(lambda: device.asked > 2)
+    asked = device.asked
+    await asyncio.sleep(MANY_CHECKS_S)
+    assert device.asked == asked
+
+
+@asynccontextmanager
+async def running_panel(
+    model: str = "NL29", names_its_effect: bool = True
+) -> AsyncIterator[tuple[FakeNanoleaf, NanoleafDevice]]:
+    """A panel that streams over UDP, and its device."""
+    capture = CaptureNanoleafSenders()
+    async with running_nanoleaf({"model": model}) as panel:
+        panel.names_its_effect = names_its_effect
+        config = NanoleafDevice.Config.model_validate(
+            {
+                "name": "panels",
+                "ip_address": "127.0.0.1",
+                "port": panel.port,
+                "auth_token": TOKEN,
+                "model": model,
+                "pixel_layout": [{"panelId": 7}],
+                "pixel_count": 1,
+            }
+        )
+        device = NanoleafDevice(device_context(), config)
+        with patch("ledfx.devices.nanoleaf.NanoleafSender", side_effect=capture.sender):
+            device.activate()
+            await settle(device)
+            async with streaming(device):
+                yield panel, device
+            await device.async_shutdown()
+
+
+@pytest.mark.parametrize("model", ["NL22", "NL29"])
+async def test_a_nanoleaf_that_left_external_control_is_asked_for_it_again(
+    model: str,
+) -> None:
+    async with running_panel(model) as (panel, device):
+        await wait_until(lambda: panel.effect_reads > 1)
+        assert len(panel.commands) == 1
+        panel.selected_effect = "Northern Lights"
+        await wait_until(lambda: len(panel.commands) == 2)
+        assert panel.selected_effect == EXTERNAL_CONTROL
+        await wait_until(lambda: device.online)
+
+
+async def test_a_nanoleaf_that_names_no_effect_keeps_its_output() -> None:
+    """Firmware that does not know the request."""
+    async with running_panel(names_its_effect=False) as (panel, _):
+        await wait_until(lambda: panel.effect_reads > 5)
+        assert len(panel.commands) == 1
+
+
+@pytest.fixture
+def twinkly(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeTwinkly]:
+    """A fake Twinkly, which every TwinklySquaresDevice talks to."""
+    monkeypatch.setattr(
+        "ledfx.devices.twinkly_squares.FrameSocket", FakeUDPClients().make
+    )
+    fake = FakeTwinkly()
+
+    def controller_of_the_fake(destination: str) -> xled.HighControlInterface:
+        return controller(fake.address)
+
+    monkeypatch.setattr(
+        "ledfx.devices.twinkly_squares.controller", controller_of_the_fake
+    )
+    yield fake
+    fake.stop()
+
+
+@asynccontextmanager
+async def running_squares() -> AsyncIterator[TwinklySquaresDevice]:
+    config = TwinklySquaresDevice.Config.model_validate(
+        {"name": "squares", "ip_address": "127.0.0.1", "panel_count": 1}
+    )
+    device = TwinklySquaresDevice(device_context(), config)
+    device.activate()
+    await settle(device)
+    assert device.online
+    async with streaming(device):
+        yield device
+    await device.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    "forget",
+    [
+        pytest.param(FakeTwinkly.cut_the_power, id="power cut"),
+        pytest.param(FakeTwinkly.expire_the_token, id="token expired"),
+        pytest.param(FakeTwinkly.play_its_own_effects, id="own effects"),
+    ],
+)
+async def test_a_twinkly_that_left_real_time_mode_is_started_again(
+    twinkly: FakeTwinkly, forget: Callable[[FakeTwinkly], None]
+) -> None:
+    async with running_squares() as device:
+        await wait_until(lambda: twinkly.mode_reads > 1)
+        assert twinkly.modes_asked.count("rt") == 1
+        forget(twinkly)
+        await wait_until(lambda: twinkly.modes_asked.count("rt") == 2)
+        await wait_until(lambda: device.online)
+        reads = twinkly.mode_reads
+        await wait_until(lambda: twinkly.mode_reads > reads + 3)
+        assert twinkly.modes_asked.count("rt") == 2
