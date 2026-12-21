@@ -772,8 +772,8 @@ class LedFxConfig(LedFxModel):
     integrations: list[IntegrationEntry] = Field(
         list[IntegrationEntry](), json_schema_extra=_legacy_type("array", [])
     )
-    # No restart: read fresh for every visualisation frame, never captured when
-    # the visualisation listeners are set up (unlike fps and maxlen).
+    # No restart: PreviewSampler._encode (ledfx/preview.py) reads it for every
+    # visualisation frame.
     transmission_mode: Literal["compressed", "uncompressed"] = "compressed"
     visualisation_fps: int = Field(30, ge=1, le=60)
     visualisation_maxlen: int = Field(81, ge=5, le=65536)
