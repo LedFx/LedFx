@@ -181,7 +181,8 @@ oasdiff checks to INFO. Clients must handle plugin types they do not know; every
 response union has an `UnknownPlugin` branch for them.
 
 `info.version` is the contract version, `API_VERSION` in
-`ledfx/api/v2/core/app.py`, not the LedFx release. Bump it by hand when the
+`ledfx/api/v2/core/app.py`, not the LedFx release. It stays 2.0.0 until LedFx
+3.0.0 is released, additions included. After that, bump it by hand when the
 contract changes (minor for additions, major for a break), then regenerate the
 spec. It does not change on a release.
 

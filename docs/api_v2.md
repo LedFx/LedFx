@@ -8,8 +8,9 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
   <http://localhost:8888/api/v2/docs>).
 - The repository keeps the same document at `openapi/ledfx-v2.json`, and the
   reference below renders that copy. Its `info.version` is the contract
-  version, not the LedFx release, and changes only when the API does (minor
-  for additions, major for a break).
+  version, not the LedFx release. It stays 2.0.0 until LedFx 3.0.0 is released,
+  additions included. After that it changes only when the API does (minor for
+  additions, major for a break).
 - Requests are strict, and responses may gain fields: ignore response fields
   you do not know.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
