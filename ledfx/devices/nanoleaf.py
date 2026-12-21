@@ -276,6 +276,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
     closes when the output stops, and at shutdown.
     """
 
+    NAME = "Nanoleaf"
+
     class Config(NetworkedDevice.Config):
         ip_address: Annotated[Host, OutputSetting()] = Field(
             description="Hostname or IP address of the device",

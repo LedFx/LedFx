@@ -33,8 +33,9 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 V2_PREFIX = "/api/v2"
-# The contract version (info.version in the spec), not the LedFx release: bump it
-# by hand when the contract changes (minor for additions, major for breaks).
+# The contract version (info.version in the spec), not the LedFx release. It stays
+# 2.0.0 until LedFx 3.0.0 is released; after that, bump it by hand when the contract
+# changes (minor for additions, major for breaks).
 API_VERSION = "2.0.0"
 BOUND_ROUTES_KEY: web.AppKey[list[BoundRoute]] = web.AppKey("v2_bound_routes")
 OPENAPI_KEY: web.AppKey["OpenApiDoc"] = web.AppKey("v2_openapi")

@@ -147,6 +147,8 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
     Frames go over UDP: a send that fails shows the device offline, and
     the output keeps sending (ConnectionlessOutput)."""
 
+    NAME = "Twinkly Squares"
+
     class Config(NetworkedDevice.Config):
         panel_count: int = Field(
             1,

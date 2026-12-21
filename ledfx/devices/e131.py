@@ -109,6 +109,8 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
     """E1.31 (sACN) device support: unicast to an address, or multicast to
     each universe's sACN group."""
 
+    NAME = "E1.31 (sACN)"
+
     class Config(Device.Config):
         transmission: Annotated[Literal["unicast", "multicast"], OutputSetting()] = (
             Field(

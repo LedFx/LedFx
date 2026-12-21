@@ -1,0 +1,269 @@
+"""/api/v2/schemas: every settings schema, as v1 has it, in typed answers."""
+
+import ast
+import hashlib
+import inspect
+import json
+import sys
+from functools import cache
+from pathlib import Path
+from typing import get_args
+
+import pytest
+from aiohttp.test_utils import TestClient, TestServer
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from ledfx.__main__ import main
+from ledfx.api.schema import SchemaEndpoint
+from ledfx.api.schemas import SchemasEndpoint, build_schemas
+from ledfx.api.schemas_kind import SchemasKindEndpoint
+from ledfx.api.v2.core.registry import build_standalone_spec, load_plugin_registries
+from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
+from ledfx.configuration.jsonshape import as_dict, as_list
+from ledfx.configuration.models import RESTART_FIELDS
+from ledfx.configuration.schema import CONFIG_SECTIONS, export_schema, registered
+from ledfx.devices import Device
+from ledfx.effects import Effect
+from ledfx.integrations import Integration
+from tests.api_v2.virtuals_client import Client, expect_problem
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.v1_golden.harness import build_app
+
+load_plugin_registries()
+
+SCHEMAS = "/api/v2/schemas"
+V1_KIND = {"effect": "effects", "device": "devices", "integration": "integrations"}
+
+
+async def _get(client: Client, path: str) -> list[dict[str, object]]:
+    response = await client.get(path)
+    assert response.status == 200, await response.text()
+    body: list[dict[str, object]] = await response.json()
+    return body
+
+
+async def test_nobody_changes_the_shared_schemas(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """export_schema hands every caller the same dict. Everything that answers with
+    schemas runs here twice; one that changes them fails."""
+    models = [
+        *CONFIG_SECTIONS.values(),
+        *(
+            plugin.config_model()
+            for base in (Effect, Device, Integration)
+            for plugin in registered(base).values()
+        ),
+    ]
+    export_schema.cache_clear()
+    exported = [json.dumps(export_schema(model)) for model in models]
+
+    dump = tmp_path / "schemas.json"
+    monkeypatch.setattr(sys, "argv", ["ledfx", "--dump-schemas", str(dump)])
+    core = fake_ledfx()  # /api/schema reads the core's registries
+    core.devices.classes = Device.registry
+    core.effects.classes = Effect.registry
+    core.integrations.classes = Integration.registry
+    v1 = build_app(core, (SchemaEndpoint, SchemasEndpoint, SchemasKindEndpoint))
+    v1_paths = ["/api/schema", "/api/schemas"]
+    v1_paths += [f"/api/schemas/{kind}" for kind in build_schemas()]
+    v2_paths = [SCHEMAS]
+    for item in await _get(v2_client, SCHEMAS):
+        v2_paths += [
+            f"{SCHEMAS}/{item['kind']}",
+            f"{SCHEMAS}/{item['kind']}/{item['type']}",
+        ]
+    async with TestClient(TestServer(v1)) as v1_client:
+        for _ in range(2):
+            assert main() == 0
+            for path in v1_paths:
+                assert (await v1_client.get(path)).status == 200
+            for path in dict.fromkeys(v2_paths):
+                assert (await v2_client.get(path)).status == 200
+
+    assert [json.dumps(export_schema(model)) for model in models] == exported
+
+
+def _sorted_text(schema: object) -> str:
+    """Text, not ==, which takes 1, 1.0 and true for the same."""
+    return json.dumps(schema, sort_keys=True)
+
+
+async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
+    """A keyword that SchemaNode doesn't have is a 500 here: add it."""
+    v1 = build_schemas()
+    listed = await _get(v2_client, SCHEMAS)
+    expected = {
+        (kind, type_id): as_dict(entry)["schema"]
+        for kind, v1_kind in V1_KIND.items()
+        for type_id, entry in v1[v1_kind].items()
+    } | {("config", section): v1[section]["schema"] for section in CONFIG_SECTIONS}
+    assert [(item["kind"], item["type"]) for item in listed] == list(expected)
+    for item, (key, schema) in zip(listed, expected.items(), strict=True):
+        sent = as_dict(item["schema"])
+        assert _sorted_text(sent) == _sorted_text(schema), key
+        # Forms show the settings in this order.
+        settings = as_dict(as_dict(schema)["properties"])
+        assert list(as_dict(sent["properties"])) == list(settings), key
+
+
+def test_a_keyword_that_the_spec_lacks_is_refused_not_left_out() -> None:
+    class Top(BaseModel):
+        model_config = ConfigDict(json_schema_extra={"minProperties": 1})
+
+    class Setting(BaseModel):
+        level: int = Field(0, multiple_of=5)
+
+    for model, keyword in ((Top, "minProperties"), (Setting, "multipleOf")):
+        with pytest.raises(ValidationError, match=keyword):
+            ConfigSchema.of("audio", model)
+
+
+async def test_a_kind_and_a_type_are_parts_of_the_whole_list(
+    v2_client: Client,
+) -> None:
+    listed = await _get(v2_client, SCHEMAS)
+    by_kind = [
+        item
+        for kind in get_args(SchemaKind)
+        for item in await _get(v2_client, f"{SCHEMAS}/{kind}")
+    ]
+    assert by_kind == listed
+    for item in listed:
+        response = await v2_client.get(f"{SCHEMAS}/{item['kind']}/{item['type']}")
+        assert await response.json() == item
+
+
+async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
+    effects = {e["type"]: e for e in await _get(v2_client, f"{SCHEMAS}/effect")}
+    blender = {k: v for k, v in effects["blender"].items() if k != "schema"}
+    assert blender == {
+        "kind": "effect",
+        "type": "blender",
+        "name": "Blender",
+        "category": "Matrix",
+        "uses_melbank_range": False,
+        "uses_rows": True,
+        "advanced": ["diag"],
+        # "advanced" is the UI's own state, not a setting.
+        "hidden": ["background_color", "background_brightness", "blur", "advanced"],
+    }
+    assert effects["rainbow"]["hidden"] == ["advanced"]
+    assert effects["rainbow"]["uses_rows"] is False
+
+
+async def test_uses_melbank_range_is_what_v1_says(v2_client: Client) -> None:
+    listed = await _get(v2_client, f"{SCHEMAS}/effect")
+    v1 = build_schemas()["effects"]
+    uses = {effect["type"]: effect["uses_melbank_range"] for effect in listed}
+    assert uses == {t: entry["uses_melbank_range"] for t, entry in v1.items()}
+    assert set(uses.values()) == {True, False}
+
+
+@cache
+def _reads_rows(module: str) -> bool:
+    """Whether the module's code reads .rows of anything but self, such as
+    self._virtual.config.rows. A self.rows is a copy of one read before."""
+    source = inspect.getsource(sys.modules[module])
+    return any(
+        isinstance(node, ast.Attribute)
+        and node.attr == "rows"
+        and not (isinstance(node.value, ast.Name) and node.value.id == "self")
+        for node in ast.walk(ast.parse(source))
+    )
+
+
+def test_uses_rows_is_true_of_the_effects_that_read_them() -> None:
+    """Set USES_ROWS on an effect that this names. It sees a read in the module of
+    the effect or of a base class, not one in a helper from elsewhere."""
+    effects = registered(Effect)
+    reads_rows = {
+        type_id
+        for type_id, effect in effects.items()
+        if any(
+            _reads_rows(base.__module__)
+            for base in effect.__mro__
+            if base.__module__.startswith("ledfx.effects")
+        )
+    }
+    flagged = {type_id for type_id, effect in effects.items() if effect.USES_ROWS}
+    assert flagged == reads_rows
+    assert {"blender", "number", "texter2d"} <= flagged
+    assert flagged.isdisjoint({"bands", "bands_matrix", "blocks", "equalizer"})
+
+
+async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
+    def named(item: dict[str, object]) -> dict[str, object]:
+        return {key: value for key, value in item.items() if key != "schema"}
+
+    devices = {d["type"]: named(d) for d in await _get(v2_client, f"{SCHEMAS}/device")}
+    assert devices["e131"] == {"kind": "device", "type": "e131", "name": "E1.31 (sACN)"}
+    [mqtt, *_] = await _get(v2_client, f"{SCHEMAS}/integration")
+    assert named(mqtt) == {
+        "kind": "integration",
+        "type": "mqtt",
+        "name": "MQTT",
+        "description": "MQTT Integration",
+        "beta": True,
+    }
+    restart = {
+        item["type"]: item["restart"]
+        for item in await _get(v2_client, f"{SCHEMAS}/config")
+    }
+    assert restart == {
+        "audio": [],
+        "melbanks": [],
+        # core's melbank_collection needs a restart, so every setting in it does.
+        "melbank_collection": ["name", "min_frequency", "max_frequency"],
+        "wled_preferences": [],
+        "virtuals": [],
+        "core": sorted(RESTART_FIELDS),
+    }
+
+
+@pytest.mark.parametrize("kind", get_args(SchemaKind))
+def test_the_spec_says_that_kind_is_always_sent(kind: str) -> None:
+    components = as_dict(as_dict(build_standalone_spec()["components"])["schemas"])
+    schema = as_dict(components[f"{kind.title()}Schema"])
+    assert "kind" in as_list(schema["required"])
+
+
+def test_every_device_type_has_a_name_of_its_own() -> None:
+    names = [device.NAME for device in registered(Device).values()]
+    assert all(names)
+    assert len(set(names)) == len(names)
+
+
+def test_a_device_type_without_a_name_goes_by_its_type() -> None:
+    @Device.no_registration
+    class Nameless(Device):
+        pass
+
+    assert DeviceSchema.of("nameless", Nameless).name == "nameless"
+
+
+async def test_unknown_types_and_kinds(v2_client: Client) -> None:
+    body = await expect_problem(
+        await v2_client.get(f"{SCHEMAS}/effect/nope"), 404, "not-found"
+    )
+    assert body["detail"] == "Schema 'effect/nope' not found"
+    # A type of another kind.
+    await expect_problem(
+        await v2_client.get(f"{SCHEMAS}/device/rainbow"), 404, "not-found"
+    )
+    refused = await expect_problem(
+        await v2_client.get(f"{SCHEMAS}/effects"), 422, "validation"
+    )
+    assert refused["errors"][0]["loc"] == ["path", "kind"]
+
+
+@pytest.mark.parametrize("path", ["", "/effect", "/effect/rainbow"])
+async def test_an_etag_saves_sending_it_again(v2_client: Client, path: str) -> None:
+    first = await v2_client.get(SCHEMAS + path)
+    etag = first.headers["ETag"]
+    assert etag == f'"{hashlib.sha256(await first.read()).hexdigest()}"'
+    again = await v2_client.get(SCHEMAS + path, headers={"If-None-Match": etag})
+    assert (again.status, await again.read()) == (304, b"")
+    assert again.headers["ETag"] == etag
+    stale = await v2_client.get(SCHEMAS + path, headers={"If-None-Match": '"old"'})
+    assert (stale.status, await stale.read()) == (200, await first.read())

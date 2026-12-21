@@ -1,0 +1,1351 @@
+[
+  {
+    "status": 200,
+    "content_type": "application/json; charset=utf-8",
+    "body": [
+      {
+        "audio": {
+          "schema": "ffd0dae6e0c90b9f50aa992dca1ed311a02bf26a71a821f9fed6fafd569d5631"
+        }
+      },
+      {
+        "melbanks": {
+          "schema": "8f1453661df3b0f499916415a6bd9846820025b4913c4ae10208f039c951feb9"
+        }
+      },
+      {
+        "melbank_collection": {
+          "schema": "c30e1217ef8b64472af01e28080a48138f90bd6cfca83b8e81f1fab3435d2044"
+        }
+      },
+      {
+        "wled_preferences": {
+          "schema": "c62022192f1a7f67099eb470834d8cc2e788cab6bf64bd3c4949392f12188d03"
+        }
+      },
+      {
+        "virtuals": {
+          "schema": "169e1488e2f42e7933235ab223a0ad2b96d55524966726ba81b75a480264559f"
+        }
+      },
+      {
+        "core": {
+          "schema": "f1c31315fe66130eaad0d33edf7f60b8b9793b2aa7cc2cf86399149b67c1c16f"
+        }
+      },
+      {
+        "devices": [
+          {
+            "adalight": {
+              "schema": "7b8ebad3858e077ecfba26639bd61c7697cdcd3a42c17aca8f2f01e649752675",
+              "id": "adalight"
+            }
+          },
+          {
+            "artnet": {
+              "schema": "39cd781c63f8e867d82d40c3a3b1e378c893bc4b95752814b201b33237c338af",
+              "id": "artnet"
+            }
+          },
+          {
+            "ddp": {
+              "schema": "121efe85122acaafebac9047eb5f39df5a1c0634b06c3f76ccffe571287969a8",
+              "id": "ddp"
+            }
+          },
+          {
+            "dummy": {
+              "schema": "8afe53aff5cdfb5ba67fbc73b6d5a1995a37f50c27905203e7c9f550a0d9197a",
+              "id": "dummy"
+            }
+          },
+          {
+            "e131": {
+              "schema": "b1d0fc0b361c43e65f237933f4a67ae0b3799dbf882cb2d1f3dfcd0d8f24578f",
+              "id": "e131"
+            }
+          },
+          {
+            "govee": {
+              "schema": "d486011fd18b5e1d1f835196814220d09697b73caefedf6cdde6ecebd3b0e277",
+              "id": "govee"
+            }
+          },
+          {
+            "hue": {
+              "schema": "ea88990db9a8fd5c8378f898dccbd4653b8b8448c084e7a7fa4389d4648d656a",
+              "id": "hue"
+            }
+          },
+          {
+            "lifx": {
+              "schema": "d5278a24aa493ccdb9a16cacc7a1c3933479f741e8f28c52a544fdefc528879b",
+              "id": "lifx"
+            }
+          },
+          {
+            "nanoleaf": {
+              "schema": "ab5043f981239f5e3ccfa61fae77325ec96eda0164e39bf1ffb8d4b9507771ec",
+              "id": "nanoleaf"
+            }
+          },
+          {
+            "open_pixel_control": {
+              "schema": "185762a20fc4f342c83f54ab9d5c183e1361a163b7769d4fe3cba9c063fc18d7",
+              "id": "open_pixel_control"
+            }
+          },
+          {
+            "openrgb": {
+              "schema": "392b81e851f60fada5424c760be3d819720b0d01e584f375633e09f4d1426eea",
+              "id": "openrgb"
+            }
+          },
+          {
+            "osc": {
+              "schema": "b46ce9f1d06b0eb62665431b8a9ca0744fbf25df62140212e5776089ea1213de",
+              "id": "osc"
+            }
+          },
+          {
+            "rpi_ws281x": {
+              "schema": "91103db7732f7add94830e08b5088c04a7a02bd0d3ee4aad7164172d1d8142a1",
+              "id": "rpi_ws281x"
+            }
+          },
+          {
+            "twinkly_squares": {
+              "schema": "c9b0e48b9432dbad21ce4d790bff2e9546a4d8adc31865370b14221cc5eeddad",
+              "id": "twinkly_squares"
+            }
+          },
+          {
+            "udp": {
+              "schema": "ea26e300c5b6b6a5264ca114edbd69c2b4d096f710d62cb2f10bae436fdb6dd3",
+              "id": "udp"
+            }
+          },
+          {
+            "wled": {
+              "schema": "8da095b8857962cea0d3833b21703064f56ae67c02e58966db04bf4c8b82797a",
+              "id": "wled"
+            }
+          },
+          {
+            "zengee": {
+              "schema": "75082456f9c5ff93a6189ad37b3a847cde1be1e424fe7666af6e242e72c9839a",
+              "id": "zengee"
+            }
+          }
+        ]
+      },
+      {
+        "integrations": [
+          {
+            "mqtt": {
+              "schema": "029db4a19878f0ce34c86355c6030ed5fac35379a83854c9899d21a4ae560f78",
+              "id": "mqtt",
+              "name": "MQTT",
+              "description": "MQTT Integration",
+              "beta": true
+            }
+          },
+          {
+            "mqtt_hass": {
+              "schema": "fb49c768b6ffdd66627127bb2f8e4de61c41081c4d18134826a71fecb16b1d17",
+              "id": "mqtt_hass",
+              "name": "Home Assistant MQTT",
+              "description": "MQTT Integration for Home Assistant",
+              "beta": true
+            }
+          },
+          {
+            "qlc": {
+              "schema": "86c091e8a7d809f455eddb1c573928546b2ede88c4e7c888a4d15de72ab88dc9",
+              "id": "qlc",
+              "name": "QLC+",
+              "description": "Web Api Integration for Q Light Controller Plus",
+              "beta": false
+            }
+          },
+          {
+            "spotify": {
+              "schema": "c2f7980dae655ad777a81004320a40565989506a8c138949b7edb9c558fde8b8",
+              "id": "spotify",
+              "name": "Spotify",
+              "description": "Activate scenes with Spotify Connect [BETA]. Requires Spotify Premium.",
+              "beta": false
+            }
+          }
+        ]
+      },
+      {
+        "effects": [
+          {
+            "bands": {
+              "schema": "0b62dfaceafa0e6228382f5c32c6b7926058fc4dd71ce9abf005b58a745274e5",
+              "id": "bands",
+              "name": "Bands",
+              "category": "2D",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "bands_matrix": {
+              "schema": "ca98d207714f7b479abc200673366d186e9134f994714eaab9448dd5edb93591",
+              "id": "bands_matrix",
+              "name": "Bands Matrix",
+              "category": "2D",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "bar": {
+              "schema": "05a21f1175501390583f3d36246807f55006158b8833bbf01a1656f6a9e5c988",
+              "id": "bar",
+              "name": "Bar",
+              "category": "BPM",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "blade_power_plus": {
+              "schema": "1020a2cf2e96eaf8535bfaa1887429f09b4e8c6599b367245a015dd3040d5bd9",
+              "id": "blade_power_plus",
+              "name": "Blade Power+",
+              "category": "Classic",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "bleep": {
+              "schema": "8f13c4f3235af06f08e5826edc8fcfa94df0cec9d5b1910cc530d5625e8800ea",
+              "id": "bleep",
+              "name": "Bleep",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode"
+              ]
+            }
+          },
+          {
+            "blender": {
+              "schema": "f065a46ad486afb9991df33ef859b9548818afd605f15a639c86456ed58c201c",
+              "id": "blender",
+              "name": "Blender",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "background_color",
+                "background_brightness",
+                "blur"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "block_reflections": {
+              "schema": "fdb3e90f3dd59bbb9283588cd1faabb699609ba9ac6695f620edcc44dba16703",
+              "id": "block_reflections",
+              "name": "Block Reflections",
+              "category": "Atmospheric",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "blocks": {
+              "schema": "880ed29a32d4d33302ee23976cb7e808eb6c366d859f9ffc851b6791cbcae44b",
+              "id": "blocks",
+              "name": "Blocks",
+              "category": "2D",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "clone": {
+              "schema": "22be337bc3362f2cf140cc38806f720c3ff8ae602f30b763577b1d210ad20c5a",
+              "id": "clone",
+              "name": "Clone",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "test",
+                "background_color",
+                "background_brightness",
+                "background_mode"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode"
+              ]
+            }
+          },
+          {
+            "concentric": {
+              "schema": "97064e9eecc900590cab393578429c6069aec86792598b339e5fdf06d77bd61a",
+              "id": "concentric",
+              "name": "Concentric",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "gradient_roll",
+                "background_color",
+                "background_brightness",
+                "test"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode"
+              ]
+            }
+          },
+          {
+            "crawler": {
+              "schema": "8f4d26f07a66476021e6bd9bd73abd6d1a31a122f7c0673470f4c2eb37936f57",
+              "id": "crawler",
+              "name": "Crawler",
+              "category": "Atmospheric",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "digitalrain2d": {
+              "schema": "6f6671409467a0433a1b90cd68f894cbd67c1c010c79bd92989c0332509d6868",
+              "id": "digitalrain2d",
+              "name": "Digital Rain",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode",
+                "tail_segments",
+                "impulse_decay"
+              ]
+            }
+          },
+          {
+            "energy": {
+              "schema": "cb17c9a31bf581f28281e7d02ffd868a33062bdb69be1d6f6557996d8d43aed3",
+              "id": "energy",
+              "name": "Energy",
+              "category": "Classic",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "energy2": {
+              "schema": "d119acaaa58b962ecf6a55ab057cebcc39226802da306efbc98582c43efc17f4",
+              "id": "energy2",
+              "name": "Energy 2",
+              "category": "Atmospheric",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "equalizer": {
+              "schema": "cca4019bf856b37220c1aa362daa8aef31d41e2c8851e8bcdb5b9c5b6bdc8d0d",
+              "id": "equalizer",
+              "name": "Equalizer",
+              "category": "2D",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "equalizer2d": {
+              "schema": "ca42382b6e6485bd30acbf3f42f5c838317c5a4e8f5491f7940b4df32867729b",
+              "id": "equalizer2d",
+              "name": "Equalizer2d",
+              "category": "Matrix",
+              "uses_melbank_range": true,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode",
+                "peak_percent",
+                "peak_decay",
+                "max_vs_mean",
+                "frequency_range",
+                "spin_multiplier",
+                "spin_decay",
+                "peak_color",
+                "power_gradient",
+                "filtered"
+              ]
+            }
+          },
+          {
+            "fade": {
+              "schema": "b6571d239c31abe8be1260beb310c6c90fee02476b7c9150dcf4511f666efef0",
+              "id": "fade",
+              "name": "Fade",
+              "category": "Non-Reactive",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "filter": {
+              "schema": "382ce8a7dd182cd387abe715a8d8beaf8ccf228b9d3aeffb219edc33e757fbce",
+              "id": "filter",
+              "name": "Filter",
+              "category": "Simple",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "background_color",
+                "background_brightness",
+                "blur",
+                "mirror",
+                "flip",
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "fire": {
+              "schema": "8f8389a4a25e79fb221979c57a66aa5418467533cffcb7d741621bc37e812e15",
+              "id": "fire",
+              "name": "Fire",
+              "category": "Atmospheric",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "flame2d": {
+              "schema": "831b12e5df889110b1482b533a2ba935fbe2d0d72e8116d85827a6e58da5c38b",
+              "id": "flame2d",
+              "name": "Flame",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "test",
+                "background_color",
+                "background_brightness",
+                "background_mode"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode"
+              ]
+            }
+          },
+          {
+            "frontend": {
+              "schema": "5fe8a5a311b578caf78916a98ca24a3bc8dceac319341e59bfa635e76e11edb8",
+              "id": "frontend",
+              "name": "Frontend",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "background_color",
+                "background_brightness",
+                "test",
+                "background_mode"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode"
+              ]
+            }
+          },
+          {
+            "game_of_life": {
+              "schema": "2c4bdb9713f41225022d0474dd0b86dad1e73163aeee1b1324ba52ed86b61928",
+              "id": "game_of_life",
+              "name": "Game of Life",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "gradient",
+                "gradient_roll",
+                "background_mode"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode",
+                "health_check_interval",
+                "frequency_range",
+                "impulse_decay"
+              ]
+            }
+          },
+          {
+            "gifplayer": {
+              "schema": "00937b1809673bcb7e1e3d5fb3834e6a8e550b88ad1f4f0b91e3983f06b70446",
+              "id": "gifplayer",
+              "name": "GIF Player",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "gradient",
+                "background_color",
+                "background_brightness",
+                "background_mode"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode",
+                "blur",
+                "resize_method"
+              ]
+            }
+          },
+          {
+            "glitch": {
+              "schema": "f11c61e4c54ba43b6dad16f1f22ee0a798179481dec0c8678c5ff00dd5e956d5",
+              "id": "glitch",
+              "name": "Glitch",
+              "category": "Atmospheric",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "gradient": {
+              "schema": "746134f3a5687a33111bcda62bd41f73183827da3714f0c75e251d8daaec7753",
+              "id": "gradient",
+              "name": "Gradient",
+              "category": "Non-Reactive",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "hierarchy": {
+              "schema": "0552a38172c3dca588db324dec04f1a5161b4ff9af7f1bd4987021cd796a5546",
+              "id": "hierarchy",
+              "name": "Hierarchy",
+              "category": "Simple",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "background_color",
+                "background_brightness",
+                "blur",
+                "mirror",
+                "flip"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "imagespin": {
+              "schema": "4e83efa50c7009d4586b899b4a65ad47fbc71768e6629232927be70f6f43e0b9",
+              "id": "imagespin",
+              "name": "Image",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "speed",
+                "mirror",
+                "flip",
+                "blur",
+                "album_art"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode",
+                "pattern",
+                "bilinear"
+              ]
+            }
+          },
+          {
+            "keybeat2d": {
+              "schema": "5037fa2acce02b262e6195b5eb275c851d60f70f168a9ebc0fcba6141e456227",
+              "id": "keybeat2d",
+              "name": "Keybeat2d",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "background_color",
+                "background_brightness",
+                "background_mode"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode",
+                "deep_diag",
+                "fake_beat",
+                "pp_skip",
+                "resize_method",
+                "image_brightness"
+              ]
+            }
+          },
+          {
+            "lava_lamp": {
+              "schema": "0504a9bdda29b4b7e3440f608ae90313b2f59eb67f43e662b12d1e0706a1c4a6",
+              "id": "lava_lamp",
+              "name": "Lava lamp",
+              "category": "Atmospheric",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "magnitude": {
+              "schema": "a965c608d70d7e38d55bfdcf547a82bc906a2456d730637a628d49e9692c1609",
+              "id": "magnitude",
+              "name": "Magnitude",
+              "category": "Classic",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "marching": {
+              "schema": "d119acaaa58b962ecf6a55ab057cebcc39226802da306efbc98582c43efc17f4",
+              "id": "marching",
+              "name": "Marching",
+              "category": "Atmospheric",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "melt": {
+              "schema": "e0b345537c6bfd7949c2ea08eda986ec0693cf18808c34b3b6b44861ec2f0420",
+              "id": "melt",
+              "name": "Melt",
+              "category": "Atmospheric",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "melt_and_sparkle": {
+              "schema": "9341f2b6e64e6165ebdfb52c309b7bc254c6c2252c90caebcb02d26957332120",
+              "id": "melt_and_sparkle",
+              "name": "Melt and Sparkle",
+              "category": "Atmospheric",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "metro": {
+              "schema": "d62f79ccf810a5bdd8e76ccb616162f287b4ac02be4f555ac1ff9f33d5ca0fcf",
+              "id": "metro",
+              "name": "Metro",
+              "category": "Diagnostic",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "background_brightness",
+                "blur",
+                "mirror"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "multiBar": {
+              "schema": "b7038ea194ec32da66a04bd51dc75dc1faaadd35ed9c390a6aa02993508e57a9",
+              "id": "multiBar",
+              "name": "Multicolor Bar",
+              "category": "BPM",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "noise2d": {
+              "schema": "547708d27088059ae822bf370ddd8aa7c6806e36256b583dbb5768ec3dc89e68",
+              "id": "noise2d",
+              "name": "Noise",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "background_color",
+                "background_brightness",
+                "background_mode",
+                "gradient_roll",
+                "test"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode"
+              ]
+            }
+          },
+          {
+            "number": {
+              "schema": "8ed470522e2181d1a6286a9a061bec96bd9997dec98a1ac86b94c0752b4f0d5c",
+              "id": "number",
+              "name": "Number",
+              "category": "Diagnostic",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "text",
+                "text_effect",
+                "option_1",
+                "option_2",
+                "value_option_1",
+                "speed_option_1",
+                "alpha",
+                "use_gradient",
+                "impulse_decay",
+                "multiplier",
+                "gradient_roll",
+                "height_percent",
+                "gradient"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode",
+                "resize_method",
+                "deep_diag",
+                "resize_method",
+                "font",
+                "text_color",
+                "background_brightness",
+                "background_mode",
+                "background_color"
+              ]
+            }
+          },
+          {
+            "pitchSpectrum": {
+              "schema": "0675fb9b79f63259c993304097c370100e966600026e97905332b3eb1856e5a7",
+              "id": "pitchSpectrum",
+              "name": "Pitch Spectrum",
+              "category": "Classic",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "pixels": {
+              "schema": "1a05a48d63326b9402506355cba981657cbcbbc1a4302b36d56cea2a11160953",
+              "id": "pixels",
+              "name": "Pixels",
+              "category": "Diagnostic",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "speed",
+                "background_brightness",
+                "blur",
+                "mirror"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "plasma2d": {
+              "schema": "0e7542c8965121dd7886c5b21cff69959481a132368944e42360601e88b2b3a8",
+              "id": "plasma2d",
+              "name": "Plasma2d",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "background_color",
+                "background_brightness",
+                "background_mode",
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode"
+              ]
+            }
+          },
+          {
+            "plasmawled": {
+              "schema": "4dac1ca46480e0a752b90516d63bb284a7ce54c84371107154767cbbfa318e28",
+              "id": "plasmawled",
+              "name": "PlasmaWled2d",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "background_color",
+                "background_brightness",
+                "background_mode",
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode"
+              ]
+            }
+          },
+          {
+            "power": {
+              "schema": "562fa4315cd93c9a07d5ef7f00e4c18013513fe33623a90cd1d6e449626ce870",
+              "id": "power",
+              "name": "Power",
+              "category": "Classic",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "radial": {
+              "schema": "6a15328e540913f8b2342eb78541a9ae1c21115a58299d6b4d6cbc70ac60b53c",
+              "id": "radial",
+              "name": "Radial",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "test",
+                "background_color",
+                "background_brightness",
+                "background_mode"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode"
+              ]
+            }
+          },
+          {
+            "rain": {
+              "schema": "e69f071d4b39708dbc0bba9e027f76b6b6e94b718ecc5d5230cc6afcfcd50cf5",
+              "id": "rain",
+              "name": "Rain",
+              "category": "Classic",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "rainbow": {
+              "schema": "5b62565cbbeba7dadb0964619fec2d61743bc60b67f37c221b4820cb76856386",
+              "id": "rainbow",
+              "name": "Rainbow",
+              "category": "Non-Reactive",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "random_flash": {
+              "schema": "003252b13ffddc3891debe7fabe6bbdd55e0cda9fd0c6929566fbe224a74e5b3",
+              "id": "random_flash",
+              "name": "Random Flash",
+              "category": "Non-Reactive",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "flip",
+                "mirror",
+                "speed"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "real_strobe": {
+              "schema": "bbda50841d067a23475f96e53863d59cc05bfb95eebd1751eda40e6a279b3366",
+              "id": "real_strobe",
+              "name": "Strobe",
+              "category": "Classic",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "scan": {
+              "schema": "5450de2cd261a124e4496748bb7feae8dfa5f1716baf1ac6eb06ca7d27deef95",
+              "id": "scan",
+              "name": "Scan",
+              "category": "Classic",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag",
+                "count",
+                "gradient_roll",
+                "modulation_speed",
+                "modulate",
+                "modulation_effect",
+                "full_grad"
+              ]
+            }
+          },
+          {
+            "scan_and_flare": {
+              "schema": "c204395d928be26a2e0b233ac5ee1df64a7ca249f991ce05f7f5cc48596007c5",
+              "id": "scan_and_flare",
+              "name": "Scan and Flare",
+              "category": "Classic",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "scan_multi": {
+              "schema": "8c845c81380bea3544dc5828b52b57e4301d31e1f5be83d4180021e969d93a7a",
+              "id": "scan_multi",
+              "name": "Scan Multi",
+              "category": "Classic",
+              "uses_melbank_range": true,
+              "hidden_keys": [
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag",
+                "input_source",
+                "attack",
+                "decay",
+                "filter"
+              ]
+            }
+          },
+          {
+            "scroll": {
+              "schema": "4bf26c0794ccd80c85b8163e369cd0bc35e6a29e3313752833c3a45550d994c7",
+              "id": "scroll",
+              "name": "Scroll",
+              "category": "Classic",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "scroll_plus": {
+              "schema": "a59f53256eee0b64aa7e3db1c6aac17179a00c61146499539fb17b8843c34b69",
+              "id": "scroll_plus",
+              "name": "Scroll+",
+              "category": "Classic",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "singleColor": {
+              "schema": "95ec84400331dbf7945108685db767ac1efa907ab10c9c770ab4eb8ceaa6a875",
+              "id": "singleColor",
+              "name": "Single Color",
+              "category": "Non-Reactive",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "smoke2d": {
+              "schema": "8a7bcbad231b328024edabebf57f9e1574d254bd94f8c387555029d8fd1bdae5",
+              "id": "smoke2d",
+              "name": "Smoke",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "background_color",
+                "background_brightness",
+                "background_mode",
+                "gradient_roll",
+                "test"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode"
+              ]
+            }
+          },
+          {
+            "soap2d": {
+              "schema": "e814721a70e93f8690e4d66c2163a0e240710762e85f1630b5ffa1fa9f491845",
+              "id": "soap2d",
+              "name": "Soap",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "background_color",
+                "background_brightness",
+                "background_mode",
+                "gradient_roll",
+                "test"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode"
+              ]
+            }
+          },
+          {
+            "spectrum": {
+              "schema": "fe4f7b61ec5833417325b393305eb5c56118074522ba4ec3a6969474c6028ea4",
+              "id": "spectrum",
+              "name": "Spectrum",
+              "category": "Classic",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "spotlight": {
+              "schema": "9960c6952a2e2c7a93f33e19ef9abf8364f5583126aff85e1c0d38eaa1aa453a",
+              "id": "spotlight",
+              "name": "Spotlight",
+              "category": "Classic",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag",
+                "max_active_spots",
+                "use_gradient",
+                "gradient_speed",
+                "spot_color_span",
+                "center_color",
+                "edge_color"
+              ]
+            }
+          },
+          {
+            "strobe": {
+              "schema": "a7eb88f9ab62426e88b60e4cd8d1ff80a47d1fc5a4579c87d9907a206ca58975",
+              "id": "strobe",
+              "name": "BPM Strobe",
+              "category": "BPM",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "gradient_roll"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "texter2d": {
+              "schema": "08a36f985a235f95418806b7118145c033adf488a0d4b2dd9a3f2ff600bc94da",
+              "id": "texter2d",
+              "name": "Texter",
+              "category": "Matrix",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode",
+                "resize_method",
+                "deep_diag"
+              ]
+            }
+          },
+          {
+            "vumeter": {
+              "schema": "76a5f99b52e08f6e7015404d86b3718dd4c58733799083850cd50bd70629eedf",
+              "id": "vumeter",
+              "name": "VuMeter",
+              "category": "Diagnostic",
+              "uses_melbank_range": false,
+              "hidden_keys": [
+                "background_color",
+                "background_brightness",
+                "blur"
+              ],
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "water": {
+              "schema": "fc83465bdaf2498d47e2551c34f4eaf23ab71c9e549c1bdf1d33282249202a0e",
+              "id": "water",
+              "name": "Water",
+              "category": "Atmospheric",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "waterfall2d": {
+              "schema": "7bd6d8d7702abca2f0ad779efc913e7b2c8df0cac1f8ac7930c91240220c3a71",
+              "id": "waterfall2d",
+              "name": "Waterfall",
+              "category": "Matrix",
+              "uses_melbank_range": true,
+              "hidden_keys": [
+                "mirror",
+                "flip",
+                "blur",
+                "dump",
+                "background_mode"
+              ],
+              "advanced_keys": [
+                "diag",
+                "dump",
+                "test",
+                "flip_horizontal",
+                "flip_vertical",
+                "background_mode",
+                "max_vs_mean",
+                "background_color",
+                "background_brightness"
+              ]
+            }
+          },
+          {
+            "wavelength": {
+              "schema": "d9294342ca3276b7cc790a52ba76e01f0fa4fc47ad32a0930c7826af3d806bd6",
+              "id": "wavelength",
+              "name": "Wavelength",
+              "category": "Classic",
+              "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

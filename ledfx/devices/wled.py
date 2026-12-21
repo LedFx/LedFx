@@ -239,6 +239,8 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     through the UDP realtime, DDP or E1.31 sender for that mode.
     """
 
+    NAME = "WLED"
+
     class Config(NetworkedDevice.Config):
         sync_mode: Annotated[SyncModeName, OutputSetting()] = Field(
             "DDP",

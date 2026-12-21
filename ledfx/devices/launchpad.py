@@ -153,6 +153,8 @@ class LaunchpadOutput:
 class LaunchpadDevice(Device[LaunchpadOutput]):
     """Launchpad device support"""
 
+    NAME = "Launchpad"
+
     class Config(Device.Config):
         # The output blanks the pads it was opened for when it closes: a
         # new count reopens it, so the old pads are blanked first.

@@ -233,9 +233,11 @@ def main():
         import json
 
         from ledfx.api.schemas import build_schemas
+        from ledfx.api.v2.core.registry import load_plugin_registries
 
+        load_plugin_registries()
         with open(args.dump_schemas, "w", encoding="utf-8") as file:
-            json.dump(build_schemas(None), file, indent=2)
+            json.dump(build_schemas(), file, indent=2)
         return 0
     if args.dump_openapi:
         import json

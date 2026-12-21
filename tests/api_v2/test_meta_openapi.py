@@ -45,7 +45,7 @@ async def test_openapi_json_answers_304_to_its_own_etag(v2_client: Client) -> No
     assert stale.status == 200
 
 
-@pytest.mark.parametrize("header", ["*", "W/{etag}"])
+@pytest.mark.parametrize("header", ["*", "W/{etag}", '"old", {etag}'])
 async def test_openapi_json_if_none_match_follows_rfc_9110(
     v2_client: Client, header: str
 ) -> None:

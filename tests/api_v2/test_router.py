@@ -51,6 +51,12 @@ def test_bad_paths_are_refused(path: str) -> None:
         Router(tag="t").get(path)
 
 
+def test_an_etag_needs_the_status_200() -> None:
+    """The answer is 200 or 304, so the spec must not say anything else."""
+    with pytest.raises(ValueError, match="etag=True"):
+        Router(tag="t").get("/a", status=202, etag=True)
+
+
 def test_apiary_is_not_the_api_prefix() -> None:
     Router(tag="t").get("/apiary")(_handler)
 

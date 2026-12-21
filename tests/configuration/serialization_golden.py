@@ -3,7 +3,7 @@
 config_dumps.json holds, per corpus config, the sha256 of the loaded
 LedFxConfig's model_dump(mode="json") and one sha256 per plugin type of the
 stored plugin configs validated and dumped through that plugin's model.
-schemas_dump.json holds the core kinds of build_schemas(None); the plugin
+schemas_dump.json holds the core kinds of build_schemas(); the plugin
 kinds are pinned by plugin_models.json already.
 
 Regenerate only when a change to v1 output is intended:
@@ -97,7 +97,8 @@ def render_config_dumps() -> dict[str, dict[str, str]]:
 def render_core_schemas() -> dict[str, JsonSchemaValue]:
     from ledfx.api.schemas import build_schemas
 
-    schemas = build_schemas(None)
+    _registry_by_kind()  # registers the plugins, which build_schemas lists too
+    schemas = build_schemas()
     return {kind: schemas[kind] for kind in CORE_KINDS}
 
 

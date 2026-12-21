@@ -30,6 +30,7 @@ class RouteSpec:
     responses: Mapping[int, Binary]
     errors: tuple[type[LedFxError], ...]
     in_schema: bool = True
+    etag: bool = False  # answer with an ETag, and 304 to a client that has it
 
 
 class Router:
@@ -45,10 +46,13 @@ class Router:
         responses: Mapping[int, Binary] | None,
         errors: Sequence[type[LedFxError]],
         in_schema: bool = True,
+        etag: bool = False,
     ) -> Callable[[F], F]:
         # Paths are relative to /api/v2; "/api..." means the prefix was repeated.
         if not path.startswith("/") or path == "/api" or path.startswith("/api/"):
             raise ValueError(f"v2 path {path!r} must start with / and not /api")
+        if etag and status != 200:
+            raise ValueError(f"v2 path {path!r}: etag=True answers 200, not {status}")
 
         def decorator(fn: F) -> F:
             self.routes.append(
@@ -61,6 +65,7 @@ class Router:
                     responses=dict(responses or {}),
                     errors=tuple(errors),
                     in_schema=in_schema,
+                    etag=etag,
                 )
             )
             return fn
@@ -75,8 +80,9 @@ class Router:
         responses: Mapping[int, Binary] | None = None,
         errors: Sequence[type[LedFxError]] = (),
         in_schema: bool = True,
+        etag: bool = False,
     ) -> Callable[[F], F]:
-        return self._route("GET", path, status, responses, errors, in_schema)
+        return self._route("GET", path, status, responses, errors, in_schema, etag)
 
     def post(
         self,

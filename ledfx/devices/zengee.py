@@ -70,6 +70,8 @@ def connect_to_bulb(destination: str) -> ZenggeOutput:
 class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
     """Zengge/MagicHome/FluxLED device support"""
 
+    NAME = "Zengge / MagicHome"
+
     class Config(NetworkedDevice.Config):
         ip_address: Annotated[Host, OutputSetting()] = Field(
             description="Hostname or IP address of the device",

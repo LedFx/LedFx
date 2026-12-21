@@ -8,8 +8,9 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
   <http://localhost:8888/api/v2/docs>).
 - The repository keeps the same document at `openapi/ledfx-v2.json`, and the
   reference below renders that copy. Its `info.version` is the contract
-  version, not the LedFx release, and changes only when the API does (minor
-  for additions, major for a break).
+  version, not the LedFx release. It stays 2.0.0 until LedFx 3.0.0 is released,
+  additions included. After that it changes only when the API does (minor for
+  additions, major for a break).
 - Requests are strict, and responses may gain fields: ignore response fields
   you do not know.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
@@ -81,6 +82,29 @@ In safe mode every change that would be saved answers
 tools that save nothing: clear-effects, flashes, force-color, calibration,
 highlight and fallback (ending a temporary effect), and activating or pinging a
 device.
+
+Settings schemas, for making forms:
+
+| Method and path | What it does |
+|---|---|
+| `GET /schemas` | List every settings schema: effects, devices, integrations and LedFx's own config |
+| `GET /schemas/{kind}` | List one kind: `effect`, `device`, `integration` or `config` |
+| `GET /schemas/{kind}/{type}` | Read one, for example `/schemas/effect/rainbow` or `/schemas/config/audio` |
+
+- `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
+  shows them. It is the schema v1 has at `/api/schemas`; what
+  `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
+  same too.
+- Beside it is what a form needs to know about the settings: `hidden` names those
+  not to show, `advanced` those to show on request, and `restart` those that need
+  a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
+  effect doesn't have.
+- An effect's `uses_rows` is true when it draws on the virtual's rows, so is made
+  for a matrix. The `category` doesn't say that.
+- Plugin schemas say `additionalProperties: true`, because a stored config may
+  hold keys LedFx doesn't know. v2 requests refuse such keys.
+- The answers change only when LedFx or its plugins do. Send the `ETag` back in
+  `If-None-Match` to get a 304 with no body.
 
 Behaviour worth knowing:
 
@@ -231,8 +255,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `GET /api/audio/devices` | `GET /audio/devices` |
-| `GET /api/schemas` | `GET /schemas` |
-| `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
 | `GET /api/integrations` | `GET /integrations` |
 | `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
 | `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
@@ -311,6 +333,8 @@ than one call. The options of a call can differ.
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |
 | `PUT /api/audio/devices` | `PATCH /config` |
+| `GET /api/schemas` | `GET /schemas` |
+| `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
 

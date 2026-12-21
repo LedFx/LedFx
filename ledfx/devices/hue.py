@@ -250,6 +250,8 @@ class HueDevice(NetworkedDevice[HueOutput]):
     DTLS connection is up; it closes the connection, then stops the
     zone."""
 
+    NAME = "Philips Hue"
+
     class Config(NetworkedDevice.Config):
         ip_address: Annotated[Host, OutputSetting()] = Field(
             description="Hostname or IP address of the Hue bridge",

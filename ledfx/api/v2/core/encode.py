@@ -7,6 +7,7 @@ responses are round-tripped through their declared type.
 import json
 import os
 
+from aiohttp import web
 from pydantic import TypeAdapter
 
 
@@ -24,3 +25,14 @@ def encode(adapter: TypeAdapter[object], value: object) -> bytes:
     return json.dumps(
         data, allow_nan=False, ensure_ascii=False, separators=(",", ":")
     ).encode()
+
+
+def json_with_etag(request: web.Request, body: bytes, etag: str) -> web.Response:
+    """The JSON body with its ETag, or a 304 when the client has it already."""
+    # RFC 9110 13.1.2: "*" matches any current representation.
+    if any(tag.value in (etag, "*") for tag in request.if_none_match or ()):
+        response = web.Response(status=304)
+    else:
+        response = web.Response(body=body, content_type="application/json")
+    response.etag = etag
+    return response
