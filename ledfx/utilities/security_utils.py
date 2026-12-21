@@ -21,6 +21,30 @@ from PIL import Image
 
 _LOGGER = logging.getLogger(__name__)
 
+
+def url_for_log(location: str) -> str:
+    """A URL without its login, query and fragment, which can hold an access
+    token. A path is returned as it is."""
+    try:
+        parsed = urllib.parse.urlsplit(location.strip())
+        # A path has no scheme, or a letter: the drive of a Windows path.
+        if len(parsed.scheme) < 2 and not parsed.netloc:
+            return location
+        host = parsed.netloc.rpartition("@")[2]
+        _ = parsed.port  # raises for a port that isn't one
+    except ValueError:
+        return "<url>"
+    return urllib.parse.urlunsplit((parsed.scheme, host, parsed.path, "", ""))
+
+
+def error_for_log(error: Exception) -> str:
+    """An error's text, or only its type when the text quotes a part of a URL
+    that can't be told from other text."""
+    if isinstance(error, http.client.InvalidURL):
+        return type(error).__name__
+    return str(error)
+
+
 # =============================================================================
 # Image File Type Constants
 # =============================================================================

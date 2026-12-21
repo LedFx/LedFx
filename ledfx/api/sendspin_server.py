@@ -48,9 +48,8 @@ class SendspinServerEndpoint(RestEndpoint):
             valid, reason = validate_sendspin_server_url(server_url)
             if not valid:
                 _LOGGER.warning(
-                    "PUT /api/sendspin/servers/%s: invalid server_url %r — %s",
+                    "PUT /api/sendspin/servers/%s: invalid server_url: %s",
                     server_id,
-                    server_url,
                     reason,
                 )
                 return await self.invalid_request(reason)

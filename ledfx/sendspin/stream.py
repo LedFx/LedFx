@@ -24,6 +24,7 @@ from ledfx.nowplaying.providers.sendspin import (
 )
 from ledfx.sendspin.config import BUFFER_CAPACITY, MANUFACTURER, PRODUCT_NAME
 from ledfx.sendspin.identity import load_or_create_identity
+from ledfx.utilities.security_utils import url_for_log
 
 try:
     import pyflac
@@ -199,7 +200,7 @@ class SendspinAudioStream:
 
         _LOGGER.info(
             "Sendspin stream initialized for server: %s (id=%s)",
-            config.get("server_url", "unknown"),
+            url_for_log(str(config.get("server_url", "unknown"))),
             id(self),
         )
 
@@ -1152,7 +1153,7 @@ class SendspinAudioStream:
             )
         _LOGGER.info(
             "Connecting to Sendspin server: %s as '%s' (id=%s) %s",
-            server_url,
+            url_for_log(server_url),
             client_name,
             id(self),
             identity.peer_id,

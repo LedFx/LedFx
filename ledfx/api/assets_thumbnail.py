@@ -10,7 +10,11 @@ from PIL import Image
 
 from ledfx import assets
 from ledfx.api import RestEndpoint
-from ledfx.utilities.security_utils import validate_pil_image
+from ledfx.utilities.security_utils import (
+    error_for_log,
+    url_for_log,
+    validate_pil_image,
+)
 from ledfx.utils import get_image_cache
 
 _LOGGER = logging.getLogger(__name__)
@@ -290,7 +294,7 @@ class AssetsThumbnailEndpoint(RestEndpoint):
 
                     _LOGGER.debug(
                         "Returning cached thumbnail for %s (size=%s, dimension=%s, animated=%s)",
-                        asset_path,
+                        url_for_log(asset_path),
                         size,
                         dimension,
                         animated,
@@ -337,7 +341,11 @@ class AssetsThumbnailEndpoint(RestEndpoint):
                             type="error",
                         )
                 except Exception as e:  # noqa: BLE001
-                    _LOGGER.warning("Failed to fetch URL %s: %s", asset_path, e)
+                    _LOGGER.warning(
+                        "Failed to fetch URL %s: %s",
+                        url_for_log(asset_path),
+                        error_for_log(e),
+                    )
                     return await self.invalid_request(
                         message=f"Failed to fetch URL: {e}",
                         type="error",
@@ -429,7 +437,7 @@ class AssetsThumbnailEndpoint(RestEndpoint):
                                 )
                                 _LOGGER.debug(
                                     "Cached animated thumbnail for %s",
-                                    asset_path,
+                                    url_for_log(asset_path),
                                 )
                             except Exception as e:  # noqa: BLE001
                                 _LOGGER.warning("Failed to cache thumbnail: %s", e)
@@ -481,7 +489,7 @@ class AssetsThumbnailEndpoint(RestEndpoint):
                                 )
                                 _LOGGER.debug(
                                     "Cached static thumbnail for %s",
-                                    asset_path,
+                                    url_for_log(asset_path),
                                 )
                             except Exception as e:  # noqa: BLE001
                                 _LOGGER.warning("Failed to cache thumbnail: %s", e)
@@ -493,7 +501,9 @@ class AssetsThumbnailEndpoint(RestEndpoint):
 
             except Exception as e:  # noqa: BLE001
                 _LOGGER.warning(
-                    "Failed to generate thumbnail for %s: %s", asset_path, e
+                    "Failed to generate thumbnail for %s: %s",
+                    url_for_log(asset_path),
+                    error_for_log(e),
                 )
                 return await self.internal_error(
                     message=f"Failed to generate thumbnail: {e}"

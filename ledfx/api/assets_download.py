@@ -9,6 +9,7 @@ from aiohttp import web
 
 from ledfx import assets
 from ledfx.api import RestEndpoint
+from ledfx.utilities.security_utils import error_for_log, url_for_log
 from ledfx.utils import get_image_cache, open_image
 
 _LOGGER = logging.getLogger(__name__)
@@ -125,7 +126,11 @@ class AssetsDownloadEndpoint(RestEndpoint):
                         type="error",
                     )
             except Exception as e:  # noqa: BLE001
-                _LOGGER.warning("Failed to fetch URL %s: %s", asset_path, e)
+                _LOGGER.warning(
+                    "Failed to fetch URL %s: %s",
+                    url_for_log(asset_path),
+                    error_for_log(e),
+                )
                 return await self.invalid_request(
                     message=f"Failed to fetch URL: {e}",
                     type="error",
@@ -143,7 +148,11 @@ class AssetsDownloadEndpoint(RestEndpoint):
                         type="error",
                     )
             except Exception as e:  # noqa: BLE001
-                _LOGGER.warning("Failed to retrieve asset %s: %s", asset_path, e)
+                _LOGGER.warning(
+                    "Failed to retrieve asset %s: %s",
+                    url_for_log(asset_path),
+                    error_for_log(e),
+                )
                 return await self.internal_error(
                     message=f"Failed to retrieve asset: {e}"
                 )
