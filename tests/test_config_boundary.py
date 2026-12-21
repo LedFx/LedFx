@@ -73,6 +73,7 @@ PYREFLY_BASELINE = ROOT / "pyrefly_errors.json"
 OWNERS = {
     "ledfx/configuration/": "the config package: store, models, migration",
     "ledfx/core.py": "wires the store and flushes it on shutdown",
+    "ledfx/settings.py": "the settings of LedFx itself, and the config as a whole",
     "ledfx/virtuals.py": "virtuals section and per-virtual effect presets",
     "ledfx/devices/__init__.py": "devices section (and the virtuals of a device)",
     "ledfx/scenes.py": "scenes section",

@@ -164,7 +164,7 @@ async def test_an_older_release_refuses_an_export_of_this_one(
     exported = await _full_export(endpoint)
     ledfx.config_store.replace = AsyncMock()
     monkeypatch.setattr(
-        "ledfx.api.config.CURRENT_SCHEMA_VERSION", CURRENT_SCHEMA_VERSION - 1
+        "ledfx.settings.CURRENT_SCHEMA_VERSION", CURRENT_SCHEMA_VERSION - 1
     )
 
     response = await endpoint.post(_request("POST", exported))

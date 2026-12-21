@@ -63,6 +63,22 @@ def output_setting_fields(model: type[BaseModel]) -> set[str]:
     }
 
 
+@dataclass(frozen=True)
+class Secret:
+    """Annotated metadata: a setting that lets its holder in somewhere (a
+    password, a token), as in ``password: Annotated[str, Secret()]``. The v2
+    API never shows it. It adds nothing to the JSON Schema."""
+
+
+def secret_fields(model: type[BaseModel]) -> set[str]:
+    """The names of model's fields marked Secret."""
+    return {
+        name
+        for name, field in model.model_fields.items()
+        if any(isinstance(item, Secret) for item in field.metadata)
+    }
+
+
 def fields_from_source(model: type[BaseModel], source_name: str) -> set[str]:
     """The names of model's fields that hold one id from the source called
     source_name (FromSource)."""

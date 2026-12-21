@@ -1,0 +1,115 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/config",
+      {
+        "schema_version": 5,
+        "hosts": [
+          "10.0.0.9"
+        ],
+        "port": 7777,
+        "user_colors": {
+          "mine": "#ff0000"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "port"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"port\": 7777}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "user_colors"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"user_colors\": {\"mine\": \"#ff0000\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/config",
+      {
+        "port": 6666,
+        "visualisation_fps": 999,
+        "bogus": 1
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "port"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"port\": 6666}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "user_colors"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"user_colors\": {}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "visualisation_fps"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"visualisation_fps\": 30}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/config",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "port"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"port\": 8888}"
+  },
+  {
+    "stop_codes": [
+      4,
+      4,
+      4
+    ]
+  }
+]

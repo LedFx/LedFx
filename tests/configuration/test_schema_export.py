@@ -500,7 +500,7 @@ def _scalar(prop: dict[str, object]) -> bool:
 
 
 def test_read_only_follows_permitted_keys() -> None:
-    from ledfx.api.utils import PERMITTED_KEYS
+    from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 
     out = json.loads(_served())
     unmarked = set()
