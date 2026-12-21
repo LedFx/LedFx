@@ -51,8 +51,7 @@ ROOM_SEGMENTS: list[list[object]] = [
 RAINBOW: dict[str, object] = {"type": "rainbow", "config": {}}
 
 
-@pytest.fixture
-def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+def core_with_devices(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     """The devices "strip" (50 px) and "desk" (20 px)."""
     monkeypatch.setattr(Virtual, "thread_function", no_render)
     core = install_virtuals(fake_ledfx())
@@ -61,6 +60,11 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     add_device(core, "desk", {"pixel_count": 20})
     yield core
     stop_virtuals(core)
+
+
+@pytest.fixture
+def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    yield from core_with_devices(monkeypatch)
 
 
 def load_room(

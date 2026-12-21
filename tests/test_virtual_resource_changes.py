@@ -18,6 +18,8 @@ from tests.test_utilities.virtuals_core import (
 
 BIRD = VirtualIdStr("dj bird")
 EMPTY = VirtualIdStr("empty")
+MATRIX = VirtualIdStr("matrix")  # the matrix device's own
+OVER_MATRIX = VirtualIdStr("over")
 SINGLE_COLOR: Mapping[str, Mapping[str, object]] = {
     "singleColor": {"type": "singleColor", "config": {}}
 }
@@ -40,6 +42,44 @@ def test_a_patch_of_segments_changes_the_virtual(ledfx: MagicMock) -> None:
         EMPTY, VirtualChanges(segments=[Segment("strip", 0, 9, False)])
     )
     assert resource_changes(ledfx) == [("virtual", "empty", "changed")]
+
+
+def told_of_matrix(ledfx: MagicMock) -> bool:
+    """Whether matrix was said to have changed since the last call."""
+    told = ("virtual", "matrix", "changed") in resource_changes(ledfx)
+    ledfx.events.fire_event.reset_mock()
+    return told
+
+
+def test_a_virtual_changes_as_another_takes_its_device_and_leaves_it(
+    ledfx: MagicMock,
+) -> None:
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
+    add_virtual(ledfx, OVER_MATRIX, "Over", [["matrix", 0, 63, False]])
+    ledfx.virtuals.set_effect(OVER_MATRIX, "singleColor", None)
+    assert (matrix.streaming, told_of_matrix(ledfx)) == (True, True)
+    ledfx.virtuals.set_active(OVER_MATRIX, False)
+    assert (matrix.streaming, told_of_matrix(ledfx)) == (False, True)
+    ledfx.virtuals.set_active(OVER_MATRIX, True)
+    assert (matrix.streaming, told_of_matrix(ledfx)) == (True, True)
+    ledfx.virtuals.check_and_deactivate_devices()
+    assert (matrix.streaming, told_of_matrix(ledfx)) == (True, False)
+    ledfx.virtuals.remove(OVER_MATRIX)
+    assert (matrix.streaming, told_of_matrix(ledfx)) == (False, True)
+
+
+def test_clearing_the_effect_of_a_virtual_that_is_off_changes_it(
+    ledfx: MagicMock,
+) -> None:
+    ledfx.virtuals.set_effect(MATRIX, "singleColor", None)
+    ledfx.virtuals.set_active(MATRIX, False)
+    ledfx.events.fire_event.reset_mock()
+    ledfx.virtuals.clear_all_effects([MATRIX])
+    assert ledfx.virtuals.get_or_raise(MATRIX).active_effect is None
+    assert resource_changes(ledfx) == [("virtual", "matrix", "changed")]
+    ledfx.events.fire_event.reset_mock()
+    ledfx.virtuals.clear_all_effects([MATRIX])
+    assert resource_changes(ledfx) == []
 
 
 def test_the_same_segments_change_nothing(ledfx: MagicMock) -> None:

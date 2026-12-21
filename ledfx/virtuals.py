@@ -794,6 +794,7 @@ class Virtual:
            - Fires a VirtualUpdateEvent to notify listeners of the updated frame.
            - Releases the lock.
            - Deactivates the virtual device.
+        A virtual that is off already only loses its effect, and says so.
         """
         # Little tricky logic here - we need to clear the active effect and
         # transition effect before we flush the frame, but we need to flush
@@ -804,12 +805,18 @@ class Virtual:
 
         assembled_frame = None
         with self.lock:
+            # Not a DummyEffect: clear_effect has told of the one it faded out.
+            had_effect = isinstance(self._active_effect, Effect)
             self.clear_active_effect()
             self.clear_transition_effect()
             if self._active:
                 assembled_frame = np.zeros((self.pixel_count, 3))
                 self.flush(assembled_frame)
                 self._fire_update_event(assembled_frame)
+            elif had_effect:
+                self._ledfx.events.fire_event(
+                    ResourceChangedEvent(Resource.VIRTUAL, self.id)
+                )
 
         # Deactivate the device - this requires the thread lock
         # Hence why we do it outside of the lock and after the frame is cleared
@@ -3873,9 +3880,12 @@ class VirtualManager:
         for virtual in self.values():
             # A device's own virtual is streamed to when another virtual
             # uses its device. Its id may differ from the device's.
-            virtual.streaming = (
-                virtual.is_device in active_devices and not virtual.active
-            )
+            streaming = virtual.is_device in active_devices and not virtual.active
+            if streaming != virtual.streaming:
+                virtual.streaming = streaming
+                self._ledfx.events.fire_event(
+                    ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+                )
 
             own_device = self._ledfx.devices.get(virtual.is_device)
             _LOGGER.info(

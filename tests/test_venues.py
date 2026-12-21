@@ -413,6 +413,21 @@ def test_safe_mode_refuses_every_venue_change(
     member.clear_color_override.assert_not_called()
 
 
+@pytest.mark.parametrize("change", VENUE_CHANGES)
+def test_every_venue_change_is_saved(
+    mgr: VenueManager, ledfx: MagicMock, change: str
+) -> None:
+    _add_virtual(ledfx, "member")
+    _add_virtual(ledfx, "outside")
+    mgr.create(name="Stage")
+    mgr.add_virtual("stage", VirtualIdStr("member"))
+    ledfx.config_store.request_save.reset_mock()
+
+    VENUE_CHANGES[change](mgr)
+
+    ledfx.config_store.request_save.assert_called_once_with()
+
+
 async def test_a_venue_post_in_safe_mode_answers_failed(ledfx: MagicMock) -> None:
     ledfx.venues = VenueManager(ledfx)
     enter_safe_mode(ledfx)

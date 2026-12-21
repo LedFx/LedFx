@@ -120,9 +120,10 @@ def validation_problem(errors: list[ProblemDetailError]) -> ProblemError:
     return ProblemError(422, "validation", _TITLES["validation"], detail, errors)
 
 
-def json_body(raw: bytes) -> object:
-    """Parse a request body. Invalid JSON, absurd nesting and NaN or Infinity
-    (which the JSON standard lacks and a typed contract cannot hold) are a 400."""
+def json_body(raw: bytes, what: str = "The request body") -> object:
+    """Parse a request body, or a websocket message. Invalid JSON, absurd nesting
+    and NaN or Infinity (which the JSON standard lacks and a typed contract cannot
+    hold) are a 400."""
     try:
         return from_json(raw, allow_inf_nan=False)
     except ValueError:
@@ -130,7 +131,7 @@ def json_body(raw: bytes) -> object:
             400,
             "malformed",
             _TITLES["malformed"],
-            "The request body is not valid JSON",
+            f"{what} is not valid JSON",
         ) from None
 
 
