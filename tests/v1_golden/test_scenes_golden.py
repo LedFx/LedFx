@@ -147,6 +147,16 @@ SCENARIOS: dict[str, list[Step]] = {
         ("GET", "/api/virtuals/matrix", None),
         ("GET", "/api/virtuals/mirror", None),
     ],
+    # "stop" matches a virtual that is switched off, though it keeps its effect.
+    "switched_off": [
+        put("plain", "activate"),
+        ("GET", f"{S}/stopper", None),
+        ("PUT", BIRD, {"active": False}),
+        ("GET", f"{S}/stopper", None),
+        ("GET", f"{S}/plain", None),
+        ("PUT", BIRD, {"active": True}),
+        ("GET", f"{S}/stopper", None),
+    ],
     # What /api/config stores after a scene stops or deactivates an effect.
     "stored_effect": [
         put("plain", "activate"),
