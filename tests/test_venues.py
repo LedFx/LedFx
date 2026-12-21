@@ -198,6 +198,39 @@ def test_activate_override_invalid_pad_index_raises(
         mgr.activate_override(venue_id, 99)
 
 
+def test_a_virtual_added_while_a_pad_is_on_gets_its_color(
+    mgr: VenueManager, ledfx: MagicMock
+) -> None:
+    venue_id, _ = mgr.create(name="Stage", rows=1, cols=1)
+    late, later, last = (_add_virtual(ledfx, v) for v in ("late", "later", "last"))
+    mgr.activate_override(venue_id, 0)
+    mgr.add_virtual(venue_id, VirtualIdStr("late"))
+    late.set_color_override.assert_called_once_with("#ff0000")
+
+    # A changed pad counts from the next press: until then a virtual gets the
+    # colour that the others have.
+    pads = {"rows": 1, "cols": 1, "pads": [{"color": "#0000ff"}]}
+    mgr.update(venue_id, {"color_pads": pads})
+    mgr.add_virtual(venue_id, VirtualIdStr("later"))
+    later.set_color_override.assert_called_once_with("#ff0000")
+
+    mgr.clear_override(venue_id)
+    mgr.add_virtual(venue_id, VirtualIdStr("last"))
+    last.set_color_override.assert_not_called()
+
+
+def test_a_new_venue_does_not_have_the_color_of_a_deleted_one(
+    mgr: VenueManager, ledfx: MagicMock
+) -> None:
+    light = _add_virtual(ledfx, "light")
+    mgr.create(name="Stage")
+    mgr.activate_override("stage", 0)
+    mgr.delete("stage")
+    mgr.create(name="Stage")
+    mgr.add_virtual("stage", VirtualIdStr("light"))
+    light.set_color_override.assert_not_called()
+
+
 def test_clear_override_calls_clear_on_all_virtuals(
     mgr: VenueManager, ledfx: MagicMock
 ) -> None:
