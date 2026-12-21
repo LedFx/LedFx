@@ -96,13 +96,18 @@ def open_launchpad() -> LaunchpadModel:
         )
         if not probe.Check(model.number, model.search):
             continue
-        if not model.pad.Open(model.number, model.search):
-            _LOGGER.error(" - %s: ERROR", model.name)
-            raise OutputNotReady(f"{model.name} did not open")
-        _LOGGER.info(" - %s: OK", model.name)
-        if not model.pad.supported:
+        try:
+            if not model.pad.Open(model.number, model.search):
+                _LOGGER.error(" - %s: ERROR", model.name)
+                raise OutputNotReady(f"{model.name} did not open")
+            _LOGGER.info(" - %s: OK", model.name)
+            if not model.pad.supported:
+                raise OutputUnsupported(f"{model.name} is not supported")
+        except Exception:
+            # Open opens the output port, then the input, then sets a mode:
+            # whichever failed, let go of what did open.
             model.pad.Close()
-            raise OutputUnsupported(f"{model.name} is not supported")
+            raise
         _LOGGER.info(
             "Launchpad %s device class: %s",
             model.name,
@@ -127,14 +132,16 @@ class LaunchpadOutput:
             raise OutputLost(f"Error in Launchpad {self.model.name} flush")
 
     def close(self) -> None:
-        """Blank the pads, then close the MIDI ports. Blocks: run it off
-        the loop."""
+        """Blank the pads, then close the MIDI ports, even if blanking
+        fails. Blocks: run it off the loop."""
         config = self.device.config
-        self.model.pad.flush(
-            np.zeros((self.pixel_count, 3)), config.alpha_options, config.diag
-        )
-        _LOGGER.info("Closing Launchpad")
-        self.model.pad.Close()
+        try:
+            self.model.pad.flush(
+                np.zeros((self.pixel_count, 3)), config.alpha_options, config.diag
+            )
+        finally:
+            _LOGGER.info("Closing Launchpad")
+            self.model.pad.Close()
 
 
 class LaunchpadDevice(Device[LaunchpadOutput]):

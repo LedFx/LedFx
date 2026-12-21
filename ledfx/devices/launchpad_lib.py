@@ -1950,9 +1950,12 @@ class LaunchpadProMk3(LaunchpadPro):
     # -- Otherwise Launchpad will stuck in programmer mode
     # -------------------------------------------------------------------------------------
     def Close(self):
-        # re-enter Live mode
-        if self.midi.devIn is not None and self.midi.devOut is not None:
-            self.LedSetMode(0)
+        try:
+            # re-enter Live mode
+            if self.midi.devIn is not None and self.midi.devOut is not None:
+                self.LedSetMode(0)
+        finally:
+            super().Close()
 
 
 # ==========================================================================
@@ -2043,8 +2046,8 @@ class LaunchpadS(LaunchpadPro):
         if retval is True:
             _LOGGER.info("Launchpad S ready")
             # no mode set required, at least nothing in the manual
-        # try and clear the leds
-        self.midi.RawWrite(0xB0, 0x00, 0x00)
+            # try and clear the leds
+            self.midi.RawWrite(0xB0, 0x00, 0x00)
         return retval
 
     def LedSetLayout(self, mode):
