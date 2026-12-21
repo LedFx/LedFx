@@ -179,6 +179,29 @@ async def test_a_wled_whose_name_resolves_only_once_is_listed_once(
     assert next(lookups, None) is None  # it was looked up both times
 
 
+async def test_a_wled_whose_address_was_lost_once_is_listed_once(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    resolve_only(monkeypatch, {})
+    again = replace(KITCHEN, name="kitchen-2._wled._tcp.local.", address=None)
+    FakeMdns(KITCHEN, again).install(monkeypatch, mdns_manager)
+    assert len(await search(core)) == 1
+
+
+async def test_two_wleds_that_give_the_same_address_are_both_listed(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each may give one that only it can be reached at, first."""
+    resolve_only(
+        monkeypatch,
+        {"wled-kitchen.local": "127.0.0.3", "wled-porch.local": "127.0.0.4"},
+    )
+    porch = replace(PORCH, address=KITCHEN.address)
+    FakeMdns(KITCHEN, porch).install(monkeypatch, mdns_manager)
+    found = sorted(wled.config["ip_address"] for wled in await search(core))
+    assert found == ["wled-kitchen.local", "wled-porch.local"]
+
+
 async def test_only_a_wled_that_appears_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
