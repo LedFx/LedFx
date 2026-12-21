@@ -656,7 +656,7 @@ class Virtual:
 
         self._device_remap = device_remap
 
-    def set_effect(self, effect, *, transition: bool = True):
+    def set_effect(self, effect, *, transition: bool = True, run: bool = True):
         """
         Sets the active effect for the virtual device.
 
@@ -664,6 +664,8 @@ class Virtual:
             effect: The effect to set as the active effect.
             transition: Whether to blend from the previous effect (with the
                         virtual's transition settings).
+            run: Whether to run the virtual, which takes its pixels. Without
+                 it a paused virtual gets the effect and stays paused.
 
         A primitive: only the VirtualManager calls it (TemporaryEffects
         changes effects through the manager), and the manager decides the
@@ -729,6 +731,8 @@ class Virtual:
                     self._streaming,
                 )
             )
+        if not run:
+            return
         try:
             self.active = True
         except RuntimeError:
@@ -2088,7 +2092,9 @@ class VirtualManager:
                         lenient_path=f"virtuals.{entry.id}.effect.config",
                         lenient_entry=entry.effect,
                     )
-                    if effect is not None:
+                    if effect is not None and entry.active is False:
+                        new_virtual.set_effect(effect, run=False)
+                    elif effect is not None:
                         # A later virtual takes an earlier one's pixels.
                         with self._making_way_for(new_virtual, new_virtual.segments):
                             new_virtual.set_effect(effect)
@@ -2098,11 +2104,6 @@ class VirtualManager:
                         name_and_id(entry.config.name, entry.id),
                         e,
                     )
-
-            # This adds support for configs that are configured as paused
-            # via the active key if it exists. Let the setter deal with it
-            if entry.active is False:
-                new_virtual.active = False
 
             # Restore persisted DMX Input device-level pause flag.
             if entry.dmx_paused:
@@ -3273,15 +3274,43 @@ class VirtualManager:
         return virtual
 
     def bring_back_effect(
-        self, virtual_id: VirtualIdStr, previous: PreviousEffect
+        self, virtual_id: VirtualIdStr, previous: PreviousEffect, *, run: bool
     ) -> None:
-        """Run what ran on a virtual before something else took over for a
-        while (a silence scene). Nothing is stored; a later change is, unless
-        the effect ran unstored before too. Raises as set_effect does."""
-        virtual = self.set_effect(
-            virtual_id, previous.type, previous.config, store=False
-        )
-        self._running_effect(virtual).runs_unstored = previous.runs_unstored
+        """Give a virtual the effect it had before something else took over for
+        a while (a silence scene), and run it or leave it paused. Nothing is
+        stored; a later change is, unless the effect ran unstored before too.
+        Raises as set_effect does."""
+        ensure_writable(self._ledfx)
+        virtual = self.get_or_raise(virtual_id)
+        self._ensure_type(previous.type)
+        self._put_effect_back(virtual, previous, run=run)
+        self._temporary_effects.drop(virtual)
+
+    def _put_effect_back(
+        self,
+        virtual: Virtual,
+        previous: PreviousEffect,
+        *,
+        run: bool,
+        transition: bool = True,
+    ) -> Effect:
+        """Give virtual the effect it had before. Paused, it takes no pixels:
+        the virtuals running there run on. Raises EffectRejected."""
+        effect = self._create_effect(previous.type, previous.config)
+        try:
+            if run:
+                self._swap_effect(virtual, effect, transition=transition)
+            else:
+                virtual.active = False
+                try:
+                    virtual.set_effect(effect, transition=False, run=False)
+                finally:
+                    self.check_and_deactivate_devices()
+        except (ValueError, RuntimeError) as err:
+            self._discard_refused(virtual, effect)
+            raise EffectRejected(effect, str(err)) from err
+        effect.runs_unstored = previous.runs_unstored
+        return effect
 
     def patch_effect(
         self,
@@ -3449,7 +3478,7 @@ class VirtualManager:
         self._temporary_effects.end(self.get_or_raise(virtual_id))
 
     def _swap_effect(
-        self, virtual: Virtual, effect: Effect, *, temporary: bool = False
+        self, virtual: Virtual, effect: Effect, *, transition: bool = True
     ) -> None:
         """Run effect on virtual: the one place the manager swaps effects
         in. A temporary effect cuts in with no transition, as does any
@@ -3457,10 +3486,9 @@ class VirtualManager:
         transition settings apply. Raises what Virtual.set_effect raises."""
         # Starting an effect runs the virtual on its pixels.
         with self._making_way_for(virtual, virtual.segments):
-            if temporary or self._temporary_effects.is_running(virtual):
-                virtual.set_effect(effect, transition=False)
-            else:
-                virtual.set_effect(effect)
+            if self._temporary_effects.is_running(virtual):
+                transition = False
+            virtual.set_effect(effect, transition=transition)
 
     def _stop_effect(self, virtual: Virtual) -> None:
         """Stop virtual's running effect: the one place the manager clears
@@ -3494,24 +3522,26 @@ class VirtualManager:
     ) -> None:
         """A temporary effect on virtual has ended (TemporaryEffects calls
         this, on the loop): bring back previous, the effect it replaced, or
-        clear the virtual if nothing ran before it, and pause the virtual
-        again unless resume_active. The temporary effect cuts out with no
+        clear the virtual if nothing ran before it. The virtual runs if
+        resume_active, unless another one has taken its pixels meanwhile: it
+        takes none back. The temporary effect cuts out with no
         transition (TemporaryEffects has already let it go, so _swap_effect
         would not know). What it brings back is stored as the virtual's
-        effect and pause state, unless it ran unstored before."""
+        effect, unless it ran unstored before; the stored pause state is the
+        user's, which a temporary effect leaves alone."""
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             if previous is None:
                 self._fade_out_then_pause(virtual, transition=False)
                 return
-            effect = self._ledfx.effects.create(
-                ledfx=self._ledfx, type=previous.type, config=previous.config
-            )
+            pixels_are_free = not self._virtuals_in_the_way(virtual, virtual.segments)
             try:
-                # Bringing the effect back runs the virtual on its pixels.
-                with self._making_way_for(virtual, virtual.segments):
-                    virtual.set_effect(effect, transition=False)
-            except (ValueError, RuntimeError) as err:
-                self._discard_refused(virtual, effect)
+                effect = self._put_effect_back(
+                    virtual,
+                    previous,
+                    run=resume_active and pixels_are_free,
+                    transition=False,
+                )
+            except EffectRejected as err:
                 _LOGGER.warning(
                     "Virtual %s: could not bring back %s after its temporary "
                     "effect: %s",
@@ -3520,16 +3550,8 @@ class VirtualManager:
                     err,
                 )
                 return
-            effect.runs_unstored = previous.runs_unstored
             if not previous.runs_unstored:
                 virtual.update_effect_config(effect)
-            if not resume_active:
-                # Bringing the effect back ran the virtual; it was paused.
-                virtual.active = False
-                self.check_and_deactivate_devices()
-            entry = virtual.entry
-            if entry is not None and not previous.runs_unstored:
-                entry.active = virtual.active
 
     def _start_effect(
         self,
@@ -3558,7 +3580,10 @@ class VirtualManager:
         starts_temporary = fallback is not None
         restarts_temporary = keep_active and self._temporary_effects.is_running(virtual)
         try:
-            self._swap_effect(virtual, effect, temporary=starts_temporary)
+            if keep_active and not was_active:
+                virtual.set_effect(effect, transition=False, run=False)
+            else:
+                self._swap_effect(virtual, effect, transition=not starts_temporary)
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
             raise EffectRejected(effect, str(err)) from err
@@ -3578,11 +3603,7 @@ class VirtualManager:
             virtual.update_effect_config(effect)
         elif restarts_temporary:
             virtual.remember_settings(effect)
-        if keep_active:
-            if virtual.active != was_active:
-                virtual.active = was_active
-                self.check_and_deactivate_devices()
-        elif stores_effect and virtual.entry is not None:
+        if stores_effect and not keep_active and virtual.entry is not None:
             virtual.entry.active = virtual.active
 
     def _discard_refused(self, virtual: Virtual, effect: Effect) -> None:
@@ -3869,24 +3890,31 @@ class VirtualManager:
         self, virtual: Virtual, segments: Sequence[Segment]
     ) -> list[Virtual]:
         """Pause the virtuals in the way of virtual running on segments, and
-        return them. On each device, those are the virtuals whose pixels
-        overlap the segments (Device.overlapping_virtuals), and those that
-        cannot run beside virtual there (_cannot_run_beside)."""
+        return them."""
+        in_the_way = self._virtuals_in_the_way(virtual, segments)
+        for other in in_the_way:
+            _LOGGER.info(
+                "Virtual %s paused: virtual %s runs on its pixels",
+                other.log_name,
+                virtual.log_name,
+            )
+            other.active = False
+        return in_the_way
+
+    def _virtuals_in_the_way(
+        self, virtual: Virtual, segments: Sequence[Segment]
+    ) -> list[Virtual]:
+        """The running virtuals in the way of virtual running on segments. On
+        each device, those are the virtuals whose pixels overlap the segments
+        (Device.overlapping_virtuals), and those that cannot run beside virtual
+        there (_cannot_run_beside)."""
         in_the_way: set[str] = set()
         for device, pixel_ranges in self._pixel_ranges_on_hardware(segments):
             in_the_way.update(device.overlapping_virtuals(virtual.id, pixel_ranges))
             in_the_way.update(self._cannot_run_beside(virtual, device.id))
-        paused: list[Virtual] = []
-        for other in self.values():
-            if other.id in in_the_way and other.active:
-                _LOGGER.info(
-                    "Virtual %s paused: virtual %s runs on its pixels",
-                    other.log_name,
-                    virtual.log_name,
-                )
-                other.active = False
-                paused.append(other)
-        return paused
+        return [
+            other for other in self.values() if other.id in in_the_way and other.active
+        ]
 
     def _resume_unless_still_in_the_way(
         self, virtual: Virtual, paused: list[Virtual]
