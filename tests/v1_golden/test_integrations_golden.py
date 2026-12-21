@@ -1,4 +1,4 @@
-"""v1 goldens for the integration writes.
+"""v1 goldens for the integrations.
 
 Recorded before the integration handlers moved onto the
 IntegrationManager; every later change must keep these bytes, except
@@ -21,6 +21,7 @@ from ledfx.api.config import ConfigEndpoint
 from ledfx.api.integration_qlc import QLCEndpoint
 from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
+from ledfx.effects.rainbow import RainbowEffect as Rainbow
 from ledfx.integrations import IntegrationManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -72,6 +73,9 @@ CONFIG: dict[str, object] = {
 
 RAINBOW_SET = {"event_type": "effect_set", "event_filter": {"effect_name": "Rainbow"}}
 PARTY_SET = {"event_type": "scene_activated", "event_filter": {"scene_id": "party"}}
+
+MQTT = {"name": "Broker", "topic": "ledfx", "username": "me", "password": "secret"}
+MQTT_HASS = {"name": "Home", "username": "me", "password": "secret"}
 
 
 def trigger(scene_id: str, song_name: str = "Song Two") -> dict[str, object]:
@@ -182,6 +186,34 @@ SCENARIOS: dict[str, list[Step]] = {
         ("GET", SPOTIFY, None),
         STORED,
     ],
+    # The same moment of a song again: a new name (POST), then moved to the
+    # scene it has. One that is unknown is deleted without complaint.
+    "spotify_again": [
+        ("POST", SPOTIFY, trigger("party")),
+        ("POST", SPOTIFY, {**trigger("party"), "song_id": "song1", "song_position": 0}),
+        STORED,
+        ("PUT", SPOTIFY, {**trigger("party"), "song_id": "song1", "song_position": 0}),
+        STORED,
+        ("DELETE", SPOTIFY, {"trigger_id": "nosuchtrigger"}),
+        ("POST", SPOTIFY, {**trigger("chill"), "song_position": 1.5}),
+        ("PUT", SPOTIFY, {**trigger("party"), "song_position": "1.5"}),
+        STORED,
+    ],
+    "read": [
+        ("POST", INTEGRATIONS, {"type": "mqtt", "config": MQTT}),
+        ("POST", INTEGRATIONS, {"type": "mqtt_hass", "config": MQTT_HASS}),
+        LISTED,
+        ("GET", INTEGRATIONS, {"info": "status"}),
+        ("GET", INTEGRATIONS, {"info": "nosuchinfo"}),
+        ("GET", INTEGRATIONS, {}),
+        ("GET", INTEGRATIONS, ["status"]),
+        ("GET", INTEGRATIONS, Raw("{not json")),
+        ("GET", QLC, None),
+        ("GET", "/api/integrations/qlc/spotify", None),
+        ("GET", "/api/integrations/qlc/ghost", None),
+        ("GET", "/api/integrations/spotify/qlc", None),
+        ("GET", "/api/integrations/spotify/ghost", None),
+    ],
 }
 
 
@@ -194,6 +226,8 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     core.scenes = SceneManager(core)
     core.integrations = IntegrationManager(core)
     core.integrations.create_from_config(core.config.integrations)
+    # QLC+'s page offers the name of every effect.
+    core.effects.classes.return_value = {"rainbow": Rainbow}
     # GET /api/config dumps every key in set order: keep only the integrations.
     monkeypatch.setattr("ledfx.api.config.CONFIG_KEYS", frozenset({"integrations"}))
     yield core
@@ -201,7 +235,7 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
 
 
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
-async def test_v1_integration_writes_are_unchanged(name: str, ledfx: MagicMock) -> None:
+async def test_v1_integrations_family_is_unchanged(name: str, ledfx: MagicMock) -> None:
     records = await replay(build_app(ledfx, ENDPOINTS), SCENARIOS[name])
     check("integrations", name, records)
 

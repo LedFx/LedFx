@@ -1,0 +1,142 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "type": "mqtt",
+        "config": {
+          "name": "Broker",
+          "topic": "ledfx",
+          "username": "me",
+          "password": "secret"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations",
+      {
+        "type": "mqtt_hass",
+        "config": {
+          "name": "Home",
+          "username": "me",
+          "password": "secret"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"integrations\": {\"spotify\": {\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": {\"party\": {\"name\": \"Party\", \"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, \"qlc\": {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"status\": 0, \"beta\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"description\": \"Web Api Integration for Q Light Controller Plus\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}, \"broker\": {\"id\": \"broker\", \"type\": \"mqtt\", \"active\": false, \"status\": 0, \"beta\": true, \"data\": [], \"config\": {\"name\": \"Broker\", \"topic\": \"ledfx\", \"ip_address\": \"127.0.0.1\", \"port\": 1883, \"username\": \"me\", \"password\": \"secret\"}}, \"home\": {\"id\": \"home\", \"type\": \"mqtt_hass\", \"active\": false, \"status\": 0, \"beta\": true, \"data\": {}, \"config\": {\"name\": \"Home\", \"topic\": \"homeassistant\", \"ip_address\": \"127.0.0.1\", \"port\": 1883, \"username\": \"me\", \"password\": \"secret\", \"description\": \"MQTT Integration with auto-discovery\"}}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations",
+      {
+        "info": "status"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"integrations\": {\"spotify\": {\"status\": 0}, \"qlc\": {\"status\": 0}, \"broker\": {\"status\": 0}, \"home\": {\"status\": 0}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations",
+      {
+        "info": "nosuchinfo"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"info attribute nosuchinfo not found\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"info attribute None not found\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations",
+      [
+        "status"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body must be a JSON object\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations/qlc/qlc",
+      null
+    ],
+    "status": 200,
+    "body": "{\"event_types\": {\"effect_set\": {\"event_name\": \"Effect Set\", \"event_filters\": {\"effect_name\": [\"Rainbow\"]}}, \"effect_cleared\": {\"event_name\": \"Effect Cleared\", \"event_filters\": {}}, \"scene_activated\": {\"event_name\": \"Scene Set\", \"event_filters\": {\"scene_id\": [\"Party\", \"Chill\"]}}}, \"qlc_widgets\": [], \"qlc_listeners\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]]}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations/qlc/spotify",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"spotify was not found or was not type qlc\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations/qlc/ghost",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"ghost was not found or was not type qlc\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations/spotify/qlc",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"qlc was not found or was not type spotify\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/integrations/spotify/ghost",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"ghost was not found or was not type spotify\"}}"
+  }
+]
