@@ -3,9 +3,10 @@ ends; dark in the gap before the drop.
 
 - Calm parts: the lows, mids and highs as three nested blooms from the middle,
   each as deep as it is loud against its own level lately, in cool colours that
-  drift slowly. They breathe once a bar and lift a little on each beat.
+  drift slowly. They breathe once a bar and lift a little on each beat. As a
+  build comes on they swell slowly instead of jumping.
 - A build: walls of light close in from both ends and squeeze the blooms into
-  the middle. They pulse on the beat (every other beat of a fast song), from
+  the middle. They pulse on the beat, from
   blue to hot pink, brighter as the build comes on, and thin lines run in from
   the ends on each beat, then on its halves.
 - The gap: when the music falls away late in a build, the strip goes dark but
@@ -27,15 +28,18 @@ SINK_S = 1.5  # and sinks over this,
 DIP = 0.7  # once it is wanted under this share of where it is
 MIN_LEVEL = 0.02  # a melbank level under this is silence
 MEL_RISE, MEL_FALL = 0.3, 0.05  # the blooms' smoothing, per block
+SWELL_S = 1.5  # in a build the blooms swell over this long,
+STEADY_AT = 0.35  # from this far into it: jumping, they would use up the flashes
+# the drop's kicks need. Before that they jump with the music
 PEAK_S = 6.0  # the loudest each bloom has been lately halves over this long
 BLOOM_HUES = (0.8, 0.62, 0.52)  # lows violet, mids blue, highs teal
 BLOOM_DEPTH = np.array([0.35, 0.32, 0.25])  # each at its loudest, of half the strip
 BLOOM_LEVEL = 0.5  # the blooms at their brightest, of full
 HUE_DRIFT_S = 32.0  # their colours swing to and fro over this long
 WALL_HUE, BUILD_HUE = 0.68, 0.92  # the walls run from blue to hot pink
-WALL_LEVEL = 0.27  # the walls at a full build, of full: room for the drop
-HALF_TIME_S = 0.52  # beats closer than this pulse the walls every other one, so
-# that they stay clear of FlashGuard's limit
+WALL_LEVEL = 0.24  # the walls at a full build, of full: room for the drop
+PULSE_LEVEL = 0.07  # on the beat they brighten by this, of full: with a line, too
+PULSE_PALE = 0.3  # little to count as a flash. They turn this much paler too
 LINE_WIDTH = 0.035  # a line's half width, of half the strip
 LINE_S = 0.33  # no lines closer than this: each LED brightens as one passes
 LINE_SPEED = 0.8  # of half the strip a second: a faster one would light enough LEDs
@@ -58,6 +62,7 @@ class Style(BuildStyle):
     def __init__(self, idx: np.ndarray) -> None:
         super().__init__(idx)
         self.loud = np.zeros(3)  # the lows, mids and highs, smoothed
+        self.swell = np.zeros(3)  # and smoothed over a couple of seconds
         self.peak = np.full(3, MIN_LEVEL)  # and the loudest each was lately
         self.bars = 0.0  # how many have gone by: the blooms breathe once a bar
         self.level = 0.0  # the music's level over a few blocks
@@ -75,6 +80,7 @@ class Style(BuildStyle):
             return
         now = np.array([float(np.mean(x)) for x in np.array_split(block.mel, 3)])
         self.loud += np.where(now > self.loud, MEL_RISE, MEL_FALL) * (now - self.loud)
+        self.swell += min(1.0, block.dt / SWELL_S) * (self.loud - self.swell)
         faded = self.peak * 0.5 ** (block.dt / PEAK_S)
         self.peak = np.maximum(np.maximum(faded, self.loud), MIN_LEVEL)
 
@@ -130,12 +136,17 @@ class Style(BuildStyle):
     def _blooms(self, x: np.ndarray, now: float) -> np.ndarray:
         """x: 0 in the middle to 1 where the walls start."""
         block = self.block
-        loud = np.clip(self.loud / self.peak, 0.0, 1.0)
+        steady = min(1.0, self.build / STEADY_AT)
+        hit = np.clip(self.loud / self.peak, 0.0, 1.0)
+        swell = np.clip(self.swell / self.peak, 0.0, 1.0)
+        loud = hit + steady * (swell - hit)
         breath = 0.88 + 0.12 * np.cos(2 * np.pi * self.bars)
-        lift = 0.1 * max(0.0, 1 - (now - block.last_beat) / 0.25)
+        lift = 0.1 * max(0.0, 1 - (now - block.last_beat) / 0.25) * (1 - steady)
         drift = 0.1 * np.sin(2 * np.pi * now / HUE_DRIFT_S)
         out = np.tile(_hsv(BLOOM_HUES[0] + drift, 1.0, 0.04), (len(x), 1))
         edges = 0.08 + np.cumsum(loud * BLOOM_DEPTH)
+        # the lows' own edge always jumps: violet and blue are about as bright
+        edges[0] = min(0.08 + hit[0] * BLOOM_DEPTH[0], edges[1])
         for k in (2, 1, 0):  # the outermost first
             bright = min(1.0, (0.45 + 0.4 * loud[k]) * breath + lift)
             mask = np.clip((edges[k] - x) / 0.12, 0.0, 1.0)[:, None]
@@ -146,12 +157,13 @@ class Style(BuildStyle):
     def _walls(self, out: np.ndarray, front: float, now: float) -> np.ndarray:
         block, build = self.block, self.build
         phase = min(1.0, (now - block.last_beat) / block.beat_period)
-        every = 2 if block.beat_period < HALF_TIME_S else 1
-        pulse = (1.0 - (block.beats % every + phase) / every) ** 1.5
+        pulse = (1.0 - phase) ** 1.5
         hue = WALL_HUE + build * (BUILD_HUE - WALL_HUE)
-        level = WALL_LEVEL * (0.3 + 0.7 * build) * (0.45 + 0.55 * pulse)
+        level = WALL_LEVEL * (0.3 + 0.7 * build)
+        level -= min(PULSE_LEVEL, 0.55 * level) * (1 - pulse)
+        pale = PULSE_PALE * build * pulse
         wall = np.clip((self.idx - front) / 0.06, 0.0, 1.0)[:, None]
-        out = out * (1 - wall) + _hsv(hue, 0.7 + 0.3 * build, level) * wall
+        out = out * (1 - wall) + _hsv(hue, 0.7 + 0.3 * build - pale, level) * wall
         halves = build >= HALVES_FROM and block.beat_period / 2 >= LINE_S
         steps = 2 if halves else 1
         run = (phase * steps) % 1.0

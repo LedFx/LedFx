@@ -6,7 +6,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from ledfx.effects.audio import SECTION_BUILDUP, SECTION_OTHER, SongSection
+from ledfx.effects.audio import (
+    SECTION_BREAKDOWN,
+    SECTION_BUILDUP,
+    SECTION_OTHER,
+    SongSection,
+)
 from tests.drop_pulse_helpers import (
     BREAKDOWN,
     DROP,
@@ -15,6 +20,7 @@ from tests.drop_pulse_helpers import (
     flat_melbank,
     make_data,
     make_effect,
+    play,
     run,
 )
 
@@ -121,6 +127,40 @@ def test_quiet_music_that_is_no_build_stays_lit(
     effect.melbank = flat_melbank(0.05)
     px = run(effect, make_data(BREAKDOWN), 30)
     assert effect.style.gap_s == 0.0 and _lit(px, 20).any()
+
+
+@pytest.mark.parametrize(
+    ("section", "beat_blocks", "hits", "late"),  # 150 and 180 bpm
+    [(SECTION_BUILDUP, 24, 1, 6), (SECTION_BREAKDOWN, 20, 2, 10)],
+)
+def test_a_build_without_a_riser_leaves_the_drop_its_kicks(
+    monkeypatch: pytest.MonkeyPatch,
+    section: int,
+    beat_blocks: int,
+    hits: int,
+    late: int,
+) -> None:
+    """The walls stop part of the way in, and the blooms between them hear every
+    hit. Neither may flash: the drop, late blocks after a beat, and its kicks need
+    the second's three. The shared tests build with a riser."""
+    effect = _tension(monkeypatch)
+
+    def rising(i: int) -> SimpleNamespace:
+        level = 0.6 if i % (beat_blocks // hits) < 4 else 0.15
+        bands = np.repeat([level, 0.7 * level, 0.45 * level], [6, 10, 16])
+        effect.melbank = banded_melbank(bands)
+        low_riser = SongSection(section, 0.6, min(0.1, i / 1200), False)
+        return make_data(low_riser, beat=i % beat_blocks == 0, kick=False)
+
+    def dropped(i: int) -> SimpleNamespace:
+        effect.melbank = flat_melbank(0.9 if i % beat_blocks < 5 else 0.1)
+        on = i % beat_blocks == 0
+        return make_data(DROP if i else HIT, beat=on, kick=on)
+
+    play(effect, 1800 // beat_blocks * beat_blocks + late, rising)
+    level = np.array(play(effect, 4 * beat_blocks, dropped)).max(-1).mean(1)
+    kicks = [level[k * beat_blocks :][:6].max() for k in range(1, 4)]
+    assert min(kicks) > 0.7 * max(kicks)
 
 
 def test_the_next_build_starts_afresh_after_a_drop(
