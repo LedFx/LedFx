@@ -358,6 +358,7 @@ class Effect(BaseRegistry):
     # Whether the effect draws on the virtual's rows, so is made for a matrix
     USES_ROWS = False
     _config = None
+    _stored_config: PluginConfig
     _active = False
     _virtual: "Virtual | None" = None
     # It only runs: the virtual's stored effect is another one, or none.
@@ -386,6 +387,12 @@ class Effect(BaseRegistry):
         )
 
     config = TypedConfig(Config)
+
+    @property
+    def stored_config(self) -> PluginConfig:
+        """config as it is stored. Whoever stores or copies the effect takes
+        this; whoever draws, compares or answers v1 takes config."""
+        return self._stored_config
 
     def __init__(self, ledfx, config):
         # Unlike id, which the registry hands out again once this effect is
@@ -451,12 +458,12 @@ class Effect(BaseRegistry):
         sent = sorted(config)
         with self.lock:
             if self._config is not None:
-                config = self._config.as_dict() | config
+                config = self._stored_config.as_dict() | config
             validated_config = type(self).config_model().model_validate(config)
 
             # A failing config_updated hook restores this, derived state included.
             old_state, old_diag = dict(vars(self)), self.logsec.diag
-            self._config = validated_config
+            self._config = self._stored_config = validated_config
 
             bg_color = parse_color(self.config.background_color)
             # if bg color is black then flag we don't need to run at render time
