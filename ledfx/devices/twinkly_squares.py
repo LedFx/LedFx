@@ -1,5 +1,6 @@
 import io
 import logging
+import socket
 from collections.abc import Mapping
 from dataclasses import dataclass
 from ipaddress import IPv4Address
@@ -31,6 +32,8 @@ PANEL_LEDS = 64
 # Seconds a request to the device may take to connect, and then to wait
 # for its reply.
 REQUEST_TIMEOUT_S = (3.0, 5.0)
+# The device's UDP port for real-time frames.
+FRAME_PORT = 7777
 
 
 class TimedAdapter(HTTPAdapter):
@@ -53,10 +56,41 @@ class TimedAdapter(HTTPAdapter):
         return super().send(request, stream, timeout, verify, cert, proxies)
 
 
-def controller(destination: str) -> xled.HighControlInterface:
+class FrameSocket:
+    """The UDP socket one device's frames go through, from a port that the
+    system picks. xled's own (UDPClient) takes port 7777 on this machine as
+    well, so only one device at a time could stream."""
+
+    def __init__(self, destination: str) -> None:
+        self.destination = destination
+        self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    def send(self, message: bytes) -> int:
+        return self._socket.sendto(message, (self.destination, FRAME_PORT))
+
+    def close(self) -> None:
+        self._socket.close()
+
+
+class TwinklyController(xled.HighControlInterface):
+    """A device's HTTP API, which sends its frames through a FrameSocket."""
+
+    def __init__(self, destination: str) -> None:
+        super().__init__(destination)
+        self._frame_socket: FrameSocket | None = None
+
+    @property
+    @override
+    def udpclient(self) -> FrameSocket:
+        if self._frame_socket is None:
+            self._frame_socket = FrameSocket(self.host)
+        return self._frame_socket
+
+
+def controller(destination: str) -> TwinklyController:
     """The HTTP API of the device at destination. Every request made
     through it can time out, raising requests.Timeout."""
-    ctrl = xled.HighControlInterface(destination)
+    ctrl = TwinklyController(destination)
     ctrl.session.mount("http://", TimedAdapter())
     return ctrl
 
@@ -86,8 +120,8 @@ class TwinklyOutput:
     def __init__(self, ctrl: xled.HighControlInterface, gather: RGBGather) -> None:
         self.ctrl = ctrl
         self.gather = gather
-        # Whether a frame was sent: the first binds the controller's UDP
-        # socket (port 7777), which only closing it lets go of.
+        # Whether a frame was sent: the first opens the controller's
+        # FrameSocket.
         self.frames_started = False
 
     def send(self, frame: NDArray[np.generic]) -> None:
@@ -97,9 +131,9 @@ class TwinklyOutput:
         self.ctrl.set_rt_frame_socket(io.BytesIO(encoded), version=3)
 
     def close(self) -> None:
-        """Back to the device's own effects, and let go of the frames'
-        UDP socket even if the device does not answer: a reopen binds the
-        same port. Blocking HTTP: run it in the executor."""
+        """Back to the device's own effects, and close the frames' UDP
+        socket even if the device does not answer. Blocking HTTP: run it in
+        the executor."""
         try:
             leave_real_time(self.ctrl)
         finally:
