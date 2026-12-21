@@ -12,7 +12,7 @@ and whether it asked for a save. Regenerate with:
 import json
 import socket
 from collections.abc import AsyncIterator
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import requests
@@ -22,7 +22,7 @@ from ledfx.api import RestEndpoint
 from ledfx.api.device import DeviceEndpoint
 from ledfx.api.devices import DevicesEndpoint
 from ledfx.api.ping import InfoEndpoint as PingEndpoint
-from ledfx.devices import DeviceManager
+from ledfx.devices import Device, DeviceManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -321,6 +321,42 @@ async def test_v1_devices_family_is_unchanged(name: str, ledfx: MagicMock) -> No
         }
     )
     check("devices", name, records)
+
+
+async def post_with_a_failing(
+    ledfx: MagicMock, device: Device, step: str
+) -> tuple[object, object, MagicMock]:
+    """POST device while its step (a method) raises ValueError: the status,
+    the reason, and the device's activate."""
+    activate = MagicMock()
+    methods = {"activate": activate, "resolve_address": AsyncMock()}
+    methods[step].side_effect = ValueError("no luck")
+    with patch.multiple(type(device), **methods):
+        [record] = await replay(
+            build_app(ledfx, ENDPOINTS), [("POST", f"{D}/{device.id}", None)]
+        )
+    assert isinstance(record, dict)
+    body = json.loads(str(record["body"]))
+    return record["status"], body["payload"]["reason"], activate
+
+
+async def test_a_failed_activation_answers_as_any_unexpected_error(
+    ledfx: MagicMock,
+) -> None:
+    device = await ledfx.devices.add_new_device("wled", {"ip_address": "wled.test"})
+    status, reason, _ = await post_with_a_failing(ledfx, device, "activate")
+    assert (status, reason) == (202, "no luck")
+
+
+async def test_a_failed_lookup_answers_500_and_activates_nothing(
+    ledfx: MagicMock,
+) -> None:
+    device = await ledfx.devices.add_new_device("wled", {"ip_address": "wled.test"})
+    status, reason, activate = await post_with_a_failing(
+        ledfx, device, "resolve_address"
+    )
+    assert (status, reason) == (500, f"Error creating device {device.id}: no luck")
+    activate.assert_not_called()
 
 
 def test_every_golden_has_a_scenario() -> None:
