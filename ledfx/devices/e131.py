@@ -22,6 +22,7 @@ from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputUnsupported,
 )
+from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import wait_despite_cancel
 
 _LOGGER = logging.getLogger(__name__)
@@ -280,14 +281,17 @@ def is_sacn_group(address: Host | IPv4Address) -> bool:
 
 
 def channel_layout(config: E131Device.Config) -> ChannelLayout:
-    """The universes and channels config spans. Raises ValueError for a
+    """The universes and channels config spans. Raises RefusedConfig for a
     layout E1.31 cannot address."""
-    return ChannelLayout(
-        config.pixel_count * 3,
-        config.universe,
-        config.universe_size,
-        config.channel_offset,
-    )
+    try:
+        return ChannelLayout(
+            config.pixel_count * 3,
+            config.universe,
+            config.universe_size,
+            config.channel_offset,
+        )
+    except ValueError as err:
+        raise RefusedConfig(str(err)) from err
 
 
 def e131_sender(

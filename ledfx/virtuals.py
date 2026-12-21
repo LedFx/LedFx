@@ -1763,7 +1763,7 @@ class _ShrinkingVirtual:
         self.virtual.update_segments(self.segments_before)
 
 
-class _DeviceRemoval:
+class DeviceRemoval:
     """What removing a device takes with it, worked out before anything
     changes (see VirtualManager.remove_device)."""
 
@@ -2506,9 +2506,7 @@ class VirtualManager:
         them); nothing changes then.
         """
         ensure_writable(self._ledfx)
-        if self._ledfx.devices.get(device_id) is None:
-            raise NotFound("Device", device_id)
-        removal = self._plan_device_removal(device_id)
+        removal = self.plan_device_removal(device_id)
         deleted_virtual_ids: list[str] = []
         try:
             # Saves once at the end; when shrinking a virtual fails, the
@@ -2548,7 +2546,8 @@ class VirtualManager:
             self._ledfx.events.fire_event(
                 ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
             )
-        self._ledfx.devices.destroy(device_id)
+        if self._ledfx.devices.get(device_id) is not None:
+            self._ledfx.devices.destroy(device_id)
         config = self._ledfx.config
         config.devices = [entry for entry in config.devices if entry.id != device_id]
 
@@ -2651,6 +2650,14 @@ class VirtualManager:
                 self._ledfx.config_store.request_save()
             return
 
+    def on_device(self, device_id: str) -> list[Virtual]:
+        """The virtuals with pixels on a device, active or not."""
+        return [
+            virtual
+            for virtual in self.values()
+            if self._uses_device(virtual, device_id)
+        ]
+
     @staticmethod
     def _uses_device(virtual: Virtual, device_id: str) -> bool:
         return any(segment[0] == device_id for segment in virtual.segments)
@@ -2682,9 +2689,16 @@ class VirtualManager:
             return None
         return DeviceIdStr(virtual.is_device)
 
-    def _plan_device_removal(self, device_id: DeviceIdStr) -> _DeviceRemoval:
-        """Which devices and virtuals go, and which virtuals shrink."""
-        removal = _DeviceRemoval(device_id)
+    def plan_device_removal(self, device_id: DeviceIdStr) -> DeviceRemoval:
+        """Which devices and virtuals go with a device, and which virtuals
+        shrink. Changes nothing. NotFound for an unknown device; one that could
+        not be loaded can be removed too."""
+        if (
+            self._ledfx.devices.get(device_id) is None
+            and self._ledfx.config_store.device_entry(device_id) is None
+        ):
+            raise NotFound("Device", device_id)
+        removal = DeviceRemoval(device_id)
         # A removed virtual can take another device with it, which can leave
         # more virtuals empty: look again until nothing more goes.
         found_more = True

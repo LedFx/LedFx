@@ -52,6 +52,7 @@ from ledfx.color import (
     validate_gradient,
 )
 from ledfx.consts import LEDFX_ASSETS_PATH, PROJECT_VERSION
+from ledfx.errors import RefusedConfig
 from ledfx.events import ColorsUpdatedEvent
 from ledfx.libraries.cache import ImageCache
 from ledfx.utilities.security_utils import (
@@ -249,9 +250,11 @@ class WLED:
 
         try:
             status, body = await WLED._http(method, url, timeout, form)
-        except (aiohttp.ClientError, TimeoutError) as error:
+        except (aiohttp.ClientError, TimeoutError):
+            # Without a cause: DeviceManager.add shows the text of an error
+            # that has none.
             msg = f"WLED {ip_address}: Failed to connect"
-            raise ValueError(msg) from error
+            raise ValueError(msg) from None
 
         if status >= 400:
             msg = f"WLED {ip_address}: API Error - {status}"
@@ -287,7 +290,10 @@ class WLED:
         wled_config = await self._read_json("json/info", timeout=WLED_INFO_TIMEOUT_S)
 
         if "brand" not in wled_config:
-            raise ValueError(f"WLED {self.ip_address}: Device is not WLED compatible")
+            raise RefusedConfig(
+                f"WLED {self.ip_address}: Device is not WLED compatible",
+                setting="ip_address",
+            )
 
         _LOGGER.info(
             "WLED compatible device brand:%s at %s configuration received",

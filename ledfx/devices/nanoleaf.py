@@ -10,7 +10,7 @@ import numpy as np
 from ledfx_senders import NanoleafSender
 from ledfx_senders.encoders import encode_nanoleaf_anim_data
 from numpy.typing import NDArray
-from pydantic import Field, TypeAdapter
+from pydantic import Field, TypeAdapter, ValidationError
 from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import TypedDict, override
 
@@ -21,11 +21,12 @@ from ledfx.configuration.fields import (
     Secret,
 )
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import NetworkedDevice, NotPaired, OddReply
 from ledfx.devices.addresses import Host, address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
+from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import call_on_loop
 
 _LOGGER = logging.getLogger(__name__)
@@ -462,12 +463,20 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             self.url("new"), timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_S)
         ) as response:
             if response.status == 200:
-                reply = TOKEN_REPLY.validate_python(
-                    await response.json(content_type=None)
-                )
-                return reply["auth_token"]
+                answer = await response.json(content_type=None)
+                return self._checked_reply(TOKEN_REPLY, answer)["auth_token"]
 
-        raise Exception("No token, press sync button first")  # noqa: TRY002
+        raise NotPaired(
+            "No token, press sync button first",
+            what_to_do="Hold the Nanoleaf's power button for 5 to 7 seconds, "
+            "until its lights flash, then try again",
+        )
+
+    def _checked_reply(self, reply: TypeAdapter[ReplyT], answer: object) -> ReplyT:
+        try:
+            return reply.validate_python(answer)
+        except ValidationError as error:
+            raise OddReply(f"{self.name} sent an unexpected reply") from error
 
     async def _get_reply(
         self, url: str, timeout_s: float, what: str, reply: TypeAdapter[ReplyT]
@@ -483,7 +492,16 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 # token in it, and any of them could take it to another host.
                 allow_redirects=False,
             ) as response:
-                return reply.validate_python(await response.json(content_type=None))
+                answer = await response.json(content_type=None)
+                try:
+                    return self._checked_reply(reply, answer)
+                except OddReply as e:
+                    if response.status in (401, 403):
+                        raise RefusedConfig(
+                            "The Nanoleaf does not accept this auth_token",
+                            setting="auth_token",
+                        ) from e.__cause__
+                    raise
         except (aiohttp.ClientError, TimeoutError) as e:
             raise ValueError(
                 f"{self.name} could not fetch Nanoleaf {what}: {e!r}"
@@ -553,6 +571,9 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             "model": nanoleaf_config["model"],
         }
 
-        self.update_config(config)
+        try:
+            self.update_config(config)
+        except ValidationError as error:
+            raise OddReply(f"{self.name} reported an unusable layout") from error
 
         self.setup_subdevice()
