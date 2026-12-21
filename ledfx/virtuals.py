@@ -2115,16 +2115,17 @@ class VirtualManager:
             raise NotFound("Virtual", virtual_id)
         return virtual
 
-    def add(self, config: VirtualConfig) -> Virtual:
+    def add(self, config: VirtualConfig, segments: Sequence[Segment] = ()) -> Virtual:
         """Create a virtual (id from its name, made unique) and store it.
 
         Raises Invalid (loc body.config.<field>) for a frequency range with
         min >= max or a rotate with one row, Invalid (loc body.config.name)
         when the name gives a reserved id (RESERVED_IDS), and Conflict (loc
         body.config.name) when another virtual has the name (check_name);
-        nothing is created then."""
+        for segments, Invalid like set_segments. Nothing is created then."""
         ensure_writable(self._ledfx)
         self._check_config(config, None)
+        self._check_segments(segments)
         virtual_id = generate_id(config.name)[:MAX_ID_LENGTH]
         if virtual_id in RESERVED_IDS:
             raise Invalid(
@@ -2138,10 +2139,16 @@ class VirtualManager:
             is_device=False,
             ledfx=self._ledfx,
         )
+        try:
+            self._apply_segments(virtual, segments)
+        except Exception:
+            self.destroy(virtual.id)
+            raise
         self._ledfx.config_store.add_virtual(
             VirtualEntry(
                 id=virtual.id,
                 config=virtual.config,
+                segments=virtual.segments,
                 is_device=virtual.is_device,
                 auto_generated=virtual.auto_generated,
             )
@@ -2919,7 +2926,7 @@ class VirtualManager:
             virtual.take_transition(config.transition_mode, config.transition_time)
 
     def _check_segments(
-        self, segments: list[Segment], current: Sequence[Sequence[object]] = ()
+        self, segments: Sequence[Segment], current: Sequence[Sequence[object]] = ()
     ) -> None:
         """Invalid for a segment on an unknown device or outside its pixels
         (see segment_problem), and for a gap that ends before it starts or
@@ -2950,7 +2957,7 @@ class VirtualManager:
                 field, reason = problem
                 raise Invalid(reason, loc=("body", "segments", index, field))
 
-    def _apply_segments(self, virtual: Virtual, segments: list[Segment]) -> None:
+    def _apply_segments(self, virtual: Virtual, segments: Sequence[Segment]) -> None:
         """Apply segments as they are; callers check request input first."""
         # A running virtual takes the new segments' pixels at once.
         pixels_to_take = segments if virtual.active else []

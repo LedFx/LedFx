@@ -79,6 +79,8 @@ Behaviour worth knowing:
   (`urn:ledfx:problem:forbidden`).
 - A request body over the size limit answers 413, and a mutating route that
   gets a non-JSON body answers 415.
+- `POST /virtuals` takes `segments` beside `config`, so one request makes a
+  complete virtual. If any part is refused, no virtual is made.
 - `PATCH` is all-or-nothing: if any part is refused, nothing changes. Arrays in
   a `PATCH` replace the stored array wholesale, so send every item complete.
 - v2 never adjusts a value it was sent. A segment must name a known device and
