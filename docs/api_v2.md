@@ -434,6 +434,9 @@ than one call. The options of a call can differ.
 | `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
+| `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
+| `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PATCH /integrations/{integration_id}/mappings/{mapping_id}` |
+| `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
 | `GET /api/assets` | `GET /assets` |
 | `POST /api/assets` | `POST /assets` |
 | `DELETE /api/assets` | `DELETE /assets` |

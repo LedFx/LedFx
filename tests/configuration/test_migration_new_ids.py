@@ -721,6 +721,31 @@ def test_qlc_events_follow_their_scene() -> None:
     assert migrated.removed_paths() == ["integrations.one.data[5]"]
 
 
+def test_dmx_mappings_follow_their_virtual() -> None:
+    color: Raw = {"type": "color", "virtual_id": "desk"}
+    trigger: Raw = {
+        "type": "trigger",
+        "venue_id": "stage",
+        "_type_field_cache": {
+            "color": dict(color),
+            "fixture": {"virtual_id": "gone"},
+        },
+    }
+    stored: list[object] = [color, trigger, {**color, "virtual_id": "gone"}, "damaged"]
+    migrated = Migrated(with_integration("dmx_input", copy.deepcopy(stored)))
+    new_color = {**color, "virtual_id": migrated.report.ids["virtuals"]["desk"]}
+    assert migrated.config.integrations[0].data == [
+        new_color,
+        {
+            **trigger,
+            "_type_field_cache": {"color": new_color, "fixture": {"virtual_id": ""}},
+        },
+        {**color, "virtual_id": ""},
+        "damaged",
+    ]
+    assert migrated.removed_paths() == ["integrations.one.data[2].virtual_id"]
+
+
 def test_home_assistant_gets_the_lights_to_remove() -> None:
     """One for each old id. What an earlier run listed stays listed."""
     migrated = Migrated(with_integration("mqtt_hass", []))

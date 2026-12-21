@@ -119,6 +119,13 @@ class VenueManager:
         active = self._active_pads.get(venue_id)
         return None if active is None else active.index
 
+    def shown_on(self, virtual_id: str) -> str | None:
+        """The colour or gradient of the pad that is on in the virtual's venue."""
+        for venue_id, active in self._active_pads.items():
+            if virtual_id in self._venues[venue_id].virtual_ids:
+                return active.shown
+        return None
+
     def create(self, name: str, rows: int = 4, cols: int = 4) -> tuple[str, Venue]:
         """Create a venue without virtuals, its pads a rainbow."""
         ensure_writable(self._ledfx)

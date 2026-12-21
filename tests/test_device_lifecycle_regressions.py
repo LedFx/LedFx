@@ -35,6 +35,7 @@ def test_render_thread_survives_frame_exception() -> None:
     virtual = object.__new__(Virtual)
     virtual._active = True
     virtual.lock = threading.Lock()
+    virtual._followed_color = None
     virtual._active_effect = MagicMock(is_active=True, pixels=None)
     frames: list[int] = []
 

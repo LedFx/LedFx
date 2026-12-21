@@ -1450,6 +1450,60 @@ Delete a QLC event listener, and associated payload data.
 NOTE: This does not turn off the integration, it deletes it entirely!
 (though it will first turn off..)
 
+## /api/integrations/dmx_input/\<integration_id\>
+
+The channel mappings of a DMX Input integration. See
+[Control LedFx from SoundSwitch](../howto/soundswitch_dmx.md) for what they do.
+
+**GET**
+
+Returns the mappings, the latest DMX of each universe, and the venues and
+virtuals to choose from
+
+``` json
+{
+  "mappings": [
+    {
+      "name": "Red button",
+      "type": "trigger",
+      "universe": 0,
+      "channels": [1],
+      "venue_id": "stage",
+      "pad_index": 0,
+      "on_threshold": 128,
+      "off_threshold": 96
+    },
+    {
+      "type": "color",
+      "channels": [2, 3, 4],
+      "virtual_id": "left-wall"
+    },
+    {
+      "type": "fixture",
+      "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4},
+      "virtual_id": "right-wall",
+      "strobe_probability": 1.0
+    }
+  ],
+  "live_dmx": {"0": [255, 0, 0]},
+  "venues": {},
+  "virtuals": {"left-wall": "Left wall", "right-wall": "Right wall"}
+}
+```
+
+Channels count from 1; 0 is no channel. Universes count from 0. A `color` or
+`fixture` mapping has a `virtual_id` or a `venue_id`. `"active": false`
+switches a mapping off. Other keys are kept as they are.
+
+**POST**
+
+Adds a mapping: `{"mapping": {...}}`. With an `index` (from 0), it replaces
+the mapping at that place: `{"mapping": {...}, "index": 2}`
+
+**DELETE**
+
+Deletes the mapping at `{"index": 2}`
+
 ## /api/integrations/spotify/\<integration_id\>
 
 Endpoint for querying and managing a Spotify integration.
