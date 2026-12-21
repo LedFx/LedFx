@@ -435,6 +435,11 @@ class Melbank:
         self._pcen_cap = np.array(
             PCEN_MAX_VALUE ** (1.0 / self.power_factor), dtype=np.float64
         )
+        # The same for the gain path: at peak_isolation 0.99 a loud tone's
+        # energy overflows, and the smoothing would keep the NaN for good.
+        self._gain_path_cap = np.array(
+            1e300 ** (1.0 / self.power_factor), dtype=np.float64
+        )
 
     def _normalize_pcen(
         self, pcen: aubio.pcen, energies: np.ndarray, filter_banks: np.ndarray
@@ -471,8 +476,25 @@ class Melbank:
 
         pcen = self._pcen
         if pcen is not None:
-            # Each band is normalised by its own recent level: no shared gain.
+            # PCEN: each band is normalised by its own recent level.
             self._normalize_pcen(pcen, energies, filter_banks)
+            # PCEN alone reads a loud band about as high as a quiet one, so
+            # loud bands lose their height and the lows lose the pulse the
+            # volume beat reads (#2250). Each band takes the larger of PCEN
+            # and the gain path below: loud bands read as they do with gain,
+            # quiet bands and quiet passages keep PCEN's level.
+            # The gain moves on by the blocks passed, as in gain mode.
+            gain_path = np.power(
+                np.minimum(energies, self._gain_path_cap),
+                self.power_factor,
+                dtype=np.float64,
+            )
+            gain = self.mel_gain.update(
+                np.max(fast_blur_array(gain_path, sigma=1.0)), blocks
+            )
+            if gain > 0:
+                gain_path /= gain
+            np.maximum(filter_banks, gain_path, out=filter_banks)
         else:
             filter_banks[:] = energies
             loudest = float(np.max(filter_banks))

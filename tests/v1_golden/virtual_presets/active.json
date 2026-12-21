@@ -1,0 +1,181 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/virtuals/dj%20bird/presets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Virtual dj bird has no active effect\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/virtuals/ghost/presets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Virtual with ID ghost not found\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/presets",
+      {
+        "category": "user_presets",
+        "effect_id": "rainbow",
+        "preset_id": "slow"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 0.5, \"frequency\": 1.0}, \"name\": \"Rainbow\", \"type\": \"rainbow\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/virtuals/dj%20bird/presets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"virtual\": \"dj bird\", \"effect\": \"rainbow\", \"ledfx_presets\": {\"reset\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}, \"name\": \"reset\", \"active\": false}, \"cascade\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 7.7, \"brightness\": 1, \"flip\": false, \"frequency\": 0.32, \"mirror\": true, \"speed\": 0.3, \"diag\": false}, \"name\": \"Cascade\", \"active\": false}, \"crawl\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 2.3, \"brightness\": 1, \"flip\": true, \"frequency\": 3.6, \"mirror\": false, \"speed\": 3.5, \"diag\": false}, \"name\": \"Crawl\", \"active\": false}, \"faded\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 6.4, \"brightness\": 1, \"flip\": true, \"frequency\": 5.9, \"mirror\": false, \"speed\": 9.7, \"diag\": false}, \"name\": \"Faded\", \"active\": false}, \"gentle\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 7.7, \"brightness\": 1, \"flip\": true, \"frequency\": 1.9, \"mirror\": true, \"speed\": 3.3, \"diag\": false}, \"name\": \"Gentle\", \"active\": false}, \"slow-roll\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 0, \"brightness\": 1, \"flip\": true, \"frequency\": 4.4, \"mirror\": true, \"speed\": 1.1, \"diag\": false}, \"name\": \"Slow Roll\", \"active\": false}}, \"user_presets\": {\"slow\": {\"name\": \"Slow\", \"config\": {\"speed\": 0.5, \"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"frequency\": 1.0}, \"active\": true}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/effects",
+      {
+        "config": {
+          "speed": 0.75
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 0.75, \"frequency\": 1.0}, \"name\": \"Rainbow\", \"type\": \"rainbow\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/virtuals/dj%20bird/presets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"virtual\": \"dj bird\", \"effect\": \"rainbow\", \"ledfx_presets\": {\"reset\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}, \"name\": \"reset\", \"active\": false}, \"cascade\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 7.7, \"brightness\": 1, \"flip\": false, \"frequency\": 0.32, \"mirror\": true, \"speed\": 0.3, \"diag\": false}, \"name\": \"Cascade\", \"active\": false}, \"crawl\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 2.3, \"brightness\": 1, \"flip\": true, \"frequency\": 3.6, \"mirror\": false, \"speed\": 3.5, \"diag\": false}, \"name\": \"Crawl\", \"active\": false}, \"faded\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 6.4, \"brightness\": 1, \"flip\": true, \"frequency\": 5.9, \"mirror\": false, \"speed\": 9.7, \"diag\": false}, \"name\": \"Faded\", \"active\": false}, \"gentle\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 7.7, \"brightness\": 1, \"flip\": true, \"frequency\": 1.9, \"mirror\": true, \"speed\": 3.3, \"diag\": false}, \"name\": \"Gentle\", \"active\": false}, \"slow-roll\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 0, \"brightness\": 1, \"flip\": true, \"frequency\": 4.4, \"mirror\": true, \"speed\": 1.1, \"diag\": false}, \"name\": \"Slow Roll\", \"active\": false}}, \"user_presets\": {\"slow\": {\"name\": \"Slow\", \"config\": {\"speed\": 0.5, \"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"frequency\": 1.0}, \"active\": false}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/presets",
+      {
+        "category": "ledfx_presets",
+        "effect_id": "rain",
+        "preset_id": "ripples"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.8, \"flip\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"mirror\": true, \"lows_color\": \"#ffc800\", \"pulse_strip\": \"Off\", \"mids_color\": \"#a0ff00\", \"high_color\": \"#00ffff\", \"lows_sensitivity\": 0.1, \"mids_sensitivity\": 0.05, \"high_sensitivity\": 0.1, \"raindrop_animation\": \"Ripple\"}, \"name\": \"Rain\", \"type\": \"rain\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/virtuals/dj%20bird/presets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"virtual\": \"dj bird\", \"effect\": \"rain\", \"ledfx_presets\": {\"reset\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"mirror\": true, \"lows_color\": \"#ffffff\", \"pulse_strip\": \"Off\", \"mids_color\": \"#ff0000\", \"high_color\": \"#0000ff\", \"lows_sensitivity\": 0.1, \"mids_sensitivity\": 0.05, \"high_sensitivity\": 0.1, \"raindrop_animation\": \"Ripple\"}, \"name\": \"reset\", \"active\": false}, \"cold-drops\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 1.0, \"brightness\": 1.0, \"flip\": false, \"high_color\": \"#ff00b2\", \"high_sensitivity\": 0.1, \"lows_color\": \"#ffffff\", \"lows_sensitivity\": 0.1, \"mids_color\": \"#00ffff\", \"mids_sensitivity\": 0.05, \"mirror\": true, \"raindrop_animation\": \"Laser\", \"diag\": false, \"pulse_strip\": \"Off\"}, \"name\": \"Cold Drops\", \"active\": false}, \"meteor-shower\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 2.3, \"brightness\": 1, \"flip\": false, \"high_color\": \"#ffc800\", \"high_sensitivity\": 0.1, \"lows_color\": \"#ff0000\", \"lows_sensitivity\": 0.1, \"mids_color\": \"#ffa500\", \"mids_sensitivity\": 0.05, \"mirror\": false, \"raindrop_animation\": \"Blob\", \"diag\": false, \"pulse_strip\": \"Off\"}, \"name\": \"Meteor Shower\", \"active\": false}, \"prismatic\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 4.9, \"brightness\": 1, \"flip\": false, \"high_color\": \"#ff00b2\", \"high_sensitivity\": 0.1, \"lows_color\": \"#ffa500\", \"lows_sensitivity\": 0.1, \"mids_color\": \"#00ff00\", \"mids_sensitivity\": 0.05, \"mirror\": true, \"raindrop_animation\": \"Laser\", \"diag\": false, \"pulse_strip\": \"Off\"}, \"name\": \"Prismatic\", \"active\": false}, \"ripples\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 0.8, \"brightness\": 1, \"flip\": false, \"high_color\": \"#00ffff\", \"high_sensitivity\": 0.1, \"lows_color\": \"#ffc800\", \"lows_sensitivity\": 0.1, \"mids_color\": \"yellow-acid\", \"mids_sensitivity\": 0.05, \"mirror\": true, \"raindrop_animation\": \"Ripple\", \"diag\": false, \"pulse_strip\": \"Off\"}, \"name\": \"Ripples\", \"active\": false}, \"smooth-rwb\": {\"config\": {\"background_brightness\": 1.0, \"background_color\": \"#000000\", \"blur\": 9.8, \"brightness\": 1, \"fade_rate\": 0.7, \"flip\": false, \"gradient_name\": \"Dancefloor\", \"solid_color\": false, \"gradient\": \"linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 0, 178) 50%, rgb(0, 0, 255) 100%)\", \"gradient_roll\": 8, \"high_color\": \"#0000ff\", \"high_sensitivity\": 0.1, \"lows_color\": \"#ffffff\", \"lows_sensitivity\": 0.1, \"mids_color\": \"#ff0000\", \"mids_sensitivity\": 0.05, \"mirror\": false, \"raindrop_animation\": \"Ripple\", \"responsiveness\": 0.88, \"diag\": false, \"pulse_strip\": \"Off\"}, \"name\": \"Smooth RWB\", \"active\": false}}, \"user_presets\": {}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/presets",
+      {
+        "category": "ledfx_presets",
+        "effect_id": "spotlight",
+        "preset_id": "small-spotlights"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"gradient\": \"linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)\", \"gradient_roll\": 0.0, \"spot_width\": 2.0, \"fade_time\": 0.15, \"max_active_spots\": 128, \"use_gradient\": true, \"gradient_speed\": 0.12, \"spot_color_span\": 0.08, \"center_color\": \"#ffffff\", \"edge_color\": \"#4aa3ff\"}, \"name\": \"Spotlight\", \"type\": \"spotlight\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/virtuals/dj%20bird/presets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"virtual\": \"dj bird\", \"effect\": \"spotlight\", \"ledfx_presets\": {\"reset\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"gradient\": \"linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)\", \"gradient_roll\": 0.0, \"spot_width\": 8.0, \"fade_time\": 0.8, \"max_active_spots\": 28, \"use_gradient\": true, \"gradient_speed\": 0.12, \"spot_color_span\": 0.08, \"center_color\": \"#ffffff\", \"edge_color\": \"#4aa3ff\"}, \"name\": \"reset\", \"active\": false}, \"club-smooth\": {\"config\": {\"center_color\": \"#FFFFFF\", \"edge_color\": \"#4AA3FF\", \"fade_time\": 0.45, \"gradient_speed\": 0.18, \"max_active_spots\": 34, \"spot_color_span\": 0.1, \"spot_width\": 8.0, \"use_gradient\": true, \"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"gradient\": \"linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)\", \"gradient_roll\": 0.0}, \"name\": \"Club Smooth\", \"active\": false}, \"club-drop-max\": {\"config\": {\"center_color\": \"#FFFFFF\", \"edge_color\": \"#4AA3FF\", \"fade_time\": 0.2, \"gradient_speed\": 0.35, \"max_active_spots\": 96, \"spot_color_span\": 0.18, \"spot_width\": 4.0, \"use_gradient\": true, \"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"gradient\": \"linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)\", \"gradient_roll\": 0.0}, \"name\": \"Club Drop Max\", \"active\": false}, \"small-spotlights\": {\"config\": {\"center_color\": \"#FFFFFF\", \"edge_color\": \"#4AA3FF\", \"fade_time\": 0.15, \"gradient_speed\": 0.12, \"max_active_spots\": 128, \"spot_color_span\": 0.08, \"spot_width\": 2.0, \"use_gradient\": true, \"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"gradient\": \"linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)\", \"gradient_roll\": 0.0}, \"name\": \"Small Spotlights\", \"active\": false}}, \"user_presets\": {}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/presets",
+      {
+        "category": "ledfx_presets",
+        "effect_id": "metro",
+        "preset_id": "reset"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_brightness\": 1.0, \"diag\": false, \"pulse_period\": 1, \"pulse_ratio\": 0.3, \"steps\": 4, \"background_color\": \"#000000\", \"flash_color\": \"#ffffff\", \"capture\": false, \"cpu_secs\": 1.0}, \"name\": \"Metro\", \"type\": \"metro\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/virtuals/dj%20bird/presets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"virtual\": \"dj bird\", \"effect\": \"metro\", \"ledfx_presets\": {\"reset\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_brightness\": 1.0, \"diag\": false, \"pulse_period\": 1, \"pulse_ratio\": 0.3, \"steps\": 4, \"background_color\": \"#000000\", \"flash_color\": \"#ffffff\", \"capture\": true, \"cpu_secs\": 1.0}, \"name\": \"reset\", \"active\": false}}, \"user_presets\": {}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/virtuals/dj%20bird/presets",
+      {
+        "category": "ledfx_presets",
+        "effect_id": "random_flash",
+        "preset_id": "reset"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 5.0, \"hit_color\": \"#ffffff\", \"hit_duration\": 0.5, \"hit_probability_per_sec\": 0.1, \"hit_relative_size\": 10}, \"name\": \"Random Flash\", \"type\": \"random_flash\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/virtuals/dj%20bird/presets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"virtual\": \"dj bird\", \"effect\": \"random_flash\", \"ledfx_presets\": {\"reset\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"hit_color\": \"#ffffff\", \"hit_duration\": 0.5, \"hit_probability_per_sec\": 0.1, \"hit_relative_size\": 10}, \"name\": \"reset\", \"active\": false}}, \"user_presets\": {}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/virtuals/dj%20bird/presets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"effect\": {}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/virtuals/dj%20bird/presets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Virtual dj bird has no active effect\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/virtuals/dj%20bird/presets",
+      {
+        "name": "Fading"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Virtual dj bird has no active effect\"}}"
+  }
+]

@@ -12,6 +12,7 @@ from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import (
     DeviceEntry,
     EffectEntry,
+    Scene,
     VirtualConfig,
     VirtualEntry,
 )
@@ -146,6 +147,32 @@ def test_unwritable_quarantine_backs_up_before_repairing(tmp_path: Path) -> None
     (backup,) = _backups(tmp_path, "QUARANTINE")
     assert json.loads((tmp_path / backup).read_text())["port"] == "nope"
     assert json.loads((tmp_path / "config.json").read_text())["port"] == 8888
+
+
+# What is left of an emoji when text is cut in the middle of it. JSON can hold
+# it, as "\\ud83d", but UTF-8 can't.
+HALF_AN_EMOJI = "\ud83d"
+
+
+def test_a_quarantined_value_may_hold_half_an_emoji(tmp_path: Path) -> None:
+    device = {"id": "no-type", "config": {"name": f"灯 {HALF_AN_EMOJI}"}}
+    _write(tmp_path, {"schema_version": CURRENT_SCHEMA_VERSION, "devices": [device]})
+    store = ConfigStore.load(str(tmp_path))
+    assert store.error is None and store.quarantined == 1
+    (line,) = (tmp_path / QUARANTINE_FILE_NAME).read_text(encoding="utf-8").splitlines()
+    assert json.loads(line)["value"] == device
+    assert "灯" in line
+
+
+def test_half_an_emoji_in_a_name_stops_no_save(tmp_path: Path) -> None:
+    store = ConfigStore.load(str(tmp_path))
+    name = f'灯 \\{HALF_AN_EMOJI}"'
+    store.data.scenes["party"] = Scene(name=name)
+    store.data.port = 9999
+    assert store.save_now()
+    assert "灯" in (tmp_path / "config.json").read_text(encoding="utf-8")
+    reloaded = ConfigStore.load(str(tmp_path)).data
+    assert (reloaded.scenes["party"].name, reloaded.port) == (name, 9999)
 
 
 def test_unwritable_quarantine_and_backup_never_overwrites(

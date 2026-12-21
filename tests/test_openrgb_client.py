@@ -32,9 +32,11 @@ from ledfx.devices.output_supervisor import OutputNotReady
 BreakOff = Callable[[socket.socket], None]
 
 
-def packet(kind: PacketType, body: bytes, announced: int | None = None) -> bytes:
+def packet(
+    kind: PacketType, body: bytes, announced: int | None = None, device: int = 0
+) -> bytes:
     size = len(body) if announced is None else announced
-    return struct.pack("4sIII", b"ORGB", 0, kind, size) + body
+    return struct.pack("4sIII", b"ORGB", device, kind, size) + body
 
 
 def close_in_the_answer(connection: socket.socket) -> None:
@@ -136,18 +138,19 @@ class Server:
         protocol: int = 3,
         break_off: BreakOff | None = None,
         when_asked: PacketType = PacketType.REQUEST_CONTROLLER_DATA,
+        device_number: int = 0,
     ) -> None:
+        self.client_left = threading.Event()
         self.client_names: list[bytes] = []
         self._protocol = protocol
         self._break_off = break_off
         self._when_asked = when_asked
-        self._stopped = threading.Event()
+        self._device_number = device_number
         self._listener = socket.create_server(("127.0.0.1", 0))
         self.port: int = self._listener.getsockname()[1]
         threading.Thread(target=self._serve, daemon=True).start()
 
     def stop(self) -> None:
-        self._stopped.set()
         self._listener.close()
 
     def _serve(self) -> None:
@@ -158,11 +161,12 @@ class Server:
                 body = requests.read(size)
                 if kind == self._when_asked and self._break_off:
                     self._break_off(connection)
-                    self._stopped.wait(30)
-                    return
+                    requests.read()  # until the client leaves
+                    break
                 answer = self._answer(kind, body)
                 if answer is not None:
-                    connection.sendall(packet(kind, answer))
+                    connection.sendall(packet(kind, answer, device=self._device_number))
+        self.client_left.set()
 
     def _answer(self, kind: PacketType, body: bytes) -> bytes | None:
         if kind == PacketType.SET_CLIENT_NAME:
@@ -319,3 +323,20 @@ def test_memory_is_taken_for_what_arrives_not_for_what_is_announced(
         tracemalloc.stop()
     assert isinstance(error, OSError)
     assert peak < 2**24
+
+
+@pytest.mark.parametrize(
+    ("break_off", "device_number"),
+    [(answer_nonsense, 0), (claim_a_great_many_devices, 0), (None, 5)],
+    ids=["nonsense", "too many devices", "about another device"],
+)
+def test_the_connection_to_a_server_that_answers_wrongly_is_closed(
+    break_off: BreakOff | None, device_number: int
+) -> None:
+    server = Server(break_off=break_off, device_number=device_number)
+    error = error_of(lambda: connect_to_server("127.0.0.1", server.port, "pad", 0))
+    # The error keeps the client from being garbage-collected here.
+    left = server.client_left.wait(2)
+    server.stop()
+    assert isinstance(error, OutputNotReady)
+    assert left
