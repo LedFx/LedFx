@@ -1,0 +1,1191 @@
+{
+    "allow_null_origin": false,
+    "allowed_hosts": [],
+    "allowed_origins": [],
+    "audio": {
+        "audio_device": 1,
+        "audio_device_name": "",
+        "delay_ms": 0,
+        "fft_size": 4096,
+        "mic_rate": 44100,
+        "min_volume": 0.2,
+        "onset_method": "hfc",
+        "pitch_method": "yinfft",
+        "pitch_tolerance": 0.8,
+        "sample_rate": 60,
+        "tempo_method": "default"
+    },
+    "configuration_version": "2.3.6",
+    "create_segments": false,
+    "dev_mode": false,
+    "devices": [
+        {
+            "config": {
+                "center_offset": 0,
+                "icon_name": "mdi:led-strip",
+                "name": "Desk Strip",
+                "pixel_count": 50,
+                "refresh_rate": 62
+            },
+            "id": "desk-strip",
+            "type": "dummy"
+        },
+        {
+            "config": {
+                "center_offset": 0,
+                "icon_name": "mdi:led-strip",
+                "name": "Shelf",
+                "pixel_count": 30,
+                "refresh_rate": 62
+            },
+            "id": "shelf",
+            "type": "dummy"
+        },
+        {
+            "config": {
+                "center_offset": 0,
+                "icon_name": "mdi:led-strip",
+                "name": "Shelf",
+                "pixel_count": 30,
+                "refresh_rate": 62
+            },
+            "id": "shelf-1",
+            "type": "dummy"
+        },
+        {
+            "config": {
+                "center_offset": 0,
+                "icon_name": "mdi:led-strip",
+                "name": "Küche",
+                "pixel_count": 20,
+                "refresh_rate": 62
+            },
+            "id": "k-che",
+            "type": "dummy"
+        },
+        {
+            "config": {
+                "center_offset": 0,
+                "channel_count": 192,
+                "channel_offset": 0,
+                "icon_name": "mdi:led-strip",
+                "ip_address": "127.0.0.1",
+                "name": "Panel",
+                "packet_priority": 100,
+                "pixel_count": 64,
+                "refresh_rate": 62,
+                "universe": 1,
+                "universe_end": 1,
+                "universe_size": 510
+            },
+            "id": "panel",
+            "type": "e131"
+        },
+        {
+            "config": {
+                "center_offset": 0,
+                "icon_name": "mdi:led-strip",
+                "name": "gap-wall",
+                "pixel_count": 1,
+                "refresh_rate": 62
+            },
+            "id": "gap-wall",
+            "type": "dummy"
+        }
+    ],
+    "flush_on_deactivate": false,
+    "global_brightness": 0.8,
+    "global_transitions": true,
+    "host": "0.0.0.0",
+    "hosts": [],
+    "instance_id": "00000000-0000-4000-8000-000000000221",
+    "integrations": [
+        {
+            "active": false,
+            "config": {
+                "description": "MQTT Integration with auto-discovery",
+                "ip_address": "127.0.0.1",
+                "name": "Home",
+                "password": "",
+                "port": 18883,
+                "topic": "homeassistant",
+                "username": ""
+            },
+            "data": [],
+            "id": "home",
+            "type": "mqtt_hass"
+        },
+        {
+            "active": false,
+            "config": {
+                "description": "Web Api Integration for Q Light Controller Plus",
+                "ip_address": "127.0.0.1",
+                "name": "QLC",
+                "port": 9999
+            },
+            "data": [
+                [
+                    "scene_activated",
+                    {
+                        "scene_id": "Movie Night"
+                    },
+                    true,
+                    {
+                        "1": 255
+                    }
+                ]
+            ],
+            "id": "qlc",
+            "type": "qlc"
+        },
+        {
+            "active": false,
+            "config": {
+                "description": "Activate scenes with Spotify",
+                "name": "Spotify"
+            },
+            "data": {
+                "movie-night": {
+                    "name": "Movie Night",
+                    "scene_image": "Wallpaper",
+                    "scene_midiactivate": null,
+                    "scene_payload": null,
+                    "scene_puturl": null,
+                    "scene_tags": "tv",
+                    "song1-0": [
+                        "song1",
+                        "Song One",
+                        0
+                    ],
+                    "virtuals": {
+                        "back": {},
+                        "desk-strip": {
+                            "config": {
+                                "background_brightness": 1.0,
+                                "background_color": "#000000",
+                                "blur": 0.0,
+                                "brightness": 1.0,
+                                "diag": false,
+                                "flip": false,
+                                "frequency": 1.0,
+                                "mirror": false,
+                                "speed": 2.0
+                            },
+                            "type": "rainbow"
+                        },
+                        "front": {},
+                        "gap-wall": {},
+                        "k-che": {
+                            "config": {
+                                "background_brightness": 1.0,
+                                "background_color": "#000000",
+                                "background_mode": "additive",
+                                "blur": 0.0,
+                                "brightness": 1.0,
+                                "diag": false,
+                                "dump": false,
+                                "edges": 0,
+                                "flip": false,
+                                "flip_horizontal": false,
+                                "flip_vertical": false,
+                                "frequency_range": "Lows (beat+bass)",
+                                "mirror": false,
+                                "polygon": true,
+                                "rotate": 0,
+                                "rotation": 0.0,
+                                "source_virtual": "wall",
+                                "spin": 0.0,
+                                "star": 0.0,
+                                "test": false,
+                                "twist": 0.0,
+                                "x_offset": 0.5,
+                                "y_offset": 0.5
+                            },
+                            "type": "radial"
+                        },
+                        "mask": {},
+                        "panel": {},
+                        "shelf": {
+                            "config": {
+                                "background_brightness": 1.0,
+                                "background_color": "#000000",
+                                "blur": 0.0,
+                                "brightness": 1.0,
+                                "diag": false,
+                                "flip": false,
+                                "gradient": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
+                                "gradient_roll": 0.0,
+                                "mirror": false,
+                                "modulate": false,
+                                "modulation_effect": "sine",
+                                "modulation_speed": 0.5,
+                                "speed": 1.0
+                            },
+                            "type": "gradient"
+                        },
+                        "shelf-1": {},
+                        "wall": {
+                            "config": {
+                                "background": "back",
+                                "background_brightness": 1.0,
+                                "background_color": "#000000",
+                                "background_stretch": "2d full",
+                                "blur": 0.0,
+                                "brightness": 1.0,
+                                "diag": false,
+                                "flip": false,
+                                "foreground": "front",
+                                "foreground_stretch": "2d full",
+                                "invert_mask": false,
+                                "mask": "mask",
+                                "mask_cutoff": 1.0,
+                                "mask_stretch": "2d full",
+                                "mirror": false
+                            },
+                            "type": "blender"
+                        }
+                    }
+                },
+                "party": {
+                    "name": "Party!",
+                    "scene_image": "Wallpaper",
+                    "scene_midiactivate": null,
+                    "scene_payload": null,
+                    "scene_puturl": null,
+                    "scene_tags": "",
+                    "virtuals": {
+                        "desk-strip": {
+                            "action": "activate",
+                            "preset": "slow-rainbow",
+                            "type": "rainbow"
+                        },
+                        "k-che": {
+                            "action": "forceblack"
+                        },
+                        "shelf": {
+                            "action": "stop"
+                        },
+                        "wall": {
+                            "action": "ignore"
+                        }
+                    }
+                },
+                "party-1": {
+                    "name": "Party",
+                    "scene_image": "Wallpaper",
+                    "scene_midiactivate": null,
+                    "scene_payload": null,
+                    "scene_puturl": null,
+                    "scene_tags": "",
+                    "virtuals": {
+                        "back": {},
+                        "desk-strip": {
+                            "config": {
+                                "background_brightness": 1.0,
+                                "background_color": "#000000",
+                                "blur": 0.0,
+                                "brightness": 1.0,
+                                "diag": false,
+                                "flip": false,
+                                "frequency": 1.0,
+                                "mirror": false,
+                                "speed": 2.0
+                            },
+                            "type": "rainbow"
+                        },
+                        "front": {},
+                        "gap-wall": {},
+                        "k-che": {
+                            "config": {
+                                "background_brightness": 1.0,
+                                "background_color": "#000000",
+                                "background_mode": "additive",
+                                "blur": 0.0,
+                                "brightness": 1.0,
+                                "diag": false,
+                                "dump": false,
+                                "edges": 0,
+                                "flip": false,
+                                "flip_horizontal": false,
+                                "flip_vertical": false,
+                                "frequency_range": "Lows (beat+bass)",
+                                "mirror": false,
+                                "polygon": true,
+                                "rotate": 0,
+                                "rotation": 0.0,
+                                "source_virtual": "wall",
+                                "spin": 0.0,
+                                "star": 0.0,
+                                "test": false,
+                                "twist": 0.0,
+                                "x_offset": 0.5,
+                                "y_offset": 0.5
+                            },
+                            "type": "radial"
+                        },
+                        "mask": {},
+                        "panel": {},
+                        "shelf": {
+                            "config": {
+                                "background_brightness": 1.0,
+                                "background_color": "#000000",
+                                "blur": 0.0,
+                                "brightness": 1.0,
+                                "diag": false,
+                                "flip": false,
+                                "gradient": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
+                                "gradient_roll": 0.0,
+                                "mirror": false,
+                                "modulate": false,
+                                "modulation_effect": "sine",
+                                "modulation_speed": 0.5,
+                                "speed": 1.0
+                            },
+                            "type": "gradient"
+                        },
+                        "shelf-1": {},
+                        "wall": {
+                            "config": {
+                                "background": "back",
+                                "background_brightness": 1.0,
+                                "background_color": "#000000",
+                                "background_stretch": "2d full",
+                                "blur": 0.0,
+                                "brightness": 1.0,
+                                "diag": false,
+                                "flip": false,
+                                "foreground": "front",
+                                "foreground_stretch": "2d full",
+                                "invert_mask": false,
+                                "mask": "mask",
+                                "mask_cutoff": 1.0,
+                                "mask_stretch": "2d full",
+                                "mirror": false
+                            },
+                            "type": "blender"
+                        }
+                    }
+                }
+            },
+            "id": "spotify",
+            "type": "spotify"
+        }
+    ],
+    "lifx_broadcast_address": "255.255.255.255",
+    "lifx_discovery_timeout": 30,
+    "melbank_collection": [
+        {
+            "config": {
+                "max_frequency": 350,
+                "min_frequency": 20,
+                "name": "Melbank 0"
+            },
+            "id": "melbank-0"
+        },
+        {
+            "config": {
+                "max_frequency": 2000,
+                "min_frequency": 20,
+                "name": "Melbank 1"
+            },
+            "id": "melbank-1"
+        },
+        {
+            "config": {
+                "max_frequency": 15000,
+                "min_frequency": 20,
+                "name": "Melbank 2"
+            },
+            "id": "melbank-2"
+        }
+    ],
+    "melbanks": {
+        "coeffs_type": "matt_mel",
+        "max_frequencies": [
+            350,
+            2000,
+            15000
+        ],
+        "min_frequency": 20,
+        "peak_isolation": 0.4,
+        "samples": 24
+    },
+    "now_playing": {},
+    "playlists": {
+        "evening": {
+            "default_duration_ms": 60000,
+            "id": "evening",
+            "image": "Wallpaper",
+            "items": [
+                {
+                    "duration_ms": 60000,
+                    "scene_id": "movie-night"
+                },
+                {
+                    "duration_ms": 30000,
+                    "scene_id": "party"
+                }
+            ],
+            "mode": "sequence",
+            "name": "Evening",
+            "tags": [],
+            "timing": {
+                "jitter": {
+                    "enabled": false,
+                    "factor_max": 1.0,
+                    "factor_min": 1.0
+                }
+            }
+        }
+    },
+    "port": 8888,
+    "port_s": 8443,
+    "scan_on_startup": false,
+    "scenes": {
+        "movie-night": {
+            "name": "Movie Night",
+            "scene_image": "Wallpaper",
+            "scene_midiactivate": null,
+            "scene_payload": null,
+            "scene_puturl": null,
+            "scene_tags": "tv",
+            "song1-0": [
+                "song1",
+                "Song One",
+                0
+            ],
+            "virtuals": {
+                "back": {},
+                "desk-strip": {
+                    "config": {
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "flip": false,
+                        "frequency": 1.0,
+                        "mirror": false,
+                        "speed": 2.0
+                    },
+                    "type": "rainbow"
+                },
+                "front": {},
+                "gap-wall": {},
+                "k-che": {
+                    "config": {
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "background_mode": "additive",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "dump": false,
+                        "edges": 0,
+                        "flip": false,
+                        "flip_horizontal": false,
+                        "flip_vertical": false,
+                        "frequency_range": "Lows (beat+bass)",
+                        "mirror": false,
+                        "polygon": true,
+                        "rotate": 0,
+                        "rotation": 0.0,
+                        "source_virtual": "wall",
+                        "spin": 0.0,
+                        "star": 0.0,
+                        "test": false,
+                        "twist": 0.0,
+                        "x_offset": 0.5,
+                        "y_offset": 0.5
+                    },
+                    "type": "radial"
+                },
+                "mask": {},
+                "panel": {},
+                "shelf": {
+                    "config": {
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "flip": false,
+                        "gradient": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
+                        "gradient_roll": 0.0,
+                        "mirror": false,
+                        "modulate": false,
+                        "modulation_effect": "sine",
+                        "modulation_speed": 0.5,
+                        "speed": 1.0
+                    },
+                    "type": "gradient"
+                },
+                "shelf-1": {},
+                "wall": {
+                    "config": {
+                        "background": "back",
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "background_stretch": "2d full",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "flip": false,
+                        "foreground": "front",
+                        "foreground_stretch": "2d full",
+                        "invert_mask": false,
+                        "mask": "mask",
+                        "mask_cutoff": 1.0,
+                        "mask_stretch": "2d full",
+                        "mirror": false
+                    },
+                    "type": "blender"
+                }
+            }
+        },
+        "party": {
+            "name": "Party!",
+            "scene_image": "Wallpaper",
+            "scene_midiactivate": null,
+            "scene_payload": null,
+            "scene_puturl": null,
+            "scene_tags": "",
+            "virtuals": {
+                "desk-strip": {
+                    "action": "activate",
+                    "preset": "slow-rainbow",
+                    "type": "rainbow"
+                },
+                "k-che": {
+                    "action": "forceblack"
+                },
+                "shelf": {
+                    "action": "stop"
+                },
+                "wall": {
+                    "action": "ignore"
+                }
+            }
+        },
+        "party-1": {
+            "name": "Party",
+            "scene_image": "Wallpaper",
+            "scene_midiactivate": null,
+            "scene_payload": null,
+            "scene_puturl": null,
+            "scene_tags": "",
+            "virtuals": {
+                "back": {},
+                "desk-strip": {
+                    "config": {
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "flip": false,
+                        "frequency": 1.0,
+                        "mirror": false,
+                        "speed": 2.0
+                    },
+                    "type": "rainbow"
+                },
+                "front": {},
+                "gap-wall": {},
+                "k-che": {
+                    "config": {
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "background_mode": "additive",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "dump": false,
+                        "edges": 0,
+                        "flip": false,
+                        "flip_horizontal": false,
+                        "flip_vertical": false,
+                        "frequency_range": "Lows (beat+bass)",
+                        "mirror": false,
+                        "polygon": true,
+                        "rotate": 0,
+                        "rotation": 0.0,
+                        "source_virtual": "wall",
+                        "spin": 0.0,
+                        "star": 0.0,
+                        "test": false,
+                        "twist": 0.0,
+                        "x_offset": 0.5,
+                        "y_offset": 0.5
+                    },
+                    "type": "radial"
+                },
+                "mask": {},
+                "panel": {},
+                "shelf": {
+                    "config": {
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "flip": false,
+                        "gradient": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
+                        "gradient_roll": 0.0,
+                        "mirror": false,
+                        "modulate": false,
+                        "modulation_effect": "sine",
+                        "modulation_speed": 0.5,
+                        "speed": 1.0
+                    },
+                    "type": "gradient"
+                },
+                "shelf-1": {},
+                "wall": {
+                    "config": {
+                        "background": "back",
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "background_stretch": "2d full",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "flip": false,
+                        "foreground": "front",
+                        "foreground_stretch": "2d full",
+                        "invert_mask": false,
+                        "mask": "mask",
+                        "mask_cutoff": 1.0,
+                        "mask_stretch": "2d full",
+                        "mirror": false
+                    },
+                    "type": "blender"
+                }
+            }
+        }
+    },
+    "sendspin_always_on": true,
+    "sendspin_servers": {},
+    "startup_playlist_id": "",
+    "startup_scene_id": "",
+    "transmission_mode": "compressed",
+    "ui_brightness_boost": 0.0,
+    "user_colors": {
+        "My Red": "#cc0000"
+    },
+    "user_gradients": {},
+    "user_presets": {
+        "rainbow": {
+            "slow-rainbow": {
+                "config": {
+                    "background_brightness": 1.0,
+                    "background_color": "#000000",
+                    "blur": 0.0,
+                    "brightness": 1.0,
+                    "diag": false,
+                    "flip": false,
+                    "frequency": 1.0,
+                    "mirror": false,
+                    "speed": 2.0
+                },
+                "name": "Slow Rainbow"
+            }
+        }
+    },
+    "virtuals": [
+        {
+            "auto_generated": false,
+            "config": {
+                "center_offset": 0,
+                "complex_segments": false,
+                "frequency_max": 15000,
+                "frequency_min": 20,
+                "grouping": 1,
+                "icon_name": "mdi:led-strip",
+                "mapping": "span",
+                "max_brightness": 1.0,
+                "name": "Desk Strip",
+                "preview_only": false,
+                "rotate": 0,
+                "rows": 1,
+                "transition_mode": "Add",
+                "transition_time": 0.4
+            },
+            "effect": {
+                "config": {
+                    "background_brightness": 1.0,
+                    "background_color": "#000000",
+                    "blur": 0.0,
+                    "brightness": 1.0,
+                    "diag": false,
+                    "flip": false,
+                    "frequency": 1.0,
+                    "mirror": false,
+                    "speed": 2.0
+                },
+                "type": "rainbow"
+            },
+            "effects": {
+                "rainbow": {
+                    "config": {
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "flip": false,
+                        "frequency": 1.0,
+                        "mirror": false,
+                        "speed": 2.0
+                    },
+                    "type": "rainbow"
+                },
+                "singleColor": {
+                    "config": {
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "color": "#ff0000",
+                        "diag": false,
+                        "flip": false,
+                        "mirror": false,
+                        "modulate": false,
+                        "modulation_effect": "sine",
+                        "modulation_speed": 0.5,
+                        "speed": 1.0
+                    },
+                    "type": "singleColor"
+                }
+            },
+            "id": "desk-strip",
+            "is_device": "desk-strip",
+            "last_effect": "rainbow",
+            "segments": [
+                [
+                    "desk-strip",
+                    0,
+                    49,
+                    false
+                ]
+            ]
+        },
+        {
+            "auto_generated": false,
+            "config": {
+                "center_offset": 0,
+                "complex_segments": false,
+                "frequency_max": 15000,
+                "frequency_min": 20,
+                "grouping": 1,
+                "icon_name": "mdi:led-strip",
+                "mapping": "span",
+                "max_brightness": 1.0,
+                "name": "Shelf",
+                "preview_only": false,
+                "rotate": 0,
+                "rows": 1,
+                "transition_mode": "Add",
+                "transition_time": 0.4
+            },
+            "effect": {
+                "config": {
+                    "background_brightness": 1.0,
+                    "background_color": "#000000",
+                    "blur": 0.0,
+                    "brightness": 1.0,
+                    "diag": false,
+                    "flip": false,
+                    "gradient": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
+                    "gradient_roll": 0.0,
+                    "mirror": false,
+                    "modulate": false,
+                    "modulation_effect": "sine",
+                    "modulation_speed": 0.5,
+                    "speed": 1.0
+                },
+                "type": "gradient"
+            },
+            "effects": {
+                "gradient": {
+                    "config": {
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "flip": false,
+                        "gradient": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
+                        "gradient_roll": 0.0,
+                        "mirror": false,
+                        "modulate": false,
+                        "modulation_effect": "sine",
+                        "modulation_speed": 0.5,
+                        "speed": 1.0
+                    },
+                    "type": "gradient"
+                }
+            },
+            "id": "shelf",
+            "is_device": "shelf",
+            "last_effect": "gradient",
+            "segments": [
+                [
+                    "shelf",
+                    0,
+                    29,
+                    false
+                ]
+            ]
+        },
+        {
+            "auto_generated": false,
+            "config": {
+                "center_offset": 0,
+                "complex_segments": false,
+                "frequency_max": 15000,
+                "frequency_min": 20,
+                "grouping": 1,
+                "icon_name": "mdi:led-strip",
+                "mapping": "span",
+                "max_brightness": 1.0,
+                "name": "Shelf",
+                "preview_only": false,
+                "rotate": 0,
+                "rows": 1,
+                "transition_mode": "Add",
+                "transition_time": 0.4
+            },
+            "id": "shelf-1",
+            "is_device": "shelf-1",
+            "segments": [
+                [
+                    "shelf-1",
+                    0,
+                    29,
+                    false
+                ]
+            ]
+        },
+        {
+            "auto_generated": false,
+            "config": {
+                "center_offset": 0,
+                "complex_segments": false,
+                "frequency_max": 15000,
+                "frequency_min": 20,
+                "grouping": 1,
+                "icon_name": "mdi:led-strip",
+                "mapping": "span",
+                "max_brightness": 1.0,
+                "name": "Küche",
+                "preview_only": false,
+                "rotate": 0,
+                "rows": 1,
+                "transition_mode": "Add",
+                "transition_time": 0.4
+            },
+            "effect": {
+                "config": {
+                    "background_brightness": 1.0,
+                    "background_color": "#000000",
+                    "background_mode": "additive",
+                    "blur": 0.0,
+                    "brightness": 1.0,
+                    "diag": false,
+                    "dump": false,
+                    "edges": 0,
+                    "flip": false,
+                    "flip_horizontal": false,
+                    "flip_vertical": false,
+                    "frequency_range": "Lows (beat+bass)",
+                    "mirror": false,
+                    "polygon": true,
+                    "rotate": 0,
+                    "rotation": 0.0,
+                    "source_virtual": "wall",
+                    "spin": 0.0,
+                    "star": 0.0,
+                    "test": false,
+                    "twist": 0.0,
+                    "x_offset": 0.5,
+                    "y_offset": 0.5
+                },
+                "type": "radial"
+            },
+            "effects": {
+                "radial": {
+                    "config": {
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "background_mode": "additive",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "dump": false,
+                        "edges": 0,
+                        "flip": false,
+                        "flip_horizontal": false,
+                        "flip_vertical": false,
+                        "frequency_range": "Lows (beat+bass)",
+                        "mirror": false,
+                        "polygon": true,
+                        "rotate": 0,
+                        "rotation": 0.0,
+                        "source_virtual": "wall",
+                        "spin": 0.0,
+                        "star": 0.0,
+                        "test": false,
+                        "twist": 0.0,
+                        "x_offset": 0.5,
+                        "y_offset": 0.5
+                    },
+                    "type": "radial"
+                }
+            },
+            "id": "k-che",
+            "is_device": "k-che",
+            "last_effect": "radial",
+            "segments": [
+                [
+                    "k-che",
+                    0,
+                    19,
+                    false
+                ]
+            ]
+        },
+        {
+            "auto_generated": false,
+            "config": {
+                "center_offset": 0,
+                "complex_segments": false,
+                "frequency_max": 15000,
+                "frequency_min": 20,
+                "grouping": 1,
+                "icon_name": "mdi:led-strip",
+                "mapping": "span",
+                "max_brightness": 1.0,
+                "name": "Panel",
+                "preview_only": false,
+                "rotate": 0,
+                "rows": 1,
+                "transition_mode": "Add",
+                "transition_time": 0.4
+            },
+            "id": "panel",
+            "is_device": "panel",
+            "segments": [
+                [
+                    "panel",
+                    0,
+                    63,
+                    false
+                ]
+            ]
+        },
+        {
+            "auto_generated": false,
+            "config": {
+                "center_offset": 0,
+                "complex_segments": false,
+                "frequency_max": 15000,
+                "frequency_min": 20,
+                "grouping": 1,
+                "icon_name": "mdi:led-strip-variant",
+                "mapping": "span",
+                "max_brightness": 1.0,
+                "name": "Wall",
+                "preview_only": false,
+                "rotate": 0,
+                "rows": 8,
+                "transition_mode": "Add",
+                "transition_time": 0.4
+            },
+            "effect": {
+                "config": {
+                    "background": "back",
+                    "background_brightness": 1.0,
+                    "background_color": "#000000",
+                    "background_stretch": "2d full",
+                    "blur": 0.0,
+                    "brightness": 1.0,
+                    "diag": false,
+                    "flip": false,
+                    "foreground": "front",
+                    "foreground_stretch": "2d full",
+                    "invert_mask": false,
+                    "mask": "mask",
+                    "mask_cutoff": 1.0,
+                    "mask_stretch": "2d full",
+                    "mirror": false
+                },
+                "type": "blender"
+            },
+            "effects": {
+                "blender": {
+                    "config": {
+                        "background": "back",
+                        "background_brightness": 1.0,
+                        "background_color": "#000000",
+                        "background_stretch": "2d full",
+                        "blur": 0.0,
+                        "brightness": 1.0,
+                        "diag": false,
+                        "flip": false,
+                        "foreground": "front",
+                        "foreground_stretch": "2d full",
+                        "invert_mask": false,
+                        "mask": "mask",
+                        "mask_cutoff": 1.0,
+                        "mask_stretch": "2d full",
+                        "mirror": false
+                    },
+                    "type": "blender"
+                }
+            },
+            "id": "wall",
+            "is_device": false,
+            "last_effect": "blender",
+            "segments": [
+                [
+                    "panel",
+                    0,
+                    31,
+                    false
+                ],
+                [
+                    "gap-wall",
+                    0,
+                    0,
+                    false
+                ],
+                [
+                    "panel",
+                    32,
+                    62,
+                    true
+                ]
+            ]
+        },
+        {
+            "auto_generated": false,
+            "config": {
+                "center_offset": 0,
+                "complex_segments": false,
+                "frequency_max": 15000,
+                "frequency_min": 20,
+                "grouping": 1,
+                "icon_name": "mdi:led-strip",
+                "mapping": "span",
+                "max_brightness": 1.0,
+                "name": "gap-wall",
+                "preview_only": false,
+                "rotate": 0,
+                "rows": 1,
+                "transition_mode": "Add",
+                "transition_time": 0.4
+            },
+            "id": "gap-wall",
+            "is_device": "gap-wall",
+            "segments": [
+                [
+                    "gap-wall",
+                    0,
+                    0,
+                    false
+                ]
+            ]
+        },
+        {
+            "auto_generated": false,
+            "config": {
+                "center_offset": 0,
+                "complex_segments": false,
+                "frequency_max": 15000,
+                "frequency_min": 20,
+                "grouping": 1,
+                "icon_name": "mdi:led-strip-variant",
+                "mapping": "span",
+                "max_brightness": 1.0,
+                "name": "Mask",
+                "preview_only": false,
+                "rotate": 0,
+                "rows": 8,
+                "transition_mode": "Add",
+                "transition_time": 0.4
+            },
+            "id": "mask",
+            "is_device": false,
+            "segments": [
+                [
+                    "panel",
+                    0,
+                    63,
+                    false
+                ]
+            ]
+        },
+        {
+            "auto_generated": false,
+            "config": {
+                "center_offset": 0,
+                "complex_segments": false,
+                "frequency_max": 15000,
+                "frequency_min": 20,
+                "grouping": 1,
+                "icon_name": "mdi:led-strip-variant",
+                "mapping": "span",
+                "max_brightness": 1.0,
+                "name": "Front",
+                "preview_only": false,
+                "rotate": 0,
+                "rows": 8,
+                "transition_mode": "Add",
+                "transition_time": 0.4
+            },
+            "id": "front",
+            "is_device": false,
+            "segments": [
+                [
+                    "panel",
+                    0,
+                    63,
+                    false
+                ]
+            ]
+        },
+        {
+            "auto_generated": false,
+            "config": {
+                "center_offset": 0,
+                "complex_segments": false,
+                "frequency_max": 15000,
+                "frequency_min": 20,
+                "grouping": 1,
+                "icon_name": "mdi:led-strip-variant",
+                "mapping": "span",
+                "max_brightness": 1.0,
+                "name": "Back",
+                "preview_only": false,
+                "rotate": 0,
+                "rows": 8,
+                "transition_mode": "Add",
+                "transition_time": 0.4
+            },
+            "id": "back",
+            "is_device": false,
+            "segments": [
+                [
+                    "panel",
+                    0,
+                    63,
+                    false
+                ]
+            ]
+        }
+    ],
+    "visualisation_fps": 30,
+    "visualisation_maxlen": 81,
+    "wled_preferences": {}
+}

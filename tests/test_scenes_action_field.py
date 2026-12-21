@@ -8,14 +8,13 @@ test_scenes_manager.py.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from unittest.mock import patch
 
 import pytest
 
 import ledfx.presets as presets_module
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.events import VirtualRemovedEvent
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -30,11 +29,6 @@ def builtin_presets():
 class _DummyEvents:
     def fire_event(self, *_, **__):
         pass
-
-    def add_listener(
-        self, callback: Callable[[VirtualRemovedEvent], None], event_type: str
-    ) -> None:
-        """The SceneManager listens for removed virtuals; these tests remove none."""
 
 
 class _DummyVirtual:

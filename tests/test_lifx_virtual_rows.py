@@ -1,29 +1,37 @@
-"""LifxDevice._report_matrix_rows with and without a detected matrix height.
+"""A LIFX matrix reports its detected height as the device's rows, and
+reports nothing when it has no tiles.
 
-A matrix device that reports no tiles keeps _matrix_height at 0. VirtualConfig
-needs rows >= 1, so nothing is reported then (#2043). A height is reported
+A matrix device that reports no tiles has no height. VirtualConfig needs
+rows >= 1, so nothing is reported then (#2043). A height is reported
 through DeviceGeometryChangedEvent; the VirtualManager applies it (#2198).
 """
 
-from unittest.mock import MagicMock
-
 import pytest
+from lifx import TileInfo
 from pydantic import ValidationError
 
 from ledfx.configuration.models import VirtualConfig
 from ledfx.devices.lifx import LifxDevice
 from ledfx.events import DeviceGeometryChangedEvent
+from tests.test_utilities.device_context import device_context_parts
+from tests.test_utilities.fake_lifx import a_matrix_on_the_network, tile
 
-DEVICE_ID = "lifx-ceiling"
 
-
-def _device(matrix_height: int) -> LifxDevice:
-    """A LifxDevice with only what _report_matrix_rows reads; no I/O."""
-    device = object.__new__(LifxDevice)
-    device.__dict__["_id"] = DEVICE_ID
-    device._ledfx = MagicMock()
-    device._matrix_height = matrix_height
-    return device
+async def detect_matrix(tiles: list[TileInfo]) -> list[DeviceGeometryChangedEvent]:
+    """Detect a matrix with tiles; the rows events it fired."""
+    config = LifxDevice.Config.model_validate(
+        {"name": "ceiling", "ip_address": "192.0.2.1"}
+    )
+    parts = device_context_parts()
+    device = LifxDevice(parts.context, config)
+    with a_matrix_on_the_network(tiles):
+        await device.async_initialize()
+    await device.async_shutdown()
+    return [
+        event
+        for event in parts.events.fired
+        if isinstance(event, DeviceGeometryChangedEvent) and event.rows is not None
+    ]
 
 
 def test_rows_zero_is_rejected_by_virtual_config() -> None:
@@ -32,15 +40,10 @@ def test_rows_zero_is_rejected_by_virtual_config() -> None:
         VirtualConfig.model_validate({"name": "x", "rows": 0})
 
 
-def test_no_tiles_reports_no_rows() -> None:
-    device = _device(0)
-    device._report_matrix_rows()
-    device._ledfx.events.fire_event.assert_not_called()
+async def test_no_tiles_reports_no_rows() -> None:
+    assert await detect_matrix([]) == []
 
 
-def test_a_detected_height_is_reported_as_rows() -> None:
-    device = _device(8)
-    device._report_matrix_rows()
-    (event,) = device._ledfx.events.fire_event.call_args.args
-    assert isinstance(event, DeviceGeometryChangedEvent)
-    assert (event.device_id, event.rows) == (DEVICE_ID, 8)
+async def test_a_detected_height_is_reported_as_rows() -> None:
+    (event,) = await detect_matrix([tile(0.0), tile(8.0)])
+    assert event.rows == 16

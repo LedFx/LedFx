@@ -2,13 +2,14 @@ import asyncio
 import logging
 import threading
 from collections.abc import Callable
+from typing import Annotated
 
 import paho.mqtt.client as mqtt
 from paho.mqtt.properties import Properties
 from paho.mqtt.reasoncodes import ReasonCode
 from pydantic import Field
 
-from ledfx.configuration.fields import X_REQUIRED, CoercedInt
+from ledfx.configuration.fields import X_REQUIRED, CoercedInt, Secret
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import SafeMode
 
@@ -54,12 +55,14 @@ class StartedClient:
 class MqttClient:
     """The paho client of an MQTT integration, from connect to stop.
 
-    paho calls on_connect and on_message on its network thread; both hand
-    the call to the loop. There, a call from a client that is no longer
-    the current one is dropped, and the rest go to the integration's
-    handlers: on_connected for each connection (paho reconnects on its own
-    and reports each one) and on_message for each message. A client
-    started by connect_to_publish hands neither to the integration.
+    paho calls on_connect, on_disconnect and on_message on its network
+    thread; each hands the call to the loop. There, a call from a client
+    that is no longer the current one is dropped, and the rest go to the
+    integration's handlers: on_connected for each connection (paho
+    reconnects on its own and reports each one), on_message for each
+    message, and show_connected with True before on_connected, and with
+    False when the connection is lost. A client started by
+    connect_to_publish hands none of them to the integration.
     """
 
     def __init__(
@@ -67,10 +70,12 @@ class MqttClient:
         loop: asyncio.AbstractEventLoop,
         on_connected: Callable[[mqtt.Client], None],
         on_message: Callable[[mqtt.Client, mqtt.MQTTMessage], None],
+        show_connected: Callable[[bool], None],
     ) -> None:
         self._loop = loop
         self._on_connected = on_connected
         self._on_message = on_message
+        self._show_connected = show_connected
         # Each client started, and each stop, begins a new generation.
         self._clients = Generation()
         self._current: StartedClient | None = None
@@ -127,6 +132,7 @@ class MqttClient:
             return None
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         client.on_connect = self.on_connect
+        client.on_disconnect = self.on_disconnect
         client.on_message = self.on_message
         if username:
             client.username_pw_set(username, password=password)
@@ -178,6 +184,17 @@ class MqttClient:
         _LOGGER.info("MQTT broker answered: %s", reason_code)
         call_on_loop(self._loop, self._connected, client, reason_code)
 
+    def on_disconnect(
+        self,
+        client: mqtt.Client,
+        userdata: object,
+        flags: mqtt.DisconnectFlags,
+        reason_code: ReasonCode,
+        properties: Properties | None,
+    ) -> None:
+        """paho network thread: hand the end of a connection to the loop."""
+        call_on_loop(self._loop, self._disconnected, client)
+
     def on_message(
         self, client: mqtt.Client, userdata: object, message: mqtt.MQTTMessage
     ) -> None:
@@ -194,7 +211,15 @@ class MqttClient:
         self.has_connected = True
         started.accepted.set()
         if started.hands_over_to_integration:
+            self._show_connected(True)
             self._on_connected(client)
+
+    def _disconnected(self, client: mqtt.Client) -> None:
+        started = self._started_as_current(client)
+        if started is None:
+            return  # stopped or replaced: it was meant to end
+        if started.hands_over_to_integration:
+            self._show_connected(False)
 
     def _received(self, client: mqtt.Client, message: mqtt.MQTTMessage) -> None:
         started = self._started_as_current(client)
@@ -280,7 +305,10 @@ class MQTT(Integration):
         )
         topic: str = Field(
             "",
-            description="Description of this integration",
+            description="First part of the topics LedFx uses. With 'ledfx', it starts "
+            "the scene whose id is sent to ledfx/SCENE, and publishes to "
+            "ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start "
+            "with a slash: /SCENE",
             json_schema_extra={X_REQUIRED: True},
         )
         ip_address: str = Field(
@@ -296,7 +324,7 @@ class MQTT(Integration):
             json_schema_extra={X_REQUIRED: True},
         )
         username: str = Field("", description="MQTT username")
-        password: str = Field("", description="MQTT password")
+        password: Annotated[str, Secret()] = Field("", description="MQTT password")
 
     config = TypedConfig(Config)
 
@@ -305,7 +333,12 @@ class MQTT(Integration):
 
         self._ledfx = ledfx
         self._config = config
-        self._mqtt = MqttClient(ledfx.loop, self._handle_connect, self._handle_message)
+        self._mqtt = MqttClient(
+            ledfx.loop,
+            self._handle_connect,
+            self._handle_message,
+            self._show_connected,
+        )
         self._data = []
         self._listeners = []
         _LOGGER.info("CONFIG: %s", self._config)
@@ -338,8 +371,7 @@ class MQTT(Integration):
                 }
                 _LOGGER.warning("%s", response)
                 return
-            _LOGGER.warning("%s", self._ledfx.config.scenes.keys())
-            if scene_id not in self._ledfx.config.scenes:
+            if self._ledfx.scenes.get(scene_id) is None:
                 response = {
                     "status": "failed",
                     "reason": f'Scene "{scene_id}" does not exist',

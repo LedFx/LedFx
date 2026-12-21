@@ -5,12 +5,14 @@ import copy
 import logging
 from collections.abc import Mapping
 from enum import IntEnum
+from typing import TYPE_CHECKING
 
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.errors import NotFound, ensure_writable
+from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Event
 from ledfx.loop_thread import start_on_loop
+from ledfx.names import ensure_unique_name
 from ledfx.utils import (
     BaseRegistry,
     RegistryLoader,
@@ -19,7 +21,13 @@ from ledfx.utils import (
 
 # import asyncio
 
+if TYPE_CHECKING:
+    from ledfx.scenes import SceneManager
+
 _LOGGER = logging.getLogger(__name__)
+
+# What an integration keeps in its entry of config.json.
+StoredData = list[object] | dict[str, object]
 
 
 class Status(IntEnum):
@@ -83,10 +91,32 @@ class Integration(BaseRegistry):
         if msg:
             _LOGGER.info(msg)
 
+    def _show_connected(self, connected: bool) -> None:
+        """Loop only: the service accepted the connection, or the connection
+        is lost and being tried again. Changes nothing while the integration
+        is being switched off."""
+        if connected and self._status == Status.CONNECTING:
+            self._status = Status.CONNECTED
+        elif not connected and self._status == Status.CONNECTED:
+            self._status = Status.CONNECTING
+
     async def on_delete(self) -> None:
         """Clean up what the integration left outside LedFx. The manager
         awaits it once the integration is deleted and stopped. Nothing by
         default."""
+
+    @classmethod
+    def with_scene_ids(cls, data: StoredData, scenes: "SceneManager") -> StoredData:
+        """data from config.json, with the id of each scene that it names.
+        For a type whose older versions stored names. Every other type's data
+        is as it should be."""
+        return data
+
+    def forget_scene(self, scene_id: str) -> bool:
+        """Drop what the integration's data keeps for a deleted scene.
+        Returns whether there was any; the manager then stores the data.
+        Nothing by default."""
+        return False
 
     async def disconnect(self, msg=None):
         """
@@ -94,7 +124,8 @@ class Integration(BaseRegistry):
         This method must be overwritten by the integration implementation.
         Be sure to end this function with await super().disconnect()
         """
-        self._status = Status.DISCONNECTED
+        if not self._active:  # else switched on again meanwhile
+            self._status = Status.DISCONNECTED
         if msg:
             _LOGGER.info(msg)
 
@@ -105,8 +136,15 @@ class Integration(BaseRegistry):
         """
 
     @property
-    def name(self):
+    def name(self) -> str:
         return getattr(self.config, "name")  # noqa: B009 - declared by subclasses
+
+    @classmethod
+    def name_in(cls, config: Mapping[str, object]) -> str:
+        """The name config gives an integration of this type: every type's
+        config declares one. config must be valid for the type."""
+        typed_config = cls.config_model().model_validate(config)
+        return getattr(typed_config, "name")  # noqa: B009 - declared by subclasses
 
     @property
     def description(self):
@@ -153,6 +191,11 @@ class IntegrationManager(RegistryLoader[Integration]):
             name = integration.config.get("name")
             _LOGGER.debug("Loading integration from config: %s", name)
             try:
+                if integration.type in self.types():
+                    integration_class = self.get_class(integration.type)
+                    integration.data = integration_class.with_scene_ids(
+                        integration.data, self._ledfx.scenes
+                    )
                 self._ledfx.integrations.create(
                     id=integration.id,
                     type=integration.type,
@@ -187,8 +230,14 @@ class IntegrationManager(RegistryLoader[Integration]):
         """Create an integration of integration_type, switched off, and store
         it. Its id is made from its config's name ("My Desk" is "my-desk"),
         numbered past the ids already taken. config must already be valid
-        for the type."""
+        for the type.
+
+        Raises Invalid when the name is blank, and Conflict when another
+        integration has it, ignoring case and surrounding spaces; nothing is
+        created then."""
         ensure_writable(self._ledfx)
+        integration_class = self._class_or_raise(integration_type)
+        self._check_name(integration_class.name_in(config))
         integration = self._create_switched_off(
             generate_id(config.get("name")), integration_type, config, data=None
         )
@@ -209,31 +258,54 @@ class IntegrationManager(RegistryLoader[Integration]):
     ) -> Integration:
         """Give an integration a new config, and store it. The integration is
         rebuilt with its stored data (QLC+ events, Spotify triggers), and
-        started again if it was running. config must already be valid for
-        the integration's type.
+        started again if it is stored as active. config must already be
+        valid for the integration's type.
 
-        Raises NotFound when there is no such integration."""
+        Raises NotFound when there is no such integration, or when it is
+        removed or updated again while the old instance stops, and Conflict
+        when config renames it to another integration's name (nothing
+        changes then)."""
         ensure_writable(self._ledfx)
         old_integration = self._get_or_raise(integration_id)
-        was_active = old_integration.active
+        new_name = old_integration.name_in(config)
+        self._check_name(new_name, renamed=old_integration)
         # Stop the old instance now rather than whenever it is collected.
-        if was_active:
+        if old_integration.active:
             await old_integration.deactivate()
-        self.destroy(integration_id)
+        # While it stopped, it may have been removed, updated again or
+        # switched off, and another integration may have taken the name.
+        if self.get(integration_id) is not old_integration:
+            raise NotFound("Integration", integration_id)
         entry = self._entry(integration_id)
+        stored_as_active = entry is not None and entry.active
+        try:
+            self._check_name(new_name, renamed=old_integration)
+        except Conflict:
+            if stored_as_active:
+                await old_integration.activate()
+            raise
+        self.destroy(integration_id)
         integration = self._create_switched_off(
             integration_id,
             old_integration.type,
             config,
             data=None if entry is None else copy.deepcopy(entry.data),
         )
-        # The stored entry keeps its "active"; keep the runtime state with it.
-        if was_active:
+        if stored_as_active:
             await integration.activate()
         if entry is not None:
             entry.config = dict(config)
         self._save()
         return integration
+
+    def _check_name(self, name: str, renamed: Integration | None = None) -> None:
+        """Conflict (loc body.config.name) when another integration is
+        called name, ignoring case and surrounding spaces. renamed is the
+        integration being updated, which may keep its name or change its
+        case, or None for a new one."""
+        names = {integration.id: integration.name for integration in self.values()}
+        renamed_id = None if renamed is None else renamed.id
+        ensure_unique_name("integration", name, names, exclude_id=renamed_id)
 
     async def remove(self, integration_id: str) -> None:
         """Delete an integration and its stored entry.
@@ -255,6 +327,13 @@ class IntegrationManager(RegistryLoader[Integration]):
         if integration.active:
             await integration.deactivate_and_wait()
         await integration.on_delete()
+
+    def forget_scene(self, scene_id: str) -> None:
+        """Drop what each integration keeps for a deleted scene (Spotify's
+        triggers, QLC+'s events), and store what changed."""
+        for integration in list(self.values()):
+            if integration.forget_scene(scene_id):
+                self.store_data(integration.id)
 
     def store_data(self, integration_id: str) -> None:
         """Store a copy of what an integration keeps in its data (QLC+ event
@@ -288,6 +367,13 @@ class IntegrationManager(RegistryLoader[Integration]):
         if integration is None:
             raise NotFound("Integration type", integration_type)
         return integration
+
+    def _class_or_raise(self, integration_type: str) -> type[Integration]:
+        """The class registered for integration_type. Raises NotFound for
+        an unregistered type."""
+        if integration_type not in self.types():
+            raise NotFound("Integration type", integration_type)
+        return self.get_class(integration_type)
 
     def _get_or_raise(self, integration_id: str) -> Integration:
         integration = self.get(integration_id)

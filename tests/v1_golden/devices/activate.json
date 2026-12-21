@@ -1,0 +1,76 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/devices/desk-lamp",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"virtuals\": {\"desk-light\": {\"config\": {\"name\": \"Desk\", \"mapping\": \"span\", \"complex_segments\": false, \"grouping\": 1, \"icon_name\": \"mdi:led-strip-variant\", \"max_brightness\": 1.0, \"center_offset\": 0, \"preview_only\": false, \"transition_time\": 0.4, \"transition_mode\": \"Add\", \"frequency_min\": 20, \"frequency_max\": 15000, \"rows\": 1, \"rotate\": 0}, \"id\": \"desk-light\", \"is_device\": \"desk-lamp\", \"part_of\": null, \"auto_generated\": false, \"segments\": [[\"desk-lamp\", 0, 9, false]], \"pixel_count\": 10, \"active\": true, \"streaming\": false, \"last_effect\": null, \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}, \"strip\": {\"config\": {\"name\": \"Strip\", \"mapping\": \"span\", \"complex_segments\": false, \"grouping\": 1, \"icon_name\": \"mdi:led-strip-variant\", \"max_brightness\": 1.0, \"center_offset\": 0, \"preview_only\": false, \"transition_time\": 0.4, \"transition_mode\": \"Add\", \"frequency_min\": 20, \"frequency_max\": 15000, \"rows\": 1, \"rotate\": 0}, \"id\": \"strip\", \"is_device\": \"strip\", \"part_of\": null, \"auto_generated\": false, \"segments\": [[\"strip\", 0, 19, false]], \"pixel_count\": 20, \"active\": false, \"streaming\": false, \"last_effect\": null, \"effect\": {}}, \"shelf\": {\"config\": {\"name\": \"Shelf\", \"mapping\": \"span\", \"complex_segments\": false, \"grouping\": 1, \"icon_name\": \"mdi:led-strip-variant\", \"max_brightness\": 1.0, \"center_offset\": 0, \"preview_only\": false, \"transition_time\": 0.4, \"transition_mode\": \"Add\", \"frequency_min\": 20, \"frequency_max\": 15000, \"rows\": 1, \"rotate\": 0}, \"id\": \"shelf\", \"is_device\": false, \"part_of\": null, \"auto_generated\": false, \"segments\": [[\"strip\", 0, 4, false], [\"desk-lamp\", 0, 4, false]], \"pixel_count\": 10, \"active\": false, \"streaming\": false, \"last_effect\": null, \"effect\": {}}}, \"paused\": false}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices/nope",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Device with ID nope not found\"}}"
+  },
+  {
+    "stored": [
+      {
+        "id": "desk-lamp",
+        "type": "dummy",
+        "config": {
+          "name": "Desk",
+          "pixel_count": 10
+        }
+      },
+      {
+        "id": "strip",
+        "type": "ddp",
+        "config": {
+          "name": "Strip",
+          "ip_address": "127.0.0.3",
+          "pixel_count": 20
+        }
+      },
+      {
+        "id": "attic",
+        "type": "ddp",
+        "config": {
+          "name": "Attic",
+          "ip_address": "gone.invalid"
+        }
+      },
+      {
+        "id": "garage",
+        "type": "ddp",
+        "config": {
+          "name": "Garage",
+          "ip_address": "127.0.0.6"
+        }
+      },
+      {
+        "id": "tree",
+        "type": "e131",
+        "config": {
+          "name": "Tree",
+          "transmission": "multicast",
+          "universe": 1
+        }
+      },
+      {
+        "id": "arch",
+        "type": "e131",
+        "config": {
+          "name": "Arch",
+          "transmission": "multicast",
+          "universe": 10
+        }
+      }
+    ],
+    "save_requested": false
+  }
+]

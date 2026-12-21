@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import datetime
+import glob
 import json
 import logging
 import os
@@ -11,17 +12,21 @@ import stat
 import tempfile
 import threading
 from collections.abc import AsyncIterator, Iterable, Iterator
+from pathlib import Path
 
 from ledfx.configuration.lenient import lenient_validate
+from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     run_migrations,
-    schema_version_of,
+    schema_version_on_disk,
 )
+from ledfx.configuration.migrations.new_ids import recovery_with_new_ids
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
-from ledfx.consts import LEGACY_CONFIGURATION_VERSION
-from ledfx.fsutil import fsync_directory
+from ledfx.consts import LEGACY_CONFIGURATION_VERSION, SILENCE_RECOVERY_FILE_NAME
+from ledfx.fsutil import fsync_directory, write_atomically
 from ledfx.loop_thread import assert_loop_thread, on_loop_thread
 
 _LOGGER = logging.getLogger(__name__)
@@ -29,6 +34,11 @@ _LOGGER = logging.getLogger(__name__)
 CONFIG_FILE_NAME = "config.json"
 QUARANTINE_FILE_NAME = "config.quarantine.jsonl"
 SAVE_DELAY_SECONDS = 1.0
+
+# Text that was cut in the middle of an emoji holds half of it, which UTF-8 has
+# no bytes for. Python then writes "\ud83d", which is also how JSON spells it,
+# so it reads back the same.
+_HALF_AN_EMOJI_AS_JSON = "backslashreplace"
 
 BACKUP_REASONS = {
     "DECODE": "config.json is not valid JSON.",
@@ -41,11 +51,39 @@ BACKUP_REASONS = {
 }
 
 
+def _newest_backup_if_same(config_dir: str, reason: str) -> str | None:
+    """The newest backup made for reason, if it holds what config.json does."""
+    # The names hold the time, so they sort from old to new.
+    prefix = os.path.join(glob.escape(config_dir), f"config_backup_{reason}_")
+    newest = max(glob.glob(f"{prefix}*.json"), default=None)
+    if newest is None:
+        return None
+    try:
+        # Read both every time: filecmp.cmp caches its answer by size and file
+        # time, and Windows can give two quick writes the same time.
+        config = Path(config_dir, CONFIG_FILE_NAME).read_bytes()
+        return newest if Path(newest).read_bytes() == config else None
+    except OSError:  # one of them can't be read: make a new backup
+        return None
+
+
 def backup_config_file(config_dir: str, reason: str, move: bool = False) -> str | None:
-    """Copy (or move) config.json to a collision-proof backup; return its path."""
+    """Copy (or move) config.json to a collision-proof backup; return its path.
+
+    No second copy is made of the same content for the same reason: a config
+    that can't be loaded would otherwise get one at every start."""
     source = os.path.join(config_dir, CONFIG_FILE_NAME)
     if not os.path.exists(source):
         return None
+    if not move:
+        existing = _newest_backup_if_same(config_dir, reason)
+        if existing is not None:
+            _LOGGER.warning(
+                "%s It is backed up already: %s",
+                BACKUP_REASONS.get(reason, ""),
+                existing,
+            )
+            return existing
     stamp = datetime.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     base = os.path.join(config_dir, f"config_backup_{reason}_{stamp}")
     dest = f"{base}.json"
@@ -96,6 +134,12 @@ class _OpenTransaction:
         """Give every remembered entry its copied contents, in place."""
         for entry, copy in zip(self._entries, self._copies, strict=True):
             _put_back_fields(entry, copy)
+
+
+def _is_a_virtual_entry(path: str) -> bool:
+    """Whether a quarantine record's path is a whole virtual: "virtuals.3"."""
+    section, _, index = path.partition(".")
+    return section == "virtuals" and index.isdigit()
 
 
 def _put_back_fields(entry: VirtualEntry, copy: VirtualEntry) -> None:
@@ -169,15 +213,18 @@ class ConfigStore:
             )
             return store
 
-        version = schema_version_of(raw)
+        version = schema_version_on_disk(raw)
         migrated = False
         backup_failed = False
+        backup: str | None = None
+        report = MigrationReport()
         if version > CURRENT_SCHEMA_VERSION:
             backup_failed = store.backup("DOWNGRADE") is None
         elif version < CURRENT_SCHEMA_VERSION:
-            backup_failed = store.backup("VERSION") is None
+            backup = store.backup("VERSION")
+            backup_failed = backup is None
             try:
-                raw = run_migrations(raw, version)
+                raw = run_migrations(raw, version, report)
             except Exception as err:  # nothing may reach disk after a failed migration
                 _LOGGER.exception("Config migration failed.")
                 store._enter_safe_mode(
@@ -192,14 +239,14 @@ class ConfigStore:
                 "changes will not be saved"
             )
             _LOGGER.error(store.error)
-        # Also after a downgrade and re-upgrade: old builds write hosts back but keep
-        # schema_version 2, so the v2 step alone would not strip it.
         strip_envelope(raw)
         config = lenient_validate(LedFxConfig, raw, "", store.quarantine)
         if config is None:
             store._enter_safe_mode(None, "config.json is not a LedFx config")
             return store
         store.data = config
+        if not backup_failed and not report.is_empty:
+            store._store_report(report, version, backup)
         # No VERSION/DOWNGRADE backup was taken, and the rewrite below drops the
         # invalid entries; keep the original file first. That includes values
         # whose quarantine record could not be written: the file is then their
@@ -230,6 +277,37 @@ class ConfigStore:
             message,
         )
 
+    def _store_report(
+        self, report: MigrationReport, from_version: int, backup: str | None
+    ) -> None:
+        """Write the report of the migration at load, and give the silence
+        scene's file the new ids. Without them on disk, config.json must not
+        change either: the next start migrates it again, to the same ids."""
+        try:
+            self.data.migration_report = write_report(
+                self.config_dir, report, from_version, backup
+            )
+            self._migrate_silence_recovery(report)
+        except (OSError, ValueError) as err:
+            self.error = (
+                f"The report of the config upgrade could not be written ({err}); "
+                "changes will not be saved"
+            )
+            _LOGGER.error(self.error)
+
+    def _migrate_silence_recovery(self, report: MigrationReport) -> None:
+        """A file that can't be read stays, for SilenceSceneController to
+        report."""
+        path = os.path.join(self.config_dir, SILENCE_RECOVERY_FILE_NAME)
+        try:
+            with open(path, encoding="utf-8") as file:
+                snapshot = json.load(file)
+        except (FileNotFoundError, ValueError):
+            return
+        migrated = recovery_with_new_ids(snapshot, report.ids)
+        if migrated != snapshot:
+            write_atomically(path, json.dumps(migrated, separators=(",", ":")))
+
     # ---- side files ----------------------------------------------------
     def backup(self, reason: str) -> str | None:
         return backup_config_file(self.config_dir, reason)
@@ -247,6 +325,7 @@ class ConfigStore:
                 os.path.join(self.config_dir, QUARANTINE_FILE_NAME),
                 "a",
                 encoding="utf-8",
+                errors=_HALF_AN_EMOJI_AS_JSON,
             ) as file:
                 file.write(json.dumps(record, ensure_ascii=False, default=repr) + "\n")
         except OSError as err:
@@ -254,6 +333,34 @@ class ConfigStore:
             _LOGGER.error("Could not write quarantine record: %s", err)
             return
         self.quarantined += 1
+
+    def devices_of_quarantined_virtuals(self) -> set[str]:
+        """The ids of the devices whose own virtual is in the quarantine file,
+        put there at this load or an earlier one. Raises OSError when the
+        file can't be read."""
+        try:
+            with open(
+                os.path.join(self.config_dir, QUARANTINE_FILE_NAME),
+                # The user may have saved it with a byte order mark.
+                encoding="utf-8-sig",
+                errors="replace",
+            ) as file:
+                lines = file.readlines()
+        except FileNotFoundError:
+            return set()
+        device_ids: set[str] = set()
+        for line in lines:
+            try:
+                record = json.loads(line)
+            except ValueError:  # a line the user edited
+                continue
+            match record:
+                case {
+                    "path": str() as path,
+                    "value": {"is_device": str() as device_id},
+                } if _is_a_virtual_entry(path):
+                    device_ids.add(device_id)
+        return device_ids
 
     # ---- saving --------------------------------------------------------
     def serialise(self) -> str:
@@ -283,7 +390,9 @@ class ConfigStore:
                 dir=self.config_dir, prefix=".config.", suffix=".tmp"
             )
             try:
-                with os.fdopen(fd, "w", encoding="utf-8") as file:
+                with os.fdopen(
+                    fd, "w", encoding="utf-8", errors=_HALF_AN_EMOJI_AS_JSON
+                ) as file:
                     file.write(text)
                     file.flush()
                     os.fsync(file.fileno())
@@ -476,6 +585,22 @@ class ConfigStore:
             raise
         finally:
             self._open_transaction = None
+        self.request_save()
+
+    # ---- adding entries --------------------------------------------------
+    def add_device(self, entry: DeviceEntry) -> None:
+        """Store a new device's entry, and ask for a save. The save is
+        debounced, so the entries one add makes are written together.
+        Loop only (with no loop running, the thread that owns the store)."""
+        assert_loop_thread(self._loop)
+        self.data.devices.append(entry)
+        self.request_save()
+
+    def add_virtual(self, entry: VirtualEntry) -> None:
+        """Store a new virtual's entry, and ask for a save, as add_device.
+        Loop only."""
+        assert_loop_thread(self._loop)
+        self.data.virtuals.append(entry)
         self.request_save()
 
     # ---- lookups ---------------------------------------------------------

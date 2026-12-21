@@ -3,26 +3,26 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import json
 import logging
 import os
-import tempfile
 import time
 from enum import Enum
-from typing import TYPE_CHECKING, TypedDict, TypeGuard
+from typing import TYPE_CHECKING, NotRequired, TypedDict, TypeGuard
 
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.consts import SILENCE_RECOVERY_FILE_NAME
+from ledfx.effects import without_missing_virtuals
 from ledfx.events import (
     AudioSourceErrorEvent,
     BaseConfigUpdateEvent,
     Event,
-    SceneDeletedEvent,
     SilenceSceneEnteredEvent,
     SilenceSceneExitedEvent,
 )
-from ledfx.fsutil import fsync_directory
+from ledfx.fsutil import fsync_directory, write_atomically
 from ledfx.playlists import PlaylistRecoveryCheckpoint
+from ledfx.temporary_effects import PreviousEffect
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -41,6 +41,8 @@ class VirtualRecoverySnapshot(TypedDict):
     active: bool
     effect_type: str | None
     effect_config: dict[str, object] | None
+    # Whether the effect ran without being stored. Older journals lack it.
+    runs_unstored: NotRequired[bool]
 
 
 class SilenceRecoverySnapshot(TypedDict, total=False):
@@ -57,9 +59,7 @@ class SilenceSceneController:
 
     def __init__(self, ledfx: LedFxCore) -> None:
         self._ledfx = ledfx
-        self._journal_path = os.path.join(
-            ledfx.config_dir, "silence_scene_recovery.json"
-        )
+        self._journal_path = os.path.join(ledfx.config_dir, SILENCE_RECOVERY_FILE_NAME)
         self._state = "normal"
         self._silent: bool | None = None
         self._timer: asyncio.TimerHandle | None = None
@@ -89,7 +89,6 @@ class SilenceSceneController:
         ):
             ledfx.events.add_listener(self._on_user_operation, event_type)
         ledfx.events.add_listener(self._on_config_update, Event.BASE_CONFIG_UPDATE)
-        ledfx.events.add_listener(self._on_scene_deleted, Event.SCENE_DELETED)
         ledfx.events.add_listener(
             self._on_audio_device_change, Event.AUDIO_INPUT_DEVICE_CHANGED
         )
@@ -373,6 +372,7 @@ class SilenceSceneController:
                 "active": bool(virtual.active),
                 "effect_type": effect_type,
                 "effect_config": effect_config,
+                "runs_unstored": getattr(effect, "runs_unstored", False),
             }
         return captured
 
@@ -399,8 +399,17 @@ class SilenceSceneController:
                         config = self._ledfx.effects.validate_config(
                             effect_type, effect_config
                         )
-                        self._ledfx.virtuals.set_effect(
-                            VirtualIdStr(virtual_id), effect_type, config, store=False
+                        # A virtual it names may have been deleted meanwhile.
+                        config = without_missing_virtuals(
+                            config, self._ledfx.virtuals.ids()
+                        )
+                        self._ledfx.virtuals.bring_back_effect(
+                            VirtualIdStr(virtual_id),
+                            PreviousEffect(
+                                type=effect_type,
+                                config=config,
+                                runs_unstored=saved.get("runs_unstored", False),
+                            ),
                         )
                     else:
                         self._ledfx.virtuals.clear_effect(
@@ -416,7 +425,12 @@ class SilenceSceneController:
                     complete = False
 
         playlist = snapshot.get("playlist", {"active": False})
-        if playlist.get("active"):
+        playlist_id = playlist.get("playlist_id")
+        if playlist.get("active") and playlist_id not in self._ledfx.playlists.ids():
+            _LOGGER.warning(
+                "Recovery snapshot references missing playlist %s", playlist_id
+            )
+        elif playlist.get("active"):
             try:
                 with self._ledfx.events.automated():
                     if not await self._ledfx.playlists.restore_checkpoint(playlist):
@@ -508,6 +522,8 @@ class SilenceSceneController:
                 return False
             if effect_config is not None and not isinstance(effect_config, dict):
                 return False
+            if not isinstance(saved.get("runs_unstored", False), bool):
+                return False
         if not isinstance(playlist.get("active"), bool):
             return False
         if playlist["active"]:
@@ -543,22 +559,9 @@ class SilenceSceneController:
         return True
 
     def _write_journal(self, snapshot: SilenceRecoverySnapshot) -> bool:
-        directory = os.path.dirname(self._journal_path)
         try:
-            fd, temporary = tempfile.mkstemp(
-                dir=directory, prefix=".silence-scene.", suffix=".tmp"
-            )
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as file:
-                    json.dump(snapshot, file, separators=(",", ":"), allow_nan=False)
-                    file.flush()
-                    os.fsync(file.fileno())
-                os.replace(temporary, self._journal_path)
-                fsync_directory(directory)
-            except BaseException:
-                with contextlib.suppress(OSError):
-                    os.unlink(temporary)
-                raise
+            text = json.dumps(snapshot, separators=(",", ":"), allow_nan=False)
+            write_atomically(self._journal_path, text)
             return True
         except (OSError, TypeError, ValueError) as err:
             _LOGGER.error("Failed to persist silence recovery snapshot: %s", err)
@@ -663,18 +666,6 @@ class SilenceSceneController:
                 self._operation = None
         if restored and self._state == "normal" and self._silent is True:
             self._handle_activity(False, "configuration")
-
-    def _on_scene_deleted(self, event: SceneDeletedEvent) -> None:
-        if event.scene_id != self._ledfx.config.silence_scene.scene_id:
-            return
-        self._cancel_timer()
-        if self._state == "silence_pending":
-            self._set_state("normal")
-            return
-        if self._state in ("silence_active", "activating"):
-            if self._operation and not self._operation.done():
-                self._operation.cancel()
-            self._operation = asyncio.create_task(self._restore_for_config_change())
 
     def _on_audio_device_change(self, _event) -> None:
         self.report_source_unknown("audio_source_changed")

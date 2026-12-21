@@ -9,9 +9,11 @@ from pathlib import Path
 import pytest
 
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import (
     DeviceEntry,
     EffectEntry,
+    Scene,
     VirtualConfig,
     VirtualEntry,
 )
@@ -95,7 +97,7 @@ def test_failed_migration_enters_safe_mode(
     _write(tmp_path, {"configuration_version": "1.0.0", "devices": "broken"})
 
     def boom(
-        raw: dict[str, object], from_version: int | None = None
+        raw: dict[str, object], from_version: int, report: MigrationReport
     ) -> dict[str, object]:
         raise RuntimeError("step failed")
 
@@ -146,6 +148,32 @@ def test_unwritable_quarantine_backs_up_before_repairing(tmp_path: Path) -> None
     (backup,) = _backups(tmp_path, "QUARANTINE")
     assert json.loads((tmp_path / backup).read_text())["port"] == "nope"
     assert json.loads((tmp_path / "config.json").read_text())["port"] == 8888
+
+
+# What is left of an emoji when text is cut in the middle of it. JSON can hold
+# it, as "\\ud83d", but UTF-8 can't.
+HALF_AN_EMOJI = "\ud83d"
+
+
+def test_a_quarantined_value_may_hold_half_an_emoji(tmp_path: Path) -> None:
+    device = {"id": "no-type", "config": {"name": f"灯 {HALF_AN_EMOJI}"}}
+    _write(tmp_path, {"schema_version": CURRENT_SCHEMA_VERSION, "devices": [device]})
+    store = ConfigStore.load(str(tmp_path))
+    assert store.error is None and store.quarantined == 1
+    (line,) = (tmp_path / QUARANTINE_FILE_NAME).read_text(encoding="utf-8").splitlines()
+    assert json.loads(line)["value"] == device
+    assert "灯" in line
+
+
+def test_half_an_emoji_in_a_name_stops_no_save(tmp_path: Path) -> None:
+    store = ConfigStore.load(str(tmp_path))
+    name = f'灯 \\{HALF_AN_EMOJI}"'
+    store.data.scenes["party"] = Scene(name=name)
+    store.data.port = 9999
+    assert store.save_now()
+    assert "灯" in (tmp_path / "config.json").read_text(encoding="utf-8")
+    reloaded = ConfigStore.load(str(tmp_path)).data
+    assert (reloaded.scenes["party"].name, reloaded.port) == (name, 9999)
 
 
 def test_unwritable_quarantine_and_backup_never_overwrites(
@@ -199,9 +227,65 @@ def test_quarantine_during_migration_takes_no_second_backup(tmp_path: Path) -> N
 
 
 def test_backup_names_never_collide(tmp_path: Path) -> None:
-    _write(tmp_path, {"port": 1})
-    names = {backup_config_file(str(tmp_path), "IMPORT") for _ in range(3)}
+    names: set[str | None] = set()
+    for port in (1, 2, 3):
+        _write(tmp_path, {"port": port})
+        names.add(backup_config_file(str(tmp_path), "IMPORT"))
     assert len(names) == 3
+
+
+def test_a_config_that_cannot_be_loaded_is_backed_up_once(tmp_path: Path) -> None:
+    """Each start finds the same file, until the user repairs it."""
+    _write(tmp_path, "{not json")
+    for _start in range(3):
+        assert ConfigStore.load(str(tmp_path)).error is not None
+    assert len(_backups(tmp_path, "DECODE")) == 1
+
+    _write(tmp_path, "{still not json")
+    ConfigStore.load(str(tmp_path))
+    assert len(_backups(tmp_path, "DECODE")) == 2
+
+
+def test_a_backup_is_skipped_only_when_the_newest_has_the_same_content(
+    tmp_path: Path,
+) -> None:
+    _write(tmp_path, {"port": 1})
+    first = backup_config_file(str(tmp_path), "IMPORT")
+    assert first is not None
+    assert backup_config_file(str(tmp_path), "IMPORT") == first
+
+    # Another reason gets its own file, under the name the docs give.
+    assert backup_config_file(str(tmp_path), "DELETE") != first
+    assert len(_backups(tmp_path, "DELETE")) == 1
+
+    _write(tmp_path, {"port": 2})
+    backup_config_file(str(tmp_path), "IMPORT")
+    _write(tmp_path, {"port": 1})
+    backup_config_file(str(tmp_path), "IMPORT")
+    assert len(_backups(tmp_path, "IMPORT")) == 3
+
+
+def test_a_change_the_file_times_do_not_show_is_backed_up(tmp_path: Path) -> None:
+    """Windows can give two quick writes the same time; the sizes match too."""
+    config = tmp_path / "config.json"
+    for port in (1, 2):
+        _write(tmp_path, {"port": port})
+        os.utime(config, (1_000_000_000, 1_000_000_000))
+        # The second call compares config.json with the backup just made.
+        for _ in range(2):
+            backup = backup_config_file(str(tmp_path), "IMPORT")
+            assert backup is not None
+            os.utime(backup, (1_000_000_000, 1_000_000_000))
+            assert Path(backup).read_bytes() == config.read_bytes()
+    assert len(_backups(tmp_path, "IMPORT")) == 2
+
+
+def test_a_damaged_newest_backup_is_not_counted(tmp_path: Path) -> None:
+    _write(tmp_path, {"port": 1})
+    (tmp_path / "config_backup_IMPORT_20990101-000000.json").mkdir()
+    backup = backup_config_file(str(tmp_path), "IMPORT")
+    assert backup is not None
+    assert json.loads(Path(backup).read_text()) == {"port": 1}
 
 
 def test_backup_move_removes_original(tmp_path: Path) -> None:
@@ -375,6 +459,50 @@ def test_runtime_keys_after_downgrade_round_trip_are_dropped_silently(
     store = ConfigStore.load(str(tmp_path))
     assert store.data.port == 9
     assert not (tmp_path / QUARANTINE_FILE_NAME).exists()
+
+
+def test_a_config_that_2_1_9_wrote_is_migrated_whatever_its_version(
+    tmp_path: Path,
+) -> None:
+    """2.1.9 started on a config of this release. It keeps the schema_version
+    and writes its own formats: a Spotify trigger in the scene, and the E1.31
+    address "multicast"."""
+    _write(
+        tmp_path,
+        {
+            "schema_version": CURRENT_SCHEMA_VERSION,
+            "configuration_version": "2.3.6",
+            "hosts": ["192.0.2.2"],
+            "devices": [
+                {
+                    "id": "strip",
+                    "type": "e131",
+                    "config": {"name": "Strip", "ip_address": "multicast"},
+                }
+            ],
+            "scenes": {"s1": {"name": "S1", "virtuals": {}, "a-5": ["a", "A", 5]}},
+            "integrations": [
+                {
+                    "id": "spotify",
+                    "type": "spotify",
+                    "data": {"s1": {"b-7": ["b", "B", 7]}},
+                }
+            ],
+        },
+    )
+    store = ConfigStore.load(str(tmp_path))
+    assert store.error is None
+    assert not (tmp_path / QUARANTINE_FILE_NAME).exists()
+    assert len(_backups(tmp_path, "VERSION")) == 1
+    assert store.data.devices[0].config == {
+        "name": "Strip",
+        "transmission": "multicast",
+    }
+    triggers = {"a-5": ["a", "A", 5], "b-7": ["b", "B", 7]}
+    assert store.data.integrations[0].data == {"s1": triggers}
+    # The file is this release's again, so the next start migrates nothing.
+    ConfigStore.load(str(tmp_path))
+    assert len(_backups(tmp_path, "VERSION")) == 1
 
 
 def test_legacy_spotify_triggers_load_without_quarantine(tmp_path: Path) -> None:
@@ -780,3 +908,38 @@ def test_save_requests_from_another_thread_are_not_deferred(
         thread.join()
         assert len(written) == 1
     assert len(written) == 2
+
+
+# ---- adding entries ------------------------------------------------------
+
+
+def test_an_added_device_is_stored_and_saved(tmp_path: Path) -> None:
+    store = _store_with_virtuals(tmp_path)
+    store.add_device(DeviceEntry(id="strip", type="dummy", config={"name": "Strip"}))
+    entry = store.device_entry("strip")
+    assert entry is not None and entry.config["name"] == "Strip"
+    # With no loop running, the save is written at once.
+    reloaded = ConfigStore.load(str(tmp_path))
+    assert reloaded.device_entry("strip") is not None
+
+
+def test_an_added_virtual_is_stored_and_saved(tmp_path: Path) -> None:
+    store = _store_with_virtuals(tmp_path)
+    store.add_virtual(VirtualEntry(id="c", config=VirtualConfig(name="C")))
+    assert _virtual(store, "c").config.name == "C"
+    reloaded = ConfigStore.load(str(tmp_path))
+    assert reloaded.virtual_entry("c") is not None
+
+
+def test_entries_are_added_on_the_loop_only(tmp_path: Path) -> None:
+    store = _store_with_virtuals(tmp_path)
+    with loop_running_in_another_thread() as running:
+        store.attach_loop(running.loop)
+        with pytest.raises(RuntimeError, match="event loop thread"):
+            store.add_device(
+                DeviceEntry(id="strip", type="dummy", config={"name": "Strip"})
+            )
+        with pytest.raises(RuntimeError, match="event loop thread"):
+            store.add_virtual(VirtualEntry(id="c", config=VirtualConfig(name="C")))
+    assert store.device_entry("strip") is None
+    assert store.virtual_entry("c") is None

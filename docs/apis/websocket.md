@@ -123,6 +123,16 @@ it is never silently lost.
 On a 1013 close, reconnect, subscribe again, and fetch current state
 again over REST.
 
+### Close code 1012 when LedFx stops
+
+When LedFx stops, for a restart or a shutdown, it closes every connection
+with code **1012** (service restart). Wait a few seconds, then reconnect a
+limited number of times: while LedFx stops, it refuses new websockets with
+HTTP status 503, and after a shutdown nothing answers. After
+reconnecting, subscribe again and fetch current state again over REST; the
+`client_id` is a new one. LedFx waits one second for a client to answer the
+close, then drops the connection.
+
 
 ## Websocket client UIDs
 
@@ -693,7 +703,8 @@ is downsampled to at most `visualisation_maxlen` pixels.
 The internal `virtual_update` and `device_update` events fire on every frame
 for in-process listeners only, and cannot be subscribed to over the
 websocket; subscribing to them returns an error. Use `visualisation_update` instead, filtered to one virtual with
-`"event_filter": {"vis_id": "my_virtual_id"}`.
+`"event_filter": {"vis_id": "my_virtual_id"}`. `resource_changed` is refused
+too: it is for the websocket of API v2.
 
 **Payload Example:**
 ```json
@@ -754,8 +765,9 @@ scenes can refetch them.
 - `virtual_id`: Identifier of the removed virtual.
 
 ### device_geometry_changed
-The `device_geometry_changed` event is emitted after a device's config
-changes, and when a matrix device (LIFX, Twinkly Squares) measures its rows.
+The `device_geometry_changed` event is emitted after a device is added or its
+config changes, and when a matrix device (LIFX, Twinkly Squares) measures its
+rows.
 The virtuals on the device are then fitted to it: the device's own virtual
 spans the whole device and takes the measured rows, and other virtuals'
 segments are clamped to the device's pixels. A client showing virtuals can

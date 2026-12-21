@@ -1,0 +1,174 @@
+"""A Zengge (MagicHome, FluxLED) bulb is connected off the event loop
+when its output opens, not when the device is created, and is turned off
+when it stops."""
+
+import asyncio
+import logging
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from unittest.mock import patch
+
+import numpy as np
+import pytest
+
+from ledfx.devices.zengee import ZenggeDevice
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle, use_fast_retries
+
+
+class FakeBulb:
+    """Stands in for flux_led.WifiLedBulb: records the calls it gets."""
+
+    def __init__(self, address: str) -> None:
+        self.address = address
+        self.calls: list[str] = []
+        self.colours: list[tuple[int, int, int]] = []
+        # Raised by setRgb, if set: the connection's retries ran out.
+        self.send_error: OSError | None = None
+        # Raised by turnOn, if set.
+        self.turn_on_error: OSError | None = None
+
+    def turnOn(self) -> None:
+        if self.turn_on_error is not None:
+            raise self.turn_on_error
+        self.calls.append("on")
+
+    def turnOff(self) -> None:
+        self.calls.append("off")
+
+    def setRgb(self, red: int, green: int, blue: int) -> None:
+        if self.send_error is not None:
+            raise self.send_error
+        self.colours.append((red, green, blue))
+
+    def close(self) -> None:
+        self.calls.append("close")
+
+
+class FakeBulbs:
+    """Each bulb a device connects to, and the thread it connected on."""
+
+    def __init__(self) -> None:
+        self.bulbs: list[FakeBulb] = []
+        self.connected_on: list[threading.Thread] = []
+        # Raised by each connect, if set: the bulb cannot be reached.
+        self.connect_error: OSError | None = None
+        # Given to each bulb made from now on: raised by its turnOn.
+        self.turn_on_error: OSError | None = None
+
+    def connect(self, address: str) -> FakeBulb:
+        self.connected_on.append(threading.current_thread())
+        if self.connect_error is not None:
+            raise self.connect_error
+        bulb = FakeBulb(address)
+        bulb.turn_on_error = self.turn_on_error
+        self.bulbs.append(bulb)
+        return bulb
+
+
+@contextmanager
+def zengge_bulbs(bulbs: FakeBulbs) -> Iterator[None]:
+    with patch("ledfx.devices.zengee.flux_led.WifiLedBulb", side_effect=bulbs.connect):
+        yield
+
+
+def zengge_device() -> ZenggeDevice:
+    config = ZenggeDevice.Config.model_validate(
+        {"name": "bulb", "ip_address": "127.0.0.1"}
+    )
+    return ZenggeDevice(device_context(), config)
+
+
+async def test_zengge_connects_when_activated_off_the_loop() -> None:
+    bulbs = FakeBulbs()
+    with zengge_bulbs(bulbs):
+        device = zengge_device()
+        assert bulbs.bulbs == []
+        device.activate()
+        await settle(device)
+        device.flush(np.array([[10.0, 20.0, 30.0]]))
+    assert [bulb.address for bulb in bulbs.bulbs] == ["127.0.0.1"]
+    assert bulbs.connected_on != [threading.current_thread()]
+    assert bulbs.bulbs[0].calls == ["on"]
+    assert bulbs.bulbs[0].colours == [(10, 20, 30)]
+    assert device.online
+    await device.async_shutdown()
+
+
+async def test_zengge_turns_the_bulb_off_when_it_stops() -> None:
+    bulbs = FakeBulbs()
+    with zengge_bulbs(bulbs):
+        device = zengge_device()
+        device.activate()
+        await settle(device)
+        device.deactivate()
+        await settle(device)
+        device.flush(np.array([[10.0, 20.0, 30.0]]))
+    assert bulbs.bulbs[0].calls == ["on", "off", "close"]
+    assert bulbs.bulbs[0].colours == []
+
+
+async def test_zengge_a_new_address_turns_the_old_bulb_off_then_connects() -> None:
+    bulbs = FakeBulbs()
+    with zengge_bulbs(bulbs):
+        device = zengge_device()
+        device.activate()
+        await settle(device)
+        device.update_config({"ip_address": "127.0.0.2"})
+        await settle(device)
+    assert [bulb.address for bulb in bulbs.bulbs] == ["127.0.0.1", "127.0.0.2"]
+    assert bulbs.bulbs[0].calls == ["on", "off", "close"]
+    assert bulbs.bulbs[1].calls == ["on"]
+    await device.async_shutdown()
+
+
+async def test_a_zengge_bulb_that_stops_answering_is_reconnected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_fast_retries(monkeypatch)
+    bulbs = FakeBulbs()
+    with zengge_bulbs(bulbs):
+        device = zengge_device()
+        device.activate()
+        await settle(device)
+        bulbs.bulbs[0].send_error = OSError("connection reset")
+        device.flush(np.array([[10.0, 20.0, 30.0]]))
+        async with asyncio.timeout(2):
+            while len(bulbs.bulbs) < 2:
+                await asyncio.sleep(0.01)
+        await settle(device)
+        assert bulbs.bulbs[0].calls[-1] == "close"
+        await device.async_shutdown()
+
+
+async def test_an_unreachable_zengge_bulb_is_not_ready_not_a_bug(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    bulbs = FakeBulbs()
+    bulbs.connect_error = TimeoutError("timed out")
+    with (
+        zengge_bulbs(bulbs),
+        caplog.at_level(logging.WARNING, logger="ledfx.devices"),
+    ):
+        device = zengge_device()
+        device.activate()
+        await settle(device)
+    assert not device.online
+    [warning] = caplog.records
+    assert warning.levelno == logging.WARNING
+    # Not ready, not a bug: no traceback.
+    assert warning.exc_info is None
+    await device.async_shutdown()
+
+
+async def test_a_zengge_bulb_that_does_not_turn_on_is_closed() -> None:
+    bulbs = FakeBulbs()
+    bulbs.turn_on_error = OSError("connection reset")
+    with zengge_bulbs(bulbs):
+        device = zengge_device()
+        device.activate()
+        await settle(device)
+    assert not device.online
+    assert bulbs.bulbs[0].calls == ["close"]
+    await device.async_shutdown()

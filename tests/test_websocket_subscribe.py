@@ -10,7 +10,13 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
-from aiohttp import ClientWebSocketResponse, WSMsgType, web
+from aiohttp import (
+    ClientWebSocketResponse,
+    WSCloseCode,
+    WSMsgType,
+    WSServerHandshakeError,
+    web,
+)
 from aiohttp.test_utils import TestClient, TestServer
 from typing_extensions import override
 
@@ -18,9 +24,10 @@ import ledfx.api.websocket as websocket_module
 from ledfx.api.websocket import (
     MAX_PENDING_MESSAGES,
     WebsocketConnection,
+    WebsocketEndpoint,
     websocket_handlers,
 )
-from ledfx.events import Event, Events
+from ledfx.events import Event, Events, LedFxShutdownEvent
 
 
 def take_control(connection: WebsocketConnection) -> dict[str, object]:
@@ -30,7 +37,7 @@ def take_control(connection: WebsocketConnection) -> dict[str, object]:
 
 
 def make_connection() -> tuple[SimpleNamespace, WebsocketConnection]:
-    core = SimpleNamespace(loop=asyncio.get_running_loop())
+    core = SimpleNamespace(loop=asyncio.get_running_loop(), stopping=False)
     core.events = Events(core)
     return core, WebsocketConnection(core)
 
@@ -71,6 +78,24 @@ def test_raw_pixel_events_are_not_subscribable(event_type: str) -> None:
         1,
         f"Websocket cannot subscribe to {event_type} events - "
         "use visualisation_update instead",
+    )
+
+
+def test_resource_changes_are_for_the_v2_websocket() -> None:
+    # A new kind of message, and v1's messages are frozen.
+    ledfx = MagicMock()
+    conn = WebsocketConnection(ledfx)
+    conn.send_error = MagicMock()
+
+    conn.subscribe_event_handler(
+        {"id": 1, "type": "subscribe_event", "event_type": "resource_changed"}
+    )
+
+    ledfx.events.add_listener.assert_not_called()
+    conn.send_error.assert_called_once_with(
+        1,
+        "Websocket cannot subscribe to resource_changed events - "
+        "use /api/v2/websocket instead",
     )
 
 
@@ -530,6 +555,66 @@ async def test_wire_malformed_request_error_precedes_close(
         assert not sender.cancelled()
     assert connection._listeners == {}
     assert core.events._listeners == {}
+
+
+async def test_wire_close_code_tells_a_client_ledfx_is_restarting() -> None:
+    """The web UI's client (Sockette) reconnects after 1012, but never after
+    1000, 1001 or 1005."""
+    core, connection = make_connection()
+
+    async with wire_client(connection) as (socket, finished):
+        assert (await socket.receive_json())["event_type"] == "client_id"
+        core.stopping = True
+        core.events.fire_event(LedFxShutdownEvent())
+        closed = await socket.receive(timeout=5)
+        await asyncio.wait_for(finished.wait(), timeout=5)
+
+    assert closed.type is WSMsgType.CLOSE
+    assert closed.data == WSCloseCode.SERVICE_RESTART
+
+
+async def test_a_websocket_is_refused_while_ledfx_stops() -> None:
+    """Its shutdown event has already fired, so nothing would close it, and
+    the HTTP server would wait for it."""
+    core, _connection = make_connection()
+    core.stopping = True
+    app = web.Application()
+    app.router.add_get("/websocket", WebsocketEndpoint(core).handler)
+
+    async with TestClient(TestServer(app)) as client:
+        with pytest.raises(WSServerHandshakeError) as refused:
+            await client.ws_connect("/websocket")
+
+    assert refused.value.status == 503
+
+
+async def test_a_websocket_that_was_opening_when_the_stop_began_is_closed() -> None:
+    """The stop can begin after the endpoint's check and before the connection
+    listens for the shutdown event. handle() starts after that check."""
+    core, connection = make_connection()
+    core.stopping = True
+
+    async with wire_client(connection) as (socket, finished):
+        assert (await socket.receive_json())["event_type"] == "client_id"
+        closed = await socket.receive(timeout=5)
+        await asyncio.wait_for(finished.wait(), timeout=5)
+
+    assert closed.type is WSMsgType.CLOSE
+    assert closed.data == WSCloseCode.SERVICE_RESTART
+    assert core.events._listeners == {}
+
+
+async def test_wire_close_code_is_normal_while_ledfx_keeps_running() -> None:
+    _core, connection = make_connection()
+
+    async with wire_client(connection) as (socket, finished):
+        assert (await socket.receive_json())["event_type"] == "client_id"
+        await socket.send_str("not JSON")
+        closed = await socket.receive(timeout=5)
+        await asyncio.wait_for(finished.wait(), timeout=5)
+
+    assert closed.type is WSMsgType.CLOSE
+    assert closed.data == WSCloseCode.OK
 
 
 @pytest.mark.parametrize(

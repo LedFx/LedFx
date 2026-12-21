@@ -105,6 +105,7 @@ lifx_tests = {
                         "online": True,
                         "virtuals": [],
                         "active_virtuals": [],
+                        "own_virtual_id": "ci-lifx-test",
                     },
                 },
             }

@@ -1,3 +1,8 @@
 # Vendored, minified and pinned by sha256 (tests/api_v2/test_scalar_vendored.py):
 # no line-ending conversion on checkout, no text diffs.
 ledfx/api/v2/docs/scalar.standalone.js binary linguist-vendored
+
+# The bundled UI, as its build made it: BUILD_INFO.json pins a file by sha256
+# (tests/test_frontend_bundle.py), and a Windows checkout would change its
+# line endings.
+ledfx_frontend/** -text

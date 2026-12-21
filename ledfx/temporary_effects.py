@@ -13,12 +13,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.effects import Effect
+from ledfx.effects import Effect, settings_without_virtual
 from ledfx.events import EffectCycleCompleteEvent, Event
 from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
 
@@ -35,6 +35,7 @@ class PreviousEffect:
 
     type: str
     config: PluginConfig
+    runs_unstored: bool
 
 
 def effect_to_bring_back(virtual: Virtual) -> PreviousEffect | None:
@@ -44,7 +45,9 @@ def effect_to_bring_back(virtual: Virtual) -> PreviousEffect | None:
     effect = virtual.active_effect
     if not isinstance(effect, Effect):
         return None
-    return PreviousEffect(type=effect.type, config=effect.config)
+    return PreviousEffect(
+        type=effect.type, config=effect.config, runs_unstored=effect.runs_unstored
+    )
 
 
 @dataclass
@@ -141,6 +144,15 @@ class TemporaryEffects:
         )
         self._running[VirtualIdStr(virtual.id)] = temporary
 
+    def restarted(self, virtual: Virtual, effect: Effect) -> None:
+        """effect has just replaced virtual's temporary effect: the same one
+        with other settings. It ends when the first would have, and brings
+        back the same. Does nothing when none runs. Loop only."""
+        assert_loop_thread(self._loop)
+        running = self._running_on(virtual)
+        if running is not None:
+            running.effect = effect
+
     def drop(self, virtual: Virtual) -> None:
         """Forget virtual's temporary effect, bringing nothing back: a
         normal effect replaced it, it was cleared, or the virtual is being
@@ -157,6 +169,22 @@ class TemporaryEffects:
         running = self._running_on(virtual)
         if running is not None:
             self._forget(running)
+
+    def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
+        """virtual_id was deleted: the effects to bring back no longer name
+        it in their settings, which take their defaults. Loop only."""
+        assert_loop_thread(self._loop)
+        for temporary in self._running.values():
+            previous = temporary.previous
+            if previous is None:
+                continue
+            changes = settings_without_virtual(
+                type(previous.config), previous.config.as_dict(), virtual_id
+            )
+            if changes:
+                temporary.previous = replace(
+                    previous, config=previous.config.with_values(**changes)
+                )
 
     def set_resume_active(self, virtual: Virtual, active: bool) -> None:
         """virtual was paused or resumed while its temporary effect runs:

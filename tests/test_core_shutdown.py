@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from typing_extensions import override
 
+from ledfx.audio_service import AudioService
 from ledfx.core import LedFxCore
 from ledfx.http_manager import HttpServer
 from ledfx.log_queue import LogQueue
@@ -22,6 +23,7 @@ def _core() -> LedFxCore:
     core.preview_sampler = MagicMock()
     core._smtc_now_playing = None
     core._mpris_now_playing = None
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()

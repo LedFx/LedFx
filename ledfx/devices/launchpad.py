@@ -1,99 +1,156 @@
 import logging
+from dataclasses import dataclass
+from typing import Annotated
 
-from numpy import zeros
+import numpy as np
+from numpy.typing import NDArray
 from pydantic import Field
-from typing_extensions import override
+from typing_extensions import TypedDict, override
 
 import ledfx.devices.launchpad_lib as launchpad
-from ledfx.configuration.fields import X_REQUIRED
+from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import MidiDevice, SubVirtual
+from ledfx.devices import Device, SubVirtual
+from ledfx.devices.context import DeviceContext
+from ledfx.devices.output_supervisor import (
+    OpenAttempt,
+    OutputLost,
+    OutputNotReady,
+    OutputUnsupported,
+)
 
 # import timeit
 
 
 _LOGGER = logging.getLogger(__name__)
 
+# A pad group: its name, icon, pixel ranges and rows.
+Segment = tuple[str, str, list[list[int]], int]
+
+
+@dataclass(frozen=True)
+class LaunchpadModel:
+    """A Launchpad LedFx can drive, and how its MIDI ports are found."""
+
+    name: str
+    # Found in the MIDI port names.
+    search: str
+    # Which of the matching ports.
+    number: int
+    pad: launchpad.LaunchpadBase
+
+
 launchpads = [
-    {
-        "name": "Launchpad Mk2",
-        "search": "mk2",
-        "number": 0,
-        "class": launchpad.LaunchpadMk2(),
-    },
-    {
-        "name": "Launchpad Mini Mk3",
-        "search": "minimk3",
-        "number": 1,
-        "class": launchpad.LaunchpadMiniMk3(),
-    },
-    {
-        "name": "Launchpad Pro Mk3",
-        "search": "promk3",
-        "number": 0,
-        "class": launchpad.LaunchpadProMk3(),
-    },
-    {
-        "name": "Launchpad Pro",
-        "search": "pad pro",
-        "number": 0,
-        "class": launchpad.LaunchpadPro(),
-    },
-    {
-        "name": "Launchpad X",
-        "search": "launchpad X",
-        "number": 1,
-        "class": launchpad.LaunchpadLPX(),
-    },
-    {
-        "name": "Launchpad X",
-        "search": "LPX",
-        "number": 1,
-        "class": launchpad.LaunchpadLPX(),
-    },
-    {
-        "name": "Launchpad S",
-        "search": "Launchpad S",
-        "number": 0,
-        "class": launchpad.LaunchpadS(),
-    },
+    LaunchpadModel("Launchpad Mk2", "mk2", 0, launchpad.LaunchpadMk2()),
+    LaunchpadModel("Launchpad Mini Mk3", "minimk3", 1, launchpad.LaunchpadMiniMk3()),
+    LaunchpadModel("Launchpad Pro Mk3", "promk3", 0, launchpad.LaunchpadProMk3()),
+    LaunchpadModel("Launchpad Pro", "pad pro", 0, launchpad.LaunchpadPro()),
+    LaunchpadModel("Launchpad X", "launchpad X", 1, launchpad.LaunchpadLPX()),
+    LaunchpadModel("Launchpad X", "LPX", 1, launchpad.LaunchpadLPX()),
+    LaunchpadModel("Launchpad S", "Launchpad S", 0, launchpad.LaunchpadS()),
 ]
 
 
-def find_launchpad() -> dict:
-    lp = launchpad.LaunchpadBase()
-    for pad in launchpads:
+class FoundLaunchpad(TypedDict):
+    """The Launchpad find_launchpad found: its size, name and pad groups."""
+
+    pixels: int
+    rows: int
+    name: str
+    segments: list[Segment]
+
+
+def attached_launchpad() -> LaunchpadModel | None:
+    """The first Launchpad whose MIDI ports are present, without opening
+    them. Blocks: run it off the loop."""
+    probe = launchpad.LaunchpadBase()
+    for model in launchpads:
         _LOGGER.info(
-            "Searching for %s on %s with %s",
-            pad["name"],
-            pad["number"],
-            pad["search"],
+            "Searching for %s on %s with %s", model.name, model.number, model.search
         )
-        if lp.Check(pad["number"], pad["search"]):
-            lp = pad["class"]
-            result = lp.layout
-            result["name"] = pad["name"]
-            result["segments"] = lp.segments
-            return result
+        if probe.Check(model.number, model.search):
+            return model
     return None
 
 
-def dump_methods(instance):
-    # List the class's methods
-    _LOGGER.debug(" - Available methods:")
-    for mName in sorted(dir(instance)):
-        if mName.find("__") >= 0:
+def find_launchpad() -> FoundLaunchpad | None:
+    model = attached_launchpad()
+    if model is None:
+        return None
+    return FoundLaunchpad(
+        pixels=model.pad.layout["pixels"],
+        rows=model.pad.layout["rows"],
+        name=model.name,
+        segments=model.pad.segments,
+    )
+
+
+def open_launchpad() -> LaunchpadModel:
+    """Open the attached Launchpad's MIDI ports. Blocks: run it off the
+    loop. Raises OutputNotReady if none is attached or it does not open,
+    and OutputUnsupported if LedFx cannot drive it."""
+    probe = launchpad.Launchpad()
+    for model in launchpads:
+        _LOGGER.info(
+            "Validating %s on %s with %s", model.name, model.number, model.search
+        )
+        if not probe.Check(model.number, model.search):
             continue
+        try:
+            if not model.pad.Open(model.number, model.search):
+                _LOGGER.error(" - %s: ERROR", model.name)
+                raise OutputNotReady(f"{model.name} did not open")
+            _LOGGER.info(" - %s: OK", model.name)
+            if not model.pad.supported:
+                raise OutputUnsupported(f"{model.name} is not supported")
+        except Exception:
+            # Open opens the output port, then the input, then sets a mode:
+            # whichever failed, let go of what did open.
+            model.pad.Close()
+            raise
+        _LOGGER.info(
+            "Launchpad %s device class: %s",
+            model.name,
+            model.pad.__class__.__name__,
+        )
+        return model
+    raise OutputNotReady("no Launchpad is connected")
 
-        if callable(getattr(instance, mName)):
-            _LOGGER.debug("     %s()", mName)
+
+class LaunchpadOutput:
+    """An open Launchpad: each frame is sent to it as MIDI."""
+
+    def __init__(self, model: LaunchpadModel, device: "LaunchpadDevice") -> None:
+        self.model = model
+        # Read for each frame: its alpha_options and diag config.
+        self.device = device
+        self.pixel_count = device.pixel_count
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        config = self.device.config
+        if not self.model.pad.flush(frame, config.alpha_options, config.diag):
+            raise OutputLost(f"Error in Launchpad {self.model.name} flush")
+
+    def close(self) -> None:
+        """Blank the pads, then close the MIDI ports, even if blanking
+        fails. Blocks: run it off the loop."""
+        config = self.device.config
+        try:
+            self.model.pad.flush(
+                np.zeros((self.pixel_count, 3)), config.alpha_options, config.diag
+            )
+        finally:
+            _LOGGER.info("Closing Launchpad")
+            self.model.pad.Close()
 
 
-class LaunchpadDevice(MidiDevice):
+class LaunchpadDevice(Device[LaunchpadOutput]):
     """Launchpad device support"""
 
-    class Config(MidiDevice.Config):
-        pixel_count: int = Field(
+    class Config(Device.Config):
+        # The output blanks the pads it was opened for when it closes: a
+        # new count reopens it, so the old pads are blanked first.
+        pixel_count: Annotated[int, OutputSetting()] = Field(
             81,
             description="Number of individual pixels",
             ge=1,
@@ -116,103 +173,49 @@ class LaunchpadDevice(MidiDevice):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
-        self.lp = None
-        self.lp_name = "unknown"
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self._device_type = "Launchpad"
         _LOGGER.info("Launchpad device created")
 
-    def flush(self, data):
-        success = self.lp.flush(data, self.config.alpha_options, self.config.diag)
-        if not success:
-            _LOGGER.warning(
-                "Error in Launchpad %s flush, setting offline", self.lp_name
-            )
-            self.set_offline()
+    @override
+    async def _connect(self, attempt: OpenAttempt) -> LaunchpadOutput:
+        """Open the attached Launchpad, off the loop: finding its MIDI
+        ports blocks."""
+        model = await self._run_blocking(open_launchpad)
+        return LaunchpadOutput(model, self)
 
-    def activate(self):
-        self.set_class()
-        if self.lp is not None:
-            if self.lp.supported:
-                self._online = True
-                super().activate()
-            else:
-                _LOGGER.warning("Launchpad variant not supported or not connected")
-                self.set_offline()
-        else:
-            self.set_offline()
-
-    def set_class(self):
-        self.lp = launchpad.Launchpad()
-        self.lp_name = self.validate_launchpad()
-
-        if self.lp_name is None:
-            _LOGGER.warning(
-                "Launchpad validation failed class: %s",
-                self.lp.__class__.__name__,
-            )
-            self.lp = None
-        else:
-            _LOGGER.info(
-                "Launchpad %s device class: %s",
-                self.lp_name,
-                self.lp.__class__.__name__,
-            )
-
-    def deactivate(self):
+    @override
+    async def _disconnect(self, output: LaunchpadOutput) -> None:
+        """Blank and close the Launchpad, off the loop: MIDI blocks."""
         _LOGGER.info("Deactivating Launchpad")
-        if self.lp is not None:
-            self.lp.flush(
-                zeros((self.pixel_count, 3)),
-                self.config.alpha_options,
-                self.config.diag,
-            )
-            _LOGGER.info("Closing Launchpad")
-            self.lp.Close()
-            self.lp = None
-        super().deactivate()
+        await self._run_blocking(output.close)
 
     @override
     async def find_sub_virtuals(self) -> list[SubVirtual]:
         """A virtual for each pad group of the Launchpad (create_segments)."""
         _LOGGER.info("Doing post creation things")
+        if not self.config.create_segments:
+            return []
+        # Off the loop: listing the MIDI ports blocks.
+        model = await self._run_blocking(attached_launchpad)
+        if model is None:
+            _LOGGER.warning("No Launchpad available, not creating segments")
+            return []
+        segments = model.pad.segments
+        if len(segments) == 0:
+            _LOGGER.warning("No segments defined in %s", model.pad.__class__.__name__)
+            return []
         sub_virtuals: list[SubVirtual] = []
-        if self.config.create_segments:
-            if self.lp is None:
-                self.set_class()
-            if self.lp is None:
-                _LOGGER.warning("No Launchpad available, not creating segments")
-            elif len(self.lp.segments) == 0:
-                _LOGGER.warning("No segments defined in %s", self.lp.__class__.__name__)
-            else:
-                for name, icon_name, pixel_ranges, rows in self.lp.segments:
-                    sub_virtuals.append(
-                        SubVirtual(
-                            name=name,
-                            icon_name=icon_name,
-                            pixel_ranges=[(start, end) for start, end in pixel_ranges],
-                            rows=rows,
-                        )
-                    )
-        return sub_virtuals
-
-    def validate_launchpad(self) -> str:
-        for pad in launchpads:
-            _LOGGER.info(
-                "Validating %s on %s with %s",
-                pad["name"],
-                pad["number"],
-                pad["search"],
+        for name, icon_name, pixel_ranges, rows in segments:
+            sub_virtuals.append(
+                SubVirtual(
+                    # The pad group's name is fixed per model.
+                    part=name.lower(),
+                    name=name,
+                    icon_name=icon_name,
+                    pixel_ranges=[(start, end) for start, end in pixel_ranges],
+                    rows=rows,
+                )
             )
-
-            if self.lp.Check(pad["number"], pad["search"]):
-                self.lp = pad["class"]
-                if self.lp.Open(pad["number"], pad["search"]):
-                    _LOGGER.info(" - %s: OK", pad["name"])
-                    return pad["name"]
-                else:
-                    _LOGGER.error(" - %s: ERROR", pad["name"])
-                    return None
-        _LOGGER.warning(" validate - No Launchpad available")
-        return None
+        return sub_virtuals

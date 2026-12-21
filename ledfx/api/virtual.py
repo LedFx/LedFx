@@ -19,6 +19,9 @@ def make_virtual_response(virtual: Virtual) -> dict[str, object]:
         "config": virtual.config,
         "id": virtual.id,
         "is_device": virtual.is_device,
+        "part_of": virtual.part_of.model_dump()
+        if virtual.part_of is not None
+        else None,
         "auto_generated": virtual.auto_generated,
         "segments": virtual.segments,
         "pixel_count": virtual.pixel_count,
@@ -133,6 +136,10 @@ class VirtualEndpoint(RestEndpoint):
             )
         except (ValueError, Invalid) as err:
             detail = err.detail if isinstance(err, Invalid) else str(err)
+            if isinstance(err, Invalid) and err.loc[-1] == "device_id":
+                # v1-compat: v1's own wording for an unknown device.
+                device_id = virtual_segments[err.loc[-2]][0]
+                detail = f"Invalid device id: {device_id}"
             error_message = (
                 f"Unable to set virtual segments {virtual_segments}: {detail}"
             )

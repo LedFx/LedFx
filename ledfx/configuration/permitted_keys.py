@@ -1,4 +1,4 @@
-"""Config keys the /api/config endpoints accept per section."""
+"""The settings a client can change, per section (Settings.update)."""
 
 from ledfx.configuration.paths import _default_wled_settings
 
@@ -11,10 +11,10 @@ PERMITTED_KEYS = {
         "onset_method",
         "onset_low_latency",
         "pitch_tolerance",
+        "tempo_method",
         "tempo_range",
         "tempo_bpm",
         "beat_oscillator_source",
-        "beat_advance_ms",
     ),
     "silence_scene": ("enabled", "scene_id", "timeout_seconds"),
     "melbanks": (

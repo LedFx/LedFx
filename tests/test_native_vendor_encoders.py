@@ -1,62 +1,76 @@
 """Actual adapter boundaries retain session ownership and validate before I/O."""
 
-from types import SimpleNamespace
+import asyncio
+from collections.abc import AsyncIterator
+from concurrent.futures import Executor
+from contextlib import asynccontextmanager
+from ipaddress import IPv4Address
 from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
-from ledfx_senders import HueSender, NanoleafSender
+from ledfx_senders import HueSender
 
-from ledfx.devices.adalight import AdalightDevice
-from ledfx.devices.govee import Govee
-from ledfx.devices.hue import HueDevice
+from ledfx.devices.adalight import AdalightOutput
+from ledfx.devices.addresses import Host
+from ledfx.devices.context import DeviceContext
+from ledfx.devices.govee import GoveeOutput
+from ledfx.devices.hue import HueOutput, HueSettings, HueZoneLease, SharedZone
 from ledfx.devices.nanoleaf import NanoleafDevice
-from ledfx.devices.zengee import ZenggeDevice
+from ledfx.devices.twinkly_squares import TwinklySquaresDevice
+from ledfx.devices.zengee import ZenggeOutput
 from ledfx.events import DeviceGeometryChangedEvent
+from tests.test_utilities.device_context import (
+    RecordingEvents,
+    context_of_core,
+    device_context,
+    device_context_parts,
+)
+from tests.test_utilities.device_output import settle
+from tests.test_utilities.fake_nanoleaf import (
+    MOVED_ADDRESS,
+    TOKEN,
+    CaptureNanoleafSenders,
+    FakeNanoleaf,
+    require_moved_address,
+    running_nanoleaf,
+)
 
 
-def govee_device(sock: MagicMock) -> Govee:
-    device = Govee(
-        MagicMock(),
-        Govee.Config.model_validate(
-            {"name": "test", "ip_address": "127.0.0.1", "pixel_count": 1}
-        ),
+def govee_output(sock: MagicMock) -> GoveeOutput:
+    return GoveeOutput(sock, "127.0.0.1", stretch_to_fit=False)
+
+
+def hue_output(sender: HueSender) -> HueOutput:
+    settings = HueSettings(
+        destination=IPv4Address("127.0.0.1"),
+        bridge="127.0.0.1",
+        username="user",
+        psk_identity=b"opaque",
+        client_key=b"key",
+        entertainment_id="00000000-0000-0000-0000-000000000000",
+        channel_ids=(7,),
     )
-    device.udp_server = sock
-    return device
+    return HueOutput(sender, HueZoneLease(settings, SharedZone()))
 
 
-def hue_device(sender: HueSender) -> HueDevice:
-    device = HueDevice(
-        MagicMock(),
-        HueDevice.Config.model_validate(
-            {
-                "name": "test",
-                "ip_address": "127.0.0.1",
-                "group_name": "test",
-                "entertainment_id": "00000000-0000-0000-0000-000000000000",
-                "channel_ids": [7],
-            }
-        ),
-    )
-    device._sender = sender
-    return device
+def rgb_order() -> str:
+    return "RGB"
 
 
 def test_adalight_adapter_preserves_inclusive_count() -> None:
-    device = object.__new__(AdalightDevice)
-    device.serial = MagicMock()
-    device.color_order = "RGB"
-    device.flush(np.array([[1, 2, 3]]))
-    device.serial.write.assert_called_once_with(b"Ada\0\0\x55\1\2\3")
-    assert isinstance(device.serial.write.call_args.args[0], bytes)
+    port = MagicMock()
+    output = AdalightOutput(port, rgb_order)
+    output.send(np.array([[1, 2, 3]]))
+    port.write.assert_called_once_with(b"Ada\0\0\x55\1\2\3")
+    assert isinstance(port.write.call_args.args[0], bytes)
 
 
 def test_govee_invalid_frame_never_reaches_shared_socket() -> None:
     sink = MagicMock()
-    device = govee_device(sink)
+    output = govee_output(sink)
     with pytest.raises(ValueError):
-        device.flush(np.array([[1, 2, np.nan]]))
+        output.send(np.array([[1, 2, np.nan]]))
     sink.sendto.assert_not_called()
     sink.send.assert_not_called()
 
@@ -69,302 +83,239 @@ def test_hue_native_validation_preserves_nonfinite_error_precedence() -> None:
         entertainment_id="00000000-0000-0000-0000-000000000000",
         channel_ids=(7,),
     )
-    device = hue_device(sender)
+    output = hue_output(sender)
     try:
         with pytest.raises(OverflowError):
-            device.flush(np.array([[256, np.inf, 0]]))
-        assert device._sender is sender
+            output.send(np.array([[256, np.inf, 0]]))
         assert not sender.connected
     finally:
         sender.close()
 
 
-def test_hue_flush_passes_array_to_owned_sender() -> None:
+def test_hue_output_passes_the_array_to_its_sender() -> None:
     sender = MagicMock(spec=HueSender)
-    device = hue_device(sender)
+    output = hue_output(sender)
     frame = np.array([[17, 34, 51]])
-    device.flush(frame)
+    output.send(frame)
     sender.send.assert_called_once()
     assert sender.send.call_args.args[0] is frame
-    assert device._sender is sender
     with pytest.raises(TypeError, match="numpy"):
-        device.flush(bytes([1, 2, 3]))  # pyrefly: ignore[bad-argument-type]
+        output.send(bytes([1, 2, 3]))  # pyrefly: ignore[bad-argument-type]
 
 
 def test_zengge_converts_only_first_pixel() -> None:
-    class FirstPixelOnly:
-        def astype(self, dtype: object) -> np.ndarray:
-            raise AssertionError("whole-frame conversion")
-
-        def __getitem__(self, index: int) -> np.ndarray:
-            assert index == 0
-            return np.array([257.9, -1.9, 17.2])
-
-    frame = FirstPixelOnly()
-    device = object.__new__(ZenggeDevice)
-    device.bulb = MagicMock()
-    device.flush(frame)
-    device.bulb.setRgb.assert_called_once_with(1, 255, 17)
+    frame = MagicMock(spec=np.ndarray)
+    frame.astype.side_effect = AssertionError("whole-frame conversion")
+    frame.__getitem__.return_value = np.array([257.9, -1.9, 17.2])
+    bulb = MagicMock()
+    ZenggeOutput(bulb).send(frame)
+    frame.__getitem__.assert_called_once_with(0)
+    bulb.setRgb.assert_called_once_with(1, 255, 17)
 
 
-def test_nanoleaf_udp_uses_native_sender_and_rejects_short_frame() -> None:
-    native = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(7, 9), mode="capture"
-    )
+class FakeDns:
+    """Stands in for look_up: a name in answers resolves to its answer,
+    and an address to itself. The fake panel answers at 127.0.0.1 and
+    at MOVED_ADDRESS (127.0.0.2) where that is a local address."""
+
+    def __init__(self) -> None:
+        self.answers: dict[str, IPv4Address] = {}
+
+    async def look_up(
+        self, host: Host, executor: Executor | None, timeout: float = 3
+    ) -> IPv4Address:
+        if host in self.answers:
+            return self.answers[host]
+        return IPv4Address(host)
+
+
+def nanoleaf_device(
+    panel: FakeNanoleaf, panel_ids: list[int], address: str = "127.0.0.1"
+) -> NanoleafDevice:
     config = NanoleafDevice.Config.model_validate(
         {
             "name": "test",
-            "ip_address": "127.0.0.1",
+            "ip_address": address,
+            "port": panel.port,
+            "auth_token": TOKEN,
             "model": "NL22",
-            "pixel_layout": [{"panelId": 7}, {"panelId": 9}],
-            "pixel_count": 2,
+            "pixel_layout": [{"panelId": panel_id} for panel_id in panel_ids],
+            "pixel_count": len(panel_ids),
         }
     )
-    device = NanoleafDevice(SimpleNamespace(), config)
-    device._sender = native
-    device.flush(np.array([[17, 34, 51], [68, 85, 102]]))
-    assert native._engine.captures()[0][0] == bytes.fromhex(
-        "020701112233000109014455660001"
-    )
-    with pytest.raises(ValueError):
-        device.flush(np.array([[1, 2, 3]]))
-    assert len(native._engine.captures()) == 1
-    native.close()
+    return NanoleafDevice(device_context(), config)
 
 
-def test_nanoleaf_failed_replacement_preserves_live_sender() -> None:
-    config = NanoleafDevice.Config.model_validate(
-        {
-            "name": "test",
-            "ip_address": "127.0.0.1",
-            "model": "NL22",
-            "pixel_layout": [{"panelId": 7}],
-            "pixel_count": 1,
-        }
-    )
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
-    device = NanoleafDevice(core, config)
-    original = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(7,), mode="capture"
-    )
-    device._sender = original
-    device._destination = "127.0.0.1"
-    with (
-        patch(
-            "ledfx.devices.nanoleaf.requests.put",
-            return_value=SimpleNamespace(status_code=200),
-        ),
-        pytest.raises(ValueError),
-    ):
-        device.update_config(
-            {"pixel_layout": [{"panelId": 7}, {"panelId": 7}], "pixel_count": 2}
+@asynccontextmanager
+async def nanoleaf_panel(
+    capture: CaptureNanoleafSenders,
+) -> AsyncIterator[FakeNanoleaf]:
+    async with running_nanoleaf() as panel:
+        with patch("ledfx.devices.nanoleaf.NanoleafSender", side_effect=capture.sender):
+            yield panel
+
+
+async def test_nanoleaf_udp_uses_native_sender_and_rejects_short_frame() -> None:
+    capture = CaptureNanoleafSenders()
+    async with nanoleaf_panel(capture) as panel:
+        device = nanoleaf_device(panel, [7, 9])
+        device.activate()
+        await settle(device)
+        native = capture.senders[0]
+        device.flush(np.array([[17, 34, 51], [68, 85, 102]]))
+        assert native._engine.captures()[0][0] == bytes.fromhex(
+            "020701112233000109014455660001"
         )
-    assert device._sender is original and not original.closed
-    assert device.config.as_dict()["pixel_count"] == 1
-    original.close()
+        with pytest.raises(ValueError):
+            device.flush(np.array([[1, 2, 3]]))
+        assert len(native._engine.captures()) == 1
+        await device.async_shutdown()
+    assert native.closed
+
+
+@pytest.mark.parametrize(
+    ("panel_ids", "refusal"),
+    [
+        pytest.param([7, 7], "unique", id="repeated panel ID"),
+        pytest.param([7, 256], "between 0 and 255", id="panel ID out of range"),
+    ],
+)
+async def test_nanoleaf_rejected_layout_keeps_the_live_sender(
+    panel_ids: list[int], refusal: str
+) -> None:
+    capture = CaptureNanoleafSenders()
+    async with nanoleaf_panel(capture) as panel:
+        device = nanoleaf_device(panel, [7])
+        device.activate()
+        await settle(device)
+        new_layout = [{"panelId": panel_id} for panel_id in panel_ids]
+        with pytest.raises(ValueError, match=refusal):
+            device.update_config(
+                {"pixel_layout": new_layout, "pixel_count": len(panel_ids)}
+            )
+        await settle(device)
+        assert len(capture.senders) == 1 and not capture.senders[0].closed
+        assert device.config.as_dict()["pixel_count"] == 1
+        await device.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    "cleared_layout",
+    [pytest.param([], id="empty layout"), pytest.param(None, id="no layout")],
+)
+async def test_nanoleaf_clearing_the_layout_keeps_the_live_sender(
+    cleared_layout: list[dict[str, int]] | None,
+) -> None:
+    """Regression: once setup has read the panels, an edit that clears the
+    layout is refused, as building the sender refused it on main, so the
+    running output is kept."""
+    capture = CaptureNanoleafSenders()
+    async with nanoleaf_panel(capture) as panel:
+        device = nanoleaf_device(panel, [7])
+        device.activate()
+        await settle(device)
+        with pytest.raises(ValueError, match="cleared"):
+            device.update_config({"pixel_layout": cleared_layout})
+        await settle(device)
+        assert len(capture.senders) == 1 and not capture.senders[0].closed
+        await device.async_shutdown()
+
+
+async def test_nanoleaf_new_address_sends_the_udp_command_there() -> None:
+    capture = CaptureNanoleafSenders()
+    async with nanoleaf_panel(capture) as panel:
+        require_moved_address(panel)
+        device = nanoleaf_device(panel, [7])
+        device.activate()
+        await settle(device)
+        device.update_config({"ip_address": MOVED_ADDRESS})
+        await settle(device)
+        assert [request.host for request in panel.requests] == [
+            f"127.0.0.1:{panel.port}",
+            f"{MOVED_ADDRESS}:{panel.port}",
+        ]
+        first, second = capture.senders
+        assert first.closed and not second.closed
+        await device.async_shutdown()
 
 
 def test_govee_real_flush_keeps_shared_socket_owner() -> None:
     sink = MagicMock()
-    device = govee_device(sink)
-    device.flush(np.array([[17, 34, 51]], dtype=np.uint8))
+    output = govee_output(sink)
+    output.send(np.array([[17, 34, 51]], dtype=np.uint8))
     sink.sendto.assert_called_once_with(
         b'{"msg": {"cmd": "razer", "data": {"pt": "uwD6sAABESIz8A=="}}}',
         ("127.0.0.1", 4003),
     )
-    assert device.udp_server is sink
+    sink.release.assert_not_called()
 
 
-async def test_nanoleaf_dns_failure_stale_result_and_callback_ownership() -> None:
-    import asyncio
-    import threading
-
-    core = MagicMock()
-    core.loop = asyncio.get_running_loop()
-    config = NanoleafDevice.Config.model_validate(
-        {
-            "name": "test",
-            "ip_address": "127.0.0.1",
-            "model": "NL22",
-            "pixel_layout": [{"panelId": 7}],
-            "pixel_count": 1,
-        }
-    )
-    device = NanoleafDevice(core, config)
-    original = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(7,), mode="capture"
-    )
-    device._sender = original
-    device._destination = "127.0.0.1"
-    device._active = True
-    try:
-        with (
-            patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"),
-            patch(
-                "ledfx.devices.nanoleaf.resolve_destination",
-                return_value="127.0.0.2",
-                create=True,
-            ),
-            patch(
-                "ledfx.devices.nanoleaf.NanoleafSender",
-                side_effect=OSError("candidate failed"),
-            ),
-            pytest.raises(OSError, match="candidate failed"),
-        ):
-            await device.resolve_address()
-        assert device._destination == "127.0.0.1"
-        assert device._sender is original and not original.closed
-
-        async def stale(*args: object) -> str:
-            device.deactivate()
-            return "127.0.0.3"
-
-        with (
-            patch("ledfx.devices.resolve_destination", side_effect=stale),
-            patch(
-                "ledfx.devices.nanoleaf.resolve_destination",
-                side_effect=stale,
-                create=True,
-            ),
-        ):
-            await device.resolve_address()
-        assert device._destination == "127.0.0.1"
-        assert device._sender is None and original.closed
-        finished = threading.Event()
-
-        def callback() -> None:
-            def acquire() -> None:
-                with device.lock, device.device_lock:
-                    finished.set()
-
-            worker = threading.Thread(target=acquire)
-            worker.start()
-            assert finished.wait(2)
-            worker.join(2)
-
-        with (
-            patch("ledfx.devices.resolve_destination", return_value="127.0.0.4"),
-            patch(
-                "ledfx.devices.nanoleaf.resolve_destination",
-                return_value="127.0.0.4",
-                create=True,
-            ),
-        ):
-            await device.resolve_address(callback)
-        assert device._destination == "127.0.0.4" and finished.is_set()
-    finally:
-        device.deactivate()
-
-
-def test_nanoleaf_mode_changes_close_only_owned_sessions_and_rollback_rest_failure() -> (
-    None
-):
-    config = NanoleafDevice.Config.model_validate(
-        {
-            "name": "test",
-            "ip_address": "127.0.0.1",
-            "model": "NL22",
-            "pixel_layout": [{"panelId": 7}],
-            "pixel_count": 1,
-        }
-    )
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
-    device = NanoleafDevice(core, config)
-    original = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(7,), mode="capture"
-    )
-    unrelated = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(8,), mode="capture"
-    )
-    candidates: list[NanoleafSender] = []
-
-    def create(
-        *, destination: str, port: int, version: int, panel_ids: tuple[int, ...]
-    ) -> NanoleafSender:
-        candidate = NanoleafSender._test_sender(
-            destination=destination,
-            port=port,
-            version=version,
-            panel_ids=panel_ids,
-            mode="capture",
-        )
-        candidates.append(candidate)
-        return candidate
-
-    device._sender = original
-    device._destination = "127.0.0.1"
-    with (
-        patch.object(device, "_virtuals_objs", list[object]()),
-        patch("ledfx.devices.nanoleaf.NanoleafSender", side_effect=create),
-        patch(
-            "ledfx.devices.nanoleaf.requests.put",
-            return_value=SimpleNamespace(status_code=200),
-        ) as rest,
-    ):
+async def test_nanoleaf_mode_change_closes_the_old_output_first() -> None:
+    capture = CaptureNanoleafSenders()
+    async with nanoleaf_panel(capture) as panel:
+        device = nanoleaf_device(panel, [7])
+        device.activate()
+        await settle(device)
+        udp = capture.senders[0]
         device.update_config({"sync_mode": "TCP"})
-        assert original.closed and device._sender is None and not unrelated.closed
+        await settle(device)
+        assert udp.closed
         device.flush(np.array([[17, 34, 51]]))
-        # The frame waits for the loop, which sends it off the render
-        # thread (tests/test_nanoleaf_tcp_flush.py).
-        rest.assert_not_called()
-        rest.return_value = SimpleNamespace(status_code=400)
-        with pytest.raises(OSError):
-            device.update_config({"sync_mode": "UDP"})
-        assert device.config.sync_mode == "TCP" and device._sender is None
-        assert candidates[-1].closed and not unrelated.closed
-        rest.return_value = SimpleNamespace(status_code=200)
+        await panel.wait_for_frames(1)
+        assert panel.frames == ["1 7 1 17 34 51 0 0"]
         device.update_config({"sync_mode": "UDP"})
-        assert device._sender is candidates[-1] and not candidates[-1].closed
-        device.deactivate()
-        assert candidates[-1].closed and not unrelated.closed
-    unrelated.close()
+        await settle(device)
+        assert panel.history == ["command", "frame", "command"]
+        assert len(capture.senders) == 2 and not capture.senders[1].closed
+        await device.async_shutdown()
+    assert capture.senders[1].closed
 
 
-def test_twinkly_activation_caches_gather_and_preserves_xled_owner() -> None:
-    from ledfx.devices import NetworkedDevice
-    from ledfx.devices.twinkly_squares import TwinklySquaresDevice
+def twinkly_control(coordinates: list[dict[str, int]]) -> MagicMock:
+    """An xled HighControlInterface for a device with LEDs at coordinates."""
+    ctrl = MagicMock()
+    info = MagicMock()
+    info.__getitem__.return_value = len(coordinates)
+    ctrl.get_device_info.return_value = info
+    ctrl.get_led_layout.return_value = {"coordinates": coordinates}
+    return ctrl
 
-    core = MagicMock()
-    core.virtuals = dict[str, object]()
+
+GRID_2X2 = [{"x": 1, "y": 1}, {"x": -1, "y": -1}, {"x": -1, "y": 1}, {"x": 1, "y": -1}]
+
+
+def twinkly_device(context: DeviceContext | None = None) -> TwinklySquaresDevice:
     device = TwinklySquaresDevice(
-        core,
+        context if context is not None else device_context(),
         TwinklySquaresDevice.Config.model_validate(
             {"name": "test", "ip_address": "127.0.0.1", "panel_count": 1}
         ),
     )
-    ctrl = MagicMock()
-    info = MagicMock()
-    info.__getitem__.return_value = 4
-    ctrl.get_device_info.return_value = info
-    ctrl.get_led_layout.return_value = {
-        "coordinates": [
-            {"x": 1, "y": 1},
-            {"x": -1, "y": -1},
-            {"x": -1, "y": 1},
-            {"x": 1, "y": -1},
-        ]
-    }
-    with (
-        patch(
-            "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
-        ),
-        patch.object(NetworkedDevice, "activate"),
+    return device
+
+
+def geometry_reports(events: RecordingEvents) -> list[tuple[str, int | None]]:
+    """The geometry events fired: (device id, rows)."""
+    return [
+        (event.device_id, event.rows)
+        for event in events.fired
+        if isinstance(event, DeviceGeometryChangedEvent)
+    ]
+
+
+async def test_twinkly_streams_in_its_reported_led_order() -> None:
+    parts = device_context_parts()
+    device = twinkly_device(parts.context)
+    ctrl = twinkly_control(GRID_2X2)
+    with patch(
+        "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
     ):
         device.activate()
+        await settle(device)
     # The 2x2 grid's rows go to the VirtualManager, which saves them, after
     # the new size (4 LEDs, not one panel's 64).
-    reports = [
-        call.args[0]
-        for call in core.events.fire_event.call_args_list
-        if isinstance(call.args[0], DeviceGeometryChangedEvent)
-    ]
-    assert [(event.device_id, event.rows) for event in reports] == [
-        (device.id, None),
-        (device.id, 2),
-    ]
-    gather = device._gather
+    assert geometry_reports(parts.events) == [(device.id, None), (device.id, 2)]
+    ctrl.set_mode.assert_called_once_with("rt")
     frame = np.array([[1, 2, 3], [4, 5, 6], [257, -1, 17], [10, 11, 12]])
     device.flush(frame)
     received = ctrl.set_rt_frame_socket.call_args
@@ -372,77 +323,59 @@ def test_twinkly_activation_caches_gather_and_preserves_xled_owner() -> None:
     assert received.args[0].getvalue() == bytes(
         [4, 5, 6, 1, 255, 17, 1, 2, 3, 10, 11, 12]
     )
-    device.flush(frame)
-    assert device._gather is gather
-    assert device.ctrl is ctrl
     with pytest.raises(ValueError):
         device.flush(np.full((4, 3), np.nan))
-    assert ctrl.set_rt_frame_socket.call_count == 2
-    with patch.object(NetworkedDevice, "deactivate"):
-        device.deactivate()
+    assert ctrl.set_rt_frame_socket.call_count == 1
+    device.deactivate()
+    # No HTTP on the caller's thread: the loop switches the device back.
+    ctrl.set_mode.assert_called_once_with("rt")
+    await settle(device)
     ctrl.set_mode.assert_called_with("movie")
-    assert device.ctrl is None and device._gather is None
+    await device.async_shutdown()
 
 
-def test_twinkly_reports_a_detected_pixel_count_as_new_geometry() -> None:
+async def test_twinkly_reports_a_detected_pixel_count_as_new_geometry() -> None:
     """Bug fix (#2210): Twinkly stored the pixel count it detected without
     update_config, so no geometry event fired and its own virtual kept the
     old size. A later config update then put the panels' count back."""
-    from ledfx.devices import NetworkedDevice
-    from ledfx.devices.twinkly_squares import TwinklySquaresDevice
-
-    core = MagicMock()
-    device = TwinklySquaresDevice(
-        core,
-        TwinklySquaresDevice.Config.model_validate(
-            {"name": "test", "ip_address": "127.0.0.1", "panel_count": 1}
-        ),
-    )
+    parts = device_context_parts()
+    device = twinkly_device(parts.context)
     assert device.pixel_count == 64
-    ctrl = MagicMock()
-    info = MagicMock()
-    info.__getitem__.return_value = 4
-    ctrl.get_device_info.return_value = info
-    ctrl.get_led_layout.return_value = {
-        "coordinates": [
-            {"x": 1, "y": 1},
-            {"x": -1, "y": -1},
-            {"x": -1, "y": 1},
-            {"x": 1, "y": -1},
-        ]
-    }
-    with (
-        patch(
-            "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
-        ),
-        patch.object(NetworkedDevice, "activate"),
+    with patch(
+        "ledfx.devices.twinkly_squares.xled.HighControlInterface",
+        return_value=twinkly_control(GRID_2X2),
     ):
         device.activate()
+        await settle(device)
     assert device.pixel_count == 4
-    reports = [
-        call.args[0]
-        for call in core.events.fire_event.call_args_list
-        if isinstance(call.args[0], DeviceGeometryChangedEvent)
-    ]
-    # The size change (rows None: fit the virtuals to the device), then the
-    # grid's rows for the own virtual.
-    assert [(event.device_id, event.rows) for event in reports] == [
-        (device.id, None),
-        (device.id, 2),
-    ]
+    assert geometry_reports(parts.events) == [(device.id, None), (device.id, 2)]
     device.update_config({"name": "renamed"})
     assert device.pixel_count == 4
+    await device.async_shutdown()
 
 
-def test_twinkly_saves_a_detected_pixel_count_in_the_stored_entry() -> None:
+async def test_twinkly_with_a_layout_collision_stays_offline() -> None:
+    device = twinkly_device()
+    ctrl = twinkly_control([{"x": 1, "y": 1}, {"x": 1, "y": 1}, {"x": -1, "y": -1}])
+    with patch(
+        "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
+    ):
+        device.activate()
+        await settle(device)
+    assert not device.online
+    ctrl.set_mode.assert_not_called()
+    await device.async_shutdown()
+
+
+async def test_twinkly_saves_a_detected_pixel_count_in_the_stored_entry() -> None:
     """The LED count Twinkly detects reaches the stored device entry, so it
     is saved, as well as the running config."""
     from ledfx.configuration.models import DeviceEntry
-    from ledfx.devices import NetworkedDevice
-    from ledfx.devices.twinkly_squares import TwinklySquaresDevice
     from tests.test_utilities.fake_ledfx import fake_ledfx
 
     core = fake_ledfx()
+    core.loop = asyncio.get_running_loop()
+    core.thread_executor = None
     stored = {
         "name": "squares",
         "ip_address": "127.0.0.1",
@@ -453,7 +386,7 @@ def test_twinkly_saves_a_detected_pixel_count_in_the_stored_entry() -> None:
         DeviceEntry(id="squares", type="twinkly_squares", config=dict(stored))
     )
     device = TwinklySquaresDevice(
-        core, TwinklySquaresDevice.Config.model_validate(stored)
+        context_of_core(core), TwinklySquaresDevice.Config.model_validate(stored)
     )
     device.__dict__["_id"] = "squares"
     ctrl = MagicMock()
@@ -473,67 +406,43 @@ def test_twinkly_saves_a_detected_pixel_count_in_the_stored_entry() -> None:
         patch(
             "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
         ),
-        patch.object(NetworkedDevice, "activate"),
     ):
         device.activate()
+        await settle(device)
     assert device.pixel_count == 128
     entry = core.config_store.device_entry("squares")
     assert entry is not None
     assert entry.config["pixel_count"] == 128
     core.config_store.request_save.assert_called()
+    await device.async_shutdown()
 
 
 @pytest.mark.parametrize("status", [302, 401, 403, 500])
 @pytest.mark.parametrize("replacement", ["config", "dns"])
-async def test_nanoleaf_rejected_rest_never_replaces_healthy_session(
+async def test_nanoleaf_rejected_streaming_command_closes_its_sender(
     status: int, replacement: str
 ) -> None:
-    import asyncio
-
-    core = MagicMock()
-    core.loop = asyncio.get_running_loop()
-    core.virtuals = dict[str, object]()
-    config = NanoleafDevice.Config.model_validate(
-        {
-            "name": "test",
-            "ip_address": "127.0.0.1",
-            "model": "NL22",
-            "pixel_layout": [{"panelId": 7}],
-            "pixel_count": 1,
-        }
-    )
-    device = NanoleafDevice(core, config)
-    original = NanoleafSender._test_sender(
-        destination="127.0.0.1", port=60222, version=1, panel_ids=(7,), mode="capture"
-    )
-    candidate = NanoleafSender._test_sender(
-        destination="127.0.0.2", port=60222, version=1, panel_ids=(7,), mode="capture"
-    )
-    device._sender, device._destination, device._online = original, "127.0.0.1", True
-    generation = device._generation
-    try:
-        with (
-            patch.object(device, "_virtuals_objs", list[object]()),
-            patch("ledfx.devices.nanoleaf.NanoleafSender", return_value=candidate),
-            patch(
-                "ledfx.devices.nanoleaf.requests.put",
-                return_value=SimpleNamespace(status_code=status),
-            ),
-            patch(
-                "ledfx.devices.nanoleaf.resolve_destination", return_value="127.0.0.2"
-            ),
-            pytest.raises(OSError, match="activation"),
-        ):
+    capture = CaptureNanoleafSenders()
+    dns = FakeDns()
+    dns.answers["panel.local"] = IPv4Address("127.0.0.1")
+    async with nanoleaf_panel(capture) as panel:
+        require_moved_address(panel)
+        device = nanoleaf_device(panel, [7], address="panel.local")
+        with patch("ledfx.devices.context.look_up", dns.look_up):
+            device.activate()
+            await settle(device)
+            original = capture.senders[0]
+            panel.command_status = status
             if replacement == "config":
-                device.update_config({"ip_address": "127.0.0.2"})
+                device.update_config({"ip_address": MOVED_ADDRESS})
             else:
+                dns.answers["panel.local"] = IPv4Address(MOVED_ADDRESS)
                 await device.resolve_address()
-        assert candidate.closed and not original.closed
-        assert device._sender is original and device._destination == "127.0.0.1"
-        assert device.config.ip_address == "127.0.0.1" and device._online
-        assert device._generation == generation
-        device.flush(np.array([[17, 34, 51]]))
-        assert original._engine.captures()[0][0] == bytes.fromhex("0107011122330001")
-    finally:
-        original.close()
-        candidate.close()
+            await settle(device)
+        # Break-before-make: the old session closed for the new address,
+        # and no sender is built for a refused command. Still wanted: it
+        # retries.
+        assert original.closed and len(capture.senders) == 1
+        assert not device.online and device.is_active()
+        assert device.destination == IPv4Address(MOVED_ADDRESS)
+        await device.async_shutdown()

@@ -15,12 +15,15 @@ The `superflux` onset method is not in aubio's own documentation. It is
 log-mel spectral flux with a maximum filter (SuperFlux, Böck and Widmer
 2013), computed causally, and always runs with a 4096-sample window. It
 reports onsets sooner than `hfc` but misses more of them in full mixes. For
-faster onsets on most music, use `hfc` with `onset_low_latency` set to `on`.
+faster onsets on most music, use `hfc`, with `onset_low_latency` on `auto`
+(the default) or `on`.
 
 `onset_low_latency` picks how onsets are confirmed: `on` reports each onset
 on the frame of its peak, 40-60 ms sooner, and `off` waits a few frames to
-confirm it. `auto` (the default) is on for `superflux` and off for the
-other methods, which detect fewer onsets correctly with it on. With it on,
+confirm it. `auto` (the default) is on for every method except `energy`
+and `wphase`, which gain nothing from it, as in aubio-ledfx 0.6.0. With it
+on, `hfc` scores an F of 0.68 (reports within 50 ms) on annotated drums,
+guitar, piano and voice, against 0.28 with it off. With it on,
 LedFx raises the detection threshold for each method and window, so that
 sustained pads and strings do not set off onsets.
 
@@ -34,7 +37,19 @@ it judges a frame unvoiced, and `pitch_tolerance` has no effect on it.
 many frames with no note in them. A saved config keeps the pitch method it
 has.
 
-## Tempo range and beat oscillator
+## Tempo method, range and beat oscillator
+
+`tempo_method` picks how beats are found:
+
+- `default`: aubio's beat tracker.
+- `beatnn`: the same tracker, led by a small neural network that hears beats.
+  It follows most music better, but some songs worse, so try it on yours. The
+  settings page offers it only where the installed aubio-ledfx has it; 0.6.0
+  does not.
+
+A change starts a new beat tracker, which takes a few seconds to find the beat
+again. A config that names a method the installed aubio-ledfx does not have
+keeps it, and LedFx uses `default` and logs an error.
 
 `tempo_range` tells the beat tracker what tempo to expect. aubio prefers
 tempos near 120 bpm, so music far from it can be followed at double or half

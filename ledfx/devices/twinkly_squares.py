@@ -1,21 +1,145 @@
 import io
 import logging
+from collections.abc import Mapping
+from dataclasses import dataclass
+from ipaddress import IPv4Address
 
 import numpy as np
 import xled
 from ledfx_senders.encoders import RGBGather
+from numpy.typing import NDArray
 from pydantic import Field
+from requests import PreparedRequest, Response
+from requests.adapters import HTTPAdapter
+from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import NetworkedDevice, Preparation
+from ledfx.devices.context import DeviceContext
+from ledfx.devices.native_packet import ConnectionlessOutput
+from ledfx.devices.output_supervisor import (
+    OpenAttempt,
+    OutputNotReady,
+    OutputUnsupported,
+)
 from ledfx.events import DeviceGeometryChangedEvent
 
 _LOGGER = logging.getLogger(__name__)
+# LEDs in one 8x8 panel.
+PANEL_LEDS = 64
+# Seconds a request to the device may take to connect, and then to wait
+# for its reply.
+REQUEST_TIMEOUT_S = (3.0, 5.0)
 
 
-class TwinklySquaresDevice(NetworkedDevice):
-    """Twinkly Squares device support"""
+class TimedAdapter(HTTPAdapter):
+    """Sends xled's requests, its login ones included, with
+    REQUEST_TIMEOUT_S: xled gives none a timeout, so a controller that
+    never answers would hang the call for good."""
+
+    @override
+    def send(
+        self,
+        request: PreparedRequest,
+        stream: bool = False,
+        timeout: float | tuple[float, float] | tuple[float, None] | None = None,
+        verify: bool | str = True,
+        cert: bytes | str | tuple[bytes | str, bytes | str] | None = None,
+        proxies: Mapping[str, str] | None = None,
+    ) -> Response:
+        if timeout is None:
+            timeout = REQUEST_TIMEOUT_S
+        return super().send(request, stream, timeout, verify, cert, proxies)
+
+
+def controller(destination: str) -> xled.HighControlInterface:
+    """The HTTP API of the device at destination. Every request made
+    through it can time out, raising requests.Timeout."""
+    ctrl = xled.HighControlInterface(destination)
+    ctrl.session.mount("http://", TimedAdapter())
+    return ctrl
+
+
+def set_mode(ctrl: xled.HighControlInterface, mode: str) -> None:
+    """Set the device's mode. Blocking HTTP. Raises an OSError if the
+    device refuses, which it says in the reply of a request that itself
+    succeeds (HTTP 200)."""
+    ctrl.set_mode(mode).raise_for_status()
+
+
+@dataclass(frozen=True)
+class TwinklyLayout:
+    """What the device reported: its LED coordinates, as a grid."""
+
+    pixel_count: int
+    width: int
+    height: int
+    # Where each LED's colour is in a row-major frame.
+    gather: RGBGather
+
+
+class TwinklyOutput:
+    """A device in real-time mode: each frame goes to its LEDs in the
+    order of its reported layout."""
+
+    def __init__(self, ctrl: xled.HighControlInterface, gather: RGBGather) -> None:
+        self.ctrl = ctrl
+        self.gather = gather
+        # Whether a frame was sent: the first binds the controller's UDP
+        # socket (port 7777), which only closing it lets go of.
+        self.frames_started = False
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        encoded = self.gather.encode(frame)
+        self.frames_started = True
+        # the xled lib supports large packets with version 3, but not persistent sockets
+        self.ctrl.set_rt_frame_socket(io.BytesIO(encoded), version=3)
+
+    def close(self) -> None:
+        """Back to the device's own effects, and let go of the frames'
+        UDP socket even if the device does not answer: a reopen binds the
+        same port. Blocking HTTP: run it in the executor."""
+        try:
+            set_mode(self.ctrl, "movie")
+        finally:
+            if self.frames_started:
+                self.ctrl.udpclient.close()
+
+
+def read_led_coordinates(destination: str) -> NDArray[np.float32]:
+    """The device's LED coordinates, in its own order. Blocking HTTP: run
+    it in the executor."""
+    ctrl = controller(destination)
+    info = ctrl.get_device_info()
+    _LOGGER.debug("Twinkly Squares device info: %s", info.data)
+    coordinates = ctrl.get_led_layout()["coordinates"]
+    if len(coordinates) != info["number_of_led"]:
+        _LOGGER.warning(
+            "Twinkly reports %s LEDs but a layout of %s",
+            info["number_of_led"],
+            len(coordinates),
+        )
+    return np.array([[led["x"], led["y"]] for led in coordinates], dtype=np.float32)
+
+
+def start_real_time(destination: str) -> xled.HighControlInterface:
+    """Switch the device on, to full brightness, in real-time mode.
+    Blocking HTTP: run it in the executor."""
+    ctrl = controller(destination)
+    # Its reply is not checked: it sets the mode "movie", which a device
+    # with no movie may refuse, and real-time mode is what is wanted.
+    ctrl.turn_on()
+    ctrl.set_brightness(100)
+    set_mode(ctrl, "rt")
+    return ctrl
+
+
+class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
+    """Twinkly Squares device support. Its layout is read from the device
+    before each connect (_prepare_at), and gives the pixel count.
+    Frames go over UDP: a send that fails shows the device offline, and
+    the output keeps sending (ConnectionlessOutput)."""
 
     class Config(NetworkedDevice.Config):
         panel_count: int = Field(
@@ -27,100 +151,101 @@ class TwinklySquaresDevice(NetworkedDevice):
 
     config = TypedConfig(Config)
 
-    def __init__(self, ledfx, config):
-        super().__init__(ledfx, config)
+    def __init__(self, context: DeviceContext, config: Config) -> None:
+        super().__init__(context, config)
         self._device_type = "TwinklySquares"
-        self.ctrl = None
-        self._gather: RGBGather | None = None
-        # The LED count the device reported when it last activated, which
-        # wins over the panel count's 64 pixels a panel.
-        self._detected_pixel_count: int | None = None
+        # What the device reported, once it has been probed.
+        self._layout: TwinklyLayout | None = None
+        self.matrix_width = 0
+        self.matrix_height = 0
         self._set_config_values(pixel_count=self._expected_pixel_count())
 
     def _expected_pixel_count(self) -> int:
-        if self._detected_pixel_count is not None:
-            return self._detected_pixel_count
-        return 64 * self.config.panel_count
+        """The LED count the device reported, or 64 a panel until then."""
+        if self._layout is not None:
+            return self._layout.pixel_count
+        return PANEL_LEDS * self.config.panel_count
 
     def config_updated(self, config):
+        super().config_updated(config)
         self._set_config_values(pixel_count=self._expected_pixel_count())
-        return super().config_updated(config)
 
-    def flush(self, data):
-        gather = self._gather
-        if gather is None:
-            raise RuntimeError("Twinkly layout is not active")
-        frame = gather.encode(data)
-        # the xled lib supports large packets with version 3, but not persistent sockets
-        self.ctrl.set_rt_frame_socket(io.BytesIO(frame), version=3)
-
-    def activate(self):
-        self.ctrl = xled.HighControlInterface(self.config.ip_address)
+    @override
+    async def _prepare_at(
+        self, destination: IPv4Address, preparation: Preparation
+    ) -> None:
+        """Read the LED layout, and store the pixel count it gives."""
         try:
-            self.ctrl.turn_on()
-            self.ctrl.set_brightness(100)
-            self.ctrl.set_mode("rt")
-            info = self.ctrl.get_device_info()
-            _LOGGER.debug("Twinkly Squares device %s info: %s", self.name, info.data)
-        except Exception as e:  # noqa: BLE001
-            _LOGGER.warning(
-                "Failed to activate Twinkly Squares device %s: %s",
-                self.name,
-                e,
+            coordinates = await self._run_blocking(
+                read_led_coordinates, str(destination)
             )
-            self.ctrl = None
-            self._gather = None
-            self.set_offline()
+        except (OSError, ValueError, KeyError) as error:
+            raise OutputNotReady(f"could not read its layout: {error}") from error
+        layout = self._layout_from(coordinates)
+        with self.device_lock:
+            if not preparation.is_current():
+                raise OutputNotReady("the config changed while probing")
+            old_pixel_count = self.pixel_count
+            old_layout = self._layout
+            self._layout = layout
+            self.matrix_width = layout.width
+            self.matrix_height = layout.height
+            self._set_config_values(pixel_count=self._expected_pixel_count())
+        # Outside the device locks, as update_config fires it: a new LED
+        # count has the VirtualManager fit the virtuals on this device.
+        if self.pixel_count != old_pixel_count:
+            self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))
+        if old_layout is not None and old_layout.height == layout.height:
+            # Read again, and the same: rows the user set since are kept.
             return
-        self.leds = info["number_of_led"]
-        layout = self.ctrl.get_led_layout()
-        cords = layout["coordinates"]
-        coords_xy = np.array([[c["x"], c["y"]] for c in cords], dtype=np.float32)
+        # The VirtualManager gives the grid's rows to the device's own
+        # virtual and saves them.
+        self._context.events.fire_event(
+            DeviceGeometryChangedEvent(self.id, rows=layout.height)
+        )
 
+    def _layout_from(self, coords_xy: NDArray[np.float32]) -> TwinklyLayout:
         # Calculate actual grid dimensions from coordinate distribution
         x01_temp = (coords_xy[:, 0] + 1.0) * 0.5
         y01_temp = (coords_xy[:, 1] + 1.0) * 0.5
-        actual_width = len(np.unique(np.round(x01_temp * 1000)))
-        actual_height = len(np.unique(np.round(y01_temp * 1000)))
-        _LOGGER.info(
-            "Twinkly grid: %sx%s = %s LEDs",
-            actual_width,
-            actual_height,
-            actual_width * actual_height,
+        width = len(np.unique(np.round(x01_temp * 1000)))
+        height = len(np.unique(np.round(y01_temp * 1000)))
+        _LOGGER.info("Twinkly grid: %sx%s = %s LEDs", width, height, width * height)
+        try:
+            perm = self.build_twinkly_perm(coords_xy, width, height, flip_y=True)
+        except ValueError as error:
+            # Probing again finds the same layout: wait for a config change.
+            raise OutputUnsupported(str(error)) from error
+        gather = RGBGather(tuple(int(index) for index in perm))
+        return TwinklyLayout(len(coords_xy), width, height, gather)
+
+    @override
+    async def _connect_to(
+        self, destination: IPv4Address, attempt: OpenAttempt
+    ) -> ConnectionlessOutput[TwinklyOutput]:
+        with self.device_lock:
+            layout = self._layout
+            # Used for this connect only: panels may be added or moved
+            # before the next one, which reads the layout again.
+            self._prepare_again()
+        if layout is None:
+            raise OutputNotReady("its layout has not been read")
+        try:
+            ctrl = await self._run_blocking(start_real_time, str(destination))
+        except (OSError, ValueError) as error:
+            raise OutputNotReady(f"could not start real-time mode: {error}") from error
+        return ConnectionlessOutput(
+            TwinklyOutput(ctrl, layout.gather), self._supervisor, self.name
         )
 
-        # Cache the matrix dimensions for virtual configuration
-        self.matrix_width = actual_width
-        self.matrix_height = actual_height
-
-        self.perm = self.build_twinkly_perm(
-            coords_xy, actual_width, actual_height, flip_y=True
-        )
-
-        self._gather = RGBGather(tuple(int(index) for index in self.perm))
-
-        # A new LED count goes through update_config, whose geometry event
-        # has the VirtualManager fit the virtuals on this device to it, and
-        # is saved with the device.
-        self._detected_pixel_count = self.leds
-        if self.pixel_count != self.leds:
-            self.update_config({"pixel_count": self.leds})
-            self._save_config()
-
-        # The VirtualManager gives the grid's rows to the device's own
-        # virtual and saves them.
-        self._ledfx.events.fire_event(
-            DeviceGeometryChangedEvent(self.id, rows=self.matrix_height)
-        )
-
-        super().activate()
-
-    def deactivate(self):
-        if self.ctrl:
-            self.ctrl.set_mode("movie")
-        self.ctrl = None
-        self._gather = None
-        return super().deactivate()
+    @override
+    async def _disconnect(self, output: ConnectionlessOutput[TwinklyOutput]) -> None:
+        try:
+            await self._run_blocking(output.close)
+        except (OSError, ValueError) as error:
+            _LOGGER.warning(
+                "Twinkly %s did not leave real-time mode: %s", self.name, error
+            )
 
     def build_twinkly_perm(self, coords_xy, width, height, flip_y=True):
         N = coords_xy.shape[0]

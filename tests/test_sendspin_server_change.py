@@ -6,6 +6,7 @@ closed the stream and decided whether to reopen it from a class-level
 callback list that was always empty, so it never reopened.
 """
 
+import threading
 from collections.abc import Iterator
 from functools import partial
 from unittest.mock import MagicMock
@@ -13,8 +14,13 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.api.sendspin_server import SendspinServerEndpoint
+from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
-from ledfx.effects.audio import SENDSPIN_SERVERS, AudioInputSource
+from ledfx.effects.audio import (
+    SENDSPIN_SERVERS,
+    STREAM_IDLE_SECONDS,
+    AudioInputSource,
+)
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from tests.test_api_validation_responses import _call
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -175,6 +181,52 @@ async def test_removing_the_server_closes_its_stream_for_good(
     assert opened_with(streams, "server_url") == [OLD_URL]
     streams.return_value.close.assert_called_once_with()
     assert not AudioInputSource.stream_active()
+
+
+class SlowClose:
+    """Stands in for a Sendspin stream's close: blocks until let go."""
+
+    def __init__(self) -> None:
+        self.closing = threading.Event()
+        self.let_go = threading.Event()
+
+    def __call__(self) -> None:
+        self.closing.set()
+        self.let_go.wait(timeout=5)
+
+
+async def test_removing_the_old_server_leaves_the_newly_chosen_one_open(
+    streams: MagicMock,
+) -> None:
+    """While the idle stop closes living-room's stream, an effect listens
+    again, the user chooses kitchen and removes living-room. The removal
+    finds living-room in use, but runs after the choice has opened
+    kitchen's stream."""
+    core = make_core(always_on=False)
+    core.audio_service.subscribe(an_effect_callback)
+    core.audio_service.unsubscribe(an_effect_callback)
+    core.loop.run_ready()
+    slow = SlowClose()
+    streams.return_value.close.side_effect = slow
+    core.loop.advance(STREAM_IDLE_SECONDS)
+    executor = threading.Thread(target=core.loop.run_executor_jobs, daemon=True)
+    executor.start()
+    assert slow.closing.wait(timeout=5)
+
+    core.audio_service.subscribe(an_effect_callback)
+    core.audio_service.apply_audio_config(
+        AudioConfig(audio_device=1, audio_device_name="SENDSPIN: kitchen")
+    )
+    _, response = await _call(
+        SendspinServerEndpoint(core), "DELETE", {}, server_id="living-room"
+    )
+    slow.let_go.set()
+    executor.join(timeout=5)
+
+    assert response["status"] == "success", response
+    kitchen_url = SERVERS["kitchen"]["server_url"]
+    assert opened_with(streams, "server_url")[-1] == kitchen_url
+    assert AudioInputSource.stream_active()
 
 
 async def test_the_stream_reports_to_the_audio_service(streams: MagicMock) -> None:

@@ -16,7 +16,9 @@ import time
 import timeit
 from typing import ClassVar
 
+import numpy as np
 import rtmidi
+from numpy.typing import NDArray
 from rtmidi import SystemError as RtmidiSystemError
 from rtmidi.midiutil import open_midiinput, open_midioutput
 
@@ -190,7 +192,8 @@ class LaunchpadBase:
         self.do_once = True
         self.supported = False
 
-    def flush(self, data, alpha, diag):
+    def flush(self, data: NDArray[np.generic], alpha: bool, diag: bool) -> bool:
+        """Send a frame; whether it was sent."""
         if self.do_once:
             _LOGGER.warning("flush not implemented for %s", self.__class__.__name__)
             self.do_once = False
@@ -1947,9 +1950,12 @@ class LaunchpadProMk3(LaunchpadPro):
     # -- Otherwise Launchpad will stuck in programmer mode
     # -------------------------------------------------------------------------------------
     def Close(self):
-        # re-enter Live mode
-        if self.midi.devIn is not None and self.midi.devOut is not None:
-            self.LedSetMode(0)
+        try:
+            # re-enter Live mode
+            if self.midi.devIn is not None and self.midi.devOut is not None:
+                self.LedSetMode(0)
+        finally:
+            super().Close()
 
 
 # ==========================================================================
@@ -2040,8 +2046,8 @@ class LaunchpadS(LaunchpadPro):
         if retval is True:
             _LOGGER.info("Launchpad S ready")
             # no mode set required, at least nothing in the manual
-        # try and clear the leds
-        self.midi.RawWrite(0xB0, 0x00, 0x00)
+            # try and clear the leds
+            self.midi.RawWrite(0xB0, 0x00, 0x00)
         return retval
 
     def LedSetLayout(self, mode):

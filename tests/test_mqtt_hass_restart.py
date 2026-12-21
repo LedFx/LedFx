@@ -1,0 +1,389 @@
+"""Home Assistant starts while LedFx is connected to the broker: it says
+"online" on its status topic, and LedFx announces its entities again."""
+
+import asyncio
+import copy
+import json
+from collections.abc import Callable, Iterator
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+import ledfx.integrations.mqtt_hass as hass_module
+from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.plugin import PluginConfig
+from ledfx.effects.audio import AudioInputSource
+from ledfx.integrations.mqtt_hass import MQTT_HASS, answer_delay
+from ledfx.virtuals import Virtual
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.mqtt_message import mqtt_message
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    cfg,
+    deliver_events,
+    install_virtuals,
+    no_render,
+    stop_virtuals,
+)
+
+
+@pytest.fixture(autouse=True)
+def no_audio_devices(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    # Answer Home Assistant's "online" without a wait.
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.0)
+    with patch.object(AudioInputSource, "input_devices", return_value={}):
+        yield
+
+
+def connected(
+    prefix: str, data: dict[str, object] | None = None
+) -> tuple[MagicMock, MQTT_HASS, MagicMock]:
+    """A core with one virtual, "First", and an integration with this
+    discovery prefix and stored data, connected through the client returned
+    last."""
+    core = fake_ledfx()
+    deliver_events(core)
+    install_virtuals(core)
+    core.scenes.names.return_value = list[str]()  # published as JSON
+    core.scenes.last_activated.return_value = None
+    add_virtual(core, "first", "First", [["strip", 0, 9, False]])
+    config = MQTT_HASS.config_model().model_validate({"name": "HA", "topic": prefix})
+    assert isinstance(config, PluginConfig)
+    integration = MQTT_HASS(core, config, False, data)
+    integration._id = "int_0000000001"
+    client = MagicMock()
+    integration._handle_connect(client)
+    return core, integration, client
+
+
+async def answer_online(
+    integration: MQTT_HASS, client: MagicMock, topic: str = "homeassistant/status"
+) -> None:
+    """Home Assistant says "online", and LedFx answers after its wait."""
+    integration._handle_message(client, mqtt_message(topic, b"online"))
+    # A timer due later than the answer's fires after it.
+    await asyncio.sleep(0.001)
+
+
+def topics_published(client: MagicMock) -> list[str]:
+    return [call.args[0] for call in client.publish.call_args_list]
+
+
+def topics_subscribed(client: MagicMock) -> list[str]:
+    return [call.args[0] for call in client.subscribe.call_args_list]
+
+
+@pytest.mark.parametrize(
+    ("prefix", "status_topic"),
+    [
+        ("homeassistant", "homeassistant/status"),
+        ("ha", "homeassistant/status"),
+        ("ha", "ha/status"),
+    ],
+)
+async def test_every_entity_is_announced_again(prefix: str, status_topic: str) -> None:
+    """Home Assistant's default status topic does not follow its prefix."""
+    _core, integration, client = connected(prefix)
+    assert status_topic in topics_subscribed(client)
+    announcement = topics_published(client)
+    assert f"{prefix}/light/first/config" in announcement
+
+    client.reset_mock()
+    await answer_online(integration, client, status_topic)
+    assert topics_published(client) == announcement
+
+
+async def test_a_virtual_made_since_is_announced_and_can_be_switched() -> None:
+    core, integration, client = connected("homeassistant")
+    add_virtual(core, "second", "Second", [["strip", 10, 19, False]])
+
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert "homeassistant/light/second/config" in topics_published(client)
+    assert topics_subscribed(client) == ["homeassistant/light/second/set"]
+
+
+async def test_a_start_of_home_assistant_subscribes_to_nothing_again() -> None:
+    """The broker sends a topic's retained message with each subscription:
+    a command kept on the broker would be carried out again at each start
+    of Home Assistant."""
+    _core, integration, client = connected("homeassistant")
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert topics_published(client) != []
+    assert topics_subscribed(client) == []
+
+
+async def test_a_new_connection_subscribes_to_everything_again() -> None:
+    """The broker forgets a client's subscriptions when it disconnects."""
+    _core, integration, client = connected("homeassistant")
+    subscribed = topics_subscribed(client)
+    assert "homeassistant/switch/ledfxplay/set" in subscribed
+    client.reset_mock()
+    integration._handle_connect(client)
+    assert topics_subscribed(client) == subscribed
+
+
+async def test_the_broker_keeps_the_states_only() -> None:
+    """Home Assistant subscribes to a state a moment after the announcement,
+    and gets it then. Entities of a LedFx that is gone are not kept."""
+    _core, _integration, client = connected("homeassistant")
+    kept: set[str] = set()
+    not_kept: set[str] = set()
+    for call in client.publish.call_args_list:
+        kind = call.args[0].rpartition("/")[2]
+        if call.kwargs.get("retain"):
+            kept.add(kind)
+        else:
+            not_kept.add(kind)
+    assert kept == {"state", "meta"}
+    assert not_kept == {"config"}
+
+
+def light_states(client: MagicMock) -> list[dict[str, object]]:
+    """The states published for the light "first"."""
+    return [
+        json.loads(call.args[1])
+        for call in client.publish.call_args_list
+        if call.args[0] == "homeassistant/light/first/state"
+    ]
+
+
+async def test_a_light_comes_back_with_its_colour() -> None:
+    core, integration, client = connected("homeassistant")
+    first = VirtualIdStr("first")
+    core.virtuals.set_effect(first, "singleColor", cfg({"color": "#0000ff"}))
+    core.virtuals.set_active(first, False)
+    await asyncio.sleep(0)  # the states these send, before the answer's
+    client.reset_mock()
+    await answer_online(integration, client)
+    stop_virtuals(core)
+    assert light_states(client) == [{"state": "OFF", "color": [0, 0, 255]}]
+
+
+async def test_a_light_has_a_colour_only_while_single_color_runs() -> None:
+    core, _integration, client = connected("homeassistant")
+    first = VirtualIdStr("first")
+    client.reset_mock()
+    core.virtuals.set_effect(first, "singleColor", cfg({"color": "#0000ff"}))
+    await asyncio.sleep(0)
+    in_blue = light_states(client)[-1]
+    core.virtuals.set_effect(first, "rainbow", cfg({}))
+    await asyncio.sleep(0)
+    in_rainbow = light_states(client)[-1]
+    stop_virtuals(core)
+    assert in_blue == {"state": "ON", "color": [0, 0, 255]}
+    assert in_rainbow == {"state": "ON"}
+
+
+async def test_a_cleared_effect_takes_the_colour_along() -> None:
+    core, _integration, client = connected("homeassistant")
+    first = VirtualIdStr("first")
+    core.virtuals.set_effect(first, "singleColor", cfg({"color": "#0000ff"}))
+    await asyncio.sleep(0)
+    client.reset_mock()
+    core.virtuals.clear_effect(first)
+    await asyncio.sleep(0)
+    states = light_states(client)
+    stop_virtuals(core)
+    assert states != []
+    assert "color" not in states[-1]
+
+
+async def test_home_assistant_can_read_a_state_without_a_colour() -> None:
+    """It logs an error for each template that names what isn't there. "None"
+    for all three parts says that the light has no colour."""
+    _core, _integration, client = connected("homeassistant")
+    [announcement] = [
+        json.loads(call.args[1])
+        for call in client.publish.call_args_list
+        if call.args[0] == "homeassistant/light/first/config"
+    ]
+    for position, part in enumerate(("red", "green", "blue")):
+        assert announcement[f"{part}_template"] == (
+            f"{{{{ value_json.color[{position}]"
+            " if value_json.color is defined else none }}"
+        )
+    assert "effect_template" not in announcement
+
+
+async def test_a_deleted_virtual_takes_its_light_along() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    core.virtuals.remove(VirtualIdStr("first"))
+    await asyncio.sleep(0)
+    published = [
+        (call.args[0], call.args[1], call.kwargs.get("retain", False))
+        for call in client.publish.call_args_list
+        if call.args[0].startswith("homeassistant/light/first/")
+    ]
+    assert published == [
+        ("homeassistant/light/first/config", "", False),
+        ("homeassistant/light/first/state", "", True),
+        ("homeassistant/light/first/meta", "", True),
+    ]
+
+
+OLD_LIGHTS: dict[str, object] = {"pending_retractions": ["desk", "dj bird"]}
+REMOVED_OLD_LIGHTS = [
+    ("homeassistant/light/desk/config", "", False),
+    ("homeassistant/light/desk/state", "", True),
+    ("homeassistant/light/desk/meta", "", True),
+    ("homeassistant/light/dj bird/config", "", False),
+    ("homeassistant/light/dj bird/state", "", True),
+    ("homeassistant/light/dj bird/meta", "", True),
+]
+
+
+def without_announcements(client: MagicMock) -> list[tuple[str, str, bool]]:
+    """What was published empty: the things that are removed."""
+    return [
+        (call.args[0], call.args[1], call.kwargs.get("retain", False))
+        for call in client.publish.call_args_list
+        if call.args[1] == ""
+    ]
+
+
+async def test_lights_of_old_ids_go_before_the_new_ones_come() -> None:
+    """So that Home Assistant can give the new light the old entity id. It
+    removes only what it has seen announced, so each is announced first."""
+    _core, _integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    assert without_announcements(client) == REMOVED_OLD_LIGHTS
+    topics = topics_published(client)
+    announced = json.loads(client.publish.call_args_list[0].args[1])
+    assert topics[:2] == ["homeassistant/light/desk/config"] * 2
+    assert announced["unique_id"] == "desk"
+    last_removal = topics.index("homeassistant/light/dj bird/meta")
+    assert topics.index("homeassistant/light/first/config") > last_removal
+
+
+async def test_old_ids_are_kept_until_home_assistant_has_started() -> None:
+    """It may have been off when LedFx connected: then nobody removed them."""
+    core, integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    assert integration.stored_data == OLD_LIGHTS
+    core.integrations.store_data.assert_not_called()
+
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert without_announcements(client) == REMOVED_OLD_LIGHTS
+    assert integration.stored_data == {}
+    core.integrations.store_data.assert_called_once_with("int_0000000001")
+
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert without_announcements(client) == []
+    core.integrations.store_data.assert_called_once()
+
+
+async def test_without_old_ids_nothing_is_stored() -> None:
+    core, integration, client = connected("homeassistant")
+    await answer_online(integration, client)
+    core.integrations.store_data.assert_not_called()
+
+
+async def test_old_ids_are_kept_when_ledfx_stops_during_the_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The next start of LedFx removes the lights."""
+    core, integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.001)
+    client.reset_mock()
+    integration._handle_message(client, mqtt_message("homeassistant/status", b"online"))
+    await integration.disconnect()
+    await asyncio.sleep(0.01)
+    assert topics_published(client) == []
+    assert integration.stored_data == OLD_LIGHTS
+    core.integrations.store_data.assert_not_called()
+
+
+async def test_old_ids_are_kept_when_the_broker_goes_during_the_wait() -> None:
+    """paho drops what is published without a connection. The next one
+    announces everything, and removes the lights."""
+    core, integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    client.is_connected.return_value = False
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert topics_published(client) == []
+    assert integration.stored_data == OLD_LIGHTS
+    core.integrations.store_data.assert_not_called()
+
+
+@pytest.mark.parametrize("payload", [b"offline", b"", b"\xff"])
+async def test_another_status_is_ignored(payload: bytes) -> None:
+    _core, integration, client = connected("homeassistant")
+    client.reset_mock()
+    integration._handle_message(client, mqtt_message("homeassistant/status", payload))
+    await asyncio.sleep(0.001)
+    assert topics_published(client) == []
+
+
+class Timers:
+    """Stands in for the loop's call_later: a test runs a timer when it
+    chooses, whatever the clock says."""
+
+    def __init__(self) -> None:
+        self.set: list[tuple[float, MagicMock, Callable[[], None]]] = []
+
+    def call_later(
+        self, delay: float, callback: Callable[..., None], *args: object
+    ) -> MagicMock:
+        handle = MagicMock()
+        self.set.append((delay, handle, lambda: callback(*args)))
+        return handle
+
+
+def timed(monkeypatch: pytest.MonkeyPatch, core: MagicMock, *delays: float) -> Timers:
+    """From now on, the core's timers are set by hand, and the answers to
+    "online" wait these delays in turn."""
+    timers = Timers()
+    monkeypatch.setattr(core, "loop", timers)
+    waits = iter(delays)
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: next(waits))
+    return timers
+
+
+async def test_the_answer_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Home Assistant's MQTT guide asks a device to answer its "online" after
+    a random wait, so that the broker isn't flooded by every device at once."""
+    core, integration, client = connected("homeassistant")
+    timers = timed(monkeypatch, core, 7.0)
+    client.reset_mock()
+    integration._handle_message(client, mqtt_message("homeassistant/status", b"online"))
+    [(delay, _handle, answer)] = timers.set
+    assert delay == 7.0
+    assert topics_published(client) == []
+    answer()
+    assert "homeassistant/light/first/config" in topics_published(client)
+
+
+def test_the_wait_is_up_to_ten_seconds(monkeypatch: pytest.MonkeyPatch) -> None:
+    drawn: list[tuple[float, float]] = []
+
+    def uniform(low: float, high: float) -> float:
+        drawn.append((low, high))
+        return 3.0
+
+    monkeypatch.setattr(hass_module.random, "uniform", uniform)
+    assert answer_delay() == 3.0
+    assert drawn == [(0, 10)]
+
+
+async def test_another_start_replaces_the_answer_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two starts of Home Assistant close together get one answer, after the
+    second one's wait."""
+    core, integration, client = connected("homeassistant")
+    announcement = topics_published(client)
+    timers = timed(monkeypatch, core, 7.0, 3.0)
+    client.reset_mock()
+    integration._handle_message(client, mqtt_message("homeassistant/status", b"online"))
+    integration._handle_message(client, mqtt_message("homeassistant/status", b"online"))
+    [(first_delay, first, _), (second_delay, second, answer)] = timers.set
+    assert (first_delay, second_delay) == (7.0, 3.0)
+    first.cancel.assert_called_once_with()
+    second.cancel.assert_not_called()
+    answer()
+    assert topics_published(client) == announcement

@@ -6000,7 +6000,7 @@
     "type": "string"
    },
    "source_virtual": {
-    "default": "unknown",
+    "default": "",
     "description": "The virtual from which to source the 1d pixels",
     "title": "Source Virtual",
     "type": "string",
@@ -9235,11 +9235,28 @@
     "type": "integer",
     "x-ledfx-legacy-source": "fps"
    },
+   "transmission": {
+    "default": "unicast",
+    "description": "Unicast sends to ip_address; multicast sends each universe to its sACN multicast group",
+    "enum": [
+     "unicast",
+     "multicast"
+    ],
+    "title": "Transmission",
+    "type": "string"
+   },
    "ip_address": {
-    "description": "Hostname or IP address of the device",
-    "title": "Ip Address",
-    "type": "string",
-    "x-ledfx-required": true
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "description": "Hostname or IP address of the device (unicast only)",
+    "title": "Ip Address"
    },
    "pixel_count": {
     "default": 1,
@@ -9280,8 +9297,7 @@
    }
   },
   "required": [
-   "name",
-   "ip_address"
+   "name"
   ],
   "type": "object"
  },
@@ -9393,6 +9409,16 @@
     "description": "port",
     "title": "Udp Port",
     "type": "integer"
+   },
+   "pixel_order": {
+    "default": "position",
+    "description": "Order of the zone's lights as pixels. 'position' sorts them left to right by the positions set in the Hue app (ties are broken by depth, then height). 'channel' follows the order the lights were added to the Entertainment area",
+    "enum": [
+     "channel",
+     "position"
+    ],
+    "title": "Pixel Order",
+    "type": "string"
    }
   },
   "required": [
@@ -10251,7 +10277,7 @@
    },
    "topic": {
     "default": "",
-    "description": "Description of this integration",
+    "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
     "title": "Topic",
     "type": "string",
     "x-ledfx-required": true

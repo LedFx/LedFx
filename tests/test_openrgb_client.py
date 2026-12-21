@@ -1,0 +1,342 @@
+"""Listing the devices of an OpenRGB server, also of one that breaks off its
+answer: it must not hold a thread of LedFx, or LedFx can't exit."""
+
+import inspect
+import socket
+import struct
+import threading
+import time
+import tracemalloc
+from collections.abc import Callable, Iterator
+
+import pytest
+from openrgb import OpenRGBClient
+from openrgb.utils import (
+    ControllerData,
+    DeviceType,
+    LEDData,
+    MetaData,
+    ModeColors,
+    ModeData,
+    ModeFlags,
+    PacketType,
+    RGBColor,
+)
+
+from ledfx import openrgb_client
+from ledfx.api.find_openrgb import _list_devices
+from ledfx.devices.openrgb import connect_to_server
+from ledfx.devices.output_supervisor import OutputNotReady
+
+# What the server does once it is asked for its first device.
+BreakOff = Callable[[socket.socket], None]
+
+
+def packet(
+    kind: PacketType, body: bytes, announced: int | None = None, device: int = 0
+) -> bytes:
+    size = len(body) if announced is None else announced
+    return struct.pack("4sIII", b"ORGB", device, kind, size) + body
+
+
+def close_in_the_answer(connection: socket.socket) -> None:
+    connection.sendall(packet(PacketType.REQUEST_CONTROLLER_DATA, b"abc", 5000))
+    connection.shutdown(socket.SHUT_RDWR)
+
+
+def fall_silent_in_the_answer(connection: socket.socket) -> None:
+    connection.sendall(packet(PacketType.REQUEST_CONTROLLER_DATA, b"abc", 5000))
+
+
+def answer_a_byte_at_a_time(connection: socket.socket) -> None:
+    connection.sendall(packet(PacketType.REQUEST_CONTROLLER_DATA, b"", 5000))
+    try:
+        while True:
+            connection.sendall(b"x")
+            time.sleep(0.05)
+    except OSError:
+        pass  # LedFx left
+
+
+def claim_a_great_many_devices(connection: socket.socket) -> None:
+    connection.sendall(
+        packet(PacketType.REQUEST_CONTROLLER_COUNT, struct.pack("I", 2**32 - 1))
+    )
+
+
+def answer_nonsense(connection: socket.socket) -> None:
+    connection.sendall(packet(PacketType.REQUEST_CONTROLLER_DATA, bytes(5)))
+
+
+def say_nothing(connection: socket.socket) -> None:
+    pass
+
+
+def announce_changes_without_end(connection: socket.socket) -> None:
+    """In packets that have a header only."""
+    try:
+        while True:
+            connection.sendall(packet(PacketType.DEVICE_LIST_UPDATED, b""))
+            time.sleep(0.05)
+    except OSError:
+        pass  # LedFx left
+
+
+def close_before_the_answer(connection: socket.socket) -> None:
+    connection.shutdown(socket.SHUT_RDWR)
+
+
+BREAK_OFFS = [
+    close_before_the_answer,
+    close_in_the_answer,
+    say_nothing,
+    fall_silent_in_the_answer,
+    answer_a_byte_at_a_time,
+    announce_changes_without_end,
+    claim_a_great_many_devices,
+    answer_nonsense,
+]
+
+
+def keyboard(protocol: int) -> bytes:
+    """What a server says of a device with 3 LEDs and a direct mode."""
+    direct = ModeData(
+        id=0,
+        name="Direct",
+        value=0,
+        flags=ModeFlags.HAS_PER_LED_COLOR,
+        speed_min=None,
+        speed_max=None,
+        brightness_min=None,
+        brightness_max=None,
+        colors_min=None,
+        colors_max=None,
+        speed=None,
+        brightness=None,
+        direction=None,
+        color_mode=ModeColors.PER_LED,
+        colors=None,
+    )
+    return ControllerData(
+        name="Keyboard",
+        metadata=MetaData("vendor", "", "1", "", ""),
+        device_type=DeviceType.KEYBOARD,
+        leds=[LEDData("key", 0)] * 3,
+        zones=[],
+        modes=[direct],
+        colors=[RGBColor(0, 0, 0)] * 3,
+        active_mode=0,
+    ).pack(protocol)
+
+
+class Server:
+    """An OpenRGB server with one device. It speaks protocol, or, when that is
+    0, does not answer the question which one it speaks."""
+
+    def __init__(
+        self,
+        protocol: int = 3,
+        break_off: BreakOff | None = None,
+        when_asked: PacketType = PacketType.REQUEST_CONTROLLER_DATA,
+        device_number: int = 0,
+    ) -> None:
+        self.client_left = threading.Event()
+        self.client_names: list[bytes] = []
+        self._protocol = protocol
+        self._break_off = break_off
+        self._when_asked = when_asked
+        self._device_number = device_number
+        self._listener = socket.create_server(("127.0.0.1", 0))
+        self.port: int = self._listener.getsockname()[1]
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def stop(self) -> None:
+        self._listener.close()
+
+    def _serve(self) -> None:
+        connection, _ = self._listener.accept()
+        with connection, connection.makefile("rb") as requests:
+            while header := requests.read(16):
+                kind, size = struct.unpack("8xII", header)
+                body = requests.read(size)
+                if kind == self._when_asked and self._break_off:
+                    self._break_off(connection)
+                    requests.read()  # until the client leaves
+                    break
+                answer = self._answer(kind, body)
+                if answer is not None:
+                    connection.sendall(packet(kind, answer, device=self._device_number))
+        self.client_left.set()
+
+    def _answer(self, kind: PacketType, body: bytes) -> bytes | None:
+        if kind == PacketType.SET_CLIENT_NAME:
+            self.client_names.append(body)
+        elif kind == PacketType.REQUEST_PROTOCOL_VERSION and self._protocol:
+            return struct.pack("I", self._protocol)
+        elif kind == PacketType.REQUEST_CONTROLLER_COUNT:
+            return struct.pack("I", 1)
+        elif kind == PacketType.REQUEST_CONTROLLER_DATA:
+            return keyboard(self._protocol)
+        elif kind == PacketType.REQUEST_PROFILE_LIST:
+            return struct.pack("IH", 6, 0)
+        return None
+
+
+@pytest.fixture
+def server(request: pytest.FixtureRequest) -> Iterator[Server]:
+    """A server that speaks the protocol version of the parameter."""
+    server = Server(protocol=request.param)
+    yield server
+    server.stop()
+
+
+@pytest.fixture
+def server_that(request: pytest.FixtureRequest) -> Iterator[int]:
+    """The port of a server that breaks off as the parameter does."""
+    server = Server(break_off=request.param)
+    yield server.port
+    server.stop()
+
+
+def error_of(call: Callable[[], object]) -> BaseException | None:
+    """What call raises. Run in a daemon thread, so that one that never ends
+    fails its test and does not stop pytest."""
+    errors: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            call()
+        except BaseException as error:  # noqa: BLE001 - handed to the test
+            errors.append(error)
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    thread.join(5)
+    assert not thread.is_alive(), "it is still waiting for the server"
+    return errors[0] if errors else None
+
+
+# EndingOpenRGBClient replaces this, but for the class of self.comms.
+LIBRARY_INIT = """\
+        self.device_num = 0
+        self.devices: list[Device] = []
+        self.profiles: list[utils.Profile] = []
+        self.plugins: list[ORGBPlugin] = []
+        self.comms = NetworkClient(
+            self._callback, address, port, name, protocol_version)
+        self.address = address
+        self.port = port
+        self.name = name
+        self.update()
+"""
+
+
+def test_the_librarys_init_is_the_one_that_was_copied() -> None:
+    """If this fails, an update of openrgb-python changed OpenRGBClient's
+    __init__: change EndingOpenRGBClient's in the same way, then this text."""
+    source = inspect.getsource(OpenRGBClient.__init__)
+    _, _, body = source.rpartition("'''\n")  # after the docstring
+    assert body == LIBRARY_INIT
+
+
+@pytest.mark.parametrize("server", [0], indirect=True)
+def test_the_librarys_own_shorter_timeouts_still_apply(server: Server) -> None:
+    """It waits a second to hear which protocol the server speaks."""
+    error = error_of(lambda: _list_devices("127.0.0.1", server.port))
+    assert isinstance(error, OSError)
+
+
+@pytest.mark.parametrize("server", [3], indirect=True)
+def test_a_server_that_answers_lists_its_devices(server: Server) -> None:
+    listed: list[dict[str, object]] = []
+    error = error_of(lambda: listed.extend(_list_devices("127.0.0.1", server.port)))
+    assert error is None
+    assert listed == [
+        {"name": "Keyboard", "type": DeviceType.KEYBOARD, "id": 0, "leds": 3}
+    ]
+
+
+@pytest.mark.parametrize("server", [3], indirect=True)
+def test_an_openrgb_device_connects_under_its_name_and_without_delay(
+    server: Server,
+) -> None:
+    output = connect_to_server("127.0.0.1", server.port, "pad", 0)
+    sock = output.client.comms.sock
+    assert sock is not None
+    no_delay = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY)
+    output.close()
+    assert no_delay
+    assert server.client_names == [b"pad\0"]
+
+
+@pytest.fixture
+def short_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(openrgb_client, "ANSWER_TIMEOUT_S", 0.5)
+
+
+@pytest.mark.usefixtures("short_wait")
+@pytest.mark.parametrize("server_that", BREAK_OFFS, indirect=True)
+def test_find_openrgb_gives_up(server_that: int) -> None:
+    error = error_of(lambda: _list_devices("127.0.0.1", server_that))
+    assert isinstance(error, OSError)
+
+
+@pytest.mark.usefixtures("short_wait")
+@pytest.mark.parametrize("server_that", BREAK_OFFS, indirect=True)
+def test_an_openrgb_device_gives_up_and_is_retried(server_that: int) -> None:
+    error = error_of(lambda: connect_to_server("127.0.0.1", server_that, "pad", 0))
+    assert isinstance(error, OutputNotReady)
+
+
+@pytest.mark.parametrize(
+    ("break_off", "when_asked"),
+    [
+        (close_before_the_answer, PacketType.REQUEST_CONTROLLER_COUNT),
+        (close_before_the_answer, PacketType.REQUEST_CONTROLLER_DATA),
+        (close_in_the_answer, PacketType.REQUEST_CONTROLLER_DATA),
+    ],
+)
+def test_a_closed_connection_is_noticed_at_once(
+    break_off: BreakOff, when_asked: PacketType
+) -> None:
+    """Long before the time is up."""
+    server = Server(break_off=break_off, when_asked=when_asked)
+    error = error_of(lambda: _list_devices("127.0.0.1", server.port))
+    server.stop()
+    assert isinstance(error, OSError)
+
+
+def announce_a_gigabyte(connection: socket.socket) -> None:
+    connection.sendall(packet(PacketType.REQUEST_CONTROLLER_DATA, b"abc", 2**30))
+    connection.shutdown(socket.SHUT_RDWR)
+
+
+@pytest.mark.parametrize("server_that", [announce_a_gigabyte], indirect=True)
+def test_memory_is_taken_for_what_arrives_not_for_what_is_announced(
+    server_that: int,
+) -> None:
+    tracemalloc.start()
+    try:
+        error = error_of(lambda: _list_devices("127.0.0.1", server_that))
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert isinstance(error, OSError)
+    assert peak < 2**24
+
+
+@pytest.mark.parametrize(
+    ("break_off", "device_number"),
+    [(answer_nonsense, 0), (claim_a_great_many_devices, 0), (None, 5)],
+    ids=["nonsense", "too many devices", "about another device"],
+)
+def test_the_connection_to_a_server_that_answers_wrongly_is_closed(
+    break_off: BreakOff | None, device_number: int
+) -> None:
+    server = Server(break_off=break_off, device_number=device_number)
+    error = error_of(lambda: connect_to_server("127.0.0.1", server.port, "pad", 0))
+    # The error keeps the client from being garbage-collected here.
+    left = server.client_left.wait(2)
+    server.stop()
+    assert isinstance(error, OutputNotReady)
+    assert left

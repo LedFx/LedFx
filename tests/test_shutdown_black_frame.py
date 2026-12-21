@@ -20,7 +20,8 @@ from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.device_context import context_of_core
+from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -37,10 +38,10 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     ledfx.preview_sampler.wants.return_value = False
     ledfx.events = Events(ledfx)
     # The order LedFxCore.async_start builds them in.
-    ledfx.devices = DeviceManager(ledfx)
+    ledfx.devices = DeviceManager(ledfx, context_of_core(ledfx))
     ledfx.effects = EffectRegistry(ledfx)
     ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
-    ledfx.virtuals = VirtualManager(ledfx)
+    ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     yield ledfx
     stop_virtuals(ledfx)
 
@@ -52,7 +53,7 @@ def recording_device(
         id="strip",
         type="dummy",
         config={"name": "strip", "pixel_count": 10},
-        ledfx=core,
+        context=context_of_core(core),
     )
     assert isinstance(device, Device)
     frames: list[NDArray[np.float64]] = []
@@ -190,4 +191,21 @@ async def test_shutdown_ends_a_temporary_effect_then_sends_black(
     assert virtual.entry is not None and virtual.entry.effect is not None
     assert virtual.entry.effect.type == "singleColor"
     assert frames and not frames[-1].any(), "the last frame sent was not black"
+    assert not virtual.active
+
+
+async def test_a_temporary_effect_that_fails_to_end_does_not_keep_the_lights_on(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    _, frames = recording_device(core, monkeypatch)
+    virtual = red_strip(core)
+    monkeypatch.setattr(
+        core.virtuals, "fire_all_fallbacks", MagicMock(side_effect=KeyError("strip"))
+    )
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert frames and not frames[-1].any()
     assert not virtual.active

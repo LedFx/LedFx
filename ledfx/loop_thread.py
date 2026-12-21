@@ -142,6 +142,21 @@ def start_on_loop(
         coroutine.close()
 
 
+def log_failure_of(task: asyncio.Task[object]) -> None:
+    """Log what ``task`` raises, at error with its coroutine's name, as soon
+    as it ends. For a task its owner keeps to cancel it but never awaits;
+    start_on_loop does the same for one that nobody keeps. Loop only."""
+    task.add_done_callback(_log_failure)
+
+
+def _log_failure(task: asyncio.Task[object]) -> None:
+    if task.cancelled():
+        return
+    error = task.exception()
+    if error is not None:
+        _LOGGER.error("%r failed", task.get_coro(), exc_info=error)
+
+
 def _start_task(
     loop: asyncio.AbstractEventLoop,
     coroutine: Coroutine[object, object, object],
@@ -197,6 +212,30 @@ def _raise_interrupt(interrupt: KeyboardInterrupt | SystemExit) -> None:
     raise interrupt
 
 
+async def wait_despite_cancel(work: asyncio.Future[_Result]) -> None:
+    """Wait until ``work`` has finished, even if the waiter is cancelled
+    meanwhile: it then ends cancelled, but only once ``work`` is done.
+    Loop only.
+
+    For work the waiter must not leave running: a call in the executor,
+    which a cancel cannot cut short, or a task that awaits one. At shutdown
+    the core cancels every task still running, and what a task does after
+    its cancel (closing a sender) must not run under such a call.
+
+    ``work`` is not cancelled, and what it raises is not raised here: read
+    its result() or exception().
+    """
+    cancelled = False
+    while not work.done():
+        try:
+            # asyncio.wait never cancels the work, nor raises its error.
+            await asyncio.wait({work})
+        except asyncio.CancelledError:
+            cancelled = True
+    if cancelled:
+        raise asyncio.CancelledError
+
+
 async def apply_if_current(
     work: Awaitable[_Result],
     *,
@@ -212,7 +251,7 @@ async def apply_if_current(
 
     ``work`` is the blocking part, already handed to the executor: a
     ``loop.run_in_executor(executor, blocking_call)`` future, or a coroutine
-    that awaits one (``resolve_destination``). It is awaited without
+    that awaits one (``look_up`` in ledfx/devices/addresses.py). It is awaited without
     ``lock``, so no render thread or other caller waits on the network or
     the disk.
 

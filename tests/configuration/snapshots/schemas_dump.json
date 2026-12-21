@@ -17,9 +17,19 @@
      "title": "Pitch Method",
      "type": "string"
     },
+    "tempo_method": {
+     "default": "default",
+     "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
+     "examples": [
+      "default",
+      "beatnn"
+     ],
+     "title": "Tempo Method",
+     "type": "string"
+    },
     "onset_method": {
      "default": "hfc",
-     "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc with onset_low_latency on.",
+     "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
      "enum": [
       "energy",
       "hfc",
@@ -37,7 +47,7 @@
     },
     "onset_low_latency": {
      "default": "auto",
-     "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner, but less accurate with methods other than superflux. auto: on for superflux, off for the other methods.",
+     "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner. auto: on for every method but energy and wphase, which gain nothing from it.",
      "enum": [
       "auto",
       "on",
@@ -73,14 +83,6 @@
      "maximum": 220,
      "minimum": 50,
      "title": "Tempo Bpm",
-     "type": "integer"
-    },
-    "beat_advance_ms": {
-     "default": 26,
-     "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 26 ms suits WLED over a wired or quiet network; raise it if beat effects light late, set 0 to show beats when the tracker finds them.",
-     "maximum": 200,
-     "minimum": 0,
-     "title": "Beat Advance Ms",
      "type": "integer"
     },
     "beat_oscillator_source": {
@@ -158,7 +160,7 @@
     "samples": {
      "default": 24,
      "maximum": 100,
-     "minimum": 0,
+     "minimum": 1,
      "title": "Samples",
      "type": "integer"
     },
@@ -191,9 +193,10 @@
      ],
      "items": {
       "maximum": 15000,
-      "minimum": 0,
+      "minimum": 21,
       "type": "integer"
      },
+     "minItems": 3,
      "title": "Max Frequencies",
      "type": "array"
     },
@@ -246,7 +249,7 @@
     },
     "min_frequency": {
      "default": 20,
-     "maximum": 15000,
+     "maximum": 14999,
      "minimum": 20,
      "title": "Min Frequency",
      "type": "integer"
@@ -566,9 +569,19 @@
        "title": "Pitch Method",
        "type": "string"
       },
+      "tempo_method": {
+       "default": "default",
+       "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
+       "examples": [
+        "default",
+        "beatnn"
+       ],
+       "title": "Tempo Method",
+       "type": "string"
+      },
       "onset_method": {
        "default": "hfc",
-       "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc with onset_low_latency on.",
+       "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
        "enum": [
         "energy",
         "hfc",
@@ -586,7 +599,7 @@
       },
       "onset_low_latency": {
        "default": "auto",
-       "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner, but less accurate with methods other than superflux. auto: on for superflux, off for the other methods.",
+       "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner. auto: on for every method but energy and wphase, which gain nothing from it.",
        "enum": [
         "auto",
         "on",
@@ -622,14 +635,6 @@
        "maximum": 220,
        "minimum": 50,
        "title": "Tempo Bpm",
-       "type": "integer"
-      },
-      "beat_advance_ms": {
-       "default": 26,
-       "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 26 ms suits WLED over a wired or quiet network; raise it if beat effects light late, set 0 to show beats when the tracker finds them.",
-       "maximum": 200,
-       "minimum": 0,
-       "title": "Beat Advance Ms",
        "type": "integer"
       },
       "beat_oscillator_source": {
@@ -721,6 +726,34 @@
       "config"
      ],
      "title": "DeviceEntry",
+     "type": "object"
+    },
+    "DevicePart": {
+     "additionalProperties": false,
+     "description": "Which device a part virtual belongs to (a WLED segment, a LIFX\nMirror ring, a Launchpad pad group), and which of its parts it is.",
+     "properties": {
+      "device_id": {
+       "title": "Device Id",
+       "type": "string",
+       "x-ledfx-enum-source": "devices"
+      },
+      "part": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Part"
+      }
+     },
+     "required": [
+      "device_id",
+      "part"
+     ],
+     "title": "DevicePart",
      "type": "object"
     },
     "EffectEntry": {
@@ -864,7 +897,7 @@
       },
       "min_frequency": {
        "default": 20,
-       "maximum": 15000,
+       "maximum": 14999,
        "minimum": 20,
        "title": "Min Frequency",
        "type": "integer"
@@ -886,7 +919,7 @@
       "samples": {
        "default": 24,
        "maximum": 100,
-       "minimum": 0,
+       "minimum": 1,
        "title": "Samples",
        "type": "integer"
       },
@@ -919,9 +952,10 @@
        ],
        "items": {
         "maximum": 15000,
-        "minimum": 0,
+        "minimum": 21,
         "type": "integer"
        },
+       "minItems": 3,
        "title": "Max Frequencies",
        "type": "array"
       },
@@ -952,6 +986,41 @@
       }
      },
      "title": "MelbanksConfig",
+     "type": "object"
+    },
+    "MigrationReportFile": {
+     "additionalProperties": false,
+     "description": "The report of the migration that this config went through\n(ledfx.configuration.migration_report).",
+     "properties": {
+      "file": {
+       "title": "File",
+       "type": "string"
+      },
+      "from_version": {
+       "title": "From Version",
+       "type": "integer"
+      },
+      "to_version": {
+       "title": "To Version",
+       "type": "integer"
+      },
+      "created": {
+       "title": "Created",
+       "type": "string"
+      },
+      "acknowledged": {
+       "default": false,
+       "title": "Acknowledged",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "file",
+      "from_version",
+      "to_version",
+      "created"
+     ],
+     "title": "MigrationReportFile",
      "type": "object"
     },
     "NowPlayingAlbumArt": {
@@ -1379,7 +1448,8 @@
       "scene_id": {
        "anyOf": [
         {
-         "type": "string"
+         "type": "string",
+         "x-ledfx-enum-source": "scenes"
         },
         {
          "type": "null"
@@ -1398,6 +1468,99 @@
       }
      },
      "title": "SilenceSceneConfig",
+     "type": "object"
+    },
+    "Venue": {
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "virtual_ids": {
+       "default": [],
+       "items": {
+        "type": "string",
+        "x-ledfx-enum-source": "virtuals"
+       },
+       "title": "Virtual Ids",
+       "type": "array"
+      },
+      "color_pads": {
+       "$ref": "#/$defs/VenueColorPads",
+       "default": {
+        "rows": 4,
+        "cols": 4,
+        "pads": []
+       },
+       "title": "Color Pads"
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "title": "Venue",
+     "type": "object"
+    },
+    "VenueColorPads": {
+     "additionalProperties": false,
+     "properties": {
+      "rows": {
+       "default": 4,
+       "maximum": 16,
+       "minimum": 1,
+       "title": "Rows",
+       "type": "integer"
+      },
+      "cols": {
+       "default": 4,
+       "maximum": 16,
+       "minimum": 1,
+       "title": "Cols",
+       "type": "integer"
+      },
+      "pads": {
+       "default": [],
+       "items": {
+        "$ref": "#/$defs/VenuePad"
+       },
+       "title": "Pads",
+       "type": "array"
+      }
+     },
+     "title": "VenueColorPads",
+     "type": "object"
+    },
+    "VenuePad": {
+     "additionalProperties": false,
+     "description": "A color-override pad: a solid color or a gradient string.",
+     "properties": {
+      "color": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Color"
+      },
+      "gradient": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Gradient"
+      }
+     },
+     "title": "VenuePad",
      "type": "object"
     },
     "VirtualConfig": {
@@ -1557,6 +1720,18 @@
        "default": false,
        "title": "Auto Generated",
        "type": "boolean"
+      },
+      "part_of": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/DevicePart"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Part Of"
       },
       "active": {
        "anyOf": [
@@ -1782,7 +1957,7 @@
     },
     "port_s": {
      "default": 8443,
-     "title": "Port S",
+     "title": "HTTPS Port",
      "type": "integer"
     },
     "dev_mode": {
@@ -1816,7 +1991,6 @@
       "pitch_tolerance": 0.8,
       "tempo_range": "auto",
       "tempo_bpm": 120,
-      "beat_advance_ms": 26,
       "beat_oscillator_source": "beats",
       "sample_rate": 60,
       "mic_rate": 44100,
@@ -2071,6 +2245,14 @@
      },
      "title": "Now Playing"
     },
+    "venues": {
+     "additionalProperties": {
+      "$ref": "#/$defs/Venue"
+     },
+     "default": {},
+     "title": "Venues",
+     "type": "object"
+    },
     "allowed_origins": {
      "default": [],
      "description": "Extra web origins (e.g. \"https://ledfx.example.com\") allowed to use the API from a browser. \"*\" allows every origin",
@@ -2108,6 +2290,18 @@
       "max_items": 500
      },
      "title": "Image Cache"
+    },
+    "migration_report": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/MigrationReportFile"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Migration Report"
     }
    },
    "title": "LedFxConfig",

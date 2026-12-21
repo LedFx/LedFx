@@ -9,7 +9,6 @@ from ledfx.api import RestEndpoint
 from ledfx.configuration.models import Scene
 from ledfx.configuration.presets import find_matching_preset
 from ledfx.presets import ledfx_presets
-from ledfx.utils import generate_id
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -78,14 +77,13 @@ class ScenesEndpoint(RestEndpoint):
             return await self.invalid_request(
                 'Required attribute "id" was not provided'
             )
-        scene_id = generate_id(scene_id)
 
         if self._ledfx.scenes.get(scene_id) is None:
             error_message = f"Scene {scene_id} does not exist"
             _LOGGER.warning(error_message)
             return await self.invalid_request(error_message)
 
-        self._ledfx.scenes.destroy(scene_id)
+        await self._ledfx.scenes.destroy(scene_id)
         return await self.request_success()
 
     async def put(self, request: web.Request) -> web.Response:
@@ -118,7 +116,6 @@ class ScenesEndpoint(RestEndpoint):
             return await self.invalid_request(
                 'Required attribute "id" was not provided'
             )
-        scene_id = generate_id(scene_id)
 
         scene = self._ledfx.scenes.get(scene_id)
         if scene is None:
@@ -209,12 +206,10 @@ class ScenesEndpoint(RestEndpoint):
         # Determine operation: update if ID provided, create if not
         if scene_id:
             # ID provided - must be an update
-            sanitized_id = generate_id(scene_id)
-            if self._ledfx.scenes.get(sanitized_id) is None:
+            if self._ledfx.scenes.get(scene_id) is None:
                 error_message = f"Scene with id '{scene_id}' does not exist. To create a new scene, omit the 'id' field."
                 _LOGGER.warning(error_message)
                 return await self.invalid_request(error_message)
-            scene_id = sanitized_id
             is_update = True
         else:
             # No ID - create operation, name is required

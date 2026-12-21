@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
+import serial
 from aiohttp import MultipartWriter, WSMessage, WSMsgType, web
 from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 from pydantic import BaseModel, Field
@@ -32,6 +33,7 @@ from ledfx.utils import WLED, get_local_ip
 
 
 async def test_missing_route_argument_returns_bad_request() -> None:
+    @RestEndpoint.no_registration
     class NeedsId(RestEndpoint):
         async def get(self, resource_id: str) -> web.Response:
             return web.json_response({"id": resource_id})
@@ -203,7 +205,7 @@ async def test_wled_without_address_fails_before_discovery() -> None:
 async def test_websocket_rejects_non_object_json_without_handler_crash(
     payload: str,
 ) -> None:
-    ledfx = MagicMock()
+    ledfx = MagicMock(stopping=False)
     ledfx.loop = asyncio.get_running_loop()
     connection = WebsocketConnection(ledfx)
     ws = MagicMock()
@@ -304,38 +306,43 @@ def test_gif_reprocessing_replaces_frames() -> None:
     assert len(player.frames) == 3
 
 
-async def test_launchpad_segments_skipped_without_device() -> None:
-    from ledfx.devices.launchpad import LaunchpadDevice
+class LoopbackPorts:
+    """Opens loop:// serial ports in place of serial.Serial, and keeps
+    every port it opened, oldest first."""
 
-    device = object.__new__(LaunchpadDevice)
-    device._config = LaunchpadDevice.config_model().model_construct(
-        create_segments=True
-    )
-    device.lp = None
-    with patch.object(LaunchpadDevice, "set_class"):
-        assert await device.find_sub_virtuals() == []
+    def __init__(self) -> None:
+        self.opened: list[serial.SerialBase] = []
+
+    def open(
+        self, url: str, baudrate: int, *, write_timeout: float
+    ) -> serial.SerialBase:
+        port = serial.serial_for_url(url, baudrate, write_timeout=write_timeout)
+        self.opened.append(port)
+        return port
 
 
-def test_serial_device_reopens_after_deactivate() -> None:
-    import serial
-
-    from ledfx.devices import Device
+async def test_serial_device_reopens_after_deactivate() -> None:
     from ledfx.devices.adalight import AdalightDevice
+    from tests.test_utilities.device_context import device_context
+    from tests.test_utilities.device_output import settle
 
-    device = object.__new__(AdalightDevice)
-    device.serial = None
-    device.com_port, device.baudrate = "loop://", 115200
-    with (
-        patch("ledfx.devices.serial.Serial", side_effect=serial.serial_for_url),
-        patch.object(Device, "activate"),
-        patch.object(Device, "deactivate"),
-    ):
+    device = AdalightDevice(
+        device_context(),
+        AdalightDevice.Config.model_validate(
+            {"name": "strip", "com_port": "loop://", "baudrate": 115200}
+        ),
+    )
+    ports = LoopbackPorts()
+    with patch("ledfx.devices.serial.Serial", side_effect=ports.open):
         device.activate()
+        await settle(device)
         device.deactivate()
+        await settle(device)
         device.activate()
-    assert device.serial is not None
-    assert device.serial.is_open
-    device.serial.close()
+        await settle(device)
+    first, second = ports.opened
+    assert not first.is_open and second.is_open
+    await device.async_shutdown()
 
 
 def test_osc_device_deactivates_twice() -> None:
@@ -351,31 +358,41 @@ def test_osc_device_deactivates_twice() -> None:
     with patch.object(Device, "deactivate"):
         device.deactivate()
         device.deactivate()
-    assert device._sender is None
+    assert not device.is_active()
 
 
-def test_wled_sync_mode_change_activates_new_subdevice() -> None:
+async def test_wled_sync_mode_change_opens_the_new_sender() -> None:
+    from ledfx_senders import E131Sender, UDPRealtimeSender
+
     from ledfx.devices.wled import WLEDDevice
+    from tests.native_sender_helpers import RecordingWLED, sender_that_receives
+    from tests.test_utilities.device_context import device_context
+    from tests.test_utilities.device_output import settle
+    from tests.test_utilities.fake_wled import fake_wled
 
-    device = WLEDDevice(
-        MagicMock(),
+    device = RecordingWLED(
+        device_context(),
         WLEDDevice.Config.model_validate(
             {
                 "sync_mode": "E131",
                 "name": "wled",
-                "ip_address": "10.0.0.2",
+                "ip_address": "127.0.0.1",
                 "pixel_count": 10,
                 "refresh_rate": 60,
             }
         ),
     )
-    device._destination = "10.0.0.2"
-    device.subdevice = MagicMock()
-    device.activate()
-    new_sender = MagicMock()
-    with patch.dict(WLEDDevice.SYNC_MODES, {"E131": new_sender}):
-        device.setup_subdevice()
-    new_sender.return_value.activate.assert_called_once()
+    with patch("ledfx.devices.wled.WLED", return_value=fake_wled(10)):
+        device.activate()
+        await settle(device)
+        [old] = device.built
+        assert isinstance(old, E131Sender)
+        device.update_config({"sync_mode": "UDP"})
+        await settle(device)
+    assert old.closed
+    new = sender_that_receives(device, device.built)
+    assert isinstance(new, UDPRealtimeSender)
+    await device.async_shutdown()
 
 
 async def test_unconnected_mqtt_hass_can_be_deleted() -> None:
@@ -398,28 +415,28 @@ async def test_qlc_widgets_without_connection_and_prefix_parsing() -> None:
     offline.websocket = None
     assert await offline.query("QLC+API|getWidgetsList") == ""
 
-    integration._client = MagicMock()
+    integration._client = MagicMock(get_vc_json=AsyncMock(return_value=None))
     integration._client.query = AsyncMock(
         side_effect=["getWidgetsList|1|Trig", "getWidgetType|Audio Triggers"]
     )
     assert await integration.get_widgets() == [("1", "Audio Triggers", "Trig")]
 
 
-def test_e131_waits_for_destination_before_starting_sender() -> None:
+async def test_e131_waits_for_destination_before_starting_sender() -> None:
     from ledfx.devices.e131 import E131Device
+    from tests.test_utilities.device_context import device_context
+    from tests.test_utilities.device_output import settle
 
     device = E131Device(
-        MagicMock(),
-        E131Device.config_model().model_validate(
-            {"name": "e131", "ip_address": "10.0.0.3"}
-        ),
+        device_context(),
+        E131Device.Config.model_validate({"name": "e131", "ip_address": "10.0.0.3"}),
     )
     with patch("ledfx.devices.e131.E131Sender") as sender:
         device.activate()
-    sender.assert_not_called()
-    assert device._destination is None
-    assert device._ledfx.loop.call_soon_threadsafe.called
-    device.deactivate()
+        sender.assert_not_called()
+        assert device.destination is None
+        device.deactivate()
+        await settle(device)
 
 
 def test_update_checker_is_a_class() -> None:

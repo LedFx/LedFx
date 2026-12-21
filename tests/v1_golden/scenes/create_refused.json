@@ -98,6 +98,18 @@
   },
   {
     "request": [
+      "POST",
+      "/api/scenes",
+      {
+        "name": " plain ",
+        "virtuals": {}
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"A scene called \\\"Plain\\\" already exists (plain)\"}}"
+  },
+  {
+    "request": [
       "GET",
       "/api/scenes",
       null

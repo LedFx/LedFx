@@ -3,7 +3,6 @@
 import asyncio
 import os
 import signal
-import subprocess
 import sys
 import time
 from collections.abc import Coroutine, Iterator
@@ -13,12 +12,12 @@ from typing import TypeVar
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-import requests
 
+from ledfx.audio_service import AudioService
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
 from ledfx.signal_handlers import InstalledSignalHandler, SignalHandler, restore_all
-from tests.test_utilities.consts import PortPicker
+from tests.test_utilities.running_ledfx import start_ledfx
 
 # A task or coroutine a test leaves behind is reported as it is freed, in
 # whichever test is running then: fail it here instead.
@@ -156,6 +155,7 @@ def stoppable_core() -> LedFxCore:
     core.audio_device_monitor = None
     core._smtc_now_playing = None
     core._mpris_now_playing = None
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
@@ -360,45 +360,13 @@ def test_without_loop_signal_support_the_signal_module_stops_on_the_loop(
 @posix_only
 @pytest.mark.timeout(120)
 def test_sigint_stops_a_running_ledfx(tmp_path: Path) -> None:
-    port, port_s = PortPicker.pick_port(), PortPicker.pick_port()
-    log_path = tmp_path / "ledfx.log"
-    with open(log_path, "wb") as log:
-        proc = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "ledfx",
-                "--offline",
-                "-p",
-                str(port),
-                "--port_secure",
-                str(port_s),
-                "-c",
-                str(tmp_path / "config"),
-                "-v",
-            ],
-            stdout=log,
-            stderr=subprocess.STDOUT,
-        )
+    ledfx = start_ledfx(tmp_path)
     try:
-        deadline = time.monotonic() + 60
-        while True:
-            assert proc.poll() is None, log_path.read_text(errors="replace")
-            try:
-                if requests.get(f"http://127.0.0.1:{port}/api/info", timeout=2).ok:
-                    break
-            except requests.RequestException:
-                pass
-            assert time.monotonic() < deadline, "LedFx did not start"
-            time.sleep(0.2)
-
-        proc.send_signal(signal.SIGINT)
-        returncode = proc.wait(15)
+        ledfx.process.send_signal(signal.SIGINT)
+        returncode = ledfx.process.wait(15)
     finally:
-        if proc.poll() is None:
-            proc.kill()
-            proc.wait()
-    log_text = log_path.read_text(errors="replace")
+        ledfx.kill()
+    log_text = ledfx.log()
     assert "Received SIGINT" in log_text, log_text[-3000:]
     assert "Stopping LedFx" in log_text, log_text[-3000:]
     assert returncode == 0, log_text[-3000:]

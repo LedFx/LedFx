@@ -182,8 +182,8 @@ naughty_paths = [
 naughty_urls = [
     # Protocol injection
     "http://example.com@127.0.0.1/image.png",
-    "http://127.0.0.1@example.com/image.png",
-    "http://127.0.0.1%2f@example.com/image.png",
+    "http://127.0.0.1@localhost/image.png",
+    "http://127.0.0.1%2f@localhost/image.png",
     # Port manipulation
     "http://127.0.0.1:80/image.png",
     "http://127.0.0.1:8080/image.png",

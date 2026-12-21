@@ -43,9 +43,6 @@ class _RecordingTempo:
         self.heard.append(np.array(sample, copy=True))
         return [0.0]
 
-    def is_beat(self) -> bool:
-        return False
-
     def set_prior(self, centre_bpm: float, width: float) -> int:
         return 0
 
@@ -54,9 +51,6 @@ class _RecordingTempo:
 
     def get_prior_width(self) -> float:
         return 1.0
-
-    def set_phase_advance_ms(self, advance_ms: float) -> int:
-        return 0
 
 
 @pytest.fixture
@@ -80,8 +74,8 @@ def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
     s._frequency_domain_null = aubio.cvec(FFT_SIZE)
     # The analysis callback that runs the tracker on every frame. It returns
     # the bar phase, which the source drops.
-    # pyrefly: ignore[bad-assignment]
     s._callbacks = [s.bar_oscillator]
+    s._failing_callbacks = set()
     return s
 
 
