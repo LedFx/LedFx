@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -78,6 +79,7 @@ async def test_put_readonly_key_is_rejected() -> None:
         "image_cache",
         "debug_asyncio",
         "instance_id",
+        "migration_report",
     ],
 )
 async def test_put_non_permitted_core_key_is_rejected(key: str) -> None:
@@ -134,8 +136,11 @@ async def test_post_import_is_lenient_and_replaces() -> None:
     ledfx.config_store.quarantine.assert_called()
 
 
-async def test_post_import_migrates_an_e131_multicast_device() -> None:
+async def test_post_import_migrates_an_e131_multicast_device(
+    tmp_path: Path,
+) -> None:
     endpoint, ledfx = _endpoint()
+    ledfx.config_store.config_dir = str(tmp_path)
     ledfx.config_store.replace = AsyncMock()
     device = {
         "id": "strip",

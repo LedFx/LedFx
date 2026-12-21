@@ -731,6 +731,18 @@ class ImageCacheConfig(LedFxModel):
     max_items: int = 500
 
 
+class MigrationReportFile(LedFxModel):
+    """The report of the migration that this config went through
+    (ledfx.configuration.migration_report)."""
+
+    file: str
+    from_version: int
+    to_version: int
+    created: str
+    # The user has seen it. The file stays: each browser needs it once.
+    acknowledged: bool = False
+
+
 class LedFxConfig(LedFxModel):
     """The persisted config.json (minus schema_version/configuration_version)."""
 
@@ -845,6 +857,9 @@ class LedFxConfig(LedFxModel):
     )
     image_cache: ImageCacheConfig = Field(
         ImageCacheConfig(), json_schema_extra={X_LEGACY: {"omit": True}}
+    )
+    migration_report: MigrationReportFile | None = Field(
+        None, json_schema_extra={X_LEGACY: {"omit": True}}
     )
 
 
