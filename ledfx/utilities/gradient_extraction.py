@@ -8,6 +8,7 @@ Produces multiple gradient variants optimized for RGB LED hardware (WS2812, HUB7
 import colorsys
 import io
 import logging
+import math
 import time
 from datetime import UTC, datetime
 
@@ -15,6 +16,11 @@ import numpy as np
 from PIL import Image
 
 _LOGGER = logging.getLogger(__name__)
+
+# Colours are counted on at most this many pixels: all those of a large picture
+# take seconds. A picture over the limit can get other colours than from all its
+# pixels, as good on average. Usual album covers are under it.
+SAMPLED_PIXELS = 1024 * 1024
 
 # LED correction parameters
 LED_PUNCHY_CONFIG = {
@@ -792,6 +798,17 @@ def extract_gradient_metadata(
         return _gradient_fallback_metadata(None, start_time)
 
 
+def _small_copy(pil_image: Image.Image) -> Image.Image:
+    """The picture itself, or its nearest pixels at SAMPLED_PIXELS in all.
+    Blending pixels would make colours that the picture doesn't have."""
+    width, height = pil_image.size
+    if width * height <= SAMPLED_PIXELS:
+        return pil_image
+    scale = math.sqrt(SAMPLED_PIXELS / (width * height))
+    size = (max(1, round(width * scale)), max(1, round(height * scale)))
+    return pil_image.resize(size, Image.Resampling.NEAREST)
+
+
 def _extract_gradient_metadata_from_image(
     pil_image: Image.Image, start_time: float
 ) -> dict:
@@ -812,9 +829,11 @@ def _extract_gradient_metadata_from_image(
         Complete gradient metadata dict with all variants and metadata
     """
     try:
+        sample = _small_copy(pil_image)
+
         # First pass: full-image palette for robust background-cluster detection
         full_colors = extract_dominant_colors(
-            pil_image, n_colors=12, use_accent_mask=False
+            sample, n_colors=12, use_accent_mask=False
         )
 
         # Detect dominant background *cluster*
@@ -824,7 +843,7 @@ def _extract_gradient_metadata_from_image(
 
         # Second pass: extract accents with masking iff background cluster exists
         colors = extract_dominant_colors(
-            pil_image, n_colors=9, use_accent_mask=(background is not None)
+            sample, n_colors=9, use_accent_mask=(background is not None)
         )
 
         # Fail-open: if accent masking collapses the palette, reuse the full-image palette.
