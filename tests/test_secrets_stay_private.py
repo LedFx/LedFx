@@ -30,7 +30,14 @@ from ledfx.api.log import LogEndpoint
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.configuration.fields import Secret, secret_fields
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION, Step
-from ledfx.configuration.models import DeviceEntry, IntegrationEntry, LedFxConfig
+from ledfx.configuration.models import (
+    DeviceEntry,
+    EffectEntry,
+    IntegrationEntry,
+    LedFxConfig,
+    VirtualConfig,
+    VirtualEntry,
+)
 from ledfx.configuration.paths import get_log_file_location
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.store import ConfigStore
@@ -42,6 +49,8 @@ from ledfx.integrations import Integration
 from ledfx.log_queue import LogQueue
 from ledfx.sentry_config import setup_sentry
 from tests.test_utilities.device_context import device_context
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import install_virtuals
 
 # In every dummy secret. Hex, as the Hue's client key must be.
 MARK = "5ec2e75ec2e7"
@@ -484,6 +493,19 @@ def test_a_changed_effect_is_logged_without_its_settings(
 
     assert "Effect Single Color: changed ['color']" in caplog.text
     assert "5ec2e7" not in caplog.text
+
+
+def test_a_loaded_virtual_is_logged_without_its_effects(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    image = EffectEntry(type="image", config={"image_source": f"me:{MARK}@h/a.png"})
+    entry = VirtualEntry(id="wall", config=VirtualConfig(name="Wall"), effect=image)
+    caplog.set_level(logging.DEBUG)
+
+    install_virtuals(fake_ledfx()).virtuals.create_from_config([entry])
+
+    assert "Loading virtual from config: wall" in caplog.text
+    assert MARK not in caplog.text
 
 
 def test_a_crash_report_has_no_local_variables(reports: list[str]) -> None:

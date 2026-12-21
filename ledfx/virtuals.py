@@ -1904,7 +1904,7 @@ class VirtualManager:
         self, config: list[VirtualEntry], pause_all: bool = False
     ) -> None:
         for entry in config:
-            _LOGGER.debug("Loading virtual from config: %s", entry)
+            _LOGGER.debug("Loading virtual from config: %s", entry.id)
             new_virtual = self._ledfx.virtuals.create(
                 id=entry.id,
                 config=entry.config,
