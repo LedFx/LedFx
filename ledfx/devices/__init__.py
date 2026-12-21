@@ -26,6 +26,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_REQUIRED,
+    DeviceIdStr,
     EnumSource,
     Fps,
     FromSource,
@@ -1521,6 +1522,8 @@ class DeviceManager(RegistryLoader[Device]):
                 self._ledfx.virtuals.add_for_device(
                     device, sub_virtuals, wled_matrix_rows
                 )
+                # A virtual may have segments on it from when it was missing.
+                self._ledfx.virtuals.fit_to_device(DeviceIdStr(device.id))
             except BaseException:
                 super().destroy(device.id)
                 config.devices = entries_before

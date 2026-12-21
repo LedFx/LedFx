@@ -60,6 +60,8 @@ Behaviour worth knowing:
   pixels inside it, start not after end. A `device_id` of `"gap"` names no
   device: its pixels are the empty cells of a matrix, and only their number
   counts. A virtual's gaps take at most 262144 pixels together.
+  A segment whose device is gone or did not load stays in the virtual: its
+  pixels count and light nothing, and a `PATCH` may send it back unchanged.
   `frequency_min` must be below `frequency_max`, and `rotate` needs more than
   one row. Anything else is a 422 at the offending field and nothing changes.
 - An effect setting that names a virtual (blender's `mask`, `foreground` and
