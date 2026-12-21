@@ -186,12 +186,10 @@ class LedFxCore:
         Callback for audio-hotplug library when device changes detected.
 
         The audio service, which owns the source, refreshes the device list
-        and recovers the stream.
+        and recovers the stream. It fires AudioDeviceListChangedEvent once
+        the list is rescanned, which may be after this returns.
         """
         self.audio_service.handle_device_list_change()
-
-        # Fire LedFx event for any listeners (e.g., websocket notifications)
-        self.events.fire_event(AudioDeviceListChangedEvent())
 
         _LOGGER.info("Audio device list updated in response to system change")
 

@@ -510,7 +510,7 @@ class TestUpdateDeviceConfig:
 
 
 # ===========================================================================
-# §7.6 — handle_device_list_change() integration
+# §7.6 — recover_device_after_list_change() integration
 # ===========================================================================
 
 
@@ -529,7 +529,7 @@ class TestHandleDeviceListChangeIntegration:
             ledfx=ledfx,
         )
 
-        # Simulate what handle_device_list_change does when it finds device at new index
+        # Simulate what recover_device_after_list_change does when it finds device at new index
         ais._update_device_config(18)
 
         assert ais._config.audio_device == 18
@@ -574,7 +574,7 @@ class TestHandleDeviceListChangeIntegration:
         AudioInputSource._last_device_name = LOOPBACK_NAME
         AudioInputSource._last_active = 17
         try:
-            ais.handle_device_list_change()
+            ais.recover_device_after_list_change()
         finally:
             AudioInputSource._last_device_name = None
             AudioInputSource._last_active = None
@@ -685,7 +685,7 @@ class TestHandleDeviceListChangeIntegration:
             ledfx=ledfx,
         )
 
-        ais.handle_device_list_change()
+        ais.recover_device_after_list_change()
 
         assert ais._config.audio_device_name == "SENDSPIN: living-room"
         mock_default.assert_not_called()
@@ -766,7 +766,7 @@ class TestHandleDeviceListChangeIntegration:
         AudioInputSource._last_device_name = DEVICES_AFTER_REMOVAL[0]
         AudioInputSource._last_active = 0
         try:
-            ais.handle_device_list_change()
+            ais.recover_device_after_list_change()
         finally:
             AudioInputSource._last_device_name = None
             AudioInputSource._last_active = None

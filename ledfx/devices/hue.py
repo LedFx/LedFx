@@ -13,7 +13,7 @@ import numpy as np
 import requests
 from ledfx_senders import HueSender
 from numpy.typing import NDArray
-from pydantic import Field
+from pydantic import Field, StrictFloat, model_validator
 from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import override
 
@@ -148,6 +148,43 @@ def _text(value: object) -> str:
     return value
 
 
+def _finite_number(value: object) -> float | None:
+    """The value as a float, or None unless it is a finite int or float."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except OverflowError:  # an int too large for a float
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _order_by_position(
+    channel_ids: tuple[int, ...], pixel_lights: object
+) -> tuple[int, ...] | None:
+    """Sort channels by their Entertainment-area position: x, then y, then z.
+
+    The bridge numbers channels in the order lights were added to the area, so
+    that order rarely matches the layout. Ties keep channel order. Returns None
+    if any channel has no usable stored position.
+    """
+    if not isinstance(pixel_lights, Mapping):
+        return None
+    lights = cast(Mapping[str, object], pixel_lights)
+    positions: dict[int, tuple[float, float, float]] = {}
+    for channel_id in channel_ids:
+        point = lights.get(str(channel_id))
+        if not isinstance(point, (list, tuple)) or len(point) != 3:
+            return None
+        x, y, z = (_finite_number(axis) for axis in point)
+        if x is None or y is None or z is None:
+            return None
+        positions[channel_id] = (x, y, z)
+    return tuple(
+        sorted(channel_ids, key=lambda channel_id: (*positions[channel_id], channel_id))
+    )
+
+
 class HueDevice(NetworkedDevice[HueOutput]):
     """Stream to a Hue entertainment zone. Adding or loading the device
     pairs it with the bridge (async_initialize). Before its first stream,
@@ -168,6 +205,15 @@ class HueDevice(NetworkedDevice[HueOutput]):
             json_schema_extra={X_REQUIRED: True},
         )
         udp_port: Annotated[int, OutputSetting()] = Field(2100, description="port")
+        pixel_order: Annotated[Literal["channel", "position"], OutputSetting()] = Field(
+            "position",
+            description=(
+                "Order of the zone's lights as pixels. 'position' sorts them left "
+                "to right by the positions set in the Hue app (ties are broken by "
+                "depth, then height). 'channel' follows the order the lights were "
+                "added to the Entertainment area"
+            ),
+        )
         # Written by the bridge setup (registration and the entertainment
         # zone), not by the user: left out of the schema.
         username: Annotated[SkipJsonSchema[str | None], OutputSetting()] = Field(
@@ -185,10 +231,25 @@ class HueDevice(NetworkedDevice[HueOutput]):
         channel_ids: Annotated[
             SkipJsonSchema[tuple[int, ...] | None], OutputSetting()
         ] = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
-        # Each channel's position in the zone, by channel id.
+        # Each channel's position in the zone, by channel id. Strict, so a
+        # true or a numeric string is refused, not read as a coordinate.
         pixel_lights: Annotated[
-            SkipJsonSchema[dict[str, list[float]] | None], OutputSetting()
+            SkipJsonSchema[dict[str, list[StrictFloat]] | None], OutputSetting()
         ] = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+
+        @model_validator(mode="before")
+        @classmethod
+        def _existing_zones_keep_channel_order(cls, data: object) -> object:
+            # Devices saved before pixel_order existed already store their
+            # entertainment_id. Keep their bridge channel order so an upgrade
+            # never rearranges a working setup; new devices sort by position.
+            if (
+                isinstance(data, Mapping)
+                and "pixel_order" not in data
+                and data.get("entertainment_id")
+            ):
+                return {**data, "pixel_order": "channel"}
+            return data
 
     config = TypedConfig(Config)
 
@@ -205,6 +266,9 @@ class HueDevice(NetworkedDevice[HueOutput]):
         # Closes started by _interrupt_open, waited for at shutdown. Loop
         # only.
         self._interrupts: set[asyncio.Task[None]] = set()
+        # Warn once per device when pixel_order="position" cannot be used.
+        # Guarded by device_lock.
+        self._warned_position_fallback = False
 
     @contextmanager
     @override
@@ -223,13 +287,25 @@ class HueDevice(NetworkedDevice[HueOutput]):
         stored = self.config.as_dict()
         channels = stored.get("channel_ids")
         if channels is None:
-            return tuple(int(k) for k in _object(stored.get("pixel_lights", {})))
-        if not isinstance(channels, (list, tuple)):
-            raise TypeError("Invalid Hue channel mapping")
-        values = cast(list[object] | tuple[object, ...], channels)
-        if any(type(value) is not int for value in values):
-            raise ValueError("Invalid Hue channel mapping")
-        return cast(tuple[int, ...], tuple(values))
+            ids = tuple(int(k) for k in _object(stored.get("pixel_lights", {})))
+        else:
+            if not isinstance(channels, (list, tuple)):
+                raise TypeError("Invalid Hue channel mapping")
+            values = cast(list[object] | tuple[object, ...], channels)
+            if any(type(value) is not int for value in values):
+                raise ValueError("Invalid Hue channel mapping")
+            ids = cast(tuple[int, ...], tuple(values))
+        if self.config.pixel_order == "position":
+            ordered = _order_by_position(ids, stored.get("pixel_lights"))
+            if ordered is not None:
+                return ordered
+            if not self._warned_position_fallback:
+                self._warned_position_fallback = True
+                _LOGGER.warning(
+                    "Hue device %s has no usable light positions; using channel order",
+                    self.name,
+                )
+        return ids
 
     def _settings_snapshot(self, destination: IPv4Address) -> HueSettings:
         """The settings to stream with. Raises ValueError or TypeError
@@ -620,14 +696,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
             position = _object(channel.get("position"))
             point: list[float] = []
             for axis in ("x", "y", "z"):
-                value = position.get(axis)
-                if (
-                    isinstance(value, bool)
-                    or not isinstance(value, (int, float))
-                    or not math.isfinite(value)
-                ):
+                value = _finite_number(position.get(axis))
+                if value is None:
                     raise TypeError("Invalid Hue channel position")
-                point.append(float(value))
+                point.append(value)
             lights[str(channel_id)] = point
         if not 1 <= len(ids) <= 256 or len(set(ids)) != len(ids):
             raise ValueError("Invalid Hue channel mapping")

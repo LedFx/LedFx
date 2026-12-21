@@ -58,12 +58,13 @@ opens, the active index may be saved, but the fallback name never replaces the
 preference.
 
 `_persist_config()` synchronizes the audio model to central config and requests
-a disk save. `_update_device_config()` uses this persistence path to update the
+a disk save, unless the loop has stored a newer audio config since the source
+took its own (`AudioService.write_back_audio_config`). `_update_device_config()` uses this persistence path to update the
 runtime index without modifying the preferred name.
 
 ### Hotplug Recovery
 
-`handle_device_list_change()` refreshes the device list and chooses the saved
+`recover_device_after_list_change()` refreshes the device list and chooses the saved
 preferred name before consulting the last active name. The latter is used only
 when no preference exists (legacy configuration). On a normal device
 disconnection, LedFx resolves the preference again, stores a fallback index,
@@ -129,7 +130,7 @@ Sendspin's no-physical-fallback behavior.
 | Audio config model | `ledfx/configuration/models.py` | `AudioInputConfig`, `AudioConfig` |
 | Runtime index validation | `ledfx/effects/audio.py` | `device_index_validator()` |
 | Startup/config resolution | `ledfx/effects/audio.py` | `update_config()`, `_resolve_device_from_name()` |
-| Hotplug recovery | `ledfx/effects/audio.py` | `handle_device_list_change()` |
+| Hotplug recovery | `ledfx/effects/audio.py` | `recover_device_after_list_change()` |
 | Active index persistence | `ledfx/effects/audio.py` | `_update_device_config()`, `_persist_active_device_config()`, `_persist_config()` |
 | Device-name matching | `ledfx/effects/audio.py` | `input_devices()`, `get_device_index_by_name()` |
 | Stream activation | `ledfx/effects/audio.py` | `_activate_inner()` |
