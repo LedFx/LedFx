@@ -29,6 +29,15 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
+def _refused_settings(err: ValidationError) -> str:
+    """Which settings an effect refuses and why, for people to read."""
+    return "; ".join(
+        f"Setting '{'.'.join(map(str, problem['loc']))}' is invalid: "
+        + problem["msg"].removeprefix("Value error, ")
+        for problem in err.errors()
+    )
+
+
 def scene_action(virtual_config: SceneVirtual) -> str:
     """The scene action, inferring legacy entries (no action field)."""
     if virtual_config.action is not None:
@@ -345,7 +354,7 @@ class SceneManager:
         try:
             config = self._ledfx.effects.validate_config(effect_type, effect_config)
         except ValidationError as err:
-            raise Invalid(str(err)) from err
+            raise Invalid(_refused_settings(err)) from err
         self._ledfx.virtuals.set_effect(
             virtual_id, effect_type, config, fallback=None, store=persist
         )

@@ -506,6 +506,25 @@ async def test_activate_says_which_lights_it_could_not_set(v2_client: Client) ->
     assert running["config"]["speed"] == 0.5
 
 
+async def test_activate_names_the_setting_that_an_effect_refuses(
+    v2_client: Client,
+) -> None:
+    """For a person to read: which stored setting it is, and what is wrong."""
+    stored = {"type": "rainbow", "config": {"speed": "fast", "blur": -1}}
+    core_of(v2_client).config.scenes[PARTY] = Scene.model_validate(
+        {"name": "Party", "virtuals": {"dj bird": stored}}
+    )
+
+    resp = await v2_client.post(f"{S}/{PARTY}/activate")
+
+    [refused] = (await resp.json())["not_set"]
+    assert refused["virtual_id"] == "dj bird"
+    assert refused["reason"].split("; ") == [
+        "Setting 'blur' is invalid: Input should be greater than or equal to 0",
+        "Setting 'speed' is invalid: could not convert string to float: 'fast'",
+    ]
+
+
 async def test_deactivate_clears_the_scenes_lights(v2_client: Client) -> None:
     await v2_client.post(f"{S}/{PARTY}/activate")
     resp = await v2_client.post(f"{S}/{PARTY}/deactivate")
