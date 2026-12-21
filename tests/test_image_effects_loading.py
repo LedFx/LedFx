@@ -136,11 +136,21 @@ class Rendering:
         self.ledfx.config_dir = str(config_dir)
         # A stand-in source: audio effects must not open a real stream.
         self.ledfx.audio = MagicMock(spec=AudioAnalysisSource)
+        self.started: list[ImageEffect] = []
 
     def start(self, make: Callable[[MagicMock], ImageEffect]) -> ImageEffect:
         effect = make(self.ledfx)
         effect.activate(MatrixVirtual(rows=8, columns=8))
+        self.started.append(effect)
         return effect
+
+    def stop(self) -> None:
+        """Deactivate the effects started, while the loop still runs, as
+        their virtual would. One left active is deactivated when a later
+        garbage collection finds it, and logs into whichever test runs then."""
+        for effect in self.started:
+            if effect.is_active:
+                effect._deactivate()
 
     def frame(self, effect: ImageEffect) -> np.ndarray:
         effect._render()
@@ -232,6 +242,7 @@ def rendering(config_dir: Path) -> Iterator[Rendering]:
         try:
             yield rendering
         finally:
+            rendering.stop()
             rendering.executor.shutdown()
 
 
