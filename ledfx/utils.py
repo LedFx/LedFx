@@ -18,7 +18,7 @@ import urllib.parse
 import urllib.request
 from abc import ABC
 from collections import deque
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from contextlib import suppress
 from functools import lru_cache
 from importlib import metadata
@@ -207,9 +207,7 @@ class WLED:
         self.ip_address = ip_address
 
     @staticmethod
-    async def _http(
-        method: str, url: str, timeout: float, form: Mapping[str, int] | None = None
-    ) -> tuple[int, bytes]:
+    async def _http(method: str, url: str, timeout: float) -> tuple[int, bytes]:
         """The status and body that url answers. timeout is for each wait, and
         WLED_ANSWER_LIMIT_S for all of it."""
         limits = aiohttp.ClientTimeout(
@@ -217,7 +215,7 @@ class WLED:
         )
         async with (
             aiohttp.ClientSession(timeout=limits) as session,
-            session.request(method, url, data=form) as response,
+            session.request(method, url) as response,
         ):
             body = bytearray()
             async for chunk in response.content.iter_any():
@@ -232,13 +230,12 @@ class WLED:
         ip_address: str,
         endpoint: str,
         timeout: float = 0.5,
-        form: Mapping[str, int] | None = None,
     ) -> bytes:
         """What the WLED answers. Raises ValueError if it does not, or refuses."""
         url = f"http://{ip_address}/{endpoint}"
 
         try:
-            status, body = await WLED._http(method, url, timeout, form)
+            status, body = await WLED._http(method, url, timeout)
         except (aiohttp.ClientError, TimeoutError):
             # Without a cause: DeviceManager.add shows the text of an error
             # that has none.
@@ -336,47 +333,6 @@ class WLED:
         """
         res = await self.get_state()
         return res["seg"]
-
-    async def set_power_state(self, state):
-        """
-            Uses a JSON API post call to set the power of a WLED compatible device on/off
-
-        Args:
-            state (bool): on/off
-        """
-        power = {"on": bool(state)}
-        await WLED._wled_request("POST", self.ip_address, "/json/state", form=power)
-
-        _LOGGER.info("WLED %s: Turned %s.", self.ip_address, "on" if state else "off")
-
-    async def set_brightness(self, brightness):
-        """
-            Uses a JSON API post call to adjust a WLED compatible device's
-            brightness
-
-        Args:
-            brightness (int): The brightness value between 0-255
-        """
-        # cast to int and clamp to range
-        brightness = max(0, max(int(brightness), 255))
-        bri = {"bri": brightness}
-
-        await WLED._wled_request("POST", self.ip_address, "/json/state", form=bri)
-
-        _LOGGER.info("WLED %s: Set brightness to %s.", self.ip_address, brightness)
-
-    async def reboot(self):
-        """
-        JSON API Post to reboot wled device
-        """
-        reboot = {"rb": True}
-        await WLED._wled_request(
-            "POST",
-            self.ip_address,
-            "/json/state",
-            timeout=3,
-            form=reboot,
-        )
 
 
 QueuedItem = TypeVar("QueuedItem")
