@@ -484,7 +484,7 @@ class AssetsThumbnailEndpoint(RestEndpoint):
                     )
 
             try:
-                thumbnail = await asyncio.to_thread(
+                thumbnail = await self._ledfx.asset_work.decode(
                     _make_and_cache_thumbnail,
                     abs_path,
                     options,

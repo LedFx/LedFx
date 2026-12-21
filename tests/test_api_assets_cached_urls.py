@@ -20,6 +20,7 @@ from ledfx.api import RestEndpoint
 from ledfx.api.assets_download import AssetsDownloadEndpoint
 from ledfx.api.assets_thumbnail import AssetsThumbnailEndpoint
 from ledfx.api.cache_images import CacheImagesEndpoint
+from ledfx.assets import AssetWork
 from ledfx.utils import init_image_cache
 from tests.test_utilities.fake_web import FakeWeb, fake_web, png_bytes
 
@@ -47,6 +48,7 @@ async def client(tmp_path: Path) -> AsyncIterator[Client]:
     init_image_cache(str(tmp_path))
     ledfx = MagicMock()
     ledfx.config_dir = str(tmp_path)
+    ledfx.asset_work = AssetWork()
     app = web.Application()
     for endpoint in ENDPOINTS:
         app.router.add_route("*", endpoint.ENDPOINT_PATH, endpoint(ledfx).handler)

@@ -7,7 +7,9 @@ import contextlib
 import io
 import tempfile
 import threading
+import time
 from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -72,7 +74,9 @@ async def client(
     (built_in / "gifs" / "skull.gif").write_bytes(gif())
     monkeypatch.setattr("ledfx.api.assets_fixed.LEDFX_ASSETS_PATH", str(built_in))
     init_image_cache(str(tmp_path))
-    ledfx_core = MagicMock(config_dir=str(tmp_path))
+    ledfx_core = MagicMock(
+        config_dir=str(tmp_path), asset_work=ledfx.assets.AssetWork()
+    )
     app = web.Application()
     for endpoint in ENDPOINTS:
         app.router.add_route("*", endpoint.ENDPOINT_PATH, endpoint(ledfx_core).handler)
@@ -193,7 +197,7 @@ async def test_two_lists_at_once_extract_each_picture_once(
     load = ledfx.assets._load_asset_metadata_cache
     both_loaded = threading.Barrier(2)
 
-    def load_and_wait_for_the_other(assets_dir: str) -> dict:
+    def load_and_wait_for_the_other(assets_dir: str) -> dict[str, object]:
         cache = load(assets_dir)
         # Two lists that don't take turns both go on with the empty cache.
         with contextlib.suppress(threading.BrokenBarrierError):
@@ -266,6 +270,68 @@ async def test_an_upload_keeps_its_folder_while_the_last_picture_there_goes(
     assert (await deleted.json())["status"] == "success"
     assert (await (await uploading).json())["status"] == "success"
     assert (pictures / "icons" / "new.png").exists()
+
+
+async def test_lists_that_wait_leave_the_executor_to_others(
+    client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Config writes and device lookups use the same threads, and a list of new
+    pictures takes seconds."""
+    asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=2))
+    let_the_first_end = threading.Event()
+
+    def extract_slowly(picture: io.BytesIO) -> dict[str, object]:
+        let_the_first_end.wait(timeout=5)
+        return {}
+
+    monkeypatch.setattr("ledfx.assets.extract_gradient_metadata", extract_slowly)
+    lists = [
+        asyncio.create_task(client.get(f"/api/{path}"))
+        for path in ("assets", "assets", "assets", "assets_fixed")
+    ]
+    lists.append(asyncio.create_task(client.delete("/api/assets?path=still.png")))
+    await asyncio.sleep(0.2)
+    try:
+        async with asyncio.timeout(2):
+            await asyncio.to_thread(threading.get_ident)
+    finally:
+        let_the_first_end.set()
+        answers = await asyncio.gather(*lists)
+    assert [answer.status for answer in answers] == [200] * 5
+
+
+async def test_at_most_two_thumbnails_are_made_at_once(
+    client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A decoded picture can take 100 MB."""
+    make = assets_thumbnail._make_thumbnail
+    lock = threading.Lock()
+    running: list[int] = [0]
+    most: list[int] = []
+
+    def make_and_count(
+        picture: io.BytesIO, options: assets_thumbnail.ThumbnailOptions
+    ) -> assets_thumbnail.Thumbnail:
+        with lock:
+            running[0] += 1
+            most.append(running[0])
+        time.sleep(0.05)
+        try:
+            return make(picture, options)
+        finally:
+            with lock:
+                running[0] -= 1
+
+    monkeypatch.setattr(assets_thumbnail, "_make_thumbnail", make_and_count)
+
+    await asyncio.gather(
+        *(
+            client.get(f"/api/assets/thumbnail?path=still.png&size={size}")
+            for size in range(16, 24)
+        )
+    )
+
+    assert max(most) == 2
 
 
 @pytest.mark.parametrize("ask", ["thumbnail", "delete"])

@@ -3,12 +3,14 @@
 import asyncio
 import gc
 import threading
+import time
 import weakref
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import AsyncMock, MagicMock
 
 from typing_extensions import override
 
+from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.core import LedFxCore
 from ledfx.http_manager import HttpServer
@@ -27,6 +29,7 @@ def _core() -> LedFxCore:
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
+    core.asset_work = MagicMock(spec=AssetWork)
     core.exit_code = None
     core.config_store = MagicMock()
     core.log_queue = MagicMock(spec=LogQueue)
@@ -171,6 +174,29 @@ async def test_a_cancelled_shutdown_waits_for_the_executor_off_the_loop() -> Non
     assert work.result() is True
     loop.stop.assert_called_once_with()
     stopping.uncancel()
+
+
+async def test_a_stop_waits_for_the_picture_threads() -> None:
+    """A picture still being decoded belongs to a request of this core."""
+    core = _core()
+    core.audio_device_monitor = None
+    loop = MagicMock()
+    core.loop = loop
+    core.asset_work = AssetWork()
+    decoded = threading.Event()
+
+    def decode_slowly() -> None:
+        time.sleep(0.1)
+        decoded.set()
+
+    request = asyncio.create_task(core.asset_work.decode(decode_slowly))
+    await asyncio.sleep(0)
+
+    assert await core.async_stop(0) == 0
+
+    assert decoded.is_set()
+    # The stop cancels the request, but its thread's work can't be cut short.
+    await asyncio.gather(request, return_exceptions=True)
 
 
 async def test_shutting_down_the_executor_does_not_block_the_loop() -> None:

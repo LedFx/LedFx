@@ -322,10 +322,14 @@ virtual.
   closed. The effect draws nothing until its first image arrives.
 - The asset, thumbnail and image cache routes (`ledfx/api/assets*.py`,
   `ledfx/api/cache_images*.py`): each hands its file and picture work to
-  `asyncio.to_thread`. Requests can then overlap, so `ledfx/assets.py`
-  holds a lock while a folder is made or removed, and one while a metadata
-  cache is read and written back. A thumbnail made from a picture that an
-  upload replaced meanwhile is not kept in the cache.
+  `asyncio.to_thread`, or, to make a thumbnail or a list, to the two
+  threads of `core.asset_work` (`AssetWork`): decoded pictures take much
+  memory. Requests can then overlap, so `ledfx/assets.py` holds a lock
+  while a folder is made or removed, and one while a metadata cache is read
+  and written back. Lists and deletes wait for their turn on the loop
+  (`AssetWork.metadata`), so that they don't fill the executor. A
+  thumbnail made from a picture that an upload replaced meanwhile is not
+  kept in the cache.
 - `MqttClient` (`ledfx/integrations/mqtt.py`): paho's `on_connect` and
   `on_message` hand the client and its data to the loop and do nothing
   else. The loop drops a call from a client that is no longer the current

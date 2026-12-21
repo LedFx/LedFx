@@ -14,6 +14,7 @@ under `.ledfx/assets/` with strict security controls:
 Supported image formats: png, jpg, jpeg, webp, gif, bmp, tiff, tif, ico
 """
 
+import asyncio
 import functools
 import io
 import json
@@ -23,6 +24,7 @@ import os
 import tempfile
 import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import ParamSpec, TypeVar
 
@@ -75,6 +77,37 @@ _metadata_cache_lock = threading.Lock()
 
 _P = ParamSpec("_P")
 _R = TypeVar("_R")
+
+
+class AssetWork:
+    """Decodes pictures for the asset routes, off the loop. The core has one
+    (core.asset_work), and a new one after an in-place restart: a lock
+    belongs to the loop that first waits for it."""
+
+    # A decoded picture can take 100 MB, and a thread keeps much of that for
+    # its next one. So two threads of its own do this, not all the executor's,
+    # which config writes and device lookups need meanwhile.
+    THREADS = 2
+
+    def __init__(self) -> None:
+        self._threads = ThreadPoolExecutor(
+            max_workers=self.THREADS, thread_name_prefix="pictures"
+        )
+        # Hold it for work that takes _metadata_cache_lock (a list, a delete):
+        # the others wait here, and not in a thread.
+        self.metadata = asyncio.Lock()
+
+    async def decode(
+        self, work: Callable[_P, _R], *args: _P.args, **kwargs: _P.kwargs
+    ) -> _R:
+        """Run work, which decodes pictures, on one of the two threads."""
+        return await asyncio.get_running_loop().run_in_executor(
+            self._threads, functools.partial(work, *args, **kwargs)
+        )
+
+    def shut_down(self) -> None:
+        """Wait until the work in progress has ended. Blocks: not on the loop."""
+        self._threads.shutdown()
 
 
 def _with_metadata_cache(work: Callable[_P, _R]) -> Callable[_P, _R]:
@@ -378,7 +411,7 @@ def save_asset(
     is_valid, absolute_path, error = resolve_safe_asset_path(
         config_dir, relative_path, create_dirs=True
     )
-    if not is_valid:
+    if not is_valid or absolute_path is None:
         _LOGGER.warning("Path validation failed: %s", error)
         return False, None, error
 
@@ -500,7 +533,7 @@ def delete_asset(config_dir: str, relative_path: str) -> tuple[bool, str | None]
     is_valid, absolute_path, error = resolve_safe_asset_path(
         config_dir, relative_path, create_dirs=False
     )
-    if not is_valid:
+    if not is_valid or absolute_path is None:
         _LOGGER.warning("Path validation failed for delete: %s", error)
         return False, error
 

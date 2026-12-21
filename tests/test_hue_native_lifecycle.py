@@ -17,6 +17,7 @@ import pytest
 import requests
 from ledfx_senders.frames import Frame
 
+from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.core import LedFxCore
@@ -1126,6 +1127,7 @@ async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
     )
     core.config_store = MagicMock(flush_sync=MagicMock(side_effect=flush_config))
     core.thread_executor = MagicMock(shutdown=MagicMock(side_effect=stop_executor))
+    core.asset_work = MagicMock(spec=AssetWork)
     core.exit_code = None
     core.log_queue = MagicMock(spec=LogQueue)
     if failure == "http":

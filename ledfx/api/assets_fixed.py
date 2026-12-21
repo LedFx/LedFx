@@ -1,6 +1,5 @@
 """API endpoint for listing built-in assets from LEDFX_ASSETS_PATH."""
 
-import asyncio
 import logging
 import os
 
@@ -39,12 +38,13 @@ class AssetsFixedEndpoint(RestEndpoint):
             gifs_root = os.path.join(LEDFX_ASSETS_PATH, "gifs")
             # Store cache in config directory to avoid polluting installation directory
             cache_dir = os.path.join(self._ledfx.config_dir, "cache")
-            assets = await asyncio.to_thread(
-                _list_assets_from_directory,
-                gifs_root,
-                "built-in assets",
-                cache_dir=cache_dir,
-            )
+            async with self._ledfx.asset_work.metadata:
+                assets = await self._ledfx.asset_work.decode(
+                    _list_assets_from_directory,
+                    gifs_root,
+                    "built-in assets",
+                    cache_dir=cache_dir,
+                )
             return await self.bare_request_success({"assets": assets})
 
         except Exception as e:  # noqa: BLE001
