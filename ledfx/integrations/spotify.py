@@ -2,6 +2,7 @@
 # import importlib
 # import pkgutil
 import logging
+from typing import NamedTuple
 
 # import aiohttp
 # import asyncio
@@ -26,6 +27,16 @@ _LOGGER = logging.getLogger(__name__)
 def trigger_id_of(song_id: str, song_position: float) -> str:
     """The id of the trigger for a moment of a song: it has one at most."""
     return f"{song_id}-{song_position}"
+
+
+class SongTrigger(NamedTuple):
+    """A moment of a song, and the scene that it activates."""
+
+    id: str
+    scene_id: str
+    song_id: str
+    song_name: str
+    song_position: float
 
 
 class Spotify(Integration):
@@ -84,6 +95,22 @@ class Spotify(Integration):
             for scene_id, triggers in self._data.items()
             if scene_id in scenes
         }
+
+    def song_triggers(self) -> list[SongTrigger]:
+        """Every trigger. A damaged stored one is left out."""
+        return [
+            SongTrigger(trigger_id, scene_id, *moment)
+            for scene_id, triggers in self._data.items()
+            for trigger_id, moment in triggers.items()
+            if isinstance(moment, list) and len(moment) == 3
+        ]
+
+    def song_trigger(self, trigger_id: str) -> SongTrigger:
+        """Raises NotFound when there is no such trigger."""
+        for trigger in self.song_triggers():
+            if trigger.id == trigger_id:
+                return trigger
+        raise NotFound("Trigger", trigger_id)
 
     def scene_of_trigger(self, trigger_id: str) -> str | None:
         """The id of the scene that a trigger activates, or None when there

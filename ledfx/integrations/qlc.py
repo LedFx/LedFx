@@ -3,9 +3,11 @@ import asyncio
 # import numpy as np
 # import importlib
 # import pkgutil
+import hashlib
+import json
 import logging
 from collections.abc import Awaitable, Callable
-from typing import TYPE_CHECKING, ClassVar, NamedTuple
+from typing import TYPE_CHECKING, ClassVar, Literal, NamedTuple
 
 import aiohttp
 from pydantic import Field, JsonValue
@@ -15,7 +17,7 @@ from ledfx.configuration.fields import X_REQUIRED, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices.addresses import address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
-from ledfx.errors import ensure_writable
+from ledfx.errors import Conflict, NotFound, NotReady, ensure_writable
 
 # from ledfx.events import Event
 from ledfx.integrations import Integration, StoredData, check_host_name
@@ -47,6 +49,20 @@ WEBSOCKET_OPEN_TIMEOUT = 10
 class NoConsole(Exception):
     """What answers does not serve a virtual console at /vc.json, as QLC+ does
     from 5.2.0 on."""
+
+
+# What a widget can be told to do. QLC+ gets 255 for press and on, and 0 for
+# release and off.
+WidgetAction = Literal["press", "release", "on", "off"]
+
+
+class ConsoleWidget(NamedTuple):
+    """A widget on QLC+'s virtual console that takes a value."""
+
+    id: str
+    type: str
+    caption: str
+    actions: tuple[WidgetAction, ...]
 
 
 def with_id_of_named_scene(
@@ -84,6 +100,13 @@ class StoredEvent(NamedTuple):
     payload: dict[str, object]
 
 
+def event_id_of(event_type: str, event_filter: dict[str, object] | None) -> str:
+    """The id of the event with this type and filter: there is one at most.
+    The same after a restart, and safe in a URL."""
+    identity = json.dumps([event_type, event_filter], sort_keys=True)
+    return hashlib.sha256(identity.encode()).hexdigest()[:16]
+
+
 def stored_event(entry: object) -> StoredEvent | None:
     """The event that an entry of the stored data holds, or None for a
     damaged entry."""
@@ -110,6 +133,10 @@ class QLC(Integration):
         2: "Slider",
         9: "Audio Triggers",
     }
+    # VCButton::ButtonAction's Flash, as /vc.json reports it in "actionType". A
+    # button of any other kind does its work at every number it gets, so letting
+    # go of it would be a second press.
+    _flash_button = 1
     NAME = "QLC+"
     DESCRIPTION = "Web Api Integration for Q Light Controller Plus"
 
@@ -224,6 +251,16 @@ class QLC(Integration):
                 return event
         return None
 
+    def events(self) -> list[StoredEvent]:
+        return [StoredEvent(*entry) for entry in self._data]
+
+    def event_with_id(self, event_id: str) -> StoredEvent:
+        """Raises NotFound when no event has this id (see event_id_of)."""
+        for event in self.events():
+            if event_id_of(event.event_type, event.event_filter) == event_id:
+                return event
+        raise NotFound("Listener", event_id)
+
     def save_event(
         self,
         event_type: str,
@@ -332,26 +369,43 @@ class QLC(Integration):
         # store "listener", a function to remove the listener later if needed
         self._listeners.append((event_type, event_filter, listener))
 
-    async def get_widgets(self) -> list[tuple[str, str, str]]:
-        """Returns a list of widgets as tuples: [(ID, Type, Name),...]. It is
-        empty when QLC+ does not send them."""
+    async def console_widgets(self) -> list[ConsoleWidget]:
+        """Raises Conflict when it is not connected to QLC+, and NotReady when
+        QLC+ does not send its widgets."""
         client = self._client
-        if client is None:
-            return []
+        if client is None or not client.is_connected():
+            raise Conflict(f"Integration {self.id} is not connected to QLC+")
+        return await self._read_widgets(client)
+
+    async def _read_widgets(self, client: "QLCWebsocketClient") -> list[ConsoleWidget]:
+        """Raises as console_widgets does. QLC+ also sends its widgets while the
+        websocket is not open."""
         try:
             pages = await client.read_console()
         except (NoConsole, aiohttp.ClientError, TimeoutError, RuntimeError) as e:
             # RuntimeError: its session was closed meanwhile.
             _LOGGER.warning("QLC+ %s did not send its widgets: %r", self.name, e)
-            return []
-        if self._client is not client:  # disconnected meanwhile
-            return []
+            raise NotReady("QLC+ did not send its widgets") from e
+        if self._client is not client:
+            raise Conflict(f"Integration {self.id} was disconnected from QLC+")
         return self._widgets_on(pages)
 
-    def _widgets_on(self, pages: list[JsonValue]) -> list[tuple[str, str, str]]:
+    async def get_widgets(self) -> list[tuple[str, str, str]]:
+        """For v1. Returns a list of widgets as tuples: [(ID, Type, Name),...]. It
+        is empty when QLC+ does not send them."""
+        client = self._client
+        if client is None:
+            return []
+        try:
+            widgets = await self._read_widgets(client)
+        except (Conflict, NotReady):
+            return []
+        return [(widget.id, widget.type, widget.caption) for widget in widgets]
+
+    def _widgets_on(self, pages: list[JsonValue]) -> list[ConsoleWidget]:
         """The widgets that take a value, on pages of the virtual console and
         in the frames on them."""
-        widgets: list[tuple[str, str, str]] = []
+        widgets: list[ConsoleWidget] = []
         pending = list(pages)
         while pending:
             match pending.pop(0):
@@ -362,7 +416,10 @@ class QLC(Integration):
                     if type_id in self._widget_type_ids:
                         widget_type = self._widget_type_ids[type_id]
                         caption = str(rest.get("caption", ""))
-                        widgets.append((str(widget_id), widget_type, caption))
+                        actions = self._actions_of(widget_type, rest.get("actionType"))
+                        widgets.append(
+                            ConsoleWidget(str(widget_id), widget_type, caption, actions)
+                        )
                 case unknown:
                     _LOGGER.warning(
                         "QLC+ %s: left out a widget it can't read: %s",
@@ -370,6 +427,19 @@ class QLC(Integration):
                         unknown,
                     )
         return widgets
+
+    def _actions_of(
+        self, widget_type: str, button_kind: JsonValue
+    ) -> tuple[WidgetAction, ...]:
+        match widget_type:
+            case "Button" if button_kind == self._flash_button:
+                return ("press", "release")
+            case "Button":
+                return ("press",)
+            case "Audio Triggers":
+                return ("on", "off")
+            case _:
+                return ()
 
     async def _send_payload(self, qlc_payload):
         """Sends payload of {id:value, ...} pairs to QLC"""
@@ -519,6 +589,9 @@ class QLCWebsocketClient:
         self.domain = domain
         self._domain_was_tried = False
         self.session = aiohttp.ClientSession()
+
+    def is_connected(self) -> bool:
+        return self.websocket is not None and not self.websocket.closed
 
     async def connect(self):
         """Connect to the WebSocket, once what answers is a QLC+ that LedFx can
