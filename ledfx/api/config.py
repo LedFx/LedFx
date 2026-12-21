@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from ledfx.api import RestEndpoint
 from ledfx.api.presets import v1_builtin_presets
 from ledfx.api.utils import resolve_audio_config
+from ledfx.configuration.half_emoji import json_dump
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import (
     RESTART_FIELDS,
@@ -52,9 +53,10 @@ class ConfigEndpoint(RestEndpoint):
             keys &= CONFIG_KEYS
         if not keys:
             keys = set(CONFIG_KEYS)
-        dumped = self._ledfx.config.model_dump(mode="json")
+        config = self._ledfx.config
+        dumped = json_dump(config)
         # GET has always shown the resolved audio device (the old schema resolved it).
-        dumped["audio"] = resolve_audio_config(AudioConfig, dumped["audio"])
+        dumped["audio"] = resolve_audio_config(AudioConfig, json_dump(config.audio))
         response = {
             key: (self._runtime_value(key) if key in RUNTIME_KEYS else dumped[key])
             for key in keys
