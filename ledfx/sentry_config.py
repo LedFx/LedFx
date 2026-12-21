@@ -3,20 +3,44 @@ import os
 from typing import TYPE_CHECKING
 
 from ledfx.consts import PROJECT_VERSION
+from ledfx.utilities.security_utils import without_url_secrets
 from ledfx.utils import currently_frozen
 
 if TYPE_CHECKING:
-    from sentry_sdk.types import Breadcrumb, BreadcrumbHint
+    from sentry_sdk.types import Breadcrumb, BreadcrumbHint, Event, Hint
 
 _LOGGER = logging.getLogger(__name__)
 
 
-def without_requests(
+def clean_breadcrumb(
     crumb: "Breadcrumb", hint: "BreadcrumbHint"
 ) -> "Breadcrumb | None":
-    """Leave the HTTP requests LedFx made out of a crash report: a Nanoleaf and
-    a Hue bridge take their key in the URL."""
-    return None if crumb.get("category") == "httplib" else crumb
+    """Leave the HTTP requests LedFx made out of a crash report, as a Nanoleaf
+    and a Hue bridge take their key in the path, and what could be secret in a
+    URL out of its log lines."""
+    if crumb.get("category") == "httplib":
+        return None
+    if message := crumb.get("message"):
+        crumb["message"] = without_url_secrets(message)
+    return crumb
+
+
+def clean_event(event: "Event", hint: "Hint") -> "Event":
+    """Leave what could be secret in a URL out of the message and the errors of
+    a crash report. Its breadcrumbs come from clean_breadcrumb."""
+    if message := event.get("message"):
+        event["message"] = without_url_secrets(message)
+    if logged := event.get("logentry"):
+        # Without its arguments: its formatted text has them, in their place.
+        event["logentry"] = {
+            part: without_url_secrets(text)
+            for part, text in logged.items()
+            if isinstance(text, str)
+        }
+    for error in event.get("exception", {}).get("values", []):
+        if value := error.get("value"):
+            error["value"] = without_url_secrets(value)
+    return event
 
 
 def setup_sentry():
@@ -82,5 +106,6 @@ def setup_sentry():
         # These are the other ways one could get into a report.
         include_local_variables=False,
         max_request_body_size="never",
-        before_breadcrumb=without_requests,
+        before_breadcrumb=clean_breadcrumb,
+        before_send=clean_event,
     )

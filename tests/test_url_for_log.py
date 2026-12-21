@@ -3,6 +3,7 @@
 import http.client
 import io
 import logging
+import time
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -16,6 +17,7 @@ from ledfx.nowplaying.service import NowPlayingService
 from ledfx.utilities.security_utils import (
     error_for_log,
     url_for_log,
+    without_url_secrets,
 )
 
 SECRET = "5ec2e7"
@@ -49,6 +51,36 @@ def test_a_url_is_logged_without_what_could_be_secret(
     location: str, logged: str
 ) -> None:
     assert url_for_log(location) == logged
+
+
+@pytest.mark.parametrize(
+    ("text", "written"),
+    [
+        (
+            f"401, message='No', url='ws://h:1/s?token={SECRET}', attempt=2",
+            "401, message='No', url='ws://h:1/s', attempt=2",
+        ),
+        (f"(url=URL('http://h/a.png#{SECRET}'))", "(url=URL('http://h/a.png'))"),
+        (f"at ws://me:{SECRET}@h/s and HTTP://{SECRET}@h", "at ws://h/s and HTTP://h"),
+        (f'"http://h/a?t={SECRET}","next"', '"http://h/a","next"'),
+        (f"http://h/a?t=it's{SECRET}&u='{SECRET}", "http://h/a"),
+        (f"http://me:a'?#{SECRET}@h/a", "http://h/a"),
+        (f"unknown url type: '//me:{SECRET}@h/a'", "unknown url type: '//h/a'"),
+        # Not in a URL.
+        ("mail me@h? (#5) 7 // 2 a/b?c http://h/@me", None),
+    ],
+)
+def test_a_text_is_written_without_what_could_be_secret_in_its_urls(
+    text: str, written: str | None
+) -> None:
+    assert without_url_secrets(text) == (text if written is None else written)
+
+
+def test_a_long_text_is_searched_in_a_moment() -> None:
+    for text in ("a" * 10**6, "//" * 10**5, "//a@" * 10**5, "http://h?'" * 10**5):
+        started = time.perf_counter()
+        without_url_secrets(text)
+        assert time.perf_counter() - started < 2
 
 
 def png() -> bytes:

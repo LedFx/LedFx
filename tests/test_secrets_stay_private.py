@@ -2,6 +2,7 @@
 report. The settings that hold one are marked Secret."""
 
 import asyncio
+import io
 import json
 import logging
 import threading
@@ -35,6 +36,7 @@ from ledfx.core import LedFxCore
 from ledfx.devices import Device, NetworkedDevice
 from ledfx.devices.nanoleaf import NanoleafDevice, put_tcp_frame
 from ledfx.integrations import Integration
+from ledfx.log_queue import LogQueue
 from ledfx.sentry_config import setup_sentry
 from tests.test_utilities.device_context import device_context
 
@@ -344,6 +346,73 @@ def test_the_log_has_no_urls_of_requests(log_file: Path, panel_port: int) -> Non
     """A Hue bridge and a Nanoleaf take their key in the path."""
     requests.get(f"http://127.0.0.1:{panel_port}/api/{MARK}", timeout=5)
     assert MARK not in log_file.read_text()
+
+
+async def test_no_library_logs_what_could_be_secret_in_a_url(
+    log_file: Path, reports: list[str]
+) -> None:
+    """In the message, its arguments, an error and a traceback."""
+    console = io.StringIO()
+    for handler in logging.getLogger().handlers:
+        if type(handler) is logging.StreamHandler:
+            handler.setStream(console)
+    library = logging.getLogger("some.library")
+    library.info("Connecting to %s", f"ws://me:{MARK}@host/first")
+    library.info(f"Connecting to ws://host/second?token={MARK}")
+    log_queue = LogQueue(asyncio.get_running_loop())
+    log_queue.install()
+    try:
+        raise RuntimeError(f"url='ws://host/third?token={MARK}'")
+    except RuntimeError as error:
+        library.exception("Lost //me:%s@host/fourth: %s", MARK, error)
+    log_queue.remove()
+    sentry_sdk.capture_message(f"See http://host/fifth#{MARK}")
+
+    log = log_file.read_text()
+    with log_queue.reader() as records:
+        streamed = records.get_nowait()
+    failed, noticed = reports
+    for text in (log, console.getvalue(), failed, noticed):
+        assert "ws://host/first" in text
+        assert "ws://host/second" in text
+        assert MARK not in text
+    for text in (log, str(streamed.msg), failed):
+        assert "RuntimeError" in text
+        assert "ws://host/third" in text
+        assert "//host/fourth" in text
+        assert MARK not in text
+    assert "http://host/fifth" in noticed
+
+
+@pytest.mark.parametrize("url", ["ws://{}/s?token={}", "ws://me:{1}@{0}/s"])
+async def test_a_sendspin_server_that_refuses_the_login_leaves_none_in_the_log(
+    log_file: Path, reports: list[str], url: str
+) -> None:
+    stream_module = pytest.importorskip("ledfx.sendspin.stream")
+
+    async def refuse(_request: web.Request) -> web.Response:
+        return web.Response(status=401)
+
+    app = web.Application()
+    app.router.add_get("/s", refuse)
+    async with TestServer(app) as server:
+        address = f"127.0.0.1:{server.port}"
+        stream = stream_module.SendspinAudioStream(
+            config={"server_url": url.format(address, MARK)},
+            callback=print,
+            instance_id="test",
+        )
+        with pytest.raises(aiohttp.WSServerHandshakeError):
+            await stream._connect_and_receive()
+    _LOGGER.error("Something broke")
+
+    log = log_file.read_text()
+    [report] = reports
+    for text in (log, report):
+        assert f"Connecting to Sendspin server at ws://{address}/s" in text
+        assert "Sendspin connection attempt failed" in text
+        assert "401" in text
+        assert MARK not in text
 
 
 def test_a_crash_report_has_no_local_variables(reports: list[str]) -> None:

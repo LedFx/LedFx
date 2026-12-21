@@ -28,6 +28,7 @@ except ImportError:
 import ledfx.configuration.paths as config_helpers
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
+from ledfx.log_formatter import LogFormatter
 from ledfx.utils import (
     check_optional_dependencies,
     currently_frozen,
@@ -56,12 +57,12 @@ def setup_logging(loglevel, config_dir):
         backupCount=5,  # once it hits 2.5MB total, start removing logs.
     )
     file_handler.setLevel(file_loglevel)  # set loglevel
-    file_formatter = logging.Formatter(file_logformat)
+    file_formatter = LogFormatter(file_logformat)
     file_handler.setFormatter(file_formatter)
 
     console_handler = logging.StreamHandler()
     console_handler.setLevel(console_loglevel)  # set loglevel
-    console_formatter = logging.Formatter(console_logformat)  # a simple console format
+    console_formatter = LogFormatter(console_logformat)  # a simple console format
     console_handler.setFormatter(
         console_formatter
     )  # tell the console_handler to use this format

@@ -12,6 +12,7 @@ import ipaddress
 import logging
 import mimetypes
 import os
+import re
 import socket
 import urllib.parse
 import urllib.request
@@ -35,6 +36,19 @@ def url_for_log(location: str) -> str:
     except ValueError:
         return "<url>"
     return urllib.parse.urlunsplit((parsed.scheme, host, parsed.path, "", ""))
+
+
+# From the // of a URL on: its login, its host and path, its query and fragment.
+# A quote ends the query only where the text around the URL goes on.
+_FROM_THE_SLASHES = re.compile(
+    r"""//(?:[^\s/]*@)?([^\s?#"<>]*)(?:[?#](?:[^\s"<>']|'(?![\s,;:)\]}]|$))*)?"""
+)
+
+
+def without_url_secrets(text: str) -> str:
+    """text with each URL in it cut as url_for_log cuts one. For a finished text
+    of whatever origin: libraries log URLs, and quote them in their errors."""
+    return _FROM_THE_SLASHES.sub(r"//\1", text) if "//" in text else text
 
 
 def error_for_log(error: Exception) -> str:
