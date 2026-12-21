@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
+from ledfx.errors import NotReady
 from ledfx.utilities import security_utils
 from ledfx.utilities.security_utils import (
     is_blocked_ip,
@@ -25,6 +26,7 @@ from ledfx.utilities.security_utils import (
     safe_urlopen_within,
     validate_url_safety,
 )
+from ledfx.utils import image_from_url
 from tests.test_utilities.slow_server import HEADERS, slow_server
 
 BYPASS_VECTORS = [
@@ -172,6 +174,14 @@ def test_safe_urlopen_within_says_the_limit_when_the_socket_notices_first(
         safe_urlopen_within(0.3, f"http://127.0.0.1:{port}/a.png") as resp,
     ):
         resp.read()
+
+
+@pytest.mark.usefixtures("public_port")
+def test_a_picture_that_comes_byte_by_byte_is_given_up() -> None:
+    started = time.monotonic()
+    with slow_server(HEADERS + b"x", b"x") as port, pytest.raises(NotReady):
+        image_from_url(f"http://127.0.0.1:{port}/a.png", timeout=0.3)
+    assert time.monotonic() - started < 3
 
 
 @pytest.fixture

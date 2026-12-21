@@ -53,7 +53,7 @@ from ledfx.utilities.security_utils import (
     error_for_log,
     is_allowed_image_extension,
     resolve_safe_path_in_directory,
-    safe_urlopen,
+    safe_urlopen_within,
     url_for_log,
     validate_image_mime_type,
     validate_local_path,
@@ -1188,7 +1188,8 @@ def image_from_url(
     url: str, *, force_refresh: bool = False, timeout: float = DOWNLOAD_TIMEOUT
 ) -> ImageFile.ImageFile:
     """The picture at an http(s) URL: the cached one, or a download, which is
-    cached. With force_refresh it is always a download.
+    cached. With force_refresh it is always a download. The timeout is for the
+    whole of it, however slowly the server sends.
 
     Every picture from the web comes through here, for the checks of its
     address, size and content. The log says why one is refused. Raises Invalid
@@ -1234,7 +1235,7 @@ def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
         f"The picture is larger than {MAX_IMAGE_SIZE_BYTES // 1024**2} MB: {shown}"
     )
     try:
-        with safe_urlopen(build_browser_request(url), timeout=timeout) as response:
+        with safe_urlopen_within(timeout, build_browser_request(url)) as response:
             content_length = response.headers.get("Content-Length")
             if content_length and int(content_length) > MAX_IMAGE_SIZE_BYTES:
                 _LOGGER.warning(

@@ -18,7 +18,7 @@ def png_bytes(width: int, height: int) -> bytes:
 
 
 class FakeResponse:
-    """What safe_urlopen returns: headers, a size-limited read, a context."""
+    """What safe_urlopen_within gives: headers, a size-limited read, a context."""
 
     def __init__(self, body: bytes, content_type: str) -> None:
         self.headers = {"Content-Type": content_type, "Content-Length": str(len(body))}
@@ -50,8 +50,8 @@ class FakeWeb:
 
     def urlopen(
         self,
+        seconds: float,
         request: urllib.request.Request,
-        timeout: float,
         allow_private: bool = False,
     ) -> FakeResponse:
         url = request.full_url
@@ -69,6 +69,6 @@ def public_url(url: str, allow_private: bool = False) -> tuple[bool, str]:
 def fake_web(monkeypatch: pytest.MonkeyPatch, images: dict[str, bytes]) -> FakeWeb:
     """The only web LedFx reaches from here on: these images, by URL."""
     web = FakeWeb(images)
-    monkeypatch.setattr("ledfx.utils.safe_urlopen", web.urlopen)
+    monkeypatch.setattr("ledfx.utils.safe_urlopen_within", web.urlopen)
     monkeypatch.setattr("ledfx.utils.validate_url_safety", public_url)
     return web

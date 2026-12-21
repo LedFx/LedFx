@@ -590,7 +590,7 @@ async def test_a_slow_server_is_not_waited_for(
         end.wait(5)
         return fetch(*args, **kwargs)  # pyrefly: ignore[bad-argument-type]
 
-    monkeypatch.setattr("ledfx.utils.safe_urlopen", fetch_slowly)
+    monkeypatch.setattr("ledfx.utils.safe_urlopen_within", fetch_slowly)
     monkeypatch.setattr("ledfx.images.TIME_LIMIT_S", 0.2)
     detail = await expect_problem(v2_client, path, 503, "unavailable", src=WEB)
     end.set()
