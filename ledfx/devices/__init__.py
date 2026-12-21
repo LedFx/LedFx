@@ -1737,19 +1737,26 @@ class DeviceManager(RegistryLoader[Device]):
         """Raise ValueError if the new device may not share its address
         with a device already there, or being added there
         (run_device_ip_tests)."""
-        device_ip = new_config["ip_address"]
-        # A device configured by the address the new one resolves to.
-        resolved_text = None if resolved_dest is None else address_text(resolved_dest)
-        for existing_device in self._known_devices():
-            if existing_device.config.multicast_universes():
+        for existing_device in self.devices_at(new_config["ip_address"], resolved_dest):
+            self.run_device_ip_tests(new_type, new_config, existing_device)
+
+    def devices_at(self, host: object, address: IPv4Address | None) -> list[Device]:
+        """The devices, and those being added, that send to host or to
+        address, which is what host resolves to (None when not known)."""
+        # A device configured by the address that host resolves to.
+        address_as_host = None if address is None else address_text(address)
+        found: list[Device] = []
+        for device in self._known_devices():
+            if device.config.multicast_universes():
                 continue  # sends to its universes' groups, not its address
-            existing_ip = getattr(existing_device.config, "ip_address", None)
-            if existing_ip is not None and (
-                existing_ip == device_ip
-                or existing_ip == resolved_text
-                or resolved_dest in self._destinations_of(existing_device)
+            device_host = getattr(device.config, "ip_address", None)
+            if device_host is not None and (
+                device_host == host
+                or device_host == address_as_host
+                or address in self._destinations_of(device)
             ):
-                self.run_device_ip_tests(new_type, new_config, existing_device)
+                found.append(device)
+        return found
 
     def update_device_config(
         self, device: Device, changes: Mapping[str, object]
