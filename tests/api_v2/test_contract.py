@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 import requests
 import schemathesis
-from hypothesis import settings
+from hypothesis import assume, settings
 from schemathesis.checks import not_a_server_error
 from schemathesis.specs.openapi.checks import (
     response_schema_conformance,
@@ -84,9 +84,21 @@ schema = schemathesis.pytest.from_fixture("live_v2_schema").exclude(
 )
 
 
+# aiohttp's own limit for a request line. It answers a longer one with a 400,
+# before any route sees it.
+LONGEST_REQUEST_LINE = 8190
+
+
+def _request_line(case: "OpenApiCase", base_url: str) -> str:
+    request = requests.Request(**case.as_transport_kwargs(base_url=base_url)).prepare()
+    return f"{request.method} {request.path_url} HTTP/1.1"
+
+
 @pytest.mark.timeout(180)
 @schema.parametrize()
 @settings(max_examples=5, deadline=None, derandomize=True, database=None)
 def test_v2_contract(case: "OpenApiCase", base_url: str) -> None:
+    # A query value that can be repeated can make one too long.
+    assume(len(_request_line(case, base_url)) <= LONGEST_REQUEST_LINE)
     response = case.call(base_url=base_url)
     case.validate_response(response, checks=CHECKS)
