@@ -244,7 +244,7 @@ def test_govee_real_flush_keeps_shared_socket_owner() -> None:
     output = govee_output(sink)
     output.send(np.array([[17, 34, 51]], dtype=np.uint8))
     sink.sendto.assert_called_once_with(
-        b'{"msg": {"cmd": "razer", "data": {"pt": "uwD6sAABESIz8A=="}}}',
+        b'{"msg": {"cmd": "razer", "data": {"pt": "uwAFsAABESIzDw=="}}}',
         ("127.0.0.1", 4003),
         timeout=0,  # a frame never waits
     )
