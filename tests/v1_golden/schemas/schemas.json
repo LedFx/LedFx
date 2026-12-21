@@ -5,7 +5,7 @@
     "body": [
       {
         "audio": {
-          "schema": "ffd0dae6e0c90b9f50aa992dca1ed311a02bf26a71a821f9fed6fafd569d5631"
+          "schema": "a3e1f6c58ce958d4106c23af8738870e3afe588f250dfda318bcd435d4005e5a"
         }
       },
       {
@@ -30,7 +30,7 @@
       },
       {
         "core": {
-          "schema": "f1c31315fe66130eaad0d33edf7f60b8b9793b2aa7cc2cf86399149b67c1c16f"
+          "schema": "48931eef4639e9999b618c1ee779f3a774d771e6c008549b975eee881e68dd29"
         }
       },
       {

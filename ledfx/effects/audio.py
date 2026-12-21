@@ -1690,7 +1690,9 @@ TEMPO_RESTART_SILENCE_S = 1.0
 
 # Analysis settings a running analysis takes without being rebuilt. A rebuild
 # starts a new tempo tracker, which needs a few seconds to find the beat again.
-_LIVE_ANALYSIS_KEYS = frozenset({"tempo_range", "tempo_bpm", "beat_oscillator_source"})
+_LIVE_ANALYSIS_KEYS = frozenset(
+    {"tempo_range", "tempo_bpm", "beat_oscillator_source", "beat_advance_ms"}
+)
 
 
 def tempo_prior_bpm(config: AudioConfig) -> float | None:
@@ -1703,20 +1705,22 @@ def tempo_prior_bpm(config: AudioConfig) -> float | None:
 
 
 class _TempoPrior(Protocol):
-    """The part of aubio.tempo that sets the tempo prior."""
+    """The part of aubio.tempo that sets the tempo prior and the beat advance."""
 
     def get_prior(self) -> float: ...
     def get_prior_width(self) -> float: ...
     def set_prior(self, centre_bpm: float, width: float) -> object: ...
+    def set_phase_advance_ms(self, advance_ms: float) -> object: ...
 
 
 def apply_tempo_prior(tracker: object, config: AudioConfig) -> None:
     """Centre the tracker's tempo prior on config's tempo range. aubio takes a
     new prior while it tracks, from its next tempo estimate. A fresh tracker
     on "auto" is left alone; one with another centre goes back to aubio's
-    120 bpm."""
+    120 bpm. Also has it report its beats config.beat_advance_ms early."""
     centre = tempo_prior_bpm(config)
     tempo = cast(_TempoPrior, tracker)
+    tempo.set_phase_advance_ms(config.beat_advance_ms)
     if centre is None:
         centre = AUBIO_DEFAULT_TEMPO_PRIOR_BPM
     if tempo.get_prior() == centre and tempo.get_prior_width() == 1.0:
