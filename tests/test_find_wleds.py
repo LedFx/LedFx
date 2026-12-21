@@ -3,7 +3,7 @@
 import asyncio
 import threading
 from collections.abc import AsyncIterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Executor, ThreadPoolExecutor
 from dataclasses import replace
 from ipaddress import IPv4Address
 from unittest.mock import MagicMock
@@ -14,13 +14,14 @@ from ledfx import mdns_manager
 from ledfx.api.v2.core.jobs import Jobs
 from ledfx.devices import DeviceManager
 from ledfx.devices.ddp import DDPDevice
+from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
 from ledfx.mdns_manager import FoundWLED, ZeroConfRunner
 from ledfx.utils import WLED
 from tests.test_api_validation_responses import _devices
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.fake_mdns import Advertised, FakeMdns
+from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
 from tests.test_utilities.virtuals_core import install_virtuals
 from tests.test_wled_requests import a_body_a_little_at_a_time, wled_that
 
@@ -53,7 +54,9 @@ async def core(
     monkeypatch: pytest.MonkeyPatch, replies: dict[str, object]
 ) -> AsyncIterator[MagicMock]:
     monkeypatch.setattr(mdns_manager, "WLED_SEARCH_S", 0.05)
+    resolve_only(monkeypatch, {"wled-kitchen.local": "127.0.0.2"})
     fake = install_virtuals(fake_ledfx())
+    fake.thread_executor = None  # the loop's own
     _devices(fake)
     yield fake
 
@@ -135,6 +138,24 @@ async def test_a_wled_seen_under_two_service_names_is_listed_once(
     assert [wled.name for wled in await search(core)] == ["Kitchen"]
 
 
+async def test_a_wled_whose_name_resolves_only_once_is_listed_once(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lookups = iter([{"wled-kitchen.local": "127.0.0.2"}, {}])
+
+    async def look_up(host: str, executor: Executor | None) -> IPv4Address:
+        address = next(lookups).get(host)
+        if address is None:
+            raise OutputNotReady(f"{host} did not resolve")
+        return IPv4Address(address)
+
+    monkeypatch.setattr(mdns_manager, "look_up", look_up)
+    again = replace(KITCHEN, name="kitchen-2._wled._tcp.local.")
+    FakeMdns(KITCHEN, again).install(monkeypatch, mdns_manager)
+    assert [wled.name for wled in await search(core)] == ["Kitchen"]
+    assert next(lookups, None) is None  # it was looked up both times
+
+
 async def test_only_a_wled_that_appears_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -179,6 +200,17 @@ async def test_it_names_the_device_ledfx_has_at_that_address(
     FakeMdns(kitchen, PORCH).install(monkeypatch, mdns_manager)
     found = {wled.address: wled.device_id for wled in await search(core)}
     assert found == {"127.0.0.2": "old-lamp", "wled-porch.local": None}
+
+
+async def test_a_wled_whose_host_name_does_not_resolve_is_added_by_its_address(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As in a container, where names ending in .local mean nothing."""
+    resolve_only(monkeypatch, {})
+    FakeMdns(KITCHEN, PORCH).install(monkeypatch, mdns_manager)
+    found = {wled.name: wled.config["ip_address"] for wled in await search(core)}
+    # The porch's WLED gave no address, so its host name is all there is.
+    assert found == {"Kitchen": "127.0.0.2", "wled-porch.local": "wled-porch.local"}
 
 
 async def test_a_device_still_being_added_is_not_one_ledfx_has(
@@ -259,6 +291,7 @@ async def endless_kitchen(
         await a_body_a_little_at_a_time(writer)
 
     FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
+    resolve_only(monkeypatch, {"wled-kitchen.local": "127.0.0.2"})
     monkeypatch.setattr(mdns_manager, "WLED_SEARCH_S", 0.05)
     async with wled_that(answer) as wled:
         monkeypatch.setattr(mdns_manager, "WLED", MagicMock(return_value=wled))
@@ -271,6 +304,7 @@ async def test_a_wled_that_never_finishes_its_answer_goes_by_its_host_name(
 ) -> None:
     monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 0.1)
     core = install_virtuals(fake_ledfx())
+    core.thread_executor = None  # the loop's own
     _devices(core)
     async with asyncio.timeout(5):
         found = await search(core)
@@ -285,8 +319,10 @@ async def test_ledfx_can_stop_while_a_wled_never_finishes_its_answer(
     monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 60.0)
     executor = ThreadPoolExecutor()
     asyncio.get_running_loop().set_default_executor(executor)
+    core = fake_ledfx()
+    core.thread_executor = executor
     jobs = Jobs()
-    jobs.start("discover-wled", ZeroConfRunner(fake_ledfx()).find_wleds([]))
+    jobs.start("discover-wled", ZeroConfRunner(core).find_wleds([]))
     async with asyncio.timeout(5):
         await endless_kitchen.wait()
     async with asyncio.timeout(10):

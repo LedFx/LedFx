@@ -24,7 +24,7 @@ from ledfx.utils import WLED
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.fake_mdns import Advertised, FakeMdns
+from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
 from tests.test_utilities.virtuals_core import (
     deliver_events,
     install_virtuals,
@@ -132,6 +132,38 @@ async def test_v1_find_devices_adds_nothing_twice(core: MagicMock) -> None:
     await replay_find(core, [("GET", FIND, None)])
     await asyncio.sleep(0.1)
     assert await devices_stored(core, 2) == found_first
+
+
+async def test_v1_adds_a_wled_by_its_address_when_its_name_does_not_resolve(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not the porch's, which gave no address."""
+    resolve_only(monkeypatch, {})
+    await replay_find(core, [("GET", FIND, None)])
+    await devices_stored(core, 1)
+    await replay_find(core, [("GET", FIND, None)])
+    await asyncio.sleep(0.1)
+    addresses = [entry.config["ip_address"] for entry in core.config.devices]
+    assert addresses == ["127.0.0.2"]
+
+
+@pytest.mark.parametrize("resolves_first", [True, False])
+async def test_v1_adds_a_wled_once_whether_or_not_its_name_resolves(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, resolves_first: bool
+) -> None:
+    """First under one, then found under the other: LedFx has it already."""
+    address_of = {"kitchen.test": "127.0.0.2"}
+    FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
+    resolve_only(monkeypatch, address_of if resolves_first else {})
+    await replay_find(core, [("GET", FIND, None)])
+    added_first = await devices_stored(core, 1)
+    [device] = core.devices.values()
+    # As after a restart: what its name once resolved to is not known.
+    device._destination = None
+    resolve_only(monkeypatch, {} if resolves_first else address_of)
+    await replay_find(core, [("GET", FIND, None)])
+    await asyncio.sleep(0.1)
+    assert await devices_stored(core, 1) == added_first
 
 
 def test_every_golden_has_a_scenario() -> None:
