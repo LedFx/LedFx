@@ -1925,9 +1925,9 @@ def shape_to_fit_len(max_len, shape, pixels_len):
 
         # protect from less than 1 values
         if new_rows < 1.0:
-            new_shape = (1, new_cols)
+            new_shape = (1, int(new_cols))
         elif new_cols < 1.0:
-            new_shape = (new_rows, 1)
+            new_shape = (int(new_rows), 1)
         else:
             new_shape = (
                 int(new_rows),

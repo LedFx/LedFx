@@ -239,10 +239,10 @@ async def test_a_shape_without_pixels_is_sent_as_json() -> None:
     async with wire_client(previews.connection) as (socket, _):
         await _receive(socket)
         previews.subscribe(1, "strip", binary=True)
-        await previews.show("strip", pixels=3, rows=10)
+        await previews.show("strip", pixels=0)
         frame = await _receive(socket)
     assert isinstance(frame, dict)
-    assert frame["shape"] == [10, 0]
+    assert frame["shape"] == [1, 0]
 
 
 @pytest.mark.parametrize("id", [0, 2**32 - 1])
