@@ -915,6 +915,15 @@ class LedFxConfig(HoldsSecrets):
     transmission_mode: Literal["compressed", "uncompressed"] = "compressed"
     visualisation_fps: int = Field(30, ge=1, le=60)
     visualisation_maxlen: int = Field(81, ge=5, le=65536)
+    preview_max_fps: int = Field(
+        120,
+        ge=1,
+        le=120,
+        description="The most frames a second that a preview of a light gets in"
+        " API v2, also when a page asks for more. A lower value saves work on a"
+        " small computer; the lights keep their own frame rate",
+        json_schema_extra={X_LEGACY: {"omit": True}},
+    )
     global_transitions: bool = Field(
         True,
         description="Changes to any virtual's transitions apply to all other virtuals",

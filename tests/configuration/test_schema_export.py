@@ -543,12 +543,13 @@ def _scalar(prop: dict[str, object]) -> bool:
 
 def test_read_only_follows_permitted_keys() -> None:
     from ledfx.configuration.permitted_keys import PERMITTED_KEYS
+    from ledfx.configuration.schema import V2_ONLY_SETTINGS
 
     out = json.loads(_served())
     unmarked = set()
     for kind, expected in READ_ONLY.items():
         props = out[kind]["schema"]["properties"]
-        permitted = set(PERMITTED_KEYS[kind])
+        permitted = set(PERMITTED_KEYS[kind]) - set(V2_ONLY_SETTINGS)
         assert permitted <= set(props), kind
         read_only = {name for name, p in props.items() if p.get("readOnly") is True}
         assert read_only == expected, kind

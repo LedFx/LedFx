@@ -17,7 +17,7 @@ from ledfx.configuration.models import (
     WledPreferences,
 )
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
-from ledfx.configuration.schema import legacy_schema
+from ledfx.configuration.schema import V2_ONLY_SETTINGS, legacy_schema
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
 
 if TYPE_CHECKING:
@@ -222,7 +222,11 @@ class SchemaEndpoint(RestEndpoint):
                             order=LEGACY_CORE_ORDER,
                             extra_properties=LEGACY_CORE_EXTRAS,
                         ),
-                        "permitted_keys": PERMITTED_KEYS["core"],
+                        "permitted_keys": [
+                            key
+                            for key in PERMITTED_KEYS["core"]
+                            if key not in V2_ONLY_SETTINGS
+                        ],
                     },
                 }
 
