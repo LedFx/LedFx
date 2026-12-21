@@ -272,7 +272,7 @@ class Virtual(BaseModel):
         "the mapping copy only the longest segment"
     )
     led_count: int = Field(
-        description="How many device pixels the segments light, without the "
+        description="How many device pixels the segments hold, without the "
         "gaps; a pixel that two segments share counts once"
     )
     active: bool

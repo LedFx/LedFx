@@ -261,7 +261,8 @@ Behaviour worth knowing:
   includes them, as the effect draws them too; `led_count` does not, and
   counts a pixel that two segments share once.
   A segment whose device is gone or did not load stays in the virtual: its
-  pixels count and light nothing, and a `PATCH` may send it back unchanged.
+  pixels count, in `led_count` too, and light nothing, and a `PATCH` may send
+  it back unchanged.
   `frequency_min` must be below `frequency_max`, and `rotate` needs more than
   one row. Anything else is a 422 at the offending field and nothing changes.
 - No answer has the value of a secret setting (a Nanoleaf's `auth_token`, a Hue
