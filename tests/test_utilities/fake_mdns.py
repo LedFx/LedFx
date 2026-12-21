@@ -9,7 +9,7 @@ from types import ModuleType
 from typing import Self
 
 import pytest
-from zeroconf import IPVersion, ServiceStateChange
+from zeroconf import IPVersion, ServiceStateChange, service_type_name
 
 
 @dataclass(frozen=True)
@@ -21,6 +21,7 @@ class Advertised:
     name: str
     server: str | None
     address: IPv4Address | None = None
+    second_address: IPv4Address | None = None
 
 
 class FakeMdns:
@@ -52,7 +53,8 @@ class FakeMdns:
                 await self.async_close()
 
         class ServiceBrowser:
-            """AsyncServiceBrowser: reports each service soon after it starts."""
+            """AsyncServiceBrowser: soon after it starts, it reports that each
+            service appeared, changed and went."""
 
             def __init__(
                 self,
@@ -67,14 +69,19 @@ class FakeMdns:
                     if service_type not in service_types:
                         continue
                     for handler in handlers:
-                        report = partial(
-                            handler,
-                            zeroconf=zeroconf,
-                            service_type=service_type,
-                            name=name,
-                            state_change=ServiceStateChange.Added,
-                        )
-                        loop.call_soon(report)
+                        for state_change in (
+                            ServiceStateChange.Added,
+                            ServiceStateChange.Updated,
+                            ServiceStateChange.Removed,
+                        ):
+                            report = partial(
+                                handler,
+                                zeroconf=zeroconf,
+                                service_type=service_type,
+                                name=name,
+                                state_change=state_change,
+                            )
+                            loop.call_soon(report)
 
             async def async_cancel(self) -> None:
                 mdns.open_browsers -= 1
@@ -86,9 +93,11 @@ class FakeMdns:
                 await self.async_cancel()
 
         class ServiceInfo:
-            """AsyncServiceInfo: what a service answers when it is asked."""
+            """AsyncServiceInfo: what a service answers when it is asked. It
+            takes no name that DNS does not allow."""
 
             def __init__(self, service_type: str, name: str) -> None:
+                service_type_name(name, strict=False)
                 self._service = mdns.services[name]
                 self.server: str | None = None
 
@@ -100,8 +109,9 @@ class FakeMdns:
 
             def parsed_addresses(self, version: IPVersion) -> list[str]:
                 assert version is IPVersion.V4Only
-                address = self._service.address
-                return [] if address is None else [str(address)]
+                service = self._service
+                addresses = (service.address, service.second_address)
+                return [str(address) for address in addresses if address is not None]
 
         monkeypatch.setattr(module, "AsyncZeroconf", Zeroconf)
         monkeypatch.setattr(module, "AsyncServiceBrowser", ServiceBrowser)

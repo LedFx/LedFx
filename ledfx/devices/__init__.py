@@ -1758,6 +1758,17 @@ class DeviceManager(RegistryLoader[Device]):
                 found.append(device)
         return found
 
+    def registered_device_at(
+        self, host: object, *addresses: IPv4Address
+    ) -> Device | None:
+        """The first registered device that sends to host or to one of its
+        addresses. Not one still being added: that can fail."""
+        for address in addresses or (None,):
+            for device in self.devices_at(host, address):
+                if self.get(device.id) is device:
+                    return device
+        return None
+
     def update_device_config(
         self, device: Device, changes: Mapping[str, object]
     ) -> None:

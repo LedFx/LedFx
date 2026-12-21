@@ -35,6 +35,20 @@ def is_same_name(first: str, second: str) -> bool:
     return comparable_name(first) == comparable_name(second)
 
 
+# The most of a device's own name that is shown.
+REPORTED_NAME_LENGTH = 64
+
+
+def reported_name(name: object, otherwise: str) -> str:
+    """The name a device on the network says it has, fit to show and to send:
+    without surrounding spaces, cut short, and with "?" for what UTF-8 can't
+    hold. otherwise, if name is no text or blank."""
+    if not isinstance(name, str) or is_blank(name):
+        return otherwise
+    shown = name.strip()[:REPORTED_NAME_LENGTH]
+    return shown.encode("utf-8", "replace").decode("utf-8")
+
+
 def is_blank(name: str) -> bool:
     """Whether a name holds nothing but spaces."""
     return name.strip() == ""

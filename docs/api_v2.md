@@ -71,6 +71,13 @@ LedFx's own settings:
 | `POST /config/import` | Replace the whole config with an exported file, and restart LedFx |
 | `POST /config/reset` | Back to the defaults, without devices, virtuals or scenes, and restart LedFx |
 
+Discovery and jobs:
+
+| Method and path | What it does |
+|---|---|
+| `POST /discovery/wled` | Start a search for WLEDs; answers 202 with a job |
+| `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far |
+
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
 type is installed again. A stored device that LedFx could not load shows as
@@ -108,6 +115,20 @@ Settings schemas, for making forms:
 
 Behaviour worth knowing:
 
+- Discovery adds no device: it lists what it finds in the job's `result`, each
+  with the `type` and `config` to create the device with. `device_id` is the
+  device LedFx already had there when the search found it, or null; it does not
+  change afterwards.
+- A WLED's `config` has its host name, so that a new IP address does not lose
+  it. Where names ending in `.local` do not resolve, as in some containers, use
+  `address` instead: it is the WLED's IP address, when it gave one.
+- A search for WLEDs listens for 5 seconds, and ends once each WLED it saw has
+  answered or run out of time (14 seconds in all at most). Its `result` grows
+  meanwhile, so a client can show what is there before the search ends. While
+  one runs, another `POST` returns the same job.
+- A job's `status` is `running`, `succeeded`, `failed` (its `problem` says
+  why) or `cancelled`. The last 100 jobs that finished can be read; older ones
+  are a 404, as is every job after a restart.
 - v2 shares the server's app-wide origin middleware; there is no separate CORS
   setup. Its 403 refusals on `/api/v2` are problems too
   (`urn:ledfx:problem:forbidden`).
@@ -277,15 +298,13 @@ than one call. The options of a call can differ.
 | `GET /api/cache/images` | `GET /image-cache` |
 | `DELETE /api/cache/images` | `DELETE /image-cache` |
 | `POST /api/cache/images/refresh` | `POST /image-cache/refresh` |
-| `GET /api/find_devices` | `POST /discovery/{kind}`, `POST /devices` |
-| `POST /api/find_devices` | `POST /discovery/{kind}`, `POST /devices` |
-| `GET /api/find_lifx` | `POST /discovery/{kind}`, `POST /devices` |
-| `POST /api/find_lifx` | `POST /discovery/{kind}` |
-| `GET /api/find_openrgb` | `POST /discovery/{kind}` |
-| `POST /api/find_openrgb` | `POST /discovery/{kind}` |
-| `GET /api/find_launchpad` | `POST /discovery/{kind}` |
-| `GET /api/sendspin/discover` | `POST /discovery/{kind}` |
-| `POST /api/get_nanoleaf_token` | `POST /discovery/{kind}` |
+| `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
+| `POST /api/find_lifx` | `POST /discovery/lifx` |
+| `GET /api/find_openrgb` | `POST /discovery/openrgb` |
+| `POST /api/find_openrgb` | `POST /discovery/openrgb` |
+| `GET /api/find_launchpad` | `POST /discovery/launchpad` |
+| `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
+| `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
 | `GET /api/info` | `GET /system`. Not there yet: All but the name and version: the features, the config error, the silence scene, the URL and the build |
 | `GET /api/check_for_updates` | `GET /system/updates` |
 | `POST /api/power` | `POST /system/shutdown`, `POST /system/restart` |
@@ -335,6 +354,8 @@ than one call. The options of a call can differ.
 | `PUT /api/audio/devices` | `PATCH /config` |
 | `GET /api/schemas` | `GET /schemas` |
 | `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
+| `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
+| `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
 

@@ -21,6 +21,7 @@ from ledfx.devices.addresses import Host, address_text, normalise_host
 from ledfx.errors import Unavailable
 from ledfx.events import Event
 from ledfx.loop_thread import start_on_loop
+from ledfx.names import reported_name
 from ledfx.utils import WLED
 
 if TYPE_CHECKING:
@@ -44,16 +45,16 @@ class WLEDConfigToAdd(TypedDict):
 
 @dataclass(frozen=True)
 class WLEDHost:
-    """Where a WLED is: its host name, and the address it gave for that name
-    (None when that answer was lost)."""
+    """Where a WLED is: its host name, and the addresses it gave for that name
+    (none when that answer was lost)."""
 
     name: Host
-    address: IPv4Address | None
+    addresses: tuple[IPv4Address, ...]
 
     @property
     def reachable_at(self) -> Host:
-        """Its address, or its host name when it gave no address."""
-        return self.name if self.address is None else address_text(self.address)
+        """Its first address, or its host name when it gave no address."""
+        return address_text(self.addresses[0]) if self.addresses else self.name
 
     def config_to_add(self) -> WLEDConfigToAdd:
         return {"ip_address": self.name}
@@ -112,7 +113,7 @@ async def read_wled_host(zeroconf: AsyncZeroconf, service_name: str) -> WLEDHost
         return None
     _LOGGER.info("Found WLED device: %s", name)
     addresses = info.parsed_addresses(IPVersion.V4Only)
-    return WLEDHost(name, IPv4Address(addresses[0]) if addresses else None)
+    return WLEDHost(name, tuple(IPv4Address(address) for address in addresses))
 
 
 class ZeroConfRunner:
@@ -143,9 +144,18 @@ class ZeroConfRunner:
             raise Unavailable("Searching the network", str(error)) from error
 
         async def report(service_name: str) -> None:
-            host = await read_wled_host(zeroconf, service_name)
-            if host is not None:
-                found.append(await self._describe(host))
+            try:
+                host = await read_wled_host(zeroconf, service_name)
+                if host is None:
+                    return
+                wled = await self._describe(host)
+            except Exception:
+                # Whatever one WLED answers, the others are still reported.
+                _LOGGER.exception("Leaving out the WLED %r", service_name)
+                return
+            # One WLED can be seen under two service names, or twice.
+            if all(wled.config != other.config for other in found):
+                found.append(wled)
 
         # Left in reverse: the browsing stops, the WLEDs already seen are
         # reported, and only then does zeroconf, which that needs, close.
@@ -160,13 +170,13 @@ class ZeroConfRunner:
 
     async def _describe(self, host: WLEDHost) -> FoundWLED:
         name = await self._name_of(host)
-        devices = self._ledfx.devices.devices_at(host.name, host.address)
+        existing = self._ledfx.devices.registered_device_at(host.name, *host.addresses)
         return FoundWLED(
             type="wled",
             name=name,
             address=host.reachable_at,
             config=host.config_to_add(),
-            device_id=DeviceIdStr(devices[0].id) if devices else None,
+            device_id=None if existing is None else DeviceIdStr(existing.id),
         )
 
     @staticmethod
@@ -175,9 +185,9 @@ class ZeroConfRunner:
         try:
             name = (await WLED(host.reachable_at).get_config())["name"]
         except (ValueError, KeyError, TypeError) as reason:
-            _LOGGER.debug("The WLED at %s gave no name: %s", host.name, reason)
+            _LOGGER.debug("The WLED at %s gave no name: %r", host.name, reason)
             return host.name
-        return name if isinstance(name, str) and name.strip() else host.name
+        return reported_name(name, otherwise=host.name)
 
     async def discover_wled_devices(self) -> None:
         """Search for WLEDs, and add each one that LedFx does not have.
