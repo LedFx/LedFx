@@ -294,6 +294,14 @@ def leaves_no_app_behind() -> Iterator[None]:
     forget_finished_apps()
 
 
+@pytest.fixture(autouse=True)
+def nothing_is_frozen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A started LedFx freezes its whole process for the garbage collector.
+    This one also holds what thousands of tests left behind: collecting that
+    first takes seconds, and frozen it would stay."""
+    monkeypatch.setattr("ledfx.core.freeze_what_stays", lambda: None)
+
+
 @pytest.fixture
 def finds_no_album_art(monkeypatch: pytest.MonkeyPatch) -> None:
     """A new track's album art is looked up at musicbrainz.org: find none."""
