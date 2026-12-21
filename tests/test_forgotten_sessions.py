@@ -45,15 +45,22 @@ SILENT = SessionAnswer.NO_ANSWER
 STOPPED = SessionAnswer.STOPPED
 MAY_STREAM = SessionAnswer.MAY_STREAM
 GIVEN_AWAY = SessionAnswer.GIVEN_AWAY
+# Seconds between two questions. Several frames go out in that time, also
+# on Windows, which can sleep in steps of 16 ms: none would look like a
+# paused LedFx.
+FAST_CHECKS_S = 0.08
 # Seconds a test waits to see that nothing happens: many checks.
-MANY_CHECKS_S = 0.3
+MANY_CHECKS_S = 0.6
+# The same for a ScriptedDevice, which has a new frame whenever it is asked.
+SCRIPTED_CHECKS_S = 0.005
+MANY_SCRIPTED_CHECKS_S = 0.1
 
 
 @pytest.fixture(autouse=True)
 def fast_checks(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ask, and retry, every few milliseconds instead of seconds."""
-    monkeypatch.setattr("ledfx.devices.session_watch.CHECK_PERIOD_S", 0.02)
-    monkeypatch.setattr("ledfx.devices.session_watch.ASK_AGAIN_S", 0.01)
+    """Ask, and retry, several times a second."""
+    monkeypatch.setattr("ledfx.devices.session_watch.CHECK_PERIOD_S", FAST_CHECKS_S)
+    monkeypatch.setattr("ledfx.devices.session_watch.ASK_AGAIN_S", FAST_CHECKS_S)
     use_fast_retries(monkeypatch)
 
 
@@ -65,7 +72,9 @@ def log_every_step(caplog: pytest.LogCaptureFixture) -> None:
 
 
 async def wait_until(condition: Callable[[], bool]) -> None:
-    async with asyncio.timeout(3):
+    # Long, for a slow machine: to open a Twinkly again took 5 seconds on
+    # Windows with Python 3.11 on CI.
+    async with asyncio.timeout(10):
         while not condition():
             await asyncio.sleep(0.005)
 
@@ -109,19 +118,25 @@ class ScriptedDevice:
 
 
 @asynccontextmanager
-async def watching(device: ScriptedDevice) -> AsyncIterator[None]:
-    watch = SessionWatch(
-        asyncio.get_running_loop(),
-        "lamp",
-        device.ask,
-        device.frames_sent,
-        device.report,
-        unanswered_when_away=2,
-    )
-    try:
-        yield
-    finally:
-        await watch.stop()
+async def watching(
+    device: ScriptedDevice, *, check_period_s: float = SCRIPTED_CHECKS_S
+) -> AsyncIterator[None]:
+    with (
+        patch("ledfx.devices.session_watch.CHECK_PERIOD_S", check_period_s),
+        patch("ledfx.devices.session_watch.ASK_AGAIN_S", SCRIPTED_CHECKS_S),
+    ):
+        watch = SessionWatch(
+            asyncio.get_running_loop(),
+            "lamp",
+            device.ask,
+            device.frames_sent,
+            device.report,
+            unanswered_when_away=2,
+        )
+        try:
+            yield
+        finally:
+            await watch.stop()
 
 
 @pytest.mark.parametrize(
@@ -143,7 +158,7 @@ async def test_a_forgotten_session_is_reported_once(
     device = ScriptedDevice(*answers)
     async with watching(device):
         await wait_until(lambda: device.forgotten > 0)
-        await asyncio.sleep(MANY_CHECKS_S)
+        await asyncio.sleep(MANY_SCRIPTED_CHECKS_S)
     assert device.forgotten == 1
 
 
@@ -180,24 +195,21 @@ async def test_a_device_that_gets_no_frames_is_not_asked() -> None:
     async with watching(device):
         await wait_until(lambda: device.asked > 0)
         device.sends_frames = False
-        await asyncio.sleep(MANY_CHECKS_S)
+        await asyncio.sleep(MANY_SCRIPTED_CHECKS_S)
         asked = device.asked
         device.answers = [STOPPED]
-        await asyncio.sleep(MANY_CHECKS_S)
+        await asyncio.sleep(MANY_SCRIPTED_CHECKS_S)
         assert (device.asked, device.forgotten) == (asked, 0)
         device.sends_frames = True
         await wait_until(lambda: device.forgotten == 1)
 
 
-async def test_a_new_output_is_not_asked_before_a_whole_period(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_a_new_output_is_not_asked_before_a_whole_period() -> None:
     """So a device that says each time that it forgot is not opened again,
     with a login, every second."""
-    monkeypatch.setattr("ledfx.devices.session_watch.CHECK_PERIOD_S", 60)
     device = ScriptedDevice(FORGOT)
-    async with watching(device):
-        await asyncio.sleep(MANY_CHECKS_S)
+    async with watching(device, check_period_s=60):
+        await asyncio.sleep(MANY_SCRIPTED_CHECKS_S)
     assert (device.asked, device.forgotten) == (0, 0)
 
 
@@ -206,7 +218,7 @@ async def test_a_stopped_watch_asks_no_more() -> None:
     async with watching(device):
         await wait_until(lambda: device.asked > 2)
     asked = device.asked
-    await asyncio.sleep(MANY_CHECKS_S)
+    await asyncio.sleep(MANY_SCRIPTED_CHECKS_S)
     assert device.asked == asked
 
 
@@ -337,7 +349,7 @@ async def test_a_twinkly_whose_power_was_cut_is_started_again(
     twinkly: FakeTwinkly,
 ) -> None:
     async with running_squares() as device:
-        await wait_until(lambda: twinkly.mode_reads > 10)
+        await wait_until(lambda: twinkly.mode_reads > 3)
         assert twinkly.modes_asked.count("rt") == 1
         twinkly.cut_the_power()
         await wait_until(lambda: twinkly.modes_asked.count("rt") == 2)
