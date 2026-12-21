@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from ledfx.configuration.models import SendspinServerConfig
 from ledfx.errors import Conflict, Invalid, NotFound
+from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.sendspin.config import DEFAULT_CLIENT_NAME, validate_sendspin_server_url
 from ledfx.utils import generate_id
 
@@ -49,6 +50,7 @@ class SendspinServers:
             raise Conflict(f"Sendspin server '{server_id}' already exists")
         self.all()[server_id] = SendspinServerConfig.model_validate(settings)
         self._save_and_load()
+        self._tell(server_id, "changed")
         return server_id
 
     def update(self, server_id: str, changes: Mapping[str, object]) -> None:
@@ -67,6 +69,7 @@ class SendspinServers:
         if new != old:
             # The stream reads its server's settings when it opens.
             self._ledfx.audio_service.restart_sendspin_stream(server_id)
+            self._tell(server_id, "changed")
 
     def remove(self, server_id: str) -> None:
         """Forget a server and close its stream. Raises NotFound."""
@@ -74,6 +77,12 @@ class SendspinServers:
         del self.all()[server_id]
         self._save_and_load()
         self._ledfx.audio_service.close_sendspin_stream(server_id)
+        self._tell(server_id, "removed")
+
+    def _tell(self, server_id: str, change: ResourceChange) -> None:
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.SENDSPIN_SERVER, server_id, change)
+        )
 
     def _save_and_load(self) -> None:
         self._ledfx.config_store.request_save()

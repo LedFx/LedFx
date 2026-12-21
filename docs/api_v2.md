@@ -115,6 +115,18 @@ LedFx itself:
 | `POST /notifications` | Show a notification in the tray: `{"title": "Hello", "text": "world"}` |
 | `POST /logs` | Write a line to LedFx's log: `{"text": "…"}`, one a second for each address |
 
+Sendspin servers:
+
+| Method and path | What it does |
+|---|---|
+| `GET /sendspin-servers`, `GET /sendspin-servers/{server_id}` | List the servers LedFx can take its audio from, or read one |
+| `POST /sendspin-servers` | Add a server (`{"name": "Kitchen", "server_url": "ws://music.local:8927/sendspin"}`); the id comes from the name (`kitchen`) and stays the same |
+| `PATCH /sendspin-servers/{server_id}` | Change `server_url` or `client_name`; audio from the server starts again with them |
+| `DELETE /sendspin-servers/{server_id}` | Remove a server |
+
+These answer 503 (`urn:ledfx:problem:unavailable`) when LedFx can't use
+Sendspin: it needs Python 3.12 or later and the aiosendspin package.
+
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
 type is installed again. A stored device that LedFx could not load shows as
@@ -365,10 +377,6 @@ than one call. The options of a call can differ.
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
 | `GET /api/now-playing` | `GET /now-playing` |
 | `PUT /api/now-playing` | `PATCH /now-playing` |
-| `GET /api/sendspin/servers` | `GET /sendspin-servers` |
-| `POST /api/sendspin/servers` | `POST /sendspin-servers` |
-| `PUT /api/sendspin/servers/{server_id}` | `PATCH /sendspin-servers/{server_id}` |
-| `DELETE /api/sendspin/servers/{server_id}` | `DELETE /sendspin-servers/{server_id}` |
 | `GET /api/websocket` | The v2 websocket (not designed yet) |
 | `GET /api/log` | The v2 websocket (not designed yet) |
 
@@ -431,6 +439,10 @@ than one call. The options of a call can differ.
 | `POST /api/log` | `POST /logs` |
 | `GET /api/clients` | `GET /clients` |
 | `GET /api/comports` | `GET /serial-ports` |
+| `GET /api/sendspin/servers` | `GET /sendspin-servers` |
+| `POST /api/sendspin/servers` | `POST /sendspin-servers` |
+| `PUT /api/sendspin/servers/{server_id}` | `PATCH /sendspin-servers/{server_id}` |
+| `DELETE /api/sendspin/servers/{server_id}` | `DELETE /sendspin-servers/{server_id}` |
 
 ### Not carried over
 

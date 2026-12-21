@@ -700,6 +700,7 @@ class Resource(StrEnum):
     NOW_PLAYING = "now_playing"
     CLIENT = "client"
     ASSET = "asset"
+    SENDSPIN_SERVER = "sendspin_server"
 
 
 ResourceChange = Literal["changed", "removed"]

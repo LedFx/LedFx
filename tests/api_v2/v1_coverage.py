@@ -23,7 +23,7 @@ END = "<!-- v1 coverage: end -->"
 # How many v1 operations v2 does not cover yet. It may only go down: v1 is
 # frozen, so a new v1 operation that v2 lacks is a mistake. The one exception,
 # decided by the project owner, is the 7 venue operations (#1838).
-MISSING = 56
+MISSING = 52
 
 
 @dataclass(frozen=True)

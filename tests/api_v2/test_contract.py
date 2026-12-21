@@ -64,8 +64,15 @@ def live_v2_schema() -> schemathesis.BaseSchema:
     # The coverage phase sends ~30,000 requests for the schema-heavy effect
     # routes (about 50 s on manager-clients); fuzzing finds the same server
     # errors, schema mismatches and undocumented statuses in a few seconds.
+    # A 503 says that this LedFx lacks a feature (Sendspin on Python 3.11). The
+    # spec still has to document it, or status_code_conformance fails.
     config = schemathesis.config.SchemathesisConfig.from_dict(
-        {"phases": {"coverage": {"enabled": False}}}
+        {
+            "phases": {"coverage": {"enabled": False}},
+            "checks": {
+                "not_a_server_error": {"expected-statuses": ["2XX", "4XX", 503]}
+            },
+        }
     )
     return schemathesis.openapi.from_dict(_fetch_spec(), config=config)
 
