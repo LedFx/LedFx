@@ -353,6 +353,28 @@ def test_a_displaced_virtual_started_by_hand_runs_on(ledfx: MagicMock) -> None:
     assert running_type(ledfx, BIRD) == "scroll"
 
 
+def test_a_displaced_virtual_started_by_hand_is_not_put_back_later(
+    ledfx: MagicMock,
+) -> None:
+    """Started by hand, dj bird is off since then for tail's lasting effect."""
+    temporary = bird_displaced_by(ledfx, MIRROR)
+    add_tail(ledfx)
+    ledfx.virtuals.set_active(BIRD, True)
+    ledfx.virtuals.set_effect(TAIL, "singleColor", cfg({}))
+    ledfx.virtuals.set_active(TAIL, False)
+    run_end_timer(ledfx, temporary)
+    assert running(ledfx) == set()
+
+
+def test_a_new_virtual_with_a_deleted_ones_id_was_not_displaced(
+    ledfx: MagicMock,
+) -> None:
+    bird_displaced_by(ledfx, MIRROR)
+    ledfx.virtuals.remove(BIRD)
+    add_virtual(ledfx, BIRD, "dj bird", [["strip", 0, 49, False]])
+    assert ledfx.virtuals.will_run(BIRD) is False
+
+
 def test_a_lasting_effect_in_its_way_keeps_it_paused_for_good(
     ledfx: MagicMock,
 ) -> None:
@@ -387,6 +409,21 @@ def test_a_displaced_temporary_effect_shows_again_until_its_own_end(
     assert (running(ledfx), running_type(ledfx, BIRD)) == ({BIRD}, "singleColor")
 
 
+@pytest.mark.parametrize("birds_ends_first", [True, False])
+def test_a_displaced_virtual_runs_on_after_its_own_temporary_effect(
+    ledfx: MagicMock, birds_ends_first: bool
+) -> None:
+    """dj bird was off only for mirror's temporary effect when its own began."""
+    of_mirror = bird_displaced_by(ledfx, MIRROR)
+    of_bird = start_temporary(ledfx, BIRD, "scroll")
+    assert running(ledfx) == {BIRD}
+
+    in_order = [of_bird, of_mirror] if birds_ends_first else [of_mirror, of_bird]
+    for temporary in in_order:
+        run_end_timer(ledfx, temporary)
+    assert (running(ledfx), running_type(ledfx, BIRD)) == ({BIRD}, "singleColor")
+
+
 def test_a_virtual_paused_before_its_own_temporary_effect_stays_paused(
     ledfx: MagicMock,
 ) -> None:
@@ -397,6 +434,16 @@ def test_a_virtual_paused_before_its_own_temporary_effect_stays_paused(
     run_end_timer(ledfx, of_bird)
     run_end_timer(ledfx, of_mirror)
     assert running(ledfx) == set()
+
+
+def test_a_virtual_paused_by_hand_stays_paused_while_another_is_displaced(
+    ledfx: MagicMock,
+) -> None:
+    paused_running(ledfx, "singleColor", MATRIX)
+    bird_displaced_by(ledfx, MIRROR)
+    of_matrix = start_temporary(ledfx, MATRIX, "rainbow")
+    run_end_timer(ledfx, of_matrix)
+    assert running(ledfx) == {MIRROR}
 
 
 @pytest.mark.parametrize("lasting", [True, False])
@@ -666,8 +713,37 @@ def drop(core: MagicMock, virtual: Virtual) -> None:
     temporary_effects_of(core).drop(virtual)
 
 
+def is_displaced(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).is_displaced(virtual)
+
+
+def will_run(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).will_run(virtual)
+
+
+def add_displaced(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).add_displaced(virtual, [])
+
+
+def no_longer_displaced(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).no_longer_displaced(virtual)
+
+
 @pytest.mark.parametrize(
-    "call", [read_running_on, is_running, start, drop, end, end_all, fire_fallback]
+    "call",
+    [
+        read_running_on,
+        is_running,
+        is_displaced,
+        will_run,
+        start,
+        add_displaced,
+        no_longer_displaced,
+        drop,
+        end,
+        end_all,
+        fire_fallback,
+    ],
 )
 def test_its_methods_raise_off_the_loop(
     core_on_a_loop: tuple[MagicMock, LoopInThread],

@@ -3585,6 +3585,8 @@ class VirtualManager:
         Raises EffectRejected (the effect unregistered) when the virtual
         refuses it, and then no temporary effect starts."""
         was_active = virtual.active
+        # Read before the swap: once virtual runs, it is no longer displaced.
+        was_displaced = self._temporary_effects.is_displaced(virtual)
         previous = effect_to_bring_back(virtual)
         starts_temporary = fallback is not None
         restarts_temporary = keep_active and self._temporary_effects.is_running(virtual)
@@ -3605,7 +3607,7 @@ class VirtualManager:
                 effect,
                 fallback,
                 previous,
-                resume_active=was_active,
+                resume_active=was_active or was_displaced,
                 displaced=displaced,
             )
         elif restarts_temporary:

@@ -97,6 +97,15 @@ class TemporaryEffects:
         assert_loop_thread(self._loop)
         return self._running_on(virtual) is not None
 
+    def is_displaced(self, virtual: Virtual) -> bool:
+        """Whether virtual is paused only because a temporary effect took its
+        pixels. Loop only."""
+        assert_loop_thread(self._loop)
+        return any(
+            VirtualIdStr(virtual.id) in temporary.displaced
+            for temporary in self._running.values()
+        )
+
     def will_run(self, virtual: Virtual) -> bool:
         """Whether virtual runs once the temporary effects are over. Loop
         only."""
@@ -105,7 +114,7 @@ class TemporaryEffects:
         if running is not None:
             wanted = running.resume_active
         else:
-            wanted = virtual.active or self._is_displaced(virtual)
+            wanted = virtual.active or self.is_displaced(virtual)
         return wanted and self._only_temporary(
             self._virtuals.running_in_the_way_of(virtual)
         )
@@ -124,9 +133,10 @@ class TemporaryEffects:
         """effect has just replaced what ran on virtual: run it as a
         temporary effect, ending after seconds. previous is the effect it
         replaced (see effect_to_bring_back), resume_active whether the
-        virtual ran or was paused before, and displaced the virtuals paused
-        to get their pixels; its end brings all of it back. A renewal, while
-        another temporary effect runs, keeps what the first one brings back.
+        virtual ran before, or was only displaced (is_displaced), and
+        displaced the virtuals paused to get their pixels; its end brings
+        all of it back. A renewal, while another temporary effect runs,
+        keeps what the first one brings back.
 
         Loop only."""
         assert_loop_thread(self._loop)
@@ -268,12 +278,6 @@ class TemporaryEffects:
     def _only_temporary(self, virtuals: Iterable[Virtual]) -> bool:
         """Whether each of them runs a temporary effect."""
         return all(self._running_on(virtual) is not None for virtual in virtuals)
-
-    def _is_displaced(self, virtual: Virtual) -> bool:
-        return any(
-            VirtualIdStr(virtual.id) in temporary.displaced
-            for temporary in self._running.values()
-        )
 
     def _forget(self, temporary: TemporaryEffect) -> None:
         if temporary.end_timer is not None:
