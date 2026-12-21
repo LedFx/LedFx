@@ -300,30 +300,47 @@ def test_always_on_with_a_sendspin_device_and_no_source_opens_the_stream() -> No
     assert AudioInputSource._audio_stream_active
 
 
+class SourceLock:
+    """Stands in for the service's source lock: signals each time a thread
+    is about to take it."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.taking = threading.Event()
+
+    def __enter__(self) -> None:
+        self.taking.set()
+        self.lock.acquire()
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.lock.release()
+
+
 class FirstSubscribeDuringTheRescan(Rescans):
     """With no source yet, an effect subscribes on a render thread while
     PortAudio rescans its devices. Records whether a source existed by the
     end of the rescan."""
 
-    def __init__(self, core: MagicMock) -> None:
+    def __init__(self, core: MagicMock, source_lock: SourceLock) -> None:
         super().__init__()
         self.core = core
+        self.source_lock = source_lock
         self.render_thread: threading.Thread | None = None
-        self.subscribing = threading.Event()
         self.waiting_during_the_rescan = False
         self.source_during_the_rescan: AudioInputSource | None = None
-
-    def subscribe(self) -> None:
-        """The render thread: signals, then subscribes."""
-        self.subscribing.set()
-        self.core.audio_service.subscribe(an_effect_callback)
 
     @override
     def _initialize(self) -> None:
         super()._initialize()
-        self.render_thread = threading.Thread(target=self.subscribe, daemon=True)
+        self.render_thread = threading.Thread(
+            target=self.core.audio_service.subscribe,
+            args=(an_effect_callback,),
+            daemon=True,
+        )
+        self.source_lock.taking.clear()
         self.render_thread.start()
-        assert self.subscribing.wait(timeout=5)
+        # The subscribe has reached the source lock the rescan holds.
+        assert self.source_lock.taking.wait(timeout=5)
         # Time for the subscribe to build its source, were it not waiting.
         self.render_thread.join(timeout=0.2)
         self.waiting_during_the_rescan = self.render_thread.is_alive()
@@ -337,7 +354,9 @@ def test_a_first_source_waits_for_a_hotplug_rescan_then_opens(
     """With no source, the service rescans under its source lock, so the
     first source is built, and its stream opened, after the rescan."""
     core = a_core(always_on=False, audio=MICROPHONE)
-    rescan = FirstSubscribeDuringTheRescan(core)
+    source_lock = SourceLock()
+    monkeypatch.setattr(core.audio_service, "_source_lock", source_lock)
+    rescan = FirstSubscribeDuringTheRescan(core, source_lock)
     monkeypatch.setattr("ledfx.effects.audio.sd", rescan)
 
     core.audio_service.handle_device_list_change()
