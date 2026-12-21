@@ -74,6 +74,27 @@ async def test_create_makes_an_id_from_the_name(v2_client: Client) -> None:
     core.config_store.request_save.assert_called()
 
 
+async def test_create_with_segments(v2_client: Client) -> None:
+    """One request makes the whole virtual; a gap may be part of it."""
+    segments = [
+        {"device_id": "strip", "start": 0, "end": 9, "invert": True},
+        {"device_id": "gap", "start": 0, "end": 4, "invert": False},
+    ]
+    resp = await v2_client.post(
+        V, json={"config": {"name": "Shelf"}, "segments": segments}
+    )
+    assert resp.status == 201, await resp.text()
+    created = await resp.json()
+    assert created["segments"] == segments
+    assert created["pixel_count"] == 15
+    assert await (await v2_client.get(resp.headers["Location"])).json() == created
+
+
+async def test_create_without_segments_has_none(v2_client: Client) -> None:
+    body = await (await v2_client.post(V, json={"config": {"name": "Shelf"}})).json()
+    assert (body["segments"], body["pixel_count"]) == ([], 0)
+
+
 async def test_a_name_in_use_is_a_409(v2_client: Client) -> None:
     """Names are unique, ignoring case: on create and on rename."""
     core = core_of(v2_client)
@@ -156,6 +177,11 @@ def _segment(device_id: str, start: int, end: int) -> dict[str, object]:
 
 
 @pytest.mark.parametrize(
+    ("method", "path", "rest"),
+    [("PATCH", BIRD, {}), ("POST", V, {"config": {"name": "Shelf"}})],
+    ids=["patch", "create"],
+)
+@pytest.mark.parametrize(
     ("segments", "loc"),
     [
         ([_segment("strip", 0, 99)], ["body", "segments", 0, "end"]),
@@ -168,16 +194,23 @@ def _segment(device_id: str, start: int, end: int) -> dict[str, object]:
     ],
     ids=["end-past-device", "start-past-device", "start-after-end", "unknown-device"],
 )
-async def test_patch_refuses_segments_it_would_repair(
-    v2_client: Client, segments: list[dict[str, object]], loc: list[str | int]
+async def test_segments_it_would_repair_are_refused(
+    v2_client: Client,
+    segments: list[dict[str, object]],
+    loc: list[str | int],
+    method: str,
+    path: str,
+    rest: dict[str, object],
 ) -> None:
     """A 200 never carries values the client did not send: 422, nothing stored."""
     core = core_of(v2_client)
     before = core.config.model_dump()
-    resp = await v2_client.patch(BIRD, json={"segments": segments})
+    listed = await (await v2_client.get(V)).json()
+    resp = await v2_client.request(method, path, json={**rest, "segments": segments})
     body = await expect_problem(resp, 422, "validation")
     assert body["errors"][0]["loc"] == loc
     assert core.config.model_dump() == before
+    assert await (await v2_client.get(V)).json() == listed
     core.config_store.request_save.assert_not_called()
 
 
@@ -234,6 +267,9 @@ async def test_safe_mode_answers_before_a_404_or_a_422(v2_client: Client) -> Non
     ):
         resp = await v2_client.patch(path, json=body)
         await expect_problem(resp, 409, "safe-mode")
+    body = {"config": {"name": "New"}, "segments": [_segment("ghost", 0, 9)]}
+    resp = await v2_client.post(V, json=body)
+    await expect_problem(resp, 409, "safe-mode")
 
 
 @pytest.mark.parametrize(

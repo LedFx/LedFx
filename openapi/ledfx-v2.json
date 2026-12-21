@@ -19273,6 +19273,16 @@
         "properties": {
           "config": {
             "$ref": "#/components/schemas/VirtualConfig"
+          },
+          "segments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VirtualSegment",
+              "unevaluatedProperties": false
+            },
+            "maxItems": 4096,
+            "title": "Segments",
+            "type": "array"
           }
         },
         "required": [
@@ -20812,7 +20822,7 @@
         ]
       },
       "post": {
-        "description": "Its id is made from the name (lowercase, other characters as \"-\") and\nmade unique with a numeric suffix; it is at most 128 characters, so a long\nname is cut. The new virtual has no segments. A name another virtual\nhas, ignoring case and surrounding spaces, is a 409.",
+        "description": "Its id is made from the name (lowercase, other characters as \"-\") and\nmade unique with a numeric suffix; it is at most 128 characters, so a long\nname is cut. A name another virtual has, ignoring case and surrounding\nspaces, is a 409.\n\nWithout segments it has no pixels until a PATCH gives it some. Segments\nare checked as a PATCH checks them. All or nothing: a 4xx means that no\nvirtual was made. The new virtual is inactive until an effect starts.",
         "operationId": "create_virtual",
         "requestBody": {
           "content": {

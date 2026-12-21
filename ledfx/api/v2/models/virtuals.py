@@ -152,12 +152,17 @@ class VirtualSegment(BaseModel):
         return self
 
 
+# The segments a request gives a virtual, as its whole list.
+VirtualSegments = Annotated[list[VirtualSegment], Field(max_length=MAX_SEGMENTS)]
+
+
 class VirtualCreate(BaseModel):
     """POST /virtuals. The id comes from the name (made unique)."""
 
     model_config = _CLOSED
 
     config: VirtualConfig
+    segments: VirtualSegments = []
 
 
 class DevicePart(BaseModel):
@@ -194,7 +199,7 @@ class VirtualUpdate(BaseModel):
     model_config = _CLOSED
 
     config: VirtualConfig
-    segments: Annotated[list[VirtualSegment], Field(max_length=MAX_SEGMENTS)]
+    segments: VirtualSegments
     active: bool
 
     @classmethod
