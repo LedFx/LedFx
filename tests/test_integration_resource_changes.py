@@ -111,11 +111,17 @@ async def test_an_address_that_is_not_found_changed_a_connecting_one(
 async def test_a_new_reason_for_its_trouble_changed_it(ledfx: MagicMock) -> None:
     """Also while its status stays the same: it still tries to connect."""
     await ledfx.integrations.set_active("spotify", True)
+    await settled(ledfx)
     spotify(ledfx)._show_connected(False)
     await settled(ledfx)
-    spotify(ledfx)._failed(TroubleCode.NO_ANSWER, "No answer from the broker")
-    assert await settled(ledfx) == [CHANGED]
-    spotify(ledfx)._failed(TroubleCode.NO_ANSWER, "No answer from the broker")
+    for code, reason in (
+        (TroubleCode.NO_ANSWER, "No answer from the broker"),
+        (TroubleCode.WRONG_LOGIN, "The broker asks for a login"),
+    ):
+        spotify(ledfx)._failed(code, reason)
+        assert await settled(ledfx) == [CHANGED]
+        assert spotify(ledfx).status is Status.CONNECTING
+    spotify(ledfx)._failed(TroubleCode.WRONG_LOGIN, "The broker asks for a login")
     assert await settled(ledfx) == []
 
 
