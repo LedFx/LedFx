@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx.configuration.models import Playlist, replace_model
 from ledfx.playlists import PlaylistManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -156,3 +157,23 @@ async def test_a_playlist_stored_again_while_its_scenes_go_plays_on() -> None:
     assert (await manager.get_state())["active_playlist"] == "a"
     assert len(running_tasks()) == 1
     await manager.stop()
+
+
+async def test_two_updates_at_once_leave_one_runner() -> None:
+    manager = await manager_with_playlists("a")
+    await manager.start("a")
+    await asyncio.sleep(0)
+
+    def shuffled(playlist: Playlist) -> Playlist:
+        return replace_model(playlist, mode="shuffle")
+
+    def shorter(playlist: Playlist) -> Playlist:
+        return replace_model(playlist, items=playlist.items[:2])
+
+    await asyncio.gather(manager.update("a", shuffled), manager.update("a", shorter))
+
+    assert len(running_tasks()) == 1
+    playlist = manager.get_or_raise("a")
+    assert (playlist.mode, len(playlist.items)) == ("shuffle", 2)
+    await manager.stop()
+    assert running_tasks() == set()

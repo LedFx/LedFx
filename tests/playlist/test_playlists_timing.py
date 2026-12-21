@@ -203,6 +203,9 @@ async def test_get_state_includes_timing_fields(tmp_path):
 
     await manager.create_or_replace(playlist)
     await manager.start("t1")
+    # The scene has not begun: its times are left out, not null.
+    state = await manager.get_state()
+    assert not {"effective_duration_ms", "remaining_ms"} & state.keys()
     await asyncio.sleep(0.05)
     state = await manager.get_state()
     assert "effective_duration_ms" in state

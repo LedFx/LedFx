@@ -12,14 +12,21 @@ import copy
 import logging
 import random
 import time
+from collections.abc import Callable
 from contextlib import nullcontext
+from dataclasses import dataclass
 from typing import TypedDict
 
 from pydantic import ValidationError
 
 from ledfx.configuration.fields import EnumSource, LiveIds, PlaylistIdStr, SceneIdStr
-from ledfx.configuration.models import Playlist, PlaylistItem, replace_model
-from ledfx.errors import SafeMode, ensure_writable
+from ledfx.configuration.models import (
+    Playlist,
+    PlaylistItem,
+    PlaylistTiming,
+    replace_model,
+)
+from ledfx.errors import Conflict, NotFound, SafeMode, ensure_writable
 from ledfx.events import (
     PlaylistAdvancedEvent,
     PlaylistPausedEvent,
@@ -51,6 +58,27 @@ class PlaylistRecoveryCheckpoint(TypedDict, total=False):
     remaining_ms: int | None
     remaining_for_order_pos: int
     playlist: dict[str, object]
+
+
+@dataclass(frozen=True)
+class PlayerState:
+    """The playlist that plays, and where it is. mode and timing are those it
+    plays with: what it was started with goes before what is stored."""
+
+    playlist_id: str
+    paused: bool
+    mode: str
+    timing: PlaylistTiming
+    order: list[int]  # the index in the list of each item, as this round plays them
+    scene_ids: list[str]  # in that order
+    position: int  # in that order, of the item that is up
+    # Of the item that is up; None until its scene begins.
+    duration_ms: int | None
+    remaining_ms: int | None
+
+    @property
+    def scene_id(self) -> str:
+        return self.scene_ids[self.position]
 
 
 class CheckpointRefused(Exception):
@@ -127,6 +155,22 @@ class PlaylistManager:
         startup playlist). An API write may name only one of them, or none
         (""). The core registers it as the "playlists" enum source."""
         return EnumSource(options=self.ids, validate=LiveIds("playlist", self.ids))
+
+    def get_or_raise(self, playlist_id: str) -> Playlist:
+        """The stored playlist, or NotFound."""
+        playlist: Playlist | None = self._core.config.playlists.get(playlist_id)
+        if playlist is None:
+            raise NotFound("playlist", playlist_id)
+        return playlist
+
+    def missing_scene_ids(self, playlist: Playlist) -> list[str]:
+        """The scenes in a playlist that don't exist, each once."""
+        scenes = self._core.config.scenes
+        return list(
+            dict.fromkeys(
+                item.scene_id for item in playlist.items if item.scene_id not in scenes
+            )
+        )
 
     def _effective_mode(self, playlist: dict | None) -> str:
         """Return the effective playback mode for a playlist, honoring
@@ -258,17 +302,38 @@ class PlaylistManager:
                 p["id"] = new_id
 
             playlist_model = Playlist.model_validate(p)
-            validated = playlist_model.model_dump()
-            pid = validated["id"]
-            self._check_name(playlist_model.name, pid)
-            self._playlists[pid] = validated
-            # persist to core config
-            self._core.config.playlists[pid] = playlist_model
-            self._core.config_store.request_save()
-            self._say_changed(pid)
-            if pid == self._active_playlist_id:
-                await self._follow_change()
-        return copy.deepcopy(validated)
+            self._check_name(playlist_model.name, playlist_model.id)
+            await self._store(playlist_model.id, playlist_model)
+        return playlist_model.model_dump()
+
+    async def update(
+        self, playlist_id: str, change: Callable[[Playlist], Playlist]
+    ) -> Playlist:
+        """Store what change makes of a playlist, and save. change gets it as it
+        is now, so of two updates at once neither undoes the other. When it or a
+        check here raises, nothing changes. A playlist that is playing goes on as
+        it is now, at once (_follow_change).
+
+        Raises SafeMode, NotFound, and for a new name Invalid when it is blank
+        and Conflict when another playlist has it."""
+        async with self._lock:
+            ensure_writable(self._core)
+            playlist = self.get_or_raise(playlist_id)
+            changed = change(playlist)
+            if changed != playlist:
+                self._check_name(changed.name, playlist_id)
+                await self._store(playlist_id, changed)
+            return changed
+
+    async def _store(self, playlist_id: str, playlist: Playlist) -> None:
+        """Store a playlist that passed the checks, and save. The caller holds
+        the lock."""
+        self._playlists[playlist_id] = playlist.model_dump()
+        self._core.config.playlists[playlist_id] = playlist
+        self._core.config_store.request_save()
+        self._say_changed(playlist_id)
+        if playlist_id == self._active_playlist_id:
+            await self._follow_change()
 
     def _check_name(self, name: str, playlist_id: str) -> None:
         """Conflict when a playlist other than playlist_id is called name,
@@ -678,6 +743,28 @@ class PlaylistManager:
         except Exception:
             _LOGGER.exception("Playlist runner failed")
 
+    async def start_or_raise(
+        self,
+        playlist_id: str,
+        mode: str | None = None,
+        timing: PlaylistTiming | None = None,
+    ) -> None:
+        """start(), for a caller that is to say why a playlist can't start.
+        Raises SafeMode, NotFound, and Conflict when there is no scene to
+        play."""
+        ensure_writable(self._core)
+        playlist = self.get_or_raise(playlist_id)
+        scenes = self._core.config.scenes
+        if not playlist.items and not scenes:
+            raise Conflict("This playlist plays every scene, and there are none")
+        if playlist.items and not any(i.scene_id in scenes for i in playlist.items):
+            raise Conflict("None of this playlist's scenes exist any more")
+        started = await self.start(
+            playlist_id, mode, None if timing is None else timing.model_dump()
+        )
+        if not started:
+            raise Conflict("The playlist or its scenes were deleted as it started")
+
     async def start(
         self, pid: str, mode: str | None = None, timing: dict | None = None
     ) -> bool:
@@ -822,6 +909,18 @@ class PlaylistManager:
                 )
         except Exception:  # noqa: BLE001, S110
             pass
+
+    async def set_paused(self, paused: bool) -> bool:
+        """Pause the running playlist, or let it go on. False when none is
+        running."""
+        async with self._lock:
+            if paused:
+                # Also when it is paused already: that may have been the silence
+                # scene, which must hear that the user wants it too.
+                return await self._pause()
+            if self._paused:
+                return self._resume()
+            return self._active_playlist_id is not None
 
     async def pause(self) -> bool:
         """Pause playlist progression (takes effect between items)."""
@@ -1050,86 +1149,54 @@ class PlaylistManager:
         async with self._lock:
             return await self._advance_index(+1)
 
-    async def get_state(self) -> dict:
-        """Return the current runtime state of playlists.
+    def _time_left_ms(self) -> int | None:
+        """What is left of the item that is up, also while paused. None until
+        its scene begins."""
+        position = self._active_index % len(self._order)
+        if self._remaining_ms is not None and self._remaining_for_order_pos == position:
+            return int(self._remaining_ms)
+        if self._item_start_ts and self._item_effective_duration_ms:
+            elapsed_ms = int((time.monotonic() - self._item_start_ts) * 1000)
+            return max(0, self._item_effective_duration_ms - elapsed_ms)
+        return None
 
-        This is async to keep the public API consistent with callers that
-        await the result (e.g. REST handlers).
-        """
-        # No awaitable operations today, but keep async for API stability.
-        # Provide richer state: include concrete order and current scene_id
-        state = {
+    def player(self) -> PlayerState | None:
+        """What plays now, or None when nothing does."""
+        if self._active_playlist_id is None:
+            return None
+        playlist = self._stored_playlist()
+        items = self._items_played()
+        return PlayerState(
+            playlist_id=self._active_playlist_id,
+            paused=self._paused,
+            mode=self._effective_mode(playlist),
+            timing=PlaylistTiming.model_validate(
+                self._get_timing_for_playlist(playlist)
+            ),
+            order=list(self._order),
+            scene_ids=[items[index].scene_id for index in self._order],
+            position=self._active_index % len(self._order),
+            duration_ms=self._item_effective_duration_ms,
+            remaining_ms=self._time_left_ms(),
+        )
+
+    async def get_state(self) -> dict:
+        """player(), as v1 answers it: without what is not known."""
+        state: dict[str, object] = {
             "active_playlist": self._active_playlist_id,
             "index": self._active_index,
             "paused": self._paused,
         }
-        try:
-            if self._active_playlist_id:
-                playlist = self._playlists.get(self._active_playlist_id)
-                items = self._runtime_items
-                if items:
-                    if self._order and len(self._order) == len(items):
-                        state["order"] = list(self._order)
-                        # include scenes list matching the concrete order
-                        try:
-                            state["scenes"] = [
-                                items[i].get("scene_id") for i in state["order"]
-                            ]
-                        except Exception:  # noqa: BLE001
-                            state["scenes"] = []
-                        # compute scene_id from order
-                        item_idx = self._order[self._active_index % len(self._order)]
-                        state["scene_id"] = items[item_idx].get("scene_id")
-                        # include effective timing info (runtime override wins)
-                        state["timing"] = self._get_timing_for_playlist(playlist)
-                        # include effective mode (runtime override wins)
-                        state["mode"] = self._effective_mode(playlist)
-                        # include timing info when available
-                        if self._item_effective_duration_ms is not None:
-                            state["effective_duration_ms"] = (
-                                self._item_effective_duration_ms
-                            )
-                        # remaining_ms: if we have a stored remaining, use it; otherwise compute on-the-fly
-                        if (
-                            self._remaining_ms is not None
-                            and self._remaining_for_order_pos
-                            == (self._active_index % len(self._order))
-                        ):
-                            state["remaining_ms"] = int(self._remaining_ms)
-                        else:
-                            if self._item_start_ts and self._item_effective_duration_ms:
-                                elapsed = int(
-                                    (time.monotonic() - self._item_start_ts) * 1000
-                                )
-                                state["remaining_ms"] = max(
-                                    0,
-                                    self._item_effective_duration_ms - elapsed,
-                                )
-                    else:
-                        # no concrete order available; expose basic info
-                        state["order"] = list(range(len(items)))
-                        # include scenes mapping for the simple sequence order
-                        try:
-                            state["scenes"] = [
-                                items[i].get("scene_id") for i in state["order"]
-                            ]
-                        except Exception:  # noqa: BLE001
-                            state["scenes"] = []
-                        item_idx = self._active_index % len(items)
-                        state["scene_id"] = items[item_idx].get("scene_id")
-                        if self._item_effective_duration_ms is not None:
-                            state["effective_duration_ms"] = (
-                                self._item_effective_duration_ms
-                            )
-                        # include effective mode (runtime override wins)
-                        state["mode"] = (
-                            self._mode_override
-                            if self._mode_override is not None
-                            else playlist.get("mode", "sequence")
-                        )
-                        if self._remaining_ms is not None:
-                            state["remaining_ms"] = int(self._remaining_ms)
-        except Exception:  # noqa: BLE001, S110
-            # fall back to minimal state
-            pass
+        player = self.player()
+        if player is None:
+            return state
+        state["order"] = player.order
+        state["scenes"] = player.scene_ids
+        state["scene_id"] = player.scene_id
+        state["timing"] = self._get_timing_for_playlist(self._stored_playlist())
+        state["mode"] = player.mode
+        if player.duration_ms is not None:
+            state["effective_duration_ms"] = player.duration_ms
+        if player.remaining_ms is not None:
+            state["remaining_ms"] = player.remaining_ms
         return state
