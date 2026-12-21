@@ -46,12 +46,26 @@ async def test_a_stop_ends_what_two_starts_at_once_began() -> None:
     assert running_tasks() == set()
 
 
-async def test_two_skips_at_once_move_two_items_on_one_runner() -> None:
+async def test_a_stop_right_after_a_start_leaves_nothing_running() -> None:
+    """The stop arrives while the start waits for the playlist before it."""
+    manager = await manager_with_playlists("first", "a")
+    await manager.start("first")
+    await asyncio.sleep(0)
+
+    await asyncio.gather(manager.start("a"), manager.stop())
+
+    assert running_tasks() == set()
+    assert (await manager.get_state())["active_playlist"] is None
+
+
+# Two items on or two items back: the same one of four.
+@pytest.mark.parametrize("skip", ["next", "prev"])
+async def test_two_skips_at_once_move_two_items_on_one_runner(skip: str) -> None:
     manager = await manager_with_playlists("a")
     await manager.start("a")
     await asyncio.sleep(0)
 
-    await asyncio.gather(manager.next(), manager.next())
+    await asyncio.gather(getattr(manager, skip)(), getattr(manager, skip)())
 
     assert (await manager.get_state())["scene_id"] == "s3"
     assert len(running_tasks()) == 1
