@@ -603,6 +603,16 @@ async def test_a_stored_setting_beyond_the_bounds_is_kept(v2_client: Client) -> 
     assert (config["center_offset"], config["pixel_count"]) == (5_000_000, 8)
 
 
+async def test_a_stored_name_beyond_the_bound_is_kept(v2_client: Client) -> None:
+    """Unlike center_offset, a device can't do without a name."""
+    long_name = "a" * 200
+    core_of(v2_client).devices.get(DESK).update_config({"name": long_name})
+    resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"pixel_count": 8}})
+    assert resp.status == 200, await resp.text()
+    config = (await resp.json())["config"]
+    assert (config["name"], config["pixel_count"]) == (long_name, 8)
+
+
 # Deleting
 
 
@@ -649,6 +659,20 @@ async def test_activate_opens_the_device(v2_client: Client) -> None:
     assert core.devices.get(TREE).is_active()
     look_up.assert_not_called()  # only a WLED may have moved
     core.config_store.request_save.assert_not_called()
+
+
+async def test_a_device_deleted_while_it_is_looked_up_is_a_404(
+    v2_client: Client,
+) -> None:
+    kitchen = await add(v2_client, "wled", ip_address="wled.test")
+    kitchen_path = f"{D}/{kitchen['id']}"
+
+    async def deleted_meanwhile(_device: NetworkedDevice) -> None:
+        assert (await v2_client.delete(kitchen_path)).status == 204
+
+    with patch.object(NetworkedDevice, "resolve_address", deleted_meanwhile):
+        resp = await v2_client.post(f"{kitchen_path}/activate")
+    await expect_problem(resp, 404, "not-found")
 
 
 async def test_ping(v2_client: Client) -> None:

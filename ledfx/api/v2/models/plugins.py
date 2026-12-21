@@ -419,13 +419,14 @@ def checked_config(
         if wrong:
             stored = ".".join(str(part) for part in wrong[0].loc[1:])
             raise PatchValidationError([], stored) from None
-        # Only stored settings are out of bounds: check the rest without them.
-        # No effect variant has a rule between settings, so the rest cannot
-        # fail on a sent key (those are in mine above); a failure is stored.
+        # Only stored settings are out of bounds: check the rest without them,
+        # also without one the variant requires, such as a device's name. No
+        # variant has a rule between settings, so the rest cannot fail on a
+        # sent key (those are in mine above); a failure is stored.
         beyond = {e.loc[2] for e in errors}
         rest = {name: value for name, value in config.items() if name not in beyond}
         try:
-            valid = variant.model_validate_json(
+            valid = partial_variant(variant).model_validate_json(
                 json.dumps(rest), strict=True, context=context
             )
         except ValidationError:

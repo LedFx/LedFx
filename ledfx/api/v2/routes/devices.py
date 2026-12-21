@@ -54,7 +54,9 @@ async def create_device(body: DeviceCreate, ledfx: LedFxDep) -> Device:
 
     The virtual's id is own_virtual_id. A WLED needs only its ip_address:
     LedFx reads the rest from it, and names it after itself unless config has a
-    name. The add can take some seconds, as LedFx asks the device about itself.
+    name. pixel_count, rgbw_led, sync_mode and icon_name are always the ones
+    LedFx finds for the WLED; change them once it is added. An add can take some
+    seconds, as LedFx asks the device about itself.
 
     An address that another device uses is a 409 that names that device, and
     so is a name in use. A device that does not answer is a 503. A Hue bridge
@@ -130,6 +132,8 @@ async def activate_device(device_id: DeviceIdParam, ledfx: LedFxDep) -> Device:
     """
     device = ledfx.devices.get_or_raise(device_id)
     await ledfx.devices.refresh_address(device)
+    # It can have been deleted during the lookup.
+    device = ledfx.devices.get_or_raise(device_id)
     device.activate()
     return _shown(ledfx, device)
 
