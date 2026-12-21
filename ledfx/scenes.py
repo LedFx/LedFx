@@ -601,6 +601,10 @@ class SceneManager:
         """The name of every scene, in stored order."""
         return [scene.name for scene in self._scenes.values()]
 
+    def names_by_id(self) -> dict[str, str]:
+        """The name of every scene by the scene's id, in stored order."""
+        return {scene_id: scene.name for scene_id, scene in self._scenes.items()}
+
     def enum_source(self) -> EnumSource:
         """These scenes as the choices of a setting that names a scene (a
         playlist item, the startup and silence scenes). An API write may
