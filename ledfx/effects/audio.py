@@ -38,6 +38,7 @@ from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import MIC_RATE, Melbanks
 from ledfx.events import (
     AudioDeviceChangeEvent,
+    AudioDeviceListChangedEvent,
     AudioSourceErrorEvent,
     Event,
     LedFxShutdownEvent,
@@ -1211,9 +1212,12 @@ class AudioInputSource:
         self._open_if_wanted()
 
     def _recover_after_device_list_change(self) -> None:
-        """A stream change: a hotplug refresh. A subscriber that came during
-        it gets its stream here."""
-        if self.recover_device_after_list_change():
+        """A stream change: a hotplug refresh. Listeners hear of the new
+        list once it is rescanned, and a subscriber that came during the
+        refresh gets its stream here."""
+        may_open = self.recover_device_after_list_change()
+        self._ledfx.events.fire_event(AudioDeviceListChangedEvent())
+        if may_open:
             self._open_if_wanted()
 
     def release_unused_stream(self) -> None:

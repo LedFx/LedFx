@@ -14,7 +14,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 from typing_extensions import override
 
+from ledfx.core import LedFxCore
 from ledfx.effects.audio import AudioInputSource
+from ledfx.events import AudioDeviceListChangedEvent, Event
 from tests.test_audio_config_change_stream import (
     DEVICES,
     HOSTAPIS,
@@ -354,6 +356,56 @@ def test_a_hotplug_gives_a_stream_to_an_effect_whose_open_failed(
 
     assert len(opens.devices) == opened_before + 1
     assert AudioInputSource._audio_stream_active
+
+
+class DeviceListChanges:
+    """Wraps the core's fire_event: for each device list changed event,
+    records how many PortAudio rescans had run when it fired."""
+
+    def __init__(self, core: MagicMock, rescans: Rescans) -> None:
+        self.rescans = rescans
+        self.fire = core.events.fire_event
+        self.rescans_before_each: list[int] = []
+
+    def fire_event(self, event: Event) -> None:
+        if isinstance(event, AudioDeviceListChangedEvent):
+            self.rescans_before_each.append(len(self.rescans.after_the_close))
+        self.fire(event)
+
+
+def test_the_device_list_event_fires_after_a_rescan_queued_behind_a_close(
+    opens: SlowOpens, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The API documents that GET /api/audio/devices returns the new list
+    once audio_device_list_changed arrives. Before, the core fired it as
+    soon as the refresh was queued, before the rescan."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    stream, executor = a_closing_stream(core, monkeypatch)
+    rescans = Rescans(stream)
+    monkeypatch.setattr("ledfx.effects.audio.sd", rescans)
+    changes = DeviceListChanges(core, rescans)
+    monkeypatch.setattr(core.events, "fire_event", changes.fire_event)
+
+    LedFxCore._on_audio_devices_changed(core)
+    stream.let_go.set()
+    executor.join(timeout=5)
+
+    assert changes.rescans_before_each == [1]
+
+
+@pytest.mark.usefixtures("opens")
+def test_with_no_source_the_device_list_event_fires_after_the_rescan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    core = a_core(always_on=False, audio=MICROPHONE)
+    rescans = Rescans()
+    monkeypatch.setattr("ledfx.effects.audio.sd", rescans)
+    changes = DeviceListChanges(core, rescans)
+    monkeypatch.setattr(core.events, "fire_event", changes.fire_event)
+
+    LedFxCore._on_audio_devices_changed(core)
+
+    assert changes.rescans_before_each == [1]
 
 
 class Interrupted(BaseException):

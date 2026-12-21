@@ -30,6 +30,7 @@ from ledfx.effects.audio import (
     SilenceObserver,
 )
 from ledfx.errors import Invalid, ensure_writable
+from ledfx.events import AudioDeviceListChangedEvent
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
 
@@ -200,13 +201,16 @@ class AudioService:
     def handle_device_list_change(self) -> None:
         """The system's audio devices changed: refresh the list and, with a
         source, find its device again and open its stream if something
-        wants it, in turn with its other stream changes. Loop only: the
-        core's audio-hotplug monitor calls it."""
+        wants it, in turn with its other stream changes. Then it fires
+        AudioDeviceListChangedEvent, so a listener that reads the device
+        list gets the new one. Loop only: the core's audio-hotplug monitor
+        calls it."""
         with self._source_lock:
             source = self._source
             if source is None:
                 # Under the lock, a first source waits for the rescan.
                 AudioInputSource.refresh_device_list()
+                self._core.events.fire_event(AudioDeviceListChangedEvent())
                 return
         source.handle_device_list_change_in_turn()
 
