@@ -10,7 +10,7 @@ import os
 import tempfile
 import time
 from enum import Enum
-from typing import TYPE_CHECKING, TypedDict, TypeGuard
+from typing import TYPE_CHECKING, NotRequired, TypedDict, TypeGuard
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.effects import without_missing_virtuals
@@ -23,6 +23,7 @@ from ledfx.events import (
 )
 from ledfx.fsutil import fsync_directory
 from ledfx.playlists import PlaylistRecoveryCheckpoint
+from ledfx.temporary_effects import PreviousEffect
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -41,6 +42,8 @@ class VirtualRecoverySnapshot(TypedDict):
     active: bool
     effect_type: str | None
     effect_config: dict[str, object] | None
+    # Whether the effect ran without being stored. Older journals lack it.
+    runs_unstored: NotRequired[bool]
 
 
 class SilenceRecoverySnapshot(TypedDict, total=False):
@@ -372,6 +375,7 @@ class SilenceSceneController:
                 "active": bool(virtual.active),
                 "effect_type": effect_type,
                 "effect_config": effect_config,
+                "runs_unstored": getattr(effect, "runs_unstored", False),
             }
         return captured
 
@@ -402,8 +406,13 @@ class SilenceSceneController:
                         config = without_missing_virtuals(
                             config, self._ledfx.virtuals.ids()
                         )
-                        self._ledfx.virtuals.set_effect(
-                            VirtualIdStr(virtual_id), effect_type, config, store=False
+                        self._ledfx.virtuals.bring_back_effect(
+                            VirtualIdStr(virtual_id),
+                            PreviousEffect(
+                                type=effect_type,
+                                config=config,
+                                runs_unstored=saved.get("runs_unstored", False),
+                            ),
                         )
                     else:
                         self._ledfx.virtuals.clear_effect(
@@ -515,6 +524,8 @@ class SilenceSceneController:
             if effect_type is not None and not isinstance(effect_type, str):
                 return False
             if effect_config is not None and not isinstance(effect_config, dict):
+                return False
+            if not isinstance(saved.get("runs_unstored", False), bool):
                 return False
         if not isinstance(playlist.get("active"), bool):
             return False

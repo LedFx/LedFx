@@ -1544,11 +1544,20 @@ class Virtual:
         # Store as both the active effect to protect existing code, and one of effects
         entry = self.entry
         if entry is not None:
-            config = effect.config.as_dict()
-            entry.effects[effect.type] = EffectEntry(type=effect.type, config=config)
-            entry.effect = EffectEntry(type=effect.type, config=config)
+            self.remember_settings(effect)
+            entry.effect = EffectEntry(type=effect.type, config=effect.config.as_dict())
             entry.last_effect = effect.type
+            effect.runs_unstored = False
             self._ledfx.config_store.request_save()
+
+    def remember_settings(self, effect: Effect) -> None:
+        """Store effect's settings as those its type starts with on this
+        virtual when none are given. The virtual's stored effect stays."""
+        entry = self.entry
+        if entry is not None:
+            entry.effects[effect.type] = EffectEntry(
+                type=effect.type, config=effect.config.as_dict()
+            )
 
     def get_effects_config(self, effect_type):
         """
@@ -3012,6 +3021,17 @@ class VirtualManager:
             self._ledfx.config_store.request_save()
         return virtual
 
+    def bring_back_effect(
+        self, virtual_id: VirtualIdStr, previous: PreviousEffect
+    ) -> None:
+        """Run what ran on a virtual before something else took over for a
+        while (a silence scene). Nothing is stored; a later change is, unless
+        the effect ran unstored before too. Raises as set_effect does."""
+        virtual = self.set_effect(
+            virtual_id, previous.type, previous.config, store=False
+        )
+        self._running_effect(virtual).runs_unstored = previous.runs_unstored
+
     def patch_effect(
         self,
         virtual_id: VirtualIdStr,
@@ -3050,7 +3070,10 @@ class VirtualManager:
                 raise _invalid_config(err) from err
             except (ValueError, RuntimeError) as err:
                 raise Invalid(str(err), loc=("body", "config")) from err
-            virtual.update_effect_config(effect)
+            if self._temporary_effects.is_running(virtual):
+                virtual.remember_settings(effect)
+            else:
+                virtual.update_effect_config(effect)
         self._ledfx.config_store.request_save()
         return virtual
 
@@ -3221,14 +3244,11 @@ class VirtualManager:
         clear the virtual if nothing ran before it, and pause the virtual
         again unless resume_active. The temporary effect cuts out with no
         transition (TemporaryEffects has already let it go, so _swap_effect
-        would not know), and the result is stored as the virtual's effect
-        and pause state."""
+        would not know). What it brings back is stored as the virtual's
+        effect and pause state, unless it ran unstored before."""
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             if previous is None:
                 self._fade_out_then_pause(virtual, transition=False)
-                entry = virtual.entry
-                if entry is not None:
-                    entry.effect = None
                 return
             effect = self._ledfx.effects.create(
                 ledfx=self._ledfx, type=previous.type, config=previous.config
@@ -3247,13 +3267,15 @@ class VirtualManager:
                     err,
                 )
                 return
-            virtual.update_effect_config(effect)
+            effect.runs_unstored = previous.runs_unstored
+            if not previous.runs_unstored:
+                virtual.update_effect_config(effect)
             if not resume_active:
                 # Bringing the effect back ran the virtual; it was paused.
                 virtual.active = False
                 self.check_and_deactivate_devices()
             entry = virtual.entry
-            if entry is not None:
+            if entry is not None and not previous.runs_unstored:
                 entry.active = virtual.active
 
     def _start_effect(
@@ -3273,29 +3295,36 @@ class VirtualManager:
         nothing: its end brings back the previous effect and pause state.
         keep_active is for a restart of the running effect
         (a colour patch, randomize, reset): the virtual keeps its pause state,
-        at runtime and stored.
+        at runtime and stored. A temporary effect stays one: its time runs on,
+        and only its settings are remembered for its type.
 
         Raises EffectRejected (the effect unregistered) when the virtual
         refuses it, and then no temporary effect starts."""
         was_active = virtual.active
         previous = effect_to_bring_back(virtual)
         starts_temporary = fallback is not None
+        restarts_temporary = keep_active and self._temporary_effects.is_running(virtual)
         try:
             self._swap_effect(virtual, effect, temporary=starts_temporary)
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
             raise EffectRejected(effect, str(err)) from err
-        if fallback is None:
-            self._temporary_effects.drop(virtual)
-        else:
+        if fallback is not None:
             self._temporary_effects.start(
                 virtual, effect, fallback, previous, resume_active=was_active
             )
+        elif restarts_temporary:
+            self._temporary_effects.restarted(virtual, effect)
+        else:
+            self._temporary_effects.drop(virtual)
         # A temporary effect stores nothing: its end brings back what is
         # stored, effect and pause state.
-        stores_effect = store and not starts_temporary
+        stores_effect = store and not starts_temporary and not restarts_temporary
+        effect.runs_unstored = not stores_effect
         if stores_effect:
             virtual.update_effect_config(effect)
+        elif restarts_temporary:
+            virtual.remember_settings(effect)
         if keep_active:
             if virtual.active != was_active:
                 virtual.active = was_active
@@ -3723,7 +3752,8 @@ def _apply_to_running_effects(
     2. Skips virtuals without an active effect or with a ``DummyEffect``.
     3. Filters *config_updates* against the effect's schema and
        ``HIDDEN_KEYS``.
-    4. Calls ``update_config`` / ``update_effect_config``.
+    4. Calls ``update_config``, and ``update_effect_config`` unless the
+       effect runs unstored.
 
     Args:
         virtuals: iterable of ``Virtual`` instances (e.g. ``ledfx.virtuals.values()``).
@@ -3769,7 +3799,8 @@ def _apply_to_running_effects(
 
         try:
             eff.update_config(effect_config_update)
-            virtual.update_effect_config(eff)
+            if not eff.runs_unstored:
+                virtual.update_effect_config(eff)
             updated += 1
         except (ValueError, RuntimeError) as exc:
             _LOGGER.warning(
