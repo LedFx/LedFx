@@ -525,6 +525,8 @@ def delete_asset(config_dir: str, relative_path: str) -> tuple[bool, str | None]
 
         return True, None
 
+    except FileNotFoundError:  # another request deleted it since the check
+        return False, f"Asset not found: {relative_path}"
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Failed to delete asset %s: %s", relative_path, e)
         return False, f"Delete failed: {e}"

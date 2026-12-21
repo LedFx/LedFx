@@ -494,6 +494,10 @@ class AssetsThumbnailEndpoint(RestEndpoint):
                 )
                 return thumbnail.response()
 
+            except FileNotFoundError:  # deleted since it was looked up
+                return await self.invalid_request(
+                    message=f"Asset not found: {asset_path}", type="error"
+                )
             except AnimationTooLarge:
                 return await self.invalid_request(
                     message="Animation exceeds frame or size limits",

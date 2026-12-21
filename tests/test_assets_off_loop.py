@@ -266,3 +266,74 @@ async def test_an_upload_keeps_its_folder_while_the_last_picture_there_goes(
     assert (await deleted.json())["status"] == "success"
     assert (await (await uploading).json())["status"] == "success"
     assert (pictures / "icons" / "new.png").exists()
+
+
+@pytest.mark.parametrize("ask", ["thumbnail", "delete"])
+async def test_a_picture_deleted_meanwhile_is_not_found(
+    client: Client, pictures: Path, monkeypatch: pytest.MonkeyPatch, ask: str
+) -> None:
+    """It was there when the request began. Only its own name is told, not
+    where LedFx keeps it."""
+    path_exists = ledfx.assets.os.path.isfile
+
+    def exists_then_goes(path: str) -> bool:
+        exists = path_exists(path)
+        (pictures / "still.png").unlink(missing_ok=True)
+        return exists
+
+    monkeypatch.setattr("ledfx.assets.os.path.isfile", exists_then_goes)
+
+    if ask == "thumbnail":
+        answer = await client.get("/api/assets/thumbnail?path=still.png&size=16")
+    else:
+        answer = await client.delete("/api/assets?path=still.png")
+
+    assert answer.status == 200
+    assert (await answer.json())["payload"]["reason"] == "Asset not found: still.png"
+
+
+async def test_an_upload_makes_its_folder_again(
+    client: Client, pictures: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A delete removed the folder it emptied while the upload was checked."""
+    check = ledfx.assets.validate_asset_content
+
+    def check_while_the_folder_goes(
+        data: bytes, path: str
+    ) -> tuple[bool, str | None, Image.Image | None]:
+        (pictures / "icons").rmdir()
+        return check(data, path)
+
+    monkeypatch.setattr(
+        "ledfx.assets.validate_asset_content", check_while_the_folder_goes
+    )
+
+    answer = await client.post("/api/assets", data=upload("icons/new.png"))
+
+    assert (await answer.json())["status"] == "success"
+    assert (pictures / "icons" / "new.png").exists()
+
+
+async def test_a_delete_during_a_list_leaves_no_metadata(
+    tmp_path: Path, pictures: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The list saves what it knows at its end, the deleted picture too. The
+    delete waits for that before it forgets the picture."""
+    deletes: list[threading.Thread] = []
+
+    def delete_meanwhile(picture: io.BytesIO) -> dict[str, object]:
+        if not deletes:
+            delete = threading.Thread(
+                target=ledfx.assets.delete_asset, args=(str(tmp_path), "still.png")
+            )
+            deletes.append(delete)
+            delete.start()
+            delete.join(timeout=0.3)
+        return {}
+
+    monkeypatch.setattr("ledfx.assets.extract_gradient_metadata", delete_meanwhile)
+    await asyncio.to_thread(ledfx.assets.list_assets, str(tmp_path))
+    deletes[0].join(timeout=5)
+
+    metadata = ledfx.assets._load_asset_metadata_cache(str(pictures))
+    assert "still.png" not in metadata
