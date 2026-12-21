@@ -3081,20 +3081,6 @@
       "severity": "error"
     },
     {
-      "column": 19,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 22,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 15,
       "path": "ledfx/effects/__init__.py",
       "name": "implicit-any-attribute",
@@ -3760,20 +3746,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/bar.py",
-      "name": "bad-override",
-      "concise_description": "Class member `BarAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/bar.py",
-      "name": "bad-override",
-      "concise_description": "Class member `BarAudioEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/bar.py",
       "name": "implicit-any-parameter",
@@ -4019,13 +3991,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/bleep.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Bleep.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/bleep.py",
       "name": "implicit-any-parameter",
@@ -4107,13 +4072,6 @@
       "path": "ledfx/effects/blender.py",
       "name": "implicit-any-parameter",
       "concise_description": "`stretch_1d_horizontal` is missing an annotation for parameter `blend_virtual`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/blender.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Blender.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -4348,13 +4306,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/concentric.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Concentric.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 19,
       "path": "ledfx/effects/concentric.py",
       "name": "bad-assignment",
@@ -4586,13 +4537,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/digitalrain2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `DigitalRain2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/digitalrain2d.py",
       "name": "implicit-any-parameter",
@@ -4796,13 +4740,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/equalizer2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Equalizer2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/equalizer2d.py",
       "name": "implicit-any-parameter",
@@ -4880,20 +4817,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/fade.py",
-      "name": "bad-override",
-      "concise_description": "Class member `FadeEffect.HIDDEN_KEYS` overrides parent class `TemporalEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/fade.py",
-      "name": "bad-override",
-      "concise_description": "Class member `FadeEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/fade.py",
       "name": "missing-override-decorator",
@@ -4926,20 +4849,6 @@
       "path": "ledfx/effects/fade.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `FadeEffect.effect_loop` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/filter.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Filter.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/filter.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Filter.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -5566,13 +5475,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "bad-override",
-      "concise_description": "Class member `GifPlayer.HIDDEN_KEYS` overrides parent class `GifBase` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/gifplayer.py",
       "name": "implicit-any-parameter",
@@ -5860,13 +5762,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/hierarchy.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Hierarchy.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/hierarchy.py",
       "name": "implicit-any-parameter",
@@ -6137,13 +6032,6 @@
       "path": "ledfx/effects/imagespin.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Imagespin.draw` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Keybeat2d.HIDDEN_KEYS` overrides parent class `GifBase` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -6924,13 +6812,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/metro.py",
-      "name": "bad-override",
-      "concise_description": "Class member `MetroEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/metro.py",
       "name": "implicit-any-parameter",
@@ -7064,20 +6945,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/multiBar.py",
-      "name": "bad-override",
-      "concise_description": "Class member `MultiBarAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/multiBar.py",
-      "name": "bad-override",
-      "concise_description": "Class member `MultiBarAudioEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/multiBar.py",
       "name": "implicit-any-parameter",
@@ -7117,13 +6984,6 @@
       "path": "ledfx/effects/multiBar.py",
       "name": "unsupported-operation",
       "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/noise2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Noise2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -7498,13 +7358,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/pixels.py",
-      "name": "bad-override",
-      "concise_description": "Class member `PixelsEffect.HIDDEN_KEYS` overrides parent class `TemporalEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/pixels.py",
       "name": "implicit-any-parameter",
@@ -7589,13 +7442,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/plasma2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Plasma2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/plasma2d.py",
       "name": "implicit-any-parameter",
@@ -7677,13 +7523,6 @@
       "path": "ledfx/effects/plasma2d.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Plasma2d.draw` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/plasmawled.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Plasmawled.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -7967,13 +7806,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/random_flash.py",
-      "name": "bad-override",
-      "concise_description": "Class member `RandomFlashEffect.HIDDEN_KEYS` overrides parent class `TemporalEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/random_flash.py",
       "name": "implicit-any-parameter",
@@ -8027,20 +7859,6 @@
       "path": "ledfx/effects/random_flash.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `RandomFlashEffect.effect_loop` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/real_strobe.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Strobe.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/real_strobe.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Strobe.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -8247,20 +8065,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/scan_and_flare.py",
-      "name": "bad-override",
-      "concise_description": "Class member `ScanAndFlareAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/scan_and_flare.py",
-      "name": "bad-override",
-      "concise_description": "Class member `ScanAndFlareAudioEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/scan_and_flare.py",
       "name": "implicit-any-parameter",
@@ -8342,20 +8146,6 @@
       "path": "ledfx/effects/scan_multi.py",
       "name": "implicit-any-parameter",
       "concise_description": "`set_color_scan_cache` is missing an annotation for parameter `color`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/scan_multi.py",
-      "name": "bad-override",
-      "concise_description": "Class member `ScanMultiAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/scan_multi.py",
-      "name": "bad-override",
-      "concise_description": "Class member `ScanMultiAudioEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -8653,13 +8443,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/smoke2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Smoke2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/smoke2d.py",
       "name": "implicit-any-parameter",
@@ -8713,13 +8496,6 @@
       "path": "ledfx/effects/smoke2d.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Smoke2d.draw` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/soap2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Soap2D.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -8940,20 +8716,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/spotlight.py",
-      "name": "bad-override",
-      "concise_description": "Class member `SpotlightAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/spotlight.py",
-      "name": "bad-override",
-      "concise_description": "Class member `SpotlightAudioEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/spotlight.py",
       "name": "implicit-any-parameter",
@@ -9087,20 +8849,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/strobe.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Strobe.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/strobe.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Strobe.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/strobe.py",
       "name": "implicit-any-parameter",
@@ -9147,13 +8895,6 @@
       "path": "ledfx/effects/strobe.py",
       "name": "unsupported-operation",
       "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/template1d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Template1d.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -9311,13 +9052,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/texter2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Texter2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/texter2d.py",
       "name": "implicit-any-parameter",
@@ -9378,13 +9112,6 @@
       "path": "ledfx/effects/texter2d.py",
       "name": "bad-assignment",
       "concise_description": "`float` is not assignable to attribute `d_word_focus` with type `int`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/twod.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Twod.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -9927,13 +9654,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/vumeter.py",
-      "name": "bad-override",
-      "concise_description": "Class member `VuMeterAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/vumeter.py",
       "name": "implicit-any-parameter",
@@ -10246,13 +9966,6 @@
       "path": "ledfx/effects/water.py",
       "name": "implicit-any-parameter",
       "concise_description": "`_do_ripple` is missing an annotation for parameter `damp_factor`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/waterfall2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Waterfall.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {

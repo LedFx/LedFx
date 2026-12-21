@@ -6,7 +6,7 @@ import copy
 import logging
 from collections.abc import Mapping
 from enum import IntEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
@@ -43,6 +43,9 @@ class Status(IntEnum):
 
 @BaseRegistry.no_registration
 class Integration(BaseRegistry):
+    # Every registered integration sets both.
+    NAME: ClassVar[str]
+    DESCRIPTION: ClassVar[str]
     beta = True  # Over ride in child classes to publish
     config = TypedConfig(PluginConfig)
 

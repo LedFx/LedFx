@@ -2,6 +2,8 @@
 
 import logging
 from collections.abc import Mapping, Sequence
+from functools import cache
+from typing import Literal
 
 from pydantic import BaseModel
 from pydantic.json_schema import JsonSchemaValue
@@ -16,10 +18,46 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.jsonshape import as_dict as _obj
 from ledfx.configuration.jsonshape import as_list as _items
-from ledfx.utils import generate_title
+from ledfx.configuration.models import (
+    AudioConfig,
+    LedFxConfig,
+    MelbankConfig,
+    MelbanksConfig,
+    VirtualConfig,
+    WledPreferences,
+)
+from ledfx.utils import RegistryObject, generate_title
 
 _LOGGER = logging.getLogger(__name__)
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
+
+ConfigSection = Literal[
+    "audio",
+    "melbanks",
+    "melbank_collection",
+    "wled_preferences",
+    "virtuals",
+    "core",
+]
+# LedFx's own settings that clients make a form of. For melbank_collection and
+# virtuals it is the form of one entry; core is the whole config.
+CONFIG_SECTIONS: Mapping[ConfigSection, type[BaseModel]] = {
+    "audio": AudioConfig,
+    "melbanks": MelbanksConfig,
+    "melbank_collection": MelbankConfig,
+    "wled_preferences": WledPreferences,
+    "virtuals": VirtualConfig,
+    "core": LedFxConfig,
+}
+
+
+def registered(plugin: type[RegistryObject]) -> dict[str, type[RegistryObject]]:
+    """Every registered type of plugin (Device, Effect or Integration), by id.
+
+    Core startup registers them; anything else calls load_plugin_registries
+    first. Sorted: registry order follows import order, which differs in a
+    running server."""
+    return dict(sorted(plugin.registry().items()))
 
 
 def _source_values(
@@ -45,10 +83,12 @@ def strip_backend_keys(node: object) -> object:
     return node
 
 
+@cache
 def export_schema(model: type[BaseModel]) -> JsonSchemaValue:
     """model.model_json_schema() as draft 2020-12, minus the legacy-only markers.
 
-    Shape only: no runtime lookups, so the dump and the live response match.
+    Shape only: no runtime lookups, so the dump and the live response match, and
+    each model is exported once. Callers must not change the result.
     Fields holding a live instance carry x-ledfx-enum-source, and the frontend
     reads their options from that instance's endpoint.
     """

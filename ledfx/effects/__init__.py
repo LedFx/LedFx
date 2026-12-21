@@ -2,7 +2,7 @@ import itertools
 import logging
 import threading
 import timeit
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 # from ledfx.effects.audio import FREQUENCY_RANGES
@@ -347,12 +347,13 @@ class Effect(BaseRegistry):
     """
 
     NAME = ""
+    CATEGORY: ClassVar[str]  # every registered effect sets it
     # over ride in effect children to hide existing keys from UI
-    HIDDEN_KEYS = None
+    HIDDEN_KEYS: ClassVar[Sequence[str] | None] = None
     # extend in effect children
     ADVANCED_KEYS: ClassVar[list[str]] = ["diag"]
     # over ride in effect children to allow edit and show others
-    PERMITTED_KEYS = None
+    PERMITTED_KEYS: ClassVar[Sequence[str] | None] = None
     USES_MELBANK_RANGE = False
     _config = None
     _active = False
