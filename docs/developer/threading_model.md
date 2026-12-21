@@ -321,6 +321,11 @@ virtual.
   awaits, then awaits its `deactivate_and_wait` and its `on_delete`:
   nothing can switch it back on while it stops, and one added meanwhile
   under the freed id keeps its own entry.
+- `PlaylistManager` (`ledfx/playlists.py`): start, stop, pause, skip and
+  the other commands await the old runner's end halfway, and another
+  command could run there. Each holds the manager's `asyncio.Lock` from
+  start to end, so they take turns. The runner never takes it, as the
+  command holding it may be waiting for the runner.
 - `SilenceSceneController.report_volume` and the other `report_*` methods
   (`ledfx/silence_scene.py`): the audio thread records a classification
   change and hands it to the loop's `_handle_activity`.

@@ -267,9 +267,17 @@ async def delete_its_only_scene(core: MagicMock) -> None:
     await core.scenes.destroy("chill")
 
 
-@pytest.mark.parametrize("delete", [delete_playlist_evening, delete_its_only_scene])
-async def test_a_playlist_deleted_while_it_waits_to_start_does_not_start(
-    core: MagicMock, delete: Callable[[MagicMock], Awaitable[None]]
+@pytest.mark.parametrize(
+    ("delete", "started"),
+    [
+        # A playlist's delete takes its turn after the start, and stops it.
+        (delete_playlist_evening, True),
+        # A scene's delete drops the playlist at once, before it starts.
+        (delete_its_only_scene, False),
+    ],
+)
+async def test_a_playlist_deleted_while_it_waits_to_start_does_not_play(
+    core: MagicMock, delete: Callable[[MagicMock], Awaitable[None]], started: bool
 ) -> None:
     core.loop = asyncio.get_running_loop()
     assert await core.playlists.start("morning")
@@ -279,7 +287,7 @@ async def test_a_playlist_deleted_while_it_waits_to_start_does_not_start(
 
     await delete(core)
 
-    assert not await starting
+    assert await starting == started
     assert (await core.playlists.get_state())["active_playlist"] is None
 
 
