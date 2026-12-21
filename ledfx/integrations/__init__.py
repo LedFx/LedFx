@@ -301,8 +301,6 @@ class IntegrationManager(RegistryLoader[Integration]):
                 integration.retire()
                 integration.on_shutdown()
 
-            start_on_loop(self._ledfx.loop, self.close_all_connections())
-
         self._ledfx.events.add_listener(on_shutdown, Event.LEDFX_SHUTDOWN)
 
     def create_from_config(self, config: list[IntegrationEntry]) -> None:
@@ -532,7 +530,8 @@ class IntegrationManager(RegistryLoader[Integration]):
 
     async def close_all_connections(self) -> None:
         """Switch off every active integration, all at the same time: LedFx's
-        stop cancels what is still closing, so none may wait for another."""
+        stop waits only a moment and then cancels what is still closing, so none
+        may wait for another."""
         await asyncio.gather(
             *(
                 self._close_connection(integration)

@@ -342,9 +342,11 @@ virtual.
   awaits, then awaits its `deactivate_and_wait` and its `on_delete`:
   nothing can switch it back on while it stops, and one added meanwhile
   under the freed id keeps its own entry. As LedFx stops,
-  `close_all_connections` switches every integration off at the same time:
-  `LedFxCore.async_stop` cancels the tasks still running, and a paho client
-  whose stop had not begun would outlive an in-place restart.
+  `LedFxCore.async_stop` has `close_all_connections` switch every integration
+  off at the same time. It waits for that for at most
+  `INTEGRATIONS_CLOSE_SECONDS` after the devices are shut down, then cancels
+  the tasks still running: a connection left open would outlive an in-place
+  restart.
 - `PlaylistManager` (`ledfx/playlists.py`): start, stop, pause, skip and
   the other commands await the old runner's end halfway, and another
   command could run there. Each holds the manager's `asyncio.Lock` from
