@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 # What servers announce, for clients to find them. "_sendspin._tcp.local." is
 # what clients announce, for servers that connect to them.
 SENDSPIN_SERVICE = "_sendspin-server._tcp.local."
+# How long v2 listens, and v1 when the request does not say.
+SENDSPIN_SEARCH_S = 3.0
 # What a server uses that does not say otherwise.
 DEFAULT_PORT = 8927
 DEFAULT_PATH = "/sendspin"

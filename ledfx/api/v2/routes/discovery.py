@@ -1,14 +1,21 @@
-"""v2 discovery: search for devices, and add none of them."""
+"""v2 discovery: search for devices and Sendspin servers, and add none."""
 
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.jobs import JobsDep
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.discovery import OpenRGBServer
 from ledfx.api.v2.models.jobs import Job
+from ledfx.errors import Unavailable
 from ledfx.launchpad_discovery import FoundLaunchpad, find_launchpad
 from ledfx.lifx_discovery import FoundLIFX, find_lifx_devices
 from ledfx.mdns_manager import FoundWLED
 from ledfx.openrgb_discovery import FoundOpenRGB, find_openrgb_devices
+from ledfx.sendspin import ensure_sendspin_available
+from ledfx.sendspin.discovery import (
+    SENDSPIN_SEARCH_S,
+    FoundSendspinServer,
+    find_sendspin_servers,
+)
 
 router = Router(tag="discovery")
 
@@ -90,4 +97,26 @@ async def discover_openrgb(body: OpenRGBServer, ledfx: LedFxDep, jobs: JobsDep) 
         find_openrgb_devices(ledfx, body.ip_address, body.port, found),
         result=found,
         target=server,
+    )
+
+
+@router.post("/discovery/sendspin", status=202, errors=[Unavailable])
+async def discover_sendspin_servers(ledfx: LedFxDep, jobs: JobsDep) -> Job:
+    """Search the network for Sendspin servers.
+
+    Answers at once with a job, which runs for about 3 seconds, and for 6 at
+    most when a server is slow to answer; read it with GET /jobs/{job_id}. Its
+    result grows as servers answer. The search adds none: to add one, send its
+    name and server_url to POST /sendspin-servers. server_id names the server
+    that LedFx already had with that server_url when it was found, also when
+    LedFx keeps a login or a token in it, or is null.
+    While a search runs, another request gets the same job. Answers 503 when
+    this LedFx can't use Sendspin.
+    """
+    ensure_sendspin_available()
+    found: list[FoundSendspinServer] = []
+    return jobs.running("discover-sendspin") or jobs.start(
+        "discover-sendspin",
+        find_sendspin_servers(ledfx.sendspin_servers, found, SENDSPIN_SEARCH_S),
+        result=found,
     )

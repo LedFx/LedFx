@@ -6,9 +6,12 @@ from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.errors import Unavailable
-from ledfx.sendspin.discovery import FoundSendspinServer, find_sendspin_servers
+from ledfx.sendspin.discovery import (
+    SENDSPIN_SEARCH_S,
+    FoundSendspinServer,
+    find_sendspin_servers,
+)
 
-_DEFAULT_TIMEOUT = 3.0
 _MAX_TIMEOUT = 30.0
 _MIN_TIMEOUT = 0.1
 
@@ -47,7 +50,7 @@ class SendspinDiscoverEndpoint(RestEndpoint):
             )
 
         try:
-            timeout = float(request.rel_url.query.get("timeout", _DEFAULT_TIMEOUT))
+            timeout = float(request.rel_url.query.get("timeout", SENDSPIN_SEARCH_S))
         except (ValueError, TypeError):
             return await self.invalid_request("timeout must be a number")
 

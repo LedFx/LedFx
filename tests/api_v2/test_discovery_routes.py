@@ -17,6 +17,7 @@ from ledfx import (
     openrgb_discovery,
 )
 from ledfx.mdns_manager import ZeroConfRunner
+from ledfx.sendspin import discovery as sendspin_discovery
 from ledfx.utils import WLED
 from tests.api_v2.virtuals_client import core_of
 from tests.test_api_validation_responses import _devices
@@ -251,6 +252,49 @@ async def test_two_openrgb_servers_can_be_asked_at_once(
     assert "127.0.0.1:6742" in problem["detail"]
     assert "Connection refused" in problem["detail"]
     assert (await when_ended(v2_client, second))["status"] == "succeeded"
+
+
+DISCOVER_SENDSPIN = "/api/v2/discovery/sendspin"
+
+
+async def test_it_lists_the_sendspin_servers_it_finds_and_adds_none(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    monkeypatch.setattr("ledfx.api.v2.routes.discovery.SENDSPIN_SEARCH_S", 0.1)
+    name = f"Music.{sendspin_discovery.SENDSPIN_SERVICE}"
+    FakeMdns(
+        Advertised(name, "music.test.", IPv4Address("127.0.0.2"), port=8927)
+    ).install(monkeypatch, mdns_manager)
+    started = await start(v2_client, DISCOVER_SENDSPIN)
+    assert (started["kind"], started["status"]) == ("discover-sendspin", "running")
+    joined = await start(v2_client, DISCOVER_SENDSPIN)
+    assert joined["id"] == started["id"]
+    job = await when_ended(v2_client, started)
+    assert job["status"] == "succeeded"
+    server = {
+        "name": "Music",
+        "address": "127.0.0.2",
+        "port": 8927,
+        "server_url": "ws://127.0.0.2:8927/sendspin",
+        "server_id": None,
+    }
+    assert job["result"] == [server]
+    assert core_of(v2_client).config.sendspin_servers == {}
+
+    # What it found is all that adding it takes.
+    to_add = {"name": server["name"], "server_url": server["server_url"]}
+    response = await v2_client.post("/api/v2/sendspin-servers", json=to_add)
+    assert response.status == 201
+    again = await when_ended(v2_client, await start(v2_client, DISCOVER_SENDSPIN))
+    assert again["result"] == [{**server, "server_id": "music"}]
+
+
+async def test_no_search_for_sendspin_servers_without_sendspin(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", False)
+    assert (await v2_client.post(DISCOVER_SENDSPIN)).status == 503
 
 
 async def test_one_openrgb_server_is_asked_once_at_a_time(

@@ -13,6 +13,8 @@ as an available audio source.
 import logging
 import sys
 
+from ledfx.errors import Unavailable
+
 _LOGGER = logging.getLogger(__name__)
 __all__: list[str] = []
 
@@ -33,3 +35,9 @@ if sys.version_info >= (3, 12):
         )
 else:
     SENDSPIN_AVAILABLE = False
+
+
+def ensure_sendspin_available() -> None:
+    """Raise Unavailable when this LedFx can't use Sendspin."""
+    if not SENDSPIN_AVAILABLE:
+        raise Unavailable("Sendspin")

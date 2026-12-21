@@ -336,6 +336,7 @@ NOT_CALLED = frozenset(
         "POST /discovery/launchpad",  # it only searches
         "POST /discovery/lifx",  # it only searches
         "POST /discovery/openrgb",  # it only searches
+        "POST /discovery/sendspin",  # it only searches
         "POST /discovery/wled",  # what it adds comes from DeviceManager.add()
         "DELETE /image-cache",  # the cache has no notice
         "POST /image-cache/refresh",  # the same

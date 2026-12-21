@@ -168,6 +168,7 @@ Discovery and jobs:
 | `POST /discovery/lifx` | The same for LIFX devices |
 | `POST /discovery/launchpad` | The same for a Launchpad attached to LedFx's machine |
 | `POST /discovery/openrgb` | The same for the devices of an OpenRGB server, whose `ip_address` and `port` you can give |
+| `POST /discovery/sendspin` | Start a search for Sendspin servers |
 | `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far |
 
 LedFx itself:
@@ -338,6 +339,12 @@ Behaviour worth knowing:
   with one or both for another. Several servers can be asked at once; a `POST`
   for one that is being asked returns the same job. Devices without LEDs are
   left out.
+- A search for Sendspin servers listens for 3 seconds, and takes 6 at most. It
+  adds no server: send the `name` and `server_url` of one it found to
+  `POST /sendspin-servers`. `server_id` is the server LedFx already had with
+  that `server_url`, also when LedFx keeps a login or a token in it, or null. A
+  `name` whose id another server has is a 409, so let the user change it.
+  Without Sendspin, the search is a 503.
 - A job's `status` is `running`, `succeeded`, `failed` (its `problem` says
   why) or `cancelled`. The last 100 jobs that finished can be read; older ones
   are a 404, as is every job after a restart.
@@ -691,7 +698,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
@@ -790,6 +796,7 @@ than one call. The options of a call can differ.
 | `GET /api/find_openrgb` | `POST /discovery/openrgb` |
 | `POST /api/find_openrgb` | `POST /discovery/openrgb` |
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
+| `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /devices` |
 | `GET /api/info` | `GET /system` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
