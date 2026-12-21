@@ -20,7 +20,6 @@ from abc import ABC
 from collections import deque
 from collections.abc import Callable, Mapping, MutableMapping
 from contextlib import suppress
-from datetime import UTC
 from functools import lru_cache
 from importlib import metadata
 from itertools import chain
@@ -39,7 +38,6 @@ from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
 import aiohttp
 import numpy as np
 import psutil
-import requests
 from dotenv import load_dotenv
 from PIL import Image, ImageFile, ImageFont
 
@@ -51,7 +49,7 @@ from ledfx.color import (
     parse_gradient,
     validate_gradient,
 )
-from ledfx.consts import LEDFX_ASSETS_PATH, PROJECT_VERSION
+from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import RefusedConfig
 from ledfx.events import ColorsUpdatedEvent
 from ledfx.libraries.cache import ImageCache
@@ -1914,67 +1912,6 @@ class PerformanceAnalysis:
                 writer = csv.writer(file)
                 writer.writerows(PerformanceAnalysis._write_buffer)
                 PerformanceAnalysis._write_buffer.clear()
-
-
-class UpdateChecker:
-    _update_url = "https://api.github.com/repos/LedFx/LedFx/releases/latest"
-
-    _latest_version = None
-    _release_age = None
-    _release_url = None
-    _update_check_succeeded = None
-
-    @staticmethod
-    def get_release_information():
-        try:
-            response = requests.get(UpdateChecker._update_url, timeout=0.5)
-            response.raise_for_status()
-            data = response.json()
-            UpdateChecker._latest_version = data["tag_name"].replace("v", "")
-            UpdateChecker._release_age = (
-                datetime.datetime.now(UTC)
-                - datetime.datetime.strptime(
-                    data["published_at"], "%Y-%m-%dT%H:%M:%SZ"
-                ).replace(tzinfo=UTC)
-            ).days
-            UpdateChecker._release_url = data["html_url"]
-            UpdateChecker._update_check_succeeded = True
-        except requests.RequestException as e:
-            _LOGGER.info("Failed to check for updates: %s", e)
-            UpdateChecker._update_check_succeeded = False
-            return False
-
-        return True
-
-    @staticmethod
-    def _get_attribute_if_update_succeeded(attribute):
-        if not UpdateChecker._update_check_succeeded:
-            return None
-        return attribute
-
-    @staticmethod
-    def get_latest_version():
-        return UpdateChecker._get_attribute_if_update_succeeded(
-            UpdateChecker._latest_version
-        )
-
-    @staticmethod
-    def get_release_age():
-        return UpdateChecker._get_attribute_if_update_succeeded(
-            UpdateChecker._release_age
-        )
-
-    @staticmethod
-    def get_release_url():
-        return UpdateChecker._get_attribute_if_update_succeeded(
-            UpdateChecker._release_url
-        )
-
-    @staticmethod
-    def update_available():
-        return UpdateChecker._get_attribute_if_update_succeeded(
-            PROJECT_VERSION != UpdateChecker.get_latest_version()
-        )
 
 
 # pre stuff this to prevent per frame

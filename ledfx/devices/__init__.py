@@ -1233,9 +1233,14 @@ def looked_up_destination(device: Device) -> IPv4Address | None:
     return None
 
 
+def serial_ports() -> list[str]:
+    """The serial ports present now. Asks the system: slow on some."""
+    return [port.device for port in serial.tools.list_ports.comports() if port.device]
+
+
 def available_com_ports() -> list[str]:
     """No port ("") plus the serial ports present now."""
-    return ["", *(p.device for p in serial.tools.list_ports.comports())]
+    return ["", *serial_ports()]
 
 
 def _available_com_port(value: object) -> object:

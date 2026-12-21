@@ -1,0 +1,73 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/clients",
+      null
+    ],
+    "status": 200,
+    "body": "{\"c1\": {\"ip\": \"10.0.0.7\", \"name\": \"Phone\", \"type\": \"controller\", \"device_id\": \"d1\", \"connected_at\": 1000.5}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/clients",
+      {
+        "action": "sync",
+        "client_id": "a"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"action\": \"sync\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/clients",
+      {
+        "action": "sync"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"action\": \"sync\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/clients",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"action\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/clients",
+      {
+        "action": "bogus"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Action bogus is not in ['sync']\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/clients",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "stops": [],
+    "notified": [],
+    "synced": [
+      "a",
+      "unknown"
+    ]
+  }
+]

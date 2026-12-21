@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import os
 import signal
 import uuid
 import warnings
@@ -14,6 +13,7 @@ from audio_hotplug import create_monitor
 
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
+from ledfx.client_log import ClientLog
 from ledfx.configuration.fields import register_enum_source
 from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
@@ -46,8 +46,8 @@ from ledfx.scenes import SceneManager
 from ledfx.settings import Settings
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
+from ledfx.updates import check_for_update
 from ledfx.utils import (
-    UpdateChecker,
     build_user_collections,
     currently_frozen,
     get_sorted_physical_ips,
@@ -136,6 +136,7 @@ class LedFxCore:
 
         self.log_queue = LogQueue(self.loop)
         self.log_queue.install()
+        self.client_log = ClientLog()
         self.events = Events(self)
         self.setup_visualisation_events()
         self.events.add_listener(
@@ -321,36 +322,25 @@ class LedFxCore:
 
         if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
             self.icon.notify("Checking for updates...", "LedFx")
-        is_release = os.getenv("IS_RELEASE", "false").lower()
-        if is_release == "false":
-            _LOGGER.info("Not checking for updates - not a release.")
-            return
-        _LOGGER.info("Checking for updates...")
-        if UpdateChecker.get_release_information():
-            if UpdateChecker.update_available():
-                latest_version = UpdateChecker.get_latest_version()
-                release_url = UpdateChecker.get_release_url()
-                _LOGGER.warning(
-                    "New version of LedFx available: %s - %s",
-                    latest_version,
-                    release_url,
-                )
-
-                if self.icon and self.icon.HAS_NOTIFICATION:
-                    self.icon.notify(
-                        f"New version of LedFx available: {latest_version}",
-                        "LedFx",
-                    )
-                    try:
-                        webbrowser.get().open(release_url)
-                    except webbrowser.Error:
-                        pass
-            else:
-                _LOGGER.info("LedFx is up to date.")
-        else:
-            _LOGGER.warning("Unable to get update information.")
+        status, latest = check_for_update()
+        if status == "check_failed":
             if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
                 self.icon.notify("Unable to get update information", "LedFx")
+            return
+        if (
+            status == "available"
+            and latest is not None
+            and self.icon
+            and self.icon.HAS_NOTIFICATION
+        ):
+            self.icon.notify(
+                f"New version of LedFx available: {latest.version}",
+                "LedFx",
+            )
+            try:
+                webbrowser.get().open(latest.url)
+            except webbrowser.Error:
+                pass
 
     async def _start_or_stop_on_failure(self, open_ui: bool, pause_all: bool) -> None:
         """Start LedFx, and stop it with exit code 1 if starting fails."""

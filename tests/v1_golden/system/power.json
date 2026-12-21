@@ -1,0 +1,146 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/power",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/power",
+      {
+        "action": "restart",
+        "timeout": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/power",
+      {
+        "action": "shutdown",
+        "timeout": 3600
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/power",
+      {
+        "action": null,
+        "timeout": null
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/power",
+      {
+        "action": "explode"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Action explode not in ['shutdown', 'restart']\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/power",
+      {
+        "timeout": 3601
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Timeout must be a whole number of seconds from 0 to 3600\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/power",
+      {
+        "timeout": -1
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Timeout must be a whole number of seconds from 0 to 3600\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/power",
+      {
+        "timeout": true
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Timeout must be a whole number of seconds from 0 to 3600\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/power",
+      {
+        "timeout": 1.5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Timeout must be a whole number of seconds from 0 to 3600\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/power",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/power",
+      {
+        "raw": "[1]"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body must be a JSON object\"}}"
+  },
+  {
+    "stops": [
+      [
+        0,
+        3
+      ],
+      [
+        5,
+        4
+      ],
+      [
+        3600,
+        3
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "notified": [],
+    "synced": []
+  }
+]
