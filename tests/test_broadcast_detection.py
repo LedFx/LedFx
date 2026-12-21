@@ -105,7 +105,7 @@ class FakeInterfaces:
         (LINUX, "198.51.100.10", False),
         (LINUX, "10.8.0.5", False),
         (LINUX, "ff:ff:ff:ff:ff:ff", False),
-        (LINUX, "255.255.255.255", False),
+        (LINUX, "255.255.255.255", True),
         (MACOS, "10.0.255.255", True),
         (MACOS, "198.51.100.255", False),
         (MACOS, "100.64.0.1", False),
@@ -158,3 +158,11 @@ def test_an_unreadable_interface_list_is_not_broadcast(
     monkeypatch.setattr("ledfx.utils.psutil.net_if_addrs", fake.net_if_addrs)
     assert check_if_ip_is_broadcast("198.51.100.255") is False
     assert "Unable to check if ip is a broadcast address" in caplog.text
+
+
+def test_the_limited_broadcast_address_needs_no_interface(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeInterfaces(error=OSError("no interfaces"))
+    monkeypatch.setattr("ledfx.utils.psutil.net_if_addrs", fake.net_if_addrs)
+    assert check_if_ip_is_broadcast("255.255.255.255") is True

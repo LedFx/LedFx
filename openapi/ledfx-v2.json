@@ -2304,6 +2304,7 @@
           "pixel_count": {
             "default": 1,
             "description": "Number of segments (seen in app)",
+            "maximum": 255,
             "minimum": 1,
             "title": "Pixel Count",
             "type": "integer"
@@ -4543,7 +4544,7 @@
           },
           "pixel_count": {
             "description": "Number of segments (seen in app)",
-            "maximum": 1000000,
+            "maximum": 255,
             "minimum": 1,
             "title": "Pixel Count",
             "type": "integer"
