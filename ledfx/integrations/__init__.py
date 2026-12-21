@@ -360,14 +360,18 @@ class IntegrationManager(RegistryLoader[Integration]):
         """Switch an integration on or off, and store that. One that is on
         already keeps its connection.
 
-        Raises NotFound when there is no such integration, and Conflict when
-        it could not be loaded."""
+        Raises NotFound when there is no such integration, or when it is
+        removed or updated while it stops, and Conflict when it could not be
+        loaded."""
         ensure_writable(self._ledfx)
         integration = self.get_or_raise(integration_id)
         if active and not integration.active:
             await integration.activate()
         elif integration.active and not active:
             await integration.deactivate()
+        # While it stopped, it may have been removed or updated.
+        if self.get(integration_id) is not integration:
+            raise NotFound("Integration", integration_id)
         entry = self._entry(integration_id)
         if entry is not None:
             entry.active = active

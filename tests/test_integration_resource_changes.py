@@ -159,6 +159,27 @@ async def test_a_deleted_one_is_removed_and_says_nothing_as_it_stops(
     assert await settled(ledfx) == [REMOVED]
 
 
+async def test_one_deleted_while_it_is_switched_off_stays_removed(
+    ledfx: MagicMock,
+) -> None:
+    """QLC+ is switched off once its websocket has closed."""
+    qlc = ledfx.integrations.add("qlc", {"name": "QLC", "ip_address": "192.0.2.1"})
+    with patch.object(qlc, "connect", AsyncMock()):
+        await ledfx.integrations.set_active(qlc.id, True)
+        await settled(ledfx)
+    closed = asyncio.Event()
+    with patch.object(qlc, "disconnect", closed.wait):
+        switched_off = asyncio.create_task(ledfx.integrations.set_active(qlc.id, False))
+        await asyncio.sleep(0)
+        removed = asyncio.create_task(ledfx.integrations.remove(qlc.id))
+        await asyncio.sleep(0)
+        closed.set()
+        with pytest.raises(NotFound):
+            await switched_off
+        await removed
+    assert (await settled(ledfx))[-1] == ("integration", qlc.id, "removed")
+
+
 async def test_a_refused_change_says_nothing(ledfx: MagicMock) -> None:
     with pytest.raises(NotFound):
         await ledfx.integrations.set_active("ghost", True)
