@@ -17,6 +17,7 @@ from ledfx.assets import Assets
 from ledfx.core import LedFxCore
 from ledfx.events import Event
 from ledfx.nowplaying.models import TrackMetadata
+from ledfx.nowplaying.providers import sendspin
 from ledfx.nowplaying.providers.sendspin import (
     SOURCE_ID,
     LedFxNowPlaying,
@@ -94,6 +95,32 @@ def ledfx(tmp_path: Path) -> _DummyLedFx:
 @pytest.fixture
 def provider(ledfx: _DummyLedFx) -> SendspinNowPlayingProvider:
     return SendspinNowPlayingProvider(ledfx)
+
+
+class _UrlDownloads:
+    """Decides when a cover's URL may be fetched. A busy machine can take
+    longer to handle a streamed cover than its real head start."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self._monkeypatch = monkeypatch
+
+    def hold(self) -> None:
+        """The streamed covers come first, however long they take."""
+        self._set_head_start(3600)
+
+    def allow(self) -> None:
+        """What asks for a URL from now on fetches it at once."""
+        self._set_head_start(0)
+
+    def _set_head_start(self, seconds: float) -> None:
+        self._monkeypatch.setattr(
+            sendspin, "STREAMED_COVER_HEAD_START_SECONDS", seconds
+        )
+
+
+@pytest.fixture
+def url_downloads(monkeypatch: pytest.MonkeyPatch) -> _UrlDownloads:
+    return _UrlDownloads(monkeypatch)
 
 
 # ------------------------------------------------------------------
@@ -410,9 +437,11 @@ async def test_streamed_cover_stays_until_the_channel_replaces_it(
     tmp_path: Path,
     first_url: str | None,
     sends_empty_url: bool,
+    url_downloads: _UrlDownloads,
 ) -> None:
     """Tracks of one album share one frame: the server does not send it again."""
     ledfx.config_dir = str(tmp_path)
+    url_downloads.hold()
     service = ledfx.now_playing
 
     async def stream_cover(color: str) -> bytes:
@@ -558,8 +587,10 @@ async def test_streamed_art_supersedes_pending_url(
     ledfx: _DummyLedFx,
     tmp_path: Path,
     reset: str,
+    url_downloads: _UrlDownloads,
 ) -> None:
     ledfx.config_dir = str(tmp_path)
+    url_downloads.hold()
     buf = io.BytesIO()
     Image.new("RGB", (8, 8), "green").save(buf, format="JPEG")
     with patch.object(ledfx.now_playing, "_download_image") as download:
@@ -579,6 +610,7 @@ async def test_streamed_art_supersedes_pending_url(
         assert artwork is not None
         assert artwork.url is None
         download.assert_not_called()
+        url_downloads.allow()
         if reset == "empty":
             provider.on_artwork(0, b"")
         else:
@@ -609,8 +641,10 @@ async def test_retained_stream_beats_metadata_url(
     ledfx: _DummyLedFx,
     tmp_path: Path,
     early_cover: str,
+    url_downloads: _UrlDownloads,
 ) -> None:
     ledfx.config_dir = str(tmp_path)
+    url_downloads.hold()
     service = ledfx.now_playing
 
     def jpeg(color: str) -> bytes:
@@ -642,6 +676,7 @@ async def test_retained_stream_beats_metadata_url(
             )
         current = service.get_current().artwork
         assert current and current.url is None
+        url_downloads.allow()
         ledfx.events.fired.clear()
         if early_cover in ("split", "split_album", "artist_first"):
             if early_cover == "artist_first":
@@ -719,8 +754,10 @@ async def test_queued_frames_keep_metadata_order(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     order: str,
+    url_downloads: _UrlDownloads,
 ) -> None:
     ledfx.config_dir = str(tmp_path)
+    url_downloads.hold()
     monkeypatch.setattr(ledfx, "loop", asyncio.get_running_loop(), raising=False)
 
     def frame(color: str) -> bytes:
@@ -765,6 +802,7 @@ async def test_queued_frames_keep_metadata_order(
         art = ledfx.now_playing.get_current().artwork
         assert art and art.cache_key
         assert Path(art.cache_key).read_bytes() == blue
+        url_downloads.allow()
         metadata("C", "https://example.com/c")
         await asyncio.sleep(0)
         fallback = provider._fallback
@@ -783,8 +821,11 @@ async def test_previous_cover_does_not_claim_next_url(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     case: str,
+    url_downloads: _UrlDownloads,
 ) -> None:
     ledfx.config_dir = str(tmp_path)
+    if case in ("progress", "shared"):
+        url_downloads.hold()
     monkeypatch.setattr(ledfx, "loop", asyncio.get_running_loop(), raising=False)
     service = ledfx.now_playing
     a, b, c = (f"https://example.com/{key}" for key in "abc")
@@ -844,6 +885,7 @@ async def test_previous_cover_does_not_claim_next_url(
         current = service.get_current().artwork
         assert current and current.url is None
         fetch.reset_mock()
+        url_downloads.allow()
         fetch.return_value = (green, "image/png")
         meta("B" if case == "same_title" else "C", c, "Two")
         await drain()
@@ -887,8 +929,11 @@ async def test_coalesced_clear_retries_only_if_frame_invalid(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     valid: bool,
+    url_downloads: _UrlDownloads,
 ) -> None:
     ledfx.config_dir = str(tmp_path)
+    if valid:
+        url_downloads.hold()
     monkeypatch.setattr(ledfx, "loop", asyncio.get_running_loop(), raising=False)
     buf = io.BytesIO()
     Image.new("RGB", (8, 8), "blue").save(buf, format="PNG")
@@ -941,8 +986,12 @@ def test_audio_thread_coalesces_frames_before_core_dispatch(
 
 
 async def test_failed_storage_keeps_fallback_and_allows_retry(
-    provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx, tmp_path: Path
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    tmp_path: Path,
+    url_downloads: _UrlDownloads,
 ) -> None:
+    url_downloads.hold()
     ledfx.config_dir = None  # nowhere to store a cover
     buf = io.BytesIO()
     Image.new("RGB", (8, 8), "green").save(buf, format="JPEG")
@@ -1052,8 +1101,10 @@ async def test_latest_channel_frame_survives_track_change(
     ledfx: _DummyLedFx,
     tmp_path: Path,
     url: str | None,
+    url_downloads: _UrlDownloads,
 ) -> None:
     ledfx.config_dir = str(tmp_path)
+    url_downloads.hold()
     service = ledfx.now_playing
     loop = asyncio.get_running_loop()
     started = asyncio.Event()
