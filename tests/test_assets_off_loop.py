@@ -5,6 +5,7 @@ scenes and MQTT would stand still for them."""
 import asyncio
 import contextlib
 import io
+import os
 import tempfile
 import threading
 import time
@@ -385,6 +386,31 @@ async def test_an_upload_makes_its_folder_again(
 
     assert (await answer.json())["status"] == "success"
     assert (pictures / "icons" / "new.png").exists()
+
+
+async def test_an_upload_makes_a_folder_in_one_that_a_delete_empties(
+    client: Client, pictures: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (pictures / "icons").mkdir()
+    (pictures / "icons" / "old.png").write_bytes(png())
+    delete = threading.Thread(
+        target=ledfx.assets.delete_asset, args=(str(pictures.parent), "icons/old.png")
+    )
+    mkdir = os.mkdir
+
+    def delete_then_mkdir(path: str, mode: int = 0o777) -> None:
+        if Path(path).name == "new" and delete.ident is None:
+            delete.start()
+            delete.join(timeout=0.3)
+        mkdir(path, mode)
+
+    monkeypatch.setattr(os, "mkdir", delete_then_mkdir)
+
+    answer = await client.post("/api/assets", data=upload("icons/new/a.png"))
+    delete.join(timeout=5)
+
+    assert (await answer.json())["status"] == "success"
+    assert (pictures / "icons" / "new" / "a.png").exists()
 
 
 async def test_a_delete_during_a_list_leaves_no_metadata(

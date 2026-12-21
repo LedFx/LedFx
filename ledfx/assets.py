@@ -413,9 +413,10 @@ def save_asset(
         return False, None, f"Assets directory error: {e}"
 
     # 1. Validate and resolve safe path
-    is_valid, absolute_path, error = resolve_safe_asset_path(
-        config_dir, relative_path, create_dirs=True
-    )
+    with asset_files_lock:  # it makes the folder, and a delete removes empty ones
+        is_valid, absolute_path, error = resolve_safe_asset_path(
+            config_dir, relative_path, create_dirs=True
+        )
     if not is_valid or absolute_path is None:
         _LOGGER.warning("Path validation failed: %s", error)
         return False, None, error
