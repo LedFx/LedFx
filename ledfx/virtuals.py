@@ -65,6 +65,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
+from ledfx.loop_thread import call_on_loop
 from ledfx.names import ensure_unique_name, first_free_name, keeps_its_name
 from ledfx.preview import DeviceFrames
 from ledfx.temporary_effects import (
@@ -1114,7 +1115,10 @@ class Virtual:
                         self.transitions, frame, transition_frame, weight
                     )
                 if self.transition_frame_counter == self.transition_frame_total:
-                    self.clear_transition_effect()
+                    # This is the render thread: the loop stops the effect that
+                    # faded out, and takes it out of its registry.
+                    finished, self._transition_effect = self._transition_effect, None
+                    call_on_loop(self._ledfx.loop, self._discard_effect, finished)
 
             np.multiply(frame, self._config.max_brightness, frame)
             np.multiply(frame, self._ledfx.config.global_brightness, frame)
