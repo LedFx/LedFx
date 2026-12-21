@@ -393,7 +393,7 @@ class SilenceSceneController:
             effect = virtual.active_effect
             effect_type = getattr(effect, "type", None)
             effect_config = (
-                effect.config.as_dict()
+                effect.stored_config.as_dict()
                 if effect is not None and effect_type is not None
                 else None
             )

@@ -1576,7 +1576,9 @@ class Virtual:
         entry = self.entry
         if entry is not None:
             self.remember_settings(effect)
-            entry.effect = EffectEntry(type=effect.type, config=effect.config.as_dict())
+            entry.effect = EffectEntry(
+                type=effect.type, config=effect.stored_config.as_dict()
+            )
             entry.last_effect = effect.type
             effect.runs_unstored = False
             self._ledfx.config_store.request_save()
@@ -1587,7 +1589,7 @@ class Virtual:
         entry = self.entry
         if entry is not None:
             entry.effects[effect.type] = EffectEntry(
-                type=effect.type, config=effect.config.as_dict()
+                type=effect.type, config=effect.stored_config.as_dict()
             )
 
     def get_effects_config(self, effect_type):
@@ -3129,7 +3131,7 @@ class VirtualManager:
             raise Conflict(f"Virtual {virtual_id} runs {effect.type}, not {type_id}")
         if restarts_effect(effect, patch):
             try:
-                merged = effect.config.with_values(**patch.as_dict())
+                merged = effect.stored_config.with_values(**patch.as_dict())
             except ValidationError as err:
                 raise _invalid_config(err) from err
             self._start_effect(
@@ -3416,9 +3418,18 @@ class VirtualManager:
         effect = self._running_effect(self.get_or_raise(virtual_id))
         return effect.type, effect.config
 
+    def running_effect_as_stored(
+        self, virtual_id: VirtualIdStr
+    ) -> tuple[str, PluginConfig]:
+        """As running_effect, with the settings as they are stored
+        (Effect.stored_config)."""
+        effect = self._running_effect(self.get_or_raise(virtual_id))
+        return effect.type, effect.stored_config
+
     def lasting_effect(self, virtual_id: VirtualIdStr) -> PreviousEffect | None:
-        """The effect a virtual runs, also while it is paused. While a temporary
-        effect runs, the one that its end brings back. None when there is none."""
+        """The effect a virtual runs, also while it is paused, with its settings
+        as they are stored. While a temporary effect runs, the one that its end
+        brings back. None when there is none."""
         virtual = self.get_or_raise(virtual_id)
         temporary = self._temporary_effects.running_on(virtual)
         if temporary is not None:
@@ -3614,7 +3625,7 @@ class VirtualManager:
         for target_id in dict.fromkeys(targets):  # a repeated target once
             try:
                 effect = self._ledfx.effects.create(
-                    ledfx=self._ledfx, type=source.type, config=source.config
+                    ledfx=self._ledfx, type=source.type, config=source.stored_config
                 )
                 self._start_effect(self._virtuals[target_id], effect)
             except EffectRejected as err:

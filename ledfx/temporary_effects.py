@@ -46,7 +46,9 @@ def effect_to_bring_back(virtual: Virtual) -> PreviousEffect | None:
     if not isinstance(effect, Effect):
         return None
     return PreviousEffect(
-        type=effect.type, config=effect.config, runs_unstored=effect.runs_unstored
+        type=effect.type,
+        config=effect.stored_config,
+        runs_unstored=effect.runs_unstored,
     )
 
 

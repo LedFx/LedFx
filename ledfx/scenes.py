@@ -214,7 +214,7 @@ class SceneManager:
             # when the virtual is not; it has no type or config to keep.
             _LOGGER.debug("Skipping DummyEffect for virtual %s", virtual.id)
             return SceneVirtual()
-        return SceneVirtual(type=effect.type, config=effect.config.as_dict())
+        return SceneVirtual(type=effect.type, config=effect.stored_config.as_dict())
 
     def activate_in(self, scene_id: str, delay: float) -> None:
         """Activate a scene after delay seconds, replacing any pending one."""
