@@ -12,13 +12,14 @@ from typing import TYPE_CHECKING, Literal, NamedTuple, NotRequired, TypedDict, T
 
 from pydantic import ValidationError
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import SceneIdStr, VirtualIdStr
 from ledfx.consts import SILENCE_RECOVERY_FILE_NAME
 from ledfx.effects import without_missing_virtuals
 from ledfx.events import (
     AudioSourceErrorEvent,
     BaseConfigUpdateEvent,
     Event,
+    PlaylistAdvancedEvent,
     Resource,
     ResourceChangedEvent,
     SilenceSceneEnteredEvent,
@@ -26,8 +27,9 @@ from ledfx.events import (
 )
 from ledfx.fsutil import fsync_directory, write_atomically
 from ledfx.playlists import CheckpointRefused, PlaylistRecoveryCheckpoint
+from ledfx.scenes import sets_its_virtual
 from ledfx.temporary_effects import PreviousEffect
-from ledfx.virtuals import EffectRejected
+from ledfx.virtuals import EffectRejected, Virtual
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -116,6 +118,7 @@ class SilenceSceneController:
             Event.PLAYLIST_STOPPED,
             Event.PLAYLIST_PAUSED,
             Event.PLAYLIST_RESUMED,
+            Event.PLAYLIST_ADVANCED,
         ):
             ledfx.events.add_listener(self._on_user_operation, event_type)
         ledfx.events.add_listener(self._on_config_update, Event.BASE_CONFIG_UPDATE)
@@ -430,35 +433,7 @@ class SilenceSceneController:
         if not journal_written:
             _LOGGER.error("Could not update recovery journal before restoration")
 
-        complete = True
-        with self._ledfx.events.automated():
-            for virtual_id, saved in snapshot.get("virtuals", {}).items():
-                virtual = self._ledfx.virtuals.get(virtual_id)
-                if virtual is None:
-                    _LOGGER.warning(
-                        "Recovery snapshot references missing virtual %s", virtual_id
-                    )
-                    continue
-                try:
-                    self._restore_effect(VirtualIdStr(virtual_id), saved)
-                    self._ledfx.virtuals.set_runtime_active(
-                        VirtualIdStr(virtual_id), bool(saved.get("active", True))
-                    )
-                except EffectRejected as err:
-                    _LOGGER.warning(
-                        "Could not bring back the effect of virtual %s: %s",
-                        self._ledfx.virtuals.log_name(virtual_id),
-                        err,
-                    )
-                    # Without a segment it can run nothing, however often tried.
-                    if virtual._devices:
-                        complete = False
-                except Exception:
-                    _LOGGER.exception(
-                        "Could not restore virtual %s from silence snapshot",
-                        virtual.log_name,
-                    )
-                    complete = False
+        complete = self._restore_virtuals(snapshot.get("virtuals", {}))
 
         playlist = snapshot.get("playlist", {"active": False})
         playlist_id = playlist.get("playlist_id")
@@ -493,6 +468,52 @@ class SilenceSceneController:
             "Silence recovery is incomplete; durable snapshot retained for retry"
         )
         return False
+
+    def _restore_virtuals(self, virtuals: dict[str, VirtualRecoverySnapshot]) -> bool:
+        """Put these back as they were before the silence. False when one could
+        not be, and another try may help."""
+        # Bringing back an effect runs its virtual, which pauses those that share its
+        # pixels. So the ones that were off come first.
+        were_off = [
+            (virtual_id, saved)
+            for virtual_id, saved in virtuals.items()
+            if not saved.get("active", True)
+        ]
+        were_on = [
+            (virtual_id, saved)
+            for virtual_id, saved in virtuals.items()
+            if saved.get("active", True)
+        ]
+        complete = True
+        with self._ledfx.events.automated():
+            for virtual_id, saved in were_off + were_on:
+                virtual = self._ledfx.virtuals.get(virtual_id)
+                if virtual is None:
+                    _LOGGER.warning(
+                        "Recovery snapshot references missing virtual %s", virtual_id
+                    )
+                    continue
+                try:
+                    self._restore_effect(VirtualIdStr(virtual_id), saved)
+                    self._ledfx.virtuals.set_runtime_active(
+                        VirtualIdStr(virtual_id), bool(saved.get("active", True))
+                    )
+                except EffectRejected as err:
+                    _LOGGER.warning(
+                        "Could not bring back the effect of virtual %s: %s",
+                        self._ledfx.virtuals.log_name(virtual_id),
+                        err,
+                    )
+                    # Without a segment it can run nothing, however often tried.
+                    if virtual._devices:
+                        complete = False
+                except Exception:
+                    _LOGGER.exception(
+                        "Could not restore virtual %s from silence snapshot",
+                        virtual.log_name,
+                    )
+                    complete = False
+        return complete
 
     def _restore_effect(
         self, virtual_id: VirtualIdStr, saved: VirtualRecoverySnapshot
@@ -654,14 +675,16 @@ class SilenceSceneController:
     def _on_user_operation(self, event: Event) -> None:
         if getattr(event, "_automated", False):
             return
+        skip = event if isinstance(event, PlaylistAdvancedEvent) else None
         if self._state == "silence_pending":
-            self._cancel_timer()
-            self._set_state("normal")
+            if skip is None:  # after a skip, the silence goes on
+                self._cancel_timer()
+                self._set_state("normal")
             return
         if self._state not in ("activating", "silence_active", "restoring"):
             return
         # Playlist-driven scene changes are automatic; an explicit playlist
-        # start/stop or direct scene/effect operation is a deliberate override.
+        # start/stop/skip or direct scene/effect operation is a deliberate override.
         if (
             event.event_type == Event.SCENE_ACTIVATED
             and getattr(event, "scene_id", None)
@@ -674,14 +697,15 @@ class SilenceSceneController:
         )
         if self._operation and not self._operation.done():
             self._operation.cancel()
-        if self._state == "restoring":
-            self._operation = asyncio.create_task(self._cancel_override())
-            return
-        self._operation = asyncio.create_task(self._cancel_override())
+        self._operation = asyncio.create_task(self._cancel_override(skip))
 
-    async def _cancel_override(self) -> None:
+    async def _cancel_override(self, skip: PlaylistAdvancedEvent | None) -> None:
+        """Leave the lights as the user has them now, and give up what was to come
+        back. After a skip, the rest of what the silence changed does come back."""
         async with self._operation_lock:
             if self._journal is not None:
+                if skip is not None:
+                    await self._go_on_from(skip.scene_id, self._journal)
                 cancelled = {"version": self.JOURNAL_VERSION, "phase": "cancelled"}
                 cancelled_written = self._write_journal(cancelled)
                 journal_cleared = self._clear_journal()
@@ -694,6 +718,32 @@ class SilenceSceneController:
             self._cancel_timer()
             self._set_state("normal")
             self._operation = None
+
+    async def _go_on_from(
+        self, scene_id: str | None, snapshot: SilenceRecoverySnapshot
+    ) -> None:
+        """Bring back the virtuals that the scene skipped to leaves alone, and let
+        the playlist go on, unless it was paused before the silence."""
+        scene = self._ledfx.config.scenes.get(SceneIdStr(scene_id or ""))
+        left_alone = dict(snapshot.get("virtuals", {}))
+        switched_on: list[Virtual] = []
+        if scene is not None:
+            for virtual_id, entry in scene.virtuals.items():
+                virtual = self._ledfx.virtuals.get(virtual_id)
+                if virtual is not None and sets_its_virtual(entry):
+                    left_alone.pop(virtual_id, None)
+                    if virtual.active:
+                        switched_on.append(virtual)
+        self._restore_virtuals(left_alone)
+        with self._ledfx.events.automated():
+            for virtual in switched_on:
+                if not virtual.active:  # one that came back took its pixels
+                    self._ledfx.virtuals.set_runtime_active(
+                        VirtualIdStr(virtual.id), True
+                    )
+        if not snapshot.get("playlist", {}).get("paused"):
+            with self._ledfx.events.automated():
+                await self._ledfx.playlists.resume()
 
     def _on_config_update(self, event: BaseConfigUpdateEvent) -> None:
         if "audio" in event.config:

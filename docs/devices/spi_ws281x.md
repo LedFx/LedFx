@@ -22,6 +22,9 @@ outside the times in their data sheets.
 A strip on 5 V may not read the Pi's 3.3 V signal reliably. If colours are
 wrong or flicker, put a level shifter between the two, such as a 74AHCT125.
 
+Use bus 0 on every model before the Raspberry Pi 5. Bus 1 pauses after every
+3 bytes there, so the strip may show wrong colours.
+
 ## Setup
 
 1. Turn SPI on: run `sudo raspi-config`, then choose **Interface Options**

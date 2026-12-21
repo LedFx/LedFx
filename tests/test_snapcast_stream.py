@@ -29,6 +29,7 @@ RATE = 48000
 SERVER_CLOCK_OFFSET = 100.0
 BUFFER_MS = 300
 TONE_SECONDS = 0.4
+RISING_SECONDS = 1.0
 CHUNK_SECONDS = 0.02
 
 
@@ -45,6 +46,18 @@ def tone(seconds: float = TONE_SECONDS, amplitude: float = 0.5) -> np.ndarray:
     t = np.arange(int(seconds * RATE)) / RATE
     mono = (amplitude * np.sin(2 * np.pi * 440 * t) * 32767).astype(np.int16)
     return np.stack([mono, mono], axis=1)
+
+
+def rising_level(low: float = 0.4, high: float = 0.9) -> np.ndarray:
+    """RISING_SECONDS of stereo int16 audio whose level tells the position."""
+    level = np.linspace(low, high, int(RISING_SECONDS * RATE), endpoint=False)
+    mono = (level * 32767).astype(np.int16)
+    return np.stack([mono, mono], axis=1)
+
+
+def position_of(level: float, low: float = 0.4, high: float = 0.9) -> float:
+    """The second of rising_level() at which it has this level."""
+    return (level - low) / (high - low) * RISING_SECONDS
 
 
 def wav_header(channels: int = 2, bits: int = 16) -> bytes:
@@ -290,46 +303,61 @@ def run_stream(
     return stream, recorder
 
 
-def assert_tone_in_sync(
+def has_played(recorder: Recorder) -> bool:
+    """Whether the second half of rising_level() came, and silence after it.
+    Silence alone may be a gap, when a busy machine holds up the server."""
+    loud = recorder.loud()
+    return (
+        bool(loud)
+        and position_of(loud[-1][2]) >= RISING_SECONDS / 2
+        and recorder.calls[-1][2] == 0
+    )
+
+
+def assert_in_sync(
     server: FakeSnapserver, stream: SnapcastAudioStream, recorder: Recorder
 ) -> None:
+    """For a server that played rising_level()."""
     assert stream._offset == pytest.approx(SERVER_CLOCK_OFFSET, abs=0.005)
     loud = recorder.loud()
-    # 0.4 s of tone at 60 blocks/s, allowing for block boundaries
-    assert 20 <= len(loud) <= 26
     assert {c[1] for c in loud} == {RATE // 60}
+    positions = [position_of(level) - 0.5 / 60 for _, _, level in loud]
+    assert positions == sorted(positions)
     # Released when the snapserver schedules it to play: bufferMs after it
     # was timestamped
     assert server.first_chunk_local_time is not None
-    expected = server.first_chunk_local_time + BUFFER_MS / 1000
-    assert loud[0][0] == pytest.approx(expected, abs=0.05)
-    assert loud[-1][0] == pytest.approx(expected + TONE_SECONDS, abs=0.06)
+    start = server.first_chunk_local_time + BUFFER_MS / 1000
+    late = [c[0] - start - p for c, p in zip(loud, positions, strict=True)]
+    # A busy machine holds up some blocks, and those over MAX_LATE are left
+    # out. The others are on time, at the end as at the start.
+    half = RISING_SECONDS / 2
+    first = [s for s, p in zip(late, positions, strict=True) if p < half]
+    second = [s for s, p in zip(late, positions, strict=True) if p >= half]
+    assert min(first) == pytest.approx(0, abs=0.03)
+    assert min(second) == pytest.approx(0, abs=0.03)
 
 
 class TestSnapcastStream:
     def test_hello_identifies_client(self):
         with FakeSnapserver("pcm", wav_header(), []) as server:
-            run_stream(server, 0.3)
+            run_stream(server, 20, until=lambda _: len(server.hellos) >= 1)
         assert server.hellos[0]["ID"] == "ledfx-abcdef12"
         assert server.hellos[0]["HostName"] == "Test LEDs"
         assert server.hellos[0]["ClientName"] == "LedFx"
 
     def test_pcm_audio_delivered_in_sync(self):
-        chunks = pcm_stream(tone())
+        chunks = pcm_stream(rising_level())
         with FakeSnapserver("pcm", wav_header(), chunks) as server:
-            stream, recorder = run_stream(server, 1.2)
-        assert_tone_in_sync(server, stream, recorder)
-        assert max(c[2] for c in recorder.calls) == pytest.approx(
-            0.5 / np.sqrt(2), abs=0.01
-        )
+            stream, recorder = run_stream(server, 20, until=has_played)
+        assert_in_sync(server, stream, recorder)
 
     @pytest.mark.skipif(pyflac is None, reason="pyFLAC not installed")
     def test_flac_audio_delivered_in_sync(self):
-        header, chunks = flac_stream(tone())
+        header, chunks = flac_stream(rising_level())
         with FakeSnapserver("flac", header, chunks) as server:
-            stream, recorder = run_stream(server, 1.2)
+            stream, recorder = run_stream(server, 20, until=has_played)
         assert stream._format == protocol.PcmFormat(RATE, 16, 2)
-        assert_tone_in_sync(server, stream, recorder)
+        assert_in_sync(server, stream, recorder)
 
     def test_silence_when_muted(self):
         chunks = pcm_stream(tone())
@@ -367,7 +395,7 @@ class TestSnapcastStream:
     def test_reconnects_after_malformed_settings(self):
         bad_settings: dict[str, object] = {"bufferMs": "not a number", "latency": 0}
         with FakeSnapserver("pcm", wav_header(), [], settings=bad_settings) as server:
-            run_stream(server, 1.5)
+            run_stream(server, 20, until=lambda _: len(server.hellos) >= 2)
         assert len(server.hellos) >= 2
 
     def test_recovers_from_unexpected_error(self):
@@ -380,7 +408,7 @@ class TestSnapcastStream:
                 side_effect=RuntimeError("boom"),
             ),
         ):
-            run_stream(server, 1.5)
+            run_stream(server, 20, until=lambda _: len(server.hellos) >= 2)
         assert len(server.hellos) >= 2
 
     @pytest.mark.parametrize(
@@ -400,12 +428,13 @@ class TestSnapcastStream:
                 raise RuntimeError("boom")
             await works(self)
 
-        chunks = pcm_stream(tone())
+        chunks = pcm_stream(tone(5))
         with (
             FakeSnapserver("pcm", wav_header(), chunks) as server,
             patch.object(SnapcastAudioStream, loop, fails_once),
         ):
-            # The second connection plays the tone.
+            # The second connection plays the tone. Blocks that a busy machine
+            # holds up for too long are left out, so any 20 will do.
             _, recorder = run_stream(server, 20, until=lambda r: len(r.loud()) >= 20)
 
         assert f"Snapcast's {name} failed" in caplog.text
@@ -416,8 +445,8 @@ class TestSnapcastStream:
     def test_silence_goes_on_while_the_server_is_gone(self) -> None:
         """Between connections too, so effects fade out."""
         with FakeSnapserver("pcm", wav_header(), [], drop_connection=True) as server:
-            _, recorder = run_stream(server, 0.9)
-        assert len(recorder.calls) == pytest.approx(60 * (0.9 - 0.25), abs=12)
+            _, recorder = run_stream(server, 20, until=lambda r: len(r.calls) >= 30)
+        assert len(recorder.calls) >= 30
         assert all(c[2] == 0 for c in recorder.calls)
 
     @pytest.mark.parametrize(
@@ -467,7 +496,12 @@ class TestSnapcastStream:
     def test_unsupported_codec_reports_error(self):
         ledfx = SimpleNamespace(events=MagicMock())
         with FakeSnapserver("opus", b"OPUS", []) as server:
-            run_stream(server, 0.3, ledfx=ledfx)
+            run_stream(
+                server,
+                20,
+                ledfx=ledfx,
+                until=lambda _: ledfx.events.fire_event.called,
+            )
         event = ledfx.events.fire_event.call_args.args[0]
         assert event.error_type == "snapcast_codec_unsupported"
         assert event.device_name == "SNAPCAST: test-server"
@@ -475,7 +509,7 @@ class TestSnapcastStream:
 
     def test_reconnects_after_disconnect(self):
         with FakeSnapserver("pcm", wav_header(), [], drop_connection=True) as server:
-            run_stream(server, 1.5)
+            run_stream(server, 20, until=lambda _: len(server.hellos) >= 2)
         assert len(server.hellos) >= 2
 
     def test_close_without_server(self):

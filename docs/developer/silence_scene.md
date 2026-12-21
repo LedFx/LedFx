@@ -86,8 +86,11 @@ still silent, while the restored journal-free state is eligible for a new
 silence timeout.
 
 A deliberate scene/effect/playlist operation supersedes the temporary override
-and invalidates its journal. Disabling the feature or changing/deleting the
-selected silence scene restores the prior state first. Runtime status is not
+and invalidates its journal. After a skip to the next or previous playlist item,
+the playlist goes on from there, unless it was paused before the silence, and
+the virtuals that the new item's scene leaves alone are restored. A skip during
+the timeout doesn't stop the timeout. Disabling the feature or changing/deleting
+the selected silence scene restores the prior state first. Runtime status is not
 written to `config.json`.
 
 ## Frontend Follow-up
