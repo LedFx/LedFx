@@ -465,6 +465,11 @@ def server_of(config: Entry) -> Entry:
     [
         (KITCHEN, "ws://music.local:8927/sendspin"),
         ("wss://music.local/sendspin?token=hunter2", "wss://music.local/sendspin"),
+        ("ws://music.local/sendspin#hunter2", "ws://music.local/sendspin"),
+        ("http://hunter2.local/sendspin", ""),
+        ("ws://[fe80::1%hunter2?]/sendspin", ""),
+        ("ws://[fe80::1%me:hunter2]/sendspin", ""),
+        ("hunter2://music.local/sendspin", ""),
         ("ws://hunter2/x@music.local", ""),
     ],
 )
@@ -481,8 +486,19 @@ def test_the_export_leaves_out_the_login_of_a_sendspin_server(
     }
 
 
-def test_the_export_keeps_a_sendspin_url_without_a_login() -> None:
-    config = servers("ws://music.local:8927/sendspin")
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ws://music.local:8927/sendspin",
+        "WS://music.local/sendspin",
+        "ws://music.local/sendspin?",
+        "ws://[fe80::1%eth0]:8927/sendspin",
+        # LedFx needs the path to connect: what is in it stays.
+        "ws://music.local/sendspin;token=x",
+    ],
+)
+def test_the_export_keeps_a_sendspin_url_without_a_login(url: str) -> None:
+    config = servers(url)
 
     assert exported(config) == config
 
@@ -491,6 +507,18 @@ def test_the_login_of_a_sendspin_server_comes_back_into_the_same_ledfx() -> None
     config, to_enter = imported(exported(servers(KITCHEN)), stored=servers(KITCHEN))
 
     assert server_of(config)["server_url"] == KITCHEN
+    assert to_enter == []
+
+
+def test_a_sendspin_login_written_into_the_file_is_taken() -> None:
+    file = exported(servers(KITCHEN))
+    server_of(file)["server_url"] = "ws://you:s3cret@music.local:8927/sendspin"
+
+    config, to_enter = imported(file, stored=NOTHING)
+
+    assert (
+        server_of(config)["server_url"] == "ws://you:s3cret@music.local:8927/sendspin"
+    )
     assert to_enter == []
 
 
