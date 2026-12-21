@@ -34,7 +34,7 @@ def test_mqtt_callbacks_run_their_handlers_on_loop() -> None:
 
     loop = MagicMock()
     on_connected, on_message = MagicMock(), MagicMock()
-    owner = MqttClient(loop, on_connected, on_message, MagicMock())
+    owner = MqttClient(loop, on_connected, on_message, MagicMock(), MagicMock())
     client, msg = MagicMock(), MagicMock()
     owner.on_message(client, None, msg)
     accepted = ReasonCode(PacketTypes.CONNACK, "Success")
@@ -55,7 +55,7 @@ def test_mqtt_callback_after_loop_closed_is_dropped(
 
     loop = MagicMock()
     loop.call_soon_threadsafe.side_effect = RuntimeError("Event loop is closed")
-    owner = MqttClient(loop, MagicMock(), MagicMock(), MagicMock())
+    owner = MqttClient(loop, MagicMock(), MagicMock(), MagicMock(), MagicMock())
     with caplog.at_level("DEBUG", logger="ledfx.loop_thread"):
         owner.on_message(MagicMock(), None, MagicMock())
     assert any("Event loop closed" in r.getMessage() for r in caplog.records)

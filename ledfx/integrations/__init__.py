@@ -14,6 +14,7 @@ from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Event
 from ledfx.loop_thread import start_on_loop
 from ledfx.names import ensure_unique_name
+from ledfx.trouble import Trouble, trouble_after_failure
 from ledfx.utils import (
     BaseRegistry,
     RegistryLoader,
@@ -52,6 +53,7 @@ class Integration(BaseRegistry):
         self._active = active
         self._data = data
         self._status = Status.DISCONNECTED
+        self._trouble: Trouble | None = None  # see trouble
         self._retired = False  # set by retire
 
     def __del__(self):
@@ -68,8 +70,13 @@ class Integration(BaseRegistry):
         """What activate() starts. By the time it runs, the integration may
         have been switched off or deleted, or LedFx may be stopping, and it must
         not connect after that."""
-        if self._active and not self._retired:
+        if not self._active or self._retired:
+            return
+        try:
             await self.connect()
+        except Exception:
+            self._give_up(f"LedFx could not connect to {self._shown_address()}")
+            raise
 
     async def deactivate(self):
         self._begin_deactivating()
@@ -84,6 +91,7 @@ class Integration(BaseRegistry):
     def _begin_deactivating(self) -> None:
         _LOGGER.info("Deactivating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
         self._active = False
+        self._trouble = None
         self._status = Status.DISCONNECTING
 
     async def reconnect(self):
@@ -99,6 +107,7 @@ class Integration(BaseRegistry):
         This method must be overwritten by the integration implementation.
         Be sure to end this function with await super().connect()
         """
+        self._trouble = None
         self._status = Status.CONNECTED
         if msg:
             _LOGGER.info(msg)
@@ -108,9 +117,28 @@ class Integration(BaseRegistry):
         is lost and being tried again. Changes nothing while the integration
         is being switched off."""
         if connected and self._status == Status.CONNECTING:
+            self._trouble = None
             self._status = Status.CONNECTED
         elif not connected and self._status == Status.CONNECTED:
+            self._failed(f"The connection to {self._shown_address()} was lost")
             self._status = Status.CONNECTING
+
+    def _failed(self, reason: str) -> None:
+        """Loop only: it could not connect, or lost its connection. reason is
+        a sentence for people, never an exception's text (see Trouble). A
+        failure that comes after it was switched off changes nothing."""
+        if self._active:
+            self._trouble = trouble_after_failure(self._trouble, reason)
+
+    def _give_up(self, reason: str) -> None:
+        """Loop only: it could not connect, and does not try again."""
+        self._failed(reason)
+        if self._active:
+            self._status = Status.DISCONNECTED
+
+    def _shown_address(self) -> str:
+        """The address in a sentence for people."""
+        return self.address or "the service"
 
     def retire(self) -> None:
         """LedFx is stopping: open no connection from now on. One opened after
@@ -145,7 +173,7 @@ class Integration(BaseRegistry):
         Disconnect from the service.
         This method must be overwritten by the integration implementation.
         Be sure to end this function with await super().disconnect()
-        A connect() that fails must set DISCONNECTED itself: this leaves the
+        A connect() that fails for good must call _give_up: this leaves the
         status of an integration that is switched on alone.
         """
         if not self._active:  # else switched on again meanwhile
@@ -177,6 +205,19 @@ class Integration(BaseRegistry):
     @property
     def status(self):
         return self._status
+
+    @property
+    def address(self) -> str | None:
+        """The host it connects to, for people to read. None when it connects
+        to none."""
+        return None
+
+    @property
+    def trouble(self) -> Trouble | None:
+        """Why an integration that is switched on is not connected, in a
+        sentence for people, and since when. None until something has failed,
+        while it is connected, and while it is switched off."""
+        return self._trouble
 
     @property
     def active(self):
