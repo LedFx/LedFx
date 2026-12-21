@@ -415,9 +415,16 @@ def test_pcen_mode_is_the_larger_of_gain_mode_and_pcen_alone():
 
 
 def _traced(stage: Callable[..., None], *args: object) -> tuple[int, int]:
-    """Bytes traced above the start over 1000 calls: (peak, still held)."""
+    """Bytes traced above the start over 1000 calls: (peak, still held). The
+    least of five measurements: now and then one counts an object that Python
+    makes of its own accord, and what every call allocates is in all of them."""
     for _ in range(10):
         stage(*args)
+    peaks, held = zip(*(_traced_once(stage, *args) for _ in range(5)), strict=True)
+    return min(peaks), min(held)
+
+
+def _traced_once(stage: Callable[..., None], *args: object) -> tuple[int, int]:
     tracemalloc.start()
     try:
         stage(*args)
