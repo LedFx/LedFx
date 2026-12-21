@@ -55,6 +55,16 @@ Devices:
 | `POST /devices/{device_id}/activate` | Open the connection to a device, without waiting for it |
 | `POST /devices/{device_id}/ping` | Ping a device four times |
 
+Venues:
+
+| Method and path | What it does |
+|---|---|
+| `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, and which pad is on (`active_pad`) |
+| `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "cols": 4}`) with a rainbow on its pads |
+| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list), `color_pads` (`pads` has one pad for each cell) |
+| `DELETE /venues/{venue_id}` | Delete a venue; its virtuals stay |
+| `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour |
+
 Presets:
 
 | Method and path | What it does |
@@ -348,13 +358,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/venues` | `GET /venues` |
-| `POST /api/venues` | `POST /venues` |
-| `GET /api/venues/{venue_id}` | `GET /venues/{venue_id}` |
-| `PUT /api/venues/{venue_id}` | `PATCH /venues/{venue_id}` |
-| `DELETE /api/venues/{venue_id}` | `DELETE /venues/{venue_id}` |
-| `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
-| `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
 | `GET /api/colors` | `GET /colors`, `GET /gradients` |
 | `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
@@ -433,6 +436,13 @@ than one call. The options of a call can differ.
 | `DELETE /api/scenes` | `DELETE /scenes/{scene_id}` |
 | `GET /api/scenes/{scene_id}` | `GET /scenes/{scene_id}` |
 | `DELETE /api/scenes/{scene_id}` | `DELETE /scenes/{scene_id}` |
+| `GET /api/venues` | `GET /venues` |
+| `POST /api/venues` | `POST /venues` |
+| `GET /api/venues/{venue_id}` | `GET /venues/{venue_id}` |
+| `PUT /api/venues/{venue_id}` | `PATCH /venues/{venue_id}` |
+| `DELETE /api/venues/{venue_id}` | `DELETE /venues/{venue_id}` |
+| `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
+| `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
 | `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `POST /api/config` | `POST /config/import` |

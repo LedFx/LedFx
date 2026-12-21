@@ -29,6 +29,7 @@ VirtualIdParam = Annotated[VirtualIdStr, JsonExtra({X_ENUM_SOURCE: "virtuals"}),
 DeviceIdParam = Annotated[DeviceIdStr, JsonExtra({X_ENUM_SOURCE: "devices"}), _ID]
 SceneIdParam = Annotated[SceneIdStr, JsonExtra({X_ENUM_SOURCE: "scenes"}), _ID]
 PresetIdParam = Annotated[str, _ID]
+VenueIdParam = Annotated[str, _ID]
 JobIdParam = Annotated[
     JobId,
     StringConstraints(
