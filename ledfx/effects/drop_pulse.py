@@ -57,7 +57,8 @@ WHITE = np.array([255.0, 255.0, 255.0])
 RING_S = 0.45  # how long a kick's ring takes to reach the ends
 KICK_S = 0.3  # how long a kick's flash takes to fade
 KICK_GAP_S = 0.18  # no two low-end kicks closer than this
-BAR_S = 0.05  # how long a kick holds the bass bar full
+BAR_S = 0.05  # how long a kick holds the bass bar full,
+BAR_HELD_S = 3.0  # for this long after a drop, to keep its first kicks
 SPARK_S = 0.08  # how long a sparkle lasts
 BASS_S = 1.5  # the bass level is smoothed over this long
 MIN_BASS = 0.02  # a low end under this is no bass at all
@@ -352,9 +353,12 @@ class DropPulse(AudioReactiveEffect):
             hot = HOT[self.color_i % len(HOT)]
             out = np.tile(hot * 0.03, (len(idx), 1))
             level = 0.7 + 0.3 * self.energy
-            # (full from the start of a kick: were it to dim with the kick's flash
-            # and come up after it, that would be a second flash)
-            bass = 1.0 if now - self.last_kick < BAR_S else self.bass
+            # (full from the start of a drop's first kicks: were it to dim with the
+            # shockwave or a kick's flash and come up after it, that would be a second
+            # flash. Not later on: where the song's own bass comes a little after its
+            # kick, the bar let go and came up again, a second flash all the same)
+            held = now - self.last_kick < BAR_S and now - self.hit_t < BAR_HELD_S
+            bass = 1.0 if held else self.bass
             bar = np.clip((0.45 * bass - idx) / 0.1, 0, 1) * bass
             out = np.maximum(out, bar[:, None] * hot * level)
             for start, colour in self.rings:
