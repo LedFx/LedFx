@@ -67,13 +67,13 @@ class CacheRefreshEndpoint(RestEndpoint):
 
         if all_variants:
             # Clear all variants (useful for asset thumbnails)
-            cleared_count = cache.delete_all_for_url(url)
+            cleared_count = await asyncio.to_thread(cache.delete_all_for_url, url)
             return await self.bare_request_success({"cleared_count": cleared_count})
 
         # Check if URL is a remote image (http/https)
         if url.startswith(("http://", "https://")):
             # Delete from cache
-            deleted = cache.delete(url)
+            deleted = await asyncio.to_thread(cache.delete, url)
 
             # Immediately re-download and cache (force_refresh=True bypasses cache check)
             _LOGGER.info("Actively refreshing cached URL: %s", url_for_log(url))
@@ -93,5 +93,5 @@ class CacheRefreshEndpoint(RestEndpoint):
         else:
             # For local assets (asset:// or builtin://), just clear the cache
             # Can't "refresh" a local file, only clear cached variants
-            deleted = cache.delete(url)
+            deleted = await asyncio.to_thread(cache.delete, url)
             return await self.bare_request_success({"refreshed": deleted})

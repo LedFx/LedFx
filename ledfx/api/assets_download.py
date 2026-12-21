@@ -119,7 +119,7 @@ class AssetsDownloadEndpoint(RestEndpoint):
                         type="error",
                     )
 
-                abs_path = cache.get(asset_path)
+                abs_path = await asyncio.to_thread(cache.get, asset_path)
                 if not abs_path:
                     return await self.invalid_request(
                         message=f"Failed to cache URL: {asset_path}",
@@ -138,8 +138,10 @@ class AssetsDownloadEndpoint(RestEndpoint):
         else:
             # Get the asset path (checks both user assets and built-in assets)
             try:
-                exists, abs_path, error = assets.get_asset_or_builtin_path(
-                    self._ledfx.config_dir, asset_path
+                exists, abs_path, error = await asyncio.to_thread(
+                    assets.get_asset_or_builtin_path,
+                    self._ledfx.config_dir,
+                    asset_path,
                 )
 
                 if not exists:

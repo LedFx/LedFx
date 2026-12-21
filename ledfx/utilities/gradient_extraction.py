@@ -6,6 +6,7 @@ Produces multiple gradient variants optimized for RGB LED hardware (WS2812, HUB7
 """
 
 import colorsys
+import io
 import logging
 import time
 from datetime import UTC, datetime
@@ -756,7 +757,9 @@ def build_gradient_string(stops: list[dict]) -> str:
     return gradient_str
 
 
-def extract_gradient_metadata(image_source: str | Image.Image) -> dict:
+def extract_gradient_metadata(
+    image_source: str | io.BytesIO | Image.Image,
+) -> dict:
     """
     Extract all gradient variants and metadata from an image.
 
@@ -764,16 +767,16 @@ def extract_gradient_metadata(image_source: str | Image.Image) -> dict:
     metadata dict suitable for storage in ImageCache or asset metadata.
 
     Args:
-        image_source: Either a file path (str) or PIL Image object.
+        image_source: A file path (str), a file read into memory (BytesIO)
+            or a PIL Image object.
 
     Returns:
         dict: Complete gradient metadata with all variants
     """
     start_time = time.time()
 
-    # Handle both path and PIL Image inputs
-    if isinstance(image_source, str):
-        # Path provided - open and manage the image
+    if isinstance(image_source, (str, io.BytesIO)):
+        # A file provided - open and manage the image
         try:
             with Image.open(image_source) as pil_image:
                 return _extract_gradient_metadata_from_image(pil_image, start_time)
@@ -784,7 +787,7 @@ def extract_gradient_metadata(image_source: str | Image.Image) -> dict:
         # PIL Image provided - use directly
         return _extract_gradient_metadata_from_image(image_source, start_time)
     else:
-        error_msg = f"Invalid image_source type: {type(image_source)}. Expected str (path) or PIL Image."
+        error_msg = f"Invalid image_source type: {type(image_source)}. Expected str (path), BytesIO or PIL Image."
         _LOGGER.warning(error_msg)
         return _gradient_fallback_metadata(None, start_time)
 

@@ -12,6 +12,7 @@ from typing import ClassVar
 
 from audio_hotplug import create_monitor
 
+from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.configuration.fields import register_enum_source
 from ledfx.configuration.migration_report import MigrationReports
@@ -97,6 +98,7 @@ class LedFxCore:
         self.config_store = ConfigStore.load(config_dir)
         self.venues = VenueManager(self)
         self.migration_reports = MigrationReports(self)
+        self.asset_work = AssetWork()
         if not self.config.instance_id:
             self.config.instance_id = str(uuid.uuid4())
         self.settings = Settings(self)
@@ -681,9 +683,9 @@ class LedFxCore:
             _LOGGER.exception("Failed to close the audio stream on shutdown")
 
     async def _shut_down_executor(self) -> None:
-        """Wait until the executor's work has finished and its threads have
-        ended, with the loop still running: that work may itself be waiting
-        on the loop.
+        """Wait until the work of the executor and of asset_work has finished
+        and their threads have ended, with the loop still running: that work
+        may itself be waiting on the loop.
 
         The shutdown runs on a thread of its own. It cannot run in the
         executor itself (asyncio.to_thread would put it there, as the
@@ -697,7 +699,7 @@ class LedFxCore:
         )
         try:
             shutdown = asyncio.get_running_loop().run_in_executor(
-                shutdown_thread, self.thread_executor.shutdown
+                shutdown_thread, self._end_worker_threads
             )
             try:
                 await asyncio.shield(shutdown)
@@ -708,6 +710,10 @@ class LedFxCore:
             # Its one thread has finished the shutdown, or (cancelled a
             # second time) finishes it alone: never wait for it here.
             shutdown_thread.shutdown(wait=False)
+
+    def _end_worker_threads(self) -> None:
+        self.thread_executor.shutdown()
+        self.asset_work.shut_down()
 
     async def async_stop(self, exit_code):
         if not self.loop:
