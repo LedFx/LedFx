@@ -609,6 +609,53 @@ async def test_recovery_resets_settings_naming_a_deleted_virtual(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("effect_type", "effect_config"),
+    [("singleColour", {}), ("rainbow", {"brightness": "high"})],
+)
+async def test_a_refused_effect_leaves_no_journal_behind(
+    core_with_real_virtuals: MagicMock,
+    tmp_path: Path,
+    effect_type: str,
+    effect_config: dict[str, object],
+) -> None:
+    """A journal from before an update that renamed the effect, or changed its
+    settings. Kept, it would put the old lights back at every sound, and the
+    silence scene would never come on."""
+    ledfx = core_with_real_virtuals
+    ledfx.stopping = False
+    ledfx.playlists = PlaylistManager(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    ledfx.virtuals.set_effect(matrix.id, "energy", cfg({}))
+    snapshot: SilenceRecoverySnapshot = {
+        "version": 1,
+        "phase": "active",
+        "silence_scene_id": "quiet",
+        "virtuals": {
+            "matrix": {
+                "active": True,
+                "effect_type": effect_type,
+                "effect_config": effect_config,
+            }
+        },
+        "playlist": {"active": False},
+    }
+    journal_path = tmp_path / "silence_scene_recovery.json"
+    journal_path.write_text(json.dumps(snapshot), encoding="utf-8")
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+
+    assert await controller.recover_startup() is StartupRecoveryOutcome.RECOVERED
+    assert not journal_path.exists()
+    assert (matrix.active, matrix.active_effect.type) == (True, "energy")
+
+    controller._handle_activity(False, "audio")
+    await _elapse_timeout(controller)
+    assert controller.state == "silence_active"
+
+
+@pytest.mark.asyncio
 async def test_startup_recovery_ignores_a_deleted_playlist(
     controller_core: tuple[SimpleNamespace, Path],
 ) -> None:
