@@ -6,20 +6,28 @@ import inspect
 import json
 import sys
 from functools import cache
+from pathlib import Path
 from typing import get_args
 
 import pytest
+from aiohttp.test_utils import TestClient, TestServer
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from ledfx.api.schemas import build_schemas
+from ledfx.__main__ import main
+from ledfx.api.schema import SchemaEndpoint
+from ledfx.api.schemas import SchemasEndpoint, build_schemas
+from ledfx.api.schemas_kind import SchemasKindEndpoint
 from ledfx.api.v2.core.registry import build_standalone_spec, load_plugin_registries
 from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
 from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import RESTART_FIELDS
-from ledfx.configuration.schema import CONFIG_SECTIONS, registered
+from ledfx.configuration.schema import CONFIG_SECTIONS, export_schema, registered
 from ledfx.devices import Device
 from ledfx.effects import Effect
+from ledfx.integrations import Integration
 from tests.api_v2.virtuals_client import Client, expect_problem
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.v1_golden.harness import build_app
 
 load_plugin_registries()
 
@@ -32,6 +40,48 @@ async def _get(client: Client, path: str) -> list[dict[str, object]]:
     assert response.status == 200, await response.text()
     body: list[dict[str, object]] = await response.json()
     return body
+
+
+async def test_nobody_changes_the_shared_schemas(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """export_schema hands every caller the same dict. Everything that answers with
+    schemas runs here twice; one that changes them fails."""
+    models = [
+        *CONFIG_SECTIONS.values(),
+        *(
+            plugin.config_model()
+            for base in (Effect, Device, Integration)
+            for plugin in registered(base).values()
+        ),
+    ]
+    export_schema.cache_clear()
+    exported = [json.dumps(export_schema(model)) for model in models]
+
+    dump = tmp_path / "schemas.json"
+    monkeypatch.setattr(sys, "argv", ["ledfx", "--dump-schemas", str(dump)])
+    core = fake_ledfx()  # /api/schema reads the core's registries
+    core.devices.classes = Device.registry
+    core.effects.classes = Effect.registry
+    core.integrations.classes = Integration.registry
+    v1 = build_app(core, (SchemaEndpoint, SchemasEndpoint, SchemasKindEndpoint))
+    v1_paths = ["/api/schema", "/api/schemas"]
+    v1_paths += [f"/api/schemas/{kind}" for kind in build_schemas()]
+    v2_paths = [SCHEMAS]
+    for item in await _get(v2_client, SCHEMAS):
+        v2_paths += [
+            f"{SCHEMAS}/{item['kind']}",
+            f"{SCHEMAS}/{item['kind']}/{item['type']}",
+        ]
+    async with TestClient(TestServer(v1)) as v1_client:
+        for _ in range(2):
+            assert main() == 0
+            for path in v1_paths:
+                assert (await v1_client.get(path)).status == 200
+            for path in dict.fromkeys(v2_paths):
+                assert (await v2_client.get(path)).status == 200
+
+    assert [json.dumps(export_schema(model)) for model in models] == exported
 
 
 def _sorted_text(schema: object) -> str:
