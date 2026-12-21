@@ -1,5 +1,6 @@
 """The address of an image or server goes to the log without its token or login."""
 
+import errno
 import http.client
 import io
 import logging
@@ -61,6 +62,11 @@ SECRET = "5ec2e7"
         ("pictures/me@home.gif", "pictures/me@home.gif"),
         ("builtin://skull.gif", "builtin://skull.gif"),
         ("pictures/what?.gif", "pictures/what?.gif"),
+        ("/pictures/me@home/a.gif", "/pictures/me@home/a.gif"),
+        # A URL without its scheme.
+        (f"ha.local/a.png?token={SECRET}", "ha.local/a.png"),
+        (f"{SECRET}@ha.local/a.png", "<...>ha.local/a.png"),
+        (f"{SECRET}@ha.local/a.png?token={SECRET}", "<...>ha.local/a.png"),
         ("C:\\pictures\\a.gif", "C:\\pictures\\a.gif"),
     ],
 )
@@ -92,6 +98,10 @@ def test_a_url_is_logged_without_what_could_be_secret(
         (f"asset://HTTP://me:{SECRET}@h/x", "asset://HTTP://h/x"),
         (f"'http://h/a','http://me:{SECRET}@h/b'", "'http://h/a','http://h/b'"),
         (f"http:///me:{SECRET}@h/x", "http:///h/x"),
+        # A / in a login.
+        (f"at ws://me:12/{SECRET}@h/x now", "at ws://<...>h/x now"),
+        (f"http://proxy/http://me:12/{SECRET}@h", "http://proxy/http://<...>h"),
+        (f"http://h/a;token=x//{SECRET}", "http://h/a"),
         # What follows the @ may be a host, or the end of a token.
         (f"http://h?t=x@{SECRET}", "http://<...>"),
         (f"http://h/a?t=it's{SECRET}&u='{SECRET}", "http://h/a"),
@@ -223,3 +233,5 @@ def test_artwork_that_cannot_be_downloaded_is_logged_without_its_secrets(
 def test_only_an_error_that_quotes_a_part_of_a_url_loses_its_text() -> None:
     assert error_for_log(http.client.InvalidURL(SECRET)) == "InvalidURL"
     assert error_for_log(OSError("disk full")) == "disk full"
+    named = OSError(errno.ENAMETOOLONG, "File name too long", f"me:{SECRET}@h/a.png")
+    assert error_for_log(named) == "File name too long"

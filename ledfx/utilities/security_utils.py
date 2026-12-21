@@ -29,7 +29,8 @@ _DRIVE = re.compile(r"[A-Za-z]:[\\/]")
 
 def url_for_log(location: str) -> str:
     """A URL without its login, parameters, query and fragment, which can hold
-    an access token. A path is returned as it is.
+    an access token. A path is returned as it is, but for what would be a login
+    or query if it were a URL without its scheme.
 
     An @ after the host can end a login too, as people mistype addresses, so
     what stands before it goes as well."""
@@ -42,7 +43,7 @@ def url_for_log(location: str) -> str:
     before_at = text.rpartition("@")[0]
     login_without_scheme = ":" in before_at and not _DRIVE.match(text)
     if not parsed.netloc and len(parsed.scheme) < 2 and not login_without_scheme:
-        return location
+        return _path_for_log(location)
     path, _, parameters = parsed.path.partition(";")
     if "@" in parameters + parsed.query + parsed.fragment:
         return "<url>"  # the end of a login, or a part of a token
@@ -51,6 +52,16 @@ def url_for_log(location: str) -> str:
         return f"{start}<...>{path.rpartition('@')[2]}"
     host = parsed.netloc.rpartition("@")[2]
     return urllib.parse.urlunsplit((parsed.scheme, host, path, "", ""))
+
+
+def _path_for_log(path: str) -> str:
+    before_query, _, query = path.partition("?")
+    if "=" in query:
+        path = before_query
+    first, slash, rest = path.partition("/")
+    if slash and "@" in first:
+        return f"<...>{first.rpartition('@')[2]}/{rest}"
+    return path
 
 
 # From the // of a URL to the next one in its path, or to a space.
@@ -64,7 +75,7 @@ def without_url_secrets(text: str) -> str:
     their errors.
 
     It is a second net, and not complete. It misses a URL that is escaped or
-    percent-encoded, and a login or query with a raw slash or space in it. A key
+    percent-encoded, and a login or query with a raw space in it. A key
     in the path stays too, as in the URLs of a Hue bridge and a Nanoleaf. So LedFx
     never logs those, passes its own through url_for_log, and keeps urllib3, which
     logs each path at DEBUG, at WARNING (setup_logging)."""
@@ -81,6 +92,9 @@ def _without_secrets(url: re.Match[str]) -> str:
     host = authority.rpartition("@")[2]
     if not slash and "@" in hidden.partition("/")[0]:
         host = "<...>"  # the end of a login, or a part of a token
+    if ":" in authority and "@" not in authority and "@" in path:
+        # What looks like the port may be the start of a password with a / in it.
+        host, slash, path = "<...>", "", path.rpartition("@")[2]
     # A quote or bracket can be a part of the query, so all of it goes up to the
     # space, but for the ones that close it.
     closing = hidden[len(hidden.rstrip(_CLOSING)) :]
