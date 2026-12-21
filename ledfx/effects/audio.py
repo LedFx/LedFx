@@ -111,6 +111,9 @@ VOLUME_VALID_SECONDS = 1.0
 
 _LOGGER = logging.getLogger(__name__)
 
+# The inputs LedFx lists itself, beside PortAudio's.
+_OWN_HOST_APIS = {"WEB AUDIO", *NETWORK_AUDIO_SOURCES.values()}
+
 
 def network_audio_source(device_name: str) -> tuple[NetworkSourceKind, str] | None:
     """Return (display name, server id) if device_name is a network audio
@@ -733,7 +736,12 @@ class AudioInputSource:
             for idx, device in enumerate(devices)
             if (
                 device["max_input_channels"] > 0
-                and "asio" not in device["name"].lower()
+                # Names from outside PortAudio are people's own: a server can
+                # be called "casio".
+                and (
+                    hostapis[device["hostapi"]]["name"] in _OWN_HOST_APIS
+                    or "asio" not in device["name"].lower()
+                )
             )
         }
 

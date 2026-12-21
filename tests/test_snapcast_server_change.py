@@ -288,6 +288,12 @@ def test_a_change_to_another_server_leaves_the_stream_alone(
     streams.return_value.close.assert_not_called()
 
 
+def test_a_server_named_like_an_asio_driver_is_listed(streams: MagicMock) -> None:
+    core = make_core(always_on=False)
+    core.snapcast_servers.add("Casio", {"host": "192.0.2.40"})
+    assert "SNAPCAST: casio" in AudioInputSource.input_devices().values()
+
+
 async def test_saving_the_same_settings_leaves_the_stream_alone(
     streams: MagicMock,
 ) -> None:
