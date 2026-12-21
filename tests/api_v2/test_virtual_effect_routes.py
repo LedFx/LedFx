@@ -8,7 +8,7 @@ import pytest
 from pydantic import BaseModel
 
 from ledfx.api.v2.core.partial import PatchValidationError
-from ledfx.api.v2.models.virtuals import checked_config, effect_variant
+from ledfx.api.v2.models.plugins import checked_config, registered_variant
 from ledfx.api.v2.routes import virtual_effect
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import EffectEntry, Segment
@@ -202,24 +202,24 @@ async def test_patch_on_an_effect_swapped_after_the_check_is_a_conflict(
     the patch, checked against rainbow, must not reach singleColor."""
     await _put(v2_client, {"type": "rainbow"})
     core = core_of(v2_client)
-    check = virtual_effect.checked_config
+    check = virtual_effect.checked_change
 
     def swap_then_check(
         variant: type[BaseModel],
-        config: Mapping[str, object],
+        stored: PluginConfig,
         sent: Mapping[str, object],
     ) -> dict[str, object]:
         core.virtuals.set_effect(VirtualIdStr("dj bird"), "singleColor", None)
-        return check(variant, config, sent)
+        return check(variant, stored, sent)
 
-    monkeypatch.setattr(virtual_effect, "checked_config", swap_then_check)
+    monkeypatch.setattr(virtual_effect, "checked_change", swap_then_check)
     resp = await v2_client.patch(EFFECT, json={"config": {"speed": 3.0}})
     body = await expect_problem(resp, 409, "conflict")
     assert body["detail"] == "Virtual dj bird runs singleColor, not rainbow"
 
 
 def test_a_stored_setting_of_the_wrong_type_is_a_409() -> None:
-    variant = effect_variant("rainbow")
+    variant = registered_variant("effect", "rainbow")
     with pytest.raises(PatchValidationError) as info:
         checked_config(variant, {"speed": "x", "brightness": 0.5}, {"brightness": 0.5})
     assert (info.value.status, info.value.stored_field) == (409, "config.speed")
