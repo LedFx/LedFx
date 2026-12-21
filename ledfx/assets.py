@@ -390,6 +390,13 @@ def listed_path(path: str) -> str:
     return posixpath.normpath(path.strip().replace("\\", "/"))
 
 
+def listed_src(src: str) -> str:
+    """What find_asset() finds a picture by, as the list shows it."""
+    if src.startswith(BUILTIN_PREFIX):
+        return BUILTIN_PREFIX + listed_path(src.removeprefix(BUILTIN_PREFIX))
+    return listed_path(src)
+
+
 @dataclass(frozen=True)
 class StagedAsset:
     """A checked asset in a private file beside its place, so publishing it is
@@ -426,17 +433,23 @@ def _already_exists(relative_path: str) -> Conflict:
     )
 
 
+def thumbnail_key(src: str) -> str:
+    """What the image cache keeps the thumbnails of a user's or built-in picture
+    under: its path as the list shows it, however a client spelt it."""
+    return f"asset://{listed_src(src)}"
+
+
 def invalidate_thumbnails(relative_path: str) -> None:
-    """Drop the cached thumbnails of a picture that was replaced or removed. v1 caches
-    them under the path as the client wrote it, and v2 as it is listed."""
+    """Drop the cached thumbnails of a picture that was replaced or removed."""
     cache = get_image_cache()
     if cache is None:
         return
-    for path in {relative_path, listed_path(relative_path)}:
-        try:
-            cache.delete_all_for_url(f"asset://{path}")
-        except Exception as e:  # noqa: BLE001 - the asset itself is done
-            _LOGGER.warning("Failed to clear cached thumbnails for %s: %s", path, e)
+    try:
+        cache.delete_all_for_url(thumbnail_key(relative_path))
+    except Exception as e:  # noqa: BLE001 - the asset itself is done
+        _LOGGER.warning(
+            "Failed to clear cached thumbnails for %s: %s", relative_path, e
+        )
 
 
 def stage_asset(
@@ -574,6 +587,7 @@ def remove_asset(config_dir: str, relative_path: str) -> None:
     except FileNotFoundError:  # another request deleted it since the check
         raise NotFound("Asset", relative_path) from None
     _LOGGER.info("Deleted asset: %s", relative_path)
+    invalidate_thumbnails(relative_path)
     _forget_asset_metadata(config_dir, relative_path)
     _cleanup_empty_directories(config_dir, os.path.dirname(absolute_path))
 

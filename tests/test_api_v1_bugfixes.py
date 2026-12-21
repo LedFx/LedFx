@@ -561,7 +561,7 @@ _URL = "https://example.com/a.gif"
             f"Failed to download or validate URL: {_URL}",
         ),
         (
-            "ledfx.utils.open_image",
+            "ledfx.api.assets_download.open_image",
             None,
             AssetsThumbnailEndpoint,
             "POST",

@@ -10,9 +10,11 @@ import os
 import tempfile
 import threading
 import time
+import urllib.error
 from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NoReturn
 from unittest.mock import MagicMock
 
 import psutil
@@ -29,10 +31,11 @@ from ledfx.api.assets_fixed import AssetsFixedEndpoint
 from ledfx.api.assets_thumbnail import AssetsThumbnailEndpoint
 from ledfx.api.cache_images import CacheImagesEndpoint
 from ledfx.api.cache_images_refresh import CacheRefreshEndpoint
+from ledfx.api.get_gif_frames import GetGifFramesEndpoint
 from ledfx.libraries.cache import ImageCache
 from ledfx.utils import init_image_cache
 from tests.test_utilities.blocking_calls import blocking_calls_on_the_loop
-from tests.test_utilities.fake_web import fake_web
+from tests.test_utilities.fake_web import FakeWeb, fake_web
 
 Client = TestClient[web.Request, web.Application]
 ENDPOINTS: list[type[RestEndpoint]] = [
@@ -42,6 +45,7 @@ ENDPOINTS: list[type[RestEndpoint]] = [
     AssetsThumbnailEndpoint,
     CacheImagesEndpoint,
     CacheRefreshEndpoint,
+    GetGifFramesEndpoint,
 ]
 
 
@@ -165,6 +169,47 @@ async def test_the_image_cache_routes_leave_the_loop_free(client: Client) -> Non
     assert (await cleared.json())["cleared_count"] == 1
 
 
+@pytest.mark.parametrize(
+    ("asked_as", "replaced_as"),
+    [
+        ("still.png", "./still.png"),
+        ("./still.png", "still.png"),
+        ("icons/../still.png", "./still.png"),
+    ],
+)
+async def test_a_thumbnail_shows_the_replaced_picture_however_it_is_spelt(
+    client: Client, tmp_path: Path, asked_as: str, replaced_as: str
+) -> None:
+    thumbnail = f"/api/assets/thumbnail?path={asked_as}&size=16"
+    await client.get(thumbnail)
+    ledfx.assets.save_asset(
+        str(tmp_path), replaced_as, png("blue"), allow_overwrite=True
+    )
+
+    shown = Image.open(io.BytesIO(await (await client.get(thumbnail)).read()))
+
+    assert shown.getpixel((0, 0)) == (0, 0, 255)
+
+
+def test_a_built_in_picture_has_one_thumbnail_key_however_it_is_spelt() -> None:
+    assert (
+        ledfx.assets.thumbnail_key("builtin://./gifs/../gifs/x.gif")
+        == ledfx.assets.thumbnail_key("builtin://gifs/x.gif")
+        == "asset://builtin://gifs/x.gif"
+    )
+
+
+async def test_a_deleted_picture_has_no_thumbnail(client: Client) -> None:
+    thumbnail = "/api/assets/thumbnail?path=still.png&size=16"
+    await client.get(thumbnail)
+    deleted = await client.delete("/api/assets?path=still.png")
+    assert deleted.status == 200
+
+    response = await client.get(thumbnail)
+
+    assert response.headers["Content-Type"].startswith("application/json")
+
+
 async def test_an_upload_during_a_thumbnail_is_what_the_next_one_shows(
     client: Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -249,6 +294,32 @@ async def test_a_picture_is_not_held_open_while_it_is_worked_on(
     assert open_pictures == []
 
 
+async def test_a_gif_is_not_held_open_while_its_frames_are_made(
+    client: Client, pictures: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As above, for the frames of POST /api/get_gif_frames."""
+    open_pictures: list[str] = []
+    encoded: list[Image.Image] = []
+
+    def note_open_pictures(picture: Image.Image) -> NoReturn:
+        encoded.append(picture)
+        with picture:
+            open_pictures.extend(
+                opened.path
+                for opened in psutil.Process().open_files()
+                if opened.path.startswith(str(pictures))
+            )
+        raise ValueError("no need to go on")
+
+    monkeypatch.setattr("ledfx.api.get_gif_frames._base64_frames", note_open_pictures)
+
+    with contextlib.suppress(Exception):
+        await client.post("/api/get_gif_frames", json={"path_url": "moving.gif"})
+
+    assert len(encoded) == 1
+    assert open_pictures == []
+
+
 async def test_an_upload_keeps_its_folder_while_the_last_picture_there_goes(
     client: Client, pictures: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -308,6 +379,50 @@ async def test_lists_that_wait_leave_the_executor_to_others(
         let_the_first_end.set()
         answers = await asyncio.gather(*lists)
     assert [answer.status for answer in answers] == [200] * 5
+
+
+@pytest.mark.parametrize(
+    ("route", "src_name"),
+    [
+        ("assets/download", "path"),
+        ("assets/thumbnail", "path"),
+        ("get_gif_frames", "path_url"),
+    ],
+)
+async def test_a_download_that_hangs_holds_up_no_other_picture(
+    client: Client, monkeypatch: pytest.MonkeyPatch, route: str, src_name: str
+) -> None:
+    waiting: list[threading.Thread] = []
+    server_gives_up = threading.Event()
+
+    def hang(*request: object, **options: object) -> NoReturn:
+        waiting.append(threading.current_thread())
+        server_gives_up.wait(timeout=10)
+        raise urllib.error.URLError("timed out")
+
+    monkeypatch.setattr(FakeWeb, "urlopen", hang)
+    fake_web(monkeypatch, {})
+    downloads = [
+        asyncio.create_task(
+            client.post(
+                f"/api/{route}",
+                json={src_name: f"https://images.example.com/{i}.gif"},
+            )
+        )
+        for i in range(ledfx.assets.AssetWork.THREADS)
+    ]
+    try:
+        async with asyncio.timeout(5):
+            while len(waiting) < len(downloads):
+                await asyncio.sleep(0.01)
+        async with asyncio.timeout(5):
+            listed = await client.get("/api/assets")
+            small = await client.get("/api/assets/thumbnail?path=still.png&size=16")
+    finally:
+        server_gives_up.set()
+        await asyncio.gather(*downloads)
+    assert (listed.status, small.status) == (200, 200)
+    assert small.headers["Content-Type"] == "image/png"
 
 
 async def test_at_most_two_thumbnails_are_made_at_once(
@@ -583,15 +698,13 @@ async def test_the_thumbnail_route_logs_no_token(
     caplog: pytest.LogCaptureFixture,
     error: Exception,
 ) -> None:
-    caplog.set_level(logging.DEBUG, logger="ledfx.api.assets_thumbnail")
+    caplog.set_level(logging.DEBUG, logger="ledfx")
     url = "https://images.example.com/a.png?token=5ec2e7"
     fake_web(monkeypatch, {url: png()})
     thumbnail = {"path": url, "size": "32"}
     for _ in range(2):  # made, then from the cache
         assert (await client.get("/api/assets/thumbnail", params=thumbnail)).ok
-    monkeypatch.setattr(
-        assets_thumbnail, "_make_thumbnail", MagicMock(side_effect=error)
-    )
+    monkeypatch.setattr(ledfx.images, "_make_thumbnail", MagicMock(side_effect=error))
 
     answer = await client.get(
         "/api/assets/thumbnail", params=thumbnail | {"size": "64"}
