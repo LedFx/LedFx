@@ -10,7 +10,7 @@ from ledfx.api.v2.models.sendspin_servers import (
     SendspinServerCreate,
     SendspinServerUpdate,
     SendspinServerUpdateView,
-    shown_url,
+    sends_back_shown_url,
 )
 from ledfx.errors import Unavailable, ensure_writable
 
@@ -79,7 +79,8 @@ async def update_sendspin_server(
     stored = servers.get_or_raise(server_id)
     update = body.apply(stored, view=SendspinServerUpdateView).model_dump()
     changes = {path[0]: update[path[0]] for path in body.changed}
-    if changes.get("server_url") == shown_url(stored.server_url):
+    sent = changes.get("server_url")
+    if isinstance(sent, str) and sends_back_shown_url(sent, stored.server_url):
         del changes["server_url"]
     servers.update(server_id, changes)
     return SendspinServer.of(server_id, servers.get_or_raise(server_id))

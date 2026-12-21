@@ -205,3 +205,47 @@ async def test_the_url_as_shown_keeps_the_stored_one(v2_client: Client) -> None:
     resp = await v2_client.patch(KITCHEN, json={"server_url": URL})
     assert (await resp.json())["secrets_set"] == []
     assert core_of(v2_client).config.sendspin_servers["kitchen"].server_url == URL
+
+
+@pytest.mark.parametrize(
+    ("stored", "sent"),
+    [
+        (WITH_LOGIN, "WS://192.0.2.1:8927/sendspin"),
+        (WITH_LOGIN, "ws://192.0.2.1:8927/sendspin?"),
+        (WITH_LOGIN, "ws://192.0.2.1:8927/sendspin#"),
+        ("ws://me:hunter2@192.0.2.1:8927", "ws://192.0.2.1:8927/"),
+        ("ws://192.0.2.1:8927/?token=hunter2", "ws://192.0.2.1:8927"),
+    ],
+)
+async def test_the_url_as_a_browser_writes_it_keeps_the_stored_one(
+    v2_client: Client, stored: str, sent: str
+) -> None:
+    servers = core_of(v2_client).config.sendspin_servers
+    servers["kitchen"] = SendspinServerConfig(server_url=stored)
+
+    resp = await v2_client.patch(KITCHEN, json={"server_url": sent})
+
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["secrets_set"] == ["server_url"]
+    assert servers["kitchen"].server_url == stored
+
+
+@pytest.mark.parametrize(
+    "sent",
+    [
+        "ws://192.0.2.1:8927/sendspin/",
+        "wss://192.0.2.1:8927/sendspin",
+        "ws://you:s3cret@192.0.2.1:8927/sendspin",
+        "ws://192.0.2.1:8927/sendspin?token=new",
+    ],
+)
+async def test_another_url_replaces_a_stored_login(
+    v2_client: Client, sent: str
+) -> None:
+    servers = core_of(v2_client).config.sendspin_servers
+    servers["kitchen"] = SendspinServerConfig(server_url=WITH_LOGIN)
+
+    resp = await v2_client.patch(KITCHEN, json={"server_url": sent})
+
+    assert resp.status == 200, await resp.text()
+    assert servers["kitchen"].server_url == sent

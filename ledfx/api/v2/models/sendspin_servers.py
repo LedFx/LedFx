@@ -1,5 +1,6 @@
 """v2 models of the Sendspin servers."""
 
+import urllib.parse
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -69,6 +70,24 @@ class SendspinServer(BaseModel):
 def shown_url(url: str) -> str:
     """What v2 shows of a stored server_url."""
     return ws_url_without_login(url) if ws_url_has_login_or_token(url) else url
+
+
+def sends_back_shown_url(sent: str, stored: str) -> bool:
+    """Whether a client sent back the stored url as v2 shows it: also written
+    as a browser would, with the scheme in capitals, an empty "?", or "/" for
+    an empty path. Then the stored one stays, with its login or token."""
+    if sent == shown_url(stored):
+        return True
+    if ws_url_has_login_or_token(sent) or not ws_url_has_login_or_token(stored):
+        return False
+    shown = ws_url_without_login(stored)
+    return bool(shown) and _with_root(ws_url_without_login(sent)) == _with_root(shown)
+
+
+def _with_root(url: str) -> str:
+    """url with "/" for an empty path, as a browser writes it."""
+    parsed = urllib.parse.urlsplit(url)
+    return parsed._replace(path=parsed.path or "/").geturl()
 
 
 class SendspinServerCreate(BaseModel):
