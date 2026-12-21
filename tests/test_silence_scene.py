@@ -143,7 +143,9 @@ class _VirtualManager:
     def set_runtime_active(self, virtual_id: str, active: bool) -> None:
         self._virtuals[virtual_id].active = active
 
-    def bring_back_effect(self, virtual_id: str, previous: PreviousEffect) -> None:
+    def bring_back_effect(
+        self, virtual_id: str, previous: PreviousEffect, *, run: bool
+    ) -> None:
         self._virtuals[virtual_id].active_effect = SimpleNamespace(
             type=previous.type, config=previous.config
         )
@@ -1293,6 +1295,47 @@ async def test_a_gradient_after_the_silence_is_stored_as_before_it(
 
     assert entry.effect.config["gradient"] == (picked if stored else before)
     controller.stop_monitoring()
+
+
+def _running(ledfx: MagicMock) -> set[str]:
+    return {virtual.id for virtual in ledfx.virtuals.values() if virtual.active}
+
+
+async def _silence_and_sound(ledfx: MagicMock) -> None:
+    """The silence scene starts, and then the sound is back."""
+    deliver_events(ledfx)
+    ledfx.playlists = _Playlists()
+    ledfx.scenes = SceneManager(ledfx)
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await asyncio.sleep(0)
+    await _elapse_timeout(controller)
+    assert controller.state == "silence_active"
+    controller.report_volume(ledfx.config.audio.min_volume + 0.01)
+    await asyncio.sleep(0)
+    if controller._operation is not None:
+        await controller._operation
+    assert controller.state == "normal"
+    controller.stop_monitoring()
+
+
+@pytest.mark.asyncio
+async def test_a_paused_virtual_takes_no_pixels_when_the_sound_is_back(
+    core_with_real_virtuals: MagicMock,
+) -> None:
+    """Bug fix: "mirror", paused on the first pixels of "dj bird", got its effect
+    back by running, which paused dj bird."""
+    ledfx = core_with_real_virtuals
+    ledfx.virtuals.set_effect(VirtualIdStr("mirror"), "rainbow", cfg({}))
+    ledfx.virtuals.set_effect(VirtualIdStr("dj bird"), "singleColor", cfg({}))
+    assert _running(ledfx) == {"dj bird"}
+
+    await _silence_and_sound(ledfx)
+
+    assert _running(ledfx) == {"dj bird"}
+    mirror = ledfx.virtuals.get_or_raise(VirtualIdStr("mirror"))
+    assert mirror.active_effect.type == "rainbow"
 
 
 @pytest.mark.asyncio
