@@ -47,6 +47,7 @@
    /howto/example_config
    /howto/keybeat
    /howto/virtuals
+   /howto/mapping
    /howto/complex_segments
    /howto/reorder
    /howto/alpha
