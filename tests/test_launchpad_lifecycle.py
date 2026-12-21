@@ -31,6 +31,8 @@ class PadRecord:
         self.calls: list[str] = []
         self.frames: list[NDArray[np.generic]] = []
         self.opened_on: list[threading.Thread] = []
+        self.checked_on: list[threading.Thread] = []
+        self.closed_on: list[threading.Thread] = []
 
 
 PAD = PadRecord()
@@ -52,6 +54,7 @@ class FakePad(launchpad.LaunchpadBase):
 
     @override
     def Check(self, number: int = 0, name: str = "Launchpad") -> bool:
+        PAD.checked_on.append(threading.current_thread())
         return PAD.attached
 
     @override
@@ -72,6 +75,7 @@ class FakePad(launchpad.LaunchpadBase):
         closes nothing."""
         if self.is_open:
             PAD.calls.append("close")
+            PAD.closed_on.append(threading.current_thread())
             self.is_open = False
 
 
@@ -137,6 +141,16 @@ async def test_a_launchpad_is_blanked_and_closed_when_it_stops() -> None:
         await device.async_shutdown()
 
 
+async def test_a_launchpad_closes_off_the_loop() -> None:
+    with a_launchpad():
+        device = launchpad_device()
+        device.activate()
+        await settle(device)
+        await device.async_shutdown()
+        [closed_on] = PAD.closed_on
+        assert closed_on is not threading.current_thread()
+
+
 async def test_no_launchpad_attached_leaves_the_device_offline() -> None:
     with a_launchpad():
         PAD.attached = False
@@ -177,3 +191,11 @@ async def test_launchpad_segments_are_found_without_opening_it() -> None:
             SubVirtual("top", "Top", "mdi:arrow-up", [(64, 72)], rows=1),
         ]
         assert PAD.calls == []
+
+
+async def test_the_ports_are_searched_off_the_loop() -> None:
+    with a_launchpad():
+        device = launchpad_device(create_segments=True)
+        await device.find_sub_virtuals()
+        assert PAD.checked_on
+        assert threading.current_thread() not in PAD.checked_on

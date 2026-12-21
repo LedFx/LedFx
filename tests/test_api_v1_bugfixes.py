@@ -17,6 +17,7 @@ from ledfx.api.check_for_updates import CheckLedFxUpdatesEndPoint
 from ledfx.api.colors import ColorEndpoint
 from ledfx.api.colors_delete import ColorDeleteEndpoint
 from ledfx.api.device import DeviceEndpoint
+from ledfx.api.find_launchpad import FindLaunchpadDevicesEndpoint
 from ledfx.api.find_lifx import FindLifxEndpoint
 from ledfx.api.find_openrgb import FindOpenRGBDevicesEndpoint
 from ledfx.api.get_gif_frames import GetGifFramesEndpoint
@@ -623,6 +624,15 @@ async def test_openrgb_connects_off_the_loop(method: str) -> None:
             "devices": [{"name": "strip", "type": 1, "id": 0, "leds": 2}],
         },
     )
+    assert threads and threading.get_ident() not in threads
+
+
+async def test_launchpads_are_searched_off_the_loop() -> None:
+    find, threads = _record_thread(None)
+    with patch("ledfx.api.find_launchpad.find_launchpad", find):
+        status, reply = await _call(FindLaunchpadDevicesEndpoint(fake_ledfx()), "GET")
+    assert status == 200
+    assert _reason(reply) == "No launchpad found"
     assert threads and threading.get_ident() not in threads
 
 
