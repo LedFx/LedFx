@@ -98,10 +98,14 @@ else:
             return self
 
 
-# What a response holds: strict and closed, without the request bounds, so a
-# config stored by v1 or an old file still validates.
 if not TYPE_CHECKING:
-    VirtualConfigView = strict_variant(StoredVirtualConfig, "VirtualConfigView")
+
+    class VirtualConfigView(strict_variant(StoredVirtualConfig, "VirtualConfigView")):
+        # What a response holds: strict and closed, without the request bounds,
+        # so a config stored by v1 or an old file still validates. A response
+        # has every setting, so the spec says that each is required.
+        model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
 
 ColorStr = Annotated[
     str, Field(min_length=1, max_length=256), AfterValidator(validate_color)

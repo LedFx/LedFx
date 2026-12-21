@@ -19262,7 +19262,20 @@
           }
         },
         "required": [
-          "name"
+          "name",
+          "mapping",
+          "complex_segments",
+          "grouping",
+          "icon_name",
+          "max_brightness",
+          "center_offset",
+          "preview_only",
+          "transition_time",
+          "transition_mode",
+          "frequency_min",
+          "frequency_max",
+          "rows",
+          "rotate"
         ],
         "title": "VirtualConfigView",
         "type": "object"

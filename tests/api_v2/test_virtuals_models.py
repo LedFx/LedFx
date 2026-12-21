@@ -170,6 +170,15 @@ def test_the_effect_union_is_in_the_schema() -> None:
     assert "EffectConfig_rainbow" in put["$defs"]
 
 
+def test_a_response_says_which_settings_are_always_there(ledfx: MagicMock) -> None:
+    """All of them: a client needs no default for one."""
+    defs = TypeAdapter(Virtual).json_schema(mode="serialization")["$defs"]
+    required = set(defs["VirtualConfigView"]["required"])
+    assert required == set(defs["VirtualConfigView"]["properties"])
+    empty = ledfx.virtuals.get_or_raise(VirtualIdStr("empty"))
+    assert set(Virtual.of(empty).model_dump(mode="json")["config"]) == required
+
+
 def test_a_stored_virtual_beyond_the_request_bounds_is_shown(
     ledfx: MagicMock,
 ) -> None:
