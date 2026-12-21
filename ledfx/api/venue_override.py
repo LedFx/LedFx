@@ -1,11 +1,10 @@
-import logging
 from json import JSONDecodeError
 
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-
-_LOGGER = logging.getLogger(__name__)
+from ledfx.api.venue import quoted_reason
+from ledfx.errors import NotFound
 
 
 class VenueOverrideEndpoint(RestEndpoint):
@@ -40,16 +39,10 @@ class VenueOverrideEndpoint(RestEndpoint):
         except (TypeError, ValueError):
             return await self.invalid_request('"pad_index" must be an integer')
 
-        mgr = self._ledfx.venues
         try:
-            mgr.activate_override(venue_id, pad_index)
-        except KeyError as e:
-            return await self.invalid_request(str(e))
-        except IndexError as e:
-            return await self.invalid_request(str(e))
-        except Exception as e:  # noqa: BLE001 - reported to the client, as before
-            _LOGGER.warning("Override activation error: %s", e)
-            return await self.invalid_request(str(e))
+            self._ledfx.venues.activate_override(venue_id, pad_index)
+        except NotFound as err:
+            return await self.invalid_request(quoted_reason(err))
 
         return await self.request_success(
             type="success",
@@ -58,11 +51,10 @@ class VenueOverrideEndpoint(RestEndpoint):
 
     async def delete(self, venue_id: str) -> web.Response:
         """Clear the color override — running effects immediately resume."""
-        mgr = self._ledfx.venues
         try:
-            mgr.clear_override(venue_id)
-        except KeyError as e:
-            return await self.invalid_request(str(e))
+            self._ledfx.venues.clear_override(venue_id)
+        except NotFound as err:
+            return await self.invalid_request(quoted_reason(err))
 
         return await self.request_success(
             type="success",

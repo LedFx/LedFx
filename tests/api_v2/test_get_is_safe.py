@@ -26,10 +26,16 @@ from ledfx.api.v2.core.binding import LEDFX_KEY
 from ledfx.api.v2.core.jobs import JOBS_KEY
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.core.router import RouteSpec, discover_routers
-from ledfx.configuration.models import DeviceEntry, Scene, SendspinServerConfig
+from ledfx.configuration.models import (
+    DeviceEntry,
+    Scene,
+    SendspinServerConfig,
+    Venue,
+)
 from ledfx.devices import DeviceManager
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.scenes import SceneManager
+from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.virtuals_core import add_virtual, install_virtuals, no_render
@@ -47,6 +53,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "preset_id": "reset",
     "scene_id": "party",
     "server_id": "kitchen",
+    "venue_id": "stage",
 }
 
 # The only calls a GET may make on the fake core (the last name of each
@@ -129,6 +136,8 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
             "gone": {"type": "gone", "config": {"x": 1}},
         },
     )
+    core.config.venues = {"stage": Venue(name="Stage")}
+    core.venues = VenueManager(core)
     rainbow = {"type": "rainbow", "preset": "reset"}
     party = {"name": "Party", "virtuals": {"dj bird": rainbow}}
     core.config.scenes = {"party": Scene.model_validate(party)}
@@ -218,6 +227,8 @@ def test_layer_get_routes_are_discovered() -> None:
         "/sendspin-servers",
         "/sendspin-servers/{server_id}",
         "/now-playing",
+        "/venues",
+        "/venues/{venue_id}",
     } <= {spec.path for spec in GET_ROUTES}
 
 

@@ -268,6 +268,10 @@ class Virtual(BaseModel):
     streaming: bool
     last_effect: str | None
     effect: EffectState | UnknownPlugin | None
+    color_override: str | None = Field(
+        description="The colour or gradient of the venue's pad that recolours "
+        "this virtual, or null"
+    )
 
     @classmethod
     def of(cls, virtual: "VirtualObject") -> Self:
@@ -285,6 +289,7 @@ class Virtual(BaseModel):
             streaming=virtual.streaming,
             last_effect=entry.last_effect if entry is not None else None,
             effect=current_effect(virtual),
+            color_override=virtual.color_override,
         )
 
 
