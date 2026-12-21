@@ -15,15 +15,18 @@ from collections.abc import AsyncIterator, Iterable, Iterator
 from pathlib import Path
 
 from ledfx.configuration.lenient import lenient_validate
+from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     run_migrations,
     schema_version_on_disk,
 )
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
+from ledfx.configuration.migrations.v6 import recovery_with_new_ids
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
-from ledfx.consts import LEGACY_CONFIGURATION_VERSION
-from ledfx.fsutil import fsync_directory
+from ledfx.consts import LEGACY_CONFIGURATION_VERSION, SILENCE_RECOVERY_FILE_NAME
+from ledfx.fsutil import fsync_directory, write_atomically
 from ledfx.loop_thread import assert_loop_thread, on_loop_thread
 
 _LOGGER = logging.getLogger(__name__)
@@ -213,12 +216,15 @@ class ConfigStore:
         version = schema_version_on_disk(raw)
         migrated = False
         backup_failed = False
+        backup: str | None = None
+        report = MigrationReport()
         if version > CURRENT_SCHEMA_VERSION:
             backup_failed = store.backup("DOWNGRADE") is None
         elif version < CURRENT_SCHEMA_VERSION:
-            backup_failed = store.backup("VERSION") is None
+            backup = store.backup("VERSION")
+            backup_failed = backup is None
             try:
-                raw = run_migrations(raw, version)
+                raw = run_migrations(raw, version, report)
             except Exception as err:  # nothing may reach disk after a failed migration
                 _LOGGER.exception("Config migration failed.")
                 store._enter_safe_mode(
@@ -239,6 +245,8 @@ class ConfigStore:
             store._enter_safe_mode(None, "config.json is not a LedFx config")
             return store
         store.data = config
+        if not backup_failed and not report.is_empty:
+            store._store_report(report, version, backup)
         # No VERSION/DOWNGRADE backup was taken, and the rewrite below drops the
         # invalid entries; keep the original file first. That includes values
         # whose quarantine record could not be written: the file is then their
@@ -268,6 +276,37 @@ class ConfigStore:
             "a config is imported or the config is reset.",
             message,
         )
+
+    def _store_report(
+        self, report: MigrationReport, from_version: int, backup: str | None
+    ) -> None:
+        """Write the report of the migration at load, and give the silence
+        scene's file the new ids. Without them on disk, config.json must not
+        change either: the next start migrates it again, to the same ids."""
+        try:
+            self.data.migration_report = write_report(
+                self.config_dir, report, from_version, backup
+            )
+            self._migrate_silence_recovery(report)
+        except (OSError, ValueError) as err:
+            self.error = (
+                f"The report of the config upgrade could not be written ({err}); "
+                "changes will not be saved"
+            )
+            _LOGGER.error(self.error)
+
+    def _migrate_silence_recovery(self, report: MigrationReport) -> None:
+        """A file that can't be read stays, for SilenceSceneController to
+        report."""
+        path = os.path.join(self.config_dir, SILENCE_RECOVERY_FILE_NAME)
+        try:
+            with open(path, encoding="utf-8") as file:
+                snapshot = json.load(file)
+        except (FileNotFoundError, ValueError):
+            return
+        migrated = recovery_with_new_ids(snapshot, report.ids)
+        if migrated != snapshot:
+            write_atomically(path, json.dumps(migrated, separators=(",", ":")))
 
     # ---- side files ----------------------------------------------------
     def backup(self, reason: str) -> str | None:

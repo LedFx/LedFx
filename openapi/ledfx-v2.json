@@ -147,6 +147,67 @@
         "title": "Calibration",
         "type": "object"
       },
+      "ChangedIds": {
+        "description": "The new id of each thing by its old one. One that isn't here kept its id.",
+        "properties": {
+          "devices": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Devices",
+            "type": "object"
+          },
+          "integrations": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Integrations",
+            "type": "object"
+          },
+          "playlists": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Playlists",
+            "type": "object"
+          },
+          "scenes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Scenes",
+            "type": "object"
+          },
+          "user_presets": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "description": "By effect type.",
+            "title": "User Presets",
+            "type": "object"
+          },
+          "virtuals": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Virtuals",
+            "type": "object"
+          }
+        },
+        "required": [
+          "devices",
+          "virtuals",
+          "scenes",
+          "playlists",
+          "integrations",
+          "user_presets"
+        ],
+        "title": "ChangedIds",
+        "type": "object"
+      },
       "ClearEffects": {
         "additionalProperties": false,
         "description": "POST /virtuals/clear-effects: blank these virtuals (default: all).",
@@ -11441,6 +11502,129 @@
         "title": "Highlight",
         "type": "object"
       },
+      "KeptReference": {
+        "description": "A reference that names nothing, and stays.",
+        "properties": {
+          "path": {
+            "description": "Where it was in the old config.json.",
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Null when it is too long for an id.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "path",
+          "reason"
+        ],
+        "title": "KeptReference",
+        "type": "object"
+      },
+      "MigrationReport": {
+        "description": "What the last update of LedFx changed in the config.",
+        "properties": {
+          "acknowledged": {
+            "description": "Whether the user has seen it.",
+            "title": "Acknowledged",
+            "type": "boolean"
+          },
+          "backup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file, beside config.json, that holds the old config.",
+            "title": "Backup"
+          },
+          "created": {
+            "description": "When, in ISO 8601. It tells one report from another.",
+            "title": "Created",
+            "type": "string"
+          },
+          "from": {
+            "description": "The old schema version.",
+            "title": "From",
+            "type": "integer"
+          },
+          "ids": {
+            "$ref": "#/components/schemas/ChangedIds"
+          },
+          "kept": {
+            "items": {
+              "$ref": "#/components/schemas/KeptReference"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/RemovedReference"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "renamed": {
+            "items": {
+              "$ref": "#/components/schemas/RenamedThing"
+            },
+            "title": "Renamed",
+            "type": "array"
+          },
+          "to": {
+            "description": "The new schema version.",
+            "title": "To",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "created",
+          "backup",
+          "acknowledged",
+          "ids",
+          "renamed",
+          "removed",
+          "kept"
+        ],
+        "title": "MigrationReport",
+        "type": "object"
+      },
+      "MigrationReportUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /system/migration-report.",
+        "properties": {
+          "acknowledged": {
+            "const": true,
+            "title": "Acknowledged",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "acknowledged"
+        ],
+        "title": "MigrationReportUpdate",
+        "type": "object"
+      },
       "Oneshot": {
         "additionalProperties": false,
         "description": "A flash: ramp up, hold, fade out (milliseconds).",
@@ -11563,6 +11747,64 @@
           "type"
         ],
         "title": "ProblemDetailError",
+        "type": "object"
+      },
+      "RemovedReference": {
+        "description": "An entry or a reference that is gone.",
+        "properties": {
+          "path": {
+            "description": "Where it was in the old config.json.",
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "reason"
+        ],
+        "title": "RemovedReference",
+        "type": "object"
+      },
+      "RenamedThing": {
+        "description": "A thing that got another name.",
+        "properties": {
+          "from": {
+            "title": "From",
+            "type": "string"
+          },
+          "id": {
+            "description": "Its new id.",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "device",
+              "virtual",
+              "scene",
+              "user_preset",
+              "playlist",
+              "integration"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "from",
+          "to"
+        ],
+        "title": "RenamedThing",
         "type": "object"
       },
       "SetEffectAll": {
@@ -12878,6 +13120,175 @@
           }
         },
         "summary": "Get the server's name, version and API versions.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/migration-report": {
+      "get": {
+        "description": "It has the new id of each thing by its old one, the names that changed,\nand the references that were removed, or kept although they name nothing.\nA client that stores ids, such as a browser with its own order of the\nvirtuals, changes them to the new ones once per report.",
+        "operationId": "get_migration_report",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MigrationReport"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get what the last update of LedFx changed in the config, or null.",
+        "tags": [
+          "system"
+        ]
+      },
+      "patch": {
+        "description": "Clients then show no message about it. The report itself stays, because\nevery browser needs it for the ids it stores. Without a report this is a\n409.",
+        "operationId": "update_migration_report",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationReportUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Remember that the user has seen the report.",
         "tags": [
           "system"
         ]

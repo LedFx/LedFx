@@ -7,11 +7,13 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, ClassVar
 
 from ledfx.configuration.lenient import lenient_validate
+from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     run_migrations,
     schema_version_of,
 )
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import (
     LedFxConfig,
@@ -29,6 +31,7 @@ _LOGGER = logging.getLogger(__name__)
 
 RESTART_EXIT_CODE = 4
 NOT_A_CONFIG = "Imported config is not a LedFx config."
+WRITE_FAILED = "Could not write config.json; nothing was changed."
 
 
 class ConfigNotWritten(LedFxError):
@@ -150,7 +153,8 @@ class Settings:
     async def import_config(self, raw: object) -> None:
         """Replace the whole config with raw, a config LedFx exported, and
         restart LedFx. A config of an older version is migrated; a value that
-        is not valid takes its default. Leaves safe mode.
+        is not valid takes its default. What the migration changed is in a
+        report of its own. Leaves safe mode.
 
         Raises Invalid for what is not a config, or one of a newer version;
         MigrationFailed; ConfigNotWritten."""
@@ -162,43 +166,63 @@ class Settings:
                 "This config is from a newer version of LedFx;"
                 " update LedFx to import it."
             )
-        migrated = _migrated(raw)
+        from_version = schema_version_of(raw)
+        report = MigrationReport()
+        # It names a report of the LedFx that the file comes from.
+        raw.pop("migration_report", None)
+        migrated = _migrated(raw, from_version, report)
         strip_envelope(migrated)
         config = lenient_validate(
             LedFxConfig, migrated, "import", self._ledfx.config_store.quarantine
         )
         if config is None:
             raise Invalid(NOT_A_CONFIG)
-        await self._replace(config, "IMPORT")
+        backup = self._back_up("IMPORT")
+        if not report.is_empty:
+            try:
+                config.migration_report = write_report(
+                    self._ledfx.config_store.config_dir, report, from_version, backup
+                )
+            except (OSError, ValueError) as err:
+                _LOGGER.exception("Could not write the migration report")
+                raise ConfigNotWritten(WRITE_FAILED) from err
+        await self._replace(config)
 
     async def reset(self) -> None:
         """Bring every setting back to its default, without any device,
         virtual or scene, and restart LedFx. Leaves safe mode. Raises
         ConfigNotWritten."""
-        await self._replace(LedFxConfig(), "DELETE")
+        self._back_up("DELETE")
+        await self._replace(LedFxConfig())
 
-    async def _replace(self, config: LedFxConfig, backup_reason: str) -> None:
-        """Back up config.json, write config in its place and restart LedFx,
-        which runs on the old config until then."""
+    def _back_up(self, reason: str) -> str | None:
+        """Copy config.json, and return the path of the copy, or None when
+        there is nothing to copy."""
         store = self._ledfx.config_store
+        if not os.path.exists(store.path):
+            return None
+        backup = store.backup(reason)
         # An unreadable config.json can't be copied (load already tried); an
         # import or a reset is how safe mode recovers from it, so go ahead.
-        if (
-            os.path.exists(store.path)
-            and store.backup(backup_reason) is None
-            and not store.unreadable
-        ):
+        if backup is None and not store.unreadable:
             raise ConfigNotWritten(
                 "Could not back up config.json; nothing was changed."
             )
-        if not await store.replace(config):
-            raise ConfigNotWritten("Could not write config.json; nothing was changed.")
+        return backup
+
+    async def _replace(self, config: LedFxConfig) -> None:
+        """Write config to config.json and restart LedFx, which runs on the
+        old config until then."""
+        if not await self._ledfx.config_store.replace(config):
+            raise ConfigNotWritten(WRITE_FAILED)
         self._ledfx.loop.call_soon_threadsafe(self._ledfx.stop, RESTART_EXIT_CODE)
 
 
-def _migrated(raw: dict[str, object]) -> dict[str, object]:
+def _migrated(
+    raw: dict[str, object], from_version: int, report: MigrationReport
+) -> dict[str, object]:
     try:
-        return run_migrations(raw)
+        return run_migrations(raw, from_version, report)
     except Exception as err:
         failed_at = traceback.extract_tb(err.__traceback__)[-1]
         _LOGGER.error(

@@ -14,6 +14,7 @@ from audio_hotplug import create_monitor
 
 from ledfx.audio_service import AudioService
 from ledfx.configuration.fields import register_enum_source
+from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.store import ConfigStore, backup_config_file
@@ -95,6 +96,7 @@ class LedFxCore:
 
         self.config_store = ConfigStore.load(config_dir)
         self.venues = VenueManager(self)
+        self.migration_reports = MigrationReports(self)
         if not self.config.instance_id:
             self.config.instance_id = str(uuid.uuid4())
         self.settings = Settings(self)
