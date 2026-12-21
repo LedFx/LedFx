@@ -305,6 +305,28 @@ def test_the_bass_coming_back_after_a_breakdown_is_the_drop(
     assert not effect.drop_look  # the bass has gone again
 
 
+def test_bass_after_a_while_of_music_without_it_is_a_drop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    effect = _effect(monkeypatch)
+    _song(effect, (0.0, 60))  # silence: no music yet
+
+    def no_bass(filtered: bool, size: int) -> np.ndarray:
+        return np.r_[np.zeros(4), np.full(size - 4, 0.1)]
+
+    effect.melbank = no_bass
+    _run(effect, _data(None), 300)  # five seconds of music with no bass
+    assert not effect.drop_look
+    hit = _song(effect, (0.5, 3)).copy()
+    assert effect.drop_look and hit.min(-1).mean() > 100  # the shockwave
+
+
+def test_bass_from_the_start_is_no_drop(monkeypatch: pytest.MonkeyPatch) -> None:
+    effect = _effect(monkeypatch)
+    _song(effect, (0.0, 60), (0.5, 300))
+    assert not effect.drop_look
+
+
 def test_a_bass_hit_that_does_not_stay_is_no_drop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -103,6 +103,7 @@ class DropPulse(AudioReactiveEffect):
         self.tense_s = 0.0  # how long a breakdown or build has lasted
         self.bass = 0.0  # the bass over its running level, 0 to 1
         self.build = 0.0  # how far a build has come, 0 to 1
+        self.playing_s = 0.0  # how long the music has been playing
         self.color_i = 0
         self.beat_period = 0.5
         self.last_beat = 0.0
@@ -145,8 +146,15 @@ class DropPulse(AudioReactiveEffect):
         # the bass over its running level: about 1 on a drop's kick, 0 between them
         over = (self.low_fast - self.low_slow) / max(2 * self.low_peak, MIN_BASS)
         self.bass = float(np.clip(over, 0.0, 1.0))
+        self.playing_s = self.playing_s + dt if energy > MIN_BASS else 0.0
         heard = self.low_peak > MIN_BASS
-        reduced = heard and self.low_slow < REDUCED * self.low_peak
+        # music for a while without bass yet (a song or set heard from its
+        # breakdown) counts as a breakdown too
+        reduced = (
+            self.low_slow < REDUCED * self.low_peak
+            if heard
+            else self.playing_s > 2 * STARVED_S
+        )
         starved = heard and self.low_slow < STARVED * self.low_peak
         self.starved_s = self.starved_s + dt if starved else 0.0
         tense = reduced or self.section in (SECTION_BREAKDOWN, SECTION_BUILDUP)
