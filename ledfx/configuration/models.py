@@ -23,6 +23,7 @@ from typing_extensions import override
 from ledfx.color import validate_color, validate_color_or_gradient
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
+    X_ENUM_SOURCE,
     X_LEGACY,
     X_LEGACY_SOURCE,
     X_OMIT_DEFAULT,
@@ -134,6 +135,16 @@ class AudioInputConfig(LedFxModel):
     min_volume: CoercedFloat = Field(0.2, ge=0.0, le=1.0)
     audio_device: AudioDeviceIndex = None
     audio_device_name: str = Field("", json_schema_extra=_RO)
+    # Which of the inputs with that name (ledfx/audio_inputs.py). None in a
+    # config from before the ids. v1 doesn't show it (V2_ONLY_SETTINGS).
+    audio_device_id: str | None = Field(
+        None,
+        description="The id of an audio input in GET /audio/devices, or null for the default one",
+        json_schema_extra={
+            X_ENUM_SOURCE: "audio_devices",
+            X_LEGACY: {"omit": True},
+        },
+    )
     delay_ms: CoercedInt = Field(
         0,
         ge=0,

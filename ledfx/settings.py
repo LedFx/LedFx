@@ -19,6 +19,7 @@ from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import (
     RESTART_FIELDS,
+    AudioConfig,
     LedFxConfig,
     WledPreferences,
     replace_model,
@@ -158,6 +159,11 @@ class Settings:
             if "audio_device" in audio:
                 audio["audio_device_name"] = self._device_name(audio["audio_device"])
             candidate.audio = replace_model(config.audio, **audio)
+            if "audio_device" in audio:
+                # Not in audio, which v1's event of the change shows.
+                candidate.audio = replace_model(
+                    candidate.audio, audio_device_id=self._device_id(candidate.audio)
+                )
         if silence_scene:
             candidate.silence_scene = replace_model(
                 config.silence_scene, **silence_scene
@@ -212,6 +218,12 @@ class Settings:
         if not isinstance(device, int):
             return ""
         return self._ledfx.audio_service.device_name(device)
+
+    def _device_id(self, audio: AudioConfig) -> str | None:
+        """The id stored with an audio device's index."""
+        if audio.audio_device is None:
+            return None
+        return self._ledfx.audio_service.device_id(audio.audio_device)
 
     async def import_config(
         self, raw: object, *, take_access_settings: bool
