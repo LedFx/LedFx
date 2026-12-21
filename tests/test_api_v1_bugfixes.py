@@ -36,12 +36,12 @@ from ledfx.color import (
 )
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.spotify import Spotify
+from ledfx.palette import Palette
 from ledfx.playlists import PlaylistManager
 from ledfx.power import MAX_STOP_DELAY_S
 from ledfx.presets import ledfx_presets
 from ledfx.scenes import SceneManager
 from ledfx.updates import UpdateCheck
-from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_api_validation_responses import _call, _reason, _request
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
@@ -149,7 +149,7 @@ async def test_built_in_presets_are_read_only(
 
 def _with_colors() -> MagicMock:
     ledfx = fake_ledfx({"user_colors": {"mine": "#010203"}})
-    ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
+    ledfx.palette = Palette(ledfx)
     return ledfx
 
 
@@ -210,22 +210,18 @@ async def test_colors_post_of_a_built_in_name_fails() -> None:
     assert "new" not in ledfx.config.user_colors
 
 
+async def test_colors_post_takes_a_colour_as_a_list() -> None:
+    ledfx = _with_colors()
+    await _call(ColorEndpoint(ledfx), "POST", {"listed": [1, 2, 3]})
+    assert ledfx.config.user_colors["listed"] == "#010203"
+
+
 async def test_colors_post_of_an_invalid_value_is_an_invalid_request() -> None:
     ledfx = _with_colors()
     status, reply = await _call(ColorEndpoint(ledfx), "POST", {"bad": "not-a-color"})
     assert status == 200
     assert _reason(reply) == "bad is not a valid color or gradient"
     assert "bad" not in ledfx.config.user_gradients
-
-
-def test_user_default_collection_refuses_to_touch_built_ins() -> None:
-    colors = _with_colors().colors
-    with pytest.raises(ValueError, match="built-in color"):
-        colors[BUILTIN_COLOR] = "#000000"
-    with pytest.raises(ValueError, match="built-in color"):
-        del colors[BUILTIN_COLOR]
-    with pytest.raises(KeyError):
-        del colors["ghost"]
 
 
 def _tool_virtual() -> tuple[MagicMock, MagicMock]:

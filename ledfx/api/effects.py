@@ -123,7 +123,9 @@ class EffectsEndpoint(RestEndpoint):
                         raise TypeError("must be a string")
                     # v1-compat: the manager resolves it again; this keeps v1's
                     # error order and text.
-                    resolve_gradient(value, self._ledfx.gradients)
+                    resolve_gradient(
+                        value, self._ledfx.palette.gradients.values_by_name()
+                    )
                     update = replace(update, gradient=value)
                 elif key in ("flip", "mirror"):
                     # v1-compat: "toggle" is not a manager value; it is resolved

@@ -1,6 +1,8 @@
 import itertools
 import logging
 from collections import namedtuple
+from collections.abc import Collection, Mapping
+from typing import TypedDict
 
 import numpy as np
 from numpy.typing import NDArray
@@ -411,50 +413,33 @@ def validate_color_or_gradient(value: str) -> str:
     return value
 
 
-def resolve_gradient(value: str, gradients_collection) -> tuple[str, Gradient | None]:
-    """Resolve a gradient input into a config string and an optional parsed Gradient.
+def resolve_gradient(
+    value: str, gradients: Mapping[str, str]
+) -> tuple[str, Gradient | RGB]:
+    """The text to store for a gradient a user asked for, and the gradient.
 
     Args:
-        value: user input (preset name or inline gradient string)
-        gradients_collection: collection object exposing get_all() and __getitem__()
-
-    Returns:
-        (config_string, parsed_gradient_or_None)
+        value: the name of a gradient, or its CSS. A single colour works too.
+        gradients: the CSS of each saved and built-in gradient, by name.
 
     Raises:
-        ValueError: if the inline gradient is invalid.
+        ValueError: if value is not a name, and does not parse.
     """
-    trimmed = value.strip()
+    asked_for = value.strip()
+    text = gradients.get(asked_for, asked_for)
+    return text, parse_gradient(text)
 
-    # prefer user gradients over builtins for the stored config string
-    defaults, user_vals = gradients_collection.get_all()
-    raw_gradient = user_vals.get(trimmed) or defaults.get(trimmed)
 
-    if raw_gradient:
-        config_string = raw_gradient
-    else:
-        # validate inline gradient string, will raise if invalid
-        validate_gradient(trimmed)
-        config_string = trimmed
+class ColorGroup(TypedDict):
+    """Colour settings that get the same colour of a gradient."""
 
-    # Resolve parsed gradient for sampling: prefer collection lookup
-    parsed = None
-    try:
-        parsed = gradients_collection[trimmed]
-    except Exception:  # noqa: BLE001
-        try:
-            parsed = parse_gradient(trimmed)
-        except Exception as e:  # noqa: BLE001
-            _LOGGER.warning("Failed to parse gradient %s: %s", trimmed, e)
-            parsed = None
-
-    return config_string, parsed
+    # The position on the gradient (0.0-1.0), or None to leave them alone.
+    value: float | None
+    keys: list[str]
 
 
 # Color group definitions for applying global color settings to effects.
-# ``value`` is the normalised position on the gradient (0.0–1.0) used for
-# sampling, or ``None`` when sampling is not applicable.
-COLOR_GROUPS = [
+COLOR_GROUPS: list[ColorGroup] = [
     {
         "value": 0.0,
         "keys": [
@@ -504,45 +489,38 @@ COLOR_GROUPS = [
 
 def build_gradient_config(
     gradient_input: str,
-    gradients_collection,
-    skip_keys: set | None = None,
-) -> dict:
-    """Resolve a gradient and sample color groups into a config update dict.
+    gradients: Mapping[str, str],
+    skip_keys: Collection[str] = (),
+) -> dict[str, str]:
+    """The settings that give an effect a gradient, and the colours sampled
+    from it.
 
     Args:
-        gradient_input: gradient preset name or inline gradient string.
-        gradients_collection: collection exposing get_all() and __getitem__().
-        skip_keys: optional set of config keys to leave untouched
-            (e.g. keys the caller explicitly provided).
-
-    Returns:
-        A dict with ``"gradient"`` and any sampled color-group keys.
+        gradient_input: the name of a gradient, or its CSS.
+        gradients: the CSS of each saved and built-in gradient, by name.
+        skip_keys: settings to leave out (e.g. those the caller gives itself).
 
     Raises:
         ValueError: if the gradient cannot be resolved.
     """
-    config_val, parsed_gradient = resolve_gradient(gradient_input, gradients_collection)
-    config_updates: dict = {"gradient": config_val}
-
-    if parsed_gradient is not None:
-        for group in COLOR_GROUPS:
-            if group["value"] is None:
-                continue
-            try:
-                color_at_pos = get_color_at_position(parsed_gradient, group["value"])
-            except Exception as exc:  # noqa: BLE001
-                _LOGGER.warning(
-                    "Failed to sample gradient at %s: %s",
-                    group["value"],
-                    exc,
-                )
-                continue
-            for color_key in group["keys"]:
-                if skip_keys and color_key in skip_keys:
-                    continue
-                config_updates[color_key] = color_at_pos
-
-    return config_updates
+    text, gradient = resolve_gradient(gradient_input, gradients)
+    changes = {"gradient": text}
+    for group in COLOR_GROUPS:
+        if group["value"] is None:
+            continue
+        try:
+            color_at_pos = get_color_at_position(gradient, group["value"])
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning(
+                "Failed to sample gradient at %s: %s",
+                group["value"],
+                exc,
+            )
+            continue
+        for color_key in group["keys"]:
+            if color_key not in skip_keys:
+                changes[color_key] = color_at_pos
+    return changes
 
 
 LEDFX_COLORS = {

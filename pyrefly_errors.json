@@ -225,13 +225,6 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "ledfx/api/colors_delete.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `color_id`",
-      "severity": "error"
-    },
-    {
       "column": 25,
       "path": "ledfx/api/device.py",
       "name": "implicit-any-parameter",
@@ -1037,48 +1030,6 @@
       "severity": "error"
     },
     {
-      "column": 34,
-      "path": "ledfx/color.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_gradient` is missing an annotation for parameter `gradients_collection`",
-      "severity": "error"
-    },
-    {
-      "column": 12,
-      "path": "ledfx/color.py",
-      "name": "bad-return",
-      "concise_description": "Returned type `tuple[str | Unknown, Gradient | RGB | Unknown | None]` is not assignable to declared return type `tuple[str, Gradient | None]`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/color.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`build_gradient_config` is missing an annotation for parameter `gradients_collection`",
-      "severity": "error"
-    },
-    {
-      "column": 16,
-      "path": "ledfx/color.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_T` for generic class `set[_T]`",
-      "severity": "error"
-    },
-    {
-      "column": 6,
-      "path": "ledfx/color.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 6,
-      "path": "ledfx/color.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
       "column": 21,
       "path": "ledfx/color.py",
       "name": "implicit-any-type-argument",
@@ -1090,27 +1041,6 @@
       "path": "ledfx/color.py",
       "name": "implicit-any-type-argument",
       "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 71,
-      "path": "ledfx/color.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `float | list[str]` is not assignable to parameter `position` with type `float` in function `get_color_at_position`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/color.py",
-      "name": "not-iterable",
-      "concise_description": "Type `float` is not iterable",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/color.py",
-      "name": "not-iterable",
-      "concise_description": "Type `None` is not iterable",
       "severity": "error"
     },
     {
@@ -12934,48 +12864,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 19,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 19,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/utils.py",
-      "name": "not-a-type",
-      "concise_description": "Expected a type form, got instance of `(obj: object, /) -> TypeIs[(...) -> object]`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-lambda",
-      "concise_description": "Type of lambda parameter `x` is unknown",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/utils.py",
-      "name": "not-a-type",
-      "concise_description": "Expected a type form, got instance of `(obj: object, /) -> TypeIs[(...) -> object]`",
-      "severity": "error"
-    },
-    {
-      "column": 35,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-lambda",
-      "concise_description": "Type of lambda parameter `x` is unknown",
       "severity": "error"
     },
     {

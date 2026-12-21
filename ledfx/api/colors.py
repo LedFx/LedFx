@@ -9,25 +9,17 @@ from ledfx.api.v1_compat import v1_color
 from ledfx.color import validate_gradient
 
 if TYPE_CHECKING:
-    from ledfx.core import LedFxCore
-    from ledfx.utils import UserDefaultCollection
+    from ledfx.palette import Palette, PaletteEntries
 
 _LOGGER = logging.getLogger(__name__)
 
 
-def _deletable(collection: "UserDefaultCollection", key: str) -> bool:
-    # An old config can hold a user entry named like a built-in of the same
-    # collection; that name is still the built-in and cannot be deleted.
-    builtin, user = collection.get_all()
-    return key in user and key not in builtin
-
-
-def deletion_error(ledfx: "LedFxCore", key: str) -> str | None:
+def deletion_error(palette: "Palette", key: str) -> str | None:
     """Why a color or gradient cannot be deleted, or None if it can."""
-    collections = (ledfx.colors, ledfx.gradients)
-    if any(_deletable(c, key) for c in collections):
+    sections = (palette.colors, palette.gradients)
+    if any(entries.is_users_own(key) for entries in sections):
         return None
-    if any(key in c.get_all()[0] for c in collections):
+    if any(key in entries.built_in for entries in sections):
         return f"Cannot delete built-in color or gradient: {key}"
     return f"Color or gradient {key} not found"
 
@@ -44,11 +36,16 @@ class ColorEndpoint(RestEndpoint):
         Returns:
             web.Response: The response containing the colors and gradients.
         """
+        palette = self._ledfx.palette
         response = {
-            "colors": dict(zip(("builtin", "user"), self._ledfx.colors.get_all())),
-            "gradients": dict(
-                zip(("builtin", "user"), self._ledfx.gradients.get_all())
-            ),
+            "colors": {
+                "builtin": palette.colors.built_in,
+                "user": palette.colors.own,
+            },
+            "gradients": {
+                "builtin": palette.gradients.built_in,
+                "user": palette.gradients.own,
+            },
         }
         return await self.bare_request_success(response)
 
@@ -74,13 +71,14 @@ class ColorEndpoint(RestEndpoint):
                 "Request body must be a JSON list of color names"
             )
 
+        palette = self._ledfx.palette
         for key in data:
-            if reason := deletion_error(self._ledfx, key):
+            if reason := deletion_error(palette, key):
                 return await self.invalid_request(reason)
         for key in data:
-            for collection in (self._ledfx.colors, self._ledfx.gradients):
-                if _deletable(collection, key):
-                    del collection[key]
+            for entries in (palette.colors, palette.gradients):
+                if entries.is_users_own(key):
+                    entries.delete(key)
 
         keys_str = ", ".join(data)
         return await self.request_success("success", f"Deleted {keys_str}")
@@ -115,28 +113,26 @@ class ColorEndpoint(RestEndpoint):
             return await self.invalid_request("Required attribute was not provided")
 
         # Check every entry first, so a rejected request saves nothing.
-        staged = []
+        palette = self._ledfx.palette
+        staged: list[tuple[PaletteEntries, str, str]] = []
         for key, val in data.items():
+            entries: PaletteEntries
             try:
                 # v1-compat: a colour may be an [r, g, b] list.
-                # The collection normalises it once.
-                v1_color(val)
-                collection, noun = self._ledfx.colors, "color"
+                value = v1_color(val)
+                entries = palette.colors
             except ValueError:
                 try:
-                    validate_gradient(val)
+                    value = validate_gradient(val)
                 except ValueError:
                     return await self.invalid_request(
                         f"{key} is not a valid color or gradient"
                     )
-                collection, noun = self._ledfx.gradients, "gradient"
-            if key in collection.get_all()[0]:
-                return await self.invalid_request(
-                    f"Cannot overwrite built-in {noun}: {key}"
-                )
-            staged.append((collection, key, val))
-        for collection, key, val in staged:
-            collection[key] = val
+                entries = palette.gradients
+            entries.ensure_not_built_in(key)
+            staged.append((entries, key, value))
+        for entries, key, value in staged:
+            entries.save(key, value)
 
         keys_str = ", ".join(data)
         return await self.request_success("success", f"Saved {keys_str}")

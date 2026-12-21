@@ -3475,7 +3475,9 @@ class VirtualManager:
             try:
                 changes.update(
                     build_gradient_config(
-                        value, self._ledfx.gradients, skip_keys=set(given)
+                        value,
+                        self._ledfx.palette.gradients.values_by_name(),
+                        skip_keys=set(given),
                     )
                 )
             except ValueError as err:
