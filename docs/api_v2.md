@@ -283,10 +283,12 @@ Behaviour worth knowing:
   ports). It lists the others in `secrets_to_enter`, for the user to enter again.
   Of a device or integration whose type is not installed, the export leaves out
   the whole `config`, as LedFx can't tell what is secret in it.
-- An import never changes who may reach LedFx. It keeps LedFx's own `host`,
+- An import never lets anyone new reach LedFx. It keeps LedFx's own `host`,
   `allowed_origins`, `allowed_hosts` and `allow_null_origin`, and
   `settings_kept` names those in which the file differs. `PATCH /config` changes
-  them.
+  them. When `config.json` did not load, LedFx's own `host` is the default, which
+  the whole network can reach. So it then takes the file's `host` if that is a
+  loopback address, such as `127.0.0.1`.
 - An import brings the file's integrations, with the servers they connect to, such
   as an MQTT broker. LedFx connects to the enabled ones when it restarts, so a
   client should warn the user about a file from someone else.

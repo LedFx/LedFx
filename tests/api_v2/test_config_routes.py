@@ -439,6 +439,49 @@ async def test_there_is_no_export_of_a_config_that_did_not_load(
     assert (await client.get(f"{CONFIG}/export")).status == 200
 
 
+@pytest.mark.parametrize(
+    ("host", "after"),
+    [
+        ("127.0.0.1", "127.0.0.1"),
+        ("127.0.0.2", "127.0.0.2"),
+        ("::1", "::1"),
+        ("localhost", "localhost"),
+        ("192.0.2.1", "0.0.0.0"),
+        ("127.0.0.1.elsewhere.example", "0.0.0.0"),
+        ("localhost.elsewhere.example", "0.0.0.0"),
+    ],
+)
+async def test_an_import_keeps_ledfx_to_its_own_computer_after_a_failed_load(
+    serve_core: ServeCore, tmp_path: Path, host: str, after: str
+) -> None:
+    """What LedFx would keep is the default, which lets the whole network in.
+    A loopback address only narrows that."""
+    (tmp_path / "config.json").write_text("{")
+    core = fake_ledfx()
+    give_real_store(core, tmp_path)
+    client = await serve_core(core)
+
+    resp = await client.post(f"{CONFIG}/import", json={**OPEN_TO_ALL, "host": host})
+
+    assert resp.status == 202
+    others = ["allowed_origins", "allowed_hosts", "allow_null_origin"]
+    kept = others if after == host else ["host", *others]
+    assert (await resp.json())["settings_kept"] == kept
+    config = ConfigStore.load(str(tmp_path)).data
+    assert config.host == after
+    assert (config.allowed_origins, config.allowed_hosts) == ([], [])
+    assert config.allow_null_origin is False
+
+
+async def test_an_import_does_not_take_a_loopback_host_over_ledfx_own(
+    v2_client: Client,
+) -> None:
+    resp = await v2_client.post(f"{CONFIG}/import", json={"host": "127.0.0.1"})
+
+    assert (await resp.json())["settings_kept"] == ["host"]
+    assert stored(v2_client).host == "0.0.0.0"
+
+
 async def test_a_config_that_only_cannot_be_saved_can_be_exported(
     v2_client: Client,
 ) -> None:
