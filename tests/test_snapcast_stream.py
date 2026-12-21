@@ -251,6 +251,7 @@ class FakeSnapserver:
 
 class Recorder:
     def __init__(self) -> None:
+        self.started = time.monotonic()  # just before the stream starts
         self.calls: list[tuple[float, int, float]] = []
 
     def __call__(
@@ -399,7 +400,11 @@ class TestSnapcastStream:
 
             _, recorder = run_stream(server, 20, until=past_the_tone)
         assert recorder.loud() == []
-        # silence keeps flowing so effects settle rather than freeze
+        # Silence comes 0.25 s after the stream starts, and keeps flowing, so
+        # effects settle rather than freeze. The rest of the second is room for
+        # a busy machine.
+        first_silence = recorder.calls[0][0] - recorder.started
+        assert first_silence < 1.0
         assert len(recorder.calls) > 40
         assert all(c[2] == 0 for c in recorder.calls)
 
