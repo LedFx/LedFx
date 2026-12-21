@@ -328,9 +328,8 @@ class SnapcastAudioStream:
             self.config.get("client_name", DEFAULT_CLIENT_NAME),
             self._client_id,
         )
-        reader, writer = await asyncio.wait_for(
-            asyncio.open_connection(host, port), self.CONNECT_TIMEOUT
-        )
+        async with asyncio.timeout(self.CONNECT_TIMEOUT):
+            reader, writer = await asyncio.open_connection(host, port)
         self._writer = writer
         self._reset_stream_state()
         own_tasks: list[asyncio.Task[None]] = []
@@ -370,17 +369,16 @@ class SnapcastAudioStream:
 
     async def _receive(self, reader: asyncio.StreamReader) -> None:
         """Handle the server's messages until the connection ends."""
+        # Not asyncio.wait_for: on Python 3.11 it drops a cancellation that
+        # comes as the data does, and this would go on reading.
         try:
             while self._active:
-                raw = await asyncio.wait_for(
-                    reader.readexactly(protocol.HEADER_SIZE),
-                    self.READ_TIMEOUT,
-                )
+                async with asyncio.timeout(self.READ_TIMEOUT):
+                    raw = await reader.readexactly(protocol.HEADER_SIZE)
                 header = protocol.decode_header(raw)
                 header.received = asyncio.get_running_loop().time()
-                payload = await asyncio.wait_for(
-                    reader.readexactly(header.size), self.READ_TIMEOUT
-                )
+                async with asyncio.timeout(self.READ_TIMEOUT):
+                    payload = await reader.readexactly(header.size)
                 self._handle_message(header, payload)
         except asyncio.IncompleteReadError as exc:
             raise ConnectionResetError("snapserver closed the connection") from exc
