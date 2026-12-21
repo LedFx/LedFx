@@ -22,6 +22,7 @@ from pydantic_core import PydanticCustomError, core_schema
 
 from ledfx import utils as _utils
 from ledfx.color import coerce_color, validate_gradient
+from ledfx.fsutil import escape_half_an_emoji
 
 X_ENUM_SOURCE = "x-ledfx-enum-source"
 X_REQUIRED = "x-ledfx-required"  # legacy: key listed as required although defaulted
@@ -251,7 +252,8 @@ def validate_ipv4(value: str) -> str:
     try:
         return str(ipaddress.IPv4Address(value))
     except ipaddress.AddressValueError as err:
-        raise ValueError(f"Invalid IPv4 address: {value}") from err
+        message = escape_half_an_emoji(f"Invalid IPv4 address: {value}")
+        raise ValueError(message) from err
 
 
 register_enum_source("fps", EnumSource(options=lambda: list(_utils.AVAILABLE_FPS)))

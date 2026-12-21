@@ -159,6 +159,21 @@ def test_safe_urlopen_within_limits_the_whole_download(
     assert time.monotonic() - started < 3
 
 
+@pytest.mark.parametrize("first", [b"", HEADERS + b"x"], ids=["no answer", "body"])
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_says_the_limit_when_the_socket_notices_first(
+    first: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The clock is coarse on Windows: it can show a moment left."""
+    monkeypatch.setattr(security_utils._Deadline, "passed", False)
+    with (
+        slow_server(first, b"") as port,
+        pytest.raises(TimeoutError, match=r"0\.3 s"),
+        safe_urlopen_within(0.3, f"http://127.0.0.1:{port}/a.png") as resp,
+    ):
+        resp.read()
+
+
 @pytest.fixture
 def server_tls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ssl.SSLContext:
     """For a server on 127.0.0.1 whose certificate the client trusts."""

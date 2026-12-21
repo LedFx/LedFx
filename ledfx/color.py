@@ -8,6 +8,8 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import ImageColor
 
+from ledfx.fsutil import escape_half_an_emoji
+
 _LOGGER = logging.getLogger(__name__)
 RGBA = namedtuple("RGBA", ("red", "green", "blue", "alpha"), defaults=(255,))
 RGB = namedtuple("RGB", ("red", "green", "blue"))
@@ -295,7 +297,7 @@ def parse_color(color: str | list[int] | tuple[int, ...]) -> RGB:
         return RGB(*ImageColor.getrgb(color))
     # OverflowError: a hex value too long for three bytes (#1000000).
     except (ValueError, AssertionError, OverflowError):
-        msg = f"Invalid color: {color}"
+        msg = escape_half_an_emoji(f"Invalid color: {color}")
         # _LOGGER.error(msg)
         raise ValueError(msg)
 
@@ -323,7 +325,7 @@ def parse_gradient(gradient: str):
             return func(gradient)
         except Exception:  # noqa: BLE001, S112
             continue
-    msg = f"Invalid gradient: {gradient}"
+    msg = escape_half_an_emoji(f"Invalid gradient: {gradient}")
     _LOGGER.warning(msg)
     raise ValueError(msg)
 
@@ -409,7 +411,7 @@ def validate_color_or_gradient(value: str) -> str:
     """
     parsed = parse_gradient(value)
     if isinstance(parsed, Gradient) and not parsed.colors:
-        raise ValueError(f"Gradient has no colours: {value}")
+        raise ValueError(escape_half_an_emoji(f"Gradient has no colours: {value}"))
     return value
 
 

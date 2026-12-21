@@ -429,7 +429,11 @@ class MQTT(Integration):
             try:
                 self._ledfx.scenes.activate(scene_id)
             except SafeMode as exc:
-                _LOGGER.debug("Scene %s not activated: %s", scene_id, exc)
+                _LOGGER.debug(
+                    "Scene %s not activated: %s",
+                    self._ledfx.scenes.log_name(scene_id),
+                    exc,
+                )
             # SET SCENE END
 
     @property

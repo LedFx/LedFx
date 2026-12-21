@@ -738,6 +738,21 @@ async def test_a_stored_setting_beyond_the_bounds_and_half_an_emoji_are_kept(
     assert (device.name, device.config.pixel_count) == (stored["name"], 8)
 
 
+async def test_half_an_emoji_in_a_key_stands_nothing_in_the_way(
+    v2_client: Client,
+) -> None:
+    """v2 doesn't show a setting it doesn't know, and keeps it."""
+    unknown = {"\ud83d": 1}
+    device = core_of(v2_client).devices.get(DESK)
+    device.update_config({"later": unknown})
+    read = await v2_client.get(f"{D}/{DESK}")
+    changed = await v2_client.patch(
+        f"{D}/{DESK}", json={"config": {"center_offset": 2}}
+    )
+    assert (read.status, changed.status) == (200, 200)
+    assert device.config.as_dict()["later"] == unknown
+
+
 async def test_a_stored_name_beyond_the_bound_is_kept(v2_client: Client) -> None:
     """Unlike center_offset, a device can't do without a name."""
     long_name = "a" * 200

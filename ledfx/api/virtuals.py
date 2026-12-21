@@ -90,7 +90,9 @@ class VirtualsEndpoint(RestEndpoint):
             # and a rotate on one row; v1 swapped, widened and zeroed them.
             config = repaired_virtual_config(config)
             virtual = virtuals.set_config(VirtualIdStr(virtual_id), config)
-            _LOGGER.info("Updated virtual %s config to %s", virtual.id, virtual_config)
+            _LOGGER.info(
+                "Updated virtual %s config to %s", virtual.log_name, virtual_config
+            )
             reason = f"Updated Virtual {virtual.name}"
         # Or, create new virtual if id does not exist
         else:

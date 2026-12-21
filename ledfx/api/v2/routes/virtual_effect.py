@@ -74,7 +74,7 @@ async def update_effect(
     A restart keeps the virtual's pause state.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404, a 409 or a 422
-    type_id, config = ledfx.virtuals.running_effect(virtual_id)
+    type_id, config = ledfx.virtuals.running_effect_as_stored(virtual_id)
     variant = registered_variant("effect", type_id)
     patch = checked_change(variant, config, body.config)
     return shown_effect(

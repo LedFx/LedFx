@@ -79,6 +79,8 @@ from ledfx.names import (
     first_free_name,
     is_blank,
     is_same_name,
+    name_and_id,
+    stored_name_and_id,
 )
 from ledfx.trouble import Trouble
 from ledfx.utils import (
@@ -503,7 +505,9 @@ class Device(BaseRegistry, Generic[OutputT]):
                 self._blackouts_sent = blackouts_in_frame
                 return sent_frame
         else:
-            _LOGGER.warning("Flush skipped as %s has no priority_virtual", self.id)
+            _LOGGER.warning(
+                "Flush skipped as %s has no priority_virtual", self.log_name
+            )
         return None
 
     def assemble_frame(self):
@@ -746,6 +750,12 @@ class Device(BaseRegistry, Generic[OutputT]):
         return self.config.name
 
     @property
+    def log_name(self) -> str:
+        """The device as the log shows it, where its name alone may not say
+        which one it is."""
+        return name_and_id(self.name, self.id)
+
+    @property
     def max_refresh_rate(self):
         return self.config.refresh_rate
 
@@ -755,7 +765,7 @@ class Device(BaseRegistry, Generic[OutputT]):
             return self.priority_virtual.refresh_rate
         else:
             _LOGGER.warning(
-                "refresh_rate() set 30 as %s has no priority_virtual", self.id
+                "refresh_rate() set 30 as %s has no priority_virtual", self.log_name
             )
             return 30
 
@@ -1392,7 +1402,11 @@ class DeviceManager(RegistryLoader[Device]):
                 )
             except Exception as e:  # noqa: BLE001
                 # be very prolific on ignoring devices if they are bad
-                _LOGGER.warning("Failed to load device %s: %s", device.id, e)
+                _LOGGER.warning(
+                    "Failed to load device %s: %s",
+                    stored_name_and_id(device.config, device.id),
+                    e,
+                )
                 continue
             # None for a type that is not registered, or a config held back.
             if isinstance(created, Device):

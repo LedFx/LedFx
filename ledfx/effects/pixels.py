@@ -95,7 +95,7 @@ class PixelsEffect(TemporalEffect):
 
                 _LOGGER.warning(
                     "[MEMORY] %s render loop: %.1f MB",
-                    self._virtual.id,
+                    self._virtual.log_name,
                     mem_mb,
                 )
                 Teleplot.send(f"{self._virtual.id}_MB:{mem_mb}")

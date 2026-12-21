@@ -113,8 +113,8 @@ def test_a_device_without_its_own_virtual_gets_one(
     assert [
         record.getMessage()
         for record in caplog.records
-        if record.levelno >= logging.INFO and "Strip" in record.getMessage()
-    ] == ["Creating a virtual for device Strip"]
+        if "virtual for device" in record.getMessage()
+    ] == ["Creating a virtual for device Strip (strip)"]
     assert "Creating a virtual for device Lamp" not in caplog.text
 
 

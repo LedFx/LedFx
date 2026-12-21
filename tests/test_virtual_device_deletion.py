@@ -83,6 +83,10 @@ class _DummyDevice:
         return self._config["name"]
 
     @property
+    def log_name(self) -> str:
+        return self.name
+
+    @property
     def pixel_count(self):
         return self._config["pixel_count"]
 

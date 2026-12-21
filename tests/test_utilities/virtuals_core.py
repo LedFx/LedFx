@@ -25,6 +25,7 @@ from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, VirtualRemovedEvent
+from ledfx.names import name_and_id
 from ledfx.palette import Palette
 from ledfx.preset_manager import PresetManager
 from ledfx.temporary_effects import TemporaryEffects
@@ -51,6 +52,10 @@ class FakeDevice:
         self._active = False
         self.segments: list[tuple[str, int, int]] = []
         self.frames = 0
+
+    @property
+    def log_name(self) -> str:
+        return name_and_id(self.name, self.id)
 
     def is_active(self) -> bool:
         return self._active

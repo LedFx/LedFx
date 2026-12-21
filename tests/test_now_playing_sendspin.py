@@ -3,6 +3,7 @@
 import asyncio
 import io
 import threading
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -71,6 +72,7 @@ class _DummyEvents:
 class _DummyLedFx:
     def __init__(self) -> None:
         fake = fake_ledfx()
+        self.loop = fake.loop
         self.config = fake.config
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service
@@ -81,8 +83,10 @@ class _DummyLedFx:
 
 
 @pytest.fixture
-def ledfx() -> _DummyLedFx:
-    return _DummyLedFx()
+def ledfx(tmp_path: Path) -> _DummyLedFx:
+    ledfx = _DummyLedFx()
+    ledfx.config_dir = str(tmp_path)
+    return ledfx
 
 
 @pytest.fixture
@@ -861,7 +865,7 @@ async def test_failed_early_cover_leaves_platform_source_active(
     Image.new("RGB", (8, 8), "blue").save(buf, format="PNG")
     with (
         patch.object(service._art_resolver, "cancel_pending") as cancel,
-        patch.object(service, "_replace_artwork", side_effect=OSError("disk full")),
+        patch("os.replace", side_effect=OSError("disk full")),
     ):
         provider.on_artwork(0, buf.getvalue())
         assert provider._worker
@@ -937,6 +941,7 @@ def test_audio_thread_coalesces_frames_before_core_dispatch(
 async def test_failed_storage_keeps_fallback_and_allows_retry(
     provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx, tmp_path: Path
 ) -> None:
+    ledfx.config_dir = None  # nowhere to store a cover
     buf = io.BytesIO()
     Image.new("RGB", (8, 8), "green").save(buf, format="JPEG")
     provider.on_metadata(
@@ -1380,6 +1385,104 @@ class TestSendspinProviderClear:
         provider.clear()
 
         assert provider._last_artwork_url is None
+
+
+class TestHandOverToTheCoreLoop:
+    """The stream's thread reports; everything it changes is the loop's."""
+
+    @staticmethod
+    async def _from_the_streams_thread(*reports: Callable[[], None]) -> None:
+        def report() -> None:
+            for one in reports:
+                one()
+
+        await asyncio.to_thread(report)
+
+    async def test_the_message_is_read_where_it_arrives(
+        self,
+        provider: SendspinNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(ledfx, "loop", asyncio.get_running_loop(), raising=False)
+        read_on: set[int] = set()
+
+        class Message:
+            @property
+            def metadata(self) -> _SessionUpdateMetadata:
+                read_on.add(threading.get_ident())
+                return _SessionUpdateMetadata(title="A")
+
+        await self._from_the_streams_thread(lambda: provider.on_metadata(Message()))
+        await asyncio.sleep(0)
+
+        metadata = ledfx.now_playing.get_current().metadata
+        assert metadata is not None and metadata.title == "A"
+        assert threading.get_ident() not in read_on
+
+    async def test_a_track_queued_before_a_disconnect_never_shows(
+        self,
+        provider: SendspinNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(ledfx, "loop", asyncio.get_running_loop(), raising=False)
+        track = _ServerStatePayload(_SessionUpdateMetadata(title="A"))
+
+        with patch.object(ledfx.now_playing, "set_metadata") as set_metadata:
+            # Both are queued before the loop gets to run the first.
+            provider.on_metadata(track)
+            provider.clear()
+            await asyncio.sleep(0)
+
+        set_metadata.assert_not_called()
+
+    async def test_a_track_after_a_reconnect_shows(
+        self,
+        provider: SendspinNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(ledfx, "loop", asyncio.get_running_loop(), raising=False)
+
+        await self._from_the_streams_thread(
+            provider.clear,
+            lambda: provider.on_metadata(
+                _ServerStatePayload(_SessionUpdateMetadata(title="B"))
+            ),
+        )
+        await asyncio.sleep(0)
+
+        metadata = ledfx.now_playing.get_current().metadata
+        assert metadata is not None and metadata.title == "B"
+
+    async def test_a_stopped_provider_leaves_the_next_streams_track(
+        self,
+        provider: SendspinNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A stream whose thread didn't end in time still reports, and clears,
+        after the stream that replaced it has started."""
+        monkeypatch.setattr(ledfx, "loop", asyncio.get_running_loop(), raising=False)
+        provider.stop()
+        next_provider = SendspinNowPlayingProvider(ledfx)
+        next_provider.on_metadata(
+            _ServerStatePayload(_SessionUpdateMetadata(title="New"))
+        )
+
+        await self._from_the_streams_thread(
+            lambda: provider.on_metadata(
+                _ServerStatePayload(_SessionUpdateMetadata(title="Old"))
+            ),
+            lambda: provider.on_artwork(0, encoded("PNG")),
+            provider.clear,
+        )
+        await asyncio.sleep(0)
+
+        metadata = ledfx.now_playing.get_current().metadata
+        assert metadata is not None and metadata.title == "New"
+        assert provider._worker is None
 
 
 class TestSendspinProviderNoLedfx:

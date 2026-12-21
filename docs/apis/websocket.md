@@ -30,6 +30,8 @@ them with its own request.
   for every event of that type.
 - `ack`: optional boolean, default `false`. See
   [Subscription acknowledgements](#subscription-acknowledgements).
+- `binary`: optional boolean, default `false`; only for
+  `visualisation_update`. Send the pixels as [binary frames](#binary-frames).
 
 The `id` names the subscription. Subscribing again with the same `id`
 replaces the earlier subscription, including its filter, and discards any
@@ -59,8 +61,8 @@ A rejected request gets a reply with `success: false`:
 ```
 
 `subscribe_event` is rejected when `event_type` is missing or not a
-string, `event_filter` is neither an object nor `null`, `ack` is not a
-boolean, or the
+string, `event_filter` is neither an object nor `null`, `ack` or `binary` is
+not a boolean, the subscription cannot be binary, or the
 event cannot be subscribed to (the message names what to use instead).
 An unknown `type` gets `Unknown command type.`.
 
@@ -724,8 +726,43 @@ too: it is for the websocket of API v2.
 - `pixels`: The pixels, encoded by the `transmission_mode` setting. With
   `compressed` (the default), a base64 string of `uint8` RGB bytes, one pixel
   after another. With `uncompressed`, three lists of `uint8` values: red,
-  green and blue.
+  green and blue. A subscription can ask for [binary frames](#binary-frames)
+  instead.
 - `shape`: `[rows, columns]` of the pixels.
+
+#### Binary frames
+
+A client that draws many pixels can ask for them as binary websocket messages,
+which are a quarter smaller than `compressed` and need no decoding:
+
+``` json
+{"id": 7, "type": "subscribe_event", "event_type": "visualisation_update", "event_filter": {"vis_id": "my_virtual_id"}, "binary": true}
+```
+
+This is up to each subscription, whatever `transmission_mode` says. On one
+connection, subscribe to a light either way and not both: LedFx keeps only the
+newest frame of a light for a connection, so only one of the two gets it.
+
+A frame does not name its `vis_id`: the subscription's id says whose pixels it
+holds. So the `event_filter` has to name one `vis_id`, and the `id` has to be from
+0 to 4294967295. Without these the subscription is refused.
+
+The message is a header of 12 bytes, little-endian, and then the pixels, row by
+row, a byte each for red, green and blue:
+
+| Bytes | Field |
+| --- | --- |
+| 0 | `0x4C` |
+| 1 | the version, `1` |
+| 2 | flags; bit 0 is set for a device |
+| 3 | bytes per pixel, `3` |
+| 4-7 | the subscription's `id` |
+| 8-9 | rows |
+| 10-11 | columns |
+
+The client has to read the JSON form too. It gets that for a frame that the header
+cannot describe (more than 65535 rows or columns, or fewer pixels than rows), and from a LedFx that does not
+know `binary`, which ignores it.
 
 ### virtual_config_update
 The `virtual_config_update` event is emitted when a virtual's configuration is updated.

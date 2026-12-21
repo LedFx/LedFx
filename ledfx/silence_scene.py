@@ -393,7 +393,7 @@ class SilenceSceneController:
             effect = virtual.active_effect
             effect_type = getattr(effect, "type", None)
             effect_config = (
-                effect.config.as_dict()
+                effect.stored_config.as_dict()
                 if effect is not None and effect_type is not None
                 else None
             )
@@ -429,7 +429,7 @@ class SilenceSceneController:
                 except EffectRejected as err:
                     _LOGGER.warning(
                         "Could not bring back the effect of virtual %s: %s",
-                        virtual_id,
+                        self._ledfx.virtuals.log_name(virtual_id),
                         err,
                     )
                     # Without a segment it can run nothing, however often tried.
@@ -437,7 +437,8 @@ class SilenceSceneController:
                         complete = False
                 except Exception:
                     _LOGGER.exception(
-                        "Could not restore virtual %s from silence snapshot", virtual_id
+                        "Could not restore virtual %s from silence snapshot",
+                        virtual.log_name,
                     )
                     complete = False
 
@@ -493,7 +494,7 @@ class SilenceSceneController:
             _LOGGER.warning(
                 "The pre-silence effect %s of virtual %s stays off: %r",
                 effect_type,
-                virtual_id,
+                self._ledfx.virtuals.log_name(virtual_id),
                 err,
             )
             return
