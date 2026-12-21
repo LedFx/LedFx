@@ -472,9 +472,21 @@ class SilenceSceneController:
     def _restore_virtuals(self, virtuals: dict[str, VirtualRecoverySnapshot]) -> bool:
         """Put these back as they were before the silence. False when one could
         not be, and another try may help."""
+        # Bringing back an effect runs its virtual, which pauses those that share its
+        # pixels. So the ones that were off come first.
+        were_off = [
+            (virtual_id, saved)
+            for virtual_id, saved in virtuals.items()
+            if not saved.get("active", True)
+        ]
+        were_on = [
+            (virtual_id, saved)
+            for virtual_id, saved in virtuals.items()
+            if saved.get("active", True)
+        ]
         complete = True
         with self._ledfx.events.automated():
-            for virtual_id, saved in virtuals.items():
+            for virtual_id, saved in were_off + were_on:
                 virtual = self._ledfx.virtuals.get(virtual_id)
                 if virtual is None:
                     _LOGGER.warning(

@@ -450,6 +450,36 @@ async def test_the_new_item_keeps_the_pixels_it_shares_after_a_skip(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("running", "waiting"), [("dj bird", "mirror"), ("mirror", "dj bird")]
+)
+async def test_of_two_that_share_pixels_the_same_one_runs_after_the_silence(
+    core_with_real_virtuals: MagicMock, running: str, waiting: str
+) -> None:
+    ledfx = core_with_real_virtuals
+    deliver_events(ledfx)
+    ledfx.playlists = PlaylistManager(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
+    ledfx.virtuals.set_effect(VirtualIdStr(waiting), "gradient", cfg({}))
+    ledfx.virtuals.set_effect(VirtualIdStr(running), "rainbow", cfg({}))
+    await _settle()
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await _settle()
+    await _elapse_timeout(controller)
+    controller.report_volume(ledfx.config.audio.min_volume + 0.01)
+    await _settle()
+
+    assert controller.state == "normal"
+    ran = ledfx.virtuals.get_or_raise(VirtualIdStr(running))
+    assert (ran.active_effect.type, ran.active) == ("rainbow", True)
+    waited = ledfx.virtuals.get_or_raise(VirtualIdStr(waiting))
+    assert (waited.active_effect.type, waited.active) == ("gradient", False)
+    controller.stop_monitoring()
+
+
+@pytest.mark.asyncio
 async def test_a_skip_before_the_silence_scene_does_not_hold_it_off(
     core_with_real_virtuals: MagicMock,
 ) -> None:
