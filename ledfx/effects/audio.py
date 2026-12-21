@@ -2346,7 +2346,8 @@ class AudioReactiveEffect(Effect):
         super().__init__(ledfx, config)
         # protect against possible deactivate race condition
         self.audio = None
-        # The melbanks the cached band indexes below were worked out for.
+        # The melbanks the cached band indexes below were worked out for. None
+        # to have them worked out again.
         self._indexed_melbanks: Melbanks | None = None
 
     def activate(self, channel):
@@ -2379,8 +2380,8 @@ class AudioReactiveEffect(Effect):
             # source is stored once subscribe returns it.
             if self.is_active and self.audio is not None:
                 if self._indexed_melbanks is not self.audio.melbanks:
-                    self.clear_melbank_freq_props()
                     self._indexed_melbanks = self.audio.melbanks
+                    self.clear_melbank_freq_props()
                 self.audio_data_updated(self.audio)
 
     def audio_data_updated(self, data):
@@ -2389,11 +2390,17 @@ class AudioReactiveEffect(Effect):
         be implemented by subclasses
         """
 
+    def frequency_range_changed(self) -> None:
+        """The virtual has a new frequency range. Safe from any thread: the
+        audio thread, which may be using the cached data, clears it at the
+        next block."""
+        self._indexed_melbanks = None
+
     def clear_melbank_freq_props(self):
         """
         Clears the cached data for selecting and interpolating melbank.
         Almost all the properties used to build the melbank are cached
-        to try and ease computational load.
+        to try and ease computational load. Call with self.lock held.
         """
 
         for prop in [
