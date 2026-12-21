@@ -906,6 +906,12 @@ class Virtual:
                 self._build_override_frame()
             )
 
+    @property
+    def color_override(self) -> str | None:
+        """The colour or gradient this virtual shows in place of its
+        effect's own, or None."""
+        return self._color_override
+
     def set_color_override(self, color_or_gradient: str):
         """Activate a persistent colour override on this virtual.
 
@@ -917,19 +923,29 @@ class Virtual:
         using a luminance-preserving tint.
         """
         with self.lock:
+            changed = self._color_override != color_or_gradient
             self._color_override = color_or_gradient
             self._apply_color_override_to_effect()
+        if changed:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, self.id)
+            )
 
     def clear_color_override(self):
         """Remove the colour override; the running effect is immediately visible again."""
         from ledfx.effects.gradient import GradientEffect
 
         with self.lock:
+            changed = self._color_override is not None
             self._color_override = None
             self._color_override_frame = None
             self._color_override_lut = None
             if isinstance(self._active_effect, GradientEffect):
                 self._active_effect.clear_gradient_override()
+        if changed:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, self.id)
+            )
 
     def _fire_update_event(self, frame=None):
         if frame is None:
