@@ -246,6 +246,7 @@ def test_govee_real_flush_keeps_shared_socket_owner() -> None:
     sink.sendto.assert_called_once_with(
         b'{"msg": {"cmd": "razer", "data": {"pt": "uwD6sAABESIz8A=="}}}',
         ("127.0.0.1", 4003),
+        timeout=0,  # a frame never waits
     )
     sink.release.assert_not_called()
 

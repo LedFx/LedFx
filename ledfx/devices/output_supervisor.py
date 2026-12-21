@@ -797,6 +797,15 @@ class OutputSupervisor(Generic[OutputT]):
         # failed, and take its failure for one of the config before. Let
         # it run first. No output is open here for a cancel to lose.
         await asyncio.sleep(0)
+        with self._lock:
+            overtaken = not attempt.is_current()
+            if overtaken:
+                self._opening = None
+        if overtaken:
+            # What ran just now changed what is wanted: look again, without
+            # connecting to the device for nothing.
+            self._dirty = True
+            return
         try:
             output = await self._hooks.open_output(attempt)
         except Exception as error:  # noqa: BLE001 - every failure is retried
