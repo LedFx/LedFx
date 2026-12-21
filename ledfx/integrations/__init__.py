@@ -124,7 +124,8 @@ class Integration(BaseRegistry):
         This method must be overwritten by the integration implementation.
         Be sure to end this function with await super().disconnect()
         """
-        self._status = Status.DISCONNECTED
+        if not self._active:  # else switched on again meanwhile
+            self._status = Status.DISCONNECTED
         if msg:
             _LOGGER.info(msg)
 
