@@ -21812,6 +21812,123 @@
         "title": "SchemaNode",
         "type": "object"
       },
+      "SendspinServer": {
+        "description": "A Sendspin server that LedFx can take its audio from.",
+        "properties": {
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "server_url": {
+            "title": "Server Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "server_url",
+          "client_name"
+        ],
+        "title": "SendspinServer",
+        "type": "object"
+      },
+      "SendspinServerCreate": {
+        "additionalProperties": false,
+        "description": "POST /sendspin-servers. The id comes from the name.",
+        "properties": {
+          "client_name": {
+            "default": "LedFx",
+            "description": "What the server calls this LedFx",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Client Name",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "server_url": {
+            "description": "Where the server listens, as ws:// or wss://",
+            "examples": [
+              "ws://music.local:8927/sendspin"
+            ],
+            "maxLength": 2048,
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "title": "Server Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "server_url"
+        ],
+        "title": "SendspinServerCreate",
+        "type": "object"
+      },
+      "SendspinServerUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /sendspin-servers/{server_id}: any of these.",
+        "properties": {
+          "client_name": {
+            "description": "What the server calls this LedFx",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Client Name",
+            "type": "string"
+          },
+          "server_url": {
+            "description": "Where the server listens, as ws:// or wss://",
+            "examples": [
+              "ws://music.local:8927/sendspin"
+            ],
+            "maxLength": 2048,
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "title": "Server Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_url",
+          "client_name"
+        ],
+        "title": "SendspinServerUpdate",
+        "type": "object"
+      },
+      "SendspinServerUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /sendspin-servers/{server_id}: any of these.",
+        "properties": {
+          "client_name": {
+            "description": "What the server calls this LedFx",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Client Name",
+            "type": "string"
+          },
+          "server_url": {
+            "description": "Where the server listens, as ws:// or wss://",
+            "examples": [
+              "ws://music.local:8927/sendspin"
+            ],
+            "maxLength": 2048,
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "title": "Server Url",
+            "type": "string"
+          }
+        },
+        "title": "SendspinServerUpdate",
+        "type": "object"
+      },
       "SerialPort": {
         "description": "A serial port, by the name that com_port in a device's config takes.",
         "properties": {
@@ -27242,6 +27359,480 @@
         ]
       }
     },
+    "/api/v2/sendspin-servers": {
+      "get": {
+        "description": "Every route here answers 503 when this LedFx can't use Sendspin: it needs\nPython 3.12 or later and the aiosendspin package.",
+        "operationId": "list_sendspin_servers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SendspinServer"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List the Sendspin servers LedFx can take its audio from.",
+        "tags": [
+          "sendspin-servers"
+        ]
+      },
+      "post": {
+        "description": "Its id is made from the name (lowercase, other characters as \"-\") and\nstays the same. A name that gives the id of another server is a 409.",
+        "operationId": "add_sendspin_server",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendspinServerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendspinServer"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Add a Sendspin server. It then is one of the audio devices.",
+        "tags": [
+          "sendspin-servers"
+        ]
+      }
+    },
+    "/api/v2/sendspin-servers/{server_id}": {
+      "delete": {
+        "operationId": "remove_sendspin_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Remove a Sendspin server. Its audio stops if LedFx is taking it.",
+        "tags": [
+          "sendspin-servers"
+        ]
+      },
+      "get": {
+        "operationId": "get_sendspin_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendspinServer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get a Sendspin server.",
+        "tags": [
+          "sendspin-servers"
+        ]
+      },
+      "patch": {
+        "description": "Only the fields sent change. If LedFx is taking its audio from the\nserver, it connects again with the new settings.",
+        "operationId": "update_sendspin_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendspinServerUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendspinServer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Change a Sendspin server's url, or the name it knows this LedFx by.",
+        "tags": [
+          "sendspin-servers"
+        ]
+      }
+    },
     "/api/v2/serial-ports": {
       "get": {
         "operationId": "list_serial_ports",
@@ -32648,6 +33239,9 @@
     },
     {
       "name": "schemas"
+    },
+    {
+      "name": "sendspin-servers"
     },
     {
       "name": "system"

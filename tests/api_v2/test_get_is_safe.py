@@ -26,7 +26,7 @@ from ledfx.api.v2.core.binding import LEDFX_KEY
 from ledfx.api.v2.core.jobs import JOBS_KEY
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.core.router import RouteSpec, discover_routers
-from ledfx.configuration.models import DeviceEntry, Scene
+from ledfx.configuration.models import DeviceEntry, Scene, SendspinServerConfig
 from ledfx.devices import DeviceManager
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual
@@ -45,6 +45,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "effect_type": "rainbow",
     "preset_id": "reset",
     "scene_id": "party",
+    "server_id": "kitchen",
 }
 
 # The only calls a GET may make on the fake core (the last name of each
@@ -131,6 +132,8 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     party = {"name": "Party", "virtuals": {"dj bird": rainbow}}
     core.config.scenes = {"party": Scene.model_validate(party)}
     core.scenes = SceneManager(core)
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    core.config.sendspin_servers["kitchen"] = SendspinServerConfig()
 
     async def nothing() -> None:
         """Work that is done at once."""
@@ -210,6 +213,8 @@ def test_layer_get_routes_are_discovered() -> None:
         "/jobs/{job_id}",
         "/scenes",
         "/scenes/{scene_id}",
+        "/sendspin-servers",
+        "/sendspin-servers/{server_id}",
     } <= {spec.path for spec in GET_ROUTES}
 
 
