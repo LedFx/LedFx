@@ -24,6 +24,7 @@ from sentry_sdk.transport import Transport
 from typing_extensions import override
 
 from ledfx.__main__ import setup_logging
+from ledfx.api.log import LogEndpoint
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.configuration.fields import Secret, secret_fields
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
@@ -197,6 +198,21 @@ def test_every_type_with_a_secret_is_started() -> None:
     assert {*secret_types(Device), *secret_types(Integration)} == set(SETTINGS)
 
 
+async def log_stream(core: LedFxCore, until: str) -> list[str]:
+    """What GET /api/log sends a client, up to the message with until in it."""
+    app = web.Application()
+    app.router.add_get("/api/log", LogEndpoint(core).get)
+    messages: list[str] = []
+    async with (
+        TestClient(TestServer(app)) as client,
+        client.ws_connect("/api/log") as socket,
+        asyncio.timeout(10),
+    ):
+        while not messages or until not in messages[-1]:
+            messages.append(await socket.receive_str())
+    return messages
+
+
 def test_a_running_ledfx_tells_no_secret(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -226,6 +242,8 @@ def test_a_running_ledfx_tells_no_secret(
     )
     core = LedFxCore(str(tmp_path), offline_mode=True)
 
+    streamed: list[str] = []
+
     async def run() -> None:
         await core.async_start()
         leaf = core.devices.get("nanoleaf-good")
@@ -238,6 +256,7 @@ def test_a_running_ledfx_tells_no_secret(
         core.devices.update_device_config(leaf, {"auth_token": MARK * 3})
         await asyncio.sleep(0.5)
         _LOGGER.error("Something broke: %s", leaf.config)
+        streamed.extend(await log_stream(core, until="Something broke"))
         await core.async_stop(4)
 
     try:
@@ -253,6 +272,8 @@ def test_a_running_ledfx_tells_no_secret(
     log = log_file.read_text()
     assert "nanoleaf-good" in log
     assert MARK not in log
+    assert any("id='nanoleaf-good'" in message for message in streamed)
+    assert [message for message in streamed if MARK in message] == []
     assert any("Something broke" in report for report in reports)
     # A report has the last log lines, so what the log tells matters here too.
     assert any("id='nanoleaf-good'" in report for report in reports)
