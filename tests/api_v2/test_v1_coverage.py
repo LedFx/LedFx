@@ -10,9 +10,9 @@ from aiohttp import web
 from ledfx.api import RestEndpoint
 from ledfx.api.v2.core.app import V2_PREFIX
 from ledfx.http_manager import HttpServer
+from tests.api_v2.docs_sections import DOC
 from tests.api_v2.v1_coverage import (
     COVERAGE,
-    DOC,
     MISSING,
     NotCarriedOver,
     ReplacedBy,

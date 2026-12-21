@@ -12,11 +12,10 @@ After a change, write the tables again:
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
 
 from ledfx.api.v2.core.router import discover_routers
+from tests.api_v2.docs_sections import DOC, with_section
 
-DOC = Path(__file__).resolve().parents[2] / "docs" / "api_v2.md"
 START = "<!-- v1 coverage: start. Written by python -m tests.api_v2.v1_coverage -->"
 END = "<!-- v1 coverage: end -->"
 
@@ -355,9 +354,7 @@ def tables() -> str:
 
 def with_tables(doc: str) -> str:
     """doc with the text between the markers replaced by today's tables."""
-    before, rest = doc.split(START)
-    _old, after = rest.split(END)
-    return f"{before}{START}\n\n{tables()}\n\n{END}{after}"
+    return with_section(doc, START, END, tables())
 
 
 if __name__ == "__main__":
