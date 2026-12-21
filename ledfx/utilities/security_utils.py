@@ -47,7 +47,11 @@ _FROM_THE_SLASHES = re.compile(
 
 def without_url_secrets(text: str) -> str:
     """text with each URL in it cut as url_for_log cuts one. For a finished text
-    of whatever origin: libraries log URLs, and quote them in their errors."""
+    of whatever origin: libraries log URLs, and quote them in their errors.
+
+    A key in the path stays, as in the URLs of a Hue bridge and a Nanoleaf. So
+    LedFx never logs those, and keeps urllib3, which does at DEBUG, at WARNING
+    (setup_logging)."""
     return _FROM_THE_SLASHES.sub(r"//\1", text) if "//" in text else text
 
 

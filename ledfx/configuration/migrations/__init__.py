@@ -6,6 +6,7 @@ at load time and in tests alike.
 """
 
 import copy
+import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -86,3 +87,10 @@ def run_migrations(
             data = step.run(data, report)
             data["schema_version"] = step.to
     return data
+
+
+def where_it_failed(error: Exception) -> str:
+    """The type and place of an error of run_migrations. Not its text, which can
+    quote a value of the config: a password, say."""
+    place = traceback.extract_tb(error.__traceback__)[-1]
+    return f"{type(error).__name__} in {place.filename}, line {place.lineno}"

@@ -28,10 +28,11 @@ from ledfx.__main__ import setup_logging
 from ledfx.api.log import LogEndpoint
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.configuration.fields import Secret, secret_fields
-from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION, Step
 from ledfx.configuration.models import DeviceEntry, IntegrationEntry, LedFxConfig
 from ledfx.configuration.paths import get_log_file_location
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.configuration.store import ConfigStore
 from ledfx.core import LedFxCore
 from ledfx.devices import Device, NetworkedDevice
 from ledfx.devices.nanoleaf import NanoleafDevice, put_tcp_frame
@@ -322,6 +323,28 @@ def test_the_text_of_a_config_error_leaves_the_value_out() -> None:
         LedFxConfig.model_validate({"devices": [entry]})
     assert "devices.0.type" in str(refused.value)
     assert MARK not in f"{refused.value} {refused.value!r}"
+
+
+def test_a_failed_migration_does_not_quote_the_config(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    log_file: Path,
+    reports: list[str],
+) -> None:
+    def broken(raw: dict[str, object]) -> dict[str, object]:
+        raise ValueError(f"can't read {raw['integrations']}")
+
+    monkeypatch.setattr("ledfx.configuration.migrations.MIGRATIONS", [Step(99, broken)])
+    (tmp_path / "config.json").write_text(json.dumps({"integrations": MARK}))
+
+    store = ConfigStore.load(str(tmp_path))
+
+    # Both name the error and its place.
+    for text in (str(store.error), log_file.read_text(), *reports):
+        assert "ValueError in" in text
+        assert "test_secrets_stay_private.py, line" in text
+        assert MARK not in text
+    assert reports
 
 
 @pytest.mark.parametrize("panel_port", [RedirectingPanel], indirect=True)

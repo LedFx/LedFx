@@ -2,7 +2,6 @@
 
 import logging
 import os
-import traceback
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, ClassVar
 
@@ -12,6 +11,7 @@ from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     run_migrations,
     schema_version_of,
+    where_it_failed,
 )
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
@@ -224,13 +224,7 @@ def _migrated(
     try:
         return run_migrations(raw, from_version, report)
     except Exception as err:
-        failed_at = traceback.extract_tb(err.__traceback__)[-1]
-        _LOGGER.error(
-            "Could not migrate an imported config: %s in %s, line %s",
-            type(err).__name__,
-            failed_at.filename,
-            failed_at.lineno,
-        )
+        _LOGGER.error("Could not migrate an imported config: %s", where_it_failed(err))
         raise MigrationFailed(
             "The config could not be migrated to this version of LedFx."
         ) from err
