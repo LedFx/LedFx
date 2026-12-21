@@ -168,6 +168,10 @@ Request schemas are closed (unknown fields are a 422). Response schemas are
 open, and the spec says so: clients must ignore unknown response fields, which
 is what makes a new response field additive.
 
+Request bodies show no `default`: openapi-typescript would make its client send
+every setting that has one. The spec builder leaves them out, and the spec lint
+refuses one. `GET /api/v2/schemas` has the default values.
+
 New branches in a response union (for example a new effect or device type) are
 additive: `.oasdiff.yaml` and `openapi/oasdiff-levels.txt` lower those four
 oasdiff checks to INFO. Clients must handle plugin types they do not know; every

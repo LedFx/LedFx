@@ -13,6 +13,10 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
   additions, major for a break).
 - Requests are strict, and responses may gain fields: ignore response fields
   you do not know.
+- In a client made with openapi-typescript, take the type of an answer from the
+  answer: `Virtual["config"]` has every setting, while
+  `components["schemas"]["VirtualConfig"]` is what a request may send, so its
+  settings are optional.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
   `type` such as `urn:ledfx:problem:not-found`. A 409 for something that is in
   use, such as a name or an address, says what uses it in `in_use_by`:

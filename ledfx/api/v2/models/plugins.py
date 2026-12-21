@@ -426,11 +426,8 @@ def partial_variant(variant: type[BaseModel]) -> type[BaseModel]:
     fields: dict[str, tuple[object, object]] = {}
     for name, info in variant.model_fields.items():
         optional = copy.copy(info)
-        # A default_factory, which the schema leaves out: what is not sent
-        # keeps its value, and a TypeScript client made from the spec would
-        # have to send every setting that shows a default.
-        optional.default = PydanticUndefined
-        optional.default_factory = lambda: None
+        if optional.is_required():
+            optional.default = None
         fields[name] = (info.annotation, optional)
     return _model(f"{variant.__name__}_Partial", fields)
 
