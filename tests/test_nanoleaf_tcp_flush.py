@@ -153,7 +153,15 @@ async def test_frames_flushed_during_a_slow_put_coalesce_to_the_newest(
 
 
 @pytest.mark.parametrize(
-    "failure", ["timeout", "bad request", "redirect", "dropped connection"]
+    "failure",
+    [
+        "timeout",
+        "bad request",
+        "redirect",
+        "revoked token",
+        "panel error",
+        "dropped connection",
+    ],
 )
 async def test_a_failed_tcp_frame_takes_the_device_offline(
     context: TestDeviceContext,
@@ -167,6 +175,10 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
         panel.frame_status = 400
     elif failure == "redirect":
         panel.frame_status = 302
+    elif failure == "revoked token":
+        panel.frame_status = 401
+    elif failure == "panel error":
+        panel.frame_status = 503
     else:
         panel.drop_frame = anim_data(9)
     with patch("ledfx.devices.nanoleaf.SHORT_REQUEST_TIMEOUT_S", 0.1):

@@ -436,13 +436,9 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 # report about an output no longer published is ignored.
                 self._supervisor.report_lost(output, f"WriteTCP failure: {error!r}")
             else:
-                if status == 400:
+                if not 200 <= status < 300:
                     self._supervisor.report_lost(
-                        output, "Nanoleaf answered Bad Request"
-                    )
-                elif 300 <= status < 400:  # not followed (put_tcp_frame)
-                    self._supervisor.report_lost(
-                        output, f"Nanoleaf answered with a redirect: HTTP {status}"
+                        output, f"Nanoleaf refused a frame: HTTP {status}"
                     )
 
     @override
