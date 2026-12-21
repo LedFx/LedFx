@@ -1,5 +1,6 @@
 import json
 import pathlib
+from collections.abc import Callable
 from typing import Annotated, Literal
 
 import pytest
@@ -21,7 +22,7 @@ from ledfx.configuration.fields import (
     IPv4,
     coerce,
 )
-from ledfx.configuration.models import LedFxModel
+from ledfx.configuration.models import LedFxConfig, LedFxModel
 from ledfx.configuration.schema import export_schema, legacy_schema
 
 
@@ -178,6 +179,17 @@ def test_legacy_default_factory() -> None:
         items: list[str] = Field(default_factory=list)
 
     assert legacy_schema(Fac)["properties"]["items"]["default"] == []
+
+
+@pytest.mark.parametrize("schema_of", [export_schema, legacy_schema])
+def test_the_https_port_says_so(
+    schema_of: Callable[[type[BaseModel]], dict[str, object]],
+) -> None:
+    """Made from its key alone, the title was "Port S"."""
+    properties = schema_of(LedFxConfig)["properties"]
+    assert isinstance(properties, dict)
+    assert properties["port_s"]["title"] == "HTTPS Port"
+    assert properties["port"]["title"] == "Port"
 
 
 def test_legacy_multi_type_union_raises() -> None:

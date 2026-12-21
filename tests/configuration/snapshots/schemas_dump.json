@@ -1900,7 +1900,7 @@
     },
     "port_s": {
      "default": 8443,
-     "title": "Port S",
+     "title": "HTTPS Port",
      "type": "integer"
     },
     "dev_mode": {
