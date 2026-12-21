@@ -430,17 +430,24 @@ class SceneManager:
 
         Handles all action types: ignore, stop, forceblack, activate.
         Also supports legacy format (no action field).
+
+        A virtual that no longer exists is not compared. A scene with no
+        virtual left has nothing to match, so it is not active.
         """
 
         scene = self.get(scene_id)
         if not scene:
             return False
 
-        for virtual_id, virtual_config in scene.virtuals.items():
-            virtual = self._ledfx.virtuals.get(virtual_id)
-            if virtual is None:
-                return False
+        present = [
+            (virtual, virtual_config)
+            for virtual_id, virtual_config in scene.virtuals.items()
+            if (virtual := self._ledfx.virtuals.get(virtual_id)) is not None
+        ]
+        if not present:
+            return False
 
+        for virtual, virtual_config in present:
             current_effect = virtual.active_effect
             action = scene_action(virtual_config)
 
