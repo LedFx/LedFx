@@ -33,3 +33,4 @@ Effects
 
    simple/filter
    simple/spotlight
+   simple/twinklefox

@@ -17690,6 +17690,171 @@
         "title": "EffectConfig_texter2d",
         "type": "object"
       },
+      "EffectConfig_twinklefox": {
+        "properties": {
+          "advanced": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Advanced"
+          },
+          "background_brightness": {
+            "default": 1.0,
+            "description": "Brightness of the background color",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Background Brightness",
+            "type": "number"
+          },
+          "background_color": {
+            "default": "#000000",
+            "description": "Apply a background color",
+            "format": "color",
+            "title": "Background Color",
+            "type": "string"
+          },
+          "blur": {
+            "default": 0.0,
+            "description": "Amount to blur the effect",
+            "maximum": 10,
+            "minimum": 0.0,
+            "title": "Blur",
+            "type": "number"
+          },
+          "brightness": {
+            "default": 1.0,
+            "description": "Brightness of strip",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Brightness",
+            "type": "number"
+          },
+          "density": {
+            "default": 0.3,
+            "description": "Share of the pixels that is lit when there is no sound",
+            "maximum": 1.0,
+            "minimum": 1e-05,
+            "title": "Density",
+            "type": "number"
+          },
+          "density_reactivity": {
+            "default": 0.8,
+            "description": "How much sound adds to the number of lit pixels",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Density Reactivity",
+            "type": "number"
+          },
+          "diag": {
+            "default": false,
+            "description": "Enable diagnostic logging",
+            "title": "Diag",
+            "type": "boolean"
+          },
+          "fix_hues": {
+            "default": true,
+            "description": "Use perceptually even hue distribution",
+            "title": "Fix Hues",
+            "type": "boolean"
+          },
+          "flip": {
+            "default": false,
+            "description": "Flip the effect",
+            "title": "Flip",
+            "type": "boolean"
+          },
+          "frequency_range": {
+            "default": "Lows (beat+bass)",
+            "description": "Frequency range the twinkles react to",
+            "enum": [
+              "Beat",
+              "Bass",
+              "Lows (beat+bass)",
+              "Mids",
+              "High"
+            ],
+            "title": "Frequency Range",
+            "type": "string"
+          },
+          "gradient": {
+            "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
+            "description": "Color gradient to display",
+            "format": "gradient",
+            "title": "Gradient",
+            "type": "string"
+          },
+          "gradient_name": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Gradient Name"
+          },
+          "gradient_roll": {
+            "default": 0,
+            "description": "Amount to shift the gradient",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Gradient Roll",
+            "type": "number"
+          },
+          "gradient_source": {
+            "default": "auto",
+            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "Gradient Source",
+            "type": "string"
+          },
+          "mirror": {
+            "default": false,
+            "description": "Mirror the effect",
+            "title": "Mirror",
+            "type": "boolean"
+          },
+          "phase_peak": {
+            "default": 0.33,
+            "description": "When in a twinkle the pixel is brightest: 0 flashes on and fades out, 1 fades in and goes out at once",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Phase Peak",
+            "type": "number"
+          },
+          "speed": {
+            "default": 0.25,
+            "description": "How fast each pixel lights up and fades",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Speed",
+            "type": "number"
+          },
+          "speed_reactivity": {
+            "default": 0.25,
+            "description": "How much sound speeds the twinkles up",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Speed Reactivity",
+            "type": "number"
+          }
+        },
+        "title": "EffectConfig_twinklefox",
+        "type": "object"
+      },
       "EffectConfig_vumeter": {
         "properties": {
           "advanced": {
@@ -18514,6 +18679,10 @@
                 "unevaluatedProperties": false
               },
               {
+                "$ref": "#/components/schemas/EffectConfig_twinklefox",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_vumeter",
                 "unevaluatedProperties": false
               },
@@ -18779,6 +18948,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_texter2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_twinklefox",
                 "unevaluatedProperties": false
               },
               {
@@ -19141,6 +19314,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_texter2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_twinklefox",
                 "unevaluatedProperties": false
               },
               {
@@ -20235,6 +20412,24 @@
           "config"
         ],
         "title": "EffectState_texter2d",
+        "type": "object"
+      },
+      "EffectState_twinklefox": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/EffectConfig_twinklefox"
+          },
+          "type": {
+            "const": "twinklefox",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "config"
+        ],
+        "title": "EffectState_twinklefox",
         "type": "object"
       },
       "EffectState_vumeter": {
@@ -21814,6 +22009,7 @@
                 "spotlight": "#/components/schemas/EffectState_spotlight",
                 "strobe": "#/components/schemas/EffectState_strobe",
                 "texter2d": "#/components/schemas/EffectState_texter2d",
+                "twinklefox": "#/components/schemas/EffectState_twinklefox",
                 "vumeter": "#/components/schemas/EffectState_vumeter",
                 "water": "#/components/schemas/EffectState_water",
                 "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
@@ -21998,6 +22194,9 @@
               },
               {
                 "$ref": "#/components/schemas/EffectState_texter2d"
+              },
+              {
+                "$ref": "#/components/schemas/EffectState_twinklefox"
               },
               {
                 "$ref": "#/components/schemas/EffectState_vumeter"
@@ -22272,6 +22471,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_texter2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_twinklefox",
                 "unevaluatedProperties": false
               },
               {
@@ -22785,6 +22988,7 @@
                     "spotlight": "#/components/schemas/EffectState_spotlight",
                     "strobe": "#/components/schemas/EffectState_strobe",
                     "texter2d": "#/components/schemas/EffectState_texter2d",
+                    "twinklefox": "#/components/schemas/EffectState_twinklefox",
                     "vumeter": "#/components/schemas/EffectState_vumeter",
                     "water": "#/components/schemas/EffectState_water",
                     "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
@@ -22969,6 +23173,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_texter2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_twinklefox"
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_vumeter"
@@ -23788,6 +23995,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_texter2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_twinklefox",
                 "unevaluatedProperties": false
               },
               {
@@ -24860,6 +25071,7 @@
                     "spotlight": "#/components/schemas/EffectState_spotlight",
                     "strobe": "#/components/schemas/EffectState_strobe",
                     "texter2d": "#/components/schemas/EffectState_texter2d",
+                    "twinklefox": "#/components/schemas/EffectState_twinklefox",
                     "vumeter": "#/components/schemas/EffectState_vumeter",
                     "water": "#/components/schemas/EffectState_water",
                     "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
@@ -25044,6 +25256,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_texter2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_twinklefox"
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_vumeter"
@@ -25626,6 +25841,7 @@
                 "spotlight": "#/components/schemas/EffectState_spotlight",
                 "strobe": "#/components/schemas/EffectState_strobe",
                 "texter2d": "#/components/schemas/EffectState_texter2d",
+                "twinklefox": "#/components/schemas/EffectState_twinklefox",
                 "vumeter": "#/components/schemas/EffectState_vumeter",
                 "water": "#/components/schemas/EffectState_water",
                 "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
@@ -25810,6 +26026,9 @@
               },
               {
                 "$ref": "#/components/schemas/EffectState_texter2d"
+              },
+              {
+                "$ref": "#/components/schemas/EffectState_twinklefox"
               },
               {
                 "$ref": "#/components/schemas/EffectState_vumeter"
@@ -32941,6 +33160,7 @@
                           "spotlight": "#/components/schemas/EffectState_spotlight",
                           "strobe": "#/components/schemas/EffectState_strobe",
                           "texter2d": "#/components/schemas/EffectState_texter2d",
+                          "twinklefox": "#/components/schemas/EffectState_twinklefox",
                           "vumeter": "#/components/schemas/EffectState_vumeter",
                           "water": "#/components/schemas/EffectState_water",
                           "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
@@ -33125,6 +33345,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_texter2d"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_twinklefox"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_vumeter"
@@ -33641,6 +33864,7 @@
                           "spotlight": "#/components/schemas/EffectState_spotlight",
                           "strobe": "#/components/schemas/EffectState_strobe",
                           "texter2d": "#/components/schemas/EffectState_texter2d",
+                          "twinklefox": "#/components/schemas/EffectState_twinklefox",
                           "vumeter": "#/components/schemas/EffectState_vumeter",
                           "water": "#/components/schemas/EffectState_water",
                           "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
@@ -33825,6 +34049,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_texter2d"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_twinklefox"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_vumeter"
@@ -33992,6 +34219,7 @@
                           "spotlight": "#/components/schemas/EffectState_spotlight",
                           "strobe": "#/components/schemas/EffectState_strobe",
                           "texter2d": "#/components/schemas/EffectState_texter2d",
+                          "twinklefox": "#/components/schemas/EffectState_twinklefox",
                           "vumeter": "#/components/schemas/EffectState_vumeter",
                           "water": "#/components/schemas/EffectState_water",
                           "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
@@ -34176,6 +34404,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_texter2d"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_twinklefox"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_vumeter"
@@ -34380,6 +34611,7 @@
                           "spotlight": "#/components/schemas/EffectState_spotlight",
                           "strobe": "#/components/schemas/EffectState_strobe",
                           "texter2d": "#/components/schemas/EffectState_texter2d",
+                          "twinklefox": "#/components/schemas/EffectState_twinklefox",
                           "vumeter": "#/components/schemas/EffectState_vumeter",
                           "water": "#/components/schemas/EffectState_water",
                           "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
@@ -34564,6 +34796,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_texter2d"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_twinklefox"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_vumeter"
@@ -34759,6 +34994,7 @@
                           "spotlight": "#/components/schemas/EffectState_spotlight",
                           "strobe": "#/components/schemas/EffectState_strobe",
                           "texter2d": "#/components/schemas/EffectState_texter2d",
+                          "twinklefox": "#/components/schemas/EffectState_twinklefox",
                           "vumeter": "#/components/schemas/EffectState_vumeter",
                           "water": "#/components/schemas/EffectState_water",
                           "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
@@ -34943,6 +35179,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_texter2d"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_twinklefox"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_vumeter"
@@ -35119,6 +35358,7 @@
                           "spotlight": "#/components/schemas/EffectState_spotlight",
                           "strobe": "#/components/schemas/EffectState_strobe",
                           "texter2d": "#/components/schemas/EffectState_texter2d",
+                          "twinklefox": "#/components/schemas/EffectState_twinklefox",
                           "vumeter": "#/components/schemas/EffectState_vumeter",
                           "water": "#/components/schemas/EffectState_water",
                           "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
@@ -35305,6 +35545,9 @@
                           "$ref": "#/components/schemas/EffectState_texter2d"
                         },
                         {
+                          "$ref": "#/components/schemas/EffectState_twinklefox"
+                        },
+                        {
                           "$ref": "#/components/schemas/EffectState_vumeter"
                         },
                         {
@@ -35479,6 +35722,7 @@
                             "spotlight": "#/components/schemas/EffectState_spotlight",
                             "strobe": "#/components/schemas/EffectState_strobe",
                             "texter2d": "#/components/schemas/EffectState_texter2d",
+                            "twinklefox": "#/components/schemas/EffectState_twinklefox",
                             "vumeter": "#/components/schemas/EffectState_vumeter",
                             "water": "#/components/schemas/EffectState_water",
                             "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
@@ -35663,6 +35907,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/EffectState_texter2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_twinklefox"
                           },
                           {
                             "$ref": "#/components/schemas/EffectState_vumeter"

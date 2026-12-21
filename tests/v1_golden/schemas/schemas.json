@@ -1292,6 +1292,18 @@
             }
           },
           {
+            "twinklefox": {
+              "schema": "eb3a2c5b01cb87bc6ceda86f1d1b6cc9b5689bdb41ffc8260a2c4110c3178e6f",
+              "id": "twinklefox",
+              "name": "Twinklefox",
+              "category": "Atmospheric",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
             "vumeter": {
               "schema": "76a5f99b52e08f6e7015404d86b3718dd4c58733799083850cd50bd70629eedf",
               "id": "vumeter",

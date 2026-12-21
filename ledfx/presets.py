@@ -209,6 +209,31 @@ ledfx_presets: dict[str, dict[str, BuiltinPreset]] = {
             "name": "Small Spotlights",
         },
     },
+    "twinklefox": {
+        "twinklecat": {
+            "config": {"phase_peak": 0.0},
+            "name": "Twinklecat",
+        },
+        "calm-twinklefox": {
+            "config": {"speed_reactivity": 0.0, "density_reactivity": 0.0},
+            "name": "Calm Twinklefox",
+        },
+        "calm-twinklecat": {
+            "config": {
+                "phase_peak": 0.0,
+                "speed_reactivity": 0.0,
+                "density_reactivity": 0.0,
+            },
+            "name": "Calm Twinklecat",
+        },
+        "christmas-lights": {
+            "config": {
+                "fix_hues": False,
+                "gradient": "linear-gradient(90deg, #ff0000 0.00%,#ff0000 19.99%,#c43902 20.00%,#c43902 39.99%,#008000 40.00%,#008000 59.99%,#895502 60.00%,#895502 79.99%,#0000ff 80.00%,#0000ff 100.00%)",
+            },
+            "name": "Christmas Lights",
+        },
+    },
     "number": {
         "clock": {
             "config": {
