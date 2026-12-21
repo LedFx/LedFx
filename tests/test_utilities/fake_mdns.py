@@ -72,7 +72,7 @@ class FakeMdns:
 
         class ServiceBrowser:
             """AsyncServiceBrowser: soon after it starts, it reports that each
-            service appeared, changed and went."""
+            service appeared, changed, went and came back."""
 
             def __init__(
                 self,
@@ -91,6 +91,7 @@ class FakeMdns:
                             ServiceStateChange.Added,
                             ServiceStateChange.Updated,
                             ServiceStateChange.Removed,
+                            ServiceStateChange.Added,
                         ):
                             report = partial(
                                 handler,
@@ -116,6 +117,7 @@ class FakeMdns:
 
             def __init__(self, service_type: str, name: str) -> None:
                 service_type_name(name, strict=False)
+                self.name = name
                 self._service = mdns.services[name]
                 self.server: str | None = None
                 self.port: int | None = None

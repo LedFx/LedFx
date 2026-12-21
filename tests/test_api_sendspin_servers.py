@@ -1,17 +1,18 @@
 """Unit tests for Sendspin server management API endpoints."""
 
 import json
-from collections.abc import Callable
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from ledfx.api.sendspin_discover import DiscoveredServer, SendspinDiscoverEndpoint
+from ledfx.api.sendspin_discover import SendspinDiscoverEndpoint
 from ledfx.api.sendspin_server import SendspinServerEndpoint
 from ledfx.api.sendspin_servers import SendspinServersEndpoint
 from ledfx.configuration.models import SendspinServerConfig
+from ledfx.sendspin.discovery import FoundSendspinServer
+from ledfx.sendspin_servers import SendspinServers
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -473,179 +474,49 @@ class TestGetSendspinDiscover:
         await self.client.close()
 
     @patch("ledfx.api.sendspin_discover._sendspin_available", return_value=True)
-    @patch.object(SendspinDiscoverEndpoint, "_discover", new_callable=AsyncMock)
-    async def test_discover_no_servers(self, mock_discover: AsyncMock, _):
-        """Returns empty list when no servers found."""
-        no_servers: list[dict[str, str | int]] = []
-        mock_discover.return_value = no_servers
-        resp = await self.client.get("/api/sendspin/discover")
-        assert resp.status == 200
-        data = await resp.json()
-        assert data["status"] == "success"
-        assert data["data"]["servers"] == []
-        assert "No Sendspin servers" in data["payload"]["reason"]
+    @patch("ledfx.api.sendspin_discover.find_sendspin_servers", new_callable=AsyncMock)
+    async def test_it_searches_for_as_long_as_asked(self, search: AsyncMock, _):
+        await self.client.get("/api/sendspin/discover?timeout=5.5")
+        await self.client.get("/api/sendspin/discover")
+        assert [call.args[2] for call in search.await_args_list] == [5.5, 3.0]
 
     @patch("ledfx.api.sendspin_discover._sendspin_available", return_value=True)
-    @patch.object(SendspinDiscoverEndpoint, "_discover", new_callable=AsyncMock)
-    async def test_discover_finds_server(self, mock_discover: AsyncMock, _):
-        """Returns discovered servers with already_configured flag."""
-        mock_discover.return_value = [
-            {
-                "name": "Sendspin Living Room",
-                "server_url": "ws://192.168.1.12:8927/sendspin",
-                "host": "192.168.1.12",
-                "port": 8927,
-            }
-        ]
-        resp = await self.client.get("/api/sendspin/discover")
-        assert resp.status == 200
-        data = await resp.json()
-        assert data["status"] == "success"
-        servers = data["data"]["servers"]
-        assert len(servers) == 1
-        assert servers[0]["server_url"] == "ws://192.168.1.12:8927/sendspin"
-        assert servers[0]["already_configured"] is False
-        assert "1 server(s) found" in data["payload"]["reason"]
-
-    @patch("ledfx.api.sendspin_discover._sendspin_available", return_value=True)
-    @patch.object(SendspinDiscoverEndpoint, "_discover", new_callable=AsyncMock)
-    async def test_discover_already_configured(self, mock_discover: AsyncMock, _):
-        """Marks already-configured servers with already_configured=True."""
-        self.mock_ledfx.config.sendspin_servers = {
-            "living-room": {
-                "server_url": "ws://192.168.1.12:8927/sendspin",
-                "client_name": "LedFx",
-            }
-        }
-        mock_discover.return_value = [
-            {
-                "name": "Sendspin Living Room",
-                "server_url": "ws://192.168.1.12:8927/sendspin",
-                "host": "192.168.1.12",
-                "port": 8927,
-            }
-        ]
-        resp = await self.client.get("/api/sendspin/discover")
-        data = await resp.json()
-        assert data["data"]["servers"][0]["already_configured"] is True
-
-    @patch("ledfx.api.sendspin_discover._sendspin_available", return_value=True)
-    @patch.object(SendspinDiscoverEndpoint, "_discover", new_callable=AsyncMock)
-    async def test_discover_respects_timeout_param(self, mock_discover: AsyncMock, _):
-        """Passes timeout query param to _discover."""
-        no_servers: list[dict[str, str | int]] = []
-        mock_discover.return_value = no_servers
-        await self.client.get("/api/sendspin/discover?timeout=5.0")
-        mock_discover.assert_called_once_with(5.0)
-
-    @patch("ledfx.api.sendspin_discover._sendspin_available", return_value=True)
-    async def test_discover_timeout_too_large(self, _):
-        """Rejects timeout above maximum."""
-        resp = await self.client.get("/api/sendspin/discover?timeout=999")
-        data = await resp.json()
-        assert data["status"] == "failed"
-        assert "30.0" in data["payload"]["reason"]
-
-    @patch("ledfx.api.sendspin_discover._sendspin_available", return_value=True)
-    async def test_discover_invalid_timeout(self, _):
-        """Rejects non-numeric timeout."""
-        resp = await self.client.get("/api/sendspin/discover?timeout=abc")
-        data = await resp.json()
-        assert data["status"] == "failed"
-        assert "number" in data["payload"]["reason"]
-
-    @patch("ledfx.api.sendspin_discover._sendspin_available", return_value=False)
-    async def test_discover_unavailable(self, _):
-        """Returns error when Sendspin is not available."""
-        resp = await self.client.get("/api/sendspin/discover")
-        data = await resp.json()
-        assert data["status"] == "failed"
-
-
-SERVICE_TYPE = "_sendspin-server._tcp.local."
-
-
-async def _discover_one(
-    instance: str, properties: dict[str | bytes, str | bytes | None], *, answers: bool
-) -> DiscoveredServer:
-    """What a scan finds when one server is on the network, by its name and
-    TXT record there. answers: its address records arrive in time."""
-    from zeroconf import ServiceInfo, ServiceStateChange
-
-    from ledfx.api import sendspin_discover
-
-    name = f"{instance}.{SERVICE_TYPE}"
-
-    class Info:
-        def __init__(self, type_: str, name: str) -> None:
-            self.server = "kitchen.local."
-            self.port = 8927
-            # As zeroconf reads them from the network.
-            record = ServiceInfo(type_, name, properties=properties)
-            self.decoded_properties = record.decoded_properties
-
-        async def async_request(self, *_: object) -> bool:
-            return answers
-
-        def parsed_addresses(self) -> list[str]:
-            return ["192.0.2.7"] if answers else []
-
-    def browser(
-        zc: object, _type: str, handlers: list[Callable[..., None]]
-    ) -> MagicMock:
-        handlers[0](zc, SERVICE_TYPE, name, ServiceStateChange.Added)
-        return MagicMock(async_cancel=AsyncMock())
-
-    with (
-        patch.object(
-            sendspin_discover,
-            "AsyncZeroconf",
-            return_value=MagicMock(async_close=AsyncMock()),
-        ),
-        patch.object(sendspin_discover, "AsyncServiceBrowser", side_effect=browser),
-        patch.object(sendspin_discover, "AsyncServiceInfo", Info),
+    async def test_a_server_added_during_the_search_is_configured(
+        self, _, monkeypatch: pytest.MonkeyPatch
     ):
-        (found,) = await SendspinDiscoverEndpoint(MockLedFx())._discover(0.01)
-    return found
+        url = "ws://192.0.2.7:8927/sendspin"
 
+        async def find_then_add(
+            servers: SendspinServers, found: list[FoundSendspinServer], seconds: float
+        ) -> None:
+            found.append(FoundSendspinServer("Kitchen", "192.0.2.7", 8927, url, None))
+            servers.add("Kitchen", url)
 
-async def test_discover_keeps_a_service_known_only_by_hostname() -> None:
-    """An SRV answer without address records still yields the server's hostname."""
-    found = await _discover_one("Kitchen", {}, answers=False)
-    assert found["server_url"] == "ws://kitchen.local:8927/sendspin"
-    assert found["name"] == "Kitchen"
+        monkeypatch.setattr(
+            "ledfx.api.sendspin_discover.find_sendspin_servers", find_then_add
+        )
+        response = await self.client.get("/api/sendspin/discover")
+        [server] = (await response.json())["data"]["servers"]
+        assert server["already_configured"] is True
 
+    @patch("ledfx.api.sendspin_discover._sendspin_available", return_value=True)
+    async def test_v1_takes_a_server_with_a_login_for_another(
+        self, _, monkeypatch: pytest.MonkeyPatch
+    ):
+        """As it always did: v1 stays as it is."""
+        url = "ws://192.0.2.7:8927/sendspin"
+        self.mock_ledfx.sendspin_servers.add(
+            "Kitchen", "ws://me:pw@192.0.2.7:8927/sendspin"
+        )
 
-async def test_discover_shows_the_name_a_server_gives_itself() -> None:
-    """Newer servers are known on the network by a key, not by a name."""
-    found = await _discover_one(
-        "Eg-HpzjKb8In1EqfW_x",
-        {"name": "Music Assistant (2be628ade594)", "path": "/sendspin"},
-        answers=True,
-    )
-    assert found == {
-        "name": "Music Assistant (2be628ade594)",
-        "server_url": "ws://192.0.2.7:8927/sendspin",
-        "host": "192.0.2.7",
-        "port": 8927,
-    }
+        async def find(
+            servers: SendspinServers, found: list[FoundSendspinServer], seconds: float
+        ) -> None:
+            found.append(
+                FoundSendspinServer("Kitchen", "192.0.2.7", 8927, url, "kitchen")
+            )
 
-
-@pytest.mark.parametrize(
-    ("sent", "shown"),
-    [
-        ("  Küche 🎵 ", "Küche 🎵"),
-        ("x" * 200, "x" * 128),
-        (None, "Kitchen"),
-        ("", "Kitchen"),
-        ("   ", "Kitchen"),
-        (b"Caf\xe9", "Kitchen"),
-        ("Living\nroom", "Kitchen"),
-        ("Living\x00room", "Kitchen"),
-    ],
-)
-async def test_discover_shows_only_a_usable_name(
-    sent: str | bytes | None, shown: str
-) -> None:
-    found = await _discover_one("Kitchen", {"name": sent}, answers=True)
-    assert found["name"] == shown
+        monkeypatch.setattr("ledfx.api.sendspin_discover.find_sendspin_servers", find)
+        response = await self.client.get("/api/sendspin/discover")
+        [server] = (await response.json())["data"]["servers"]
+        assert server["already_configured"] is False

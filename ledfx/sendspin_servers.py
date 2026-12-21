@@ -12,6 +12,7 @@ from ledfx.events import Resource
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.network_audio_servers import NetworkAudioServers
 from ledfx.sendspin.config import DEFAULT_CLIENT_NAME, validate_sendspin_server_url
+from ledfx.utilities.security_utils import ws_url_without_login
 
 
 class SendspinServers(NetworkAudioServers[SendspinServerConfig]):
@@ -25,6 +26,14 @@ class SendspinServers(NetworkAudioServers[SendspinServerConfig]):
 
     def _load(self) -> None:
         self._ledfx.load_sendspin_servers()
+
+    def id_of_url(self, server_url: str) -> str | None:
+        """The id of the server at server_url, or None. A login or a token in
+        the stored url doesn't count: a search finds none."""
+        for server_id, server in self.all().items():
+            if ws_url_without_login(server.server_url) == server_url:
+                return server_id
+        return None
 
     def add(
         self, name: str, server_url: str, client_name: str = DEFAULT_CLIENT_NAME

@@ -15,8 +15,9 @@ from aiohttp.test_utils import make_mocked_request
 from lifx.network.discovery.mdns import transport as lifx_mdns
 
 from ledfx.api.find_lifx import FindLifxEndpoint
-from ledfx.api.sendspin_discover import SendspinDiscoverEndpoint
+from ledfx.errors import Unavailable
 from ledfx.mdns_manager import ZeroConfRunner
+from ledfx.sendspin.discovery import find_sendspin_servers
 from tests.test_utilities.consts import SERVER_PATH
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.loopback_guard import LeavesThisMachine
@@ -62,12 +63,12 @@ async def test_find_devices_and_scan_on_startup_are_refused(
 
 
 @pytest.mark.usefixtures("on_a_network")
-async def test_sendspin_discover_is_refused(refusals: Refusals) -> None:
+async def test_a_search_for_sendspin_servers_is_refused(refusals: Refusals) -> None:
     with (
         refusals.expected(f"multicast group on interface {NOT_THIS_MACHINE}"),
-        pytest.raises(LeavesThisMachine),
+        pytest.raises(Unavailable),
     ):
-        await SendspinDiscoverEndpoint(fake_ledfx())._discover(timeout=0.1)
+        await find_sendspin_servers(fake_ledfx().sendspin_servers, [], seconds=0.1)
 
 
 async def _find_lifx(method: str) -> None:

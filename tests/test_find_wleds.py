@@ -217,13 +217,16 @@ async def test_a_wled_is_listed_by_its_ipv4_address(
 async def test_only_a_wled_that_appears_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Not one that changed or went: the fake reports those too."""
+    """Not when it changes or goes: the fake reports those too."""
     FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
     seen: list[str] = []
     zeroconf = mdns_manager.AsyncZeroconf()
-    async with zeroconf, mdns_manager.browse_for_wleds(zeroconf, seen.append):
+    async with (
+        zeroconf,
+        mdns_manager.browse(zeroconf, mdns_manager.WLED_SERVICE, seen.append),
+    ):
         await asyncio.sleep(0.01)
-    assert seen == [KITCHEN.name]
+    assert seen == [KITCHEN.name] * 2  # it came back
 
 
 @pytest.mark.parametrize(
