@@ -21,7 +21,7 @@ from ledfx.configuration.fields import (
     Secret,
 )
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import NetworkedDevice, NotPaired
 from ledfx.devices.addresses import Host, address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
@@ -467,7 +467,11 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 )
                 return reply["auth_token"]
 
-        raise Exception("No token, press sync button first")  # noqa: TRY002
+        raise NotPaired(
+            "No token, press sync button first",
+            what_to_do="Hold the Nanoleaf's power button for 5 to 7 seconds, "
+            "until its lights flash, then try again",
+        )
 
     async def _get_reply(
         self, url: str, timeout_s: float, what: str, reply: TypeAdapter[ReplyT]

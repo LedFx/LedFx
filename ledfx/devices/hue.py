@@ -27,7 +27,7 @@ from ledfx.configuration.fields import (
     Secret,
 )
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.devices import NetworkedDevice, Preparation
+from ledfx.devices import NetworkedDevice, NotPaired, Preparation
 from ledfx.devices.addresses import Host
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
@@ -141,6 +141,11 @@ class HueZoneLease:
     # Set by the worker once the bridge accepted the start, even if its
     # waiter was cancelled: the zone is then ours to stop.
     started: bool = False
+
+
+class LinkButtonNotPressed(NotPaired, ValueError):
+    """The bridge pairs only shortly after its link button was pressed. A
+    ValueError, as every refusal to add a Hue is."""
 
 
 class HueRejected(Exception):
@@ -811,7 +816,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
             )
             result = _object(_items(response)[0])
             if "success" not in result:
-                raise ValueError("Press the Hue Bridge Link Button and retry")
+                raise LinkButtonNotPressed(
+                    "Press the Hue Bridge Link Button and retry",
+                    what_to_do="Press the Hue bridge's link button, then try again",
+                )
             credentials = _object(result["success"])
             return HueCredentials(
                 username=_text(credentials.get("username")),
