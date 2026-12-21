@@ -25541,7 +25541,17 @@
             "title": "Id",
             "type": "string"
           },
+          "secrets_set": {
+            "description": "server_url when the stored one has a login or a token",
+            "items": {
+              "const": "server_url",
+              "type": "string"
+            },
+            "title": "Secrets Set",
+            "type": "array"
+          },
           "server_url": {
+            "description": "Without a login, a query or a fragment, which can hold a token: secrets_set says whether the stored one has one. Sent back as it is, it keeps the stored one.",
             "title": "Server Url",
             "type": "string"
           }
@@ -25549,7 +25559,8 @@
         "required": [
           "id",
           "server_url",
-          "client_name"
+          "client_name",
+          "secrets_set"
         ],
         "title": "SendspinServer",
         "type": "object"
@@ -25608,8 +25619,7 @@
               "ws://music.local:8927/sendspin"
             ],
             "maxLength": 2048,
-            "minLength": 1,
-            "pattern": "^\\S+$",
+            "pattern": "^\\S*$",
             "title": "Server Url",
             "type": "string"
           }
@@ -25638,8 +25648,7 @@
               "ws://music.local:8927/sendspin"
             ],
             "maxLength": 2048,
-            "minLength": 1,
-            "pattern": "^\\S+$",
+            "pattern": "^\\S*$",
             "title": "Server Url",
             "type": "string"
           }
@@ -34162,7 +34171,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change. If LedFx is taking its audio from the\nserver, it connects again with the new settings.",
+        "description": "Only the fields sent change. A server_url as GET shows it keeps the stored\none, with its login or token. If LedFx is taking its audio from the\nserver, it connects again with the new settings.",
         "operationId": "update_sendspin_server",
         "parameters": [
           {

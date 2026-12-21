@@ -1,12 +1,16 @@
 """v2 models of the Sendspin servers."""
 
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.models.network_audio_servers import ClientName, ServerName
 from ledfx.configuration.models import SendspinServerConfig
 from ledfx.sendspin.config import DEFAULT_CLIENT_NAME
+from ledfx.utilities.security_utils import (
+    ws_url_has_login_or_token,
+    ws_url_without_login,
+)
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
@@ -22,20 +26,49 @@ ServerUrl = Annotated[
 ]
 
 
+# ServerUrl, or "", which GET shows of a stored url that LedFx can't tell a
+# secret from.
+ShownServerUrl = Annotated[
+    str,
+    Field(
+        max_length=2048,
+        pattern=r"^\S*$",
+        description="Where the server listens, as ws:// or wss://",
+        examples=["ws://music.local:8927/sendspin"],
+    ),
+]
+
+
 class SendspinServer(BaseModel):
     """A Sendspin server that LedFx can take its audio from."""
 
     model_config = _CLOSED
 
     id: str
-    server_url: str
+    server_url: str = Field(
+        description="Without a login, a query or a fragment, which can hold a "
+        "token: secrets_set says whether the stored one has one. Sent back as it "
+        "is, it keeps the stored one."
+    )
     client_name: str
+    secrets_set: list[Literal["server_url"]] = Field(
+        description="server_url when the stored one has a login or a token"
+    )
 
     @classmethod
     def of(cls, server_id: str, server: SendspinServerConfig) -> Self:
+        has_secret = ws_url_has_login_or_token(server.server_url)
         return cls(
-            id=server_id, server_url=server.server_url, client_name=server.client_name
+            id=server_id,
+            server_url=shown_url(server.server_url),
+            client_name=server.client_name,
+            secrets_set=["server_url"] if has_secret else [],
         )
+
+
+def shown_url(url: str) -> str:
+    """What v2 shows of a stored server_url."""
+    return ws_url_without_login(url) if ws_url_has_login_or_token(url) else url
 
 
 class SendspinServerCreate(BaseModel):
@@ -53,7 +86,8 @@ class SendspinServerUpdate(BaseModel):
 
     model_config = _CLOSED
 
-    server_url: ServerUrl
+    # A client that sends back what GET showed may send "".
+    server_url: ShownServerUrl
     client_name: ClientName
 
 

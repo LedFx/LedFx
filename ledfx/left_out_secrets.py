@@ -28,7 +28,11 @@ from ledfx.configuration.models import DeviceEntry, IntegrationEntry, LedFxConfi
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device
 from ledfx.integrations import Integration
-from ledfx.utilities.security_utils import address_without_login, url_without_login
+from ledfx.utilities.security_utils import (
+    address_without_login,
+    ws_url_has_login_or_token,
+    ws_url_without_login,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -72,8 +76,8 @@ def leave_out_secrets(config: dict[str, object]) -> None:
                 entry[MARK] = sorted([*left_out, *hosts])
     for server in _servers(config).values():
         url = server.get("server_url")
-        if isinstance(url, str) and url_without_login(url) != url:
-            server["server_url"] = url_without_login(url)
+        if isinstance(url, str) and ws_url_has_login_or_token(url):
+            server["server_url"] = ws_url_without_login(url)
             server[MARK] = ["server_url"]
 
 
@@ -114,11 +118,14 @@ def put_back_secrets(
     for server_id, server in _servers(config).items():
         if not _take_mark(server):
             continue
+        url = server.get("server_url")
         stored_server = stored.sendspin_servers.get(server_id)
-        if stored_server is not None and server.get("server_url") == url_without_login(
+        if stored_server is not None and url == ws_url_without_login(
             stored_server.server_url
         ):
             server["server_url"] = stored_server.server_url
+        elif isinstance(url, str) and ws_url_has_login_or_token(url):
+            pass  # someone put a login into the file: it is the one to use
         else:
             to_enter.append(
                 SecretsToEnter(

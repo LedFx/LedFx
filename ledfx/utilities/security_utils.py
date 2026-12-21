@@ -147,19 +147,36 @@ def address_without_login(address: str) -> str:
 _SCHEMES = frozenset({"mqtt", "mqtts", "ws", "wss", "tcp"})
 
 
-def url_without_login(url: str) -> str:
-    """A URL without its login, query and fragment, which can hold a token:
-    for one that LedFx connects to. "" when it is no URL with a host."""
+def ws_url_without_login(url: str) -> str:
+    """A WebSocket URL (ws or wss) without its login, query and fragment,
+    which can hold a token. A token in the path or in its ;parameters stays:
+    LedFx needs the path to connect. "" when it is no such URL with a host,
+    or when the scope of an IPv6 address in it is no interface name."""
     text = url.strip()
     try:
         parsed = urllib.parse.urlsplit(text)
         _ = parsed.port  # raises for a port that isn't one
     except ValueError:
         return ""
-    if not parsed.netloc or "@" in parsed.path + parsed.query + parsed.fragment:
+    if parsed.scheme not in ("ws", "wss") or not parsed.netloc:
+        return ""
+    if "@" in parsed.path + parsed.query + parsed.fragment:
         return ""  # a login with a raw / ? or # in it
     host = parsed.netloc.rpartition("@")[2]
+    if host.startswith("["):
+        in_brackets = _IN_BRACKETS.fullmatch(host)
+        if in_brackets is None or _ip_address(in_brackets[1]) is None:
+            return ""
     return urllib.parse.urlunsplit((parsed.scheme, host, parsed.path, "", ""))
+
+
+def ws_url_has_login_or_token(url: str) -> bool:
+    """Whether ws_url_without_login takes a login, a query or a fragment out
+    of url, or all of it. A scheme in capitals or an empty ? is no secret."""
+    if not ws_url_without_login(url):
+        return bool(url.strip())
+    parsed = urllib.parse.urlsplit(url.strip())
+    return "@" in parsed.netloc or bool(parsed.query) or bool(parsed.fragment)
 
 
 def _path_for_log(path: str) -> str:

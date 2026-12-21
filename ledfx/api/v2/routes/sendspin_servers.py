@@ -10,6 +10,7 @@ from ledfx.api.v2.models.sendspin_servers import (
     SendspinServerCreate,
     SendspinServerUpdate,
     SendspinServerUpdateView,
+    shown_url,
 )
 from ledfx.errors import Unavailable, ensure_writable
 
@@ -68,16 +69,19 @@ async def update_sendspin_server(
 ) -> SendspinServer:
     """Change a Sendspin server's url, or the name it knows this LedFx by.
 
-    Only the fields sent change. If LedFx is taking its audio from the
+    Only the fields sent change. A server_url as GET shows it keeps the stored
+    one, with its login or token. If LedFx is taking its audio from the
     server, it connects again with the new settings.
     """
     _ensure_available()
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     servers = ledfx.sendspin_servers
-    update = body.apply(
-        servers.get_or_raise(server_id), view=SendspinServerUpdateView
-    ).model_dump()
-    servers.update(server_id, {path[0]: update[path[0]] for path in body.changed})
+    stored = servers.get_or_raise(server_id)
+    update = body.apply(stored, view=SendspinServerUpdateView).model_dump()
+    changes = {path[0]: update[path[0]] for path in body.changed}
+    if changes.get("server_url") == shown_url(stored.server_url):
+        del changes["server_url"]
+    servers.update(server_id, changes)
     return SendspinServer.of(server_id, servers.get_or_raise(server_id))
 
 
