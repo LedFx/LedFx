@@ -552,18 +552,23 @@ class Device(BaseRegistry, Generic[OutputT]):
         """Stop the device's output, then drain its background work, before
         the core stops its executor. Loop only.
 
-        Subclasses override the two steps, not this method, so the order
+        Subclasses override the steps, not this method, so the order
         holds for every device and no override has to chain to super()."""
+        self._shutdown_begins()
         await self._stop_output()
         await self._drain()
 
     @final
     async def _stop_output(self) -> None:
         """Stop wanting output, and wait for the supervisor to close it.
-        Called first by async_shutdown. Loop only."""
+        Called by async_shutdown after _shutdown_begins. Loop only."""
         await self._supervisor.shutdown(self.OUTPUT_CLOSE_TIMEOUT_S)
 
     # Implemented by each device (see the class docstring).
+
+    def _shutdown_begins(self) -> None:
+        """Called by async_shutdown before anything else, for a device that
+        limits how long its shutdown takes. Loop only."""
 
     async def _prepare(self, preparation: Preparation) -> None:
         """Probe the device before its first connect, and again after

@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import math
+import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -39,6 +40,11 @@ _LOGGER = logging.getLogger(__name__)
 
 # Tries to stop a zone whose stop failed, before giving up for now.
 ZONE_STOP_TRIES = 3
+# Seconds the bridge has, in all, to answer what a device being shut down asks
+# it: LedFx waits for those requests before it exits.
+SHUTDOWN_LIMIT_S = 4.0
+# Seconds to wait for the bridge to accept a connection, and then to answer.
+REQUEST_TIMEOUT_S = (3.0, 5.0)
 # The refresh rate a Hue is given when its zone is first discovered: an
 # entertainment stream takes no more. The user may change it after.
 FIRST_REFRESH_RATE = 30
@@ -276,6 +282,9 @@ class HueDevice(NetworkedDevice[HueOutput]):
         # Set once _drain begins, the last to stop the zones above. Loop
         # only.
         self._draining = False
+        # When the bridge's time to answer ends (time.monotonic()), once the
+        # device is being shut down. Set on the loop, read by workers.
+        self._shutdown_ends_at: float | None = None
         # The sender whose DTLS connect is running, so a connect that is no
         # longer wanted can be ended early (_interrupt_open). Guarded by
         # device_lock.
@@ -369,8 +378,27 @@ class HueDevice(NetworkedDevice[HueOutput]):
             application_id=_text(application_id) if application_id else None,
         )
 
-    @staticmethod
+    def _shutdown_time_left(self) -> float | None:
+        """Seconds the bridge still has to answer, or None unless the
+        device is being shut down. Raises ConnectionError once there are
+        none left. Runs in the executor."""
+        if self._shutdown_ends_at is None:
+            return None
+        time_left = self._shutdown_ends_at - time.monotonic()
+        if time_left <= 0:
+            raise ConnectionError("LedFx stops waiting for the Hue bridge")
+        return time_left
+
+    def _request_timeout(self) -> tuple[float, float]:
+        """The timeouts for one request: together at most the time left."""
+        connect, read = REQUEST_TIMEOUT_S
+        time_left = self._shutdown_time_left()
+        if time_left is None:
+            return connect, read
+        return min(connect, time_left / 2), min(read, time_left / 2)
+
     def _https_request(
+        self,
         bridge: str,
         username: str | None,
         method: str,
@@ -379,13 +407,14 @@ class HueDevice(NetworkedDevice[HueOutput]):
     ) -> tuple[object, Mapping[str, str]]:
         # Preserve Hue's existing certificate policy, with bounded HTTPS only.
         host = f"[{bridge}]" if ":" in bridge and not bridge.startswith("[") else bridge
+        timeout = self._request_timeout()
         try:
             response = requests.request(
                 method,
                 f"https://{host}/{endpoint.lstrip('/')}",
                 json=data,
                 headers={"hue-application-key": username} if username else {},
-                timeout=(3.0, 5.0),
+                timeout=timeout,
                 verify=False,
                 allow_redirects=False,
             )
@@ -664,6 +693,13 @@ class HueDevice(NetworkedDevice[HueOutput]):
             # The worker records a stop, even one whose waiter was cancelled.
             if lease.started:
                 await self._stop_zone_later(lease)
+
+    @override
+    def _shutdown_begins(self) -> None:
+        # One limit for every request from here on, so that a bridge that
+        # has gone does not hold up LedFx's exit for each of them. If the
+        # zone is not stopped by then, it is left as it is.
+        self._shutdown_ends_at = time.monotonic() + SHUTDOWN_LIMIT_S
 
     @override
     async def _drain(self) -> None:

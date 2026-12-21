@@ -5,6 +5,7 @@ requests.request, and fake senders for HueSender."""
 import asyncio
 import logging
 import threading
+import time
 from collections.abc import AsyncIterator, Iterator, Mapping
 from dataclasses import dataclass
 from ipaddress import IPv4Address
@@ -132,6 +133,9 @@ class FakeBridge:
         self.requests: list[BridgeRequest] = []
         # How many zone stops fail (time out) before one succeeds.
         self.failing_stops = 0
+        # The bridge has left the network: each request takes its whole
+        # connect timeout to fail.
+        self.gone = False
         # Zone actions are answered with errors, or refused (HTTP 403).
         self.reject_zone_actions = False
         self.refuse_zone_actions = False
@@ -188,6 +192,9 @@ class FakeBridge:
     ) -> requests.Response:
         self.request_threads.append(threading.get_ident())
         self.requests.append(BridgeRequest(method, url, timeout, verify))
+        if self.gone:
+            time.sleep(timeout[0])
+            raise requests.ConnectTimeout("the bridge has gone")
         host = url.split("/")[2]
         path = "/".join(url.split("/")[3:])
         key = headers.get("hue-application-key")
@@ -680,6 +687,29 @@ async def test_a_retried_stop_the_core_cancels_uses_all_its_tries(
     assert bridge.actions() == ["start", "stop", "stop", "stop", "stop"]
 
 
+@pytest.mark.parametrize("already_failed", [False, True])
+async def test_all_of_a_shutdown_has_one_time_limit_when_the_bridge_has_gone(
+    device: HueDevice,
+    bridge: FakeBridge,
+    monkeypatch: pytest.MonkeyPatch,
+    already_failed: bool,
+) -> None:
+    """Not one for each try to stop the zone: LedFx waits for them all."""
+    monkeypatch.setattr("ledfx.devices.hue.SHUTDOWN_LIMIT_S", 0.5)
+    device.activate()
+    await settle(device)
+    if already_failed:
+        bridge.failing_stops = 1
+        device.deactivate()
+        await settle(device)
+    bridge.gone = True
+    started = time.monotonic()
+    await device.async_shutdown()
+    if left := other_tasks():
+        await asyncio.wait(left)
+    assert time.monotonic() - started < 1.5
+
+
 @pytest.mark.parametrize("busy_zone", ["Room", "Kitchen"])
 async def test_a_zone_start_refused_while_another_app_streams_is_retried(
     bridge: FakeBridge,
@@ -884,7 +914,8 @@ async def test_every_bridge_request_is_bounded_https(
     assert bridge.requests
     for request in bridge.requests:
         assert request.url.startswith("https://127.0.0.1/")
-        assert request.timeout == (3.0, 5.0)
+        connect, read = request.timeout
+        assert 0 < connect <= 3.0 and 0 < read <= 5.0
         assert request.verify is False
 
 
