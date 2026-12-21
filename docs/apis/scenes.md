@@ -363,7 +363,7 @@ Action-based controller for scenes. All actions require an `id` to specify which
 ```
 
 - `activate` — Activates the specified scene, applying its effect configurations to all virtuals.
-- `deactivate` — Deactivates the specified scene, clearing effects from its virtuals.
+- `deactivate` — Deactivates the specified scene, clearing effects from its virtuals. A virtual whose action is `ignore` keeps its effect, as the scene didn't set it.
 - `activate_in` — Schedules scene activation after a delay (requires `ms`, a delay in seconds despite its name).
 - `rename` — Renames the scene (requires `name` field).
 

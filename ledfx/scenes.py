@@ -39,9 +39,10 @@ def scene_action(virtual_config: SceneVirtual) -> str:
     return "activate"
 
 
-def is_empty(virtual_config: SceneVirtual) -> bool:
-    """True for an entry with nothing set (a legacy `{}`)."""
-    return not virtual_config.model_dump()
+def sets_its_virtual(virtual_config: SceneVirtual) -> bool:
+    """False for an entry whose virtual the scene leaves as it is: "ignore", an
+    empty entry, and an action that LedFx doesn't know."""
+    return scene_action(virtual_config) in ("activate", "stop", "forceblack")
 
 
 def shows_an_effect(virtual: "Virtual") -> bool:
@@ -340,7 +341,7 @@ class SceneManager:
         return generate_default_config(self._ledfx.effects, effect_type)
 
     def deactivate(self, scene_id: str) -> bool:
-        """Deactivate the effects defined in a scene by clearing those virtuals."""
+        """Clear the effect of each virtual that the scene sets."""
         ensure_writable(self._ledfx)
         self.cancel_pending(scene_id)
         scene = self.get(scene_id)
@@ -353,8 +354,7 @@ class SceneManager:
                 # virtual has been deleted since scene was created
                 continue
 
-            # If the scene has an effect entry for this virtual, clear it
-            if not is_empty(virtual_config):
+            if sets_its_virtual(virtual_config):
                 try:
                     self._ledfx.virtuals.clear_effect(VirtualIdStr(virtual_id))
                 except (Invalid, NotFound, Conflict) as exc:

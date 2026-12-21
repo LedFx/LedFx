@@ -317,6 +317,23 @@ def test_stop_and_deactivate_clear_the_stored_effect(
     assert "singleColor" in entry.effects
 
 
+@pytest.mark.parametrize(
+    "ignored", [{"action": "ignore"}, {}, {"action": "not-an-action"}]
+)
+def test_deactivate_leaves_a_light_alone_that_the_scene_does_not_set(
+    ledfx: MagicMock, scenes: SceneManager, ignored: dict[str, str]
+) -> None:
+    ledfx.config.scenes["leaves"] = Scene.model_validate(
+        {"name": "Leaves", "virtuals": {BIRD: ignored}}
+    )
+    scenes.activate("plain")
+    running = ledfx.virtuals.get_or_raise(BIRD).active_effect
+
+    scenes.deactivate("leaves")
+
+    assert ledfx.virtuals.get_or_raise(BIRD).active_effect is running
+
+
 def test_scenes_only_use_the_manager(
     ledfx: MagicMock, scenes: SceneManager, monkeypatch: pytest.MonkeyPatch
 ) -> None:
