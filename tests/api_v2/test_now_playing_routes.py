@@ -21,8 +21,8 @@ PUNCHY = "linear-gradient(90deg, rgb(20, 0, 0) 0%, rgb(0, 0, 20) 100%)"
 SAFE = "linear-gradient(90deg, rgb(10, 0, 0) 0%, rgb(0, 0, 10) 100%)"
 DEFAULTS: dict[str, dict[str, object]] = {
     "gradient": {"enabled": False, "variant": "led_punchy", "virtual_ids": []},
-    "track_text": {"enabled": True, "duration": 60, "virtual_ids": [], "preset": ""},
-    "album_art": {"enabled": True, "duration": 10, "virtual_ids": []},
+    "track_text": {"enabled": False, "duration": 60, "virtual_ids": [], "preset": ""},
+    "album_art": {"enabled": False, "duration": 10, "virtual_ids": []},
 }
 
 

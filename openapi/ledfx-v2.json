@@ -986,6 +986,11 @@
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettings"
           },
+          "now_playing_enabled": {
+            "description": "Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
+            "title": "Now Playing Enabled",
+            "type": "boolean"
+          },
           "openrgb_create_segments": {
             "title": "Openrgb Create Segments",
             "type": "boolean"
@@ -1228,6 +1233,12 @@
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettingsUpdate"
           },
+          "now_playing_enabled": {
+            "default": false,
+            "description": "Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
+            "title": "Now Playing Enabled",
+            "type": "boolean"
+          },
           "openrgb_create_segments": {
             "default": false,
             "title": "Openrgb Create Segments",
@@ -1414,6 +1425,12 @@
           },
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettingsUpdatePartial"
+          },
+          "now_playing_enabled": {
+            "default": false,
+            "description": "Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
+            "title": "Now Playing Enabled",
+            "type": "boolean"
           },
           "openrgb_create_segments": {
             "default": false,
@@ -25972,6 +25989,7 @@
                       "lifx_discovery_timeout",
                       "sendspin_always_on",
                       "snapcast_always_on",
+                      "now_playing_enabled",
                       "allowed_origins",
                       "allowed_hosts",
                       "allow_null_origin",
@@ -25981,7 +25999,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 27,
+                  "maxItems": 28,
                   "type": "array"
                 },
                 {

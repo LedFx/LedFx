@@ -9,7 +9,6 @@ import contextlib
 import hashlib
 import io
 import logging
-import os
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -70,6 +69,9 @@ _LOGGER = logging.getLogger(__name__)
 # Sources that bring the cover along. A new track of theirs starts no lookup;
 # SMTC asks for one with request_album_art_lookup when a player has no cover.
 _SOURCES_WITH_OWN_ARTWORK = {"sendspin", "smtc"}
+# The sources now_playing_enabled switches: the players on this computer.
+# A Sendspin server that the user added is not one of them.
+_SWITCHED_SOURCES = {"smtc", "mpris"}
 
 # Higher number = higher priority.  A source will pre-empt the current
 # active source if its priority is strictly greater.
@@ -532,6 +534,7 @@ class NowPlayingService:
             _LOGGER.info("Clearing Now Playing state for active source: %s", source_id)
             prev_variant = self._state.selected_gradient_variant
             self._state = NowPlayingState(selected_gradient_variant=prev_variant)
+            self._art_resolver.forget_track()
             self._fire_event(NowPlayingClearedEvent(source_id))
         else:
             _LOGGER.debug(
@@ -541,34 +544,24 @@ class NowPlayingService:
             )
 
     def purge(self) -> None:
-        """Drop everything gathered so far, including artwork on disk.
-
-        Called when the feature is switched off. Clearing the in-memory state
-        is not enough: the cached cover of whatever was last playing would stay
-        in ``.ledfx/assets/now_playing/``, which is precisely what somebody
-        turning a privacy switch off does not expect.
-        """
-        self._art_resolver.cancel_pending()
-        prev_variant = self._state.selected_gradient_variant
-        self._state = NowPlayingState(selected_gradient_variant=prev_variant)
-        self._emitted_position = None
-        self._emitted_timestamp = None
-        self._emitted_playing = None
-
+        """Drop the track of a player on this computer, and the cover on disk:
+        somebody who turns a privacy switch off does not expect the last cover
+        to stay. What a Sendspin server shows is not behind the switch, so it
+        stays, with its cover."""
+        active = self._state.active_source_id
+        if active is not None and active not in _SWITCHED_SOURCES:
+            return
+        if active is not None:
+            self.clear(active)
         config_dir = getattr(self._ledfx, "config_dir", None)
         if not config_dir:
             return
-
-        art_dir = os.path.join(config_dir, "assets", _NOW_PLAYING_ASSET_DIR)
-        if not os.path.isdir(art_dir):
-            return
-        for name in os.listdir(art_dir):
-            if not name.startswith(_ARTWORK_FILENAME):
-                continue
+        covers = Path(get_assets_directory(config_dir), _NOW_PLAYING_ASSET_DIR)
+        for cover in covers.glob(f"{_ARTWORK_FILENAME}*"):
             try:
-                os.remove(os.path.join(art_dir, name))
+                cover.unlink()
             except OSError as exc:
-                _LOGGER.error("Could not remove cached artwork %s: %s", name, exc)
+                _LOGGER.error("Could not remove cached artwork %s: %s", cover.name, exc)
 
     def get_current(self) -> NowPlayingState:
         """Return the current Now Playing state.

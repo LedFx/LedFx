@@ -114,8 +114,14 @@ class AlbumArtResolver:
         """Cancel any in-flight provider lookup (e.g. source supplied artwork)."""
         if self._resolve_task is not None and not self._resolve_task.done():
             self._resolve_task.cancel()
-            _LOGGER.debug("AlbumArtResolver: pending lookup cancelled (source artwork)")
+            _LOGGER.debug("AlbumArtResolver: pending lookup cancelled")
         self._resolve_task = None
+
+    def forget_track(self) -> None:
+        """Cancel the lookup, and look the same track up again when it returns:
+        its cover is gone."""
+        self.cancel_pending()
+        self._last_key = None
 
     async def _resolve(self, metadata: TrackMetadata) -> None:
         try:

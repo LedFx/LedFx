@@ -23,7 +23,9 @@ Returns basic information about the LedFx instance as JSON, including a `feature
   "migration_report": null,
   "features": {
     "sendspin": true,
-    "snapcast": true
+    "snapcast": true,
+    "now_playing": true,
+    "now_playing_enabled": false
   }
 }
 ```
@@ -39,6 +41,8 @@ The `features` object provides boolean flags for optional backend capabilities t
 |---------|-------------|-------------|
 | `sendspin` | Sendspin synchronized multi-room audio integration | Python 3.12+ and `aiosendspin` package |
 | `snapcast` | Snapcast client audio source | Always available (FLAC streams need pyFLAC) |
+| `now_playing` | LedFx can read this computer's media players, so the `now_playing_enabled` setting has an effect | Windows or Linux, and not `LEDFX_SENDSPIN_ONLY=1` |
+| `now_playing_enabled` | The user turned that on | The `now_playing_enabled` setting |
 
 When a feature is `false`, the corresponding API endpoints will return error responses and the frontend should hide the related UI.
 

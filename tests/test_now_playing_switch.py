@@ -1,0 +1,110 @@
+"""now_playing_enabled: which sources it switches, and when it takes effect."""
+
+from collections.abc import Callable
+from functools import partial
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx.core import LedFxCore
+from ledfx.events import Event, Events, NowPlayingClearedEvent
+from ledfx.nowplaying.models import TrackMetadata
+from ledfx.nowplaying.service import NowPlayingService
+from ledfx.settings import Settings
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_web import png_bytes
+
+
+def run_now(call: Callable[..., object], *args: object) -> None:
+    call(*args)
+
+
+@pytest.fixture
+def core(tmp_path: Path, finds_no_album_art: None) -> MagicMock:
+    """A fake core with real settings, events and Now Playing."""
+    core = fake_ledfx()
+    core.config_dir = str(tmp_path)
+    core.loop.call_soon_threadsafe.side_effect = run_now
+    core.events = Events(core)
+    core.settings = Settings(core)
+    core.now_playing = NowPlayingService(core)
+    core.reconcile_now_playing_runtime = partial(
+        LedFxCore.reconcile_now_playing_runtime, core
+    )
+    core.events.add_listener(
+        partial(LedFxCore.handle_base_configuration_update, core),
+        Event.BASE_CONFIG_UPDATE,
+    )
+    return core
+
+
+def play(core: MagicMock, source: str) -> None:
+    core.now_playing.set_metadata(source, TrackMetadata(source_id=source, title="T"))
+    assert core.now_playing.set_artwork_bytes(source, png_bytes(4, 4), "image/png")
+
+
+def covers(core: MagicMock) -> list[str]:
+    folder = Path(core.config_dir, "assets", "now_playing")
+    return [cover.name for cover in folder.iterdir()] if folder.exists() else []
+
+
+def test_the_switch_starts_and_stops_the_players_at_once(core: MagicMock) -> None:
+    core.settings.update({"now_playing_enabled": True})
+    core._smtc_now_playing.start.assert_called_once_with()
+    core._mpris_now_playing.start.assert_called_once_with()
+
+    core.settings.update({"now_playing_enabled": False})
+    core._smtc_now_playing.stop.assert_called_once_with()
+    core._mpris_now_playing.stop.assert_called_once_with()
+
+
+@pytest.mark.parametrize("source", ["mpris", "smtc"])
+def test_off_forgets_a_players_track_and_deletes_its_cover(
+    core: MagicMock, source: str
+) -> None:
+    cleared: list[NowPlayingClearedEvent] = []
+    core.events.add_listener(cleared.append, Event.NOW_PLAYING_CLEARED)
+    core.settings.update({"now_playing_enabled": True})
+    play(core, source)
+    assert covers(core) == ["now_playing.png"]
+
+    core.settings.update({"now_playing_enabled": False})
+
+    state = core.now_playing.get_current()
+    assert (state.active_source_id, state.metadata, state.artwork) == (None, None, None)
+    assert covers(core) == []
+    assert len(cleared) == 1
+
+
+def test_off_leaves_what_a_sendspin_server_shows(core: MagicMock) -> None:
+    core.settings.update({"now_playing_enabled": True})
+    play(core, "sendspin")
+
+    core.settings.update({"now_playing_enabled": False})
+
+    state = core.now_playing.get_current()
+    assert state.active_source_id == "sendspin"
+    assert state.artwork is not None
+    assert covers(core) == ["now_playing.png"]
+
+
+def test_a_sendspin_server_sets_the_track_while_the_switch_is_off(
+    core: MagicMock,
+) -> None:
+    core.reconcile_now_playing_runtime("startup")
+    play(core, "sendspin")
+    assert core.now_playing.get_current().metadata.title == "T"
+    assert covers(core) == ["now_playing.png"]
+
+
+def test_on_again_looks_for_the_cover_of_the_same_track(core: MagicMock) -> None:
+    """The last lookup is forgotten with the cover it found."""
+    resolver = core.now_playing._art_resolver
+    core.settings.update({"now_playing_enabled": True})
+    play(core, "mpris")
+    assert resolver._last_key is not None
+
+    core.settings.update({"now_playing_enabled": False})
+
+    assert resolver._last_key is None

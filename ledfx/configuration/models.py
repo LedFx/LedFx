@@ -926,8 +926,12 @@ class LedFxConfig(HoldsSecrets):
     # the OS media session: the track title can end up rendered on a
     # matrix, the artist and title are sent to MusicBrainz to look up
     # cover art, and that art is cached to disk. None of that should
-    # happen to somebody who never asked for it.
-    now_playing_enabled: bool = False
+    # happen to somebody who never asked for it. A Sendspin server is one
+    # the user added, so it is not behind this switch.
+    now_playing_enabled: bool = Field(
+        False,
+        description="Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
+    )
     now_playing: NowPlayingConfig = Field(
         NowPlayingConfig(), json_schema_extra=_legacy_type("dict", {})
     )

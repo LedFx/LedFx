@@ -169,7 +169,8 @@ class LedFxCore:
         Handles the update of the base configuration where there are specific things that need to be done.
 
         Currently hands sendspin_always_on and snapcast_always_on changes to
-        the audio service. The preview sampler reads its settings live.
+        the audio service, and starts or stops the Now Playing providers. The
+        preview sampler reads its settings live.
 
         Args:
             event (Event): The event that triggered the update - this will always be a BaseConfigUpdateEvent.
@@ -186,11 +187,11 @@ class LedFxCore:
         """Start or stop the Now Playing providers from current config.
 
         Opt-in: with ``now_playing_enabled`` false nothing is started, so no OS
-        media session is read, no cover-art lookup leaves the machine and no
-        artwork is written to disk. Turning it off again stops the providers
-        and clears what was already gathered, including the cached artwork -
-        switching a privacy feature off should not leave the last thumbnail
-        sitting on disk.
+        media session is read and no cover-art lookup leaves the machine.
+        Turning it off again stops the providers and clears what was already
+        gathered, including the cached artwork - switching a privacy feature
+        off should not leave the last thumbnail sitting on disk. A Sendspin
+        server's track and cover are not behind the switch, so they stay.
 
         Same shape as the sendspin reconcile: callers only signal *when* to
         re-check, never *what* to do.
