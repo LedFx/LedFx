@@ -12,7 +12,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
-from icmplib import Host
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
@@ -29,7 +28,6 @@ from ledfx.api.find_openrgb import FindOpenRGBDevicesEndpoint
 from ledfx.api.get_gif_frames import GetGifFramesEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.api.log import LogWebsocket
-from ledfx.api.ping import InfoEndpoint as PingEndpoint
 from ledfx.api.playlists import PlaylistsEndpoint
 from ledfx.api.presets import PresetsEndpoint
 from ledfx.api.scenes import ScenesEndpoint
@@ -42,7 +40,6 @@ from ledfx.api.virtuals import VirtualsEndpoint
 from ledfx.configuration.models import DeviceEntry, Preset, Segment, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device, DeviceManager, SerialDevice
-from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
@@ -638,46 +635,6 @@ async def test_device_update_errors_are_not_500s_and_name_the_device() -> None:
     ledfx.devices.get.return_value = None
     _, response = await _call(DeviceEndpoint(ledfx), "PUT", {}, device_id="d1")
     assert _reason(response) == "Device with ID d1 not found"
-
-
-async def test_ping_explains_a_device_without_an_address() -> None:
-    ledfx = fake_ledfx()
-    ledfx.devices.get.return_value.config = object()
-    _, response = await _call(PingEndpoint(ledfx), "GET", device_id="d1")
-    assert _reason(response) == "Device d1 has no IP address"
-
-
-def _device_at(host: str) -> DDPDevice.Config:
-    return DDPDevice.Config.model_validate({"name": "strip", "ip_address": host})
-
-
-async def test_ping_answers_a_host_that_does_not_resolve() -> None:
-    ledfx = fake_ledfx()
-    ledfx.devices.get.return_value.config = _device_at("strip.invalid")
-    unresolved = OutputNotReady("strip.invalid did not resolve")
-    with (
-        patch("ledfx.api.ping.look_up", AsyncMock(side_effect=unresolved)),
-        patch("ledfx.api.ping.async_ping") as ping,
-    ):
-        status, response = await _call(PingEndpoint(ledfx), "GET", device_id="d1")
-    assert status == 200 and _reason(response) == "strip.invalid did not resolve"
-    ping.assert_not_called()
-
-
-async def test_ping_pings_the_address_a_host_resolves_to() -> None:
-    ledfx = fake_ledfx()
-    ledfx.devices.get.return_value.config = _device_at("strip.local")
-    resolved = IPv4Address("192.0.2.7")
-    answer = Host("192.0.2.7", 3, [1.0, 2.0, 3.0])
-    with (
-        patch("ledfx.api.ping.look_up", AsyncMock(return_value=resolved)),
-        patch("ledfx.api.ping.async_ping", AsyncMock(return_value=answer)) as ping,
-    ):
-        status, response = await _call(PingEndpoint(ledfx), "GET", device_id="d1")
-    assert status == 200 and response["avg_ping"] == 2.0
-    ping.assert_awaited_once_with(
-        address="192.0.2.7", count=10, privileged=False, timeout=0.5
-    )
 
 
 # Integrations

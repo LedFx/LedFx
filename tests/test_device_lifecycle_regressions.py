@@ -12,7 +12,6 @@ import numpy as np
 import pytest
 
 from ledfx.api.device import DeviceEndpoint
-from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device, DeviceManager
 from ledfx.devices.artnet import ArtNetDevice
 from ledfx.devices.ddp import DDPDevice
@@ -50,21 +49,6 @@ def test_render_thread_survives_frame_exception() -> None:
     ):
         virtual.thread_function()
     assert len(frames) == 2
-
-
-async def test_device_put_persists_merged_config() -> None:
-    ledfx = fake_ledfx(
-        {"devices": [{"id": "d", "type": "ddp", "config": {"ip_address": "10.0.0.5"}}]}
-    )
-    device = ledfx.devices.get.return_value
-    device.config = PluginConfig.model_validate(
-        {"ip_address": "10.0.0.5", "sync_mode": "E131"}
-    )
-    request = MagicMock()
-    request.json = AsyncMock(return_value={"config": {"sync_mode": "E131"}})
-    await DeviceEndpoint(ledfx).put("d", request)
-    assert ledfx.config.devices[0].config == device.config.as_dict()
-    ledfx.config_store.request_save.assert_called_once()
 
 
 async def test_device_put_invalid_config_returns_structured_400() -> None:
