@@ -1,4 +1,5 @@
-"""v2 discovery: search for devices and Sendspin servers, and add none."""
+"""v2 discovery: search for devices, Sendspin servers and MQTT brokers, and add
+none."""
 
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.jobs import GrowingList, JobsDep
@@ -9,6 +10,12 @@ from ledfx.errors import Unavailable
 from ledfx.launchpad_discovery import FoundLaunchpad, find_launchpad
 from ledfx.lifx_discovery import FoundLIFX, find_lifx_devices
 from ledfx.mdns_manager import FoundWLED
+from ledfx.mqtt_discovery import (
+    MQTT_SEARCH_S,
+    FoundBroker,
+    FoundHomeAssistant,
+    find_mqtt,
+)
 from ledfx.openrgb_discovery import FoundOpenRGB, find_openrgb_devices
 from ledfx.sendspin import ensure_sendspin_available
 from ledfx.sendspin.discovery import (
@@ -120,4 +127,24 @@ async def discover_sendspin_servers(ledfx: LedFxDep, jobs: JobsDep) -> Job:
         "discover-sendspin",
         find_sendspin_servers(ledfx.sendspin_servers, found, SENDSPIN_SEARCH_S),
         result=found,
+    )
+
+
+@router.post("/discovery/mqtt", status=202)
+async def discover_mqtt(jobs: JobsDep) -> Job:
+    """Search the network for MQTT brokers and Home Assistant.
+
+    Answers at once with a job, which runs for about 3 seconds, and for 6 at
+    most when one is slow to answer; read it with GET /jobs/{job_id}. Its result
+    grows as they answer; found says which of the two each one is. The search
+    adds nothing. To connect to a broker, create an integration of type mqtt or
+    mqtt_hass with its address as ip_address, and its port; one of type mqtt
+    needs a topic too. Home Assistant does not say which broker it uses: that is
+    often one on the same address, at port 1883. Many brokers don't announce
+    themselves, so an empty result does not mean that there is none. While a
+    search runs, another request gets the same job.
+    """
+    found = GrowingList[FoundBroker | FoundHomeAssistant]()
+    return jobs.running("discover-mqtt") or jobs.start(
+        "discover-mqtt", find_mqtt(found, MQTT_SEARCH_S), result=found
     )

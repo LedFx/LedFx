@@ -1,6 +1,7 @@
 """Searching the network by mDNS, for WLEDs (here), for Sendspin servers
-(ledfx.sendspin.discovery) and for MQTT brokers (ledfx.mqtt_discovery). find_wleds only reports the WLEDs;
-discover_wled_devices, which v1 and scan_on_startup use, adds each one."""
+(ledfx.sendspin.discovery) and for MQTT brokers (ledfx.mqtt_discovery).
+find_wleds only reports the WLEDs; discover_wled_devices, which v1 and
+scan_on_startup use, adds each one."""
 
 import asyncio
 import ipaddress
