@@ -169,7 +169,8 @@ class LedFxCore:
         Handles the update of the base configuration where there are specific things that need to be done.
 
         Currently hands sendspin_always_on and snapcast_always_on changes to
-        the audio service. The preview sampler reads its settings live.
+        the audio service, and starts or stops the Now Playing providers. The
+        preview sampler reads its settings live.
 
         Args:
             event (Event): The event that triggered the update - this will always be a BaseConfigUpdateEvent.
@@ -179,6 +180,56 @@ class LedFxCore:
             self.audio_service.reconcile_sendspin_always_on()
         if "snapcast_always_on" in event.config:
             self.audio_service.reconcile_snapcast_always_on()
+        if "now_playing_enabled" in event.config:
+            self.reconcile_now_playing_runtime("config_updated")
+
+    def reconcile_now_playing_runtime(self, trigger: str):
+        """Start or stop the Now Playing providers from current config.
+
+        Opt-in: with ``now_playing_enabled`` false nothing is started, so no OS
+        media session is read and no cover-art lookup leaves the machine.
+        Turning it off again stops the providers and clears what was already
+        gathered, including the cached artwork - switching a privacy feature
+        off should not leave the last thumbnail sitting on disk. A Sendspin
+        server's track and cover are not behind the switch, so they stay.
+
+        Same shape as the sendspin reconcile: callers only signal *when* to
+        re-check, never *what* to do.
+        """
+        enabled = self.config.now_playing_enabled
+        providers = (self._smtc_now_playing, self._mpris_now_playing)
+
+        for provider in providers:
+            if provider is None:
+                continue
+            try:
+                if enabled:
+                    provider.start()
+                else:
+                    provider.stop()
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.warning(
+                    "now_playing reconcile (%s) failed for %s: %s",
+                    trigger,
+                    type(provider).__name__,
+                    exc,
+                )
+
+        if not enabled and getattr(self, "now_playing", None) is not None:
+            try:
+                self.now_playing.purge()
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.warning(
+                    "now_playing reconcile (%s): purge failed: %s",
+                    trigger,
+                    exc,
+                )
+
+        _LOGGER.info(
+            "Now Playing %s (%s)",
+            "enabled" if enabled else "disabled",
+            trigger,
+        )
 
     def dev_enabled(self):
         return self.config.dev_mode
@@ -555,14 +606,15 @@ class LedFxCore:
 
         # Now Playing drives virtuals through the manager, so it starts once
         # virtuals, effects and gradients exist (Sendspin may push metadata
-        # while virtuals load, below).
+        # while virtuals load, below). The service itself is cheap and stays
+        # up so its REST endpoint can answer - including to turn the feature on.
+        # The *providers* are what read the OS media session, and they only run
+        # when the user has opted in.
         self.now_playing = NowPlayingService(self)
-
         if not SENDSPIN_ONLY:
             self._smtc_now_playing = SMTCNowPlayingProvider(self)
-            self._smtc_now_playing.start()
             self._mpris_now_playing = MPRISNowPlayingProvider(self)
-            self._mpris_now_playing.start()
+        self.reconcile_now_playing_runtime("startup")
 
         # TODO: Deferr
         self.devices.create_from_config(self.config.devices)

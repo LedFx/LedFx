@@ -114,8 +114,14 @@ class AlbumArtResolver:
         """Cancel any in-flight provider lookup (e.g. source supplied artwork)."""
         if self._resolve_task is not None and not self._resolve_task.done():
             self._resolve_task.cancel()
-            _LOGGER.debug("AlbumArtResolver: pending lookup cancelled (source artwork)")
+            _LOGGER.debug("AlbumArtResolver: pending lookup cancelled")
         self._resolve_task = None
+
+    def forget_track(self) -> None:
+        """Cancel the lookup, and look the same track up again when it returns:
+        its cover is gone."""
+        self.cancel_pending()
+        self._last_key = None
 
     async def _resolve(self, metadata: TrackMetadata) -> None:
         try:
@@ -156,19 +162,27 @@ class AlbumArtResolver:
         source_id = self._service.get_current().active_source_id
         if source_id is None:
             return
-        prepare = functools.partial(
-            self._service.prepare_artwork, source_id, data, _detect_content_type(data)
+        cover = await prepare_off_the_loop(
+            self._service, source_id, data, _detect_content_type(data)
         )
-        preparing = self._loop.run_in_executor(None, prepare)
-        try:
-            cover = await asyncio.shield(preparing)
-        except asyncio.CancelledError:
-            # The thread goes on: what it leaves has nobody else to delete it.
-            preparing.add_done_callback(_discard_prepared)
-            raise
         if cover is None:
             return
         self._service.publish_artwork(cover)
+
+
+async def prepare_off_the_loop(
+    service: NowPlayingService, source_id: str, data: bytes, content_type: str
+) -> PreparedArtwork | None:
+    """NowPlayingService.prepare_artwork in a thread. Cancelled, it leaves no
+    file behind. Loop only."""
+    prepare = functools.partial(service.prepare_artwork, source_id, data, content_type)
+    preparing = asyncio.get_running_loop().run_in_executor(None, prepare)
+    try:
+        return await asyncio.shield(preparing)
+    except asyncio.CancelledError:
+        # The thread goes on: what it leaves has nobody else to delete it.
+        preparing.add_done_callback(_discard_prepared)
+        raise
 
 
 def _discard_prepared(preparing: asyncio.Future[PreparedArtwork | None]) -> None:

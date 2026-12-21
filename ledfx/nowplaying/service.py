@@ -22,8 +22,10 @@ from ledfx.assets import (
     AssetRefused,
     StagedAsset,
     get_assets_directory,
+    invalidate_thumbnails,
     resolve_safe_asset_path,
     stage_asset,
+    withdraw_asset,
 )
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import GlobalEffectUpdate, NowPlayingConfig
@@ -37,6 +39,7 @@ from ledfx.events import (
     NowPlayingTrackChangedEvent,
     Resource,
     ResourceChangedEvent,
+    SongDetectedEvent,
 )
 from ledfx.nowplaying.album_art.musicbrainz import MusicBrainzArtProvider
 from ledfx.nowplaying.album_art.resolver import AlbumArtResolver
@@ -65,9 +68,12 @@ from ledfx.utilities.security_utils import (
 _LOGGER = logging.getLogger(__name__)
 
 
-# Sources that supply their own artwork (e.g. via set_artwork_url).
-# The album-art resolver (MusicBrainz etc.) is never invoked for these.
-_SOURCES_WITH_OWN_ARTWORK = {"sendspin"}
+# Sources that bring the cover along. A new track of theirs starts no lookup;
+# SMTC asks for one with request_album_art_lookup when a player has no cover.
+_SOURCES_WITH_OWN_ARTWORK = {"sendspin", "smtc"}
+# The sources now_playing_enabled switches: the players on this computer.
+# A Sendspin server that the user added is not one of them.
+_SWITCHED_SOURCES = {"smtc", "mpris"}
 
 # Higher number = higher priority.  A source will pre-empt the current
 # active source if its priority is strictly greater.
@@ -105,6 +111,18 @@ def _remove_leftover_covers(config_dir: str | None) -> None:
                 leftover.unlink()
 
 
+def _names(track: TrackMetadata | None) -> tuple[str | None, ...] | None:
+    return None if track is None else (track.title, track.artist, track.album)
+
+
+def _delete_covers(withdrawn: list[StagedAsset], paths: list[str]) -> None:
+    """Delete covers that were taken away, and the thumbnails of these paths."""
+    for cover in withdrawn:
+        cover.discard()
+    for path in paths:
+        invalidate_thumbnails(path)
+
+
 @dataclass
 class PreparedArtwork:
     """A cover whose file and gradients are ready. It shows once published;
@@ -116,6 +134,16 @@ class PreparedArtwork:
     def discard(self) -> None:
         if self.staged:
             self.staged.discard()
+
+
+# How far a client's own extrapolation may drift, in seconds, before it is sent
+# a fresh anchor. While playing, some drift is expected and harmless - the
+# threshold only needs to catch a seek, not track the position exactly. While
+# paused the position should not move at all, so a smaller change already means
+# the user scrubbed. Both are deliberately loose: a tighter bound would emit on
+# ordinary jitter and turn an event-driven feed into a de facto poll.
+_POSITION_DRIFT_PLAYING = 2.0
+_POSITION_DRIFT_PAUSED = 1.0
 
 
 class NowPlayingService:
@@ -131,6 +159,14 @@ class NowPlayingService:
         self._state = NowPlayingState()
 
         _remove_leftover_covers(getattr(ledfx, "config_dir", None))
+
+        # Last timing anchor handed to clients, so we can tell whether one
+        # extrapolating from it would still be right. See _timing_diverged.
+        self._emitted_position: float | None = None
+        self._emitted_timestamp: float | None = None
+        self._emitted_playing: bool | None = None
+        # The track that the cover in the state was published for.
+        self._cover_of: tuple[str | None, ...] | None = None
 
         # Load persisted configuration
         self._config = ledfx.config.now_playing.model_dump()
@@ -224,10 +260,60 @@ class NowPlayingService:
                 )
             )
             self._apply_track_text_to_virtuals()
+            self._emit_song_detected()
             if source_id not in _SOURCES_WITH_OWN_ARTWORK:
                 self._art_resolver.on_track_changed(metadata)
+        elif self._timing_diverged(metadata):
+            # Same track, but a client extrapolating from the last anchor would
+            # now be wrong - a seek, a pause, or a resume. Send a correction.
+            self._emit_song_detected()
 
         return track_changed
+
+    def _timing_diverged(self, metadata: TrackMetadata) -> bool:
+        """Whether clients need a fresh timing anchor for the current track.
+
+        Clients advance position themselves from ``(position, timestamp)``, so
+        a track playing straight through needs no updates at all - their own
+        arithmetic stays correct. Only report divergence, which makes the
+        traffic proportional to how wrong they are rather than to song length.
+        """
+        if metadata.position is None:
+            # No position to correct (MPRIS sends none), but clients still
+            # need to hear that playback paused or resumed.
+            return (
+                metadata.playing is not None
+                and self._emitted_playing is not None
+                and metadata.playing != self._emitted_playing
+            )
+
+        # First anchor, or playback state flipped (play/pause/stop).
+        if self._emitted_position is None or self._emitted_timestamp is None:
+            return True
+        if bool(metadata.playing) != bool(self._emitted_playing):
+            return True
+
+        if not metadata.playing:
+            # Paused: the client's position is frozen, so any real movement
+            # is a seek.
+            return (
+                abs(metadata.position - self._emitted_position) > _POSITION_DRIFT_PAUSED
+            )
+
+        predicted = self._emitted_position + (time.time() - self._emitted_timestamp)
+        return abs(metadata.position - predicted) > _POSITION_DRIFT_PLAYING
+
+    def request_album_art_lookup(self, source_id: str) -> None:
+        """Look the current track's cover up after all: its source is one of
+        _SOURCES_WITH_OWN_ARTWORK, and the player had none."""
+        metadata = self._state.metadata
+        if source_id != self._state.active_source_id or metadata is None:
+            return
+        self._art_resolver.on_track_changed(metadata)
+
+    def cancel_album_art_lookup(self) -> None:
+        """Stop looking: the player had the current track's cover after all."""
+        self._art_resolver.cancel_pending()
 
     def set_artwork_url(
         self,
@@ -410,7 +496,11 @@ class NowPlayingService:
             return False
         finally:
             prepared.discard()
+        did_fit = self._cover_fits_track()
+        self._cover_of = _names(self._state.metadata)
         if artwork == self._state.artwork:
+            if not did_fit:
+                self._emit_song_detected()  # the last track's cover is this one's
             return False
         if source_id != active:
             # An early channel frame may pre-empt a platform provider only
@@ -420,6 +510,9 @@ class NowPlayingService:
         self._state.updated_at = time.time()
         self._update_current_gradient()
         self._apply_album_art_to_virtuals()
+        # Artwork often resolves after the track event (MusicBrainz lookup), so
+        # re-emit to deliver the thumbnail the first event could not carry.
+        self._emit_song_detected()
 
         _LOGGER.info(
             "Artwork bytes updated from %s (hash: %s)", source_id, artwork.hash
@@ -461,6 +554,7 @@ class NowPlayingService:
             _LOGGER.info("Clearing Now Playing state for active source: %s", source_id)
             prev_variant = self._state.selected_gradient_variant
             self._state = NowPlayingState(selected_gradient_variant=prev_variant)
+            self._art_resolver.forget_track()
             self._fire_event(NowPlayingClearedEvent(source_id))
         else:
             _LOGGER.debug(
@@ -468,6 +562,57 @@ class NowPlayingService:
                 source_id,
                 self._state.active_source_id,
             )
+
+    def purge(self) -> None:
+        """Drop the track of a player on this computer, and the cover on disk:
+        somebody who turns a privacy switch off does not expect the last cover
+        to stay. What a Sendspin server shows is not behind the switch, so it
+        stays, with its cover."""
+        active = self._state.active_source_id
+        if active in _SWITCHED_SOURCES:
+            self.clear(active)
+        elif active is not None and self._shows_a_players_cover():
+            # A Sendspin track without a cover still has the player's.
+            self.clear_artwork(active)
+        config_dir = getattr(self._ledfx, "config_dir", None)
+        if not config_dir:
+            return
+        shown = self._state.artwork
+        shown_name = Path(shown.cache_key).name if shown and shown.cache_key else None
+        paths = [
+            f"{_NOW_PLAYING_ASSET_DIR}/{_ARTWORK_FILENAME}{extension}"
+            for extension in _EXTENSION_MAP.values()
+            if f"{_ARTWORK_FILENAME}{extension}" != shown_name
+        ]
+        # Out of reach now, so that turning the switch on again can't have its
+        # new cover deleted. The rest is left to a thread: a disk can be slow.
+        withdrawn: list[StagedAsset] = []
+        for path in paths:
+            try:
+                cover = withdraw_asset(config_dir, path)
+            except OSError as exc:
+                _LOGGER.error("Could not remove cached artwork %s: %s", path, exc)
+                continue
+            if cover is not None:
+                withdrawn.append(cover)
+                self._ledfx.assets.say_changed(path, "removed")
+        self._ledfx.loop.run_in_executor(None, _delete_covers, withdrawn, paths)
+
+    def _cover_fits_track(self) -> bool:
+        """Whether the cover in the state is the current track's. A player's new
+        track comes before its cover. A Sendspin server says itself when a
+        cover no longer holds, and may send it before the track."""
+        artwork = self._state.artwork
+        source_id = self._state.active_source_id
+        if artwork is None or artwork.source_id != source_id:
+            return False
+        if source_id not in _SWITCHED_SOURCES:
+            return True
+        return self._cover_of == _names(self._state.metadata)
+
+    def _shows_a_players_cover(self) -> bool:
+        artwork = self._state.artwork
+        return artwork is not None and artwork.source_id in _SWITCHED_SOURCES
 
     def get_current(self) -> NowPlayingState:
         """Return the current Now Playing state.
@@ -825,6 +970,73 @@ class NowPlayingService:
         """
         if hasattr(self._ledfx, "events"):
             self._ledfx.events.fire_event(event)
+
+    def _emit_song_detected(self) -> None:
+        """Re-publish current track info as a SongDetectedEvent.
+
+        The frontend has a long-standing consumer chain hanging off
+        ``song_detected`` (currentTrack, album art, the texter/gradient/image
+        auto-apply hooks). Emitting it here lets the Now Playing providers feed
+        that chain directly, instead of it only ever being driven by the
+        external song-detector process.
+
+        Playback timing is best-effort and passed straight through from whatever
+        the provider already had: nothing polls for it. ``timestamp`` is the
+        moment this snapshot was taken, which is what the frontend extrapolates
+        position from - so a single accurate sample per track carries it until
+        the next event, and goes stale after a seek or pause.
+
+        When a provider supplies nothing, the fields stay ``None`` and the
+        frontend simply never calls ``setPositionData``, leaving
+        position-dependent features inactive rather than driven by fiction.
+        """
+        metadata = self._state.metadata
+        if not metadata or not metadata.title:
+            return
+
+        # cache_key is an absolute filesystem path, but the frontend resolves
+        # thumbnails through /api/assets/download, which is relative to
+        # .ledfx/assets. Send the assets-relative path instead - the artwork
+        # lives in a subdirectory, so a bare filename would not resolve.
+        # The last track's cover is not sent for this one.
+        artwork = self._state.artwork
+        thumbnail = None
+        if artwork and artwork.cache_key and self._cover_fits_track():
+            filename = artwork.cache_key.replace("\\", "/").rsplit("/", 1)[-1]
+            thumbnail = f"{_NOW_PLAYING_ASSET_DIR}/{filename}"
+
+        # Only anchor a timestamp when there is actually timing to anchor -
+        # the frontend keys its interpolation off position + timestamp, and a
+        # timestamp without a position anchors nothing. Anchor it to when the
+        # position was sampled, not to now: artwork re-emits this seconds later,
+        # and pairing the old position with a fresh time rewinds the client.
+        timestamp = metadata.updated_at if metadata.position is not None else None
+
+        # Remember what clients were told, so _timing_diverged can judge
+        # whether their extrapolation from it has gone stale.
+        self._emitted_position = metadata.position
+        self._emitted_timestamp = timestamp
+        self._emitted_playing = bool(metadata.playing)
+
+        _LOGGER.debug(
+            "song_detected: %s pos=%s playing=%s art=%s",
+            metadata.title,
+            None if metadata.position is None else round(metadata.position, 1),
+            metadata.playing,
+            bool(thumbnail),
+        )
+        self._fire_event(
+            SongDetectedEvent(
+                title=metadata.title,
+                artist=metadata.artist or "",
+                album=metadata.album or "",
+                thumbnail=thumbnail,
+                position=metadata.position,
+                duration=metadata.duration,
+                playing=bool(metadata.playing),
+                timestamp=timestamp,
+            )
+        )
 
     # ------------------------------------------------------------------
     # Artwork storage helpers
