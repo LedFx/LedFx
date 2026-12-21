@@ -12636,13 +12636,6 @@
       "severity": "error"
     },
     {
-      "column": 37,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`async_callback` is missing an annotation for parameter `args`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -12657,24 +12650,10 @@
       "severity": "error"
     },
     {
-      "column": 37,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_wled_request` is missing an annotation for parameter `ip_address`",
-      "severity": "error"
-    },
-    {
       "column": 49,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`_wled_request` is missing an annotation for parameter `endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_power_state` is missing an annotation for parameter `state`",
       "severity": "error"
     },
     {
@@ -12689,13 +12668,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`resolve_destination` is missing an annotation for parameter `loop`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_destination` is missing an annotation for parameter `executor`",
       "severity": "error"
     },
     {
@@ -12857,13 +12829,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`schema` is missing an annotation for parameter `extended`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`schema` is missing an annotation for parameter `extra`",
       "severity": "error"
     },
     {

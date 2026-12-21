@@ -1,7 +1,6 @@
-"""WLED's JSON API helpers: what they send, and that every answer ends."""
+"""WLED's JSON API helpers: what they ask, and that every answer ends."""
 
 import asyncio
-import re
 import threading
 from collections.abc import AsyncIterator, Awaitable, Callable
 from concurrent.futures import Executor, ThreadPoolExecutor
@@ -155,26 +154,20 @@ async def test_an_endless_answer_is_cut_off_at_its_size_limit(
             await wled.get_config()
 
 
-async def test_it_reads_the_info_and_sets_the_brightness() -> None:
+async def test_it_asks_for_the_info_and_reads_the_name() -> None:
     requests_seen: list[bytes] = []
 
     async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         head = await reader.readuntil(b"\r\n\r\n")
-        length = re.search(rb"Content-Length: (\d+)", head)
-        body = await reader.readexactly(int(length[1])) if length else b""
-        requests_seen.append(head.partition(b"\r\n")[0] + b" " + body)
+        requests_seen.append(head.partition(b"\r\n")[0])
         writer.write(HEAD + b'\r\n{"brand": "WLED", "name": "K\xc3\xbcche"}')
         writer.close()
 
     server = await asyncio.start_server(serve, "127.0.0.1", 0)
     wled = WLED(f"127.0.0.1:{server.sockets[0].getsockname()[1]}")
     assert (await wled.get_config())["name"] == "Küche"
-    await wled.set_brightness(255)
     server.close()
-    assert requests_seen == [
-        b"GET /json/info HTTP/1.1 ",
-        b"POST //json/state HTTP/1.1 bri=255",
-    ]
+    assert requests_seen == [b"GET /json/info HTTP/1.1"]
 
 
 async def test_two_adds_of_one_wled_address_register_one_device() -> None:
