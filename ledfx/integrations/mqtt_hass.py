@@ -5,14 +5,21 @@ import random
 import socket
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, ClassVar, Literal, NotRequired, TypedDict
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    ClassVar,
+    Literal,
+    NotRequired,
+    TypedDict,
+)
 
 import paho.mqtt.client as mqtt
 from pydantic import Field
 
 from ledfx.api.jsonutil import dumps
 from ledfx.color import coerce_color, parse_color
-from ledfx.configuration.fields import X_REQUIRED, CoercedInt, VirtualIdStr
+from ledfx.configuration.fields import X_REQUIRED, CoercedInt, Secret, VirtualIdStr
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.configuration.presets import resolve_preset
@@ -116,7 +123,7 @@ class MQTT_HASS(Integration):
             json_schema_extra={X_REQUIRED: True},
         )
         username: str = Field("", description="MQTT username")
-        password: str = Field("", description="MQTT password")
+        password: Annotated[str, Secret()] = Field("", description="MQTT password")
         description: str = Field(
             "MQTT Integration with auto-discovery", description="Internal Description"
         )

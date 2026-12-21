@@ -369,8 +369,6 @@ class TestAudioDevicesApi:
         recovery while still preventing the old persisted name from overriding
         the user's explicit live selection.
         """
-        from ledfx.api.config import ConfigEndpoint
-
         # Existing config: device 17 (loopback) with its name persisted
         existing_audio = {
             "audio_device": 17,
@@ -388,11 +386,8 @@ class TestAudioDevicesApi:
         source = MagicMock(spec=AudioAnalysisSource)
         give_audio_source(mock_ledfx, source)
 
-        endpoint = object.__new__(ConfigEndpoint)
-        endpoint._ledfx = mock_ledfx
-
         # Frontend sends only audio_device=5 (user picks Stereo Mix)
-        endpoint.apply_patch({"audio": {"audio_device": 5}})
+        mock_ledfx.settings.update({"audio": {"audio_device": 5}})
 
         # The merged config passed to update_config must have the new index
         # and the new device's name, not the stale persisted name.

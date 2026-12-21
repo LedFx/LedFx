@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from ledfx.api.utils import PERMITTED_KEYS
 from ledfx.configuration.models import AudioConfig
+from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import (
     AudioAnalysisSource,
