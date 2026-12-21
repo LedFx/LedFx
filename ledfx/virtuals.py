@@ -312,6 +312,9 @@ class Virtual:
         # in, +ve mean fading out
         self.fade_timer = 0
         self._segments = []
+        # Whether these are the whole of the device this is the own virtual of,
+        # by the size it had when they were set (VirtualManager.fit_to_device).
+        self.spans_own_device = False
         self._calibration = False
         self._hl_state = False
         self._hl_device = None
@@ -524,6 +527,7 @@ class Virtual:
 
                 mode = self._config.transition_mode
                 self.frame_transitions = self.transitions[mode]
+            self.spans_own_device = self._is_on_whole_own_device()
             # Update internal config with new segment if it exists, device creation only substantiates this later, so we need the test
             entry = self.entry
             if entry is not None:
@@ -539,6 +543,17 @@ class Virtual:
             self._ledfx.events.fire_event(
                 ResourceChangedEvent(Resource.VIRTUAL, self.id)
             )
+
+    def _is_on_whole_own_device(self) -> bool:
+        if len(self._segments) != 1:
+            return False
+        device_id, start_pixel, end_pixel, _invert = self._segments[0]
+        device = self._ledfx.devices.get(device_id)
+        return (
+            device is not None
+            and device_id == self.is_device
+            and (start_pixel, end_pixel) == (0, device.pixel_count - 1)
+        )
 
     def _compile_device_remap(self):
         """
@@ -2617,15 +2632,14 @@ class VirtualManager:
         added (virtuals may have segments on it from when it was missing) or
         its config changes.
 
-        The device's own virtual spans the whole device again and reads its
-        refresh rate again. Another virtual's segments past the device's end
-        are clamped to it (Virtual.update_segments); a running virtual the
-        clamp would put on another running virtual's pixels pauses, and so
-        do the virtuals in the way of a running own virtual taking the
-        whole device (_making_way_for). Each active virtual on the device
-        registers its segments again, as the device may be new or have
-        rebuilt its output: at once, so that the next virtual is checked
-        against them. Saves when segments changed; like the device's own
+        The device's own virtual reads its refresh rate again. One that spanned
+        the whole device still does; one that a user laid out otherwise keeps
+        what fits of that (_own_segments_that_fit). Another virtual's segments
+        past the device's end are clamped to it (Virtual.update_segments); a
+        running virtual the clamp would put on another running virtual's pixels
+        pauses. Each active virtual on the device registers its segments again,
+        as the device may be new or have rebuilt its output: at once, so that
+        the next virtual is checked against them. Saves when segments changed; like the device's own
         config change it runs in safe mode, where the save is not written.
         Does nothing for a device removed meanwhile.
 
@@ -2638,13 +2652,12 @@ class VirtualManager:
         segments_changed = False
         for virtual in list(self.values()):
             if virtual.is_device == device.id:
-                whole_device = [Segment(device.id, 0, device.pixel_count - 1, False)]
-                # A running own virtual takes the whole device, as any step
-                # that gives a running virtual new segments.
-                pixels_to_take = whole_device if virtual.active else []
-                with self._making_way_for(virtual, pixels_to_take):
-                    if self._refit_segments(virtual, whole_device):
-                        segments_changed = True
+                # Nothing is in its way: no other virtual runs on the device
+                # while its own virtual does (_cannot_run_beside).
+                if self._refit_segments(
+                    virtual, self._own_segments_that_fit(virtual, device)
+                ):
+                    segments_changed = True
                 virtual.invalidate_cached_props()
             elif self._uses_device(virtual, device.id):
                 # The device may be new, and missing until now.
@@ -2673,6 +2686,27 @@ class VirtualManager:
         self.check_and_deactivate_devices()
         if segments_changed:
             self._ledfx.config_store.request_save()
+
+    def _own_segments_that_fit(self, own: Virtual, device: Device) -> list[Segment]:
+        """The segments that device's own virtual gets now that device may have
+        another size: the whole device if it had that, in the same direction.
+        Otherwise its own, without those past the end (update_segments shortens
+        one that crosses it), or the whole device when that leaves no light."""
+        last = device.pixel_count - 1
+        if own.spans_own_device:
+            invert = own.segments[0][3]
+            return [Segment(device.id, 0, last, invert)]
+        fitting = [
+            Segment(*segment)
+            for segment in own.segments
+            if segment[0] != device.id or segment[1] <= last
+        ]
+        lights_something = any(
+            not is_gap(self._ledfx.devices, segment.device_id) for segment in fitting
+        )
+        if len(fitting) < len(own.segments) and not lights_something:
+            return [Segment(device.id, 0, last, False)]
+        return fitting
 
     def _pushed_onto_running_pixels(
         self, virtual: Virtual, device: Device, clamped_segments: Sequence[Segment]
