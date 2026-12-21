@@ -65,6 +65,39 @@ def _newest_backup_if_same(config_dir: str, reason: str) -> str | None:
         return None
 
 
+def _copy_to_a_new_file(source: str, base: str) -> str:
+    """Copy source to base.json, or to base_1.json and so on if that exists.
+
+    Two backups can be made at the same time in worker threads: mode "x" lets
+    only one of them have a name."""
+    dest = f"{base}.json"
+    suffix = 1
+    with open(source, "rb") as config:
+        while True:
+            try:
+                with open(dest, "xb") as backup:
+                    shutil.copyfileobj(config, backup)
+                return dest
+            except FileExistsError:
+                dest = f"{base}_{suffix}.json"
+                suffix += 1
+
+
+def _move_to_a_free_name(source: str, base: str) -> str:
+    """Move source to base.json, or to base_1.json and so on if that exists.
+    For the start, before any other thread makes backups."""
+    dest = f"{base}.json"
+    suffix = 1
+    while os.path.exists(dest):
+        dest = f"{base}_{suffix}.json"
+        suffix += 1
+    try:
+        os.replace(source, dest)
+    except OSError:
+        shutil.copyfile(source, dest)
+    return dest
+
+
 def backup_config_file(config_dir: str, reason: str, move: bool = False) -> str | None:
     """Copy (or move) config.json to a collision-proof backup; return its path.
 
@@ -84,19 +117,11 @@ def backup_config_file(config_dir: str, reason: str, move: bool = False) -> str 
             return existing
     stamp = datetime.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     base = os.path.join(config_dir, f"config_backup_{reason}_{stamp}")
-    dest = f"{base}.json"
-    suffix = 1
-    while os.path.exists(dest):
-        dest = f"{base}_{suffix}.json"
-        suffix += 1
     try:
         if move:
-            try:
-                os.replace(source, dest)
-            except OSError:
-                shutil.copyfile(source, dest)
+            dest = _move_to_a_free_name(source, base)
         else:
-            shutil.copyfile(source, dest)
+            dest = _copy_to_a_new_file(source, base)
         # The backup must outlive a crash during the write that follows it.
         # r+b: Windows can only fsync a writable handle.
         with open(dest, "r+b") as file:

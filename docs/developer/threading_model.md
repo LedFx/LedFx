@@ -302,7 +302,8 @@ virtual.
 - **`Effect.lock` is not reentrant** (a plain `threading.Lock`): a method
   that holds it must not call another that takes it.
 - **No blocking I/O on the loop or under the render locks.** Files, DNS,
-  sockets and HTTP go to the executor; a render thread holding
+  sockets and HTTP go to the executor (ruff's ASYNC rules refuse the plain
+  cases inside a coroutine, but not in a function it calls); a render thread holding
   `Virtual.lock` must not wait on the network or the disk.
 - **A thread that another one joins waits on a `threading.Event`**, which
   the stop sets, not in a long `time.sleep`: whoever stops it, often the
