@@ -33,7 +33,18 @@ def url_for_log(location: str) -> str:
     or query if it were a URL without its scheme.
 
     An @ after the host can end a login too, as people mistype addresses, so
-    what stands before it goes as well."""
+    what stands before it goes as well. What is percent-encoded, up to twice, is
+    cut the same way."""
+    shown = text = _without_login_and_query(location)
+    for _ in range(2):
+        decoded = urllib.parse.unquote(text)
+        text = _without_login_and_query(decoded)
+        if text != decoded:
+            shown = text
+    return shown
+
+
+def _without_login_and_query(location: str) -> str:
     text = location.strip()
     try:
         parsed = urllib.parse.urlsplit(text)
@@ -50,7 +61,7 @@ def url_for_log(location: str) -> str:
     if "@" in path:
         start = f"{parsed.scheme}://" if parsed.netloc else ""
         return f"{start}<...>{path.rpartition('@')[2]}"
-    host = parsed.netloc.rpartition("@")[2]
+    host = parsed.netloc.rpartition("@")[2].partition(";")[0]
     return urllib.parse.urlunsplit((parsed.scheme, host, path, "", ""))
 
 
