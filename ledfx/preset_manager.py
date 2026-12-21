@@ -231,6 +231,13 @@ class PresetManager:
         self._save()
         return preset_id
 
+    def ensure_not_builtin(self, effect_type: str, preset_id: str) -> None:
+        """Raise Conflict when preset_id names a built-in preset. By its id
+        alone it does so even if a user preset has the same id, which v1 can
+        save; v1's own routes name the user presets, and change that one."""
+        if self.resolve(effect_type, preset_id, "ledfx_presets") is not None:
+            raise Conflict(f"Preset '{preset_id}' is built-in and can't be changed")
+
     def rename(self, effect_type: str, preset_id: str, name: str) -> None:
         """Give a user preset a new name, and save. Its id stays the same.
 
@@ -274,8 +281,7 @@ class PresetManager:
         preset = self._user_presets.get(effect_type, {}).get(preset_id)
         if preset is not None:
             return preset
-        if self.resolve(effect_type, preset_id, "ledfx_presets") is not None:
-            raise Conflict(f"Preset '{preset_id}' is built-in and can't be changed")
+        self.ensure_not_builtin(effect_type, preset_id)
         raise NotFound("Preset", preset_id)
 
     def _save(self) -> None:
