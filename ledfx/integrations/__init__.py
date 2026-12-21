@@ -14,7 +14,7 @@ from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Event, Resource, ResourceChange, ResourceChangedEvent
 from ledfx.loop_thread import Generation, GenerationTicket, start_on_loop
 from ledfx.names import ensure_unique_name, name_and_id, stored_name_and_id
-from ledfx.trouble import Trouble, trouble_after_failure
+from ledfx.trouble import Trouble, TroubleCode, trouble_after_failure
 from ledfx.utils import (
     BaseRegistry,
     RegistryLoader,
@@ -102,10 +102,16 @@ class Integration(BaseRegistry):
                 name_and_id(self.name, self.id),
             )
             if activation.is_current():
-                self._give_up(f"{self._shown_address()} is not the name of a host")
+                self._give_up(
+                    TroubleCode.UNKNOWN_HOST,
+                    f"{self._shown_address()} is not the name of a host",
+                )
         except Exception:
             if activation.is_current():  # else a newer one may be connected
-                self._give_up(f"LedFx could not connect to {self._shown_address()}")
+                self._give_up(
+                    TroubleCode.OTHER,
+                    f"LedFx could not connect to {self._shown_address()}",
+                )
             raise
 
     async def deactivate(self):
@@ -149,21 +155,24 @@ class Integration(BaseRegistry):
         elif not connected and self._status == Status.CONNECTED:
             reason = f"The connection to {self._shown_address()} was lost"
             self._set_state(
-                Status.CONNECTING, trouble_after_failure(self._trouble, reason)
+                Status.CONNECTING,
+                trouble_after_failure(self._trouble, reason, TroubleCode.LOST),
             )
 
-    def _failed(self, reason: str) -> None:
+    def _failed(self, code: TroubleCode, reason: str) -> None:
         """Loop only: it could not connect, or lost its connection. reason is
         a sentence for people, never an exception's text (see Trouble). A
         failure that comes after it was switched off changes nothing."""
         if self._active:
-            self._set_state(self._status, trouble_after_failure(self._trouble, reason))
+            self._set_state(
+                self._status, trouble_after_failure(self._trouble, reason, code)
+            )
 
-    def _give_up(self, reason: str) -> None:
+    def _give_up(self, code: TroubleCode, reason: str) -> None:
         """Loop only: it could not connect, and does not try again."""
         if self._active:
             self._set_state(
-                Status.DISCONNECTED, trouble_after_failure(self._trouble, reason)
+                Status.DISCONNECTED, trouble_after_failure(self._trouble, reason, code)
             )
 
     def _shown_address(self) -> str:

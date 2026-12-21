@@ -5,6 +5,7 @@ from typing import Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from ledfx.trouble import Trouble as KnownTrouble
+from ledfx.trouble import TroubleCode
 
 
 class Trouble(BaseModel):
@@ -12,6 +13,10 @@ class Trouble(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    code: TroubleCode | None = Field(
+        description="What kind of trouble it is. An integration always has one; "
+        "null for a device"
+    )
     reason: str = Field(
         description="A sentence for people, in English. Show it as it is: the "
         "wording can change."
@@ -25,4 +30,4 @@ class Trouble(BaseModel):
     def of(cls, trouble: KnownTrouble | None) -> Self | None:
         if trouble is None:
             return None
-        return cls(reason=trouble.reason, since=trouble.since)
+        return cls(code=trouble.code, reason=trouble.reason, since=trouble.since)

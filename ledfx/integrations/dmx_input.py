@@ -55,6 +55,7 @@ from ledfx.configuration.fields import X_REQUIRED, CoercedFloat, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import LedFxError
 from ledfx.integrations import Integration
+from ledfx.trouble import TroubleCode
 from ledfx.utils import get_local_ip
 
 if TYPE_CHECKING:
@@ -349,12 +350,12 @@ class _ArtNetProtocol(asyncio.DatagramProtocol):
         _LOGGER.debug("Art-Net socket error: %s", exc)
 
 
-def _why_not_listening(error: OSError, bind: str, port: int) -> str:
+def _why_not_listening(error: OSError, bind: str, port: int) -> tuple[TroubleCode, str]:
     if error.errno == errno.EADDRINUSE:
-        return f"Port {port} is in use by another program"
+        return TroubleCode.IN_USE, f"Port {port} is in use by another program"
     if error.errno == errno.EADDRNOTAVAIL or isinstance(error, socket.gaierror):
-        return f"{bind} is not an address of this computer"
-    return f"LedFx could not listen on port {port}"
+        return TroubleCode.SETTINGS, f"{bind} is not an address of this computer"
+    return TroubleCode.LOCAL, f"LedFx could not listen on port {port}"
 
 
 def _channel(dmx: bytes, ch: int) -> int:
@@ -599,9 +600,9 @@ class DMXInput(Integration):
                     allow_broadcast=True,
                 )
             except OSError as e:
-                reason = _why_not_listening(e, bind, port)
+                code, reason = _why_not_listening(e, bind, port)
                 _LOGGER.warning("%s: %s (%s)", self.name, reason, e)
-                self._give_up(reason)
+                self._give_up(code, reason)
                 return
             self._update_task = self._ledfx.loop.create_task(self._update_loop())
             await super().connect(

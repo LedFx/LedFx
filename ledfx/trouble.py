@@ -5,6 +5,39 @@ Kept in memory only: after a restart of LedFx it starts again."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import StrEnum
+
+
+class TroubleCode(StrEnum):
+    """What kind of trouble it is, for programs. A later LedFx can add a code:
+    treat one you don't know as other.
+
+    - no_answer: nothing answers at the address
+    - unknown_host: the name of the host leads to no address
+    - wrong_login: the login is missing, or was not accepted
+    - refused: it answered, and turned LedFx away for another reason
+    - lost: it was connected, and the connection ended
+    - not_this_service: something answers, but not what LedFx looks for
+    - too_old: it answers, and needs a newer version
+    - unsupported: it answers, but can't do what LedFx needs
+    - in_use: something else is using it
+    - settings: its settings in LedFx can't work, or name what isn't there
+    - local: the fault is on the computer that LedFx runs on
+    - other: anything else
+    """
+
+    NO_ANSWER = "no_answer"
+    UNKNOWN_HOST = "unknown_host"
+    WRONG_LOGIN = "wrong_login"
+    REFUSED = "refused"
+    LOST = "lost"
+    NOT_THIS_SERVICE = "not_this_service"
+    TOO_OLD = "too_old"
+    UNSUPPORTED = "unsupported"
+    IN_USE = "in_use"
+    SETTINGS = "settings"
+    LOCAL = "local"
+    OTHER = "other"
 
 
 @dataclass(frozen=True)
@@ -17,11 +50,15 @@ class Trouble:
     reason: str
     # When it stopped working, in UTC.
     since: datetime
+    # None for a device, until devices say it.
+    code: TroubleCode | None = None
 
 
-def trouble_after_failure(previous: Trouble | None, reason: str) -> Trouble:
+def trouble_after_failure(
+    previous: Trouble | None, reason: str, code: TroubleCode | None = None
+) -> Trouble:
     """The trouble after one more failure. previous is the trouble until
     now, or None if all was well: a failure in a row keeps its start, and
-    gives the latest reason."""
+    gives the latest reason and code."""
     since = datetime.now(UTC) if previous is None else previous.since
-    return Trouble(reason, since)
+    return Trouble(reason, since, code)

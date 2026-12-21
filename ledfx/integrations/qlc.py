@@ -22,6 +22,7 @@ from ledfx.errors import Conflict, NotFound, NotReady, ensure_writable
 # from ledfx.events import Event
 from ledfx.integrations import Integration, StoredData, check_host_name
 from ledfx.loop_thread import start_on_loop
+from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
 
 # import time
@@ -475,7 +476,9 @@ class QLC(Integration):
                 _LOGGER.warning(
                     "QLC+ %s: the address of %s could not be found", self.name, address
                 )
-                self._give_up(e.told or f"No answer from {address}")
+                self._give_up(
+                    TroubleCode.UNKNOWN_HOST, e.told or f"No answer from {address}"
+                )
             return
         if generation != self._connect_generation:
             return
@@ -509,26 +512,33 @@ class QLC(Integration):
                 self._show_connected(True)
         except Exception:
             _LOGGER.exception("QLC+ %s does not connect again", self.name)
-            self._give_up(f"LedFx could not connect to {self._shown_address()}")
+            self._give_up(
+                TroubleCode.OTHER, f"LedFx could not connect to {self._shown_address()}"
+            )
 
     def _connect_failed(self, error: Exception) -> None:
         """An attempt to connect failed; the client tries again."""
         address = self._shown_address()
         match error:
             case NoConsole():
+                code = TroubleCode.TOO_OLD
                 reason = (
                     "LedFx needs QLC+ 5.2 or newer, "
                     f"and {address} did not answer as that does"
                 )
             case aiohttp.ClientResponseError(status=401):
+                code = TroubleCode.WRONG_LOGIN
                 reason = f"QLC+ at {address} asks for a login, and LedFx can't give one"
             case OutputNotReady():
+                code = TroubleCode.UNKNOWN_HOST
                 reason = error.told or f"No answer from {address}"
             case aiohttp.ClientConnectorError() | TimeoutError():
+                code = TroubleCode.NO_ANSWER
                 reason = f"No answer from {address}"
             case _:
+                code = TroubleCode.NOT_THIS_SERVICE
                 reason = f"{address} did not answer as QLC+ does"
-        self._failed(reason)
+        self._failed(code, reason)
 
     async def disconnect(self):
         self._connect_generation += 1

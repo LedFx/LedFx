@@ -5,7 +5,7 @@ import asyncio
 
 import pytest
 
-from ledfx.trouble import Trouble, trouble_after_failure
+from ledfx.trouble import Trouble, TroubleCode, trouble_after_failure
 
 
 class RecordedTroubles:
@@ -15,8 +15,10 @@ class RecordedTroubles:
         self._troubles: list[Trouble] = []
         monkeypatch.setattr("ledfx.integrations.trouble_after_failure", self._record)
 
-    def _record(self, previous: Trouble | None, reason: str) -> Trouble:
-        trouble = trouble_after_failure(previous, reason)
+    def _record(
+        self, previous: Trouble | None, reason: str, code: TroubleCode
+    ) -> Trouble:
+        trouble = trouble_after_failure(previous, reason, code)
         self._troubles.append(trouble)
         return trouble
 

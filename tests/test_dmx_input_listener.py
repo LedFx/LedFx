@@ -16,6 +16,7 @@ from ledfx.integrations.dmx_input import (
     _ArtNetProtocol,
     parse_artdmx,
 )
+from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 ARTPOLL = b"Art-Net\x00\x00\x20\x00\x0e\x00\x00"
@@ -85,6 +86,7 @@ async def test_a_port_that_is_taken_is_a_trouble(core: MagicMock) -> None:
         assert await settled(integration) == Status.DISCONNECTED
     assert integration.trouble is not None
     assert integration.trouble.reason == f"Port {port} is in use by another program"
+    assert integration.trouble.code == TroubleCode.IN_USE
 
     await integration.activate()
     assert await settled(integration) == Status.CONNECTED
@@ -97,6 +99,7 @@ async def test_an_address_of_another_computer_is_a_trouble(core: MagicMock) -> N
     assert await settled(integration) == Status.DISCONNECTED
     assert integration.trouble is not None
     assert integration.trouble.reason == "192.0.2.1 is not an address of this computer"
+    assert integration.trouble.code == TroubleCode.SETTINGS
 
 
 async def test_switched_off_and_on_at_once_it_listens_once(core: MagicMock) -> None:
