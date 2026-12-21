@@ -43,7 +43,7 @@ from ledfx.utils import generate_title
 _LOGGER = logging.getLogger(__name__)
 
 # JSON Schema readOnly: the UI shows the value but must not edit it. What the API
-# accepts is ledfx.api.utils.PERMITTED_KEYS, per /api/config section.
+# accepts is PERMITTED_KEYS (permitted_keys.py), per section.
 _RO: JsonDict = {X_READONLY: True}
 
 
