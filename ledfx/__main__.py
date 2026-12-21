@@ -54,6 +54,7 @@ def setup_logging(loglevel, config_dir):
         mode="a",  # append
         maxBytes=0.5 * 1000 * 1000,  # 512kB
         encoding="utf8",
+        errors="backslashreplace",  # a traceback can hold half an emoji
         backupCount=5,  # once it hits 2.5MB total, start removing logs.
     )
     file_handler.setLevel(file_loglevel)  # set loglevel

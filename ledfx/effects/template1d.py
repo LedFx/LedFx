@@ -83,7 +83,7 @@ class Template1d(AudioReactiveEffect):
         self.beat = 0
         # if you are going to log something, use the logger
         _LOGGER.info(
-            "This is effect logging spam, but only visible if running in verbose mode due to the info() method\ncolor_beat is %s and the string_value is: %s",
+            "This is effect logging spam, but only visible if running in verbose mode due to the info() method: color_beat is %s and the string_value is: %s",
             self.color_beat,
             self.string_value,
         )
