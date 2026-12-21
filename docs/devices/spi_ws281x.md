@@ -15,7 +15,7 @@ outside the times in their data sheets.
 
 | Strip | Raspberry Pi |
 | --- | --- |
-| Data in (DIN) | GPIO 10 (pin 19) for SPI bus 0, GPIO 20 (pin 38) for bus 1 |
+| Data in (DIN) | GPIO 10 (pin 19) for SPI bus 0, GPIO 20 (pin 38) for bus 1. A Pi with a 26-pin header has only bus 0 |
 | Ground | A ground pin, such as pin 20, and the ground of the strip's power supply |
 | 5 V | The strip's own power supply |
 
@@ -41,9 +41,9 @@ wrong or flicker, put a level shifter between the two, such as a 74AHCT125.
    ```
 
 4. On a Raspberry Pi 3 or Zero 2, add `core_freq=250` to
-   `/boot/firmware/config.txt` and restart it. On a Raspberry Pi 4, add
-   `core_freq=500` and `core_freq_min=500`. Without them the SPI clock
-   changes with the load on the Pi, and the strip shows wrong colours. A
+   `/boot/firmware/config.txt`. On a Raspberry Pi 4, add `core_freq=500` and
+   `core_freq_min=500`. Then restart the Pi. Without these settings the SPI
+   clock changes with the load on the Pi, and the strip shows wrong colours. A
    Raspberry Pi 5 needs nothing.
 5. In LedFx, add a device of the type **Raspberry Pi SPI (WS281x)**. Each SPI
    bus drives one strip: a second device on the same bus stays offline.
@@ -54,6 +54,7 @@ minute.
 
 In Docker the `spidev` package is already there. Give the container the bus
 and the group: `--device /dev/spidev0.0 --group-add $(getent group spi | cut -d: -f3)`.
+For bus 1, the device is `/dev/spidev1.0`.
 
 ## Settings
 
