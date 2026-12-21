@@ -1976,6 +1976,8 @@ class VirtualManager:
         self._paused = False
         # Set at shutdown: no virtual may run an effect again (Virtual.retire).
         self._retired = False
+        # Set while pixels change hands (turning_devices_off_afterwards).
+        self._keeps_devices_on = False
         self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
         self._ledfx.events.add_listener(
             self._on_device_geometry_changed, Event.DEVICE_GEOMETRY_CHANGED
@@ -2180,6 +2182,7 @@ class VirtualManager:
             raise AttributeError(f"Object with id '{id}' does not exist.")
         # Its temporary effect's timer must not run once it is gone.
         self._temporary_effects.drop(self._virtuals[id])
+        self._temporary_effects.no_longer_displaced(self._virtuals[id])
         self._ledfx.preview_sampler.forget(False, id)
         del self._virtuals[id]
 
@@ -3160,6 +3163,8 @@ class VirtualManager:
         old_resume_active = temporary.resume_active if temporary else old_active
         # A temporary effect that ends later leaves the virtual in this state.
         self._temporary_effects.set_resume_active(virtual, active)
+        if not active:
+            self._temporary_effects.no_longer_displaced(virtual)
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             try:
                 self._set_active(virtual, active)
@@ -3479,16 +3484,18 @@ class VirtualManager:
 
     def _swap_effect(
         self, virtual: Virtual, effect: Effect, *, transition: bool = True
-    ) -> None:
+    ) -> list[Virtual]:
         """Run effect on virtual: the one place the manager swaps effects
         in. A temporary effect cuts in with no transition, as does any
         effect while a temporary one runs; otherwise the virtual's
-        transition settings apply. Raises what Virtual.set_effect raises."""
+        transition settings apply. Returns the virtuals that are paused now,
+        as it took their pixels. Raises what Virtual.set_effect raises."""
         # Starting an effect runs the virtual on its pixels.
-        with self._making_way_for(virtual, virtual.segments):
+        with self._making_way_for(virtual, virtual.segments) as paused:
             if self._temporary_effects.is_running(virtual):
                 transition = False
             virtual.set_effect(effect, transition=transition)
+        return [other for other in paused if not other.active]
 
     def _stop_effect(self, virtual: Virtual) -> None:
         """Stop virtual's running effect: the one place the manager clears
@@ -3531,9 +3538,11 @@ class VirtualManager:
         user's, which a temporary effect leaves alone."""
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             if previous is None:
-                self._fade_out_then_pause(virtual, transition=False)
+                virtual.clear_effect(transition=False)
+                # At once: the virtuals it displaced get their pixels back.
+                self._pause_after_fade(virtual)
                 return
-            pixels_are_free = not self._virtuals_in_the_way(virtual, virtual.segments)
+            pixels_are_free = not self.running_in_the_way_of(virtual)
             try:
                 effect = self._put_effect_back(
                     virtual,
@@ -3576,20 +3585,30 @@ class VirtualManager:
         Raises EffectRejected (the effect unregistered) when the virtual
         refuses it, and then no temporary effect starts."""
         was_active = virtual.active
+        # Read before the swap: once virtual runs, it is no longer displaced.
+        was_displaced = self._temporary_effects.is_displaced(virtual)
         previous = effect_to_bring_back(virtual)
         starts_temporary = fallback is not None
         restarts_temporary = keep_active and self._temporary_effects.is_running(virtual)
+        displaced: list[Virtual] = []
         try:
             if keep_active and not was_active:
                 virtual.set_effect(effect, transition=False, run=False)
             else:
-                self._swap_effect(virtual, effect, transition=not starts_temporary)
+                displaced = self._swap_effect(
+                    virtual, effect, transition=not starts_temporary
+                )
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
             raise EffectRejected(effect, str(err)) from err
         if fallback is not None:
             self._temporary_effects.start(
-                virtual, effect, fallback, previous, resume_active=was_active
+                virtual,
+                effect,
+                fallback,
+                previous,
+                resume_active=was_active or was_displaced,
+                displaced=displaced,
             )
         elif restarts_temporary:
             self._temporary_effects.restarted(virtual, effect)
@@ -3635,6 +3654,11 @@ class VirtualManager:
         if temporary is not None:
             return temporary.previous
         return effect_to_bring_back(virtual)
+
+    def will_run(self, virtual_id: VirtualIdStr) -> bool:
+        """Whether a virtual runs now or, while temporary effects run, once
+        they are over."""
+        return self._temporary_effects.will_run(self.get_or_raise(virtual_id))
 
     def _running_effect(self, virtual: Virtual) -> Effect:
         effect = virtual.active_effect
@@ -3870,21 +3894,42 @@ class VirtualManager:
     @contextmanager
     def _making_way_for(
         self, virtual: Virtual, segments: Sequence[Segment]
-    ) -> Iterator[None]:
+    ) -> Iterator[Sequence[Virtual]]:
         """Around a step that runs virtual on segments (starts it, or gives
         a running virtual new ones; pass no segments for a step that takes
         no pixels).
 
         Before the step, the virtuals in its way pause, so no frame mixes
-        theirs with virtual's. If the step raises and leaves virtual not
-        running, they run again. After it, the devices no running virtual
-        uses turn off."""
+        theirs with virtual's: those it gives the step. If the step raises and
+        leaves virtual not running, they run again. Those that stay paused run
+        again at the end of virtual's temporary effect, if one runs there.
+        After the step, the devices no running virtual uses turn off."""
         paused = self._pause_virtuals_in_the_way(virtual, segments)
         try:
-            yield
+            yield paused
         finally:
             self._resume_unless_still_in_the_way(virtual, paused)
+            displaced = [other for other in paused if not other.active]
+            self._temporary_effects.add_displaced(virtual, displaced)
+            if virtual.active:
+                self._temporary_effects.no_longer_displaced(virtual)
             self.check_and_deactivate_devices()
+
+    def running_in_the_way_of(self, virtual: Virtual) -> list[Virtual]:
+        """The running virtuals that would pause if virtual ran."""
+        return self._virtuals_in_the_way(virtual, virtual.segments)
+
+    def run_again(self, virtual: Virtual) -> None:
+        """Run a virtual that was paused for another's temporary effect, now
+        that its pixels are free (TemporaryEffects calls this). One whose
+        effect was cleared meanwhile stays off. Runtime only: its stored pause
+        state never changed."""
+        if not isinstance(virtual.active_effect, Effect):
+            return
+        try:
+            virtual.active = True
+        except RuntimeError:
+            _LOGGER.exception("Could not run virtual %s again", virtual.log_name)
 
     def _pause_virtuals_in_the_way(
         self, virtual: Virtual, segments: Sequence[Segment]
@@ -3995,6 +4040,18 @@ class VirtualManager:
             }
         return {other.id for other in self.values() if other.is_device == device_id}
 
+    @contextmanager
+    def turning_devices_off_afterwards(self) -> Iterator[None]:
+        """Around steps that pause a virtual and run another on its pixels:
+        the devices that no running virtual uses turn off after the last step,
+        so one that changes hands stays on, and keeps its connection."""
+        self._keeps_devices_on = True
+        try:
+            yield
+        finally:
+            self._keeps_devices_on = False
+            self.check_and_deactivate_devices()
+
     def check_and_deactivate_devices(self):
         """
         Checks all active virtuals and segments to compile a list of active devices,
@@ -4009,6 +4066,8 @@ class VirtualManager:
         Note: This is a relatively expensive operation but only runs when a virtual
         is deactivated or segments are modified.
         """
+        if self._keeps_devices_on:
+            return
 
         active_devices = set()
         for virtual in self.values():

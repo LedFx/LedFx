@@ -325,6 +325,22 @@ async def test_fallback(v2_client: Client) -> None:
     await expect_problem(await v2_client.post(f"{V}/nope/fallback"), 404, "not-found")
 
 
+async def test_fallback_runs_the_virtual_again_that_the_effect_paused(
+    v2_client: Client,
+) -> None:
+    await _put(v2_client, {"type": "rainbow"})
+    resp = await v2_client.put(
+        f"{V}/mirror/effect", json={"type": "singleColor", "fallback_s": 60}
+    )
+    assert resp.status == 200, await resp.text()
+    assert (await (await v2_client.get(BIRD)).json())["active"] is False
+
+    assert (await v2_client.post(f"{V}/mirror/fallback")).status == 204
+
+    assert (await (await v2_client.get(BIRD)).json())["active"] is True
+    assert (await (await v2_client.get(f"{V}/mirror")).json())["active"] is False
+
+
 async def test_safe_mode_refuses_changes_but_serves_reads(v2_client: Client) -> None:
     await _put(v2_client, {"type": "rainbow"})
     core = core_of(v2_client)

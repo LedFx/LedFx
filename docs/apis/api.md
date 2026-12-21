@@ -759,6 +759,11 @@ scroll or the timer expiring
 This is intended for use cases such as temporarily displaying a track
 name before returning to the prior effect configuration.
 
+A virtual that the temporary effect paused, because both are on the same
+pixels, runs again when it ends. One that somebody started, paused, cleared
+or deleted meanwhile is left alone. Nothing comes back when another effect
+replaces the temporary one, or when it is cleared.
+
 Additionally a running temporary effect can be cancelled by triggering
 the fallback via a call to /api/virtuals/{virtual_id}/fallback
 
