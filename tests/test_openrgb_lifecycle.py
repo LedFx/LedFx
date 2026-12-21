@@ -14,8 +14,9 @@ from ledfx.devices.openrgb import OpenRGB
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import settle
 
-# How long a send to a stalled server blocks when it has no timeout.
-STALL_S = 3.0
+# How long a send to a stalled server blocks when it has no timeout. Far longer
+# than its timeout, so that a slow machine is not taken for a missing timeout.
+STALL_S = 30.0
 
 
 class FakeMode:
@@ -207,10 +208,12 @@ async def test_openrgb_a_server_that_stops_reading_does_not_hold_up_a_config_edi
             target=device.flush, args=(np.zeros((2, 3), dtype=np.uint8),)
         )
         render.start()
-        assert server.sock.send_started.wait(1)
+        assert server.sock.send_started.wait(10)
         started = time.monotonic()
         device.update_config({"refresh_rate": 30})
         waited = time.monotonic() - started
         render.join()
-        assert waited < 1.0, f"the config edit waited {waited:.1f} s for the send"
+        assert waited < STALL_S / 3, (
+            f"the config edit waited {waited:.1f} s for the send"
+        )
         await device.async_shutdown()

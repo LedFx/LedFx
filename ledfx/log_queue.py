@@ -9,6 +9,7 @@ from contextlib import contextmanager
 
 from typing_extensions import override
 
+from ledfx.log_formatter import LogFormatter
 from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
 
 # The log websocket's own module: its records would feed the websocket back.
@@ -29,6 +30,7 @@ class LogQueue(logging.Handler):
 
     def __init__(self, loop: asyncio.AbstractEventLoop, maxsize: int = 100) -> None:
         super().__init__(level=logging.INFO)
+        self.setFormatter(LogFormatter())
         self._maxsize = maxsize
         self._latest: deque[logging.LogRecord] = deque(maxlen=maxsize)
         self._readers: set[asyncio.Queue[logging.LogRecord]] = set()

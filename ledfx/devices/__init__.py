@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -15,6 +16,7 @@ from typing import (
     final,
 )
 
+import aiohttp
 import numpy as np
 import serial
 import serial.tools.list_ports
@@ -22,12 +24,13 @@ from icmplib import Host as PingResult
 from icmplib import async_ping
 from ledfx_senders.e131_packet import DEFAULT_PORT
 from numpy.typing import NDArray
-from pydantic import Field, TypeAdapter
+from pydantic import Field, TypeAdapter, ValidationError
 from typing_extensions import override
 
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_REQUIRED,
+    DeviceIdStr,
     EnumSource,
     Fps,
     FromSource,
@@ -50,7 +53,16 @@ from ledfx.devices.output_supervisor import (
     OutputT,
     OutputUnsupported,
 )
-from ledfx.errors import Conflict, ensure_writable
+from ledfx.errors import (
+    AddressInUse,
+    Conflict,
+    LedFxError,
+    NeedsPairing,
+    NotFound,
+    NotReady,
+    RefusedConfig,
+    ensure_writable,
+)
 from ledfx.events import (
     DeviceCreatedEvent,
     DeviceGeometryChangedEvent,
@@ -200,6 +212,8 @@ class Device(BaseRegistry, Generic[OutputT]):
     online, is_active, async_shutdown and _stop_output are the template:
     devices do not override them.
     """
+
+    NAME: ClassVar[str] = ""  # its type, for people; every registered device sets it
 
     class Config(PluginConfig):
         name: str = Field(
@@ -406,6 +420,12 @@ class Device(BaseRegistry, Generic[OutputT]):
     @property
     def pixel_count(self) -> int:
         return int(getattr(self.config, "pixel_count"))  # noqa: B009 - declared by subclasses
+
+    @property
+    def known_pixel_count(self) -> int | None:
+        """pixel_count, or None while LedFx has yet to read it from the device
+        (a WLED's LEDs, a Hue zone's lights)."""
+        return getattr(self.config, "pixel_count", None)
 
     @property
     def address(self) -> str | None:
@@ -1143,6 +1163,34 @@ class NetworkedDevice(AddressLookupDevice[OutputT]):
         return frozenset({"ip_address"})
 
 
+def _no_answer(error: BaseException) -> str:
+    """What to tell a user about a library's error. Not its text: that can hold
+    the URL of the request, and a Nanoleaf's holds its token."""
+    return f"The device did not answer as expected ({type(error).__name__})"
+
+
+class OddReply(ValueError):
+    """The device answered something else than it should. The ValidationError
+    of the answer, which is not one of the user's settings, is its cause or,
+    when the answer can hold a token, its bad_answer: a traceback quotes the
+    cause. An answer that is not even JSON has neither."""
+
+    def __init__(
+        self, reason: str, *, bad_answer: ValidationError | None = None
+    ) -> None:
+        super().__init__(reason)
+        self.bad_answer = bad_answer
+
+
+class NotPaired(Exception):
+    """The device lets LedFx in only once someone has pressed its button. Its
+    text is what v1 answers; what_to_do is for that person."""
+
+    def __init__(self, reason: str, *, what_to_do: str) -> None:
+        super().__init__(reason)
+        self.what_to_do = what_to_do
+
+
 # Shutdowns that outlived their device's SHUTDOWN_TIMEOUT_S, by the name
 # of their device: held so they are not garbage collected while they run
 # on.
@@ -1195,9 +1243,14 @@ def looked_up_destination(device: Device) -> IPv4Address | None:
     return None
 
 
+def serial_ports() -> list[str]:
+    """The serial ports present now. Asks the system: slow on some."""
+    return [port.device for port in serial.tools.list_ports.comports() if port.device]
+
+
 def available_com_ports() -> list[str]:
     """No port ("") plus the serial ports present now."""
-    return ["", *(p.device for p in serial.tools.list_ports.comports())]
+    return ["", *serial_ports()]
 
 
 def _available_com_port(value: object) -> object:
@@ -1263,6 +1316,12 @@ class SerialDevice(Device[OutputT]):
     def _make_output(self, port: serial.Serial) -> OutputT:
         """Build the output that sends through the open port."""
         raise NotImplementedError
+
+    @override
+    async def _disconnect(self, output: OutputT) -> None:
+        """Close the port, off the loop: the system first waits until the
+        bytes written to it are sent, up to 30 s on Linux."""
+        await self._run_blocking(output.close)
 
 
 def open_serial_port(com_port: str, baudrate: int) -> serial.Serial:
@@ -1361,23 +1420,75 @@ class DeviceManager(RegistryLoader[Device]):
                 return device
         return None
 
+    def get_or_raise(self, device_id: DeviceIdStr) -> Device:
+        """The device; NotFound when there is none, and Conflict when it is
+        stored but could not be loaded (not_loaded)."""
+        device = self.get(device_id)
+        if device is not None:
+            return device
+        if self._ledfx.config_store.device_entry(device_id) is not None:
+            raise Conflict(f"Device {device_id} could not be loaded")
+        raise NotFound("Device", device_id)
+
+    def not_loaded(self) -> list[DeviceEntry]:
+        """The stored devices that LedFx could not load: their type is not
+        there any more, or their settings are unusable."""
+        return [
+            entry for entry in self._ledfx.config.devices if self.get(entry.id) is None
+        ]
+
     async def async_shutdown_devices(self) -> None:
         """Shut every device down at once, those being added too. Each gets
         up to its own SHUTDOWN_TIMEOUT_S: together, not one after another."""
         await asyncio.gather(*(shut_down(device) for device in self._known_devices()))
 
     async def async_initialize_devices(self):
-        tasks = [
-            device.async_initialize()
-            for device in self.values()
-            if hasattr(device, "async_initialize")
+        """Set up the loaded devices, all at once. One that fails is kept,
+        and warned about."""
+        devices = [
+            device for device in self.values() if hasattr(device, "async_initialize")
         ]
+        results = await asyncio.gather(
+            *(device.async_initialize() for device in devices), return_exceptions=True
+        )
+        for device, result in zip(devices, results, strict=True):
+            if isinstance(result, ValidationError):
+                # Its text quotes what the device answered: maybe a token.
+                _LOGGER.warning(
+                    "Device %s: setting it up failed: an unexpected %s",
+                    device.name,
+                    result.title,
+                )
+            elif isinstance(result, BaseException):
+                _LOGGER.warning(
+                    "Device %s: setting it up failed: %s", device.name, result
+                )
 
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-
-        for result in results:
-            if type(result) is ValueError:
-                _LOGGER.warning(result)
+    async def add(self, device_type: str, config: dict[str, object]) -> Device:
+        """add_new_device, with the reason for a refusal: a pydantic
+        ValidationError or RefusedConfig for a bad config, AddressInUse, a
+        Conflict or Invalid for its name, SafeMode, NeedsPairing, or NotReady
+        when the device could not be set up now."""
+        ensure_writable(self._ledfx)
+        try:
+            return await self.add_new_device(device_type, config)
+        except (LedFxError, ValidationError):
+            raise
+        except (OSError, aiohttp.ClientError) as err:
+            raise NotReady(_no_answer(err)) from err
+        except NotPaired as err:
+            raise NeedsPairing(err.what_to_do) from err
+        except json.JSONDecodeError as err:
+            raise NotReady(_no_answer(err)) from err
+        except (KeyError, TypeError) as err:
+            # A WLED's info without what an add reads from it. The traceback
+            # tells it from a mistake in LedFx.
+            _LOGGER.warning("Could not add the %s device", device_type, exc_info=err)
+            raise NotReady(_no_answer(err)) from err
+        except ValueError as err:
+            if err.__cause__ is not None:
+                raise NotReady(_no_answer(err.__cause__)) from err
+            raise NotReady(str(err)) from err
 
     async def add_new_device(self, device_type, device_config):
         """
@@ -1439,19 +1550,23 @@ class DeviceManager(RegistryLoader[Device]):
                 _LOGGER.warning(
                     "Discarding device %s as it could not be resolved.", device_ip
                 )
-                raise ValueError(f"Could not resolve {device_ip}") from None
-            self._check_shared_address(device_type, checked, resolved_dest)
+                raise RefusedConfig(
+                    f"Could not resolve {device_ip}", setting="ip_address"
+                ) from None
+            self.check_shared_address(device_type, checked, resolved_dest)
 
         # If WLED device, get all the necessary config from the device itself
         wled_matrix_rows: int | None = None
         if device_type == "wled":
             if resolved_dest is None:
-                raise ValueError("WLED devices require an ip_address")
+                raise RefusedConfig(
+                    "WLED devices require an ip_address", setting="ip_address"
+                )
             wled = WLED(address_text(resolved_dest))
             wled_config = await wled.get_config()
             # Another add of this address may have registered its device
             # while this one waited for the reply.
-            self._check_shared_address(device_type, device_config, resolved_dest)
+            self.check_shared_address(device_type, device_config, resolved_dest)
 
             led_info = wled_config["leds"]
             if "matrix" in led_info and "h" in led_info["matrix"]:
@@ -1526,7 +1641,7 @@ class DeviceManager(RegistryLoader[Device]):
         _LOGGER.info(
             "Adding device of type %s with config %s",
             device_type,
-            device_config,
+            config,
         )
         device: Device = device_class(context=self._context, config=config)
         device.identify(self._first_free_id(device_id), device_type)
@@ -1623,7 +1738,7 @@ class DeviceManager(RegistryLoader[Device]):
 
         Yields:
             bool: True if the devices can explicity coexist, False if there is no rejection
-            ValueError: if the devices cannot coexist due to a hard failure
+            AddressInUse: if the devices cannot coexist due to a hard failure
         """
         for test in [
             self.is_wled_duplicate,
@@ -1636,7 +1751,7 @@ class DeviceManager(RegistryLoader[Device]):
         ]:
             yield test(new_type, new_config, pre_device)
 
-    def _check_shared_address(
+    def check_shared_address(
         self,
         new_type: str,
         new_config: dict[str, object],
@@ -1645,19 +1760,37 @@ class DeviceManager(RegistryLoader[Device]):
         """Raise ValueError if the new device may not share its address
         with a device already there, or being added there
         (run_device_ip_tests)."""
-        device_ip = new_config["ip_address"]
-        # A device configured by the address the new one resolves to.
-        resolved_text = None if resolved_dest is None else address_text(resolved_dest)
-        for existing_device in self._known_devices():
-            if existing_device.config.multicast_universes():
+        for existing_device in self.devices_at(new_config["ip_address"], resolved_dest):
+            self.run_device_ip_tests(new_type, new_config, existing_device)
+
+    def devices_at(self, host: object, address: IPv4Address | None) -> list[Device]:
+        """The devices, and those being added, that send to host or to
+        address, which is what host resolves to (None when not known)."""
+        # A device configured by the address that host resolves to.
+        address_as_host = None if address is None else address_text(address)
+        found: list[Device] = []
+        for device in self._known_devices():
+            if device.config.multicast_universes():
                 continue  # sends to its universes' groups, not its address
-            existing_ip = getattr(existing_device.config, "ip_address", None)
-            if existing_ip is not None and (
-                existing_ip == device_ip
-                or existing_ip == resolved_text
-                or resolved_dest in self._destinations_of(existing_device)
+            device_host = getattr(device.config, "ip_address", None)
+            if device_host is not None and (
+                device_host == host
+                or device_host == address_as_host
+                or address in self._destinations_of(device)
             ):
-                self.run_device_ip_tests(new_type, new_config, existing_device)
+                found.append(device)
+        return found
+
+    def registered_device_at(
+        self, host: object, *addresses: IPv4Address
+    ) -> Device | None:
+        """The first registered device that sends to host or to one of its
+        addresses. Not one still being added: that can fail."""
+        for address in addresses or (None,):
+            for device in self.devices_at(host, address):
+                if self.get(device.id) is device:
+                    return device
+        return None
 
     def update_device_config(
         self, device: Device, changes: Mapping[str, object]
@@ -1677,11 +1810,16 @@ class DeviceManager(RegistryLoader[Device]):
         if new_name is not None:
             ensure_writable(self._ledfx)
             self.check_name(new_name, renamed=device)
-        device.update_config(
-            changes,
-            runtime=True,
-            before_applying=self._refuse_added_multicast_universes,
-        )
+        try:
+            device.update_config(
+                changes,
+                runtime=True,
+                before_applying=self._refuse_added_multicast_universes,
+            )
+        except (LedFxError, ValidationError):
+            raise
+        except ValueError as err:
+            raise RefusedConfig(str(err)) from err
         if new_name is not None:
             self._rename_own_virtual(device)
         self._context.save_device_config(device.id, device.config)
@@ -1692,19 +1830,30 @@ class DeviceManager(RegistryLoader[Device]):
         if device.type == "wled" and isinstance(device, NetworkedDevice):
             await device.resolve_address()
 
-    async def ping_device(self, device: Device) -> PingResult:
-        """Ping device's address ten times, a second apart. Raises Conflict
-        when it has no address, and OutputNotReady when its host does not
-        resolve. Loop only."""
+    async def ping_device(
+        self,
+        device: Device,
+        *,
+        count: int = 10,
+        interval: float = 1.0,
+        timeout: float = 0.5,
+    ) -> PingResult:
+        """Ping device's address count times, interval seconds apart, and wait
+        up to timeout seconds for each answer. Raises Conflict when it has no
+        address, and NotReady when its host does not resolve. Loop only."""
         host = getattr(device.config, "ip_address", None)
         if not host:
             raise Conflict(f"Device {device.id} has no IP address")
-        address = await self._context.look_up(host)
+        try:
+            address = await self._context.look_up(host)
+        except OutputNotReady as err:
+            raise NotReady(str(err)) from err
         return await async_ping(
             address=address_text(address),
-            count=10,
+            count=count,
+            interval=interval,
             privileged=False,
-            timeout=0.500,
+            timeout=timeout,
         )
 
     @staticmethod
@@ -1781,7 +1930,7 @@ class DeviceManager(RegistryLoader[Device]):
     def _refuse_universes_in_use(
         self, universes: frozenset[int], device_id: str | None
     ) -> None:
-        """Raise ValueError if another device, or one being added, sends to
+        """Raise AddressInUse if another device, or one being added, sends to
         one of universes' multicast groups: both would send to the same sACN
         groups. device_id is the device being updated, or None for a new
         one; it is not compared with itself."""
@@ -1797,7 +1946,7 @@ class DeviceManager(RegistryLoader[Device]):
                     f"existing device {existing_device.name}"
                 )
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", existing_device.id)
 
     def _log_shared_multicast_universes(self) -> None:
         """Warn about multicast devices that send to the same universes. Only
@@ -1825,7 +1974,7 @@ class DeviceManager(RegistryLoader[Device]):
         Individual tests with will
             return False for a soft fail = coexistance was not covered by the test for success or hard fail
             return True for success = coexistance is viable and device should be created
-            raise ValueError with suitable message for hard fail = coexistance is not viable and device should not be created
+            raise AddressInUse with suitable message for hard fail = coexistance is not viable and device should not be created
 
         Args:
             new_type (_type_): new_config does not carry device type so must be explicit
@@ -1840,7 +1989,7 @@ class DeviceManager(RegistryLoader[Device]):
         # No test explicitly approved coexistence - reject by default
         msg = f"Ignoring {new_config.get('ip_address', 'unknown')}: Shares IP with existing device {pre_device.name} and no coexistence rule matched"
         _LOGGER.info(msg)
-        raise ValueError(msg)
+        raise AddressInUse(msg, "device", pre_device.id)
 
     def is_wled_duplicate(self, new_type, new_config, pre_device):
         """
@@ -1850,7 +1999,7 @@ class DeviceManager(RegistryLoader[Device]):
         if new_type == "wled" and pre_device.type == "wled":
             msg = f"Ignoring {new_config['ip_address']}: WLED device already exists as {pre_device.name}"
             _LOGGER.info(msg)
-            raise ValueError(msg)
+            raise AddressInUse(msg, "device", pre_device.id)
         return False
 
     def is_universe_separated(self, new_type, new_config, pre_device):
@@ -1865,7 +2014,7 @@ class DeviceManager(RegistryLoader[Device]):
                 target = new_config.get("ip_address") or "multicast"
                 msg = f"Ignoring {target}: Shares IP and port {new_config.get('port', DEFAULT_PORT)} and starting universe with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -1877,7 +2026,7 @@ class DeviceManager(RegistryLoader[Device]):
             if new_config["openrgb_id"] == pre_device.config.openrgb_id:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and OpenRGB ID with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -1893,7 +2042,7 @@ class DeviceManager(RegistryLoader[Device]):
             ):
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP, Port, Path and starting address with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -1909,7 +2058,7 @@ class DeviceManager(RegistryLoader[Device]):
             ):
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP, port {new_config['port']} and destination_id with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -1921,7 +2070,7 @@ class DeviceManager(RegistryLoader[Device]):
             if new_config["group_name"] == pre_device.config.group_name:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and group_name with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -1945,6 +2094,6 @@ class DeviceManager(RegistryLoader[Device]):
             if new_port == pre_port:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and port with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False

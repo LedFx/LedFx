@@ -124,6 +124,9 @@ def test_schemas_endpoints_serve_all_kinds_and_one_kind() -> None:
 
     from ledfx.api.schemas import SchemasEndpoint
     from ledfx.api.schemas_kind import SchemasKindEndpoint
+    from ledfx.api.v2.core.registry import load_plugin_registries
+
+    load_plugin_registries()
 
     everything = asyncio.run(
         SchemasEndpoint(None).get(make_mocked_request("GET", "/api/schemas"))

@@ -89,6 +89,19 @@ def test_a_refusing_virtual_leaks_nothing_and_the_scene_completes(
     ledfx.config_store.request_save.assert_called()
 
 
+def test_strict_says_whether_every_virtual_was_set(
+    ledfx: MagicMock, scenes: SceneManager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The silence scene restores the lights when its scene can't be applied."""
+    assert scenes.activate("plain", strict=True) is True
+    assert scenes.activate("refused", strict=True) is False
+
+    crash = MagicMock(side_effect=RuntimeError("no such luck"))
+    monkeypatch.setattr(ledfx.virtuals, "set_effect", crash)
+    assert scenes.activate("plain", strict=True) is False
+    assert scenes.activate("plain") is True
+
+
 def test_non_persisting_activation_does_not_change_saved_virtual_effects(
     ledfx: MagicMock, scenes: SceneManager
 ) -> None:
@@ -181,6 +194,23 @@ def test_replace_and_rename_change_only_that_scene(
         "dj bird": SceneVirtual(action="stop")
     }
     assert ledfx.config_store.request_save.call_count == 2
+
+
+def test_rename_keeps_the_fields_only_the_old_ui_uses(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    """scene_midiactivate holds the key of a MIDI controller that starts the
+    scene: LedFx itself is to read it one day."""
+    stored = ledfx.config.scenes["plain"]
+    stored.scene_midiactivate = "LPX MIDI Note: C4 buttonNumber: 60"
+    stored.scene_puturl = "http://example.invalid/hook"
+    stored.scene_payload = "{}"
+    before = stored.model_copy(deep=True)
+
+    scenes.rename("plain", "Renamed")
+
+    before.name = "Renamed"
+    assert ledfx.config.scenes["plain"] == before
 
 
 def test_replace_and_rename_refuse_an_unknown_scene(scenes: SceneManager) -> None:
@@ -298,6 +328,23 @@ def test_stop_and_deactivate_clear_the_stored_effect(
     assert entry.effect is None
     # The history keeps the type for the next start.
     assert "singleColor" in entry.effects
+
+
+@pytest.mark.parametrize(
+    "ignored", [{"action": "ignore"}, {}, {"action": "not-an-action"}]
+)
+def test_deactivate_leaves_a_light_alone_that_the_scene_does_not_set(
+    ledfx: MagicMock, scenes: SceneManager, ignored: dict[str, str]
+) -> None:
+    ledfx.config.scenes["leaves"] = Scene.model_validate(
+        {"name": "Leaves", "virtuals": {BIRD: ignored}}
+    )
+    scenes.activate("plain")
+    running = ledfx.virtuals.get_or_raise(BIRD).active_effect
+
+    scenes.deactivate("leaves")
+
+    assert ledfx.virtuals.get_or_raise(BIRD).active_effect is running
 
 
 def test_scenes_only_use_the_manager(

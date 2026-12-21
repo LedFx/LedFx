@@ -11,6 +11,7 @@ from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.core.problem import (
     MAX_PROBLEM_ERRORS,
     PROBLEM_PREFIX,
+    InUseBy,
     Problem,
     ProblemDetailError,
     ProblemError,
@@ -23,12 +24,14 @@ from ledfx.api.v2.core.problem import (
 )
 from ledfx.errors import (
     Conflict,
+    InUse,
     Invalid,
     LedFxError,
     NotFound,
     SafeMode,
     Unavailable,
 )
+from ledfx.names import NameInUse
 
 
 class _Body(BaseModel):
@@ -89,6 +92,14 @@ def test_invalid_with_a_loc_names_it_in_errors() -> None:
     assert problem.errors == [
         ProblemDetailError(loc=["body", "name"], msg="Too long", type="validation")
     ]
+
+
+def test_what_is_in_use_names_its_holder() -> None:
+    error = InUse("Taken", "venue", "stage")
+    problem = problem_for(error, "req-1")
+    assert (problem.status, problem.detail) == (409, "Taken")
+    assert problem.in_use_by == InUseBy(kind="venue", id="stage")
+    assert problem_for(Conflict("Busy"), "req-1").in_use_by is None
 
 
 def test_validation_problem_is_422_with_pydantic_errors_and_no_input() -> None:
@@ -191,6 +202,13 @@ def test_problem_response_is_problem_json_without_null_errors() -> None:
         "detail": "x",
         "instance": "req-1",
     }
+
+
+def test_a_problem_may_quote_a_name_with_half_an_emoji() -> None:
+    error = NameInUse("preset", "fire", "Fire \ud83d")
+    response = problem_response(problem_for(error, "req-1"))
+    assert isinstance(response.body, bytes)
+    assert json.loads(response.body)["detail"] == error.detail
 
 
 def test_a_problem_lists_at_most_100_errors() -> None:

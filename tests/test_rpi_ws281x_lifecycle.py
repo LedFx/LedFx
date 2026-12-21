@@ -3,9 +3,10 @@ loop when its output opens, each frame shown in its colour order and white
 mode, and freed before a strip for a new config begins."""
 
 import asyncio
+import atexit
 import logging
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -30,9 +31,25 @@ class StripRecord:
         # Raised by each begin, and each show, if set.
         self.begin_error: RuntimeError | None = None
         self.show_error: RuntimeError | None = None
+        # Each begin waits for it.
+        self.may_begin = threading.Event()
+        self.may_begin.set()
 
 
 STRIPS = StripRecord()
+
+
+class ExitCalls:
+    """Stands in for atexit: what is still waiting to run at exit."""
+
+    def __init__(self) -> None:
+        self.waiting: list[Callable[[], None]] = []
+
+    def register(self, function: Callable[[], None]) -> None:
+        self.waiting.append(function)
+
+    def unregister(self, function: Callable[[], None]) -> None:
+        self.waiting.remove(function)
 
 
 class FakeStrip:
@@ -50,11 +67,14 @@ class FakeStrip:
         strip_type: int,
     ) -> None:
         self.pin = pin
+        # As the library does, to free the strip at exit.
+        atexit.register(self._cleanup)
         STRIPS.events.append(f"new {num} pixels on pin {pin} channel {channel}")
 
     def begin(self) -> None:
         STRIPS.begun_on.append(threading.current_thread())
         STRIPS.events.append(f"begin pin {self.pin}")
+        assert STRIPS.may_begin.wait(3), "the test did not let the strip begin"
         if STRIPS.begin_error is not None:
             raise STRIPS.begin_error
 
@@ -197,4 +217,57 @@ async def test_a_strip_that_fails_to_show_is_freed_and_begun_again(
             "begin pin 18",
             "cleanup pin 18",
         ]
+        await device.async_shutdown()
+
+
+@contextmanager
+def recorded_exit_calls() -> Iterator[ExitCalls]:
+    exit_calls = ExitCalls()
+    with (
+        patch(f"{__name__}.atexit", exit_calls),
+        patch("ledfx.devices.rpi_ws281x.atexit", exit_calls),
+    ):
+        yield exit_calls
+
+
+async def test_a_strip_that_began_is_freed_at_exit() -> None:
+    with a_raspberry_pi(), recorded_exit_calls() as exit_calls:
+        device = strip_device()
+        device.activate()
+        await settle(device)
+        assert len(exit_calls.waiting) == 1
+        await device.async_shutdown()
+
+
+async def test_a_strip_that_fails_to_begin_after_a_cancel_is_not_freed_at_exit() -> (
+    None
+):
+    """The core cancels an open that outlasts shutdown's wait: the open
+    then ends cancelled, whatever begin raises."""
+    with a_raspberry_pi(), recorded_exit_calls() as exit_calls:
+        STRIPS.begin_error = RuntimeError("ws2811_init failed with code -5")
+        STRIPS.may_begin.clear()
+        device = strip_device()
+        device.activate()
+        async with asyncio.timeout(2):
+            while "begin pin 18" not in STRIPS.events:
+                await asyncio.sleep(0.01)
+        opening = asyncio.all_tasks() - {asyncio.current_task()}
+        for task in opening:
+            task.cancel()
+        await asyncio.sleep(0.05)
+        STRIPS.may_begin.set()
+        await asyncio.wait(opening, timeout=2)
+        assert exit_calls.waiting == []
+
+
+async def test_a_strip_that_did_not_begin_is_not_freed_at_exit() -> None:
+    """Freeing such a strip crashes Python (SIGSEGV)."""
+    with a_raspberry_pi(), recorded_exit_calls() as exit_calls:
+        STRIPS.begin_error = RuntimeError("ws2811_init failed with code -5")
+        device = strip_device()
+        device.activate()
+        await settle(device)
+        assert "begin pin 18" in STRIPS.events
+        assert exit_calls.waiting == []
         await device.async_shutdown()

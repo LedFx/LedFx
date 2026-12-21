@@ -27,7 +27,7 @@ from ledfx.configuration.fields import (
     Secret,
 )
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.devices import NetworkedDevice, Preparation
+from ledfx.devices import NetworkedDevice, NotPaired, Preparation
 from ledfx.devices.addresses import Host
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
@@ -143,6 +143,11 @@ class HueZoneLease:
     started: bool = False
 
 
+class LinkButtonNotPressed(NotPaired, ValueError):
+    """The bridge pairs only shortly after its link button was pressed. A
+    ValueError, as every refusal to add a Hue is."""
+
+
 class HueRejected(Exception):
     """The bridge refused a request: credentials it does not accept (HTTP
     401 or 403), or a zone action it answered with errors. The same
@@ -244,6 +249,8 @@ class HueDevice(NetworkedDevice[HueOutput]):
     zone (_prepare_at). The output opens once the zone has started and the
     DTLS connection is up; it closes the connection, then stops the
     zone."""
+
+    NAME = "Philips Hue"
 
     class Config(NetworkedDevice.Config):
         ip_address: Annotated[Host, OutputSetting()] = Field(
@@ -811,7 +818,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
             )
             result = _object(_items(response)[0])
             if "success" not in result:
-                raise ValueError("Press the Hue Bridge Link Button and retry")
+                raise LinkButtonNotPressed(
+                    "Press the Hue Bridge Link Button and retry",
+                    what_to_do="Press the Hue bridge's link button, then try again",
+                )
             credentials = _object(result["success"])
             return HueCredentials(
                 username=_text(credentials.get("username")),

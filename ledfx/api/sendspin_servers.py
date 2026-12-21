@@ -7,12 +7,9 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
-from ledfx.configuration.models import SendspinServerConfig
-from ledfx.sendspin.config import (
-    DEFAULT_CLIENT_NAME,
-    validate_sendspin_server_url,
-)
-from ledfx.utils import generate_id
+from ledfx.errors import Conflict, Invalid
+from ledfx.sendspin.config import DEFAULT_CLIENT_NAME
+from ledfx.sendspin_servers import server_id_of
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,7 +32,7 @@ class SendspinServersEndpoint(RestEndpoint):
                 "Sendspin is not available. Requires Python 3.12+ and aiosendspin package."
             )
 
-        servers = self._ledfx.config.sendspin_servers
+        servers = self._ledfx.sendspin_servers.all()
         return await self.bare_request_success({"servers": servers})
 
     async def post(self, request: web.Request) -> web.Response:
@@ -61,22 +58,19 @@ class SendspinServersEndpoint(RestEndpoint):
             )
             return await self.invalid_request("Required key not provided: 'server_url'")
 
-        server_url = data["server_url"]
-        if isinstance(server_url, str):
-            server_url = server_url.strip()
-        valid, reason = validate_sendspin_server_url(server_url)
-        if not valid:
-            _LOGGER.warning(
-                "POST /api/sendspin/servers: invalid server_url %r — %s",
-                server_url,
-                reason,
+        try:
+            server_id = self._ledfx.sendspin_servers.add(
+                data["id"],
+                data["server_url"],
+                data.get("client_name", DEFAULT_CLIENT_NAME),
             )
-            return await self.invalid_request(reason)
-
-        server_id = generate_id(data["id"])
-        servers = self._ledfx.config.sendspin_servers
-
-        if server_id in servers:
+        except Invalid as err:
+            _LOGGER.warning(
+                "POST /api/sendspin/servers: invalid server_url: %s", err.detail
+            )
+            return await self.invalid_request(err.detail)
+        except Conflict:
+            server_id = server_id_of(data["id"])
             _LOGGER.warning(
                 "POST /api/sendspin/servers: server '%s' already exists",
                 server_id,
@@ -84,20 +78,8 @@ class SendspinServersEndpoint(RestEndpoint):
             return await self.invalid_request(
                 f"Server '{server_id}' already exists. Use PUT to update."
             )
-
-        try:
-            entry = SendspinServerConfig.model_validate(
-                {
-                    "server_url": server_url,
-                    "client_name": data.get("client_name", DEFAULT_CLIENT_NAME),
-                }
-            )
         except ValidationError as err:
             return await self.validation_error(err)
-        servers[server_id] = entry
-
-        self._ledfx.config_store.request_save()
-        self._ledfx.load_sendspin_servers()
 
         return await self.request_success(
             type="success",

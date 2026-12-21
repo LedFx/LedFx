@@ -27,6 +27,8 @@ class NoOutput:
 class DummyDevice(Device[NoOutput]):
     """Dummy device for browser render only"""
 
+    NAME = "Dummy"
+
     class Config(Device.Config):
         pixel_count: int = Field(
             1,

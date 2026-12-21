@@ -3,6 +3,8 @@
 from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
+    from pydantic import ValidationError
+
     from ledfx.core import LedFxCore
 
 
@@ -49,6 +51,26 @@ class Conflict(LedFxError):
     title: ClassVar[str] = "Conflict"
 
 
+class InUse(Conflict):
+    """Only one can have what was asked for, and the {kind} holder_id has it.
+    The detail names it for people."""
+
+    def __init__(
+        self,
+        detail: str,
+        kind: str,
+        holder_id: str,
+        *,
+        loc: tuple[str | int, ...] = (),
+    ) -> None:
+        super().__init__(detail, loc=loc)
+        self.kind = kind
+        self.holder_id = holder_id
+
+    def __reduce__(self):
+        return type(self), (self.detail, self.kind, self.holder_id), self.__dict__
+
+
 class Invalid(LedFxError):
     status: ClassVar[int] = 422
     problem: ClassVar[str] = "validation"
@@ -60,12 +82,58 @@ class Unavailable(LedFxError):
     problem: ClassVar[str] = "unavailable"
     title: ClassVar[str] = "Unavailable"
 
-    def __init__(self, feature: str) -> None:
-        super().__init__(f"{feature} is not available")
+    def __init__(self, feature: str, reason: str | None = None) -> None:
+        detail = f"{feature} is not available"
+        super().__init__(detail if reason is None else f"{detail}: {reason}")
         self.feature = feature
+        self.reason = reason
 
     def __reduce__(self):
-        return type(self), (self.feature,)
+        return type(self), (self.feature, self.reason)
+
+
+class NotReady(LedFxError):
+    """What was asked can't be done now, and may work later: a device does not
+    answer. The detail says why."""
+
+    status: ClassVar[int] = Unavailable.status
+    problem: ClassVar[str] = Unavailable.problem
+    title: ClassVar[str] = Unavailable.title
+
+
+class NeedsPairing(LedFxError):
+    """The device lets LedFx in only once someone has pressed its button. The
+    detail tells them what to do."""
+
+    status: ClassVar[int] = 409
+    problem: ClassVar[str] = "needs-pairing"
+    title: ClassVar[str] = "Needs pairing"
+
+
+# Refusals of a device's settings. They are ValueErrors too, for the callers
+# that only need to know that LedFx refused: v1, and the searches that add what
+# they find.
+
+
+class RefusedConfig(Invalid, ValueError):
+    """Settings a device can't work with: the named one, or all of them
+    together. bad_answer: see OddReply, when the device's answer told."""
+
+    def __init__(
+        self,
+        detail: str,
+        *,
+        setting: str | None = None,
+        bad_answer: "ValidationError | None" = None,
+    ) -> None:
+        loc = ("body", "config")
+        super().__init__(detail, loc=loc if setting is None else (*loc, setting))
+        self.setting = setting
+        self.bad_answer = bad_answer
+
+
+class AddressInUse(InUse, ValueError):
+    """Another device already gets data where this one would."""
 
 
 class SafeMode(LedFxError):

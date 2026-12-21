@@ -28,7 +28,7 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.devices import Device, DeviceManager
 from ledfx.effects import EffectRegistry
-from ledfx.integrations.qlc import QLCWebsocketClient
+from ledfx.integrations.qlc import QLC
 from ledfx.utils import WLED, get_local_ip
 
 
@@ -172,23 +172,6 @@ def test_ip_detection_survives_socket_creation_failure() -> None:
         patch("ledfx.utils.socket.gethostbyname", side_effect=socket.gaierror()),
     ):
         assert get_local_ip() == "127.0.0.1"
-
-
-async def test_qlc_dispatches_each_message_to_the_supplied_callback() -> None:
-    client = object.__new__(QLCWebsocketClient)
-    ws = MagicMock()
-    first = WSMessage(WSMsgType.TEXT, "first", "")
-    second = WSMessage(WSMsgType.TEXT, "second", "")
-    ws.receive = AsyncMock(
-        side_effect=[first, second, WSMessage(WSMsgType.CLOSED, None, "")]
-    )
-    client.websocket = ws
-    callback = MagicMock()
-
-    await client.read(callback)
-
-    assert [call.args[0] for call in callback.call_args_list] == [first, second]
-    assert ws.receive.await_count == 3
 
 
 async def test_wled_without_address_fails_before_discovery() -> None:
@@ -403,23 +386,11 @@ async def test_unconnected_mqtt_hass_can_be_deleted() -> None:
     await integration.on_delete()
 
 
-async def test_qlc_widgets_without_connection_and_prefix_parsing() -> None:
-    from ledfx.integrations.qlc import QLC
-
+async def test_qlc_has_no_widgets_without_connection() -> None:
     integration = object.__new__(QLC)
     integration._active = False
     integration._client = None
     assert await integration.get_widgets() == []
-
-    offline = object.__new__(QLCWebsocketClient)
-    offline.websocket = None
-    assert await offline.query("QLC+API|getWidgetsList") == ""
-
-    integration._client = MagicMock(get_vc_json=AsyncMock(return_value=None))
-    integration._client.query = AsyncMock(
-        side_effect=["getWidgetsList|1|Trig", "getWidgetType|Audio Triggers"]
-    )
-    assert await integration.get_widgets() == [("1", "Audio Triggers", "Trig")]
 
 
 async def test_e131_waits_for_destination_before_starting_sender() -> None:
@@ -437,10 +408,3 @@ async def test_e131_waits_for_destination_before_starting_sender() -> None:
         assert device.destination is None
         device.deactivate()
         await settle(device)
-
-
-def test_update_checker_is_a_class() -> None:
-    # A decorator orphaned by a deleted function once wrapped it in lru_cache.
-    from ledfx.utils import UpdateChecker
-
-    assert isinstance(UpdateChecker, type)

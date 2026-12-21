@@ -413,7 +413,15 @@ When `gradient.enabled` is `true` and a new artwork gradient is extracted, the s
 - Updates each active effect's gradient and color keys
 - Persists the updated effect configurations
 
-If `gradient.virtual_ids` is empty, all virtuals with active effects are updated. If specific IDs are provided, only those virtuals are targeted.
+If `gradient.virtual_ids` is empty, all virtuals with active effects are targeted. If specific IDs are provided, only those virtuals are targeted.
+
+Gradient effects save a `gradient_source` per effect and virtual:
+
+- `auto` (the default, including for older configurations) follows the global settings above. A manual gradient edit remains visible until the next automatic update.
+- `manual` keeps the saved gradient and ignores global updates.
+- `album` displays the current artwork gradient regardless of global targeting, falling back to the saved gradient when artwork is unavailable.
+
+The default `auto` is included in serialized effect configs so clients can detect support. Global gradient application is off by default.
 
 ### Partial Updates
 
@@ -451,11 +459,19 @@ The Now Playing Service currently supports **Sendspin** as a metadata provider. 
 
 Sendspin provides:
 - Track title, artist, album
-- Artwork URL
+- Native album covers (`artwork@v1`) and an optional fallback artwork URL
 - Track duration and playback progress
 - Track ID
 
 Provider integration is automatic — no additional configuration is required beyond connecting to a Sendspin server via the [Sendspin Servers API](sendspin_servers.md).
+
+Sendspin artwork frames do not identify their track. LedFx treats the first
+cover after track metadata as belonging to that track, even without a URL.
+A cover before the first track, a replacement for an existing cover, or the
+first frame after an explicit clear on a coverless track can precede the
+next track's metadata. Its title and URL may arrive separately.
+An unchanged URL can share a cover across tracks. A new URL without a
+corresponding cover, or an explicit channel clear, enables HTTP fallback.
 
 ---
 

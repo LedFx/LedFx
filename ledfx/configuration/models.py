@@ -17,6 +17,7 @@ from pydantic import (
 )
 from pydantic.fields import ComputedFieldInfo, FieldInfo
 from pydantic.json_schema import JsonDict
+from pydantic_core import PydanticCustomError
 from typing_extensions import override
 
 from ledfx.color import validate_color, validate_color_or_gradient
@@ -42,6 +43,7 @@ from ledfx.configuration.fields import (
     VirtualId,
     coerce,
 )
+from ledfx.configuration.lenient import MALFORMED_ENTRY
 from ledfx.errors import Invalid
 from ledfx.utils import generate_title
 
@@ -266,6 +268,19 @@ class AudioAnalysisConfig(LedFxModel):
             "few beats."
         ),
     )
+    beat_advance_ms: CoercedInt = Field(
+        0,
+        ge=0,
+        le=200,
+        description=(
+            "Show beats this many milliseconds early, to make up for the time "
+            "LedFx and your LEDs take to light them. 0: off, beats show when "
+            "they are found. LedFx and a 16x16 WLED matrix were measured at "
+            "about 26 ms on a test rig without a camera. The time your audio "
+            "takes to reach LedFx was not measured, so tune it by eye: raise "
+            "it while beat effects light late."
+        ),
+    )
 
 
 # Frozen: LedFxConfig and the live audio/melbank objects share these instances,
@@ -314,6 +329,13 @@ class MelbankConfig(LedFxModel):
         return value
 
 
+# Three at least: audio.py reads the bass from the first melbank and the highs
+# from the third.
+MIN_MELBANKS = 3
+# Each melbank of MelbanksConfig starts at 20 Hz.
+MelbankEnd = Annotated[int, Field(ge=21, le=15000)]
+
+
 class MelbanksConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
@@ -324,10 +346,8 @@ class MelbanksConfig(LedFxModel):
         "matt_mel", "triangle", "bark", "mel", "htk", "scott", "scott_mel"
     ] = "matt_mel"
     # A tuple, so the frozen, shared model can't be changed in place either.
-    # Three at least: audio.py reads the bass from the first melbank and the
-    # highs from the third. Each starts at 20 Hz (MelbankConfig).
-    max_frequencies: tuple[Annotated[int, Field(ge=21, le=15000), coerce(int)], ...] = (
-        Field((350, 2000, 15000), min_length=3)
+    max_frequencies: tuple[Annotated[MelbankEnd, coerce(int)], ...] = Field(
+        (350, 2000, 15000), min_length=MIN_MELBANKS
     )
     min_frequency: CoercedInt = Field(20, ge=0, le=15000)
     normalization: MelbankNormalization = Field(
@@ -471,10 +491,18 @@ class EffectEntry(LedFxModel):
     config: dict[str, object] = {}
 
 
-class DeviceEntry(LedFxModel):
+class HoldsSecrets(LedFxModel):
+    """Its values can hold a password or token. The text of a validation error
+    can go to the log, so it doesn't quote them; errors() still has them."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+
+class DeviceEntry(HoldsSecrets):
     id: str
     type: str
-    config: dict[str, object]
+    # Not in the entry's text, which goes to the log.
+    config: dict[str, object] = Field(repr=False)
 
 
 class DevicePart(LedFxModel):
@@ -488,10 +516,33 @@ class DevicePart(LedFxModel):
     part: str | None
 
 
+def segment_format_problem(segment: object) -> str | None:
+    """What to say when segment is not [device_id, start, end, invert], as
+    config.json and v1 hold one; None when it is."""
+    if (
+        isinstance(segment, (list, tuple))
+        and len(segment) == 4
+        and isinstance(segment[0], str)
+        and isinstance(segment[1], int)
+        and isinstance(segment[2], int)
+    ):
+        return None
+    return (
+        f"Invalid segment format: {segment}, should be [device_id, start, end, invert]"
+    )
+
+
+def _well_formed_segment(segment: object) -> object:
+    problem = segment_format_problem(segment)
+    if problem is not None:
+        raise PydanticCustomError(MALFORMED_ENTRY, "{problem}", {"problem": problem})
+    return segment
+
+
 class VirtualEntry(LedFxModel):
     id: str
     config: VirtualConfig
-    segments: list[list[object]] = []
+    segments: list[Annotated[list[object], BeforeValidator(_well_formed_segment)]] = []
     is_device: DeviceId | Literal[False] = False
     auto_generated: bool = False
     # Set on a device part's virtual (VirtualManager.add_sub_virtuals).
@@ -588,13 +639,14 @@ class Highlight:
     flip: bool = False
 
 
-class IntegrationEntry(LedFxModel):
+class IntegrationEntry(HoldsSecrets):
     id: str
     type: str
     active: bool = False
     # qlc/mqtt/mqtt_hass keep a list here; other integrations a dict.
     data: list[object] | dict[str, object] = {}
-    config: dict[str, object] = {}
+    # Not in the entry's text, which goes to the log.
+    config: Annotated[dict[str, object], Field(repr=False)] = {}
 
 
 class SceneVirtual(LedFxModel):
@@ -743,7 +795,7 @@ class MigrationReportFile(LedFxModel):
     acknowledged: bool = False
 
 
-class LedFxConfig(LedFxModel):
+class LedFxConfig(HoldsSecrets):
     """The persisted config.json (minus schema_version/configuration_version)."""
 
     host: str = Field("0.0.0.0", json_schema_extra={X_RESTART: True})
@@ -776,10 +828,9 @@ class LedFxConfig(LedFxModel):
     def _none_or_enough_melbanks(
         cls, value: list[MelbankCollectionEntry]
     ) -> list[MelbankCollectionEntry]:
-        # The same three as in MelbanksConfig.max_frequencies.
-        if 0 < len(value) < 3:
+        if 0 < len(value) < MIN_MELBANKS:
             raise ValueError(
-                "melbank_collection needs 3 or more melbanks, for the bass, the mids"
+                f"melbank_collection needs {MIN_MELBANKS} or more melbanks, for the bass, the mids"
                 " and the highs, or none, to build them from melbanks.max_frequencies"
             )
         return value

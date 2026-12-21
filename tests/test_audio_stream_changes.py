@@ -161,18 +161,17 @@ def test_an_effect_that_subscribes_during_a_hotplug_refresh_gets_a_stream(
 def a_closing_stream(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[SlowClose, threading.Thread]:
-    """The idle stop closes a slow stream in the executor, and the close is
-    under way."""
+    """The idle stop closes a slow stream on a thread, and the close is under
+    way."""
     core.audio_service.subscribe(an_effect_callback)
     core.loop.run_ready()
     stream = SlowClose()
     monkeypatch.setattr(AudioInputSource, "_stream", stream)
     core.audio_service.unsubscribe(an_effect_callback)
-    core.loop.advance(5.0)
-    executor = threading.Thread(target=core.loop.run_executor_jobs, daemon=True)
-    executor.start()
+    stopping = threading.Thread(target=core.loop.advance, args=(5.0,), daemon=True)
+    stopping.start()
     assert stream.closing.wait(timeout=5)
-    return stream, executor
+    return stream, stopping
 
 
 def test_a_subscribe_during_the_idle_close_does_not_wait_for_it(
@@ -182,7 +181,7 @@ def test_a_subscribe_during_the_idle_close_does_not_wait_for_it(
     the close is done. Before, it waited on the stream lock for the close,
     stalling the loop or a virtual's render thread."""
     core = a_core(always_on=False, audio=MICROPHONE)
-    stream, executor = a_closing_stream(core, monkeypatch)
+    stream, stopping = a_closing_stream(core, monkeypatch)
     opened_before = len(opens.devices)
 
     loop = threading.Thread(
@@ -192,7 +191,7 @@ def test_a_subscribe_during_the_idle_close_does_not_wait_for_it(
     loop.join(timeout=NO_WAIT)
     subscribe_waited = loop.is_alive()
     stream.let_go.set()
-    executor.join(timeout=5)
+    stopping.join(timeout=5)
     loop.join(timeout=5)
 
     assert not subscribe_waited
@@ -208,7 +207,7 @@ def test_a_hotplug_during_the_idle_close_rescans_after_it_without_waiting(
     Before, the rescan ran during the close: the refresh did not take turns
     with the idle stop."""
     core = a_core(always_on=False, audio=MICROPHONE)
-    stream, executor = a_closing_stream(core, monkeypatch)
+    stream, stopping = a_closing_stream(core, monkeypatch)
     rescans = Rescans(stream)
     monkeypatch.setattr("ledfx.effects.audio.sd", rescans)
 
@@ -219,7 +218,7 @@ def test_a_hotplug_during_the_idle_close_rescans_after_it_without_waiting(
     loop.join(timeout=NO_WAIT)
     hotplug_waited = loop.is_alive()
     stream.let_go.set()
-    executor.join(timeout=5)
+    stopping.join(timeout=5)
     loop.join(timeout=5)
 
     assert not hotplug_waited
@@ -303,74 +302,6 @@ def test_always_on_with_a_sendspin_device_and_no_source_opens_the_stream() -> No
     core.audio_service.reconcile_sendspin_always_on()
 
     assert core.audio_service.source is not None
-    assert AudioInputSource._audio_stream_active
-
-
-class SourceLock:
-    """Stands in for the service's source lock: signals each time a thread
-    is about to take it."""
-
-    def __init__(self) -> None:
-        self.lock = threading.Lock()
-        self.taking = threading.Event()
-
-    def __enter__(self) -> None:
-        self.taking.set()
-        self.lock.acquire()
-
-    def __exit__(self, *exc_info: object) -> None:
-        self.lock.release()
-
-
-class FirstSubscribeDuringTheRescan(Rescans):
-    """With no source yet, an effect subscribes on a render thread while
-    PortAudio rescans its devices. Records whether a source existed by the
-    end of the rescan."""
-
-    def __init__(self, core: MagicMock, source_lock: SourceLock) -> None:
-        super().__init__()
-        self.core = core
-        self.source_lock = source_lock
-        self.render_thread: threading.Thread | None = None
-        self.waiting_during_the_rescan = False
-        self.source_during_the_rescan: AudioInputSource | None = None
-
-    @override
-    def _initialize(self) -> None:
-        super()._initialize()
-        self.render_thread = threading.Thread(
-            target=self.core.audio_service.subscribe,
-            args=(an_effect_callback,),
-            daemon=True,
-        )
-        self.source_lock.taking.clear()
-        self.render_thread.start()
-        # The subscribe has reached the source lock the rescan holds.
-        assert self.source_lock.taking.wait(timeout=5)
-        # Time for the subscribe to build its source, were it not waiting.
-        self.render_thread.join(timeout=0.2)
-        self.waiting_during_the_rescan = self.render_thread.is_alive()
-        self.source_during_the_rescan = self.core.audio_service.source
-
-
-@pytest.mark.usefixtures("opens")
-def test_a_first_source_waits_for_a_hotplug_rescan_then_opens(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """With no source, the service rescans under its source lock, so the
-    first source is built, and its stream opened, after the rescan."""
-    core = a_core(always_on=False, audio=MICROPHONE)
-    source_lock = SourceLock()
-    monkeypatch.setattr(core.audio_service, "_source_lock", source_lock)
-    rescan = FirstSubscribeDuringTheRescan(core, source_lock)
-    monkeypatch.setattr("ledfx.effects.audio.sd", rescan)
-
-    core.audio_service.handle_device_list_change()
-    assert rescan.render_thread is not None
-    rescan.render_thread.join(timeout=5)
-
-    assert rescan.waiting_during_the_rescan
-    assert rescan.source_during_the_rescan is None
     assert AudioInputSource._audio_stream_active
 
 
@@ -601,15 +532,119 @@ async def test_a_config_change_under_way_does_not_undo_a_reset(
     assert stored_delay(core) == 0
 
 
+class Refused(Exception):
+    """Stands in for whatever fails late in a config change."""
+
+
+def a_refused_patch(core: MagicMock) -> None:
+    """PUT /api/config with a delay of 77 ms and new melbanks, refused once
+    the audio service has applied both."""
+    core.events.fire_event = MagicMock(side_effect=Refused)
+    with pytest.raises(Refused):
+        core.settings.update({"audio": {"delay_ms": 77}, "melbanks": {"samples": 30}})
+
+
+def test_a_refused_config_change_leaves_the_source_on_the_old_config(
+    opens: SlowOpens, tmp_path: Path
+) -> None:
+    core = a_core_with_a_stored_config(tmp_path)
+    source = core.audio_service.subscribe(an_effect_callback)
+    melbanks = core.config.melbanks
+
+    a_refused_patch(core)
+
+    assert core.config.audio.delay_ms == 0
+    assert source._config.delay_ms == 0
+    assert core.config.melbanks == melbanks
+    assert source._chosen_melbanks.melbanks_config == melbanks
+
+
+def test_a_refused_config_change_still_queued_is_not_written_back(
+    opens: SlowOpens, tmp_path: Path
+) -> None:
+    core = a_core_with_a_stored_config(tmp_path)
+    changing = a_config_change_under_way(core, opens)
+
+    a_refused_patch(core)
+    opens.let_go.set()
+    changing.join(timeout=5)
+
+    assert core.config.audio.delay_ms == 20
+    assert stored_delay(core) == 20
+
+
+# The microphone moves from index 0 to 3 in the device list.
+MOVED = {1: "ALSA: loopback", 2: "SENDSPIN: kitchen", 3: "ALSA: mic"}
+KITCHEN_MOVED = {0: "ALSA: mic", 1: "ALSA: loopback", 3: "SENDSPIN: kitchen"}
+
+
+def the_list_becomes(devices: dict[int, str]) -> None:
+    """Change what the opens fixture's input_devices returns."""
+    listed = AudioInputSource.input_devices
+    assert isinstance(listed, MagicMock)
+    listed.return_value = devices
+
+
+# The source finds its device by name and writes the index it has now to the
+# shared config, but only from the very config object the service handed it.
+# So each way to hand one over is checked: a copy on the way drops the index.
+
+
+@pytest.mark.usefixtures("opens")
+def test_a_first_source_corrects_a_stale_index_in_the_shared_config() -> None:
+    core = a_core(always_on=False, audio=MICROPHONE)
+    the_list_becomes(MOVED)
+
+    core.audio_service.start_source()
+
+    assert core.config.audio.audio_device == 3
+
+
+@pytest.mark.usefixtures("opens")
+def test_an_applied_config_corrects_a_stale_index_in_the_shared_config() -> None:
+    core = a_core(always_on=False, audio=MICROPHONE)
+    core.audio_service.start_source()
+    the_list_becomes(MOVED)
+
+    core.audio_service.apply_audio_config(MICROPHONE)
+
+    assert core.config.audio.audio_device == 3
+
+
+@pytest.mark.usefixtures("opens")
+def test_always_on_corrects_a_stale_index_in_the_shared_config() -> None:
+    core = a_core(always_on=True, audio=SENDSPIN)
+    core.audio_service.start_source()
+    the_list_becomes(KITCHEN_MOVED)
+
+    core.audio_service.reconcile_sendspin_always_on()
+
+    assert core.config.audio.audio_device == 3
+
+
+def test_a_choice_whose_device_moves_while_queued_ends_on_its_new_index(
+    opens: SlowOpens, tmp_path: Path
+) -> None:
+    core = a_core_with_a_stored_config(tmp_path)
+    changing = a_config_change_under_way(core, opens)
+    core.audio_service.select_device(1)
+    the_list_becomes({0: "ALSA: mic", 3: "ALSA: loopback"})
+    opens.let_go.set()
+    changing.join(timeout=5)
+
+    assert core.config.audio.audio_device_name == "ALSA: loopback"
+    assert core.config.audio.audio_device == 3
+
+
 def test_an_effect_that_leaves_while_its_queued_open_runs_lets_the_stream_stop(
     opens: SlowOpens, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """CodeRabbit on #2360. A subscribe during the idle close queues its
-    open and returns; the effect leaves while the executor opens the
+    open and returns; the effect leaves while that thread opens the
     stream. The unsubscribe's idle check found no open stream to stop.
     Before, the stream then stayed open with nothing listening."""
     core = a_core(always_on=False, audio=MICROPHONE)
-    stream, executor = a_closing_stream(core, monkeypatch)
+    stream, stopping = a_closing_stream(core, monkeypatch)
     opens.blocking = True
     core.audio_service.subscribe(an_effect_callback)
     stream.let_go.set()
@@ -618,7 +653,7 @@ def test_an_effect_that_leaves_while_its_queued_open_runs_lets_the_stream_stop(
     core.audio_service.unsubscribe(an_effect_callback)
     core.loop.run_ready()
     opens.let_go.set()
-    executor.join(timeout=5)
+    stopping.join(timeout=5)
     core.loop.run_ready()
     wait_out_the_idle_window(core)
 
@@ -673,7 +708,7 @@ def test_the_device_list_event_fires_after_a_rescan_queued_behind_a_close(
     once audio_device_list_changed arrives. Before, the core fired it as
     soon as the refresh was queued, before the rescan."""
     core = a_core(always_on=False, audio=MICROPHONE)
-    stream, executor = a_closing_stream(core, monkeypatch)
+    stream, stopping = a_closing_stream(core, monkeypatch)
     rescans = Rescans(stream)
     monkeypatch.setattr("ledfx.effects.audio.sd", rescans)
     changes = DeviceListChanges(core, rescans)
@@ -681,7 +716,7 @@ def test_the_device_list_event_fires_after_a_rescan_queued_behind_a_close(
 
     LedFxCore._on_audio_devices_changed(core)
     stream.let_go.set()
-    executor.join(timeout=5)
+    stopping.join(timeout=5)
 
     assert changes.rescans_before_each == [1]
 

@@ -145,7 +145,7 @@ async def test_a_playlist_stored_again_while_its_scenes_go_plays_on() -> None:
     async def delete_its_scenes() -> None:
         for scene_id in ("s1", "s2", "s3", "s4"):
             manager.forget_scene(scene_id)
-        await manager.stop_if_deleted()
+        await manager.follow_deletion()
 
     edited = manager.get_playlist("a")
     assert edited is not None

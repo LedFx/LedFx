@@ -15,7 +15,9 @@ from ledfx.api import RestEndpoint
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.errors import (
+    AddressInUse,
     Conflict,
+    InUse,
     Invalid,
     LedFxError,
     NotFound,
@@ -39,6 +41,12 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
         (Conflict("Preset 'x' is built in"), 409, "conflict", "Preset 'x' is built in"),
         (Invalid("bad value"), 422, "validation", "bad value"),
         (Unavailable("Spotify"), 503, "unavailable", "Spotify is not available"),
+        (
+            Unavailable("mDNS", "Network is unreachable"),
+            503,
+            "unavailable",
+            "mDNS is not available: Network is unreachable",
+        ),
         (
             SafeMode("config.json is not valid JSON"),
             409,
@@ -72,8 +80,11 @@ def _pickled(error: LedFxError) -> LedFxError:
         NotFound("Virtual", "dj bird"),
         NotFound("Virtual", "a", "b"),
         Unavailable("Spotify"),
+        Unavailable("mDNS", "Network is unreachable"),
         SafeMode("bad json"),
         NameInUse("preset", "calm", "Calm", loc=NAME_IN_BODY),
+        AddressInUse("Both use 192.0.2.7", "device", "strip"),
+        InUse("Taken", "venue", "stage", loc=NAME_IN_BODY),
     ],
 )
 @pytest.mark.parametrize("clone", [copy.copy, _pickled])

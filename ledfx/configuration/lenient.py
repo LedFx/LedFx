@@ -11,8 +11,11 @@ Quarantine = Callable[[str, object, list[str]], None]
 Loc = tuple[int | str, ...]
 _MISSING = object()
 MAX_REPAIRS = 1000
-# The failing value should have been a model/dict: its list holds entries.
-_ENTRY_ERRORS = frozenset({"missing", "model_type", "dict_type"})
+# The error type for a list item to drop on its own (a virtual's segment).
+MALFORMED_ENTRY = "malformed_entry"
+# These errors mean that the failing value is an entry of its list: it should
+# have been a model or dict, or its validator says so.
+_ENTRY_ERRORS = frozenset({"missing", "model_type", "dict_type", MALFORMED_ENTRY})
 
 
 def _get(container: object, key: int | str) -> object:
@@ -31,9 +34,9 @@ def _pop_at(data: object, loc: Loc, entry: bool) -> tuple[Loc, object]:
     """Pop the deepest existing container item on loc; return (path, value).
 
     A list item is popped on its own only when it is an entry (entry: the error
-    says the item should be a model or dict), so the other entries survive. Any
-    other list item resets the whole enclosing field to its default instead:
-    popping it would shift the list (a melbank frequency list would lose a band).
+    is one of _ENTRY_ERRORS), so the other entries survive. Any other list item
+    resets the whole enclosing field to its default instead: popping it would
+    shift the list (a melbank frequency list would lose a band).
     """
     node = data
     trail: list[tuple[object, int | str]] = []
@@ -86,36 +89,47 @@ def lenient_validate(
         try:
             result = model.model_validate(work)
         except ValidationError as err:
-            first = err.errors(include_url=False)[0]
-            loc: Loc = tuple(first["loc"])
-            if first["type"] == "missing":
-                loc = loc[:-1]
-            removed_at, value = _pop_at(work, loc, first["type"] in _ENTRY_ERRORS)
-            if value is _MISSING:
-                quarantine(
-                    path, data, [e["msg"] for e in err.errors(include_url=False)]
+            errors = err.errors(include_url=False)
+            failed = errors[:1]
+            if failed[0]["type"] == MALFORMED_ENTRY:
+                # The malformed entries of that list go in one pass, the last
+                # first, so that each is still at its own index. Those of other
+                # lists wait: an error before them may shift the path to them.
+                in_list = failed[0]["loc"][:-1]
+                failed = [
+                    error
+                    for error in reversed(errors)
+                    if error["type"] == MALFORMED_ENTRY and error["loc"][:-1] == in_list
+                ]
+            for error in failed:
+                loc: Loc = tuple(error["loc"])
+                if error["type"] == "missing":
+                    loc = loc[:-1]
+                removed_at, value = _pop_at(work, loc, error["type"] in _ENTRY_ERRORS)
+                if value is _MISSING:
+                    quarantine(path, data, [e["msg"] for e in errors])
+                    return None
+                # Strictly inside: an equal path is a different item shifted into place.
+                inside = [
+                    r
+                    for r in records
+                    if len(r[0]) > len(removed_at)
+                    and r[0][: len(removed_at)] == removed_at
+                ]
+                for sub_at, sub_value, _ in reversed(inside):
+                    # Quarantine the escalated value whole, as it was on disk.
+                    _restore(value, sub_at[len(removed_at) :], sub_value)
+                records = [r for r in records if r not in inside]
+                records.append(
+                    (
+                        removed_at,
+                        value,
+                        [f"{'.'.join(map(str, error['loc']))}: {error['msg']}"],
+                    )
                 )
-                return None
-            # Strictly inside: an equal path is a different item shifted into place.
-            inside = [
-                r
-                for r in records
-                if len(r[0]) > len(removed_at) and r[0][: len(removed_at)] == removed_at
-            ]
-            for sub_at, sub_value, _ in reversed(inside):
-                # Quarantine the escalated value whole, as it was on disk.
-                _restore(value, sub_at[len(removed_at) :], sub_value)
-            records = [r for r in records if r not in inside]
-            records.append(
-                (
-                    removed_at,
-                    value,
-                    [f"{'.'.join(map(str, first['loc']))}: {first['msg']}"],
-                )
-            )
             continue
-        for removed_at, value, errors in records:
-            quarantine(".".join(str(k) for k in [*prefix, *removed_at]), value, errors)
+        for removed_at, value, reasons in records:
+            quarantine(".".join(str(k) for k in [*prefix, *removed_at]), value, reasons)
         return result
     quarantine(path, data, ["too many invalid values"])
     return None

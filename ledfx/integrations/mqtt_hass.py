@@ -10,12 +10,14 @@ from typing import (
     Annotated,
     ClassVar,
     Literal,
+    NamedTuple,
     NotRequired,
     TypedDict,
 )
 
 import paho.mqtt.client as mqtt
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.api.jsonutil import dumps
 from ledfx.color import coerce_color, parse_color
@@ -31,11 +33,15 @@ from ledfx.events import (
     EffectClearedEvent,
     EffectSetEvent,
     Event,
+    Resource,
+    ResourceChangedEvent,
+    VirtualConfigUpdateEvent,
     VirtualRemovedEvent,
 )
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import MqttClient
 from ledfx.presets import ledfx_presets
+from ledfx.utilities.security_utils import host_for_people
 
 if TYPE_CHECKING:
     from ledfx.virtuals import Virtual
@@ -74,6 +80,14 @@ def _color_template(position: int) -> str:
 
 
 _HassDevice = dict[str, list[str] | str]
+
+
+class _AnnouncedLight(NamedTuple):
+    """What a virtual's light was announced with, and can change."""
+
+    name: str
+    icon_name: str
+    effect_list: list[str]
 
 
 class _LightState(TypedDict):
@@ -145,6 +159,7 @@ class MQTT_HASS(Integration):
             self._handle_connect,
             self._handle_message,
             self._show_connected,
+            self._failed,
         )
         # The old ids of the virtuals that got new ones when LedFx was updated
         # (migrations.new_ids), until their lights are out of Home Assistant.
@@ -154,10 +169,17 @@ class MQTT_HASS(Integration):
         # while LedFx wasn't connected: deleting the integration takes them
         # away.
         self._virtuals_with_states: set[str] = set()
+        # The lights announced on this connection to the broker, by virtual id.
+        self._announced_lights: dict[str, _AnnouncedLight] = {}
         # The topics subscribed to on this connection to the broker.
         self._subscribed: set[str] = set()
         # The answer to Home Assistant's "online" while it waits. Loop only.
         self._waiting_answer: asyncio.TimerHandle | None = None
+
+    @property
+    @override
+    def address(self) -> str | None:
+        return host_for_people(self.config.ip_address)
 
     def _publish_state(
         self, client: mqtt.Client, topic: str, state: str | float
@@ -192,7 +214,17 @@ class MQTT_HASS(Integration):
         client.publish(f"{self.config.topic}/light/{virtual_id}/config", "")
         self._forget_state(client, f"light/{virtual_id}/state")
         self._forget_state(client, f"light/{virtual_id}/meta")
-        self._virtuals_with_states.discard(virtual_id)
+        if client.is_connected():
+            # Else paho dropped it all, and the next connection does it again.
+            self._virtuals_with_states.discard(virtual_id)
+        self._announced_lights.pop(virtual_id, None)
+
+    def _remove_lights_left_over(self, client: mqtt.Client) -> None:
+        """Those that went while the broker was away."""
+        for virtual_id in sorted(self._virtuals_with_states):
+            virtual = self._ledfx.virtuals.get(virtual_id)
+            if virtual is None or not self._has_light(virtual):
+                self._remove_light(client, virtual_id)
 
     def _remove_lights_of_old_ids(self, client: mqtt.Client) -> None:
         """Before the new lights are announced, so that those can have the
@@ -309,6 +341,7 @@ class MQTT_HASS(Integration):
         self._cancel_answer()
         # The broker forgets the subscriptions of a client that disconnects.
         self._subscribed.clear()
+        self._announced_lights.clear()
         total_pixels = 0
         for device in self._ledfx.devices.values():
             total_pixels += device.pixel_count
@@ -357,11 +390,23 @@ class MQTT_HASS(Integration):
             self._ledfx.events.add_listener(publish_color, Event.EFFECT_CLEARED)
         )
 
+        def virtual_config_updated(event: VirtualConfigUpdateEvent) -> None:
+            self._keep_light_up_to_date(client, event.virtual_id)
+            self.publish_virtual_config(event.virtual_id, client)
+
         self._listeners.append(
             self._ledfx.events.add_listener(
-                lambda event: self.publish_virtual_config(event.virtual_id, client),
-                Event.VIRTUAL_CONFIG_UPDATE,
+                virtual_config_updated, Event.VIRTUAL_CONFIG_UPDATE
             )
+        )
+
+        def resource_changed(event: ResourceChangedEvent) -> None:
+            # The virtuals of a new device say no more than this.
+            if event.resource == Resource.VIRTUAL and event.id is not None:
+                self._keep_light_up_to_date(client, event.id)
+
+        self._listeners.append(
+            self._ledfx.events.add_listener(resource_changed, Event.RESOURCE_CHANGED)
         )
 
         self._listeners.append(
@@ -400,6 +445,7 @@ class MQTT_HASS(Integration):
         for status_topic in self._home_assistant_status_topics():
             self._subscribe(client, status_topic)
         self._remove_lights_of_old_ids(client)
+        self._remove_lights_left_over(client)
         self._announce(client)
 
     def _home_assistant_status_topics(self) -> set[str]:
@@ -537,8 +583,30 @@ class MQTT_HASS(Integration):
         for virtual in self._ledfx.virtuals.values():
             if self._has_light(virtual):
                 self._announce_light(client, virtual, effect_types, hass_device)
-                self._subscribe(client, f"{self.config.topic}/light/{virtual.id}/set")
         self._publish_states(client)
+
+    def _keep_light_up_to_date(self, client: mqtt.Client, virtual_id: str) -> None:
+        """Announce a virtual's light when the virtual is new, and again when
+        its name or icon changed."""
+        virtual = self._ledfx.virtuals.get(virtual_id)
+        if virtual is None:  # deleted since the event was fired
+            return
+        announced = self._announced_lights.get(virtual_id)
+        if not self._has_light(virtual):
+            if announced is not None:
+                self._remove_light(client, virtual_id)
+            return
+        config = virtual.config
+        if announced is None:
+            effect_list = list(self._ledfx.effects.classes().keys())
+        elif (announced.name, announced.icon_name) != (config.name, config.icon_name):
+            effect_list = announced.effect_list
+        else:
+            return
+        self._announce_light(client, virtual, effect_list, self._hass_device())
+        if announced is None:
+            self.publish_virtual_config(virtual_id, client)
+            self.publish_light_state(virtual_id, client)
 
     @staticmethod
     def _has_light(virtual: "Virtual") -> bool:
@@ -558,6 +626,10 @@ class MQTT_HASS(Integration):
     ) -> None:
         """effect_list is what Home Assistant offers as the light's effects:
         the effect types, or the presets of the one chosen."""
+        self._subscribe(client, f"{self.config.topic}/light/{virtual.id}/set")
+        self._announced_lights[virtual.id] = _AnnouncedLight(
+            virtual.config.name, virtual.config.icon_name, effect_list
+        )
         icon = virtual.config.icon_name
         if not icon.startswith("mdi:"):
             icon = "mdi:led-strip"
@@ -660,7 +732,7 @@ class MQTT_HASS(Integration):
         """Loop only: a message from the current client, which replies go
         through."""
         _LOGGER.debug(
-            "MQTT-Message incoming: \n[MQTT    ] Topic: %s\n[MQTT    ] Payload: %s",
+            "MQTT message incoming: topic %s, payload %s",
             msg.topic,
             msg.payload,
         )
@@ -864,7 +936,7 @@ class MQTT_HASS(Integration):
             _LOGGER.warning(
                 "Could not reach the MQTT broker at %s to remove LedFx "
                 "from Home Assistant",
-                self.config.ip_address,
+                self._shown_address(),
             )
             return
         for config_topic in (
@@ -899,6 +971,7 @@ class MQTT_HASS(Integration):
             # Paho would drop it all. The next connection announces everything.
             return
         self._remove_lights_of_old_ids(client)
+        self._remove_lights_left_over(client)
         self._announce(client)
         self._forget_old_ids()
 

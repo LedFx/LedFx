@@ -268,8 +268,11 @@ def test_fps_is_an_integer_with_examples_and_clamps_any_int() -> None:
 
 def _served() -> str:
     from ledfx.api.schemas import build_schemas
+    from ledfx.api.v2.core.registry import load_plugin_registries
 
-    return json.dumps(build_schemas(None))
+    load_plugin_registries()
+    export_schema.cache_clear()  # each call exports again
+    return json.dumps(build_schemas())
 
 
 def test_export_is_independent_of_runtime_sources(
@@ -299,9 +302,7 @@ def _walk(node: object):
 def test_marker_fields_carry_no_values(
     fake_audio: dict[int, str], fake_ports: list[object]
 ) -> None:
-    from ledfx.api.schemas import build_schemas
-
-    nodes = list(_walk(build_schemas(None)))
+    nodes = list(_walk(json.loads(_served())))
     marked = [n for n in nodes if X_ENUM_SOURCE in n]
     assert {n[X_ENUM_SOURCE] for n in marked} == {
         "audio_devices",

@@ -11,11 +11,13 @@ import asyncio
 import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 if TYPE_CHECKING:
+    from aiosendspin.client.models import ServerInfo
+
     from ledfx.sendspin.stream import SendspinAudioStream
 
 pytest.importorskip("aiosendspin")
@@ -30,6 +32,8 @@ class FakeClient:
 
     def __init__(self) -> None:
         self.disconnect_listener: Callable[[], None] | None = None
+        self.artwork_listener: Callable[[int, bytes], None] | None = None
+        self.server_info: ServerInfo | None = None
 
     def add_disconnect_listener(self, callback: Callable[[], None]) -> None:
         self.disconnect_listener = callback
@@ -42,6 +46,9 @@ class FakeClient:
     add_stream_clear_listener = add_audio_chunk_listener
     add_metadata_listener = add_audio_chunk_listener
     add_server_command_listener = add_audio_chunk_listener
+
+    def add_artwork_listener(self, callback: Callable[[int, bytes], None]) -> None:
+        self.artwork_listener = callback
 
     async def connect(self, url: str) -> None:
         pass
@@ -109,3 +116,64 @@ async def test_a_server_drop_still_warns_and_reconnects(
             await connection
 
     assert any("triggering reconnect" in message for message in warnings_logged(caplog))
+
+
+async def test_a_failed_playback_reconnects(
+    stream: SendspinAudioStream, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The scheduler hands the received audio to LedFx. When it failed, the
+    connection stayed up, and LedFx heard nothing until it was closed."""
+
+    async def fails() -> None:
+        raise ValueError("no clock")
+
+    monkeypatch.setattr(stream, "_playback_scheduler", fails)
+    with (
+        patch("ledfx.sendspin.stream.SendspinClient", return_value=FakeClient()),
+        pytest.raises(ValueError, match="no clock"),
+    ):
+        await asyncio.wait_for(stream._connect_and_receive(), timeout=2)
+
+
+def test_a_failed_watchdog_is_logged_while_the_stream_plays(
+    stream: SendspinAudioStream,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Nothing awaits it. asyncio told of the failure only once the stream
+    was closed, maybe days later."""
+
+    async def fails() -> None:
+        raise ValueError("no watchdog")
+
+    logged_while_it_played: list[bool] = []
+
+    async def plays() -> None:
+        await asyncio.sleep(0.05)
+        logged_while_it_played.append("no watchdog" in caplog.text)
+
+    monkeypatch.setattr(stream, "_heartbeat_watchdog_loop", fails)
+    monkeypatch.setattr(stream, "_reconnect_loop", plays)
+
+    stream._run_client()
+
+    assert logged_while_it_played == [True]
+
+
+async def test_now_playing_gets_the_covers_and_is_cleared_on_a_disconnect(
+    stream: SendspinAudioStream,
+) -> None:
+    client = FakeClient()
+    now_playing = MagicMock()
+    stream._now_playing_provider = now_playing
+    with patch("ledfx.sendspin.stream.SendspinClient", return_value=client):
+        connection = asyncio.create_task(stream._connect_and_receive())
+        await asyncio.sleep(0.05)
+        assert client.artwork_listener == now_playing.on_artwork
+        now_playing.clear.assert_not_called()
+
+        client.server_drops()
+        with pytest.raises(ConnectionError, match="disconnected"):
+            await connection
+
+    now_playing.clear.assert_called_once_with()
