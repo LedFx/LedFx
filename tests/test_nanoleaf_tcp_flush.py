@@ -154,14 +154,7 @@ async def test_frames_flushed_during_a_slow_put_coalesce_to_the_newest(
 
 @pytest.mark.parametrize(
     "failure",
-    [
-        "timeout",
-        "bad request",
-        "redirect",
-        "revoked token",
-        "panel error",
-        "dropped connection",
-    ],
+    ["timeout", "bad request", "redirect", "revoked token", "dropped connection"],
 )
 async def test_a_failed_tcp_frame_takes_the_device_offline(
     context: TestDeviceContext,
@@ -177,8 +170,6 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
         panel.frame_status = 302
     elif failure == "revoked token":
         panel.frame_status = 401
-    elif failure == "panel error":
-        panel.frame_status = 503
     else:
         panel.drop_frame = anim_data(9)
     with patch("ledfx.devices.nanoleaf.SHORT_REQUEST_TIMEOUT_S", 0.1):
@@ -188,6 +179,36 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
     assert device.is_active()
     fired_events = context.events.fired
     assert any(isinstance(event, DevicesUpdatedEvent) for event in fired_events)
+
+
+async def flush_and_wait_for_the_answer(
+    device: NanoleafDevice, panel: FakeNanoleaf, status: int
+) -> None:
+    """Flush a frame that the panel answers with this HTTP status."""
+    panel.frame_status = status
+    arrived = len(panel.frames)
+    flush_on_a_render_thread(device, 9).join(2)
+    await panel.wait_for_frames(arrived + 1)
+    await asyncio.sleep(0.02)
+
+
+async def test_a_busy_panel_that_refuses_some_frames_stays_online(
+    device: NanoleafDevice, panel: FakeNanoleaf
+) -> None:
+    for status in (503, 503, 204, 503, 503, 204):
+        await flush_and_wait_for_the_answer(device, panel, status)
+        assert device.online
+    assert len(panel.frames) == 6
+
+
+async def test_a_panel_that_refuses_three_frames_in_a_row_is_offline(
+    device: NanoleafDevice, panel: FakeNanoleaf
+) -> None:
+    for _ in range(3):
+        assert device.online
+        await flush_and_wait_for_the_answer(device, panel, 503)
+    await wait_until_offline(device)
+    assert device.is_active()
 
 
 async def test_an_unexpected_failure_to_send_reopens_the_output(
