@@ -253,13 +253,15 @@ class AudioInputSource:
     def _persist_config(self):
         """
         Sync audio config to central config and persist to disk.
-        No-op when _ledfx is not available (e.g. in tests).
-        Returns True on success, False on failure or unavailable.
+        No-op when _ledfx is not available (e.g. in tests), and when the
+        loop has stored a newer config since this source took its own.
+        Returns True on success, False otherwise.
         """
         if not (hasattr(self, "_ledfx") and self._ledfx):
             return False
         try:
-            self._ledfx.config.audio = self._config
+            if not self._ledfx.audio_service.write_back_audio_config(self._config):
+                return False
             self._ledfx.config_store.request_save()
             return True
         except Exception as e:  # noqa: BLE001
@@ -702,6 +704,8 @@ class AudioInputSource:
 
     def update_config(self, config):
         """Deactivate the audio, update the config, then reactivate"""
+        # A config the loop has since replaced writes nothing back.
+        self._ledfx.audio_service.take_audio_config(config)
         explicit_index_change = (
             hasattr(self, "_config")
             and "audio_device" in config
@@ -777,7 +781,7 @@ class AudioInputSource:
                 )
 
         # Shared, not copied: AudioConfig is frozen.
-        self._ledfx.config.audio = self._config
+        self._ledfx.audio_service.write_back_audio_config(self._config)
 
     def activate(self):
         """Open the stream. A stream change (_change_stream): one at a time."""

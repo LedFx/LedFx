@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
@@ -31,7 +31,7 @@ from ledfx.effects.audio import (
 )
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.events import AudioDeviceListChangedEvent
-from ledfx.loop_thread import assert_loop_thread
+from ledfx.loop_thread import Generation, assert_loop_thread
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
 
 if TYPE_CHECKING:
@@ -71,6 +71,14 @@ class AudioService:
         # first subscribers must not both create a source. Creating one opens
         # no stream, so nothing waits here for an open.
         self._source_lock = threading.Lock()
+        # Guards the shared audio config between the loop, which stores the
+        # configs it accepts, and the source's stream changes, which write
+        # back what they resolve from one. Each store starts a generation;
+        # the source holds the ticket of the store it last took
+        # (take_audio_config).
+        self._audio_config_lock = threading.Lock()
+        self._audio_config_stores = Generation()
+        self._audio_config_taken = self._audio_config_stores.current()
 
     def attach_silence_observer(self, observer: SilenceObserver) -> None:
         """Tell observer every sample's volume from now on. Loop only: the
@@ -141,8 +149,10 @@ class AudioService:
         takes it, and Sendspin's always-on is checked again, as the device
         may now be a Sendspin server. Loop only.
 
-        It takes the config the API accepted rather than reading the shared
-        one, which a source starting meanwhile may have written over."""
+        It stores the config the API accepted again, under the audio config
+        lock: a write-back from an older stream change may have landed over
+        it, and none lands after."""
+        self._store_audio_config(audio)
         source = self._finished_source()
         if source is not None:
             source.update_config_in_turn(audio.model_dump())
@@ -243,10 +253,38 @@ class AudioService:
                     "audio_device_name": self.device_name(device_index),
                 }
             )
-            config.audio = selected
+            self._store_audio_config(selected)
         if source is not None:
             source.update_config_in_turn(selected.model_dump())
         self._core.config_store.request_save()
+
+    def _store_audio_config(self, audio: AudioConfig) -> None:
+        """Make audio the shared audio config. Loop only. A write-back from
+        a stream change that took an earlier config is dropped from now on:
+        this config is queued behind it."""
+        with self._audio_config_lock:
+            self._core.config.audio = audio
+            self._audio_config_stores.next()
+
+    def take_audio_config(self, config: Mapping[str, object]) -> None:
+        """The source begins a config change with config. If it is the
+        shared config as stored now, the source's write-backs land from now
+        on, until the loop stores another. If not, the loop has stored a
+        newer one since this change was queued, and its own change is
+        queued behind: the write-backs are dropped till it begins."""
+        with self._audio_config_lock:
+            if config == self._core.config.audio.model_dump():
+                self._audio_config_taken = self._audio_config_stores.current()
+
+    def write_back_audio_config(self, audio: AudioConfig) -> bool:
+        """Store what the source resolved from the config it took: a device
+        index, a normalised config. Safe from any thread. Returns False, and
+        stores nothing, if the loop has stored a newer config since."""
+        with self._audio_config_lock:
+            if not self._audio_config_taken.is_current():
+                return False
+            self._core.config.audio = audio
+            return True
 
     def restart_sendspin_stream(self, server_id: str) -> None:
         """Reopen the stream if it uses this Sendspin server, so it connects

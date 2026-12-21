@@ -318,3 +318,6 @@ virtual.
   for, outside any lock. A thread that asks while another change runs
   returns at once, and the thread making that change makes the new one
   after it: no subscribe or config change waits for a Sendspin close.
+  As a config change can run on another thread, its write-back to the
+  shared audio config goes through `AudioService.write_back_audio_config`,
+  which drops it once the loop has stored a newer config.

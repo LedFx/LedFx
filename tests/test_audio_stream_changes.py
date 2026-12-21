@@ -14,6 +14,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from typing_extensions import override
 
+from ledfx.audio_service import AudioService
 from ledfx.core import LedFxCore
 from ledfx.effects.audio import AudioInputSource
 from ledfx.events import AudioDeviceListChangedEvent, Event
@@ -366,6 +367,60 @@ def test_a_hotplug_gives_a_stream_to_an_effect_whose_open_failed(
 
     assert len(opens.devices) == opened_before + 1
     assert AudioInputSource._audio_stream_active
+
+
+class FinishTheChangeUnderWayFirst:
+    """Wraps the service's reconcile_sendspin_always_on. Before it reads the
+    shared config, the change under way on another thread finishes, and
+    the one queued behind it starts and stops in its open, so the shared
+    config is what the change under way left there."""
+
+    def __init__(self, service: AudioService, opens: SlowOpens) -> None:
+        self.reconcile_sendspin_always_on = service.reconcile_sendspin_always_on
+        self.opens = opens
+
+    def __call__(self) -> None:
+        under_way = self.opens.let_go
+        self.opens.let_go = threading.Event()
+        self.opens.opening.clear()
+        under_way.set()
+        assert self.opens.opening.wait(timeout=5)
+        self.reconcile_sendspin_always_on()
+
+
+def test_a_config_change_under_way_does_not_undo_a_newer_one(
+    opens: SlowOpens, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CodeRabbit on #2360. Config A is applied on another thread when the
+    API stores config B. A finished after B was queued and wrote itself
+    back over B, then always-on queued the shared config, A, again after B.
+    Before, A won."""
+    core = a_core(always_on=True, audio=SENDSPIN)
+    core.audio_service.reconcile_sendspin_always_on()
+    source = core.audio_service.source
+    assert source is not None
+    a = SENDSPIN.model_copy(update={"delay_ms": 5})
+    b = SENDSPIN.model_copy(update={"delay_ms": 10})
+    opens.blocking = True
+    render = threading.Thread(
+        target=source.update_config_in_turn, args=(a.model_dump(),), daemon=True
+    )
+    render.start()
+    assert opens.opening.wait(timeout=5)
+    monkeypatch.setattr(
+        core.audio_service,
+        "reconcile_sendspin_always_on",
+        FinishTheChangeUnderWayFirst(core.audio_service, opens),
+    )
+
+    # As the API's config PUT: store B, then apply it.
+    core.config.audio = b
+    core.audio_service.apply_audio_config(b)
+    opens.let_go.set()
+    render.join(timeout=5)
+
+    assert source._config.delay_ms == 10
+    assert core.config.audio.delay_ms == 10
 
 
 class DeviceListChanges:

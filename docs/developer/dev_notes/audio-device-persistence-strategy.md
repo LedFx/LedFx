@@ -58,7 +58,8 @@ opens, the active index may be saved, but the fallback name never replaces the
 preference.
 
 `_persist_config()` synchronizes the audio model to central config and requests
-a disk save. `_update_device_config()` uses this persistence path to update the
+a disk save, unless the loop has stored a newer audio config since the source
+took its own (`AudioService.write_back_audio_config`). `_update_device_config()` uses this persistence path to update the
 runtime index without modifying the preferred name.
 
 ### Hotplug Recovery
