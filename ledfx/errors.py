@@ -60,12 +60,14 @@ class Unavailable(LedFxError):
     problem: ClassVar[str] = "unavailable"
     title: ClassVar[str] = "Unavailable"
 
-    def __init__(self, feature: str) -> None:
-        super().__init__(f"{feature} is not available")
+    def __init__(self, feature: str, reason: str | None = None) -> None:
+        detail = f"{feature} is not available"
+        super().__init__(detail if reason is None else f"{detail}: {reason}")
         self.feature = feature
+        self.reason = reason
 
     def __reduce__(self):
-        return type(self), (self.feature,)
+        return type(self), (self.feature, self.reason)
 
 
 class NotReady(LedFxError):

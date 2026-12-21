@@ -23,7 +23,7 @@ END = "<!-- v1 coverage: end -->"
 # How many v1 operations v2 does not cover yet. It may only go down: v1 is
 # frozen, so a new v1 operation that v2 lacks is a mistake. The one exception,
 # decided by the project owner, is the 7 venue operations (#1838).
-MISSING = 80
+MISSING = 78
 
 
 @dataclass(frozen=True)
@@ -254,16 +254,17 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/cache/images": by("DELETE /image-cache"),
     "POST /api/cache/images/refresh": by("POST /image-cache/refresh"),
     # Discovery. Finding never adds in v2; v1's find_devices always does, and
-    # its find_lifx can.
-    "GET /api/find_devices": by("POST /discovery/{kind}", "POST /devices"),
-    "POST /api/find_devices": by("POST /discovery/{kind}", "POST /devices"),
-    "GET /api/find_lifx": by("POST /discovery/{kind}", "POST /devices"),
-    "POST /api/find_lifx": by("POST /discovery/{kind}"),
-    "GET /api/find_openrgb": by("POST /discovery/{kind}"),
-    "POST /api/find_openrgb": by("POST /discovery/{kind}"),
-    "GET /api/find_launchpad": by("POST /discovery/{kind}"),
-    "GET /api/sendspin/discover": by("POST /discovery/{kind}"),
-    "POST /api/get_nanoleaf_token": by("POST /discovery/{kind}"),
+    # its find_lifx can. find_devices also takes the icons that the devices it
+    # adds get by name (name_to_icon): v2 leaves the icon to the client.
+    "GET /api/find_devices": by("POST /discovery/wled", "POST /devices"),
+    "POST /api/find_devices": by("POST /discovery/wled", "POST /devices"),
+    "GET /api/find_lifx": by("POST /discovery/lifx", "POST /devices"),
+    "POST /api/find_lifx": by("POST /discovery/lifx"),
+    "GET /api/find_openrgb": by("POST /discovery/openrgb"),
+    "POST /api/find_openrgb": by("POST /discovery/openrgb"),
+    "GET /api/find_launchpad": by("POST /discovery/launchpad"),
+    "GET /api/sendspin/discover": by("POST /discovery/sendspin"),
+    "POST /api/get_nanoleaf_token": by("POST /discovery/nanoleaf"),
     # System and app
     "GET /api/info": by(
         "GET /system",

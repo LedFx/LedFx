@@ -1,0 +1,118 @@
+"""mDNS answers without a network: stands in for zeroconf in a module."""
+
+import asyncio
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import partial
+from ipaddress import IPv4Address
+from types import ModuleType
+from typing import Self
+
+import pytest
+from zeroconf import IPVersion, ServiceStateChange, service_type_name
+
+
+@dataclass(frozen=True)
+class Advertised:
+    """A service on the network. Without a server, it is seen but never says
+    which host it is on. A server without an address is one whose address
+    records were lost."""
+
+    name: str
+    server: str | None
+    address: IPv4Address | None = None
+    second_address: IPv4Address | None = None
+
+
+class FakeMdns:
+    """The services that a search finds, and how many searches are open."""
+
+    def __init__(self, *services: Advertised) -> None:
+        self.services = {service.name: service for service in services}
+        self.open_browsers = 0
+        self.open_zeroconfs = 0
+
+    def install(self, monkeypatch: pytest.MonkeyPatch, module: ModuleType) -> None:
+        """Make module search here instead of on the network."""
+        mdns = self
+
+        class Zeroconf:
+            """AsyncZeroconf, and the Zeroconf inside it."""
+
+            def __init__(self) -> None:
+                mdns.open_zeroconfs += 1
+                self.zeroconf = self
+
+            async def async_close(self) -> None:
+                mdns.open_zeroconfs -= 1
+
+            async def __aenter__(self) -> Self:
+                return self
+
+            async def __aexit__(self, *exc_info: object) -> None:
+                await self.async_close()
+
+        class ServiceBrowser:
+            """AsyncServiceBrowser: soon after it starts, it reports that each
+            service appeared, changed and went."""
+
+            def __init__(
+                self,
+                zeroconf: Zeroconf,
+                service_types: list[str],
+                handlers: list[Callable[..., None]],
+            ) -> None:
+                mdns.open_browsers += 1
+                loop = asyncio.get_running_loop()
+                for name in mdns.services:
+                    service_type = name.partition(".")[2]
+                    if service_type not in service_types:
+                        continue
+                    for handler in handlers:
+                        for state_change in (
+                            ServiceStateChange.Added,
+                            ServiceStateChange.Updated,
+                            ServiceStateChange.Removed,
+                        ):
+                            report = partial(
+                                handler,
+                                zeroconf=zeroconf,
+                                service_type=service_type,
+                                name=name,
+                                state_change=state_change,
+                            )
+                            loop.call_soon(report)
+
+            async def async_cancel(self) -> None:
+                mdns.open_browsers -= 1
+
+            async def __aenter__(self) -> Self:
+                return self
+
+            async def __aexit__(self, *exc_info: object) -> None:
+                await self.async_cancel()
+
+        class ServiceInfo:
+            """AsyncServiceInfo: what a service answers when it is asked. It
+            takes no name that DNS does not allow."""
+
+            def __init__(self, service_type: str, name: str) -> None:
+                service_type_name(name, strict=False)
+                self._service = mdns.services[name]
+                self.server: str | None = None
+
+            async def async_request(self, zeroconf: Zeroconf, timeout: float) -> bool:
+                assert mdns.open_zeroconfs > 0, "asked after the search was closed"
+                await asyncio.sleep(0)
+                self.server = self._service.server
+                return self._service.address is not None
+
+            def parsed_addresses(self, version: IPVersion) -> list[str]:
+                assert version is IPVersion.V4Only
+                service = self._service
+                addresses = (service.address, service.second_address)
+                return [str(address) for address in addresses if address is not None]
+
+        monkeypatch.setattr(module, "AsyncZeroconf", Zeroconf)
+        monkeypatch.setattr(module, "AsyncServiceBrowser", ServiceBrowser)
+        monkeypatch.setattr(module, "AsyncServiceInfo", ServiceInfo)

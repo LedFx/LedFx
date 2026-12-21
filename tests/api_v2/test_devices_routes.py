@@ -493,7 +493,7 @@ async def test_a_device_that_can_not_be_set_up_now_is_a_503(
     problem = await expect_problem(resp, 503, "unavailable")
     assert problem["detail"] == (detail or str(raised))
     assert core_of(v2_client).config.model_dump() == before
-    (line,) = [r for r in caplog.records if r.name == "ledfx.api.v2.core.app"]
+    (line,) = [r for r in caplog.records if r.name == "ledfx.api.v2.core.problem"]
     assert (line.levelname, line.exc_info) == ("WARNING", None)
     assert problem["detail"] in line.getMessage()
     assert SECRET not in caplog.text

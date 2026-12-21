@@ -11117,34 +11117,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/mdns_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/mdns_manager.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 22,
-      "path": "ledfx/mdns_manager.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/mdns_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_shutdown` is missing an annotation for parameter `e`",
-      "severity": "error"
-    },
-    {
       "column": 36,
       "path": "ledfx/nowplaying/album_art/musicbrainz.py",
       "name": "implicit-any-type-argument",
