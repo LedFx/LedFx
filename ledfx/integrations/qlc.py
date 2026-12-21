@@ -29,6 +29,9 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+# Seconds to wait for QLC+ to answer the close of its websocket.
+WEBSOCKET_CLOSE_TIMEOUT = 5
+
 
 def with_id_of_named_scene(
     event_filter: dict[str, object], scenes: "SceneManager"
@@ -489,6 +492,12 @@ class QLC(Integration):
         self._status = Status.DISCONNECTING
         await self.disconnect()
 
+    @override
+    def release(self) -> None:
+        for _event_type, _event_filter, remove_listener in self._listeners:
+            remove_listener()
+        self._listeners = []
+
     async def on_delete(self):
         await self.disconnect()
 
@@ -526,7 +535,7 @@ class QLCWebsocketClient:
             if self.websocket is not None:
                 # close() can wait on the transport indefinitely; the session
                 # must be closed either way.
-                async with asyncio.timeout(5):
+                async with asyncio.timeout(WEBSOCKET_CLOSE_TIMEOUT):
                     await self.websocket.close()
         except TimeoutError:
             _LOGGER.warning("Timed out closing the QLC+ websocket at %s", self.domain)

@@ -1,10 +1,17 @@
 """The user's effect presets, and the one place that changes them."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
-from ledfx.configuration.presets import PresetCategory, resolve_preset
+from ledfx.configuration.presets import (
+    RESET_PRESET_ID,
+    PresetCategory,
+    configs_match,
+    resolve_preset,
+)
 from ledfx.errors import NotFound, ensure_writable
 from ledfx.names import (
     NAME_IN_BODY,
@@ -13,17 +20,38 @@ from ledfx.names import (
     keeps_its_name,
 )
 from ledfx.now_playing_references import forget_preset
-from ledfx.utils import generate_id
+from ledfx.presets import ledfx_presets
+from ledfx.utils import generate_default_config, generate_id
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
+    from ledfx.virtuals import Virtual
+
+
+@dataclass(frozen=True)
+class ListedPreset:
+    """A preset of an effect type, with every setting of the type: those the
+    preset leaves out have their defaults."""
+
+    id: str
+    name: str
+    builtin: bool
+    config: dict[str, object]
+
+
+def _with_defaults(
+    settings: Mapping[str, object], defaults: Mapping[str, object]
+) -> dict[str, object]:
+    """settings, then the defaults of those it leaves out."""
+    left_out = {key: value for key, value in defaults.items() if key not in settings}
+    return {**settings, **left_out}
 
 
 class PresetManager:
     """Owns the user presets (config.user_presets): stores, renames and
-    deletes them, and looks up any preset, built-in or the user's. The
-    built-in presets (ledfx.presets) are read-only. Every change is refused
-    in safe mode, and saved when made."""
+    deletes them, and lists, compares and applies any preset, built-in or the
+    user's. The built-in presets (ledfx.presets) are read-only. Every change
+    is refused in safe mode, and saved when made."""
 
     def __init__(self, ledfx: "LedFxCore") -> None:
         self._ledfx = ledfx
@@ -47,6 +75,76 @@ class PresetManager:
             effects=self._ledfx.effects,
             category=category,
         )
+
+    def presets_of(self, effect_type: str) -> list[ListedPreset]:
+        """Every preset of a registered effect type: the built-in ones, of which
+        "reset" (the type's defaults) is the first, then the user's."""
+        defaults = generate_default_config(self._ledfx.effects, effect_type)
+        reset = ListedPreset(RESET_PRESET_ID, RESET_PRESET_ID, True, defaults)
+        builtin = [
+            ListedPreset(
+                preset_id,
+                preset["name"],
+                True,
+                _with_defaults(preset["config"], defaults),
+            )
+            for preset_id, preset in ledfx_presets.get(effect_type, {}).items()
+        ]
+        users = [
+            ListedPreset(
+                preset_id, preset.name, False, _with_defaults(preset.config, defaults)
+            )
+            for preset_id, preset in self._user_presets.get(effect_type, {}).items()
+        ]
+        return [reset, *builtin, *users]
+
+    def matching(
+        self, effect_type: str, settings: Mapping[str, object]
+    ) -> ListedPreset | None:
+        """The first preset of effect_type that has these settings, or None. No
+        preset matches a type that isn't registered: a stored scene can name one
+        that is gone."""
+        if effect_type not in self._ledfx.effects.types():
+            return None
+        for preset in self.presets_of(effect_type):
+            # v1-compat: a user preset is compared as it is stored.
+            compared = (
+                preset.config
+                if preset.builtin
+                else self._user_presets[effect_type][preset.id].config
+            )
+            if configs_match(compared, settings):
+                return preset
+        return None
+
+    def apply(
+        self,
+        virtual_id: VirtualIdStr,
+        effect_type: str,
+        preset_id: str,
+        category: PresetCategory | None = None,
+    ) -> "Virtual":
+        """Start an effect on a virtual with a preset's settings.
+
+        Raises NotFound when there is no such preset (see resolve),
+        ValidationError when effect_type refuses its settings, and what
+        VirtualManager.set_effect raises. Nothing starts then."""
+        settings = self.resolve(effect_type, preset_id, category)
+        if settings is None:
+            raise NotFound("Preset", preset_id)
+        return self._ledfx.virtuals.set_effect(
+            virtual_id,
+            effect_type,
+            self._ledfx.effects.validate_config(effect_type, settings),
+        )
+
+    def save_running_effect(self, virtual_id: VirtualIdStr, name: str) -> str:
+        """Store the settings of a virtual's running effect as the user preset
+        called name, as create_or_replace does. Returns the id.
+
+        Raises Conflict when no effect runs."""
+        effect_type, config = self._ledfx.virtuals.running_effect(virtual_id)
+        return self.create_or_replace(effect_type, name, config.as_dict())
 
     def create_or_replace(
         self, effect_type: str, name: str, settings: Mapping[str, object]

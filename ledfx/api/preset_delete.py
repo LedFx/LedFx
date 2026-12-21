@@ -12,7 +12,7 @@ class PresetDeleteEndpoint(RestEndpoint):
 
     ENDPOINT_PATH = "/api/effects/{effect_id}/presets/{preset_id}"
 
-    async def delete(self, effect_id, preset_id) -> web.Response:
+    async def delete(self, effect_id: str, preset_id: str) -> web.Response:
         """Delete a user preset.
 
         Args:

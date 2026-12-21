@@ -164,7 +164,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "POST /playlist-player/next",
         "POST /playlist-player/prev",
     ),
-    "POST /api/playlists": by("POST /playlists", "PUT /playlists/{playlist_id}"),
+    "POST /api/playlists": by("POST /playlists", "PATCH /playlists/{playlist_id}"),
     "DELETE /api/playlists": by("DELETE /playlists/{playlist_id}"),
     "GET /api/playlists/{id}": by("GET /playlists/{playlist_id}"),
     "DELETE /api/playlists/{id}": by("DELETE /playlists/{playlist_id}"),

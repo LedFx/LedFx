@@ -589,80 +589,10 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "ledfx/api/preset_delete.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/api/preset_delete.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `preset_id`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`invalid_effect_id` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`put` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`put` is missing an annotation for parameter `request`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `request`",
-      "severity": "error"
-    },
-    {
       "column": 29,
       "path": "ledfx/api/scenes.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/api/scenes_id.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `scene_id`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/api/scenes_id.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `scene_id`",
       "severity": "error"
     },
     {
@@ -684,62 +614,6 @@
       "path": "ledfx/api/schema.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_add_active_flags` is missing an annotation for parameter `presets_dict`",
-      "severity": "error"
-    },
-    {
-      "column": 47,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_add_active_flags` is missing an annotation for parameter `active_effect_config`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`put` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`put` is missing an annotation for parameter `request`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`post` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`post` is missing an annotation for parameter `request`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `virtual_id`",
       "severity": "error"
     },
     {
@@ -12594,20 +12468,6 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`deactivate` is missing an annotation for parameter `scene_id`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`is_active` is missing an annotation for parameter `scene_id`",
-      "severity": "error"
-    },
-    {
       "column": 20,
       "path": "ledfx/transitions.py",
       "name": "missing-attribute",
@@ -13301,13 +13161,6 @@
       "severity": "error"
     },
     {
-      "column": 33,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`async_fire_and_forget` is missing an annotation for parameter `loop`",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -13319,13 +13172,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`async_fire_and_return` is missing an annotation for parameter `coro`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`async_fire_and_return` is missing an annotation for parameter `callback`",
       "severity": "error"
     },
     {
@@ -14120,13 +13966,6 @@
       "severity": "error"
     },
     {
-      "column": 33,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`inject_missing_default_keys` is missing an annotation for parameter `presets`",
-      "severity": "error"
-    },
-    {
       "column": 42,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -14145,20 +13984,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`generate_defaults` is missing an annotation for parameter `ledfx_effects`",
-      "severity": "error"
-    },
-    {
-      "column": 53,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`generate_defaults` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 19,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
       "severity": "error"
     },
     {
@@ -21124,167 +20949,6 @@
       "path": "tests/test_virtual_device_deletion.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `effect_type`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `effect`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `virtuals`",
-      "severity": "error"
-    },
-    {
-      "column": 43,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_matching_preset` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 46,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_no_matching_preset` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 41,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_empty_presets` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 48,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_exact_match_required` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_handles_empty_configs` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 23,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 53,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_preserves_all_preset_data` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_case_sensitivity` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 50,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_value_type_sensitivity` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 48,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_ignores_advanced_key` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_advanced_only_in_preset` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_advanced_only_in_active` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 63,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_advanced_ignored_but_other_mismatch` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_ignores_diag_key` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 58,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_ignores_both_advanced_and_diag` is missing an annotation for parameter `preset_endpoint`",
       "severity": "error"
     },
     {

@@ -6,9 +6,8 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
+from ledfx.api.presets import v1_category
 from ledfx.configuration.models import Scene
-from ledfx.configuration.presets import find_matching_preset
-from ledfx.presets import ledfx_presets
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -27,16 +26,10 @@ def scene_payload(ledfx: "LedFxCore", scene_id: str, scene: Scene) -> dict[str, 
     for virtual_id, effect_data in scene.virtuals.items():
         virtual_payload = effect_data.model_dump()
         if effect_data.type is not None and effect_data.config:
-            preset_id, category = find_matching_preset(
-                ledfx_presets,
-                ledfx.config.user_presets,
-                ledfx.effects,
-                effect_data.type,
-                effect_data.config,
-            )
-            if preset_id:
-                virtual_payload["preset"] = preset_id
-                virtual_payload["preset_category"] = category
+            preset = ledfx.presets.matching(effect_data.type, effect_data.config)
+            if preset is not None:
+                virtual_payload["preset"] = preset.id
+                virtual_payload["preset_category"] = v1_category(preset)
         virtuals_with_presets[virtual_id] = virtual_payload
     payload["virtuals"] = virtuals_with_presets
     return payload
@@ -55,8 +48,10 @@ class ScenesEndpoint(RestEndpoint):
             web.Response: The response containing the scenes.
         """
         scenes_with_state = {
-            scene_id: scene_payload(self._ledfx, scene_id, scene)
-            for scene_id, scene in self._ledfx.config.scenes.items()
+            scene_id: scene_payload(
+                self._ledfx, scene_id, self._ledfx.scenes.get_or_raise(scene_id)
+            )
+            for scene_id in self._ledfx.scenes.ids()
         }
 
         response = {

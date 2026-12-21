@@ -445,6 +445,7 @@ class Effect(BaseRegistry):
     def update_config(self, config):
         if isinstance(config, PluginConfig):
             config = config.as_dict()  # effects are created from a validated model
+        sent = sorted(config)
         with self.lock:
             if self._config is not None:
                 config = self._config.as_dict() | config
@@ -487,7 +488,8 @@ class Effect(BaseRegistry):
                 self.logsec.diag = old_diag
                 raise
 
-            _LOGGER.debug("Effect %s config updated to %s.", self.NAME, self._config)
+            # Not the values: the address of an image can hold a login or token.
+            _LOGGER.debug("Effect %s: changed %s", self.NAME, sent)
 
             if self._virtual:
                 self._ledfx.events.fire_event(

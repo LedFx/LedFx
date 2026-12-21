@@ -1,0 +1,229 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "start",
+        "id": "mixed"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Playlist 'mixed' started\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "state"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"mixed\", \"index\": 0, \"paused\": false, \"order\": [1, 0], \"scenes\": [\"noon\", \"dawn\"], \"scene_id\": \"noon\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"mode\": \"shuffle\", \"effective_duration_ms\": 240000, \"remaining_ms\": 239750}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "start",
+        "id": "mixed",
+        "mode": "sequence"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Playlist 'mixed' started\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "state"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"mixed\", \"index\": 0, \"paused\": false, \"order\": [0, 1], \"scenes\": [\"dawn\", \"noon\"], \"scene_id\": \"dawn\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"mode\": \"sequence\", \"effective_duration_ms\": 120000, \"remaining_ms\": 119750}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "start",
+        "id": "mixed",
+        "timing": {}
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Playlist 'mixed' started\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "state"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"mixed\", \"index\": 0, \"paused\": false, \"order\": [1, 0], \"scenes\": [\"noon\", \"dawn\"], \"scene_id\": \"noon\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"mode\": \"shuffle\", \"effective_duration_ms\": 120000, \"remaining_ms\": 119750}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "start",
+        "id": "day",
+        "mode": "shuffle",
+        "timing": {
+          "jitter": {
+            "enabled": true,
+            "factor_min": 3,
+            "factor_max": 3
+          }
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Playlist 'day' started\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "state"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 0, \"paused\": false, \"order\": [2, 1, 0], \"scenes\": [\"dusk\", \"noon\", \"dawn\"], \"scene_id\": \"dusk\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 3.0, \"factor_max\": 3.0}}, \"mode\": \"shuffle\", \"effective_duration_ms\": 540000, \"remaining_ms\": 539750}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "start",
+        "id": "day",
+        "mode": null,
+        "timing": null
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Playlist 'day' started\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "state"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 0, \"paused\": false, \"order\": [0, 1, 2], \"scenes\": [\"dawn\", \"noon\", \"dusk\"], \"scene_id\": \"dawn\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"mode\": \"sequence\", \"effective_duration_ms\": 60000, \"remaining_ms\": 59750}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "start",
+        "id": "all"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Playlist 'all' started\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "state"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"all\", \"index\": 0, \"paused\": false, \"order\": [0, 1, 2], \"scenes\": [\"dawn\", \"noon\", \"dusk\"], \"scene_id\": \"dawn\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"mode\": \"sequence\", \"effective_duration_ms\": 60000, \"remaining_ms\": 59750}}}"
+  },
+  {
+    "stored": {
+      "day": {
+        "id": "day",
+        "name": "Day",
+        "items": [
+          {
+            "scene_id": "dawn",
+            "duration_ms": 60000
+          },
+          {
+            "scene_id": "noon"
+          },
+          {
+            "scene_id": "dusk",
+            "duration_ms": 180000
+          }
+        ],
+        "default_duration_ms": 120000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      },
+      "mixed": {
+        "id": "mixed",
+        "name": "Mixed",
+        "items": [
+          {
+            "scene_id": "dawn",
+            "duration_ms": 60000
+          },
+          {
+            "scene_id": "noon",
+            "duration_ms": 120000
+          }
+        ],
+        "default_duration_ms": 500,
+        "mode": "shuffle",
+        "timing": {
+          "jitter": {
+            "enabled": true,
+            "factor_min": 2.0,
+            "factor_max": 2.0
+          }
+        },
+        "tags": [
+          "party"
+        ],
+        "image": null
+      },
+      "all": {
+        "id": "all",
+        "name": "All",
+        "items": [],
+        "default_duration_ms": 60000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      }
+    },
+    "startup_playlist_id": "day",
+    "save_requested": false
+  }
+]

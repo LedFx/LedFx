@@ -57,6 +57,36 @@ def test_a_frame_sees_all_of_a_config_change_or_none(
     assert len(effect.pixels) == 10
 
 
+def test_a_config_change_waits_for_the_frame_being_drawn(strip: Virtual) -> None:
+    new = strip.config.model_copy(update={"grouping": 5})
+    changing = threading.Thread(target=strip.replace_config, args=[new])
+
+    with strip.lock:  # the render thread draws
+        changing.start()
+        changing.join(timeout=0.3)
+        grouping_during_the_frame = strip.config.grouping
+    changing.join(timeout=5)
+
+    assert grouping_during_the_frame == 1
+    assert strip.config.grouping == 5
+
+
+def test_the_sizes_are_cleared_once_the_new_config_is_in_place(
+    strip: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whoever reads a size next works it out from the config, and keeps it."""
+    groupings: list[int] = []
+    monkeypatch.setattr(
+        strip,
+        "invalidate_cached_props",
+        lambda: groupings.append(strip.config.grouping),
+    )
+
+    strip.replace_config(strip.config.model_copy(update={"grouping": 5}))
+
+    assert groupings == [5]
+
+
 def test_a_forced_colour_waits_for_the_frame_being_drawn(
     strip: Virtual, monkeypatch: pytest.MonkeyPatch
 ) -> None:

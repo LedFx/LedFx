@@ -471,10 +471,18 @@ class EffectEntry(LedFxModel):
     config: dict[str, object] = {}
 
 
-class DeviceEntry(LedFxModel):
+class HoldsSecrets(LedFxModel):
+    """Its values can hold a password or token. The text of a validation error
+    can go to the log, so it doesn't quote them; errors() still has them."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+
+class DeviceEntry(HoldsSecrets):
     id: str
     type: str
-    config: dict[str, object]
+    # Not in the entry's text, which goes to the log.
+    config: dict[str, object] = Field(repr=False)
 
 
 class DevicePart(LedFxModel):
@@ -588,13 +596,14 @@ class Highlight:
     flip: bool = False
 
 
-class IntegrationEntry(LedFxModel):
+class IntegrationEntry(HoldsSecrets):
     id: str
     type: str
     active: bool = False
     # qlc/mqtt/mqtt_hass keep a list here; other integrations a dict.
     data: list[object] | dict[str, object] = {}
-    config: dict[str, object] = {}
+    # Not in the entry's text, which goes to the log.
+    config: Annotated[dict[str, object], Field(repr=False)] = {}
 
 
 class SceneVirtual(LedFxModel):
@@ -743,7 +752,7 @@ class MigrationReportFile(LedFxModel):
     acknowledged: bool = False
 
 
-class LedFxConfig(LedFxModel):
+class LedFxConfig(HoldsSecrets):
     """The persisted config.json (minus schema_version/configuration_version)."""
 
     host: str = Field("0.0.0.0", json_schema_extra={X_RESTART: True})

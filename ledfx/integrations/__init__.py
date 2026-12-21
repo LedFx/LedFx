@@ -1,6 +1,7 @@
 # from abc import abstractmethod
 # import numpy as np
 # import requests
+import asyncio
 import copy
 import logging
 from collections.abc import Mapping
@@ -19,8 +20,6 @@ from ledfx.utils import (
     generate_id,
 )
 
-# import asyncio
-
 if TYPE_CHECKING:
     from ledfx.scenes import SceneManager
 
@@ -28,6 +27,11 @@ _LOGGER = logging.getLogger(__name__)
 
 # What an integration keeps in its entry of config.json.
 StoredData = list[object] | dict[str, object]
+
+
+# Seconds each integration gets to close its connection as LedFx stops. QLC+
+# alone waits up to 5 for the answer to its close.
+CLOSE_TIMEOUT = 6
 
 
 class Status(IntEnum):
@@ -48,6 +52,7 @@ class Integration(BaseRegistry):
         self._active = active
         self._data = data
         self._status = Status.DISCONNECTED
+        self._retired = False  # set by retire
 
     def __del__(self):
         if self._active:
@@ -57,7 +62,14 @@ class Integration(BaseRegistry):
         _LOGGER.info("Activating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
         self._active = True
         self._status = Status.CONNECTING
-        start_on_loop(self._ledfx.loop, self.connect())
+        start_on_loop(self._ledfx.loop, self._connect_if_still_active())
+
+    async def _connect_if_still_active(self) -> None:
+        """What activate() starts. By the time it runs, the integration may
+        have been switched off or deleted, or LedFx may be stopping, and it must
+        not connect after that."""
+        if self._active and not self._retired:
+            await self.connect()
 
     async def deactivate(self):
         self._begin_deactivating()
@@ -100,6 +112,16 @@ class Integration(BaseRegistry):
         elif not connected and self._status == Status.CONNECTED:
             self._status = Status.CONNECTING
 
+    def retire(self) -> None:
+        """LedFx is stopping: open no connection from now on. One opened after
+        close_all_connections would outlive an in-place restart."""
+        self._retired = True
+
+    def release(self) -> None:
+        """Let go of what outlives the connection: the manager has dropped this
+        instance, after a delete or for one with other settings. Nothing by
+        default."""
+
     async def on_delete(self) -> None:
         """Clean up what the integration left outside LedFx. The manager
         awaits it once the integration is deleted and stopped. Nothing by
@@ -123,6 +145,8 @@ class Integration(BaseRegistry):
         Disconnect from the service.
         This method must be overwritten by the integration implementation.
         Be sure to end this function with await super().disconnect()
+        A connect() that fails must set DISCONNECTED itself: this leaves the
+        status of an integration that is switched on alone.
         """
         if not self._active:  # else switched on again meanwhile
             self._status = Status.DISCONNECTED
@@ -178,8 +202,12 @@ class IntegrationManager(RegistryLoader[Integration]):
     def __init__(self, ledfx):
         super().__init__(ledfx, Integration, self.PACKAGE_NAME)
 
+        self._retired = False  # LedFx is stopping: see Integration.retire
+
         def on_shutdown(e):
+            self._retired = True
             for integration in self.values():
+                integration.retire()
                 integration.on_shutdown()
 
             start_on_loop(self._ledfx.loop, self.close_all_connections())
@@ -285,6 +313,7 @@ class IntegrationManager(RegistryLoader[Integration]):
                 await old_integration.activate()
             raise
         self.destroy(integration_id)
+        old_integration.release()
         integration = self._create_switched_off(
             integration_id,
             old_integration.type,
@@ -318,6 +347,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         # integration added meanwhile under the freed id keeps its own
         # entry. The stop and clean-up below touch only this instance.
         self.destroy(integration_id)
+        integration.release()
         self._ledfx.config.integrations = [
             entry
             for entry in self._ledfx.config.integrations
@@ -366,6 +396,8 @@ class IntegrationManager(RegistryLoader[Integration]):
         )
         if integration is None:
             raise NotFound("Integration type", integration_type)
+        if self._retired:
+            integration.retire()
         return integration
 
     def _class_or_raise(self, integration_type: str) -> type[Integration]:
@@ -391,10 +423,30 @@ class IntegrationManager(RegistryLoader[Integration]):
     def _save(self) -> None:
         self._ledfx.config_store.request_save()
 
-    async def close_all_connections(self):
-        for integration in self.values():
-            if integration.active:
-                await integration.deactivate()
+    async def close_all_connections(self) -> None:
+        """Switch off every active integration, all at the same time: LedFx's
+        stop cancels what is still closing, so none may wait for another."""
+        await asyncio.gather(
+            *(
+                self._close_connection(integration)
+                for integration in self.values()
+                if integration.active
+            )
+        )
+
+    async def _close_connection(self, integration: Integration) -> None:
+        """Switch integration off, giving up after CLOSE_TIMEOUT seconds."""
+        try:
+            async with asyncio.timeout(CLOSE_TIMEOUT):
+                await integration.deactivate_and_wait()
+        except TimeoutError:
+            _LOGGER.warning(
+                "%s did not close its connection within %s seconds",
+                integration.name,
+                CLOSE_TIMEOUT,
+            )
+        except Exception:  # the others must still close
+            _LOGGER.exception("%s failed to close its connection", integration.name)
 
     async def activate_integrations(self):
         for integration in self.values():

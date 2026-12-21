@@ -1526,7 +1526,7 @@ class DeviceManager(RegistryLoader[Device]):
         _LOGGER.info(
             "Adding device of type %s with config %s",
             device_type,
-            device_config,
+            config,
         )
         device: Device = device_class(context=self._context, config=config)
         device.identify(self._first_free_id(device_id), device_type)

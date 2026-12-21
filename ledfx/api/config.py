@@ -4,6 +4,7 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
+from ledfx.api.presets import v1_builtin_presets
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import (
     RESTART_FIELDS,
@@ -13,7 +14,6 @@ from ledfx.configuration.models import (
 )
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
 from ledfx.errors import Invalid
-from ledfx.presets import ledfx_presets
 from ledfx.settings import RESTART_EXIT_CODE, ConfigNotWritten, MigrationFailed
 
 RUNTIME_KEYS = ("hosts", "ledfx_presets", "configuration_version", "schema_version")
@@ -29,7 +29,7 @@ class ConfigEndpoint(RestEndpoint):
         if key == "hosts":
             return self._ledfx.hosts
         if key == "ledfx_presets":
-            return ledfx_presets
+            return v1_builtin_presets(self._ledfx)
         if key == "schema_version":
             # An exported config names its schema, so that an older release
             # refuses to import it.
