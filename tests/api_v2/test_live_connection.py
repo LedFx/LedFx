@@ -1,0 +1,452 @@
+"""One connection of the v2 websocket: its answers, its lanes and its end."""
+
+import asyncio
+import json
+import struct
+from typing import Literal, cast
+
+import pytest
+from aiohttp import WSCloseCode, WSMsgType
+
+from ledfx.api.v2.core import live_connection
+from ledfx.api.v2.core.live import LiveRouter
+from ledfx.api.v2.core.live_connection import MAX_OPEN_IDS, MAX_WAITING, Connection
+from ledfx.api.v2.live import close
+from ledfx.api.v2.models.live import ClientMessage, Ok, ResourceNotice, ServerMessage
+from ledfx.errors import NotFound
+from ledfx.events import Resource, ResourceChange
+from tests.api_v2.live_client import (
+    Json,
+    LiveClient,
+    LiveServer,
+    serve_live,
+    until,
+)
+from tests.test_utilities.websocket_server import (
+    fill_send_buffer,
+    make_core,
+    stop,
+)
+
+live = LiveRouter(tag="toys")
+
+
+class Listen(ClientMessage):
+    """Opens a stream that does nothing until the test sends on it."""
+
+    type: Literal["listen"]
+
+
+class ListenToNothing(ClientMessage):
+    type: Literal["listen_to_nothing"]
+
+
+class Say(ClientMessage):
+    """Opens nothing."""
+
+    type: Literal["say"]
+
+
+class Crash(ClientMessage):
+    type: Literal["crash"]
+
+
+class Said(ServerMessage):
+    type: Literal["said"] = "said"
+    word: str
+
+
+@pytest.fixture(autouse=True)
+def closed() -> list[int]:
+    """The ids whose stream was closed, in order."""
+    CLOSED.clear()
+    return CLOSED
+
+
+CLOSED: list[int] = []
+
+
+@live.on()
+def listen(message: Listen, connection: Connection) -> Ok:
+    connection.on_close(lambda: CLOSED.append(message.id))
+    return Ok(id=message.id)
+
+
+@live.on()
+def listen_to_nothing(message: ListenToNothing, connection: Connection) -> Ok:
+    connection.on_close(lambda: CLOSED.append(message.id))
+    raise NotFound("Thing", "gone")
+
+
+@live.on()
+def say(message: Say) -> None:
+    return None
+
+
+@live.on()
+def crash(message: Crash) -> Ok:
+    raise RuntimeError("secret path")
+
+
+ROUTERS = [live, close.live]
+
+
+def notice(id: str | None, change: ResourceChange = "changed") -> ResourceNotice:
+    return ResourceNotice(resource=Resource.VIRTUAL, id=id, change=change)
+
+
+async def test_hello_comes_first_and_names_the_client() -> None:
+    core = make_core()
+    async with serve_live(core, ROUTERS) as server:
+        first = LiveClient(await server.served.connect())
+        second = LiveClient(await server.served.connect())
+        hello, other = await first.receive(), await second.receive()
+
+    assert hello["type"] == "hello"
+    assert hello["api_version"] == "2.0.0"
+    assert hello["client_id"] and hello["client_id"] != other["client_id"]
+
+
+async def test_a_message_that_opens_something_is_answered_once() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        assert await client.ask("listen", 7) == {"type": "ok", "id": 7}
+        await client.expect_nothing_more()
+
+
+async def test_a_handler_without_an_answer_says_nothing() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.send("say", 7)
+        await client.expect_nothing_more()
+
+
+@pytest.mark.parametrize(
+    ("text", "id", "status"),
+    [
+        ("{", None, 400),
+        ("[1]", None, 422),
+        ('{"type": "listen"}', None, 422),
+        ('{"type": "from_a_later_version", "id": 3}', 3, 422),
+        ('{"type": "listen", "id": 3, "extra": 1}', 3, 422),
+        ('{"type": "listen", "id": true}', None, 422),
+        ('{"type": "listen", "id": 4294967296}', None, 422),
+        ('{"type": "listen_to_nothing", "id": 3}', 3, 404),
+        pytest.param("[" * 60_000, None, 400, id="nested too deep"),
+        pytest.param("[" * 100_000, None, 413, id="nested too deep and too large"),
+    ],
+)
+async def test_a_message_ledfx_refuses_leaves_the_connection_open(
+    text: str, id: int | None, status: int
+) -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.socket.send_str(text)
+        answer = await client.receive()
+        assert (answer["type"], answer["id"]) == ("error", id)
+        problem = answer["problem"]
+        assert isinstance(problem, dict)
+        assert problem["status"] == status
+        assert await client.ask("listen", 9) == {"type": "ok", "id": 9}
+
+
+async def test_a_binary_message_that_belongs_to_nothing_is_refused() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.socket.send_bytes(b"\x11\x00")
+        answer = await client.receive()
+        assert (answer["type"], answer["id"]) == ("error", None)
+        assert await client.ask("listen", 9) == {"type": "ok", "id": 9}
+
+
+async def test_an_id_with_half_an_emoji_is_sent() -> None:
+    """v1 stores such an id, which UTF-8 can't hold."""
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        server.connections[0].send_changes(1, [notice("half \ud83d")])
+        [change] = cast(list[Json], (await client.receive())["changes"])
+        assert change["id"] == "half \ud83d"
+
+
+async def test_an_error_of_ledfx_itself_closes_with_1011(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        server.connections[0].send_newest(1, cast(bytes, ["neither"]))
+        await client.socket.receive(timeout=5)
+        assert client.socket.close_code == WSCloseCode.INTERNAL_ERROR
+    assert "A websocket connection failed" in caplog.text
+
+
+async def test_a_client_that_vanished_is_noticed(
+    monkeypatch: pytest.MonkeyPatch, closed: list[int]
+) -> None:
+    monkeypatch.setattr(live_connection, "PING_SECONDS", 0.2)
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("listen", 1)
+        # It answers a ping only while it receives.
+        await until(lambda: closed == [1])
+
+
+async def test_a_crash_is_logged_and_not_told(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        answer = await client.ask("crash", 1)
+    problem = answer["problem"]
+    assert isinstance(problem, dict)
+    assert problem["status"] == 500
+    assert "secret path" not in json.dumps(answer)
+    assert "secret path" in caplog.text
+    assert str(problem["instance"]) in caplog.text
+
+
+async def test_close_ends_what_the_id_names(closed: list[int]) -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("listen", 1)
+        await client.ask("listen", 2)
+        assert await client.ask("close", 1) == {"type": "ok", "id": 1}
+        assert closed == [1]
+        # Nothing is open under it any more; closing it again is no error.
+        assert await client.ask("close", 1) == {"type": "ok", "id": 1}
+        assert closed == [1]
+
+
+async def test_an_id_used_again_replaces_what_it_named(closed: list[int]) -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("listen", 1)
+        assert await client.ask("listen", 1) == {"type": "ok", "id": 1}
+        assert closed == [1]
+        await client.ask("close", 1)
+        assert closed == [1, 1]
+
+
+async def test_a_refused_message_leaves_what_its_id_named(closed: list[int]) -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("listen", 1)
+        assert (await client.ask("listen_to_nothing", 1))["type"] == "error"
+        assert closed == [1]  # what the refused message had opened itself
+        await client.ask("close", 1)
+        assert closed == [1, 1]
+
+
+async def test_a_connection_holds_at_most_256_ids(closed: list[int]) -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        for id in range(MAX_OPEN_IDS):
+            assert (await client.ask("listen", id))["type"] == "ok"
+        answer = await client.ask("listen", MAX_OPEN_IDS)
+        problem = answer["problem"]
+        assert isinstance(problem, dict)
+        assert problem["status"] == 409
+        assert closed == [MAX_OPEN_IDS]
+        assert (await client.ask("listen", 0))["type"] == "ok"  # replaces
+        assert (await client.ask("close", 1))["type"] == "ok"
+        assert (await client.ask("listen", MAX_OPEN_IDS))["type"] == "ok"
+
+
+async def test_a_burst_of_messages_is_answered_in_full() -> None:
+    """More answers than may wait: LedFx reads on only as they are sent."""
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        for _ in range(4 * MAX_WAITING):
+            await client.send("listen", 1)
+        for _ in range(4 * MAX_WAITING):
+            assert (await client.receive())["type"] == "ok"
+
+
+async def test_a_client_that_goes_leaves_nothing_open(closed: list[int]) -> None:
+    core = make_core()
+    async with serve_live(core, ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("listen", 1)
+        await client.ask("listen", 2)
+        transport = server.served.transport
+        assert transport is not None
+        transport.abort()  # it vanishes, with no close
+        await asyncio.wait_for(server.served.finished.wait(), timeout=5)
+    assert sorted(closed) == [1, 2]
+    assert core.events._listeners == {}
+
+
+async def stalled(server: LiveServer) -> LiveClient:
+    """A client that takes nothing more, and LedFx's writer waiting for it."""
+    client = await server.connect()
+    transport = server.served.transport
+    assert transport is not None
+    await fill_send_buffer(transport)
+    connection = server.connections[-1]
+    connection.send_newest(0, b"x" * 100_000)
+    await asyncio.sleep(0.1)
+    return client
+
+
+async def drained(client: LiveClient) -> list[str | bytes]:
+    """What a stalled client finds once it reads on, without the filling."""
+    received: list[str | bytes] = []
+    while True:
+        message = await client.socket.receive(timeout=5)
+        if message.type is WSMsgType.TEXT and message.data.startswith("x"):
+            continue
+        assert message.type in (WSMsgType.TEXT, WSMsgType.BINARY), message
+        received.append(message.data)
+        if message.data == b"last":
+            return received
+
+
+async def test_a_slow_client_gets_each_change_once() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await stalled(server)
+        connection = server.connections[-1]
+        for number in range(1000):
+            connection.send_changes(7, [notice(f"light {number % 3}")])
+        connection.send_changes(7, [notice("light 1", "removed"), notice(None)])
+        connection.send_newest(1, b"last")
+        texts = [m for m in await drained(client) if isinstance(m, str)]
+
+    assert [json.loads(text) for text in texts] == [
+        {
+            "type": "changes",
+            "id": 7,
+            "changes": [
+                {"resource": "virtual", "id": "light 0", "change": "changed"},
+                {"resource": "virtual", "id": "light 1", "change": "removed"},
+                {"resource": "virtual", "id": "light 2", "change": "changed"},
+                {"resource": "virtual", "id": None, "change": "changed"},
+            ],
+        }
+    ]
+
+
+async def test_a_slow_client_gets_the_newest_of_each_stream() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await stalled(server)
+        connection = server.connections[-1]
+        for number in range(100):
+            connection.send_newest(1, b"one %d" % number)
+            connection.send_newest(2, b"two %d" % number)
+        connection.send_newest(3, b"last")
+        received = await drained(client)
+
+    assert received[1:] == [b"one 99", b"two 99", b"last"]
+
+
+async def test_answers_go_before_changes_and_changes_before_frames() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await stalled(server)
+        connection = server.connections[-1]
+        connection.send_newest(1, b"last")
+        connection.send_changes(7, [notice("a")])
+        connection.send(Said(word="first"))
+        kinds = [
+            json.loads(m)["type"] if isinstance(m, str) else m
+            for m in await drained(client)
+        ]
+
+    assert kinds[1:] == ["said", "changes", b"last"]
+
+
+async def test_what_waits_for_a_closed_id_is_not_sent(closed: list[int]) -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("listen", 7)
+        transport = server.served.transport
+        assert transport is not None
+        await fill_send_buffer(transport)
+        connection = server.connections[-1]
+        connection.send_newest(0, b"x" * 100_000)
+        await asyncio.sleep(0.1)
+        connection.send_newest(7, b"stale")
+        connection.send_changes(7, [notice("stale")])
+        await client.send("close", 7)
+        await until(lambda: closed == [7])
+        connection.send_newest(1, b"last")
+        received = await drained(client)
+
+    assert received[1:] == ['{"type":"ok","id":7}', b"last"]
+
+
+async def test_a_client_too_slow_for_its_messages_is_told_to_come_back() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await stalled(server)
+        connection = server.connections[-1]
+        for number in range(MAX_WAITING + 1):
+            connection.send(Said(word=str(number)))
+        closed_with = await client.socket.receive(timeout=5)
+        while closed_with.type in (WSMsgType.TEXT, WSMsgType.BINARY):
+            closed_with = await client.socket.receive(timeout=5)
+        await asyncio.wait_for(server.served.finished.wait(), timeout=5)
+
+    assert closed_with.data == WSCloseCode.TRY_AGAIN_LATER
+
+
+async def test_a_client_that_takes_not_even_the_close_is_dropped(
+    monkeypatch: pytest.MonkeyPatch, closed: list[int]
+) -> None:
+    monkeypatch.setattr(live_connection, "CLOSE_SECONDS", 0.2)
+    async with serve_live(make_core(), ROUTERS) as server:
+        await stalled(server)
+        connection = server.connections[-1]
+        transport = server.served.transport
+        assert transport is not None
+        for number in range(MAX_WAITING + 1):
+            connection.send(Said(word=str(number)))
+        await asyncio.wait_for(server.served.finished.wait(), timeout=5)
+        assert transport.get_write_buffer_size() == 0
+    assert server.served.cancelled == 0
+
+
+async def test_nothing_is_sent_after_the_end() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        connection = server.connections[-1]
+        await client.socket.close()
+        await asyncio.wait_for(server.served.finished.wait(), timeout=5)
+        for number in range(MAX_WAITING + 1):
+            connection.send(Said(word=str(number)))
+        connection.send_changes(1, [notice("a")])
+        connection.send_newest(1, b"frame")
+
+
+async def test_a_message_over_1_mb_ends_the_connection() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        # Only the header, which says how long the message is: LedFx does not
+        # wait for the rest.
+        final_binary_frame, masked, eight_byte_length = 0x82, 0x80, 127
+        header = struct.pack(
+            "!BBQL", final_binary_frame, masked | eight_byte_length, 2**20 + 1, 0
+        )
+        with client.socket.get_extra_info("socket").dup() as below_the_websocket:
+            below_the_websocket.sendall(header)
+        ended = await client.socket.receive(timeout=5)
+    assert ended.data == WSCloseCode.MESSAGE_TOO_BIG
+
+
+async def test_ledfx_stops_and_its_clients_are_told_to_come_back(
+    closed: list[int],
+) -> None:
+    core = make_core()
+    async with serve_live(core, ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("listen", 1)
+        stop(core)
+        ended = await client.socket.receive(timeout=5)
+        await asyncio.wait_for(server.served.finished.wait(), timeout=5)
+    assert ended.data == WSCloseCode.SERVICE_RESTART
+    assert closed == [1]
+    assert core.events._listeners == {}
+
+
+async def test_a_stalled_client_does_not_hold_up_the_stop() -> None:
+    core = make_core()
+    async with serve_live(core, ROUTERS) as server:
+        await stalled(server)
+        stop(core)
+        await asyncio.wait_for(server.served.finished.wait(), timeout=4)
