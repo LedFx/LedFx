@@ -43,6 +43,18 @@ async def test_it_names_the_device_ledfx_has_for_each(
     }
 
 
+async def test_a_device_without_a_name_gets_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    unnamed = ServerDevice(4, " ", DeviceType.LEDSTRIP, 10)
+    FakeOpenRGB("127.0.0.1", 6742, unnamed).install(monkeypatch, openrgb_discovery)
+    found: list[FoundOpenRGB] = []
+    async with core_with_devices(monkeypatch) as core:
+        await find_openrgb_devices(core, "127.0.0.1", 6742, found)
+    [device] = found
+    assert (device.name, device.config["name"]) == ("OpenRGB device 4",) * 2
+
+
 @pytest.mark.parametrize(
     ("error", "reason"),
     [

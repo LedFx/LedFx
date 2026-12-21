@@ -27,6 +27,7 @@ from ledfx import openrgb_client
 from ledfx.api.find_openrgb import _describe_devices
 from ledfx.devices.openrgb import connect_to_server
 from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.openrgb_discovery import devices_of_server
 
 # What the server does once it is asked for its first device.
 BreakOff = Callable[[socket.socket], None]
@@ -98,7 +99,7 @@ BREAK_OFFS = [
 ]
 
 
-def keyboard(protocol: int) -> bytes:
+def keyboard(protocol: int, name: str = "Keyboard") -> bytes:
     """What a server says of a device with 3 LEDs and a direct mode."""
     direct = ModeData(
         id=0,
@@ -118,7 +119,7 @@ def keyboard(protocol: int) -> bytes:
         colors=None,
     )
     return ControllerData(
-        name="Keyboard",
+        name=name,
         metadata=MetaData("vendor", "", "1", "", ""),
         device_type=DeviceType.KEYBOARD,
         leds=[LEDData("key", 0)] * 3,
@@ -130,22 +131,26 @@ def keyboard(protocol: int) -> bytes:
 
 
 class Server:
-    """An OpenRGB server with one device. It speaks protocol, or, when that is
-    0, does not answer the question which one it speaks."""
+    """An OpenRGB server with a device for each of descriptions, by default one
+    keyboard. It speaks protocol, or, when that is 0, does not answer the
+    question which one it speaks. answers_about: the number of the device that
+    each answer is about, whichever was asked for."""
 
     def __init__(
         self,
         protocol: int = 3,
         break_off: BreakOff | None = None,
         when_asked: PacketType = PacketType.REQUEST_CONTROLLER_DATA,
-        device_number: int = 0,
+        descriptions: list[bytes] | None = None,
+        answers_about: int | None = None,
     ) -> None:
         self.client_left = threading.Event()
         self.client_names: list[bytes] = []
         self._protocol = protocol
         self._break_off = break_off
         self._when_asked = when_asked
-        self._device_number = device_number
+        self._descriptions = descriptions or [keyboard(protocol)]
+        self._answers_about = answers_about
         self._listener = socket.create_server(("127.0.0.1", 0))
         self.port: int = self._listener.getsockname()[1]
         threading.Thread(target=self._serve, daemon=True).start()
@@ -157,26 +162,28 @@ class Server:
         connection, _ = self._listener.accept()
         with connection, connection.makefile("rb") as requests:
             while header := requests.read(16):
-                kind, size = struct.unpack("8xII", header)
+                device, kind, size = struct.unpack("4xIII", header)
                 body = requests.read(size)
                 if kind == self._when_asked and self._break_off:
                     self._break_off(connection)
                     requests.read()  # until the client leaves
                     break
-                answer = self._answer(kind, body)
+                answer = self._answer(kind, device, body)
                 if answer is not None:
-                    connection.sendall(packet(kind, answer, device=self._device_number))
+                    if self._answers_about is not None:
+                        device = self._answers_about
+                    connection.sendall(packet(kind, answer, device=device))
         self.client_left.set()
 
-    def _answer(self, kind: PacketType, body: bytes) -> bytes | None:
+    def _answer(self, kind: PacketType, device: int, body: bytes) -> bytes | None:
         if kind == PacketType.SET_CLIENT_NAME:
             self.client_names.append(body)
         elif kind == PacketType.REQUEST_PROTOCOL_VERSION and self._protocol:
             return struct.pack("I", self._protocol)
         elif kind == PacketType.REQUEST_CONTROLLER_COUNT:
-            return struct.pack("I", 1)
+            return struct.pack("I", len(self._descriptions))
         elif kind == PacketType.REQUEST_CONTROLLER_DATA:
-            return keyboard(self._protocol)
+            return self._descriptions[device]
         elif kind == PacketType.REQUEST_PROFILE_LIST:
             return struct.pack("IH", 6, 0)
         return None
@@ -326,17 +333,45 @@ def test_memory_is_taken_for_what_arrives_not_for_what_is_announced(
 
 
 @pytest.mark.parametrize(
-    ("break_off", "device_number"),
-    [(answer_nonsense, 0), (claim_a_great_many_devices, 0), (None, 5)],
+    ("break_off", "answers_about"),
+    [(answer_nonsense, None), (claim_a_great_many_devices, None), (None, 5)],
     ids=["nonsense", "too many devices", "about another device"],
 )
 def test_the_connection_to_a_server_that_answers_wrongly_is_closed(
-    break_off: BreakOff | None, device_number: int
+    break_off: BreakOff | None, answers_about: int | None
 ) -> None:
-    server = Server(break_off=break_off, device_number=device_number)
+    server = Server(break_off=break_off, answers_about=answers_about)
     error = error_of(lambda: connect_to_server("127.0.0.1", server.port, "pad", 0))
     # The error keeps the client from being garbage-collected here.
     left = server.client_left.wait(10)
     server.stop()
     assert isinstance(error, OutputNotReady)
     assert left
+
+
+@pytest.fixture
+def server_with_a_name_that_is_not_utf8() -> Iterator[Server]:
+    """Its first device is fine, and so is its third."""
+    odd = keyboard(3, "XX").replace(b"XX", b"K\xfc")
+    server = Server(descriptions=[keyboard(3, "First"), odd, keyboard(3, "Third")])
+    yield server
+    server.stop()
+
+
+def test_a_device_that_cannot_be_read_does_not_cost_the_others(
+    server_with_a_name_that_is_not_utf8: Server,
+) -> None:
+    port = server_with_a_name_that_is_not_utf8.port
+    found = [
+        (device.id, device.name) for device in devices_of_server("127.0.0.1", port)
+    ]
+    assert found == [(0, "First"), (2, "Third")]
+
+
+def test_a_device_that_cannot_be_read_is_retried(
+    server_with_a_name_that_is_not_utf8: Server,
+) -> None:
+    server = server_with_a_name_that_is_not_utf8
+    with pytest.raises(OutputNotReady, match="device 1"):
+        connect_to_server("127.0.0.1", server.port, "pad", 1)
+    assert server.client_left.wait(10)

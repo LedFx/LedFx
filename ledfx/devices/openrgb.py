@@ -88,6 +88,12 @@ def connect_to_server(
             f"couldn't find OpenRGB device ID {openrgb_id}",
             told="OpenRGB has no device with this ID",
         )
+    if device is None:
+        client.disconnect()
+        raise OutputNotReady(
+            f"the server gave no usable answer about device {openrgb_id}",
+            told="OpenRGB's description of this device can't be read",
+        )
     if not any(mode.name.lower() == "direct" for mode in device.modes):
         client.disconnect()
         raise OutputUnsupported(

@@ -14,6 +14,7 @@ from ledfx.devices.addresses import look_up as look_up_host
 from ledfx.devices.openrgb import PROTOCOL_VERSION, OpenRGB
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
+from ledfx.names import reported_name
 from ledfx.openrgb_client import EndingOpenRGBClient
 
 if TYPE_CHECKING:
@@ -31,7 +32,7 @@ def devices_of_server(address: str, port: int) -> list[ServerDevice]:
         address=address, port=port, protocol_version=PROTOCOL_VERSION
     )
     try:
-        return list(client.devices)
+        return [device for device in client.devices if device is not None]
     finally:
         client.disconnect()
 
@@ -84,14 +85,15 @@ async def find_openrgb_devices(
         if not device.leds:
             _LOGGER.debug("OpenRGB device %s has no LEDs: left out", device.name)
             continue
+        name = reported_name(device.name, otherwise=f"OpenRGB device {device.id}")
         existing = at_server.get((port, device.id))
         found.append(
             FoundOpenRGB(
                 type="openrgb",
-                name=device.name,
+                name=name,
                 address=server,
                 config={
-                    "name": device.name,
+                    "name": name,
                     "ip_address": server,
                     "port": port,
                     "openrgb_id": device.id,
