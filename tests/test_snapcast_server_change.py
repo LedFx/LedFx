@@ -278,6 +278,26 @@ def test_a_server_removed_during_the_open_does_not_swap_the_others(
     assert AudioInputSource.active_device_name() == "SNAPCAST: kitchen"
 
 
+def test_a_server_added_during_the_open_does_not_stop_it(
+    streams: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bedroom comes just after the open has read the list."""
+    core = make_core(always_on=False)
+    source = core.audio_service.start_source()
+    list_indexes = AudioInputSource.valid_device_indexes
+
+    def add_the_bedroom() -> tuple[int, ...]:
+        SNAPCAST_SERVERS["bedroom"] = {"host": "192.0.2.50"}
+        return list_indexes()
+
+    monkeypatch.setattr(
+        AudioInputSource, "valid_device_indexes", staticmethod(add_the_bedroom)
+    )
+    source.activate()
+
+    assert hosts_opened(streams) == ["192.0.2.12"]
+
+
 def test_a_change_to_another_server_leaves_the_stream_alone(
     streams: MagicMock,
 ) -> None:

@@ -1055,7 +1055,10 @@ class AudioInputSource:
         input_devices = self.query_devices()
 
         hostapis = self.query_hostapis()
-        valid_device_indexes = self.valid_device_indexes()
+        # An input added since the list above was read isn't in it yet.
+        valid_device_indexes = tuple(
+            index for index in self.valid_device_indexes() if index < len(input_devices)
+        )
         if not valid_device_indexes:
             # There are no valid audio input devices, so we can't activate the audio source.
             # We should never get here, as we check for devices on start-up.
