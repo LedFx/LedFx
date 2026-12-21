@@ -24,6 +24,7 @@ from tests.test_definitions.all_effects import get_ledfx_effects
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
 from tests.test_utilities import audio_input_guard, loopback_guard
 from tests.test_utilities.consts import BASE_PORT, SERVER_PATH
+from tests.test_utilities.finished_apps import forget_finished_apps
 from tests.test_utilities.refusals import RECORD_VARIABLE, Refusals
 from tests.test_utilities.running_ledfx import LISTENING
 from tests.test_utilities.test_utils import TEST_CONFIG_DIR
@@ -280,6 +281,13 @@ def stays_on_this_machine() -> Iterator[None]:
     yield
     if refused := _refusals.take():
         pytest.fail(_describe(refused), pytrace=False)
+
+
+@pytest.fixture(autouse=True)
+def leaves_no_app_behind() -> Iterator[None]:
+    """Runs after the test's own fixtures have closed their clients."""
+    yield
+    forget_finished_apps()
 
 
 @pytest.fixture
