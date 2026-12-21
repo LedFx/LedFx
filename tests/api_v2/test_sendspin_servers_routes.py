@@ -67,7 +67,8 @@ async def test_add(v2_client: Client) -> None:
 
 async def test_a_name_that_gives_a_used_id_is_a_409(v2_client: Client) -> None:
     resp = await v2_client.post(SERVERS, json={"name": "Kitchen!", "server_url": URL})
-    await expect_problem(resp, 409, "conflict")
+    problem = await expect_problem(resp, 409, "conflict")
+    assert problem["in_use_by"] == {"kind": "sendspin_server", "id": "kitchen"}
     assert await (await v2_client.get(KITCHEN)).json() == STORED
 
 

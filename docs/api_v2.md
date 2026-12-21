@@ -14,7 +14,9 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
 - Requests are strict, and responses may gain fields: ignore response fields
   you do not know.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
-  `type` such as `urn:ledfx:problem:not-found`.
+  `type` such as `urn:ledfx:problem:not-found`. A 409 for something that is in
+  use, such as a name or an address, says what uses it in `in_use_by`:
+  `{"kind": "device", "id": "strip"}`.
 
 ## Using v2
 

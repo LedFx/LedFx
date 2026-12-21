@@ -15,7 +15,7 @@ from collections.abc import Iterable, Mapping
 
 from typing_extensions import override
 
-from ledfx.errors import Conflict, Invalid
+from ledfx.errors import InUse, Invalid
 
 # Where a clash is reported: the name inside a config object (virtuals,
 # devices), or at the top of the request body (scenes, playlists).
@@ -96,7 +96,7 @@ def _with_article(kind: str) -> str:
     return f"{article} {kind}"
 
 
-class NameInUse(Conflict):
+class NameInUse(InUse):
     """A name that the {kind} holder_id, called holder_name, already has.
 
     The detail, which v2 answers, is a sentence for people. str(), which v1
@@ -111,16 +111,18 @@ class NameInUse(Conflict):
         loc: tuple[str | int, ...] = NAME_IN_CONFIG,
     ) -> None:
         super().__init__(
-            f'{_with_article(kind)} called "{holder_name}" already exists', loc=loc
+            f'{_with_article(kind)} called "{holder_name}" already exists',
+            kind,
+            holder_id,
+            loc=loc,
         )
-        self.kind = kind
-        self.holder_id = holder_id
         self.holder_name = holder_name
 
     @override
     def __str__(self) -> str:
         return f"{self.detail} ({self.holder_id})"
 
+    @override
     def __reduce__(self):
         return (
             type(self),
