@@ -1435,17 +1435,26 @@ class DeviceManager(RegistryLoader[Device]):
         await asyncio.gather(*(shut_down(device) for device in self._known_devices()))
 
     async def async_initialize_devices(self):
-        tasks = [
-            device.async_initialize()
-            for device in self.values()
-            if hasattr(device, "async_initialize")
+        """Set up the loaded devices, all at once. One that fails is kept,
+        and warned about."""
+        devices = [
+            device for device in self.values() if hasattr(device, "async_initialize")
         ]
-
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-
-        for result in results:
-            if type(result) is ValueError:
-                _LOGGER.warning(result)
+        results = await asyncio.gather(
+            *(device.async_initialize() for device in devices), return_exceptions=True
+        )
+        for device, result in zip(devices, results, strict=True):
+            if isinstance(result, ValidationError):
+                # Its text quotes what the device answered: maybe a token.
+                _LOGGER.warning(
+                    "Device %s: setting it up failed: an unexpected %s",
+                    device.name,
+                    result.title,
+                )
+            elif isinstance(result, BaseException):
+                _LOGGER.warning(
+                    "Device %s: setting it up failed: %s", device.name, result
+                )
 
     async def add(self, device_type: str, config: dict[str, object]) -> Device:
         """add_new_device, with the reason for a refusal: a pydantic
