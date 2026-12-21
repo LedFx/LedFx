@@ -174,6 +174,9 @@ class Texter2d(Twod, GradientEffect):
         if self.test:
             self.draw_test(self.m_draw)
 
+        if self.sentence.wordcount == 0:
+            return
+
         if self.use_gradient:
             color_array = self.get_gradient_color_vectorized1d(
                 self.sentence.color_points
