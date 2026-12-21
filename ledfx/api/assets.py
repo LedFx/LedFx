@@ -1,5 +1,7 @@
-"""API endpoints for asset management."""
+"""API endpoints for asset management. They touch the disk and decode
+pictures, so the work runs off the event loop."""
 
+import asyncio
 import logging
 
 from aiohttp import BodyPartReader, web
@@ -30,7 +32,9 @@ class AssetsEndpoint(RestEndpoint):
             or error response if listing fails.
         """
         try:
-            asset_list = assets.list_assets(self._ledfx.config_dir)
+            asset_list = await asyncio.to_thread(
+                assets.list_assets, self._ledfx.config_dir
+            )
             return await self.bare_request_success({"assets": asset_list})
         except Exception as e:  # noqa: BLE001
             _LOGGER.warning("Failed to list assets: %s", e)
@@ -86,7 +90,8 @@ class AssetsEndpoint(RestEndpoint):
             )
 
         # Save the asset
-        success, _, error = assets.save_asset(
+        success, _, error = await asyncio.to_thread(
+            assets.save_asset,
             self._ledfx.config_dir,
             asset_path,
             file_data,
@@ -139,7 +144,9 @@ class AssetsEndpoint(RestEndpoint):
             )
 
         try:
-            success, error = assets.delete_asset(self._ledfx.config_dir, asset_path)
+            success, error = await asyncio.to_thread(
+                assets.delete_asset, self._ledfx.config_dir, asset_path
+            )
 
             if not success:
                 return await self.invalid_request(

@@ -218,13 +218,6 @@
       "severity": "error"
     },
     {
-      "column": 33,
-      "path": "ledfx/api/assets_thumbnail.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `fp` with type `IO[bytes] | PathLike[bytes] | PathLike[str] | bytes | str` in function `PIL.Image.open`",
-      "severity": "error"
-    },
-    {
       "column": 14,
       "path": "ledfx/api/audio_devices.py",
       "name": "implicit-any-attribute",
@@ -1034,13 +1027,6 @@
       "path": "ledfx/assets.py",
       "name": "no-matching-overload",
       "concise_description": "No matching overload found for function `posixpath.dirname` called with arguments: (str | None)",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `dst` with type `PathLike[bytes] | PathLike[str] | bytes | str` in function `os.rename`",
       "severity": "error"
     },
     {

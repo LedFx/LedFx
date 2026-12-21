@@ -1,0 +1,233 @@
+"""The asset, thumbnail and image cache routes read, decode and write pictures
+off the event loop: a folder of new pictures takes seconds, and the API,
+scenes and MQTT would stand still for them."""
+
+import asyncio
+import io
+import tempfile
+import threading
+from collections.abc import AsyncIterator
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+from aiohttp import FormData, web
+from aiohttp.test_utils import TestClient, TestServer
+from PIL import Image
+
+import ledfx.assets
+from ledfx.api import RestEndpoint
+from ledfx.api.assets import AssetsEndpoint
+from ledfx.api.assets_download import AssetsDownloadEndpoint
+from ledfx.api.assets_fixed import AssetsFixedEndpoint
+from ledfx.api.assets_thumbnail import AssetsThumbnailEndpoint
+from ledfx.api.cache_images import CacheImagesEndpoint
+from ledfx.api.cache_images_refresh import CacheRefreshEndpoint
+from ledfx.libraries.cache import ImageCache
+from ledfx.utils import init_image_cache
+from tests.test_utilities.blocking_calls import blocking_calls_on_the_loop
+
+Client = TestClient[web.Request, web.Application]
+ENDPOINTS: list[type[RestEndpoint]] = [
+    AssetsEndpoint,
+    AssetsDownloadEndpoint,
+    AssetsFixedEndpoint,
+    AssetsThumbnailEndpoint,
+    CacheImagesEndpoint,
+    CacheRefreshEndpoint,
+]
+
+
+def png(color: str = "red") -> bytes:
+    data = io.BytesIO()
+    Image.new("RGB", (32, 32), color).save(data, "PNG")
+    return data.getvalue()
+
+
+def gif() -> bytes:
+    data = io.BytesIO()
+    first, second = (Image.new("RGB", (32, 32), color) for color in ("red", "blue"))
+    first.save(data, "GIF", save_all=True, append_images=[second], duration=100)
+    return data.getvalue()
+
+
+@pytest.fixture
+def pictures(tmp_path: Path) -> Path:
+    """The user's asset folder, with a still and an animated picture."""
+    folder = tmp_path / "assets"
+    folder.mkdir()
+    (folder / "still.png").write_bytes(png())
+    (folder / "moving.gif").write_bytes(gif())
+    return folder
+
+
+@pytest.fixture
+async def client(
+    tmp_path: Path, pictures: Path, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Client]:
+    built_in = tmp_path / "built_in"
+    (built_in / "gifs").mkdir(parents=True)
+    (built_in / "gifs" / "skull.gif").write_bytes(gif())
+    monkeypatch.setattr("ledfx.api.assets_fixed.LEDFX_ASSETS_PATH", str(built_in))
+    init_image_cache(str(tmp_path))
+    ledfx_core = MagicMock(config_dir=str(tmp_path))
+    app = web.Application()
+    for endpoint in ENDPOINTS:
+        app.router.add_route("*", endpoint.ENDPOINT_PATH, endpoint(ledfx_core).handler)
+    async with TestClient(TestServer(app)) as test_client:
+        yield test_client
+
+
+def upload(path: str) -> FormData:
+    form = FormData()
+    form.add_field("file", png(), filename="picture.png", content_type="image/png")
+    form.add_field("path", path)
+    return form
+
+
+async def test_the_asset_routes_leave_the_loop_free(client: Client) -> None:
+    with blocking_calls_on_the_loop() as calls:
+        uploaded = await client.post("/api/assets", data=upload("new.png"))
+        listed = await client.get("/api/assets")
+        built_in = await client.get("/api/assets_fixed")
+        downloaded = await client.get("/api/assets/download?path=new.png")
+        deleted = await client.delete("/api/assets?path=new.png")
+
+    assert calls == []
+    assert (await uploaded.json())["status"] == "success"
+    assert [asset["path"] for asset in (await listed.json())["assets"]] == [
+        "moving.gif",
+        "new.png",
+        "still.png",
+    ]
+    assert [asset["path"] for asset in (await built_in.json())["assets"]] == [
+        "skull.gif"
+    ]
+    assert await downloaded.read() == png()
+    assert (await deleted.json())["status"] == "success"
+
+
+async def test_the_thumbnail_route_leaves_the_loop_free(client: Client) -> None:
+    still = "/api/assets/thumbnail?path=still.png&size=16"
+    with blocking_calls_on_the_loop() as calls:
+        made = await client.get(still)
+        cached = await client.get(still)
+        made_again = await client.get(f"{still}&force_refresh=true")
+        moving = await client.get("/api/assets/thumbnail?path=moving.gif&size=16")
+
+    assert calls == []
+    thumbnail = await made.read()
+    assert Image.open(io.BytesIO(thumbnail)).size == (16, 16)
+    assert await cached.read() == thumbnail
+    assert await made_again.read() == thumbnail
+    assert moving.headers["Content-Type"] == "image/webp"
+    assert getattr(Image.open(io.BytesIO(await moving.read())), "n_frames", 1) == 2
+
+
+async def test_the_image_cache_routes_leave_the_loop_free(client: Client) -> None:
+    async def make_thumbnail() -> None:
+        await client.get("/api/assets/thumbnail?path=still.png&size=16")
+
+    asset = "asset://still.png"
+    with blocking_calls_on_the_loop() as calls:
+        await make_thumbnail()
+        stats = await client.get("/api/cache/images")
+        variants = await client.delete(
+            f"/api/cache/images?url={asset}&all_variants=true"
+        )
+        one = await client.delete(f"/api/cache/images?url={asset}")
+        await make_thumbnail()
+        refreshed = await client.post(
+            "/api/cache/images/refresh", json={"url": asset, "all_variants": True}
+        )
+        local = await client.post("/api/cache/images/refresh", json={"url": asset})
+        await make_thumbnail()
+        cleared = await client.delete("/api/cache/images")
+
+    assert calls == []
+    assert (await stats.json())["total_count"] == 1
+    assert await variants.json() == {"cleared_count": 1}
+    assert await one.json() == {"deleted": False, "cleared_count": 0}
+    assert await refreshed.json() == {"cleared_count": 1}
+    assert await local.json() == {"refreshed": False}
+    assert (await cleared.json())["cleared_count"] == 1
+
+
+async def test_an_upload_during_a_thumbnail_is_what_the_next_one_shows(
+    client: Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The upload drops the picture's cached thumbnails. One still being made
+    of the old picture is not cached after it."""
+    store = ImageCache.put
+
+    def store_after_an_upload(
+        cache: ImageCache,
+        url: str,
+        data: bytes,
+        content_type: str,
+        params: dict[str, int | str | bool],
+    ) -> None:
+        monkeypatch.setattr(ImageCache, "put", store)
+        ledfx.assets.save_asset(
+            str(tmp_path), "still.png", png("blue"), allow_overwrite=True
+        )
+        cache.put(url, data, content_type, params=params)
+
+    monkeypatch.setattr(ImageCache, "put", store_after_an_upload)
+    await client.get("/api/assets/thumbnail?path=still.png&size=16")
+
+    thumbnail = await client.get("/api/assets/thumbnail?path=still.png&size=16")
+
+    shown = Image.open(io.BytesIO(await thumbnail.read()))
+    assert shown.getpixel((0, 0)) == (0, 0, 255)
+
+
+async def test_two_lists_at_once_extract_each_picture_once(
+    client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Extracting a picture's gradients is what takes the time. The second
+    list waits for the first one's metadata cache."""
+    extracted: list[str] = []
+    extract = ledfx.assets.extract_gradient_metadata
+
+    def note_and_extract(path: str) -> dict[str, object]:
+        extracted.append(Path(path).name)
+        return extract(path)
+
+    monkeypatch.setattr("ledfx.assets.extract_gradient_metadata", note_and_extract)
+
+    first, second = await asyncio.gather(
+        client.get("/api/assets"), client.get("/api/assets")
+    )
+
+    assert await first.json() == await second.json()
+    assert sorted(extracted) == ["moving.gif", "still.png"]
+
+
+async def test_an_upload_keeps_its_folder_while_the_last_picture_there_goes(
+    client: Client, pictures: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A delete removes the folder it empties. It waits for an upload that is
+    about to write there."""
+    (pictures / "icons").mkdir()
+    (pictures / "icons" / "old.png").write_bytes(png())
+    writing, delete_is_done = threading.Event(), threading.Event()
+    make_temp_file = tempfile.mkstemp
+
+    def give_the_delete_time(suffix: str, dir: str, prefix: str) -> tuple[int, str]:
+        writing.set()
+        delete_is_done.wait(timeout=0.5)
+        return make_temp_file(suffix=suffix, dir=dir, prefix=prefix)
+
+    monkeypatch.setattr("ledfx.assets.tempfile.mkstemp", give_the_delete_time)
+
+    uploading = asyncio.create_task(
+        client.post("/api/assets", data=upload("icons/new.png"))
+    )
+    assert await asyncio.to_thread(writing.wait, 5)
+    deleted = await client.delete("/api/assets?path=icons/old.png")
+    delete_is_done.set()
+
+    assert (await deleted.json())["status"] == "success"
+    assert (await (await uploading).json())["status"] == "success"
+    assert (pictures / "icons" / "new.png").exists()

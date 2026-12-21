@@ -14,13 +14,17 @@ under `.ledfx/assets/` with strict security controls:
 Supported image formats: png, jpg, jpeg, webp, gif, bmp, tiff, tif, ico
 """
 
+import functools
 import io
 import json
 import logging
 import mimetypes
 import os
 import tempfile
+import threading
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import ParamSpec, TypeVar
 
 from PIL import Image
 
@@ -56,6 +60,30 @@ IGNORED_FILES = {
     "desktop.ini",
     ASSET_METADATA_CACHE_FILE,
 }
+
+
+# This work runs in executor threads (asyncio.to_thread), several at a time.
+#
+# Held while a folder is made for a new file, or removed because it is empty.
+_folder_lock = threading.Lock()
+# Held while a metadata cache file is read and written back. A listing holds it
+# while it extracts gradients, which can take seconds, so a second listing
+# finds them done. Never take it on the event loop.
+_metadata_cache_lock = threading.Lock()
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def _with_metadata_cache(work: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Run work with _metadata_cache_lock held."""
+
+    @functools.wraps(work)
+    def with_lock(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        with _metadata_cache_lock:
+            return work(*args, **kwargs)
+
+    return with_lock
 
 
 def get_assets_directory(config_dir: str) -> str:
@@ -381,10 +409,13 @@ def save_asset(
     temp_path = None
 
     try:
-        # Create temporary file in same directory (ensures same filesystem)
-        temp_fd, temp_path = tempfile.mkstemp(
-            suffix=".tmp", dir=parent_dir, prefix=".asset_"
-        )
+        # Create temporary file in same directory (ensures same filesystem).
+        # A delete may have emptied and removed the folder since step 1.
+        with _folder_lock:
+            os.makedirs(parent_dir, exist_ok=True)
+            temp_fd, temp_path = tempfile.mkstemp(
+                suffix=".tmp", dir=parent_dir, prefix=".asset_"
+            )
 
         # Write data to temp file
         os.write(temp_fd, data)
@@ -393,11 +424,7 @@ def save_asset(
         temp_fd = None  # Mark as closed
 
         # Atomically replace target file with temp file
-        # On Windows, need to remove target first if it exists
-        if os.name == "nt" and os.path.exists(absolute_path):
-            os.remove(absolute_path)
-
-        os.rename(temp_path, absolute_path)
+        os.replace(temp_path, absolute_path)
         temp_path = None  # Mark as moved
         fsync_directory(parent_dir)  # persist the rename itself
 
@@ -480,14 +507,7 @@ def delete_asset(config_dir: str, relative_path: str) -> tuple[bool, str | None]
         os.remove(absolute_path)
         _LOGGER.info("Deleted asset: %s", relative_path)
 
-        # Invalidate metadata cache entry
-        assets_dir = get_assets_directory(config_dir)
-        metadata_cache = _load_asset_metadata_cache(assets_dir)
-        # Normalize path for cache lookup
-        cache_key = relative_path.replace("\\", "/")
-        if cache_key in metadata_cache:
-            del metadata_cache[cache_key]
-            _save_asset_metadata_cache(assets_dir, metadata_cache)
+        _forget_asset_metadata(config_dir, relative_path)
 
         # Optionally clean up empty parent directories (but not assets root)
         _cleanup_empty_directories(config_dir, os.path.dirname(absolute_path))
@@ -497,6 +517,18 @@ def delete_asset(config_dir: str, relative_path: str) -> tuple[bool, str | None]
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Failed to delete asset %s: %s", relative_path, e)
         return False, f"Delete failed: {e}"
+
+
+@_with_metadata_cache
+def _forget_asset_metadata(config_dir: str, relative_path: str) -> None:
+    """Drop a deleted asset's entry from the metadata cache."""
+    assets_dir = get_assets_directory(config_dir)
+    metadata_cache = _load_asset_metadata_cache(assets_dir)
+    # Normalize path for cache lookup
+    cache_key = relative_path.replace("\\", "/")
+    if cache_key in metadata_cache:
+        del metadata_cache[cache_key]
+        _save_asset_metadata_cache(assets_dir, metadata_cache)
 
 
 def _cleanup_empty_directories(config_dir: str, dir_path: str) -> None:
@@ -514,19 +546,20 @@ def _cleanup_empty_directories(config_dir: str, dir_path: str) -> None:
     current = dir_path
     while current and current != assets_root:
         try:
-            # Only remove if directory is empty
-            if os.path.isdir(current) and not os.listdir(current):
+            with _folder_lock:
+                # Only remove if directory is empty
+                if not os.path.isdir(current) or os.listdir(current):
+                    # Not empty or not a directory, stop
+                    break
                 os.rmdir(current)
-                _LOGGER.debug("Removed empty directory: %s", current)
-                current = os.path.dirname(current)
-            else:
-                # Not empty or not a directory, stop
-                break
+            _LOGGER.debug("Removed empty directory: %s", current)
+            current = os.path.dirname(current)
         except Exception as e:  # noqa: BLE001
             _LOGGER.debug("Could not remove directory %s: %s", current, e)
             break
 
 
+@_with_metadata_cache
 def _list_assets_from_directory(
     root_dir: str, log_prefix: str = "assets", cache_dir: str | None = None
 ) -> list[dict]:

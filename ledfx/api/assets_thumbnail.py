@@ -4,12 +4,15 @@ import asyncio
 
 import io
 import logging
+import os
+from typing import NamedTuple
 
 from aiohttp import web
 from PIL import Image
 
 from ledfx import assets
 from ledfx.api import RestEndpoint
+from ledfx.libraries.cache import ImageCache
 from ledfx.utilities.security_utils import (
     error_for_log,
     url_for_log,
@@ -62,6 +65,150 @@ def _calculate_thumbnail_dimensions(width, height, size, dimension):
             new_width = max(1, int(width * (size / height)))
 
     return new_width, new_height
+
+
+class Thumbnail(NamedTuple):
+    """A thumbnail as it is sent and cached."""
+
+    data: bytes
+    content_type: str
+
+    def response(self) -> web.Response:
+        return web.Response(body=self.data, headers={"Content-Type": self.content_type})
+
+
+class ThumbnailOptions(NamedTuple):
+    """How a thumbnail is made: with the picture's URL, its key in the cache."""
+
+    size: int
+    dimension: str
+    animated: bool
+
+
+class AnimationTooLarge(Exception):
+    """The picture has more frames, or larger ones, than LedFx decodes."""
+
+
+# These run in the executor: they read files and decode pictures.
+
+
+def _read_cached_thumbnail(
+    cache: ImageCache, cache_url: str, options: ThumbnailOptions
+) -> Thumbnail | None:
+    """The cached thumbnail, or None when it has to be made."""
+    cached_path = cache.get(cache_url, options._asdict())
+    if not cached_path:
+        return None
+    try:
+        with open(cached_path, "rb") as f:
+            data = f.read()
+    except OSError as e:
+        _LOGGER.warning("Failed to read cached thumbnail, regenerating: %s", e)
+        cache.delete(cache_url, options._asdict())
+        return None
+    _LOGGER.debug(
+        "Returning cached thumbnail for %s (%s)", url_for_log(cache_url), options
+    )
+    return Thumbnail(
+        data, "image/webp" if cached_path.endswith(".webp") else "image/png"
+    )
+
+
+def _make_and_cache_thumbnail(
+    path: str,
+    options: ThumbnailOptions,
+    cache: ImageCache | None,
+    cache_url: str,
+    *,
+    replace: bool,
+) -> Thumbnail:
+    """Make a thumbnail and store it, with replace in place of a cached one.
+    A failure to store it is logged: the thumbnail is still sent."""
+    made_from = _file_version(path)
+    thumbnail = _make_thumbnail(path, options)
+    if cache is None:
+        return thumbnail
+
+    if replace:
+        cache.delete(cache_url, options._asdict())
+    try:
+        cache.put(
+            cache_url,
+            thumbnail.data,
+            thumbnail.content_type,
+            params=options._asdict(),
+        )
+    except Exception as e:  # noqa: BLE001
+        _LOGGER.warning("Failed to cache thumbnail: %s", e)
+    if _file_version(path) != made_from:
+        # An upload replaced the picture meanwhile. It drops the picture's
+        # thumbnails, but maybe before this old one was stored.
+        cache.delete(cache_url, options._asdict())
+    return thumbnail
+
+
+def _file_version(path: str) -> tuple[int, int, int] | None:
+    """Changes when the file is replaced; None when it is gone."""
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return None
+    return stat.st_mtime_ns, stat.st_size, stat.st_ino
+
+
+def _make_thumbnail(path: str, options: ThumbnailOptions) -> Thumbnail:
+    """An animated WebP of an animated picture, unless animated is False, and
+    a PNG of the (first) frame otherwise. Raises AnimationTooLarge."""
+    with Image.open(path) as img:
+        n_frames = getattr(img, "n_frames", 1)
+        if getattr(img, "is_animated", False) and n_frames > 1:
+            if options.animated:
+                return _make_animated_thumbnail(img, n_frames, options)
+            img.seek(0)  # Get first frame
+
+        # Convert to RGB if necessary (handles RGBA, P, etc.)
+        frame = img if img.mode in ("RGB", "L") else img.convert("RGB")
+        buffer = io.BytesIO()
+        _shrink(frame, options).save(buffer, format="PNG", optimize=True)
+        return Thumbnail(buffer.getvalue(), "image/png")
+
+
+def _make_animated_thumbnail(
+    img: Image.Image, n_frames: int, options: ThumbnailOptions
+) -> Thumbnail:
+    # Assets on disk may predate the upload-time frame caps, so check before
+    # decoding every frame.
+    if not validate_pil_image(img):
+        raise AnimationTooLarge
+
+    frames = []
+    durations = []
+    for frame_idx in range(n_frames):
+        img.seek(frame_idx)
+        # RGBA handles palette and grayscale frames properly.
+        frames.append(_shrink(img.convert("RGBA"), options))
+        # Frame duration (default 100ms if not available)
+        durations.append(img.info.get("duration", 100))
+
+    buffer = io.BytesIO()
+    frames[0].save(
+        buffer,
+        format="WEBP",
+        save_all=True,
+        append_images=frames[1:],
+        duration=durations,
+        loop=0,
+        optimize=True,
+    )
+    return Thumbnail(buffer.getvalue(), "image/webp")
+
+
+def _shrink(img: Image.Image, options: ThumbnailOptions) -> Image.Image:
+    width, height = img.size
+    return img.resize(
+        _calculate_thumbnail_dimensions(width, height, options.size, options.dimension),
+        Image.Resampling.LANCZOS,
+    )
 
 
 class AssetsThumbnailEndpoint(RestEndpoint):
@@ -271,45 +418,16 @@ class AssetsThumbnailEndpoint(RestEndpoint):
         else:
             cache_url = f"asset://{asset_path}"
 
-        cache_params = {
-            "size": size,
-            "dimension": dimension,
-            "animated": animated,
-        }
+        options = ThumbnailOptions(size, dimension, animated)
 
         # Check cache first (unless force_refresh is requested)
         cache = get_image_cache()
         if cache and not force_refresh:
-            cached_path = cache.get(cache_url, cache_params)
-            if cached_path:
-                try:
-                    # Return cached thumbnail
-                    with open(cached_path, "rb") as f:  # noqa: ASYNC230
-                        cached_data = f.read()
-
-                    # Determine content type from extension
-                    content_type = (
-                        "image/webp" if cached_path.endswith(".webp") else "image/png"
-                    )
-
-                    _LOGGER.debug(
-                        "Returning cached thumbnail for %s (size=%s, dimension=%s, animated=%s)",
-                        url_for_log(asset_path),
-                        size,
-                        dimension,
-                        animated,
-                    )
-
-                    return web.Response(
-                        body=cached_data,
-                        headers={"Content-Type": content_type},
-                    )
-                except Exception as e:  # noqa: BLE001
-                    _LOGGER.warning(
-                        "Failed to read cached thumbnail, regenerating: %s", e
-                    )
-                    # Delete corrupt cache entry and fall through to regenerate
-                    cache.delete(cache_url, cache_params)
+            cached = await asyncio.to_thread(
+                _read_cached_thumbnail, cache, cache_url, options
+            )
+            if cached:
+                return cached.response()
 
         try:
             # For URLs, fetch and cache if needed (with validation)
@@ -334,7 +452,7 @@ class AssetsThumbnailEndpoint(RestEndpoint):
                             type="error",
                         )
 
-                    abs_path = cache.get(asset_path)
+                    abs_path = await asyncio.to_thread(cache.get, asset_path)
                     if not abs_path:
                         return await self.invalid_request(
                             message=f"Failed to cache URL: {asset_path}",
@@ -352,153 +470,34 @@ class AssetsThumbnailEndpoint(RestEndpoint):
                     )
             else:
                 # Get the asset path (checks both user assets and built-in assets)
-                exists, abs_path, error = assets.get_asset_or_builtin_path(
-                    self._ledfx.config_dir, asset_path
+                exists, abs_path, error = await asyncio.to_thread(
+                    assets.get_asset_or_builtin_path,
+                    self._ledfx.config_dir,
+                    asset_path,
                 )
 
-                if not exists:
+                if not exists or abs_path is None:
                     return await self.invalid_request(
                         message=error or f"Asset not found: {asset_path}",
                         type="error",
                     )
 
-            # Open and generate thumbnail
             try:
-                with Image.open(abs_path) as img:
-                    # Check if image is animated
-                    is_animated_image = getattr(img, "is_animated", False)
-                    n_frames = getattr(img, "n_frames", 1)
+                thumbnail = await asyncio.to_thread(
+                    _make_and_cache_thumbnail,
+                    abs_path,
+                    options,
+                    cache,
+                    cache_url,
+                    replace=force_refresh,
+                )
+                return thumbnail.response()
 
-                    if animated and is_animated_image and n_frames > 1:
-                        # Assets on disk may predate the upload-time frame
-                        # caps, so check before decoding every frame.
-                        if not validate_pil_image(img):
-                            return await self.invalid_request(
-                                message="Animation exceeds frame or size limits",
-                                type="error",
-                            )
-                        # Process animated image - create WebP thumbnail
-                        frames = []
-                        durations = []
-
-                        for frame_idx in range(n_frames):
-                            img.seek(frame_idx)
-                            frame = img.copy()
-
-                            # Convert frame to RGBA for consistency
-                            # This ensures palette/grayscale frames are handled properly
-                            if frame.mode != "RGBA":
-                                frame = frame.convert("RGBA")
-
-                            # Calculate dimensions
-                            width, height = frame.size
-                            new_width, new_height = _calculate_thumbnail_dimensions(
-                                width, height, size, dimension
-                            )
-
-                            # Resize frame
-                            resized_frame = frame.resize(
-                                (new_width, new_height),
-                                Image.Resampling.LANCZOS,
-                            )
-                            frames.append(resized_frame)
-
-                            # Get frame duration (default 100ms if not available)
-                            duration = img.info.get("duration", 100)
-                            durations.append(duration)
-
-                        # Save as animated WebP
-                        buffer = io.BytesIO()
-                        frames[0].save(
-                            buffer,
-                            format="WEBP",
-                            save_all=True,
-                            append_images=frames[1:],
-                            duration=durations,
-                            loop=0,
-                            optimize=True,
-                        )
-                        buffer.seek(0)
-
-                        thumbnail_data = buffer.read()
-
-                        # Clear existing cache entry if force_refresh was requested
-                        if cache and force_refresh:
-                            cache.delete(cache_url, cache_params)
-
-                        # Cache the generated thumbnail
-                        if cache:
-                            try:
-                                cache.put(
-                                    cache_url,
-                                    thumbnail_data,
-                                    "image/webp",
-                                    params=cache_params,
-                                )
-                                _LOGGER.debug(
-                                    "Cached animated thumbnail for %s",
-                                    url_for_log(asset_path),
-                                )
-                            except Exception as e:  # noqa: BLE001
-                                _LOGGER.warning("Failed to cache thumbnail: %s", e)
-
-                        return web.Response(
-                            body=thumbnail_data,
-                            headers={"Content-Type": "image/webp"},
-                        )
-                    else:
-                        # Process static image - create PNG thumbnail
-                        # For animated images with animated=false, use first frame
-                        if is_animated_image and n_frames > 1:
-                            img.seek(0)  # Get first frame
-
-                        # Convert to RGB if necessary (handles RGBA, P, etc.)
-                        if img.mode not in ("RGB", "L"):
-                            img = img.convert("RGB")
-
-                        # Calculate thumbnail dimensions based on dimension parameter
-                        width, height = img.size
-                        new_width, new_height = _calculate_thumbnail_dimensions(
-                            width, height, size, dimension
-                        )
-
-                        # Resize image
-                        img = img.resize(
-                            (new_width, new_height), Image.Resampling.LANCZOS
-                        )
-
-                        # Save to bytes buffer as PNG
-                        buffer = io.BytesIO()
-                        img.save(buffer, format="PNG", optimize=True)
-                        buffer.seek(0)
-
-                        thumbnail_data = buffer.read()
-
-                        # Clear existing cache entry if force_refresh was requested
-                        if cache and force_refresh:
-                            cache.delete(cache_url, cache_params)
-
-                        # Cache the generated thumbnail
-                        if cache:
-                            try:
-                                cache.put(
-                                    cache_url,
-                                    thumbnail_data,
-                                    "image/png",
-                                    params=cache_params,
-                                )
-                                _LOGGER.debug(
-                                    "Cached static thumbnail for %s",
-                                    url_for_log(asset_path),
-                                )
-                            except Exception as e:  # noqa: BLE001
-                                _LOGGER.warning("Failed to cache thumbnail: %s", e)
-
-                        return web.Response(
-                            body=thumbnail_data,
-                            headers={"Content-Type": "image/png"},
-                        )
-
+            except AnimationTooLarge:
+                return await self.invalid_request(
+                    message="Animation exceeds frame or size limits",
+                    type="error",
+                )
             except Exception as e:  # noqa: BLE001
                 _LOGGER.warning(
                     "Failed to generate thumbnail for %s: %s",
