@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from ledfx.api.utils import PERMITTED_KEYS
 from ledfx.configuration.models import RESTART_FIELDS, LedFxConfig
+from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.core import LedFxCore
 from ledfx.errors import SafeMode
 from tests.test_utilities.fake_ledfx import fake_ledfx

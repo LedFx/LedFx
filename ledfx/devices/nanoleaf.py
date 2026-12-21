@@ -14,7 +14,12 @@ from pydantic import Field, TypeAdapter
 from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import TypedDict, override
 
-from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED, OutputSetting
+from ledfx.configuration.fields import (
+    X_OMIT_DEFAULT,
+    X_REQUIRED,
+    OutputSetting,
+    Secret,
+)
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.addresses import Host, address_text
@@ -275,7 +280,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         )
         port: Annotated[int, OutputSetting()] = Field(16021, description="port")
         udp_port: Annotated[int, OutputSetting()] = Field(60222, description="port")
-        auth_token: Annotated[str | None, OutputSetting()] = Field(
+        auth_token: Annotated[str | None, Secret(), OutputSetting()] = Field(
             None, description="Auth token", json_schema_extra={X_OMIT_DEFAULT: True}
         )
         sync_mode: Annotated[Literal["TCP", "UDP"], OutputSetting()] = Field(

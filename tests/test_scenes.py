@@ -31,6 +31,7 @@ class _DummyVirtual:
     def __init__(self, virtual_id, effect=None):
         self.id = virtual_id
         self.active_effect = effect
+        self.active = effect is not None
 
 
 class _DummyEffect:

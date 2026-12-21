@@ -6,7 +6,6 @@ from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.api.jsonutil import dumps
-from ledfx.api.utils import PERMITTED_KEYS
 from ledfx.configuration.models import (
     AudioAnalysisConfig,
     AudioInputConfig,
@@ -16,6 +15,7 @@ from ledfx.configuration.models import (
     VirtualConfig,
     WledPreferences,
 )
+from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.configuration.schema import legacy_schema
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
 

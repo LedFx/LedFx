@@ -124,7 +124,7 @@ At scene activation time, the preset is resolved from the specified effect type'
 A scene is considered `active` when all virtuals in the scene match their expected state based on their action type:
 
 - **`action: "ignore"`**: Always matches (virtual is skipped in comparison)
-- **`action: "stop"`**: Matches when the virtual has no active effect
+- **`action: "stop"`**: Matches when the virtual shows no effect: it has none, it is switched off, or its effect is only fading out
 - **`action: "forceblack"`**: Matches when the virtual has a Single Color effect with black (#000000)
 - **`action: "activate"`**: Matches when the virtual has the specified effect type and configuration
   - For explicit `config`: Current effect config must match the specified config
@@ -138,11 +138,13 @@ If any virtual differs from its expected state based on the action, `active` ret
 **Examples:**
 
 - Scene with `action: "ignore"` on a virtual is always active regardless of the virtual's current state
-- Scene with `action: "stop"` is active only when the virtual has no effect running
+- Scene with `action: "stop"` is active only when the virtual has no effect running, or is switched off. Pausing all virtuals doesn't switch them off
 - Scene with `action: "forceblack"` is active only when the virtual shows black (Single Color #000000)
 - Scene with `action: "activate"` and preset is active when the virtual's effect matches the resolved preset configuration
 
 If any virtual referenced in the scene no longer exists, the scene is not active.
+
+More than one scene can be active. A virtual that is switched off keeps its effect, so it matches both a scene that starts that effect and a scene that stops it. Only `stop` looks at whether the virtual is on: two virtuals that share pixels can't both be on, so a scene that starts both would otherwise never be active.
 
 ---
 
