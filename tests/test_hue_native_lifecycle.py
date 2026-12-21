@@ -135,6 +135,9 @@ class FakeBridge:
         # Zone actions are answered with errors, or refused (HTTP 403).
         self.reject_zone_actions = False
         self.refuse_zone_actions = False
+        # The name of a zone another app streams to, if any: the bridge
+        # then answers every start with errors.
+        self.busy_zone: str | None = None
         self.start_entered = threading.Event()
         self._start_released = threading.Event()
         self._start_released.set()
@@ -216,8 +219,8 @@ class FakeBridge:
             return reply([])
         if self.refuse_zone_actions:
             return reply({}, status=403)
-        if self.reject_zone_actions:
-            return reply({"errors": [{"description": "zone in use"}]})
+        if self.reject_zone_actions or (action == "start" and self.busy_zone):
+            return reply({"errors": [{"description": "refused"}]})
         if action == "stop" and self.failing_stops > 0:
             self.failing_stops -= 1
             raise requests.ConnectTimeout("bounded stop")
@@ -236,7 +239,12 @@ class FakeBridge:
             return reply({}, headers={"hue-application-id": identity})
         if path == "clip/v2/resource/entertainment_configuration":
             zones = [
-                {"id": zone_id(name), "id_v1": "/groups/1", "metadata": {"name": name}}
+                {
+                    "id": zone_id(name),
+                    "id_v1": "/groups/1",
+                    "metadata": {"name": name},
+                    "status": "active" if name == self.busy_zone else "inactive",
+                }
                 for name in self.zone_names
             ]
             return reply({"data": zones})
@@ -670,6 +678,31 @@ async def test_a_retried_stop_the_core_cancels_uses_all_its_tries(
     with pytest.raises(asyncio.CancelledError):
         await stopping
     assert bridge.actions() == ["start", "stop", "stop", "stop", "stop"]
+
+
+@pytest.mark.parametrize("busy_zone", ["Room", "Kitchen"])
+async def test_a_zone_start_refused_while_another_app_streams_is_retried(
+    bridge: FakeBridge,
+    senders: FakeSenders,
+    monkeypatch: pytest.MonkeyPatch,
+    busy_zone: str,
+) -> None:
+    """Whichever of its zones the app uses: a bridge streams a limited
+    number of zones at once."""
+    use_fast_retries(monkeypatch)
+    bridge.zone_names = ["Room", "Kitchen"]
+    device = HueDevice(device_context(), config())
+    bridge.busy_zone = busy_zone
+    device.activate()
+    await settle(device)
+    assert not device.online and senders.built == []
+    assert "stop" not in bridge.actions(), "the zone is the other app's"
+    bridge.busy_zone = None
+    async with asyncio.timeout(REOPEN_TIMEOUT_S):
+        while not device.online:
+            await asyncio.sleep(0.01)
+    assert streaming_to(device, senders) is senders.built[0]
+    await device.async_shutdown()
 
 
 @pytest.mark.parametrize("refusal", ["errors", "forbidden"])
