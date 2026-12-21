@@ -361,6 +361,22 @@ class TestNowPlayingServiceSetArtworkBytes:
         assert time.monotonic() - started < 3
         assert "Not done within 0.3 s" in caplog.text
 
+    def test_a_start_removes_what_a_killed_ledfx_left(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        assert ledfx.config_dir is not None
+        config_dir = Path(ledfx.config_dir)
+        (config_dir / "config.json").write_text("{}")
+        before = set(config_dir.iterdir())
+        prepared = service.prepare_artwork("sendspin", _make_test_png(), "image/png")
+        assert prepared is not None and prepared.staging  # nothing discards it
+        (leftover,) = set(config_dir.iterdir()) - before - {config_dir / "assets"}
+
+        NowPlayingService(ledfx)
+
+        assert not leftover.exists()
+        assert before <= set(config_dir.iterdir())
+
     @pytest.mark.parametrize("fail_copy", [False, True])
     def test_assets_on_separate_mount(self, service, fail_copy):
         service.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))

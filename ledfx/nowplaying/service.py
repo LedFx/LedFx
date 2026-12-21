@@ -14,6 +14,7 @@ import shutil
 import tempfile
 import time
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 from PIL import Image
 from pydantic import ValidationError
@@ -90,8 +91,19 @@ _EXTENSION_MAP = {
 _NOW_PLAYING_ASSET_DIR = "now_playing"
 # Fixed base filename for the single artwork file
 _ARTWORK_FILENAME = "now_playing"
+# A cover is prepared in a folder of this name in the config folder, on the
+# same disk as the assets as a rule, so publishing it is a rename.
+_STAGING_PREFIX = ".now_playing_"
+
 # A cover is worth this long: the next one waits for it.
 ARTWORK_DOWNLOAD_SECONDS = 10.0
+
+
+def _remove_leftover_staging(config_dir: str | None) -> None:
+    """A LedFx killed while it prepared a cover left its folder behind."""
+    if config_dir:
+        for leftover in Path(config_dir).glob(f"{_STAGING_PREFIX}*"):
+            shutil.rmtree(leftover, ignore_errors=True)
 
 
 @dataclass
@@ -118,6 +130,8 @@ class NowPlayingService:
     def __init__(self, ledfx):
         self._ledfx = ledfx
         self._state = NowPlayingState()
+
+        _remove_leftover_staging(getattr(ledfx, "config_dir", None))
 
         # Load persisted configuration
         self._config = ledfx.config.now_playing.model_dump()
@@ -353,7 +367,9 @@ class NowPlayingService:
                 pass
             # Repair the backing file without re-extracting the palette:
             # extraction includes timing data and would emit a spurious change.
-            staging = tempfile.TemporaryDirectory(dir=config_dir)
+            staging = tempfile.TemporaryDirectory(
+                prefix=_STAGING_PREFIX, dir=config_dir
+            )
             saved, path, _ = save_asset(
                 staging.name,
                 self._get_artwork_relative_path(content_type),
@@ -366,7 +382,7 @@ class NowPlayingService:
                 return None
             return PreparedArtwork(replace(current, url=url), staging, path)
         # The assets API lists and accepts writes anywhere under assets/.
-        staging = tempfile.TemporaryDirectory(dir=config_dir)
+        staging = tempfile.TemporaryDirectory(prefix=_STAGING_PREFIX, dir=config_dir)
         staged_path, gradients, width, height = self._store_artwork(
             data, content_type, config_dir=staging.name
         )
