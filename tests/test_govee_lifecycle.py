@@ -12,7 +12,8 @@ import numpy as np
 import pytest
 from typing_extensions import override
 
-from ledfx.devices.govee import Govee
+from ledfx.devices.govee import Govee, GoveeOutput
+from ledfx.devices.session_watch import SessionAnswer
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import settle
@@ -218,6 +219,22 @@ async def test_a_govee_whose_frame_finds_no_room_to_be_sent_stays_open() -> None
         assert device.online
         assert sockets.shared.releases == 0
         await device.async_shutdown()
+
+
+class FullSocket(FakeGoveeSocket):
+    """Has room for a packet only when the sender waits for it."""
+
+    @override
+    def sendto(self, data: bytes, address: tuple[str, int], timeout: float = 0) -> None:
+        if timeout <= 0:
+            raise BlockingIOError("no room")
+        super().sendto(data, address, timeout)
+
+
+async def test_a_status_question_waits_for_room_to_be_sent() -> None:
+    """Else a Govee would seem away while packets for another pile up."""
+    output = GoveeOutput(FullSocket(), "127.0.0.1", stretch_to_fit=False)
+    assert output.ask_whether_it_is_on() is SessionAnswer.MAY_STREAM
 
 
 async def test_a_govee_whose_streaming_command_cannot_be_sent_is_not_online() -> None:

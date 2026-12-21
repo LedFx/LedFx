@@ -3,6 +3,7 @@ took it over) takes frames and shows none of them. SessionWatch notices, and
 the output is opened again."""
 
 import asyncio
+import logging
 import threading
 from collections.abc import AsyncIterator, Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -54,6 +55,13 @@ def fast_checks(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ledfx.devices.session_watch.CHECK_PERIOD_S", 0.02)
     monkeypatch.setattr("ledfx.devices.session_watch.ASK_AGAIN_S", 0.01)
     use_fast_retries(monkeypatch)
+
+
+@pytest.fixture(autouse=True)
+def log_every_step(caplog: pytest.LogCaptureFixture) -> None:
+    """So that a failure shows each request and retry: a retry that fails is
+    logged at debug only."""
+    caplog.set_level(logging.DEBUG)
 
 
 async def wait_until(condition: Callable[[], bool]) -> None:
