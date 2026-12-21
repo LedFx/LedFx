@@ -110,14 +110,12 @@ def test_a_restless_song_flashes_large_areas_at_most_three_times_a_second(
     assert 1 <= most <= 3
 
 
-@pytest.mark.parametrize("name", STYLES)
-def test_the_drop_is_brighter_than_the_build_and_hits_the_whole_strip(
-    monkeypatch: pytest.MonkeyPatch, name: str
-) -> None:
-    """Thirty seconds at 128 bpm up to a drop that lands right after a beat; the
-    kicks after it are not held back for that beat."""
+def _up_to_a_drop(
+    monkeypatch: pytest.MonkeyPatch, name: str, beat_blocks: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """A 64-beat build, and four beats or two seconds of the drop that lands right
+    after its last one: the frames of each, 60 a second."""
     effect = make_effect(monkeypatch, 256, build_style=name)
-    beat_blocks = 28
 
     def rising(i: int) -> SimpleNamespace:
         on = i % beat_blocks < 4
@@ -130,12 +128,31 @@ def test_the_drop_is_brighter_than_the_build_and_hits_the_whole_strip(
         on = i % beat_blocks == 0
         return make_data(DROP if i else HIT, beat=on, kick=on)
 
-    build = np.array(play(effect, 64 * beat_blocks + 1, rising))
-    drop = np.array(play(effect, 120, dropped))
+    build = play(effect, 64 * beat_blocks + 1, rising)
+    drop = play(effect, max(120, 4 * beat_blocks), dropped)
+    return np.array(build), np.array(drop)
+
+
+@pytest.mark.parametrize("beat_blocks", [21, 24, 28, 30])  # 171 to 120 bpm
+@pytest.mark.parametrize("name", STYLES)
+def test_the_drop_is_brighter_than_the_build_and_hits_the_whole_strip(
+    monkeypatch: pytest.MonkeyPatch, name: str, beat_blocks: int
+) -> None:
+    build, drop = _up_to_a_drop(monkeypatch, name, beat_blocks)
     assert (drop[0].min(-1) > 200).all()  # all of it white, a frame after a beat
     # the LED level, two seconds each side: the rig's "drop impact"
-    before, after = (x.max(-1).mean() / 255 for x in (build[-120:], drop))
+    before, after = (x.max(-1).mean() / 255 for x in (build[-120:], drop[:120]))
     assert after > before
-    kicks = drop.max(-1).mean(1).reshape(-1)[: 4 * beat_blocks]
-    peaks = [kicks[k * beat_blocks :][:6].max() for k in range(1, 4)]
+
+
+# 180 to 80 bpm
+@pytest.mark.parametrize("beat_blocks", [20, 21, 24, 26, 28, 30, 36, 45])
+@pytest.mark.parametrize("name", STYLES)
+def test_the_build_leaves_the_drop_all_its_kicks(
+    monkeypatch: pytest.MonkeyPatch, name: str, beat_blocks: int
+) -> None:
+    """FlashGuard would hold a kick back if the style had just used up its flash."""
+    _, drop = _up_to_a_drop(monkeypatch, name, beat_blocks)
+    level = drop.max(-1).mean(1)
+    peaks = [level[k * beat_blocks :][:6].max() for k in range(1, 4)]
     assert min(peaks) > 0.7 * max(peaks)

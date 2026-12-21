@@ -3,6 +3,7 @@ output on the loop, and a lost serial port reopens with backoff."""
 
 import asyncio
 import logging
+import threading
 from unittest.mock import patch
 
 import numpy as np
@@ -11,6 +12,7 @@ import serial
 
 from ledfx.devices.adalight import AdalightDevice
 from ledfx.devices.dummy import DummyDevice
+from ledfx.devices.output_supervisor import OpenAttempt
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import settle
 
@@ -139,6 +141,32 @@ async def test_a_lost_serial_port_is_reopened() -> None:
     assert device.is_active() and len(ports.opened) == 2
     assert ports.opened[1].is_open
     await device.async_shutdown()
+
+
+async def test_a_port_whose_open_is_cancelled_is_closed() -> None:
+    """The core cancels every task still running once its wait for the
+    devices is over: a port that opens after that has nothing to own it."""
+    device = adalight()
+    ports = LoopbackPorts()
+    opening, let_it_open = threading.Event(), threading.Event()
+
+    def open_slowly(
+        port: str, baudrate: int, write_timeout: float | None = None
+    ) -> serial.SerialBase:
+        opening.set()
+        assert let_it_open.wait(2), "the test did not let the port open"
+        return ports.open(port, baudrate, write_timeout)
+
+    with patch("serial.Serial", side_effect=open_slowly):
+        opened = asyncio.create_task(
+            device._connect(OpenAttempt(device._supervisor.config_ticket()))
+        )
+        assert await asyncio.to_thread(opening.wait, 2)
+        opened.cancel()
+        let_it_open.set()
+        with pytest.raises(asyncio.CancelledError):
+            await opened
+    assert not ports.opened[0].is_open
 
 
 async def test_a_missing_serial_port_takes_the_device_offline_and_is_retried() -> None:

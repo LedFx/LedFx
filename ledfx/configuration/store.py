@@ -32,6 +32,11 @@ CONFIG_FILE_NAME = "config.json"
 QUARANTINE_FILE_NAME = "config.quarantine.jsonl"
 SAVE_DELAY_SECONDS = 1.0
 
+# Text that was cut in the middle of an emoji holds half of it, which UTF-8 has
+# no bytes for. Python then writes "\ud83d", which is also how JSON spells it,
+# so it reads back the same.
+_HALF_AN_EMOJI_AS_JSON = "backslashreplace"
+
 BACKUP_REASONS = {
     "DECODE": "config.json is not valid JSON.",
     "OSERROR": "config.json could not be read.",
@@ -281,6 +286,7 @@ class ConfigStore:
                 os.path.join(self.config_dir, QUARANTINE_FILE_NAME),
                 "a",
                 encoding="utf-8",
+                errors=_HALF_AN_EMOJI_AS_JSON,
             ) as file:
                 file.write(json.dumps(record, ensure_ascii=False, default=repr) + "\n")
         except OSError as err:
@@ -345,7 +351,9 @@ class ConfigStore:
                 dir=self.config_dir, prefix=".config.", suffix=".tmp"
             )
             try:
-                with os.fdopen(fd, "w", encoding="utf-8") as file:
+                with os.fdopen(
+                    fd, "w", encoding="utf-8", errors=_HALF_AN_EMOJI_AS_JSON
+                ) as file:
                     file.write(text)
                     file.flush()
                     os.fsync(file.fileno())
