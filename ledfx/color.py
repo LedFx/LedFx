@@ -283,11 +283,12 @@ def parse_color(color: str | list[int] | tuple[int, ...]) -> RGB:
         # Try to find the color in the pre-defined dict
         if color in LEDFX_COLORS:
             color = LEDFX_COLORS[color]
-        # Try to parse it as a HEX (with or without alpha)
+        # Try to parse it as a HEX. The short form has one digit per channel,
+        # which counts twice, as in CSS: #abc is #aabbcc.
         if color.startswith("#"):
             color = color.strip("#")
-            # return RGB(*int(color, 16).to_bytes(len(color) // 2, "big"))
-            return RGB(*int(color, 16).to_bytes(3, "big"))
+            digits = "".join(d + d for d in color) if len(color) == 3 else color
+            return RGB(*int(digits, 16).to_bytes(3, "big"))
         # Failing that, try to parse it using ImageColor
         return RGB(*ImageColor.getrgb(color))
     # OverflowError: a hex value too long for three bytes (#1000000).
