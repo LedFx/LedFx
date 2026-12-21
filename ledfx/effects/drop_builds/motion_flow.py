@@ -16,19 +16,20 @@ WAVES_WOUND = 3.5  # and at the end of a build
 FRONT = 0.06  # how much of a wave is its rising front
 TAIL = 0.7  # and how its tail fades: under 1 stays bright longer
 LOW = 0.12  # how bright the strip stays between the crests
+LOW_WOUND = 0.5  # and at the end of a build
 REACH = 0.9  # how far out the waves come from when the music is at its quietest
 CORE = 0.4  # and at the end of a build: squeezed into the middle
 REACH_S = 0.6  # the lit part grows and shrinks over this long
 WIND_S = 20.0  # a build winds up over no less than this, so a long one keeps going
 UNWIND_S = 8.0  # and lets go this slowly, holding over a gap before the drop
-DIMMED = 0.25  # how much dimmer the waves are at the end of a build
+DIMMED = 0.35  # how much dimmer the waves are at the end of a build
 LEVEL_RELEASE_S = 0.25  # the waves' brightness falls back this slowly
 ACCENT = 0.25  # the music jumping this far over its level is an accent,
 ACCENT_S = 0.15  # which sends in a bright stretch this long
 STRONG_GAP_S = 0.53  # full pulses are this far apart: two flashes a second
 STRONG = 0.45  # how much of the brightness a full pulse adds, gone by the next beat
 SPARED = 0.8  # and how much less at the end of a build: the drop needs the flashes
-WEAK = 0.06  # and a beat between: too little to count as a flash
+WEAK = 0.1  # and a beat between: too little to count as a flash
 MIN_LEVEL = 0.01  # a melbank under this is silence
 PAST = 400  # audio blocks of loudness and hue the waves carry in
 
@@ -52,6 +53,7 @@ class Style(BuildStyle):
         self.balance = 0.5  # the spectral balance: 0 all bass, 1 all highs
         self.usual_balance = 0.5  # and over the last few seconds
         self.accent = 0.0  # 1 on an accent, fading over ACCENT_S
+        self.full = STRONG  # how much a full pulse adds now
         self.pulse = 0.0  # how much the last beat's pulse added
         self.pulse_t = -9.0  # and when
         self.period = 0.5
@@ -64,8 +66,8 @@ class Style(BuildStyle):
         self.now = now
         if block.beat:
             every = int(np.ceil(STRONG_GAP_S / period))  # each beat, or each second one
-            full = STRONG * (1 - SPARED * self.wind)
-            self.pulse = full if block.beats % every == 0 else WEAK
+            self.full = STRONG * (1 - SPARED * self.wind)
+            self.pulse = self.full if block.beats % every == 0 else WEAK
             self.pulse_t, self.period = now, period
         self.wind = max(
             min(block.build, self.wind + dt / WIND_S), self.wind - dt / UNWIND_S
@@ -110,9 +112,10 @@ class Style(BuildStyle):
         came_in = flow - waves * (1 - np.minimum(u, 1))
         loud = np.interp(came_in, self.past[0], self.past[1])
         hue = np.interp(came_in, self.past[0], self.past[2])
-        value = (LOW + (1 - LOW) * crest) * (0.75 + 0.25 * loud)
+        low = LOW + (LOW_WOUND - LOW) * r
+        value = (low + (1 - low) * crest) * (0.75 + 0.25 * loud)
         left = float(np.clip(1 - (now - self.pulse_t) / (0.8 * self.period), 0, 1))
-        value *= (1 - STRONG + self.pulse * left) * inside * self.playing
+        value *= (1 - self.full + self.pulse * left) * inside * self.playing
         value *= 1 - DIMMED * r  # room for the drop to be the brighter
         # the crests whiten as the build winds up
         return hsv_to_rgb_vect(hue % 1.0, 1 - 0.6 * r**2 * crest, np.clip(value, 0, 1))
