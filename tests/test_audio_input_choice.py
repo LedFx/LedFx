@@ -1,0 +1,283 @@
+"""The chosen audio input is stored with its id, and found again by it."""
+
+import json
+from collections.abc import Iterator, Mapping
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from ledfx.api.config import ConfigEndpoint
+from ledfx.audio_inputs import input_id
+from ledfx.configuration.models import AudioConfig
+from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx.errors import Invalid
+from ledfx.events import BaseConfigUpdateEvent
+from tests.test_audio_config_change_stream import a_core
+from tests.test_portaudio_restart import (
+    FakePortAudio,
+    listen,
+    open_devices,
+    portaudio,
+)
+from tests.test_utilities.fake_ledfx import fake_ledfx
+
+__all__ = ["portaudio"]  # a fixture
+
+MIC = "Windows WASAPI: USB Microphone"
+LINE = "Windows WASAPI: Line in"
+CARD = "ALSA: HDA Intel PCH: ALC257 Analog"
+USB = "ALSA: USB Audio Device: - "
+
+
+@pytest.fixture(autouse=True)
+def stream_closed_after() -> Iterator[None]:
+    """Choosing a Sendspin server opens a stream when always-on is set."""
+    yield
+    AudioInputSource.deactivate()
+
+
+def list_devices(monkeypatch: pytest.MonkeyPatch, names: Mapping[int, str]) -> None:
+    def input_devices() -> dict[int, str]:
+        return dict(names)
+
+    monkeypatch.setattr(AudioInputSource, "input_devices", staticmethod(input_devices))
+
+
+def first() -> int:
+    """The default device's index."""
+    return 0
+
+
+def core_with(audio: Mapping[str, object]) -> MagicMock:
+    core = fake_ledfx({})
+    core.config.audio = AudioConfig.model_validate(dict(audio))
+    return core
+
+
+def started_source(core: MagicMock) -> AudioAnalysisSource:
+    """The core's source, started as a first audio effect does."""
+    source = core.audio_service.start_source()
+    assert isinstance(source, AudioAnalysisSource)
+    return source
+
+
+def test_choosing_an_input_in_v1_stores_its_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    list_devices(monkeypatch, {0: MIC, 1: LINE, 4: MIC})
+    core = core_with({})
+    core.audio_service.select_device(4)
+    assert core.config.audio.audio_device_name == MIC
+    assert core.config.audio.audio_device_id == input_id(MIC, 2)
+    assert core.audio_service.chosen_input_id() == input_id(MIC, 2)
+
+
+def test_changing_the_input_in_the_settings_stores_its_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    list_devices(monkeypatch, {0: MIC, 1: LINE, 4: MIC})
+    core = core_with({})
+    core.settings.update({"audio": {"audio_device": 4}})
+    assert core.config.audio.audio_device_id == input_id(MIC, 2)
+
+    core.settings.update({"audio": {"min_volume": 0.3}})
+    assert core.config.audio.audio_device_id == input_id(MIC, 2)
+
+
+def test_v1s_event_of_a_change_does_not_show_the_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    list_devices(monkeypatch, {0: MIC})
+    core = core_with({})
+    core.events = MagicMock()
+    core.settings.update({"audio": {"audio_device": 0}})
+    (event,) = [
+        call.args[0]
+        for call in core.events.fire_event.call_args_list
+        if isinstance(call.args[0], BaseConfigUpdateEvent)
+    ]
+    assert event.config == {"audio": {"audio_device": 0, "audio_device_name": MIC}}
+
+
+def test_a_client_of_v1_cannot_set_the_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    list_devices(monkeypatch, {0: MIC})
+    with pytest.raises(Invalid):
+        core_with({}).settings.update({"audio": {"audio_device_id": input_id(MIC)}})
+
+
+def test_the_second_of_two_equal_inputs_is_found_after_a_shift(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The index it had now belongs to the first."""
+    list_devices(monkeypatch, {0: LINE, 1: MIC, 2: MIC, 3: "MME: Other"})
+    core = core_with({})
+    core.audio_service.select_device(2)
+    list_devices(monkeypatch, {1: LINE, 2: MIC, 3: MIC})
+    assert started_source(core)._config.audio_device == 3
+
+
+def test_a_card_is_found_when_another_took_its_number(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    list_devices(monkeypatch, {0: f"{CARD} (hw:0,0)", 1: f"{USB}(hw:1,0)"})
+    core = core_with({})
+    core.audio_service.select_device(1)
+    list_devices(monkeypatch, {0: f"{USB}(hw:0,0)", 1: f"{CARD} (hw:1,0)"})
+    assert started_source(core)._config.audio_device == 0
+
+
+def plug_in(portaudio: FakePortAudio, core: MagicMock, *names: str) -> None:
+    """These are the devices now, and LedFx hears of it."""
+    portaudio.plugged_in = list(names)
+    core.audio_service.handle_device_list_change()
+
+
+def listening_to(portaudio: FakePortAudio, index: int, *names: str) -> MagicMock:
+    """A core that listens to the input with this index, chosen in v1."""
+    core = a_core(always_on=False, audio=AudioConfig())
+    portaudio.plugged_in = list(names)
+    assert AudioInputSource.restart_portaudio(core)
+    core.audio_service.select_device(index)
+    listen(core)
+    assert open_devices(portaudio) == [names[index]]
+    return core
+
+
+def test_an_equal_card_that_comes_does_not_replace_the_chosen_one(
+    portaudio: FakePortAudio,
+) -> None:
+    """It gets the lower card number, and with it the first id."""
+    usb_a, usb_b = "USB Audio: - (hw:1,0)", "USB Audio: - (hw:2,0)"
+    core = listening_to(portaudio, 0, usb_b)
+
+    plug_in(portaudio, core, usb_a, usb_b)
+    assert open_devices(portaudio) == [usb_b]
+    assert core.audio_service.chosen_input_id() == input_id(f"ALSA: {usb_b}", 2)
+
+    plug_in(portaudio, core, usb_b)
+    assert open_devices(portaudio) == [usb_b]
+    assert core.audio_service.chosen_input_id() == input_id(f"ALSA: {usb_b}")
+
+
+def test_the_second_of_three_equal_cards_stays_when_the_first_goes(
+    portaudio: FakePortAudio,
+) -> None:
+    cards = [f"USB Audio: - (hw:{number},0)" for number in (1, 2, 3)]
+    core = listening_to(portaudio, 1, *cards)
+    plug_in(portaudio, core, *cards[1:])
+    assert open_devices(portaudio) == [cards[1]]
+
+
+def test_a_card_that_took_the_stored_number_does_not_replace_the_chosen_one(
+    portaudio: FakePortAudio,
+) -> None:
+    """The card had number 2 when it was chosen, and has number 1 since LedFx
+    started."""
+    first, second = "USB Audio: - (hw:1,0)", "USB Audio: - (hw:2,0)"
+    portaudio.plugged_in = [first]
+    chosen = AudioConfig(
+        audio_device=0,
+        audio_device_name=f"ALSA: {second}",
+        audio_device_id=input_id(f"ALSA: {second}"),
+    )
+    core = a_core(always_on=False, audio=chosen)
+    assert AudioInputSource.restart_portaudio(core)
+    listen(core)
+
+    plug_in(portaudio, core, first, second)
+
+    assert open_devices(portaudio) == [first]
+
+
+def test_the_second_of_two_equal_inputs_is_found_after_a_hotplug(
+    portaudio: FakePortAudio,
+) -> None:
+    core = listening_to(portaudio, 1, "mic", "mic")
+    plug_in(portaudio, core, "line", "mic", "mic")
+    assert core.config.audio.audio_device == 2
+
+
+async def test_v1s_config_does_not_show_the_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    list_devices(monkeypatch, {0: MIC})
+    core = core_with({})
+    core.audio_service.select_device(0)
+    request = MagicMock(json=AsyncMock(return_value="audio"))
+    response = await ConfigEndpoint(core).get(request)
+    assert response.text is not None
+    audio = json.loads(response.text)["audio"]
+    assert audio["audio_device_name"] == MIC
+    assert "audio_device_id" not in audio
+
+
+def test_a_config_from_before_the_ids_gets_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its index tells equal names apart."""
+    list_devices(monkeypatch, {0: MIC, 1: MIC})
+    core = core_with({"audio_device": 1, "audio_device_name": MIC})
+    assert core.audio_service.chosen_input_id() == input_id(MIC, 2)
+    started_source(core)
+    assert core.config.audio.audio_device == 1
+    assert core.config.audio.audio_device_id == input_id(MIC, 2)
+
+
+def test_a_config_with_only_an_index_has_a_chosen_input(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    list_devices(monkeypatch, {0: LINE, 1: MIC})
+    service = core_with({"audio_device": 1}).audio_service
+    assert service.chosen_input_id() == input_id(MIC)
+
+
+def test_a_substitute_does_not_replace_the_choice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    list_devices(monkeypatch, {0: LINE, 1: MIC})
+    core = core_with({})
+    core.audio_service.select_device(1)
+    list_devices(monkeypatch, {0: LINE})
+    monkeypatch.setattr(AudioInputSource, "default_device_index", staticmethod(first))
+    source = started_source(core)
+    assert source._config.audio_device == 0
+    assert core.config.audio.audio_device_name == MIC
+    assert core.config.audio.audio_device_id == input_id(MIC)
+    assert core.audio_service.chosen_input_id() == input_id(MIC)
+
+
+@pytest.mark.parametrize("new", ["SENDSPIN: two", "SENDSPIN: one more"])
+def test_a_new_sendspin_server_does_not_replace_the_chosen_one(
+    monkeypatch: pytest.MonkeyPatch, new: str
+) -> None:
+    """It gets the index of the chosen one, which was removed."""
+    chosen = "SENDSPIN: one"
+    list_devices(monkeypatch, {0: LINE, 2: chosen})
+    core = core_with({})
+    core.audio_service.select_device(2)
+    list_devices(monkeypatch, {0: LINE, 2: new})
+    assert core.audio_service.chosen_input_id() == input_id(chosen)
+
+    source = started_source(core)
+
+    assert source.get_device_index_by_name(chosen) == -1
+    assert core.config.audio.audio_device_name == chosen
+    assert core.config.audio.audio_device_id == input_id(chosen)
+    assert core.audio_service.chosen_input_id() == input_id(chosen)
+
+
+def test_an_index_alone_chooses_nothing_with_only_sendspin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ledfx.audio_service.SENDSPIN_ONLY", True)
+    list_devices(monkeypatch, {0: "SENDSPIN: one"})
+    assert core_with({"audio_device": 0}).audio_service.chosen_input_id() is None
+
+
+def test_nothing_chosen(monkeypatch: pytest.MonkeyPatch) -> None:
+    list_devices(monkeypatch, {0: MIC})
+    assert core_with({}).audio_service.chosen_input_id() is None
+    assert AudioInputSource.find_stored_input("", None, 0) is None
+
+
+def test_an_input_by_its_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    list_devices(monkeypatch, {0: LINE, 3: MIC})
+    service = core_with({}).audio_service
+    assert service.input_by_id(input_id(MIC)).index == 3
+    with pytest.raises(Invalid) as refused:
+        service.input_by_id("inp_0000000000", loc=("body", "audio"))
+    assert refused.value.loc == ("body", "audio")

@@ -312,6 +312,9 @@ class Virtual:
         # in, +ve mean fading out
         self.fade_timer = 0
         self._segments = []
+        # Whether these are the whole of the device this is the own virtual of,
+        # by the size it had when they were set (VirtualManager.fit_to_device).
+        self.spans_own_device = False
         self._calibration = False
         self._hl_state = False
         self._hl_device = None
@@ -335,6 +338,22 @@ class Virtual:
         self._color_override_frame: np.ndarray | None = None
         # For gradient overrides: 1024-entry LUT sampled by per-pixel hue.
         self._color_override_lut: np.ndarray | None = None
+        # The override of follow_color, which the next frame takes up. Written
+        # on the loop only.
+        self._followed_color: str | None = None
+
+        # DMX wash takeover (fixture mode): when set, the assembled frame is
+        # fully replaced by this solid colour (3 floats, 0-255) before flush, so
+        # the virtual behaves like a dumb DMX wash fixture. The running effect is
+        # suppressed (not removed) and is revealed again the moment the takeover
+        # is cleared. Driven externally (e.g. the DMX input integration).
+        # Replaced whole, never changed, so it needs no lock.
+        self._dmx_wash: np.ndarray | None = None
+
+        # DMX pause (device-level mute): when True, the DMX input integration
+        # must not apply any mapping (wash, color, or venue-trigger override)
+        # to this virtual. Stored in its entry, as "active" is.
+        self._dmx_paused: bool = False
 
         self._debug_flush_total = 0.0
         self._debug_last_report = time.perf_counter()
@@ -524,6 +543,7 @@ class Virtual:
 
                 mode = self._config.transition_mode
                 self.frame_transitions = self.transitions[mode]
+            self.spans_own_device = self._is_on_whole_own_device()
             # Update internal config with new segment if it exists, device creation only substantiates this later, so we need the test
             entry = self.entry
             if entry is not None:
@@ -539,6 +559,17 @@ class Virtual:
             self._ledfx.events.fire_event(
                 ResourceChangedEvent(Resource.VIRTUAL, self.id)
             )
+
+    def _is_on_whole_own_device(self) -> bool:
+        if len(self._segments) != 1:
+            return False
+        device_id, start_pixel, end_pixel, _invert = self._segments[0]
+        device = self._ledfx.devices.get(device_id)
+        return (
+            device is not None
+            and device_id == self.is_device
+            and (start_pixel, end_pixel) == (0, device.pixel_count - 1)
+        )
 
     def _compile_device_remap(self):
         """
@@ -794,6 +825,7 @@ class Virtual:
            - Fires a VirtualUpdateEvent to notify listeners of the updated frame.
            - Releases the lock.
            - Deactivates the virtual device.
+        A virtual that is off already only loses its effect, and says so.
         """
         # Little tricky logic here - we need to clear the active effect and
         # transition effect before we flush the frame, but we need to flush
@@ -804,12 +836,18 @@ class Virtual:
 
         assembled_frame = None
         with self.lock:
+            # Not a DummyEffect: clear_effect has told of the one it faded out.
+            had_effect = isinstance(self._active_effect, Effect)
             self.clear_active_effect()
             self.clear_transition_effect()
             if self._active:
                 assembled_frame = np.zeros((self.pixel_count, 3))
                 self.flush(assembled_frame)
                 self._fire_update_event(assembled_frame)
+            elif had_effect:
+                self._ledfx.events.fire_event(
+                    ResourceChangedEvent(Resource.VIRTUAL, self.id)
+                )
 
         # Deactivate the device - this requires the thread lock
         # Hence why we do it outside of the lock and after the frame is cleared
@@ -919,7 +957,7 @@ class Virtual:
     def color_override(self) -> str | None:
         """The colour or gradient this virtual shows in place of its
         effect's own, or None."""
-        return self._color_override
+        return self._followed_color or self._color_override
 
     def set_color_override(self, color_or_gradient: str):
         """Activate a persistent colour override on this virtual.
@@ -932,7 +970,8 @@ class Virtual:
         using a luminance-preserving tint.
         """
         with self.lock:
-            changed = self._color_override != color_or_gradient
+            changed = self.color_override != color_or_gradient
+            self._followed_color = None
             self._color_override = color_or_gradient
             self._apply_color_override_to_effect()
         if changed:
@@ -945,7 +984,8 @@ class Virtual:
         from ledfx.effects.gradient import GradientEffect
 
         with self.lock:
-            changed = self._color_override is not None
+            changed = self.color_override is not None
+            self._followed_color = None
             self._color_override = None
             self._color_override_frame = None
             self._color_override_lut = None
@@ -955,6 +995,55 @@ class Virtual:
             self._ledfx.events.fire_event(
                 ResourceChangedEvent(Resource.VIRTUAL, self.id)
             )
+
+    def follow_color(self, color: str) -> None:
+        """Loop only: set_color_override for a colour that changes many times
+        a second, such as live DMX. The next frame takes it up, so this never
+        waits for a frame that is being rendered. It tells that the virtual
+        changed when it had no override, but not of every shade."""
+        was_off = self.color_override is None
+        self._followed_color = color
+        if was_off:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, self.id)
+            )
+
+    def _take_up_followed_color(self) -> None:
+        """Inside self.lock, before a frame."""
+        color = self._followed_color
+        if color is not None and color != self._color_override:
+            self._color_override = color
+            self._apply_color_override_to_effect()
+
+    def set_dmx_wash(self, rgb: Sequence[float], dimmer: float = 1.0) -> None:
+        """Take the virtual over as a solid DMX wash fixture.
+
+        While active, the render thread replaces the assembled frame with a
+        solid ``rgb * dimmer`` colour, suppressing (but not removing) the
+        running effect. Intended for external DMX control (e.g. SoundSwitch via
+        the DMX input integration), so an LED run can be programmed alongside
+        real wash fixtures.
+
+        Args:
+            rgb: iterable of 3 values in the 0-255 range (R, G, B).
+            dimmer: master brightness multiplier in the 0.0-1.0 range.
+        """
+        full = np.clip(np.asarray(rgb, dtype=float), 0, 255)
+        self._dmx_wash = full * float(np.clip(dimmer, 0.0, 1.0))
+
+    def clear_dmx_wash(self) -> None:
+        """Release the DMX wash takeover; the running effect is visible again."""
+        self._dmx_wash = None
+
+    def set_dmx_paused(self, paused: bool) -> None:
+        """Mute (or unmute) DMX Input for this virtual. The DMX Input
+        integration reads it with every frame of DMX: it lets go of its wash
+        and colour on a paused virtual, and leaves a colour from someone else.
+        Stored by VirtualManager.set_dmx_paused."""
+        self._dmx_paused = paused
+
+    def is_dmx_paused(self) -> bool:
+        return self._dmx_paused
 
     def _fire_update_event(self, frame=None):
         if frame is None:
@@ -1030,10 +1119,18 @@ class Virtual:
                         # self.assembled_frame = await self._ledfx.loop.run_in_executor(
                         #     self._ledfx.thread_executor, self.assemble_frame
                         # )
+                        self._take_up_followed_color()
                         self.assembled_frame = self.assemble_frame()
                         if self.assembled_frame is not None and not self._paused:
+                            wash = self._dmx_wash
+                            # DMX wash takeover (fixture mode) wins over everything:
+                            # replace the frame with a solid colour × dimmer.
+                            if wash is not None:
+                                self.assembled_frame = np.tile(
+                                    wash, (len(self.assembled_frame), 1)
+                                )
                             # Apply color override as a gel/tint keeping the effect's animation.
-                            if self._color_override_lut is not None:
+                            elif self._color_override_lut is not None:
                                 # Gradient override: map each pixel's hue to the gradient LUT,
                                 # preserving the effect's per-pixel brightness (animation).
                                 self.assembled_frame = _apply_gradient_override(
@@ -2007,6 +2104,10 @@ class VirtualManager:
             if entry.active is False:
                 new_virtual.active = False
 
+            # Restore persisted DMX Input device-level pause flag.
+            if entry.dmx_paused:
+                new_virtual.set_dmx_paused(True)
+
             # global pause is handled differently to virtual pause
             if pause_all:
                 new_virtual._paused = True
@@ -2610,6 +2711,9 @@ class VirtualManager:
             self._ledfx.devices.destroy(device_id)
         config = self._ledfx.config
         config.devices = [entry for entry in config.devices if entry.id != device_id]
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.DEVICE, device_id, "removed")
+        )
 
     def fit_to_device(self, device_id: DeviceIdStr) -> None:
         """Fit the virtuals on a device to its config, as a reload would. The
@@ -2617,15 +2721,14 @@ class VirtualManager:
         added (virtuals may have segments on it from when it was missing) or
         its config changes.
 
-        The device's own virtual spans the whole device again and reads its
-        refresh rate again. Another virtual's segments past the device's end
-        are clamped to it (Virtual.update_segments); a running virtual the
-        clamp would put on another running virtual's pixels pauses, and so
-        do the virtuals in the way of a running own virtual taking the
-        whole device (_making_way_for). Each active virtual on the device
-        registers its segments again, as the device may be new or have
-        rebuilt its output: at once, so that the next virtual is checked
-        against them. Saves when segments changed; like the device's own
+        The device's own virtual reads its refresh rate again. One that spanned
+        the whole device still does; one that a user laid out otherwise keeps
+        what fits of that (_own_segments_that_fit). Another virtual's segments
+        past the device's end are clamped to it (Virtual.update_segments); a
+        running virtual the clamp would put on another running virtual's pixels
+        pauses. Each active virtual on the device registers its segments again,
+        as the device may be new or have rebuilt its output: at once, so that
+        the next virtual is checked against them. Saves when segments changed; like the device's own
         config change it runs in safe mode, where the save is not written.
         Does nothing for a device removed meanwhile.
 
@@ -2638,13 +2741,12 @@ class VirtualManager:
         segments_changed = False
         for virtual in list(self.values()):
             if virtual.is_device == device.id:
-                whole_device = [Segment(device.id, 0, device.pixel_count - 1, False)]
-                # A running own virtual takes the whole device, as any step
-                # that gives a running virtual new segments.
-                pixels_to_take = whole_device if virtual.active else []
-                with self._making_way_for(virtual, pixels_to_take):
-                    if self._refit_segments(virtual, whole_device):
-                        segments_changed = True
+                # Nothing is in its way: no other virtual runs on the device
+                # while its own virtual does (_cannot_run_beside).
+                if self._refit_segments(
+                    virtual, self._own_segments_that_fit(virtual, device)
+                ):
+                    segments_changed = True
                 virtual.invalidate_cached_props()
             elif self._uses_device(virtual, device.id):
                 # The device may be new, and missing until now.
@@ -2673,6 +2775,27 @@ class VirtualManager:
         self.check_and_deactivate_devices()
         if segments_changed:
             self._ledfx.config_store.request_save()
+
+    def _own_segments_that_fit(self, own: Virtual, device: Device) -> list[Segment]:
+        """The segments that device's own virtual gets now that device may have
+        another size: the whole device if it had that, in the same direction.
+        Otherwise its own, without those past the end (update_segments shortens
+        one that crosses it), or the whole device when that leaves no light."""
+        last = device.pixel_count - 1
+        if own.spans_own_device:
+            invert = own.segments[0][3]
+            return [Segment(device.id, 0, last, invert)]
+        fitting = [
+            Segment(*segment)
+            for segment in own.segments
+            if segment[0] != device.id or segment[1] <= last
+        ]
+        lights_something = any(
+            not is_gap(self._ledfx.devices, segment.device_id) for segment in fitting
+        )
+        if len(fitting) < len(own.segments) and not lights_something:
+            return [Segment(device.id, 0, last, False)]
+        return fitting
 
     def _pushed_onto_running_pixels(
         self, virtual: Virtual, device: Device, clamped_segments: Sequence[Segment]
@@ -3093,6 +3216,23 @@ class VirtualManager:
         entry = virtual.entry
         if entry is not None:
             entry.active = virtual.active
+
+    def set_dmx_paused(self, virtual_id: VirtualIdStr, paused: bool) -> Virtual:
+        """Mute DMX Input on a virtual, or unmute it, and store that. Raises
+        NotFound."""
+        ensure_writable(self._ledfx)
+        virtual = self.get_or_raise(virtual_id)
+        if virtual.is_dmx_paused() == paused:
+            return virtual
+        virtual.set_dmx_paused(paused)
+        entry = virtual.entry
+        if entry is not None:
+            entry.dmx_paused = paused
+        self._ledfx.config_store.request_save()
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.VIRTUAL, virtual_id)
+        )
+        return virtual
 
     # ---- the running effect ------------------------------------------------
 
@@ -3873,9 +4013,12 @@ class VirtualManager:
         for virtual in self.values():
             # A device's own virtual is streamed to when another virtual
             # uses its device. Its id may differ from the device's.
-            virtual.streaming = (
-                virtual.is_device in active_devices and not virtual.active
-            )
+            streaming = virtual.is_device in active_devices and not virtual.active
+            if streaming != virtual.streaming:
+                virtual.streaming = streaming
+                self._ledfx.events.fire_event(
+                    ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+                )
 
             own_device = self._ledfx.devices.get(virtual.is_device)
             _LOGGER.info(

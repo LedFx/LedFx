@@ -53,6 +53,7 @@ class TestSettings:
 
     flush_on_deactivate: bool = True
     create_segments: bool = False
+    openrgb_create_segments: bool = False
 
 
 class DeviceEntriesById:

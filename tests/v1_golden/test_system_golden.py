@@ -102,6 +102,7 @@ def ledfx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     monkeypatch.delenv("GITHUB_SHA", raising=False)
     monkeypatch.setattr("ledfx.api.info.PROJECT_VERSION", "9.8.7")
     monkeypatch.setattr("ledfx.api.info.SENDSPIN_AVAILABLE", True)
+    monkeypatch.setattr("ledfx.api.info.FLAC_AVAILABLE", True)
     monkeypatch.setattr("time.time", lambda: 1000.0)
     monkeypatch.setattr(
         WebsocketConnection,

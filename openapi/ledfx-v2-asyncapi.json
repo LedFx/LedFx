@@ -1,0 +1,538 @@
+{
+  "asyncapi": "3.1.0",
+  "channels": {
+    "websocket": {
+      "address": "/api/v2/websocket",
+      "messages": {
+        "Changes": {
+          "$ref": "#/components/messages/Changes"
+        },
+        "Close": {
+          "$ref": "#/components/messages/Close"
+        },
+        "Hello": {
+          "$ref": "#/components/messages/Hello"
+        },
+        "Ok": {
+          "$ref": "#/components/messages/Ok"
+        },
+        "Refused": {
+          "$ref": "#/components/messages/Refused"
+        },
+        "SubscribeChanges": {
+          "$ref": "#/components/messages/SubscribeChanges"
+        }
+      }
+    }
+  },
+  "components": {
+    "messages": {
+      "Changes": {
+        "name": "changes",
+        "payload": {
+          "$ref": "#/components/schemas/Changes"
+        },
+        "summary": "What changed since the last one of these, each thing once."
+      },
+      "Close": {
+        "description": "Nothing more comes for it after the ok. Closing an id that names nothing\nis no error.",
+        "name": "close",
+        "payload": {
+          "$ref": "#/components/schemas/Close"
+        },
+        "summary": "End what the message with this id opened."
+      },
+      "Hello": {
+        "name": "hello",
+        "payload": {
+          "$ref": "#/components/schemas/Hello"
+        },
+        "summary": "Always the first message."
+      },
+      "Ok": {
+        "name": "ok",
+        "payload": {
+          "$ref": "#/components/schemas/Ok"
+        },
+        "summary": "The message with this id was accepted."
+      },
+      "Refused": {
+        "name": "error",
+        "payload": {
+          "$ref": "#/components/schemas/Refused"
+        },
+        "summary": "A message was refused, and changed nothing. The connection stays open."
+      },
+      "SubscribeChanges": {
+        "description": "To miss nothing, wait for the ok and then read the resources over REST;\nafter a reconnect, do the same again. A notice has no values: read the\nresource again. Fields worked out from another resource follow that one:\na scene's and a preset's active, and a device's virtuals and\nactive_virtuals, change with a virtual, and the effect a scene takes from\na preset with that preset. They get no notice of their own.",
+        "name": "subscribe_changes",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeChanges"
+        },
+        "summary": "Hear which resources change."
+      }
+    },
+    "schemas": {
+      "Changes": {
+        "description": "What changed since the last one of these, each thing once.",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ResourceNotice"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "id": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "type": {
+            "const": "changes",
+            "default": "changes",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "changes"
+        ],
+        "title": "Changes",
+        "type": "object"
+      },
+      "Close": {
+        "additionalProperties": false,
+        "description": "End what the message with this id opened.\n\nNothing more comes for it after the ok. Closing an id that names nothing\nis no error.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "type": {
+            "const": "close",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "Close",
+        "type": "object"
+      },
+      "Hello": {
+        "description": "Always the first message.",
+        "properties": {
+          "api_version": {
+            "title": "Api Version",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "hello",
+            "default": "hello",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "client_id",
+          "api_version"
+        ],
+        "title": "Hello",
+        "type": "object"
+      },
+      "InUseBy": {
+        "description": "What has the thing that only one can have.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What it is, such as \"device\" or \"virtual\"",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "InUseBy",
+        "type": "object"
+      },
+      "Ok": {
+        "description": "The message with this id was accepted.",
+        "properties": {
+          "id": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "type": {
+            "const": "ok",
+            "default": "ok",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "Ok",
+        "type": "object"
+      },
+      "Problem": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProblemDetailError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Errors"
+          },
+          "in_use_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InUseBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "In a 409 for something that is in use, such as a name or an address: what uses it"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "ProblemDetailError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Loc",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Msg",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ProblemDetailError",
+        "type": "object"
+      },
+      "Refused": {
+        "description": "A message was refused, and changed nothing. The connection stays open.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the message had no valid id",
+            "title": "Id"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/Problem"
+          },
+          "type": {
+            "const": "error",
+            "default": "error",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "problem"
+        ],
+        "title": "Refused",
+        "type": "object"
+      },
+      "Resource": {
+        "description": "What can change, as API v2 names it.",
+        "enum": [
+          "virtual",
+          "device",
+          "scene",
+          "preset",
+          "playlist",
+          "playlist_player",
+          "color",
+          "gradient",
+          "integration",
+          "config",
+          "audio_device",
+          "system",
+          "now_playing",
+          "client",
+          "asset",
+          "sendspin_server",
+          "venue",
+          "migration_report"
+        ],
+        "title": "Resource",
+        "type": "string"
+      },
+      "ResourceNotice": {
+        "description": "One thing to read again.",
+        "properties": {
+          "change": {
+            "enum": [
+              "changed",
+              "removed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a resource that exists once, or for all of them",
+            "title": "Id"
+          },
+          "resource": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Resource"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "A later version of LedFx can name others: ignore those.",
+            "title": "Resource"
+          }
+        },
+        "required": [
+          "resource",
+          "id",
+          "change"
+        ],
+        "title": "ResourceNotice",
+        "type": "object"
+      },
+      "SubscribeChanges": {
+        "additionalProperties": false,
+        "description": "Hear which resources change.\n\nTo miss nothing, wait for the ok and then read the resources over REST;\nafter a reconnect, do the same again. A notice has no values: read the\nresource again. Fields worked out from another resource follow that one:\na scene's and a preset's active, and a device's virtuals and\nactive_virtuals, change with a virtual, and the effect a scene takes from\na preset with that preset. They get no notice of their own.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "resources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Resource"
+                },
+                "maxItems": 18,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Null for all of them",
+            "title": "Resources"
+          },
+          "type": {
+            "const": "subscribe_changes",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "SubscribeChanges",
+        "type": "object"
+      }
+    }
+  },
+  "defaultContentType": "application/json",
+  "info": {
+    "description": "What changes in LedFx while it happens, over one websocket. Clients must ignore message types, resources and fields they do not know: new ones are additive. LedFx answers a message it does not know with an error.",
+    "title": "LedFx live API",
+    "version": "2.0.0"
+  },
+  "operations": {
+    "close": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/Close"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "End what the message with this id opened.",
+      "tags": [
+        {
+          "name": "connection"
+        }
+      ]
+    },
+    "hello": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/Hello"
+        }
+      ],
+      "summary": "The first message of a connection."
+    },
+    "subscribe_changes": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeChanges"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Hear which resources change.",
+      "tags": [
+        {
+          "name": "changes"
+        }
+      ]
+    },
+    "subscribe_changes.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/Changes"
+        }
+      ],
+      "summary": "What subscribe_changes opens.",
+      "tags": [
+        {
+          "name": "changes"
+        }
+      ]
+    }
+  }
+}

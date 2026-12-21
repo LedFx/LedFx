@@ -8,8 +8,10 @@ from typing import Protocol
 
 import pytest
 
-# Seconds a test waits for a supervisor to settle before it fails.
-SETTLE_TIMEOUT_S = 2.0
+# Seconds a test waits for a supervisor to settle before it fails: more
+# than a machine busy with other test runs has been seen to need. A test
+# whose supervisor settles does not wait it out.
+SETTLE_TIMEOUT_S = 10.0
 # Retry delays short enough for a test to wait out, growing as the real
 # ones do.
 FAST_RETRY_DELAYS = (0.05, 0.1, 0.2)

@@ -1,5 +1,6 @@
 """A QLC+ on loopback, for the tests of its integration."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from types import TracebackType
 from typing import Self
@@ -24,13 +25,16 @@ class StandInQlc:
         answer_console: ConsoleAnswer | None = None,
         port: int | None = None,
         answers_pings: bool = True,
+        accepts_websockets: bool = True,
     ) -> None:
         """answer_console takes the place of serving console. port is a free
-        one when it isn't given."""
+        one when it isn't given. Without accepts_websockets, one that is asked
+        for gets no answer."""
         self.console = console
         self.received: list[str] = []
         self.sockets: list[web.WebSocketResponse] = []
         self._answers_pings = answers_pings
+        self._accepts_websockets = accepts_websockets
         app = web.Application()
         app.router.add_get("/vc.json", answer_console or self._answer_console)
         app.router.add_get("/qlcplusWS", self._open_websocket)
@@ -62,6 +66,8 @@ class StandInQlc:
         return web.json_response(self.console)
 
     async def _open_websocket(self, request: web.Request) -> web.WebSocketResponse:
+        if not self._accepts_websockets:
+            await asyncio.Event().wait()
         socket = web.WebSocketResponse(autoping=self._answers_pings)
         await socket.prepare(request)
         self.sockets.append(socket)

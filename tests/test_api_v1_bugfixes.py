@@ -731,7 +731,7 @@ async def test_unknown_integration_is_named_in_the_reason(
     endpoint: type[RestEndpoint], kind: str, method: str
 ) -> None:
     ledfx = fake_ledfx()
-    ledfx.integrations.get.return_value = None
+    ledfx.integrations = IntegrationManager(ledfx)
     status, reply = await _call(endpoint(ledfx), method, {}, integration_id="nope")
     assert (status, _reason(reply)) == (
         200,

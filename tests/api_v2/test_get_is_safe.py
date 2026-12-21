@@ -90,6 +90,8 @@ def _get_routes() -> list[RouteSpec]:
 
 
 GET_ROUTES = _get_routes()
+# The websocket (101) answers a plain GET with a 400: test_websocket_route.py.
+READ_ROUTES = [spec for spec in GET_ROUTES if spec.status != 101]
 
 
 def _fill_path(path: str) -> str:
@@ -244,7 +246,7 @@ async def test_every_get_route_is_covered(
 
 
 @pytest.mark.parametrize(
-    "spec", GET_ROUTES, ids=[spec.handler.__name__ for spec in GET_ROUTES]
+    "spec", READ_ROUTES, ids=[spec.handler.__name__ for spec in READ_ROUTES]
 )
 async def test_get_is_safe(
     spec: RouteSpec,

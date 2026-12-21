@@ -8,6 +8,7 @@ from ledfx.api import RestEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Venue, VenueColorPads, replace_model
 from ledfx.errors import InUse, NotFound, ensure_writable
+from ledfx.integrations.dmx_input import compute_dmx_mapped
 from ledfx.venues import rainbow_pads, venue_payload
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,8 +45,14 @@ class VenueEndpoint(RestEndpoint):
     async def get(self, venue_id: str) -> web.Response:
         """Get a venue by ID."""
         venue = self._ledfx.venues.get_or_raise(venue_id)
+        _, dmx_mapped_venue_ids = compute_dmx_mapped(self._ledfx)
         return await self.bare_request_success(
-            {"venue": venue_payload(venue_id, venue)}
+            {
+                "venue": {
+                    **venue_payload(venue_id, venue),
+                    "dmx_mapped": venue_id in dmx_mapped_venue_ids,
+                }
+            }
         )
 
     async def put(self, venue_id: str, request: web.Request) -> web.Response:

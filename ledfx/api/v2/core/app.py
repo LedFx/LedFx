@@ -5,7 +5,7 @@ import hashlib
 import json
 import logging
 from collections.abc import Awaitable, Callable
-from functools import cached_property
+from functools import cached_property, partial
 from typing import TYPE_CHECKING
 
 from aiohttp import web
@@ -40,25 +40,23 @@ V2_PREFIX = "/api/v2"
 # changes (minor for additions, major for breaks).
 API_VERSION = "2.0.0"
 BOUND_ROUTES_KEY: web.AppKey[list[BoundRoute]] = web.AppKey("v2_bound_routes")
-OPENAPI_KEY: web.AppKey["OpenApiDoc"] = web.AppKey("v2_openapi")
+OPENAPI_KEY: web.AppKey["ApiDocument"] = web.AppKey("v2_openapi")
+ASYNCAPI_KEY: web.AppKey["ApiDocument"] = web.AppKey("v2_asyncapi")
 
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 
 
-class OpenApiDoc:
-    """The spec, built on first read (a build costs ~0.5 s with every route):
-    the dict, its compact key-sorted JSON (what GET /openapi.json serves) and
-    the sha256 hex of that JSON (the ETag), each computed once."""
+class ApiDocument:
+    """A document that describes the API, built on first read (the OpenAPI one
+    costs ~0.5 s with every route): the dict, its compact key-sorted JSON (what
+    is served) and the sha256 hex of that JSON (the ETag), each computed once."""
 
-    def __init__(self, routes: list[BoundRoute]) -> None:
-        self._routes = routes
+    def __init__(self, build: Callable[[], dict[str, object]]) -> None:
+        self._build = build
 
     @cached_property
     def spec(self) -> dict[str, object]:
-        # Imported here: openapi.py imports V2_PREFIX from this module.
-        from ledfx.api.v2.core.openapi import mounted_spec
-
-        return mounted_spec(self._routes, version=API_VERSION)
+        return self._build()
 
     @cached_property
     def body(self) -> bytes:
@@ -73,11 +71,14 @@ def mount_v2(app: web.Application, ledfx: "LedFxCore | None") -> None:
     """Bind every router and add its routes under /api/v2. Call before the
     app is frozen (HttpServer.start), after the plugin registries load.
     ledfx is None only for building the spec (--dump-openapi): no handler runs."""
-    # Imported here: openapi.py imports V2_PREFIX from this module.
+    # Imported here: they import V2_PREFIX from this module.
+    from ledfx.api.v2.core.asyncapi import build_asyncapi
+    from ledfx.api.v2.core.live import LIVE_KEY, LiveMessages, discover_live_routers
     from ledfx.api.v2.core.openapi import (
         build_openapi,
         check_builtins,
         check_extension,
+        mounted_spec,
     )
 
     builtins, extensions = discover_routers()
@@ -116,8 +117,13 @@ def mount_v2(app: web.Application, ledfx: "LedFxCore | None") -> None:
     if ledfx is not None:
         app[LEDFX_KEY] = ledfx
     app[BOUND_ROUTES_KEY] = routes
-    app[OPENAPI_KEY] = OpenApiDoc(routes)
+    app[OPENAPI_KEY] = ApiDocument(partial(mounted_spec, routes, version=API_VERSION))
     add_jobs(app)
+    messages = LiveMessages(discover_live_routers())
+    app[LIVE_KEY] = messages
+    app[ASYNCAPI_KEY] = ApiDocument(
+        partial(build_asyncapi, messages, version=API_VERSION)
+    )
     app.middlewares.append(error_middleware)
     origin_policy.ORIGIN_REFUSAL = _origin_refusal
 

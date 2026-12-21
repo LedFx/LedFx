@@ -542,6 +542,12 @@ class _References:
                 integration["data"] = self._spotify_triggers(data, path)
             elif integration.get("type") == "qlc" and isinstance(data, list):
                 integration["data"] = self._qlc_events(data, path)
+            elif integration.get("type") == "dmx_input":
+                # The first version kept the bare list.
+                if isinstance(data, dict):
+                    data, path = data.get("mappings"), f"{path}.mappings"
+                if isinstance(data, list):
+                    self._dmx_mappings(data, path)
 
     def _spotify_triggers(self, stored: RawEntry, path: str) -> RawEntry:
         """The songs that start a scene, by the scene's id."""
@@ -582,6 +588,20 @@ class _References:
             else:
                 events.append(_with_scene(event, new_id))
         return events
+
+    def _dmx_mappings(self, stored: list[object], path: str) -> None:
+        """The virtual a mapping controls, also in what its editor keeps for
+        the mapping's other types. No LedFx before this step had the
+        integration, but whoever tried the branch it came from has mappings."""
+        for position, mapping in enumerate(stored):
+            if not isinstance(mapping, dict):
+                continue
+            at = f"{path}[{position}]."
+            self._one(mapping, "virtual_id", "", self._new.virtuals, "virtual", at)
+            for target in _by_key(mapping, "_type_field_cache").values():
+                virtual_id = target.get("virtual_id")
+                if isinstance(virtual_id, str) and virtual_id:
+                    target["virtual_id"] = self._new.virtuals.get(virtual_id) or ""
 
     def _new_id_of_scene_called(self, name: str) -> str | None:
         for scene_id, scene in _by_key(self._raw, "scenes").items():

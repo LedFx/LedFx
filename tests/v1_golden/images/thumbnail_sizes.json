@@ -1,0 +1,279 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "icons/flag.png",
+          "file": "flag.png"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: icons/flag.png\"}, \"data\": {\"path\": \"icons/flag.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "tall.png",
+          "file": "tall.png"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: tall.png\"}, \"data\": {\"path\": \"tall.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "square.png",
+          "file": "square.png"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: square.png\"}, \"data\": {\"path\": \"square.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "line.png",
+          "file": "line.png"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: line.png\"}, \"data\": {\"path\": \"line.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "post.png",
+          "file": "post.png"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: post.png\"}, \"data\": {\"path\": \"post.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&size=16",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 16x8, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&size=512",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 512x256, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=tall.png",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 96x128, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=tall.png&size=32&dimension=max",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 24x32, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=tall.png&size=32&dimension=width",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x42, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=tall.png&size=32&dimension=height",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 24x32, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=square.png&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x32, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=line.png&size=16",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 16x1, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=line.png&size=16&dimension=width",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 16x1, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=post.png&size=16",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 1x16, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=post.png&size=16&dimension=height",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 1x16, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "tall.png"
+      }
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 96x128, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "tall.png",
+        "size": 16,
+        "dimension": "width"
+      }
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 16x21, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "tall.png",
+        "size": 512,
+        "dimension": "height"
+      }
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 384x512, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "tall.png",
+        "size": 15
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Size must be between 16 and 512 pixels\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "tall.png",
+        "size": 32.5
+      }
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 24x32, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "tall.png",
+        "size": true
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Size must be between 16 and 512 pixels\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": 5
+      }
+    ],
+    "status": 202,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"'int' object has no attribute 'startswith'\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=tall.png&size=32.5",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Size must be an integer\"}}"
+  }
+]

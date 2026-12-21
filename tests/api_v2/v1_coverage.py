@@ -12,18 +12,20 @@ After a change, write the tables again:
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
 
 from ledfx.api.v2.core.router import discover_routers
+from tests.api_v2.docs_sections import DOC, with_section
 
-DOC = Path(__file__).resolve().parents[2] / "docs" / "api_v2.md"
 START = "<!-- v1 coverage: start. Written by python -m tests.api_v2.v1_coverage -->"
 END = "<!-- v1 coverage: end -->"
 
 # How many v1 operations v2 does not cover yet. It may only go down: v1 is
-# frozen, so a new v1 operation that v2 lacks is a mistake. The one exception,
-# decided by the project owner, is the 7 venue operations (#1838).
-MISSING = 43
+# frozen, so a new v1 operation that v2 lacks is a mistake. The exceptions,
+# decided by the project owner, are operations of contributors' pull requests
+# that their web interface uses: the 7 of the venues (#1838), the 3 of the
+# DMX input (#1839), the 3 that pause it (#1840) and the 4 of the Snapcast
+# servers (#1859).
+MISSING = 52
 
 
 @dataclass(frozen=True)
@@ -54,7 +56,6 @@ def by(*operations: str, lacks: str = "", leaves_out: str = "") -> ReplacedBy:
     return ReplacedBy(operations, lacks, leaves_out)
 
 
-WEBSOCKET = "The v2 websocket (not designed yet)"
 _WLED_PREFERENCES = "`wled_preferences`, which LedFx stores and nothing reads"
 _TOOL_NAMES = "It only lists tool names, and in v2 each tool is a path of its own"
 
@@ -88,6 +89,9 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     ),
     "GET /api/virtuals/{virtual_id}/fallback": by(
         "POST /virtuals/{virtual_id}/fallback"
+    ),
+    "PUT /api/virtuals/{virtual_id}/dmx_pause": by(
+        "PATCH /virtuals/{virtual_id}", lacks="`dmx_paused`"
     ),
     "GET /api/effects": NotCarriedOver(
         "`GET /virtuals` shows the effect that each virtual runs"
@@ -178,6 +182,9 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/venues/{venue_id}": by("DELETE /venues/{venue_id}"),
     "POST /api/venues/{venue_id}/override": by("PUT /venues/{venue_id}/override"),
     "DELETE /api/venues/{venue_id}/override": by("DELETE /venues/{venue_id}/override"),
+    "PUT /api/venues/{venue_id}/pause": by(
+        "PATCH /venues/{venue_id}", lacks="`dmx_paused`"
+    ),
     # Colours and gradients
     "GET /api/colors": by("GET /colors", "GET /gradients"),
     "POST /api/colors": by("PUT /colors/{color_id}", "PUT /gradients/{gradient_id}"),
@@ -239,6 +246,20 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/integrations/qlc/{integration_id}": by(
         "DELETE /integrations/{integration_id}/listeners/{listener_id}"
     ),
+    "GET /api/integrations/dmx_input/{integration_id}": by(
+        "GET /integrations/{integration_id}/mappings",
+        "GET /integrations/{integration_id}/dmx",
+    ),
+    "POST /api/integrations/dmx_input/{integration_id}": by(
+        "POST /integrations/{integration_id}/mappings",
+        "PATCH /integrations/{integration_id}/mappings/{mapping_id}",
+    ),
+    "DELETE /api/integrations/dmx_input/{integration_id}": by(
+        "DELETE /integrations/{integration_id}/mappings/{mapping_id}"
+    ),
+    "PUT /api/integrations/dmx_input/{integration_id}/pause": by(
+        "PATCH /integrations/{integration_id}/dmx"
+    ),
     # Images and assets
     "GET /api/assets": by("GET /assets"),
     "POST /api/assets": by("POST /assets"),
@@ -286,9 +307,20 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/sendspin/servers/{server_id}": by(
         "DELETE /sendspin-servers/{server_id}"
     ),
+    # Snapcast servers (#1859): their v2 routes come later
+    "GET /api/snapcast/servers": by("GET /snapcast-servers"),
+    "POST /api/snapcast/servers": by("POST /snapcast-servers"),
+    "PUT /api/snapcast/servers/{server_id}": by("PATCH /snapcast-servers/{server_id}"),
+    "DELETE /api/snapcast/servers/{server_id}": by(
+        "DELETE /snapcast-servers/{server_id}"
+    ),
     # Live events
-    "GET /api/websocket": by(WEBSOCKET),
-    "GET /api/log": by(WEBSOCKET),
+    "GET /api/websocket": by(
+        "GET /websocket",
+        lacks="The previews, the spectrum, the diagnostics, messages between "
+        "clients, and sound and visualiser frames from the browser",
+    ),
+    "GET /api/log": by("GET /websocket", lacks="The log"),
 }
 
 
@@ -317,10 +349,7 @@ def _table(header: tuple[str, str], rows: list[tuple[str, str]]) -> str:
 
 
 def _replacement(entry: ReplacedBy) -> str:
-    text = ", ".join(
-        operation if operation == WEBSOCKET else f"`{operation}`"
-        for operation in entry.operations
-    )
+    text = ", ".join(f"`{operation}`" for operation in entry.operations)
     if entry.lacks:
         text += f". Not there yet: {entry.lacks}"
     if entry.leaves_out:
@@ -355,9 +384,7 @@ def tables() -> str:
 
 def with_tables(doc: str) -> str:
     """doc with the text between the markers replaced by today's tables."""
-    before, rest = doc.split(START)
-    _old, after = rest.split(END)
-    return f"{before}{START}\n\n{tables()}\n\n{END}{after}"
+    return with_section(doc, START, END, tables())
 
 
 if __name__ == "__main__":

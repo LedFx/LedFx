@@ -99,11 +99,8 @@ class SystemInfo(BaseModel):
             features=Features(sendspin=SENDSPIN_AVAILABLE),
             silence_scene=None
             if silence_scene is None
-            else SilenceSceneStatus(
-                state=silence_scene.state,
-                audio_silent=silence_scene.audio_silent,
-                reason=silence_scene.last_reason,
-                recovery_pending=silence_scene.recovery_pending,
+            else SilenceSceneStatus.model_validate(
+                silence_scene.shown, from_attributes=True
             ),
         )
 

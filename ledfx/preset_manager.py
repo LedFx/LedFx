@@ -14,6 +14,7 @@ from ledfx.configuration.presets import (
     resolve_preset,
 )
 from ledfx.errors import Conflict, NotFound, ensure_writable
+from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.names import (
     NAME_IN_BODY,
     NameInUse,
@@ -225,6 +226,7 @@ class PresetManager:
             return self._store_new(effect_type, preset)
         self._user_presets[effect_type][preset_id] = preset
         self._save()
+        self._tell_presets_changed(effect_type)
         return preset_id
 
     def _store_new(self, effect_type: str, preset: Preset) -> str:
@@ -236,6 +238,7 @@ class PresetManager:
             raise NameInUse("preset", preset_id, held.name, loc=NAME_IN_BODY)
         self._user_presets.setdefault(effect_type, {})[preset_id] = preset
         self._save()
+        self._tell_presets_changed(effect_type)
         return preset_id
 
     def ensure_not_builtin(self, effect_type: str, preset_id: str) -> None:
@@ -262,8 +265,11 @@ class PresetManager:
             exclude_id=preset_id,
             loc=NAME_IN_BODY,
         )
+        old_name = preset.name
         preset.name = name
         self._save()
+        if preset.name != old_name:
+            self._tell_presets_changed(effect_type)
 
     def delete(self, effect_type: str, preset_id: str) -> None:
         """Delete a user preset, and save once. The now-playing track text
@@ -278,6 +284,7 @@ class PresetManager:
         with self._ledfx.config_store.transaction(virtuals=()):
             del self._user_presets[effect_type][preset_id]
             forget_preset(self._ledfx, effect_type, preset_id)
+        self._tell_presets_changed(effect_type)
 
     def _names(self, effect_type: str) -> dict[str, str]:
         """The name of each user preset of effect_type, by its id."""
@@ -293,3 +300,8 @@ class PresetManager:
 
     def _save(self) -> None:
         self._ledfx.config_store.request_save()
+
+    def _tell_presets_changed(self, effect_type: str) -> None:
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.PRESET, effect_type)
+        )

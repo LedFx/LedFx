@@ -13,6 +13,7 @@ running, until the override is cleared. A virtual belongs to one venue at most.
   "id": "main-stage",
   "name": "Main Stage",
   "virtual_ids": ["left-wall", "right-wall"],
+  "paused": false,
   "color_pads": {
     "rows": 1,
     "cols": 2,
@@ -25,6 +26,9 @@ running, until the override is cleared. A virtual belongs to one venue at most.
 ```
 
 - `id`: made from the name when the venue is created. Renaming the venue keeps it.
+- `paused`: whether the [DMX Input](../howto/soundswitch_dmx.md) leaves the
+  venue's virtuals alone. The two `GET` requests also say `dmx_mapped`: whether
+  a DMX mapping controls the venue or one of its virtuals.
 - `rows`, `cols`: 1 to 16 each.
 - `pads`: one pad per cell, row by row. A pad has a `color` or a `gradient`; if it
   has both, the gradient is used. A pad with neither is white.
@@ -42,6 +46,7 @@ running, until the override is cleared. A virtual belongs to one venue at most.
 | `DELETE /api/venues/{venue_id}` | | Deletes the venue and clears its virtuals' overrides |
 | `POST /api/venues/{venue_id}/override` | `{"pad_index": 0}` | Activates a pad. Pads are counted from 0, row by row |
 | `DELETE /api/venues/{venue_id}/override` | | Clears the override |
+| `PUT /api/venues/{venue_id}/pause` | `{"paused": true}` | Mutes the DMX Input for the venue's virtuals, and clears the override. `false` ends it |
 
 `POST /api/venues` and `PUT` return the venue under `data.venue`.
 

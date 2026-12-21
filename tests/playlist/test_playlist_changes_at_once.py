@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ledfx.events import PlaylistStoppedEvent
+from ledfx.events import PlaylistStoppedEvent, ResourceChangedEvent
 from ledfx.playlists import (
     CheckpointRefused,
     PlaylistManager,
@@ -78,7 +78,10 @@ class Player:
         return [call.args[0] for call in self.core.scenes.activate.call_args_list]
 
     def events(self) -> list[object]:
-        return [call.args[0] for call in self.core.events.fire_event.call_args_list]
+        """The playlist events fired since play(), without the notices that
+        something changed (test_manager_resource_changes.py)."""
+        fired = [call.args[0] for call in self.core.events.fire_event.call_args_list]
+        return [e for e in fired if not isinstance(e, ResourceChangedEvent)]
 
 
 @pytest.fixture

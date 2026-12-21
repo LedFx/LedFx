@@ -1,7 +1,8 @@
-"""A Twinkly output lets go of the UDP socket its frames bound, however
-its return to the device's own effects goes."""
+"""A Twinkly output closes the UDP socket of its frames, however its
+return to the device's own effects goes, and leaves other Twinklys theirs."""
 
 import json
+import socket
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +19,7 @@ from ledfx.devices.context import DeviceContext
 from ledfx.devices.twinkly_squares import (
     TwinklyOutput,
     TwinklySquaresDevice,
+    controller,
     read_led_coordinates,
     start_real_time,
 )
@@ -27,8 +29,8 @@ from tests.test_utilities.device_output import settle
 
 
 class FakeUDPClient:
-    """Stands in for xled's UDPClient, which binds port 7777 on its first
-    send: records the sends and whether it was closed."""
+    """Stands in for a FrameSocket: records the sends and whether it was
+    closed."""
 
     def __init__(self, clients: "FakeUDPClients") -> None:
         self.clients = clients
@@ -46,14 +48,14 @@ class FakeUDPClient:
 
 
 class FakeUDPClients:
-    """Makes FakeUDPClients in place of xled's, and keeps them."""
+    """Makes FakeUDPClients in place of FrameSockets, and keeps them."""
 
     def __init__(self) -> None:
         self.made: list[FakeUDPClient] = []
         # Raised by every send from now on, if set.
         self.send_error: OSError | None = None
 
-    def make(self, port: int, destination_host: str | None = None) -> FakeUDPClient:
+    def make(self, destination: str) -> FakeUDPClient:
         client = FakeUDPClient(self)
         self.made.append(client)
         return client
@@ -63,7 +65,7 @@ class FakeUDPClients:
 def frame_sockets(monkeypatch: pytest.MonkeyPatch) -> FakeUDPClients:
     """Fake UDP sockets for the frames, for a controller that logs in."""
     clients = FakeUDPClients()
-    monkeypatch.setattr("xled.control.UDPClient", clients.make)
+    monkeypatch.setattr("ledfx.devices.twinkly_squares.FrameSocket", clients.make)
     return clients
 
 
@@ -83,7 +85,7 @@ def refuse_movie_mode(mode: str) -> None:
 
 
 def twinkly_output() -> TwinklyOutput:
-    ctrl = xled.HighControlInterface("127.0.0.1")
+    ctrl = controller("127.0.0.1")
     gather = RGBGather((0, 1, 2, 3))
     return TwinklyOutput(ctrl, gather)
 
@@ -118,7 +120,7 @@ def two_by_two_layout(destination: str) -> NDArray[np.float32]:
 def real_time_without_http(destination: str) -> xled.HighControlInterface:
     """A controller for destination, without the requests that switch the
     device on and into real-time mode."""
-    return xled.HighControlInterface(destination)
+    return controller(destination)
 
 
 def take_the_mode(ctrl: xled.HighControlInterface, mode: str) -> None:
@@ -272,6 +274,33 @@ def test_closing_gives_up_on_a_controller_that_hangs(
         output.close()
     [client] = frame_sockets.made
     assert client.closed
+
+
+def test_two_twinklys_stream_at_once(
+    monkeypatch: pytest.MonkeyPatch, twinkly: FakeTwinkly
+) -> None:
+    """Each sends its frames from a port of its own."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+        receiver.bind(("127.0.0.1", 0))
+        receiver.settimeout(5)
+        monkeypatch.setattr(
+            "ledfx.devices.twinkly_squares.FRAME_PORT",
+            receiver.getsockname()[1],
+        )
+        outputs = [
+            TwinklyOutput(start_real_time(twinkly.address), RGBGather((0, 1, 2, 3)))
+            for _ in range(2)
+        ]
+        for output in outputs:
+            # Without the port of the fake's HTTP API.
+            output.ctrl.host = "127.0.0.1"
+            output.send(np.full((4, 3), 9, dtype=np.uint8))
+        packets, senders = zip(*[receiver.recvfrom(1024) for _ in outputs], strict=True)
+        for output in outputs:
+            output.close()
+    assert len(set(senders)) == 2
+    # Protocol version 3, and the frame.
+    assert all(packet[0] == 3 and packet.endswith(b"\x09" * 12) for packet in packets)
 
 
 def test_a_refused_real_time_mode_is_a_failure(twinkly: FakeTwinkly) -> None:

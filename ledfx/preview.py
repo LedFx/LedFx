@@ -159,8 +159,8 @@ class PreviewSampler:
         self, is_device: bool, source_id: str, pixels: NDArray[np.generic], rows: int
     ) -> VisualisationUpdateEvent:
         config = self._ledfx.config
-        rows = max(1, rows)
         pixels_len = len(pixels)
+        rows = max(1, min(rows, pixels_len))
         shape = (rows, int(pixels_len / rows))
 
         if pixels_len > config.visualisation_maxlen:

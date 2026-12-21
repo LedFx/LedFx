@@ -1,0 +1,111 @@
+"""Build the AsyncAPI 3.1 document for the v2 websocket from its table of
+messages."""
+
+from collections.abc import Sequence
+
+from pydantic import TypeAdapter
+
+from ledfx.api.v2.core.app import V2_PREFIX
+from ledfx.api.v2.core.component_schemas import (
+    COMPONENT_REF,
+    SchemaInput,
+    component_schemas,
+    summary_and_description,
+)
+from ledfx.api.v2.core.live import LiveMessages, message_type
+from ledfx.api.v2.models.live import ClientMessage, Hello, Refused, ServerMessage
+from ledfx.configuration.jsonshape import as_dict
+from ledfx.configuration.schema import strip_backend_keys
+
+ASYNCAPI_VERSION = "3.1.0"
+_CHANNEL = {"$ref": "#/channels/websocket"}
+
+Message = type[ClientMessage] | type[ServerMessage]
+
+
+def build_asyncapi(messages: LiveMessages, *, version: str) -> dict[str, object]:
+    """The AsyncAPI document for messages. It is written from LedFx's side:
+    LedFx receives what a client sends."""
+    operations: dict[str, object] = {
+        "hello": {
+            "action": "send",
+            "channel": _CHANNEL,
+            "summary": "The first message of a connection.",
+            "messages": _refs([Hello]),
+        }
+    }
+    taken: list[type[ClientMessage]] = []
+    sent: list[type[ServerMessage]] = [Hello, Refused]
+    for handler in messages.handlers:
+        name, tags = handler.message_type, [{"name": handler.spec.tag}]
+        answers: list[type[ServerMessage]] = []
+        if handler.answer is not None:
+            answers.append(handler.answer)
+        operations[name] = {
+            "action": "receive",
+            "channel": _CHANNEL,
+            "summary": summary_and_description(handler.model)["summary"],
+            "tags": tags,
+            "messages": _refs([handler.model]),
+            "reply": {"channel": _CHANNEL, "messages": _refs([*answers, Refused])},
+        }
+        if handler.spec.sends:
+            operations[f"{name}.sends"] = {
+                "action": "send",
+                "channel": _CHANNEL,
+                "summary": f"What {name} opens.",
+                "tags": tags,
+                "messages": _refs(handler.spec.sends),
+            }
+        taken.append(handler.model)
+        sent.extend(answers)
+        sent.extend(handler.spec.sends)
+    sent = list(dict.fromkeys(sent))
+
+    inputs: list[SchemaInput] = [
+        *((m.__name__, "validation", TypeAdapter[object](m)) for m in taken),
+        *((m.__name__, "serialization", TypeAdapter[object](m)) for m in sent),
+    ]
+    _, components = component_schemas(inputs)
+    every_message: list[Message] = [*taken, *sent]
+    document: dict[str, object] = {
+        "asyncapi": ASYNCAPI_VERSION,
+        "info": {
+            "title": "LedFx live API",
+            "version": version,
+            "description": "What changes in LedFx while it happens, over one"
+            " websocket. Clients must ignore message types, resources and fields"
+            " they do not know: new ones are additive. LedFx answers a message it"
+            " does not know with an error.",
+        },
+        "defaultContentType": "application/json",
+        "channels": {
+            "websocket": {
+                "address": f"{V2_PREFIX}/websocket",
+                "messages": {
+                    model.__name__: {"$ref": f"#/components/messages/{model.__name__}"}
+                    for model in every_message
+                },
+            }
+        },
+        "operations": operations,
+        "components": {
+            "messages": {model.__name__: _message(model) for model in every_message},
+            "schemas": components,
+        },
+    }
+    return as_dict(strip_backend_keys(document))
+
+
+def _message(model: Message) -> dict[str, object]:
+    return {
+        "name": message_type(model),
+        **summary_and_description(model),
+        "payload": {"$ref": COMPONENT_REF.format(model=model.__name__)},
+    }
+
+
+def _refs(models: Sequence[Message]) -> list[dict[str, str]]:
+    return [
+        {"$ref": f"#/channels/websocket/messages/{model.__name__}"} for model in models
+    ]

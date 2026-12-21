@@ -80,6 +80,7 @@ async def client(
     ledfx_core = MagicMock(
         config_dir=str(tmp_path), asset_work=ledfx.assets.AssetWork()
     )
+    ledfx_core.assets = ledfx.assets.Assets(ledfx_core)
     app = web.Application()
     for endpoint in ENDPOINTS:
         app.router.add_route("*", endpoint.ENDPOINT_PATH, endpoint(ledfx_core).handler)

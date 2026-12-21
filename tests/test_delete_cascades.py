@@ -18,6 +18,7 @@ from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.resource_changes import resource_changes
 
 CONFIG: dict[str, object] = {
     "scenes": {
@@ -201,6 +202,16 @@ async def test_a_deleted_scene_leaves_the_startup_and_silence_settings(
     [update] = [event for event in fired if isinstance(event, BaseConfigUpdateEvent)]
     assert update.config == {"silence_scene": {"scene_id": None, "enabled": False}}
     saves.assert_called_once_with()
+
+
+async def test_only_a_deleted_startup_scene_changes_the_settings(
+    core: MagicMock,
+) -> None:
+    core.config.startup_scene_id = "spare"
+    await core.scenes.destroy("party")
+    assert ("config", None, "changed") not in resource_changes(core)
+    await core.scenes.destroy("spare")
+    assert ("config", None, "changed") in resource_changes(core)
 
 
 async def test_a_deleted_scene_leaves_the_integrations(

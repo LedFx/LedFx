@@ -2,94 +2,28 @@
 
 import asyncio
 import logging
-import struct
-from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
-from socket import create_server
+from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
 from typing import cast
 
 import pytest
 from aiohttp import (
-    ClientSession,
     ClientWebSocketResponse,
     WSCloseCode,
     WSMsgType,
     WSServerHandshakeError,
-    web,
 )
 
 from ledfx.api.log import LogEndpoint, LogWebsocket
 from ledfx.api.websocket import WebsocketEndpoint
 from ledfx.core import LedFxCore
-from ledfx.events import Events, LedFxShutdownEvent
-from ledfx.log_queue import LogQueue
-
-Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
-
-
-class Served:
-    """One websocket handler, served as LedFx serves it, and its state."""
-
-    def __init__(self, handler: Handler, client: ClientSession) -> None:
-        self._handler = handler
-        self._running = 0
-        self.client = client
-        # Set while no handler runs, once one has.
-        self.finished = asyncio.Event()
-        self.cancelled = 0
-        # The newest connection's.
-        self.transport: asyncio.Transport | None = None
-        self._websockets: list[ClientWebSocketResponse] = []
-
-    async def connect(self) -> ClientWebSocketResponse:
-        """Open a websocket that stays open, read or not, until the test ends."""
-        websocket = await self.client.ws_connect("/")
-        self._websockets.append(websocket)
-        return websocket
-
-    async def handle(self, request: web.Request) -> web.StreamResponse:
-        self.transport = request.transport
-        self._running += 1
-        self.finished.clear()
-        try:
-            return await self._handler(request)
-        except asyncio.CancelledError:
-            self.cancelled += 1
-            raise
-        finally:
-            self._running -= 1
-            if self._running == 0:
-                self.finished.set()
-
-
-@asynccontextmanager
-async def serve(handler: Handler) -> AsyncIterator[Served]:
-    """Serve ``handler`` at /. Like LedFx, and unlike aiohttp's TestServer,
-    the server does not cancel a handler when its client goes."""
-    listening = create_server(("127.0.0.1", 0))
-    host, port = listening.getsockname()
-    async with ClientSession(f"http://{host}:{port}") as client:
-        served = Served(handler, client)
-        app = web.Application()
-        app.router.add_get("/", served.handle)
-        runner = web.AppRunner(app)
-        await runner.setup()
-        try:
-            await web.SockSite(runner, listening).start()
-            yield served
-        finally:
-            await runner.cleanup()
-
-
-def make_core() -> SimpleNamespace:
-    core = SimpleNamespace(
-        loop=asyncio.get_running_loop(),
-        stopping=False,
-        log_queue=LogQueue(asyncio.get_running_loop()),
-    )
-    core.events = Events(core)
-    return core
+from tests.test_utilities.websocket_server import (
+    Served,
+    fill_send_buffer,
+    make_core,
+    serve,
+    stop,
+)
 
 
 def write_log(core: SimpleNamespace, message: str) -> None:
@@ -100,11 +34,6 @@ def write_log(core: SimpleNamespace, message: str) -> None:
 
 async def next_line(socket: ClientWebSocketResponse) -> str:
     return (await socket.receive_json(timeout=5))["msg"]
-
-
-def stop(core: SimpleNamespace) -> None:
-    core.stopping = True
-    core.events.fire_event(LedFxShutdownEvent())
 
 
 async def test_the_log_websocket_closes_with_service_restart_when_ledfx_stops() -> None:
@@ -168,24 +97,6 @@ both_endpoints = pytest.mark.parametrize(
 )
 Endpoint = type[LogEndpoint] | type[WebsocketEndpoint]
 Connect = Callable[[Served], Awaitable[ClientWebSocketResponse]]
-
-
-async def fill_send_buffer(transport: asyncio.Transport) -> None:
-    """Write text frames until the client, which reads none, takes no more."""
-    payload = b"x" * 1_000_000
-    final_text_frame, eight_byte_length = 0x81, 127
-    frame = (
-        struct.pack("!BBQ", final_text_frame, eight_byte_length, len(payload)) + payload
-    )
-    _low, high = transport.get_write_buffer_limits()
-    for _ in range(200):
-        transport.write(frame)
-        await asyncio.sleep(0.1)
-        waiting = transport.get_write_buffer_size()
-        await asyncio.sleep(0.1)
-        if high < waiting == transport.get_write_buffer_size():
-            return
-    pytest.fail("the client's connection never filled up")
 
 
 @both_endpoints

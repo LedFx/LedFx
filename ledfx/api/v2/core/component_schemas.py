@@ -1,6 +1,8 @@
-"""The named schemas (components) an API document refers to, from pydantic
-types. What LedFx sends stays open and what it takes stays closed."""
+"""What an API document takes from Python: the named schemas (components) of
+pydantic types, and the texts of docstrings. What LedFx sends stays open and
+what it takes stays closed."""
 
+import inspect
 from collections.abc import Iterable
 
 from pydantic import TypeAdapter
@@ -44,6 +46,13 @@ class _OpenResponses(GenerateJsonSchema):
     @override
     def typed_dict_schema(self, schema: core_schema.TypedDictSchema) -> JsonSchemaValue:
         return self._open(super().typed_dict_schema(schema))
+
+
+def summary_and_description(documented: object) -> dict[str, str]:
+    """The first line of a docstring, and the rest of it, where there are any."""
+    summary, _, description = (inspect.getdoc(documented) or "").partition("\n")
+    texts = {"summary": summary.strip(), "description": description.strip()}
+    return {name: text for name, text in texts.items() if text}
 
 
 def component_schemas(

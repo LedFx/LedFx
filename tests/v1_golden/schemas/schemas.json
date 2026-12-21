@@ -30,7 +30,7 @@
       },
       {
         "core": {
-          "schema": "48931eef4639e9999b618c1ee779f3a774d771e6c008549b975eee881e68dd29"
+          "schema": "8448ab8dfb6d223537494dad1fe643f9151a3a76c698b2ca8d1d313d288d79c2"
         }
       },
       {
@@ -97,7 +97,7 @@
           },
           {
             "openrgb": {
-              "schema": "392b81e851f60fada5424c760be3d819720b0d01e584f375633e09f4d1426eea",
+              "schema": "777ee2a245e0b8bf2d62e5093573657a38794610c244990e57e01dfa43f27de3",
               "id": "openrgb"
             }
           },
@@ -111,6 +111,12 @@
             "rpi_ws281x": {
               "schema": "91103db7732f7add94830e08b5088c04a7a02bd0d3ee4aad7164172d1d8142a1",
               "id": "rpi_ws281x"
+            }
+          },
+          {
+            "spi_ws281x": {
+              "schema": "240eb019578ee42a4a602a1c28dd952d8204ba4dff6f3727e0eb0855d8248e0e",
+              "id": "spi_ws281x"
             }
           },
           {
@@ -142,8 +148,17 @@
       {
         "integrations": [
           {
+            "dmx_input": {
+              "schema": "eb0239f78b3f23272c904cfcff64090af05fb11382e7c0b41e76251bbb8ed284",
+              "id": "dmx_input",
+              "name": "DMX Input",
+              "description": "Control LedFx from a DMX source (e.g. SoundSwitch via Art-Net): venue color overrides, live color passthrough, and DMX wash fixtures.",
+              "beta": false
+            }
+          },
+          {
             "mqtt": {
-              "schema": "029db4a19878f0ce34c86355c6030ed5fac35379a83854c9899d21a4ae560f78",
+              "schema": "0ca9c2bd3404a235fc327ef6a8d8e9809091407e0dfdad80258732adb208bd62",
               "id": "mqtt",
               "name": "MQTT",
               "description": "MQTT Integration",

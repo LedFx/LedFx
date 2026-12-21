@@ -805,8 +805,9 @@ scenes can refetch them.
 The `device_geometry_changed` event is emitted after a device is added or its
 config changes, and when a matrix device (LIFX, Twinkly Squares) measures its
 rows.
-The virtuals on the device are then fitted to it: the device's own virtual
-spans the whole device and takes the measured rows, and other virtuals'
+The virtuals on the device are then fitted to it. The device's own virtual
+takes the measured rows, and still spans the whole device if it did before. If
+a user laid it out otherwise, it keeps the segments that fit. Other virtuals'
 segments are clamped to the device's pixels. A client showing virtuals can
 refetch them.
 

@@ -135,7 +135,9 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
         FakeDevice(ledfx, "strip", 50), FakeDevice(ledfx, "matrix", 64)
     )
     ledfx.effects = EffectRegistry(ledfx)
-    give_audio_source(ledfx, MagicMock(spec=AudioAnalysisSource))
+    source = MagicMock(spec=AudioAnalysisSource)
+    source.input_problem.return_value = None
+    give_audio_source(ledfx, source)
     ledfx.palette = Palette(ledfx)
     ledfx.presets = PresetManager(ledfx)
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))

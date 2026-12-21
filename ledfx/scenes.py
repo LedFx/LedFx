@@ -16,11 +16,19 @@ from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode, ensure_writable
 from ledfx.events import (
     BaseConfigUpdateEvent,
+    Resource,
+    ResourceChangedEvent,
     SceneActivatedEvent,
     SceneDeletedEvent,
     SceneNamesChangedEvent,
 )
-from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
+from ledfx.names import (
+    NAME_IN_BODY,
+    ensure_unique_name,
+    is_blank,
+    is_same_name,
+    name_and_id,
+)
 from ledfx.utils import generate_default_config, generate_id
 
 if TYPE_CHECKING:
@@ -103,6 +111,7 @@ class SceneManager:
         self._scenes[scene_id] = scene
         self.save_to_config()
         self._ledfx.events.fire_event(SceneNamesChangedEvent())
+        self._tell_changed(scene_id)
         return scene_id
 
     def replace(self, scene_id: str, scene: Scene) -> None:
@@ -118,6 +127,8 @@ class SceneManager:
         self.save_to_config()
         if scene.name != replaced_scene.name:
             self._ledfx.events.fire_event(SceneNamesChangedEvent())
+        if scene != replaced_scene:
+            self._tell_changed(scene_id)
 
     def rename(self, scene_id: str, name: str) -> None:
         """Give scene_id a new name, and save. Its id stays the same.
@@ -138,6 +149,9 @@ class SceneManager:
         self.save_to_config()
         if scene.name != old_name:
             self._ledfx.events.fire_event(SceneNamesChangedEvent())
+
+    def _tell_changed(self, scene_id: str) -> None:
+        self._ledfx.events.fire_event(ResourceChangedEvent(Resource.SCENE, scene_id))
 
     def _check_name(self, name: str, renamed_id: str | None = None) -> None:
         """Conflict when another scene is called name, ignoring case and
@@ -443,11 +457,12 @@ class SceneManager:
             _LOGGER.warning("Cannot delete non-existent scene id: %s", scene_id)
             return
         config = self._ledfx.config
+        was_startup_scene = config.startup_scene_id == scene_id
         was_silence_scene = config.silence_scene.scene_id == scene_id
         with self._ledfx.config_store.transaction(virtuals=()):
             self._ledfx.integrations.forget_scene(scene_id)
             self._ledfx.playlists.forget_scene(scene_id)
-            if config.startup_scene_id == scene_id:
+            if was_startup_scene:
                 config.startup_scene_id = SceneIdStr("")
             if was_silence_scene:
                 # Enabled with no scene, it would clear every virtual on
@@ -462,6 +477,8 @@ class SceneManager:
             self._last_activated_id = None
         self._ledfx.events.fire_event(SceneDeletedEvent(scene_id))
         self._ledfx.events.fire_event(SceneNamesChangedEvent())
+        if was_startup_scene:
+            self._ledfx.events.fire_event(ResourceChangedEvent(Resource.CONFIG, None))
         if was_silence_scene:
             # The silence scene controller hears this, and ends a silence
             # scene that is active or about to be.
@@ -477,16 +494,18 @@ class SceneManager:
         effect settings of other entries that name it, which go back to
         their defaults. Does not save: the VirtualManager, which calls this
         while it deletes the virtual, does."""
-        for scene in self._scenes.values():
-            scene.virtuals.pop(virtual_id, None)
+        for scene_id, scene in self._scenes.items():
+            changed = scene.virtuals.pop(virtual_id, None) is not None
             for scene_virtual in scene.virtuals.values():
                 if scene_virtual.type is None or scene_virtual.config is None:
                     continue
-                scene_virtual.config.update(
-                    self._ledfx.effects.stored_settings_without_virtual(
-                        scene_virtual.type, scene_virtual.config, virtual_id
-                    )
+                changes = self._ledfx.effects.stored_settings_without_virtual(
+                    scene_virtual.type, scene_virtual.config, virtual_id
                 )
+                scene_virtual.config.update(changes)
+                changed = changed or bool(changes)
+            if changed:
+                self._tell_changed(scene_id)
 
     def is_active(self, scene_id: str) -> bool:
         """Return True when the current virtual state matches the scene definition.
@@ -620,5 +639,22 @@ class SceneManager:
         """The id of the scene called name, or None when there is none."""
         for scene_id, scene in self._scenes.items():
             if scene.name == name:
+                return scene_id
+        return None
+
+    def id_of_typed(self, id_or_name: str) -> str | None:
+        """The id of the scene that a person means with its id or its name,
+        or None when there is none. An id comes first. Case and surrounding
+        spaces of a name don't matter, unless only they tell two old scenes
+        apart."""
+        if id_or_name in self._scenes:
+            return id_or_name
+        if is_blank(id_or_name):
+            return None
+        exact = self.id_of_name(id_or_name)
+        if exact is not None:
+            return exact
+        for scene_id, scene in self._scenes.items():
+            if is_same_name(scene.name, id_or_name):
                 return scene_id
         return None

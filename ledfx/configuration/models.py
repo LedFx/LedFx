@@ -23,6 +23,7 @@ from typing_extensions import override
 from ledfx.color import validate_color, validate_color_or_gradient
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
+    X_ENUM_SOURCE,
     X_LEGACY,
     X_LEGACY_SOURCE,
     X_OMIT_DEFAULT,
@@ -45,6 +46,12 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.lenient import MALFORMED_ENTRY
 from ledfx.errors import Invalid
+from ledfx.snapcast.config import (
+    DEFAULT_CLIENT_NAME,
+    DEFAULT_PORT,
+    checked_client_name,
+    checked_host,
+)
 from ledfx.utils import generate_title
 
 _LOGGER = logging.getLogger(__name__)
@@ -134,6 +141,16 @@ class AudioInputConfig(LedFxModel):
     min_volume: CoercedFloat = Field(0.2, ge=0.0, le=1.0)
     audio_device: AudioDeviceIndex = None
     audio_device_name: str = Field("", json_schema_extra=_RO)
+    # Which of the inputs with that name (ledfx/audio_inputs.py). None in a
+    # config from before the ids. v1 doesn't show it (V2_ONLY_SETTINGS).
+    audio_device_id: str | None = Field(
+        None,
+        description="The id of an audio input in GET /audio/devices, or null for the default one",
+        json_schema_extra={
+            X_ENUM_SOURCE: "audio_devices",
+            X_LEGACY: {"omit": True},
+        },
+    )
     delay_ms: CoercedInt = Field(
         0,
         ge=0,
@@ -554,6 +571,8 @@ class VirtualEntry(LedFxModel):
     )
     effects: dict[str, EffectEntry] = {}
     last_effect: str | None = Field(None, json_schema_extra=_UNSET)
+    # DMX Input device-level mute; None (never toggled) is not written.
+    dmx_paused: bool | None = Field(None, json_schema_extra=_UNSET)
 
 
 # ---- manager arguments (plain data; ledfx.virtuals.VirtualManager takes them) ----
@@ -722,6 +741,15 @@ class SendspinServerConfig(LedFxModel):
     client_name: str = "LedFx"
 
 
+class SnapcastServerConfig(LedFxModel):
+    # Checked here too: a config.json edited by hand skips the API's checks.
+    host: Annotated[str, AfterValidator(checked_host)]
+    port: int = Field(DEFAULT_PORT, ge=1, le=65535)
+    client_name: Annotated[str, AfterValidator(checked_client_name)] = (
+        DEFAULT_CLIENT_NAME
+    )
+
+
 class NowPlayingGradient(LedFxModel):
     enabled: bool = False
     variant: Literal["led_safe", "led_punchy", "led_max"] = "led_punchy"
@@ -773,6 +801,7 @@ class VenueColorPads(LedFxModel):
 class Venue(LedFxModel):
     name: str
     virtual_ids: list[VirtualId] = []
+    paused: bool = False  # mutes DMX Input takeover for this venue
     color_pads: VenueColorPads = VenueColorPads()
 
 
@@ -869,6 +898,7 @@ class LedFxConfig(HoldsSecrets):
     )
     scan_on_startup: bool = False
     create_segments: bool = False
+    openrgb_create_segments: bool = False
     flush_on_deactivate: bool = False
     wled_preferences: WledPreferences = Field(
         WledPreferences(), json_schema_extra=_legacy_type("dict", {})
@@ -885,6 +915,11 @@ class LedFxConfig(HoldsSecrets):
         json_schema_extra=_legacy_type("dict", {}),
     )
     sendspin_always_on: bool = True
+    snapcast_servers: dict[str, SnapcastServerConfig] = Field(
+        dict[str, SnapcastServerConfig](),
+        json_schema_extra=_legacy_type("dict", {}),
+    )
+    snapcast_always_on: bool = True
     now_playing: NowPlayingConfig = Field(
         NowPlayingConfig(), json_schema_extra=_legacy_type("dict", {})
     )

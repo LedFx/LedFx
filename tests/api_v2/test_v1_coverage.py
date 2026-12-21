@@ -10,11 +10,10 @@ from aiohttp import web
 from ledfx.api import RestEndpoint
 from ledfx.api.v2.core.app import V2_PREFIX
 from ledfx.http_manager import HttpServer
+from tests.api_v2.docs_sections import DOC
 from tests.api_v2.v1_coverage import (
     COVERAGE,
-    DOC,
     MISSING,
-    WEBSOCKET,
     NotCarriedOver,
     ReplacedBy,
     by,
@@ -70,7 +69,7 @@ def test_entries_name_operations_and_reasons() -> None:
             continue
         assert entry.operations, operation
         for replacement in entry.operations:
-            assert replacement == WEBSOCKET or OPERATION.fullmatch(replacement), (
+            assert OPERATION.fullmatch(replacement), (
                 f"{operation}: {replacement!r} is not an operation"
             )
 

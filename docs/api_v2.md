@@ -16,7 +16,8 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
   `type` such as `urn:ledfx:problem:not-found`. A 409 for something that is in
   use, such as a name or an address, says what uses it in `in_use_by`:
-  `{"kind": "device", "id": "strip"}`.
+  `{"kind": "device", "id": "strip"}`. A preset's id is one of the effect type
+  in the path, or for `save-preset` of the type that the virtual runs.
 
 ## Using v2
 
@@ -338,6 +339,63 @@ Behaviour worth knowing:
   `config-not-loaded`: copy `config.json` itself instead.
 - Import and reset work in safe mode, and end it.
 
+## The websocket
+
+`GET /api/v2/websocket` sends what changes while it happens. Changes to LedFx
+itself go over REST. Every message is a JSON object with a `type`.
+
+```text
+LedFx   {"type": "hello", "client_id": "0f3c…", "api_version": "2.0.0"}
+client  {"type": "subscribe_changes", "id": 1, "resources": ["virtual", "scene"]}
+LedFx   {"type": "ok", "id": 1}
+LedFx   {"type": "changes", "id": 1, "changes": [{"resource": "virtual", "id": "desk", "change": "changed"}]}
+client  {"type": "close", "id": 1}
+LedFx   {"type": "ok", "id": 1}
+```
+
+- **The client chooses each `id`** (0 to 4294967295). It names what the message
+  opened until a `close` or the end of the connection. Used again, it replaces
+  that. A connection can have 256 of them open.
+- **A message that opens something gets one answer,** `ok` or `error`. An
+  `error` has the `id` and the same problem as REST, changes nothing, and
+  leaves the connection open.
+- **Later versions add messages.** Ignore a `type`, a `resource` or a kind of
+  binary message you don't know. LedFx answers a `type` it doesn't know with an
+  `error`.
+- **A change notice has no values:** read the resource again. `"id": null` means
+  all of them, or a resource that exists once. For a `preset` the id is the
+  effect type. A scene's and a preset's `active`, and a device's `virtuals` and
+  `active_virtuals`, follow the virtuals, and what a scene shows of a preset
+  follows that preset. They get no notice of their own.
+- **To miss nothing,** subscribe, wait for the `ok`, then read over REST. After
+  a reconnect, do that again. While you are connected no notice is lost: those
+  that wait for a slow client are merged.
+- **Close codes:** 1012, LedFx is stopping or restarting; 1013, the client was
+  too slow for its messages; 1011, LedFx made an error; 1009, a message took
+  1 MB or more. Connect again after the first three. A JSON message can take
+  64 KB. LedFx pings every 20 seconds.
+
+The messages and their fields are in an AsyncAPI 3.1 document, at
+`/api/v2/asyncapi.json` and in the repository at
+`openapi/ledfx-v2-asyncapi.json`. Every client message also has its `type` and
+`id`.
+
+<!-- websocket messages: start. Written by python -m tests.api_v2.live_message_tables -->
+
+| Client message | Fields | What it does | LedFx sends later |
+|---|---|---|---|
+| `close` | - | End what the message with this id opened. | - |
+| `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
+
+| LedFx message | Fields | What it says |
+|---|---|---|
+| `changes` | `changes` | What changed since the last one of these, each thing once. |
+| `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |
+| `hello` | `client_id`, `api_version` | Always the first message. |
+| `ok` | - | The message with this id was accepted. |
+
+<!-- websocket messages: end -->
+
 ## What v2 covers
 
 v1 has more than v2 so far. These tables list everything v1 serves and where it
@@ -353,6 +411,7 @@ than one call. The options of a call can differ.
 
 | v1 | Planned in v2 |
 |---|---|
+| `PUT /api/virtuals/{virtual_id}/dmx_pause` | `PATCH /virtuals/{virtual_id}`. Not there yet: `dmx_paused` |
 | `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate`. Not there yet: Activating a scene after a delay |
 | `GET /api/playlists` | `GET /playlists` |
 | `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/prev` |
@@ -360,11 +419,11 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
+| `PUT /api/venues/{venue_id}/pause` | `PATCH /venues/{venue_id}`. Not there yet: `dmx_paused` |
 | `GET /api/colors` | `GET /colors`, `GET /gradients` |
 | `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `GET /api/audio/devices` | `GET /audio/devices` |
 | `GET /api/integrations` | `GET /integrations` |
 | `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
 | `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
@@ -377,6 +436,10 @@ than one call. The options of a call can differ.
 | `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
+| `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
+| `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PATCH /integrations/{integration_id}/mappings/{mapping_id}` |
+| `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
+| `PUT /api/integrations/dmx_input/{integration_id}/pause` | `PATCH /integrations/{integration_id}/dmx` |
 | `GET /api/assets` | `GET /assets` |
 | `POST /api/assets` | `POST /assets` |
 | `DELETE /api/assets` | `DELETE /assets` |
@@ -394,8 +457,12 @@ than one call. The options of a call can differ.
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
-| `GET /api/websocket` | The v2 websocket (not designed yet) |
-| `GET /api/log` | The v2 websocket (not designed yet) |
+| `GET /api/snapcast/servers` | `GET /snapcast-servers` |
+| `POST /api/snapcast/servers` | `POST /snapcast-servers` |
+| `PUT /api/snapcast/servers/{server_id}` | `PATCH /snapcast-servers/{server_id}` |
+| `DELETE /api/snapcast/servers/{server_id}` | `DELETE /snapcast-servers/{server_id}` |
+| `GET /api/websocket` | `GET /websocket`. Not there yet: The previews, the spectrum, the diagnostics, messages between clients, and sound and visualiser frames from the browser |
+| `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
 ### Covered by v2
 
@@ -449,6 +516,7 @@ than one call. The options of a call can differ.
 | `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |
+| `GET /api/audio/devices` | `GET /audio/devices` |
 | `PUT /api/audio/devices` | `PATCH /config` |
 | `GET /api/schemas` | `GET /schemas` |
 | `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |

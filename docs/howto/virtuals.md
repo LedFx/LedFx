@@ -273,6 +273,9 @@ As we can only stack in one dimension, putting the 4 devices of 16x64
 together via virtuals will allow you to achieve a 64x64 matrix
 controlled by a single virtual in ledfx.
 
+To place LEDs anywhere on a grid instead, use the matrix editor: see
+[How To: Map LEDs onto a Matrix](mapping.md).
+
 ## Reserved Device Naming: Gap Devices
 
 **IMPORTANT:** Avoid naming your devices with the `gap-` prefix.
@@ -296,14 +299,13 @@ Gap devices are identified by **both** of the following criteria:
 
 ### Why This Matters
 
-LedFx internally filters gap devices from runtime operations. If you
-name your own devices with the `gap-` prefix and set them as dummy type,
-they will be treated as gap placeholders and excluded from:
+If you name your own devices with the `gap-` prefix and set them as dummy
+type, LedFx treats them as gap placeholders:
 
--   Pixel count calculations
--   Device flushing operations
--   Segment activation
--   Effect rendering
+-   Nothing is sent to them, and they never turn on.
+-   Their pixels still count in the virtual's `pixel_count`, and effects draw
+    them. That keeps the empty space in the layout: a shape crosses the gap
+    instead of jumping over it.
 
 ### Best Practice
 

@@ -198,7 +198,8 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
 
     devices = {d["type"]: named(d) for d in await _get(v2_client, f"{SCHEMAS}/device")}
     assert devices["e131"] == {"kind": "device", "type": "e131", "name": "E1.31 (sACN)"}
-    [mqtt, *_] = await _get(v2_client, f"{SCHEMAS}/integration")
+    integrations = await _get(v2_client, f"{SCHEMAS}/integration")
+    [mqtt] = [item for item in integrations if item["type"] == "mqtt"]
     assert named(mqtt) == {
         "kind": "integration",
         "type": "mqtt",

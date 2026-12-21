@@ -100,6 +100,7 @@ build-backend = "pdm.backend"
 
 [project.optional-dependencies]
 hue = []
+spi = ["spidev>=3.5; sys_platform == \"linux\""]
 
 [project.scripts]
 ledfx = "ledfx.__main__:main"

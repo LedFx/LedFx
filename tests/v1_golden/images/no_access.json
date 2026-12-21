@@ -1,0 +1,90 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=flag.png",
+      null
+    ],
+    "status": 500,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to generate thumbnail: no access\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets",
+      null
+    ],
+    "status": 500,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to list assets: no access\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "icons/flag.png",
+          "file": "flag.png"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Assets directory error: no access\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/assets?path=flag.png",
+      null
+    ],
+    "status": 500,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to delete asset: no access\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=flag.png",
+      null
+    ],
+    "status": 500,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to retrieve asset: no access\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=flag.png",
+      null
+    ],
+    "status": 500,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to process request: no access\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=https://images.example.com/flag.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/flag.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=https://images.example.com/flag.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/flag.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "url": "https://images.example.com/flag.png"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to refresh URL: https://images.example.com/flag.png. Image could not be downloaded.\"}}"
+  }
+]

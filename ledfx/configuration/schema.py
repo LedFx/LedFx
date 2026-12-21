@@ -30,6 +30,8 @@ from ledfx.utils import RegistryObject, generate_title
 
 _LOGGER = logging.getLogger(__name__)
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
+# Stored settings that v1 doesn't show: its answers and schemas stay as they are.
+V2_ONLY_SETTINGS = ("audio_device_id",)
 
 ConfigSection = Literal[
     "audio",
@@ -70,29 +72,32 @@ def _source_values(
     return source.options(), (source.names() if source.names else None)
 
 
+def _without_keys(node: object, keys: Sequence[str]) -> object:
+    """node with every key in keys removed, at any depth."""
+    if isinstance(node, dict):
+        return {k: _without_keys(v, keys) for k, v in node.items() if k not in keys}
+    if isinstance(node, list):
+        return [_without_keys(v, keys) for v in node]
+    return node
+
+
 def strip_backend_keys(node: object) -> object:
     """node with every BACKEND_ONLY_KEYS key removed, at any depth."""
-    if isinstance(node, dict):
-        return {
-            k: strip_backend_keys(v)
-            for k, v in node.items()
-            if k not in BACKEND_ONLY_KEYS
-        }
-    if isinstance(node, list):
-        return [strip_backend_keys(v) for v in node]
-    return node
+    return _without_keys(node, BACKEND_ONLY_KEYS)
 
 
 @cache
 def export_schema(model: type[BaseModel]) -> JsonSchemaValue:
-    """model.model_json_schema() as draft 2020-12, minus the legacy-only markers.
+    """model.model_json_schema() as draft 2020-12, minus the legacy-only markers
+    and the V2_ONLY_SETTINGS.
 
     Shape only: no runtime lookups, so the dump and the live response match, and
     each model is exported once. Callers must not change the result.
     Fields holding a live instance carry x-ledfx-enum-source, and the frontend
     reads their options from that instance's endpoint.
     """
-    return {"$schema": DRAFT, **_obj(strip_backend_keys(model.model_json_schema()))}
+    hidden = (*BACKEND_ONLY_KEYS, *V2_ONLY_SETTINGS)
+    return {"$schema": DRAFT, **_obj(_without_keys(model.model_json_schema(), hidden))}
 
 
 # ---- legacy (pre-overhaul convertToJsonSchema) shape --------------------------

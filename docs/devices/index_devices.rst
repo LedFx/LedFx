@@ -14,4 +14,5 @@ Devices
    lifx
    nanoleaf
    osc
+   spi_ws281x
    twinkly_squares

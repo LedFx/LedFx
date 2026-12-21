@@ -1451,6 +1451,11 @@ dependencies = [
     { name = "zeroconf" },
 ]
 
+[package.optional-dependencies]
+spi = [
+    { name = "spidev", marker = "sys_platform == 'linux'" },
+]
+
 [package.dev-dependencies]
 build = [
     { name = "pyinstaller" },
@@ -1523,6 +1528,7 @@ requires-dist = [
     { name = "samplerate-ledfx", specifier = ">=0.2.3" },
     { name = "sentry-sdk", specifier = ">=2.0.0" },
     { name = "sounddevice", specifier = ">=0.4.6" },
+    { name = "spidev", marker = "sys_platform == 'linux' and extra == 'spi'", specifier = ">=3.5" },
     { name = "typing-extensions", specifier = ">=4.4" },
     { name = "wheel", specifier = ">=0.36.2" },
     { name = "winrt-windows-foundation", marker = "sys_platform == 'win32'", specifier = ">=2.0.0" },
@@ -1530,7 +1536,7 @@ requires-dist = [
     { name = "xled", specifier = ">=0.7.0" },
     { name = "zeroconf", specifier = ">=0.131.0" },
 ]
-provides-extras = ["hue"]
+provides-extras = ["hue", "spi"]
 
 [package.metadata.requires-dev]
 build = [{ name = "pyinstaller", specifier = ">=6.3.0,<7.0.0" }]
@@ -4005,6 +4011,12 @@ sdist = { url = "https://files.pythonhosted.org/packages/3b/44/6716b257b0aa6bfd5
 wheels = [
     { url = "https://files.pythonhosted.org/packages/52/a7/d2782e4e3f77c8450f727ba74a8f12756d5ba823d81b941f1b04da9d033a/sphinxcontrib_serializinghtml-2.0.0-py3-none-any.whl", hash = "sha256:6e2cb0eef194e10c27ec0023bfeb25badbbb5868244cf5bc5bdc04e4464bf331", size = 92072, upload-time = "2024-07-29T01:10:08.203Z" },
 ]
+
+[[package]]
+name = "spidev"
+version = "3.8"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/67/87/039b6eeea781598015b538691bc174cc0bf77df9d4d2d3b8bf9245c0de8c/spidev-3.8.tar.gz", hash = "sha256:2bc02fb8c6312d519ebf1f4331067427c0921d3f77b8bcaf05189a2e8b8382c0", size = 13893, upload-time = "2025-09-15T18:56:20.672Z" }
 
 [[package]]
 name = "standard-imghdr"

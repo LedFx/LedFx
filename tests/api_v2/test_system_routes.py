@@ -16,7 +16,7 @@ from ledfx.api.websocket import WebsocketConnection
 from ledfx.consts import PROJECT_VERSION
 from ledfx.events import GlobalPauseEvent
 from ledfx.power import RESTART_EXIT_CODE, SHUTDOWN_EXIT_CODE
-from ledfx.silence_scene import SilenceSceneController
+from ledfx.silence_scene import ShownSilence, SilenceSceneController
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode, install_virtuals
@@ -91,17 +91,14 @@ async def test_get_of_a_release_in_safe_mode_that_is_still_starting(
 
 
 async def test_get_says_what_the_silence_scene_does(v2_client: Client) -> None:
-    status = {
-        "state": "silence_active",
-        "audio_silent": True,
-        "reason": "audio",
-        "recovery_pending": True,
-    }
-    core_of(v2_client).silence_scene = MagicMock(**status, last_reason="audio")
+    shown = ShownSilence(
+        state="silence_active", audio_silent=True, reason="audio", recovery_pending=True
+    )
+    core_of(v2_client).silence_scene = MagicMock(shown=shown)
 
     body = await (await v2_client.get(SYSTEM)).json()
 
-    assert body["silence_scene"] == status
+    assert body["silence_scene"] == shown._asdict()
 
 
 async def test_get_says_that_a_changed_setting_waits_for_a_restart(

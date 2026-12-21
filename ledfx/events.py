@@ -710,6 +710,7 @@ class Resource(StrEnum):
     ASSET = "asset"
     SENDSPIN_SERVER = "sendspin_server"
     VENUE = "venue"
+    MIGRATION_REPORT = "migration_report"
 
 
 ResourceChange = Literal["changed", "removed"]

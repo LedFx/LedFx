@@ -1,7 +1,7 @@
 """A WLED's HTTP answers, without a network."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from typing import Protocol
 
 import aiohttp
@@ -19,9 +19,7 @@ def http_answered_by(
 ) -> Callable[..., Awaitable[tuple[int, bytes]]]:
     """Patch ledfx.utils.WLED._http with this."""
 
-    async def http(
-        method: str, url: str, timeout: float, form: Mapping[str, int] | None = None
-    ) -> tuple[int, bytes]:
+    async def http(method: str, url: str, timeout: float) -> tuple[int, bytes]:
         assert method == "GET"
         try:
             reply = await asyncio.to_thread(get, url, timeout=timeout)
