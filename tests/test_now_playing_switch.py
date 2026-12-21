@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -20,12 +20,30 @@ def run_now(call: Callable[..., object], *args: object) -> None:
     call(*args)
 
 
+def queue_work(
+    queue: list[Callable[[], object]],
+    _executor: None,
+    call: Callable[..., object],
+    *args: object,
+) -> None:
+    queue.append(partial(call, *args))
+
+
+def run_executor(core: MagicMock) -> None:
+    """Do the work handed to the executor so far, which can be late."""
+    while core.executor_work:
+        core.executor_work.pop(0)()
+
+
 @pytest.fixture
 def core(tmp_path: Path, finds_no_album_art: None) -> MagicMock:
     """A fake core with real settings, events and Now Playing."""
     core = fake_ledfx()
     core.config_dir = str(tmp_path)
     core.loop.call_soon_threadsafe.side_effect = run_now
+    queue: list[Callable[[], object]] = []
+    core.executor_work = queue
+    core.loop.run_in_executor.side_effect = partial(queue_work, queue)
     core.events = Events(core)
     core.settings = Settings(core)
     core.now_playing = NowPlayingService(core)
@@ -73,8 +91,53 @@ def test_off_forgets_a_players_track_and_deletes_its_cover(
 
     state = core.now_playing.get_current()
     assert (state.active_source_id, state.metadata, state.artwork) == (None, None, None)
+    assert "now_playing.png" not in covers(core)
+    run_executor(core)
     assert covers(core) == []
     assert len(cleared) == 1
+
+
+def test_a_late_deletion_leaves_the_next_cover(core: MagicMock) -> None:
+    """Off and on again, before a slow disk has deleted the old cover."""
+    core.settings.update({"now_playing_enabled": True})
+    play(core, "mpris")
+    core.settings.update({"now_playing_enabled": False})
+    core.settings.update({"now_playing_enabled": True})
+    play(core, "mpris")
+
+    run_executor(core)
+
+    assert covers(core) == ["now_playing.png"]
+
+
+def test_off_deletes_the_thumbnails_of_a_cover(core: MagicMock) -> None:
+    """They are files of their own, and are served without the cover."""
+    core.settings.update({"now_playing_enabled": True})
+    play(core, "mpris")
+    core.settings.update({"now_playing_enabled": False})
+    with patch("ledfx.assets.get_image_cache") as image_cache:
+        run_executor(core)
+    forgotten = [c.args[0] for c in image_cache().delete_all_for_url.call_args_list]
+    assert "asset://now_playing/now_playing.png" in forgotten
+    assert "asset://now_playing/now_playing.jpg" in forgotten
+
+
+def test_off_deletes_a_players_cover_that_a_sendspin_track_shows(
+    core: MagicMock,
+) -> None:
+    core.settings.update({"now_playing_enabled": True})
+    play(core, "mpris")
+    core.now_playing.set_metadata(
+        "sendspin", TrackMetadata(source_id="sendspin", title="No cover")
+    )
+
+    core.settings.update({"now_playing_enabled": False})
+    run_executor(core)
+
+    state = core.now_playing.get_current()
+    assert state.metadata.title == "No cover"
+    assert state.artwork is None
+    assert covers(core) == []
 
 
 def test_off_leaves_what_a_sendspin_server_shows(core: MagicMock) -> None:
@@ -83,6 +146,7 @@ def test_off_leaves_what_a_sendspin_server_shows(core: MagicMock) -> None:
 
     core.settings.update({"now_playing_enabled": False})
 
+    run_executor(core)
     state = core.now_playing.get_current()
     assert state.active_source_id == "sendspin"
     assert state.artwork is not None

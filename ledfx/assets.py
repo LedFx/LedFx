@@ -29,6 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, ParamSpec, TypeVar
+from uuid import uuid4
 
 from PIL import Image
 
@@ -396,7 +397,7 @@ class StagedAsset:
         """Put the asset in its place, over any that is there. Raises OSError."""
         with asset_files_lock:
             os.replace(self.private_path, self.path)
-        _invalidate_thumbnails(self.relative_path)
+        invalidate_thumbnails(self.relative_path)
 
     def discard(self) -> None:
         """Delete the private file, unless the asset was published."""
@@ -408,7 +409,7 @@ class StagedAsset:
             _LOGGER.warning("Failed to clean up %s: %s", self.private_path, exc)
 
 
-def _invalidate_thumbnails(relative_path: str) -> None:
+def invalidate_thumbnails(relative_path: str) -> None:
     """Drop the cached thumbnails of the asset that was at this path before."""
     try:
         cache = get_image_cache()
@@ -492,6 +493,27 @@ def stage_asset(
             StagedAsset(private_path, absolute_path, relative_path).discard()
         raise AssetRefused(f"Write failed: {e}") from e
     return StagedAsset(private_path, absolute_path, relative_path)
+
+
+def withdraw_asset(config_dir: str, relative_path: str) -> StagedAsset | None:
+    """Take an asset away: a rename to a private file, which the caller has to
+    discard. The asset is out of reach from here on, and one saved in its place
+    is safe from the discard. Returns None when there is no such asset. Raises
+    OSError."""
+    valid, path, _error = resolve_safe_asset_path(
+        config_dir, relative_path, create_dirs=False
+    )
+    if not valid or path is None:
+        return None
+    private_path = os.path.join(
+        os.path.dirname(path), f"{STAGED_PREFIX}{uuid4().hex}{STAGED_SUFFIX}"
+    )
+    try:
+        with asset_files_lock:
+            os.replace(path, private_path)
+    except FileNotFoundError:
+        return None
+    return StagedAsset(private_path, path, relative_path)
 
 
 def save_asset(

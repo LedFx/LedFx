@@ -1847,3 +1847,73 @@ class TestSongDetectedTimestamp:
         assert event.position == 10.0
         assert event.timestamp == 1000.0
         assert service._emitted_timestamp == 1000.0
+
+
+class TestSongDetectedThumbnail:
+    """The thumbnail is the cover of the track that the event names."""
+
+    def play(self, service: NowPlayingService, source_id: str, title: str) -> None:
+        service.set_metadata(source_id, TrackMetadata(source_id=source_id, title=title))
+
+    def thumbnails(self, ledfx: _DummyLedFx) -> list[tuple[str, str | None]]:
+        told = [e for e in ledfx.events.fired if e.event_type == "song_detected"]
+        ledfx.events.fired.clear()
+        return [(event.title, event.thumbnail) for event in told]
+
+    @pytest.mark.parametrize("source_id", ["mpris", "smtc"])
+    def test_a_players_next_track_comes_without_the_last_cover(
+        self, service: NowPlayingService, ledfx: _DummyLedFx, source_id: str
+    ) -> None:
+        cover = "now_playing/now_playing.png"
+        self.play(service, source_id, "A")
+        service.set_artwork_bytes(source_id, _make_test_png(), "image/png")
+        assert self.thumbnails(ledfx) == [("A", None), ("A", cover)]
+
+        self.play(service, source_id, "B")
+        assert self.thumbnails(ledfx) == [("B", None)]
+
+        service.set_artwork_bytes(source_id, _make_test_png(5, 5), "image/png")
+        assert self.thumbnails(ledfx) == [("B", cover)]
+
+    def test_the_same_cover_for_the_next_track_is_sent_again(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        """Two tracks of one album."""
+        self.play(service, "smtc", "A")
+        service.set_artwork_bytes("smtc", _make_test_png(), "image/png")
+        self.play(service, "smtc", "B")
+        self.thumbnails(ledfx)
+
+        service.set_artwork_bytes("smtc", _make_test_png(), "image/png")
+        assert self.thumbnails(ledfx) == [("B", "now_playing/now_playing.png")]
+
+    def test_back_to_the_track_of_the_cover(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        self.play(service, "mpris", "A")
+        service.set_artwork_bytes("mpris", _make_test_png(), "image/png")
+        self.play(service, "mpris", "B")
+        self.thumbnails(ledfx)
+
+        self.play(service, "mpris", "A")
+        assert self.thumbnails(ledfx) == [("A", "now_playing/now_playing.png")]
+
+    def test_a_sendspin_server_keeps_its_cover_until_it_says_otherwise(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        self.play(service, "sendspin", "A")
+        service.set_artwork_bytes("sendspin", _make_test_png(), "image/png")
+        self.thumbnails(ledfx)
+
+        self.play(service, "sendspin", "B")
+        assert self.thumbnails(ledfx) == [("B", "now_playing/now_playing.png")]
+
+    def test_a_sendspin_track_does_not_take_a_players_cover(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        self.play(service, "mpris", "A")
+        service.set_artwork_bytes("mpris", _make_test_png(), "image/png")
+        self.thumbnails(ledfx)
+
+        self.play(service, "sendspin", "B")
+        assert self.thumbnails(ledfx) == [("B", None)]

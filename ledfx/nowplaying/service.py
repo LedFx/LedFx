@@ -22,8 +22,10 @@ from ledfx.assets import (
     AssetRefused,
     StagedAsset,
     get_assets_directory,
+    invalidate_thumbnails,
     resolve_safe_asset_path,
     stage_asset,
+    withdraw_asset,
 )
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import GlobalEffectUpdate, NowPlayingConfig
@@ -109,6 +111,18 @@ def _remove_leftover_covers(config_dir: str | None) -> None:
                 leftover.unlink()
 
 
+def _names(track: TrackMetadata | None) -> tuple[str | None, ...] | None:
+    return None if track is None else (track.title, track.artist, track.album)
+
+
+def _delete_covers(withdrawn: list[StagedAsset], paths: list[str]) -> None:
+    """Delete covers that were taken away, and the thumbnails of these paths."""
+    for cover in withdrawn:
+        cover.discard()
+    for path in paths:
+        invalidate_thumbnails(path)
+
+
 @dataclass
 class PreparedArtwork:
     """A cover whose file and gradients are ready. It shows once published;
@@ -151,6 +165,8 @@ class NowPlayingService:
         self._emitted_position: float | None = None
         self._emitted_timestamp: float | None = None
         self._emitted_playing: bool | None = None
+        # The track that the cover in the state was published for.
+        self._cover_of: tuple[str | None, ...] | None = None
 
         # Load persisted configuration
         self._config = ledfx.config.now_playing.model_dump()
@@ -480,7 +496,11 @@ class NowPlayingService:
             return False
         finally:
             prepared.discard()
+        did_fit = self._cover_fits_track()
+        self._cover_of = _names(self._state.metadata)
         if artwork == self._state.artwork:
+            if not did_fit:
+                self._emit_song_detected()  # the last track's cover is this one's
             return False
         if source_id != active:
             # An early channel frame may pre-empt a platform provider only
@@ -549,19 +569,49 @@ class NowPlayingService:
         to stay. What a Sendspin server shows is not behind the switch, so it
         stays, with its cover."""
         active = self._state.active_source_id
-        if active is not None and active not in _SWITCHED_SOURCES:
-            return
-        if active is not None:
+        if active in _SWITCHED_SOURCES:
             self.clear(active)
+        elif active is not None and self._shows_a_players_cover():
+            # A Sendspin track without a cover still has the player's.
+            self.clear_artwork(active)
         config_dir = getattr(self._ledfx, "config_dir", None)
         if not config_dir:
             return
-        covers = Path(get_assets_directory(config_dir), _NOW_PLAYING_ASSET_DIR)
-        for cover in covers.glob(f"{_ARTWORK_FILENAME}*"):
+        shown = self._state.artwork
+        shown_name = Path(shown.cache_key).name if shown and shown.cache_key else None
+        paths = [
+            f"{_NOW_PLAYING_ASSET_DIR}/{_ARTWORK_FILENAME}{extension}"
+            for extension in _EXTENSION_MAP.values()
+            if f"{_ARTWORK_FILENAME}{extension}" != shown_name
+        ]
+        # Out of reach now, so that turning the switch on again can't have its
+        # new cover deleted. The rest is left to a thread: a disk can be slow.
+        withdrawn: list[StagedAsset] = []
+        for path in paths:
             try:
-                cover.unlink()
+                cover = withdraw_asset(config_dir, path)
             except OSError as exc:
-                _LOGGER.error("Could not remove cached artwork %s: %s", cover.name, exc)
+                _LOGGER.error("Could not remove cached artwork %s: %s", path, exc)
+                continue
+            if cover is not None:
+                withdrawn.append(cover)
+        self._ledfx.loop.run_in_executor(None, _delete_covers, withdrawn, paths)
+
+    def _cover_fits_track(self) -> bool:
+        """Whether the cover in the state is the current track's. A player's new
+        track comes before its cover. A Sendspin server says itself when a
+        cover no longer holds, and may send it before the track."""
+        artwork = self._state.artwork
+        source_id = self._state.active_source_id
+        if artwork is None or artwork.source_id != source_id:
+            return False
+        if source_id not in _SWITCHED_SOURCES:
+            return True
+        return self._cover_of == _names(self._state.metadata)
+
+    def _shows_a_players_cover(self) -> bool:
+        artwork = self._state.artwork
+        return artwork is not None and artwork.source_id in _SWITCHED_SOURCES
 
     def get_current(self) -> NowPlayingState:
         """Return the current Now Playing state.
@@ -947,9 +997,10 @@ class NowPlayingService:
         # thumbnails through /api/assets/download, which is relative to
         # .ledfx/assets. Send the assets-relative path instead - the artwork
         # lives in a subdirectory, so a bare filename would not resolve.
+        # The last track's cover is not sent for this one.
         artwork = self._state.artwork
         thumbnail = None
-        if artwork and artwork.cache_key:
+        if artwork and artwork.cache_key and self._cover_fits_track():
             filename = artwork.cache_key.replace("\\", "/").rsplit("/", 1)[-1]
             thumbnail = f"{_NOW_PLAYING_ASSET_DIR}/{filename}"
 
