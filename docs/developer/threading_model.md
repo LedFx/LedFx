@@ -278,6 +278,11 @@ virtual.
 - **No blocking I/O on the loop or under the render locks.** Files, DNS,
   sockets and HTTP go to the executor; a render thread holding
   `Virtual.lock` must not wait on the network or the disk.
+- **A thread that another one joins waits on a `threading.Event`**, which
+  the stop sets, not in a long `time.sleep`: whoever stops it, often the
+  loop or a render thread, would wait out the sleep. `TemporalEffect`
+  (`ledfx/effects/temporal.py`) sleeps only the last 20 ms of its pause,
+  to keep its pace on Windows.
 - **Timers that change state use `loop.call_later`**, armed on the loop,
   not `threading.Timer`: the callback then runs on the loop, and
   cancelling it is a plain `TimerHandle.cancel` there.
