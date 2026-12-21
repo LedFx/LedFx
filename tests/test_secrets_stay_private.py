@@ -25,6 +25,7 @@ from sentry_sdk.transport import Transport
 from typing_extensions import override
 
 from ledfx.__main__ import setup_logging
+from ledfx.api.device import DeviceEndpoint
 from ledfx.api.log import LogEndpoint
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.configuration.fields import Secret, secret_fields
@@ -36,6 +37,7 @@ from ledfx.configuration.store import ConfigStore
 from ledfx.core import LedFxCore
 from ledfx.devices import Device, NetworkedDevice
 from ledfx.devices.nanoleaf import NanoleafDevice, put_tcp_frame
+from ledfx.effects.singleColor import SingleColorEffect
 from ledfx.integrations import Integration
 from ledfx.log_queue import LogQueue
 from ledfx.sentry_config import setup_sentry
@@ -407,9 +409,17 @@ async def test_no_library_logs_what_could_be_secret_in_a_url(
     assert "http://host/fifth" in noticed
 
 
-@pytest.mark.parametrize("url", ["ws://{}/s?token={}", "ws://me:{1}@{0}/s"])
+@pytest.mark.parametrize(
+    ("url", "shown"),
+    [
+        ("ws://{}/s?token={}", "ws://{}/s"),
+        ("ws://me:{1}@{0}/s", "ws://{}/s"),
+        # It can no longer be set, but an older LedFx may have stored it.
+        ("ws://{}/{}@host/s", "ws://<...>host/s"),
+    ],
+)
 async def test_a_sendspin_server_that_refuses_the_login_leaves_none_in_the_log(
-    log_file: Path, reports: list[str], url: str
+    log_file: Path, reports: list[str], url: str, shown: str
 ) -> None:
     stream_module = pytest.importorskip("ledfx.sendspin.stream")
 
@@ -417,7 +427,7 @@ async def test_a_sendspin_server_that_refuses_the_login_leaves_none_in_the_log(
         return web.Response(status=401)
 
     app = web.Application()
-    app.router.add_get("/s", refuse)
+    app.router.add_get("/{path:.*}", refuse)
     async with TestServer(app) as server:
         address = f"127.0.0.1:{server.port}"
         stream = stream_module.SendspinAudioStream(
@@ -432,10 +442,36 @@ async def test_a_sendspin_server_that_refuses_the_login_leaves_none_in_the_log(
     log = log_file.read_text()
     [report] = reports
     for text in (log, report):
-        assert f"Connecting to Sendspin server at ws://{address}/s" in text
+        assert f"Connecting to Sendspin server at {shown.format(address)}" in text
         assert "Sendspin connection attempt failed" in text
         assert "401" in text
         assert MARK not in text
+
+
+async def test_a_changed_device_is_logged_without_its_settings(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    request = MagicMock()
+    request.json = AsyncMock(return_value={"config": {"auth_token": MARK}})
+
+    await DeviceEndpoint(MagicMock()).put("leaf", request)
+
+    assert "Updating device leaf: ['auth_token']" in caplog.text
+    assert MARK not in caplog.text
+
+
+def test_a_changed_effect_is_logged_without_its_settings(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The address of an image can hold a login or token."""
+    effect = SingleColorEffect(MagicMock(), {})
+    caplog.set_level(logging.DEBUG)
+
+    effect.update_config({"color": "#5ec2e7"})
+
+    assert "Effect Single Color: changed ['color']" in caplog.text
+    assert "5ec2e7" not in caplog.text
 
 
 def test_a_crash_report_has_no_local_variables(reports: list[str]) -> None:
