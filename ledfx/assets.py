@@ -21,17 +21,19 @@ import json
 import logging
 import mimetypes
 import os
+import posixpath
 import tempfile
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import ParamSpec, TypeVar
+from typing import TYPE_CHECKING, ParamSpec, TypeVar
 
 from PIL import Image
 
 from ledfx.consts import LEDFX_ASSETS_PATH
+from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.fsutil import fsync_directory
 from ledfx.utilities.gradient_extraction import extract_gradient_metadata
 from ledfx.utilities.image_utils import get_image_metadata
@@ -42,6 +44,9 @@ from ledfx.utilities.security_utils import (
     validate_pil_image,
 )
 from ledfx.utils import get_image_cache
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -932,3 +937,44 @@ def get_asset_or_builtin_path(
 
     # No prefix - user asset
     return get_asset_path(config_dir, relative_path)
+
+
+class Assets:
+    """The user's images: LedFx's asset folder. A change goes through here, so
+    that open pages hear of it."""
+
+    def __init__(self, ledfx: "LedFxCore") -> None:
+        self._ledfx = ledfx
+
+    async def save(
+        self, path: str, data: bytes, *, allow_overwrite: bool = False
+    ) -> tuple[bool, str | None, str | None]:
+        """save_asset() in LedFx's folder, off the loop."""
+        saved = await asyncio.to_thread(
+            save_asset,
+            self._ledfx.config_dir,
+            path,
+            data,
+            allow_overwrite=allow_overwrite,
+        )
+        if saved[0]:
+            self.say_changed(path)
+        return saved
+
+    async def delete(self, path: str) -> tuple[bool, str | None]:
+        """delete_asset() in LedFx's folder, off the loop."""
+        async with self._ledfx.asset_work.metadata:
+            deleted = await asyncio.to_thread(
+                delete_asset, self._ledfx.config_dir, path
+            )
+        if deleted[0]:
+            self.say_changed(path, "removed")
+        return deleted
+
+    def say_changed(self, path: str, change: ResourceChange = "changed") -> None:
+        """Tell the pages. For who stored the image with save_asset() itself."""
+        # As save_asset() stores it, and list_assets() names it.
+        listed_path = posixpath.normpath(path.strip().replace("\\", "/"))
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.ASSET, listed_path, change)
+        )

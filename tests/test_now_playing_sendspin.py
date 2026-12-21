@@ -13,6 +13,8 @@ from unittest.mock import patch
 import pytest
 from PIL import Image
 
+from ledfx.assets import Assets
+from ledfx.core import LedFxCore
 from ledfx.events import Event
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.providers.sendspin import (
@@ -78,7 +80,7 @@ class _DummyLedFx:
         self.audio_service = fake.audio_service
         self.config_dir: str | None = None
         self.events = _DummyEvents()
-
+        self.assets = Assets(cast(LedFxCore, self))
         self.now_playing = NowPlayingService(self)
 
 
