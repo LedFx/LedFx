@@ -40,6 +40,18 @@ Virtuals:
 | `POST /virtuals/force-color`, `/virtuals/{virtual_id}/force-color` | Show one colour |
 | `PUT /virtuals/{virtual_id}/calibration`, `PUT`/`DELETE …/highlight`, `POST …/copy-effect` | Calibration tools, and copying an effect to other virtuals |
 
+Devices:
+
+| Method and path | What it does |
+|---|---|
+| `GET /devices`, `GET /devices/{device_id}` | List devices, or read one: settings, address, whether it is online, its virtuals |
+| `POST /devices` | Add a device (`{"type": "wled", "config": {"ip_address": "192.0.2.7"}}`) and a virtual for its pixels, whose id is `own_virtual_id` |
+| `PATCH /devices/{device_id}` | Change only the settings you send |
+| `GET /devices/{device_id}/removal` | What deleting the device would delete and shorten |
+| `DELETE /devices/{device_id}` | Delete a device and the virtuals it leaves without pixels |
+| `POST /devices/{device_id}/activate` | Open the connection to a device, without waiting for it |
+| `POST /devices/{device_id}/ping` | Ping a device four times |
+
 System:
 
 | Method and path | What it does |
@@ -50,10 +62,15 @@ System:
 
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
-type is installed again. In safe mode every change that would be saved answers
+type is installed again. A stored device that LedFx could not load shows as
+`{"id": "…", "name": "…", "type": "…", "available": false}`, after the others in
+the list; it can be deleted, and any other use of it is a 409.
+
+In safe mode every change that would be saved answers
 409 (`urn:ledfx:problem:safe-mode`); reads keep working, and so do the runtime
 tools that save nothing: clear-effects, flashes, force-color, calibration,
-highlight and fallback (ending a temporary effect).
+highlight and fallback (ending a temporary effect), and activating or pinging a
+device.
 
 Behaviour worth knowing:
 
@@ -72,6 +89,18 @@ Behaviour worth knowing:
   pixels count and light nothing, and a `PATCH` may send it back unchanged.
   `frequency_min` must be below `frequency_max`, and `rotate` needs more than
   one row. Anything else is a 422 at the offending field and nothing changes.
+- No answer has the value of a secret setting (a Nanoleaf's `auth_token`, a Hue
+  bridge's `username` and `clientkey`). A device's `secrets_set` names those that
+  have a value. A `PATCH` without the setting keeps its value; `null` or `""`
+  clears it.
+- A device's `online` is false when LedFx last failed to reach it. LedFx only
+  tries while something uses the device, so `true` on an unused one means that
+  nothing is known to be wrong. `POST …/ping` asks the device itself.
+- Adding a device whose address or name another one has is a 409 that names the
+  other device. One that does not answer is a 503. A Hue bridge or a Nanoleaf
+  added without credentials is paired first: until its button is pressed, that
+  is a 409 (`urn:ledfx:problem:needs-pairing`) whose `detail` says what to do.
+  Then send the same request again.
 - An effect setting that names a virtual (blender's `mask`, `foreground` and
   `background`, radial's `source_virtual`) takes the id of a virtual there is,
   or `""` for none. Any other id is a 422 at `body.config.<setting>`. Settings a
@@ -133,13 +162,6 @@ than one call. The options of a call can differ.
 |---|---|
 | `GET /api/virtuals` | `GET /virtuals`, `GET /system`. Not there yet: Whether LedFx is paused |
 | `PUT /api/virtuals` | `PATCH /system` |
-| `GET /api/devices` | `GET /devices` |
-| `POST /api/devices` | `POST /devices` |
-| `GET /api/devices/{device_id}` | `GET /devices/{device_id}` |
-| `PUT /api/devices/{device_id}` | `PATCH /devices/{device_id}` |
-| `POST /api/devices/{device_id}` | `POST /devices/{device_id}/activate` |
-| `DELETE /api/devices/{device_id}` | `DELETE /devices/{device_id}` |
-| `GET /api/ping/{device_id}` | `POST /devices/{device_id}/ping` |
 | `GET /api/effects/{effect_id}/presets` | `GET /effects/{effect_type}/presets` |
 | `PUT /api/effects/{effect_id}/presets` | `PATCH /effects/{effect_type}/presets/{preset_id}` |
 | `DELETE /api/effects/{effect_id}/presets` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
@@ -162,7 +184,7 @@ than one call. The options of a call can differ.
 | `GET /api/venues` | `GET /venues` |
 | `POST /api/venues` | `POST /venues` |
 | `GET /api/venues/{venue_id}` | `GET /venues/{venue_id}` |
-| `PUT /api/venues/{venue_id}` | `PATCH /venues/{venue_id}`, `PUT /venues/{venue_id}/virtuals/{virtual_id}`, `DELETE /venues/{venue_id}/virtuals/{virtual_id}` |
+| `PUT /api/venues/{venue_id}` | `PATCH /venues/{venue_id}` |
 | `DELETE /api/venues/{venue_id}` | `DELETE /venues/{venue_id}` |
 | `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
 | `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
@@ -245,6 +267,13 @@ than one call. The options of a call can differ.
 | `POST /api/virtuals_tools` | `POST /virtuals/oneshot` |
 | `PUT /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/force-color`, `PUT /virtuals/{virtual_id}/calibration`, `PUT /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/oneshot`, `POST /virtuals/{virtual_id}/copy-effect` |
 | `POST /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/oneshot` |
+| `GET /api/devices` | `GET /devices` |
+| `POST /api/devices` | `POST /devices` |
+| `GET /api/devices/{device_id}` | `GET /devices/{device_id}` |
+| `PUT /api/devices/{device_id}` | `PATCH /devices/{device_id}` |
+| `POST /api/devices/{device_id}` | `POST /devices/{device_id}/activate` |
+| `DELETE /api/devices/{device_id}` | `DELETE /devices/{device_id}` |
+| `GET /api/ping/{device_id}` | `POST /devices/{device_id}/ping` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
 

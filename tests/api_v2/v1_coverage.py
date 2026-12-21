@@ -23,7 +23,7 @@ END = "<!-- v1 coverage: end -->"
 # How many v1 operations v2 does not cover yet. It may only go down: v1 is
 # frozen, so a new v1 operation that v2 lacks is a mistake. The one exception,
 # decided by the project owner, is the 7 venue operations (#1838).
-MISSING = 93
+MISSING = 86
 
 
 @dataclass(frozen=True)
@@ -172,11 +172,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "GET /api/venues": by("GET /venues"),
     "POST /api/venues": by("POST /venues"),
     "GET /api/venues/{venue_id}": by("GET /venues/{venue_id}"),
-    "PUT /api/venues/{venue_id}": by(
-        "PATCH /venues/{venue_id}",
-        "PUT /venues/{venue_id}/virtuals/{virtual_id}",
-        "DELETE /venues/{venue_id}/virtuals/{virtual_id}",
-    ),
+    "PUT /api/venues/{venue_id}": by("PATCH /venues/{venue_id}"),
     "DELETE /api/venues/{venue_id}": by("DELETE /venues/{venue_id}"),
     "POST /api/venues/{venue_id}/override": by("PUT /venues/{venue_id}/override"),
     "DELETE /api/venues/{venue_id}/override": by("DELETE /venues/{venue_id}/override"),

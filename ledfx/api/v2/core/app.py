@@ -151,7 +151,11 @@ async def error_middleware(
 def _problem(request: web.Request, exc: Exception) -> web.Response:
     instance = new_instance()
     problem = problem_for(exc, instance)
-    if problem.status >= 500:
+    if problem.status == 503:  # expected: a device is off, or a library is missing
+        _LOGGER.warning(
+            "v2 %s %s: %s [%s]", request.method, request.path, problem.detail, instance
+        )
+    elif problem.status >= 500:
         _LOGGER.error(
             "v2 %s %s failed [%s]", request.method, request.path, instance, exc_info=exc
         )

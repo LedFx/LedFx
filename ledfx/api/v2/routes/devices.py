@@ -1,0 +1,152 @@
+"""v2 devices: list, add, read, change, delete, activate and ping."""
+
+from icmplib import SocketPermissionError
+
+from ledfx.api.v2.core.binding import LedFxDep
+from ledfx.api.v2.core.router import Router
+from ledfx.api.v2.models.devices import (
+    Device,
+    DeviceCreate,
+    DeviceNotLoaded,
+    DeviceRemoval,
+    DeviceUpdate,
+    Ping,
+    shown_device,
+)
+from ledfx.api.v2.models.ids import DeviceIdParam
+from ledfx.api.v2.models.plugins import (
+    checked_change,
+    checked_config,
+    partial_variant,
+    plugin_checks_config,
+    registered_variant,
+)
+from ledfx.core import LedFxCore
+from ledfx.devices import Device as DeviceObject
+from ledfx.errors import NeedsPairing, NotReady, Unavailable, ensure_writable
+
+router = Router(tag="devices")
+
+
+def _shown(ledfx: LedFxCore, device: DeviceObject) -> Device:
+    return shown_device(
+        device,
+        ledfx.virtuals.on_device(device.id),
+        ledfx.virtuals.own_virtual(device.id),
+    )
+
+
+@router.get("/devices")
+async def list_devices(ledfx: LedFxDep) -> list[Device]:
+    """List the devices.
+
+    Those that LedFx could not load come last, with available: false.
+    """
+    return [
+        *(_shown(ledfx, device) for device in ledfx.devices.values()),
+        *(DeviceNotLoaded.of(entry) for entry in ledfx.devices.not_loaded()),
+    ]
+
+
+@router.post("/devices", status=201, errors=(NotReady, NeedsPairing))
+async def create_device(body: DeviceCreate, ledfx: LedFxDep) -> Device:
+    """Add a device, with a virtual for all its pixels.
+
+    The virtual's id is own_virtual_id. A WLED needs only its ip_address:
+    LedFx reads the rest from it, and names it after itself unless config has a
+    name. The add can take some seconds, as LedFx asks the device about itself.
+
+    An address that another device uses is a 409 that names that device, and
+    so is a name in use. A device that does not answer is a 503. A Hue bridge
+    and a Nanoleaf without credentials are paired with LedFx first: until their
+    button is pressed that is a 409 of the type needs-pairing, whose detail says
+    what to do before trying again.
+    """
+    ensure_writable(ledfx)  # safe mode answers before a 422
+    variant = partial_variant(registered_variant("device", body.type))
+    config = checked_config(variant, body.config, body.config)
+    with plugin_checks_config():
+        device = await ledfx.devices.add(body.type, config)
+    return _shown(ledfx, device)
+
+
+@router.get("/devices/{device_id}")
+async def get_device(device_id: DeviceIdParam, ledfx: LedFxDep) -> Device:
+    """Get a device."""
+    for entry in ledfx.devices.not_loaded():
+        if entry.id == device_id:
+            return DeviceNotLoaded.of(entry)
+    return _shown(ledfx, ledfx.devices.get_or_raise(device_id))
+
+
+@router.patch("/devices/{device_id}")
+async def update_device(
+    device_id: DeviceIdParam, body: DeviceUpdate, ledfx: LedFxDep
+) -> Device:
+    """Change some of a device's settings.
+
+    Only the settings sent change. They are checked against the device's
+    type; one the change leaves alone is kept even if it lies outside the bounds
+    v2 accepts in a request. A new name renames the device's own virtual too.
+    A secret that is not sent keeps its value; null clears it.
+    """
+    ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
+    device = ledfx.devices.get_or_raise(device_id)
+    variant = registered_variant("device", device.type)
+    changes = checked_change(variant, device.config, body.config)
+    with plugin_checks_config():
+        ledfx.devices.update_device_config(device, changes)
+    return _shown(ledfx, device)
+
+
+@router.delete("/devices/{device_id}", status=204)
+async def delete_device(device_id: DeviceIdParam, ledfx: LedFxDep) -> None:
+    """Delete a device.
+
+    Its own virtual goes with it, and so does each virtual it leaves without
+    pixels; see GET /devices/{device_id}/removal. Scenes forget them.
+    """
+    ledfx.virtuals.remove_device(device_id)
+
+
+@router.get("/devices/{device_id}/removal")
+async def get_device_removal(
+    device_id: DeviceIdParam, ledfx: LedFxDep
+) -> DeviceRemoval:
+    """Get what deleting the device would take with it.
+
+    It changes nothing, and is worked out as the delete itself does.
+    """
+    return DeviceRemoval.of(ledfx.virtuals.plan_device_removal(device_id))
+
+
+@router.post("/devices/{device_id}/activate")
+async def activate_device(device_id: DeviceIdParam, ledfx: LedFxDep) -> Device:
+    """Open the connection to a device.
+
+    LedFx does so by itself when a virtual starts on the device. A WLED's
+    address is looked up again first. The answer does not wait for the
+    connection. Nothing is saved.
+    """
+    device = ledfx.devices.get_or_raise(device_id)
+    await ledfx.devices.refresh_address(device)
+    device.activate()
+    return _shown(ledfx, device)
+
+
+@router.post("/devices/{device_id}/ping", errors=(NotReady,))
+async def ping_device(device_id: DeviceIdParam, ledfx: LedFxDep) -> Ping:
+    """Ping a device four times.
+
+    A device without an IP address is a 409. A 503 means that its host name
+    was not found, or that the system does not let LedFx ping.
+    """
+    device = ledfx.devices.get_or_raise(device_id)
+    try:
+        # At most 2 s, after a lookup of at most 3 s.
+        result = await ledfx.devices.ping_device(
+            device, count=4, interval=0.1, timeout=0.4
+        )
+    except SocketPermissionError as err:
+        raise Unavailable("Ping") from err
+    return Ping.of(result)

@@ -1,0 +1,191 @@
+"""v2 devices models: closed and bounded.
+
+A device is one of Device_<type>, built per registered type, so a client that
+looks at type knows the settings in config. One that LedFx could not load is a
+DeviceNotLoaded.
+"""
+
+from collections.abc import Mapping, Sequence
+from functools import cache, reduce
+from operator import or_
+from typing import TYPE_CHECKING, Annotated, Literal, Self
+
+from icmplib import Host as PingResult
+from pydantic import BaseModel, ConfigDict, Field, create_model
+
+from ledfx.api.v2.models.plugins import (
+    DeviceConfigBody,
+    Lazy,
+    TypeId,
+    secrets_set,
+    shown_config,
+    state_models,
+)
+from ledfx.configuration.models import DeviceEntry
+from ledfx.virtuals import DeviceRemoval as PlannedRemoval
+
+if TYPE_CHECKING:
+    from ledfx.devices import Device as DeviceObject
+    from ledfx.virtuals import Virtual
+
+_CLOSED = ConfigDict(extra="forbid", frozen=True)
+# As in models/virtuals.py: built on first use, after the plugins have loaded.
+_LAZY = ConfigDict(extra="forbid", frozen=True, defer_build=True)
+
+
+class DeviceCreate(BaseModel):
+    """POST /devices. LedFx makes the id."""
+
+    model_config = _LAZY
+
+    type: TypeId
+    config: DeviceConfigBody
+
+
+class DeviceUpdate(BaseModel):
+    """PATCH /devices/{device_id}: change some of its settings."""
+
+    model_config = _LAZY
+
+    config: DeviceConfigBody
+
+
+class _LoadedDevice(BaseModel):
+    """What every loaded device has, besides its type and its config."""
+
+    model_config = _CLOSED
+
+    id: str
+    name: str
+    online: bool = Field(
+        description="False when LedFx last failed to reach the device. LedFx "
+        "only tries while something uses the device, so on an unused one true "
+        "means that nothing is known to be wrong."
+    )
+    address: str | None = Field(
+        description="Where the device is, for people to read: an IP address or "
+        "host name, a serial port, or the universes it listens to. Null when "
+        "there is nothing to tell."
+    )
+    pixel_count: int | None = Field(
+        description="Null while LedFx has yet to read it from the device"
+    )
+    virtuals: list[str] = Field(
+        description="The ids of the virtuals with pixels on the device"
+    )
+    active_virtuals: list[str] = Field(
+        description="The ids of the active virtuals on the device"
+    )
+    own_virtual_id: str | None = Field(
+        description="The id of the virtual that LedFx made for the whole device"
+    )
+    secrets_set: list[str] = Field(
+        description="The names of the secret settings that have a value. config "
+        "never has a secret: to change one, send it; to clear it, send null."
+    )
+
+
+class DeviceNotLoaded(BaseModel):
+    """A stored device that LedFx could not load: its type is not there any
+    more, or its settings are unusable. LedFx can't tell which of its settings
+    are secret, so it shows none. It can only be shown and deleted."""
+
+    model_config = _CLOSED
+
+    id: str
+    name: str
+    type: str
+    available: Literal[False] = False
+
+    @classmethod
+    def of(cls, entry: DeviceEntry) -> Self:
+        name = str(entry.config.get("name", entry.id))
+        return cls(id=entry.id, name=name, type=entry.type)
+
+
+@cache
+def _device_models() -> Mapping[str, type[BaseModel]]:
+    return {
+        type_id: create_model(
+            f"Device_{type_id}", __base__=(state, _LoadedDevice), __module__=__name__
+        )
+        for type_id, state in state_models("device").items()
+    }
+
+
+def _any_device() -> object:
+    loaded = reduce(or_, _device_models().values())
+    return Annotated[loaded, Field(discriminator="type")] | DeviceNotLoaded
+
+
+if TYPE_CHECKING:
+    Device = BaseModel
+else:
+    Device = Annotated[object, Lazy(_any_device)]
+
+
+def shown_device(
+    device: "DeviceObject",
+    virtuals: "Sequence[Virtual]",
+    own_virtual: "Virtual | None",
+) -> Device:
+    return _device_models()[device.type].model_construct(
+        id=device.id,
+        name=device.name,
+        type=device.type,
+        config=shown_config("device", device.type, device.config.as_dict(mode="json")),
+        online=device.online,
+        address=device.address,
+        pixel_count=device.known_pixel_count,
+        virtuals=[virtual.id for virtual in virtuals],
+        active_virtuals=[virtual.id for virtual in virtuals if virtual.active],
+        own_virtual_id=own_virtual.id if own_virtual is not None else None,
+        secrets_set=secrets_set(device.config),
+    )
+
+
+class DeviceRemoval(BaseModel):
+    """What goes when a device is deleted."""
+
+    model_config = _CLOSED
+
+    device_ids: list[str] = Field(
+        description="The device, and each other device that goes with it: one "
+        "whose own virtual would be left without pixels"
+    )
+    virtual_ids: list[str] = Field(description="The virtuals that are deleted")
+    shortened_virtual_ids: list[str] = Field(
+        description="The virtuals that stay, without their pixels on those devices"
+    )
+
+    @classmethod
+    def of(cls, removal: PlannedRemoval) -> Self:
+        return cls(
+            device_ids=list(removal.device_ids),
+            virtual_ids=[virtual.id for virtual in removal.virtuals_to_remove],
+            shortened_virtual_ids=removal.shrinking_virtual_ids(),
+        )
+
+
+class Ping(BaseModel):
+    """How a device answered a few pings. The times are null when it answered
+    none."""
+
+    model_config = _CLOSED
+
+    packets_sent: int
+    packets_received: int
+    min_ms: float | None
+    avg_ms: float | None
+    max_ms: float | None
+
+    @classmethod
+    def of(cls, result: PingResult) -> Self:
+        answered = result.is_alive
+        return cls(
+            packets_sent=result.packets_sent,
+            packets_received=result.packets_received,
+            min_ms=result.min_rtt if answered else None,
+            avg_ms=result.avg_rtt if answered else None,
+            max_ms=result.max_rtt if answered else None,
+        )

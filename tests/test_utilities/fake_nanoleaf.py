@@ -41,6 +41,8 @@ class FakeNanoleaf:
     def __init__(self, info: dict[str, object]) -> None:
         self.info = info
         self.led_count = 3
+        # Whether someone has held the panel's button, so it gives a token.
+        self.pairing = True
         self.requests: list[PanelRequest] = []
         # The animData of each custom animation frame, in order.
         self.frames: list[str] = []
@@ -93,6 +95,8 @@ class FakeNanoleaf:
 
     async def new_token(self, request: web.Request) -> web.Response:
         self._record(request)
+        if not self.pairing:
+            return web.Response(status=403)
         return web.json_response({"auth_token": TOKEN})
 
     async def get_info(self, request: web.Request) -> web.Response:
