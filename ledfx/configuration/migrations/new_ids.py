@@ -542,8 +542,12 @@ class _References:
                 integration["data"] = self._spotify_triggers(data, path)
             elif integration.get("type") == "qlc" and isinstance(data, list):
                 integration["data"] = self._qlc_events(data, path)
-            elif integration.get("type") == "dmx_input" and isinstance(data, list):
-                self._dmx_mappings(data, path)
+            elif integration.get("type") == "dmx_input":
+                # The first version kept the bare list.
+                if isinstance(data, dict):
+                    data, path = data.get("mappings"), f"{path}.mappings"
+                if isinstance(data, list):
+                    self._dmx_mappings(data, path)
 
     def _spotify_triggers(self, stored: RawEntry, path: str) -> RawEntry:
         """The songs that start a scene, by the scene's id."""
