@@ -1,0 +1,170 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "flag.jpg",
+          "file": "flag.jpg"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: flag.jpg\"}, \"data\": {\"path\": \"flag.jpg\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=flag.jpg",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/jpeg",
+    "picture": "JPEG 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "flag.jpeg",
+          "file": "flag.jpeg"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: flag.jpeg\"}, \"data\": {\"path\": \"flag.jpeg\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=flag.jpeg",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/jpeg",
+    "picture": "JPEG 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "flag.webp",
+          "file": "flag.webp"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: flag.webp\"}, \"data\": {\"path\": \"flag.webp\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=flag.webp",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/webp",
+    "picture": "WEBP 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "flag.bmp",
+          "file": "flag.bmp"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: flag.bmp\"}, \"data\": {\"path\": \"flag.bmp\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=flag.bmp",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/bmp",
+    "picture": "BMP 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "flag.tiff",
+          "file": "flag.tiff"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: flag.tiff\"}, \"data\": {\"path\": \"flag.tiff\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=flag.tiff",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/tiff",
+    "picture": "TIFF 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "flag.tif",
+          "file": "flag.tif"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: flag.tif\"}, \"data\": {\"path\": \"flag.tif\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=flag.tif",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/tiff",
+    "picture": "TIFF 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "LARGE.PNG",
+          "file": "LARGE.PNG"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: LARGE.PNG\"}, \"data\": {\"path\": \"LARGE.PNG\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=LARGE.PNG",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 60x30, frames: 1"
+  }
+]

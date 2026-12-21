@@ -31,7 +31,7 @@
     ],
     "status": 200,
     "content_type": "image/gif",
-    "picture": "GIF 128x171, frames: 36"
+    "picture": "GIF 128x171, frames: 36 of 100 ms, loop: 0"
   },
   {
     "request": [
@@ -41,7 +41,7 @@
     ],
     "status": 200,
     "content_type": "image/gif",
-    "picture": "GIF 320x320, frames: 22"
+    "picture": "GIF 320x320, frames: 22 of 250 ms, loop: 0"
   },
   {
     "request": [

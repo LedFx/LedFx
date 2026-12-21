@@ -17,7 +17,7 @@ from unittest.mock import MagicMock
 
 from aiohttp import FormData, web
 from aiohttp.test_utils import TestClient, TestServer
-from PIL import Image
+from PIL import Image, ImageSequence, UnidentifiedImageError
 
 from ledfx.api import RestEndpoint
 
@@ -76,9 +76,25 @@ def build_app(
 
 def picture(data: bytes) -> str:
     """What a picture shows of itself. Its bytes change with Pillow's version."""
-    with Image.open(io.BytesIO(data)) as image:
+    try:
+        image = Image.open(io.BytesIO(data))
+    except UnidentifiedImageError:
+        return f"no picture, bytes: {len(data)}"
+    with image:
         frames = getattr(image, "n_frames", 1)
-        return f"{image.format} {image.width}x{image.height}, frames: {frames}"
+        shown = f"{image.format} {image.width}x{image.height}, frames: {frames}"
+        if frames == 1:
+            return shown
+        loops = f"loop: {image.info.get('loop')}"
+        durations = [_duration(frame) for frame in ImageSequence.Iterator(image)]
+        if len(set(durations)) == 1:
+            return f"{shown} of {durations[0]}, {loops}"
+        return f"{shown} of {', '.join(durations)}, {loops}"
+
+
+def _duration(frame: Image.Image) -> str:
+    frame.load()  # a WebP frame has its duration only now
+    return f"{frame.info.get('duration')} ms"
 
 
 def as_sent(text: str) -> str:
@@ -116,7 +132,7 @@ async def replay(
                 "request": [method, path, sent],
                 "status": response.status,
             }
-            if response.content_type.startswith("image/"):
+            if response.content_type.startswith(("image/", "application/octet")):
                 record["content_type"] = response.content_type
                 record["picture"] = picture(await response.read())
             else:
