@@ -48,7 +48,7 @@ Devices:
 
 | Method and path | What it does |
 |---|---|
-| `GET /devices`, `GET /devices/{device_id}` | List devices, or read one: settings, address, whether it is online, its virtuals |
+| `GET /devices`, `GET /devices/{device_id}` | List devices, or read one: settings, address, whether it is online and why not, its virtuals |
 | `POST /devices` | Add a device (`{"type": "wled", "config": {"ip_address": "192.0.2.7"}}`) and a virtual for its pixels, whose id is `own_virtual_id` |
 | `PATCH /devices/{device_id}` | Change only the settings you send |
 | `GET /devices/{device_id}/removal` | What deleting the device would delete and shorten |
@@ -299,6 +299,12 @@ Behaviour worth knowing:
 - A device's `online` is false when LedFx last failed to reach it. LedFx only
   tries while something uses the device, so `true` on an unused one means that
   nothing is known to be wrong. `POST …/ping` asks the device itself.
+- An offline device has a `trouble`: a `reason` in one sentence for people, and
+  `since`, the time it stopped working. Its `code` is null for now: devices
+  don't name the kind of trouble yet. While LedFx keeps failing, `since` stays
+  and `reason` is the latest one. A failure with new settings starts a new
+  `since`. The trouble can be old: a device keeps it while nothing uses it, until
+  LedFx reaches the device again or restarts.
 - Adding a device whose address or name another one has is a 409 that names the
   other device. One that does not answer is a 503. A Hue bridge or a Nanoleaf
   added without credentials is paired first: until its button is pressed, that

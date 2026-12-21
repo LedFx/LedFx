@@ -6504,6 +6504,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "adalight",
             "title": "Type",
@@ -6522,6 +6533,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -6604,6 +6616,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "artnet",
             "title": "Type",
@@ -6622,6 +6645,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -6704,6 +6728,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "ddp",
             "title": "Type",
@@ -6722,6 +6757,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -6804,6 +6840,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "dummy",
             "title": "Type",
@@ -6822,6 +6869,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -6904,6 +6952,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "e131",
             "title": "Type",
@@ -6922,6 +6981,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -7004,6 +7064,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "govee",
             "title": "Type",
@@ -7022,6 +7093,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -7104,6 +7176,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "hue",
             "title": "Type",
@@ -7122,6 +7205,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -7204,6 +7288,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "launchpad",
             "title": "Type",
@@ -7222,6 +7317,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -7304,6 +7400,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "lifx",
             "title": "Type",
@@ -7322,6 +7429,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -7404,6 +7512,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "nanoleaf",
             "title": "Type",
@@ -7422,6 +7541,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -7504,6 +7624,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "open_pixel_control",
             "title": "Type",
@@ -7522,6 +7653,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -7604,6 +7736,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "openrgb",
             "title": "Type",
@@ -7622,6 +7765,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -7704,6 +7848,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "osc",
             "title": "Type",
@@ -7722,6 +7877,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -7804,6 +7960,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "rpi_ws281x",
             "title": "Type",
@@ -7822,6 +7989,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -7904,6 +8072,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "spi_ws281x",
             "title": "Type",
@@ -7922,6 +8101,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -8004,6 +8184,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "twinkly_squares",
             "title": "Type",
@@ -8022,6 +8213,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -8104,6 +8296,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "udp",
             "title": "Type",
@@ -8122,6 +8325,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -8204,6 +8408,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "wled",
             "title": "Type",
@@ -8222,6 +8437,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",
@@ -8304,6 +8520,17 @@
             "title": "Secrets Set",
             "type": "array"
           },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
           "type": {
             "const": "zengee",
             "title": "Type",
@@ -8322,6 +8549,7 @@
           "id",
           "name",
           "online",
+          "trouble",
           "address",
           "pixel_count",
           "virtuals",

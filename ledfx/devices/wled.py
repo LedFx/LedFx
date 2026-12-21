@@ -1,3 +1,4 @@
+import json
 import logging
 import math
 import os
@@ -41,6 +42,9 @@ from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.utils import WLED, WLEDNoAnswer, WLEDRefused
 
 _LOGGER = logging.getLogger(__name__)
+# Statuses at WLED's JSON API that mean another server: WLED has no
+# login there, and every version LedFx can use has /json/info.
+NOT_WLED_STATUSES = {401, 404}
 
 # Seconds between probes of a WLED device while it streams: one that was
 # given a new LED count is refitted, and one whose HTTP API stops
@@ -338,18 +342,20 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         except WLEDNoAnswer as error:
             raise OutputNotReady(f"probing it failed: {error}") from error
         except WLEDRefused as error:
-            raise OutputNotReady(
-                f"probing it failed: {error}",
-                told="The WLED refused LedFx's request",
-            ) from error
-        except RefusedConfig as error:
+            if error.status in NOT_WLED_STATUSES:
+                told = "What answers at this address is not a WLED"
+            else:
+                told = "The WLED refused LedFx's request"
+            raise OutputNotReady(f"probing it failed: {error}", told=told) from error
+        except (RefusedConfig, json.JSONDecodeError) as error:
+            # JSON without a brand, or no JSON at all: a router's page, say.
             raise OutputNotReady(
                 f"probing it failed: {error}",
                 told="What answers at this address is not a WLED",
             ) from error
         except (ValueError, KeyError, TypeError) as error:
-            # Not JSON, without the LED info (KeyError), or of the wrong
-            # shape (TypeError).
+            # JSON without the LED info (KeyError), or of the wrong shape
+            # (TypeError).
             raise OutputNotReady(
                 f"probing it failed: {error}",
                 told="LedFx could not read the WLED's answer",

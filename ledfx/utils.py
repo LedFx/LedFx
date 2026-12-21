@@ -204,7 +204,11 @@ class WLEDNoAnswer(ValueError):
 
 
 class WLEDRefused(ValueError):
-    """The WLED answered with an HTTP error."""
+    """The WLED answered with an HTTP error, of this status."""
+
+    def __init__(self, msg: str, status: int) -> None:
+        super().__init__(msg)
+        self.status = status
 
 
 class WLED:
@@ -254,7 +258,7 @@ class WLED:
 
         if status >= 400:
             msg = f"WLED {ip_address}: API Error - {status}"
-            raise WLEDRefused(msg)
+            raise WLEDRefused(msg, status)
 
         return body
 

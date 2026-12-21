@@ -950,6 +950,16 @@ async def test_an_unpaired_hue_says_so(bridge: FakeBridge) -> None:
     await device.async_shutdown()
 
 
+async def test_a_hue_whose_pairing_was_not_stored_says_so(bridge: FakeBridge) -> None:
+    """A username, but no client key yet: the zone is found, and the
+    stream can't start."""
+    device = HueDevice(device_context(), config(clientkey=None))
+    device.activate()
+    await settle(device)
+    assert reason_offline(device) == "It is not paired with the Hue bridge"
+    await device.async_shutdown()
+
+
 async def test_a_hue_that_needs_the_hue_app_says_what_to_do_there(
     bridge: FakeBridge,
 ) -> None:

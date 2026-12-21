@@ -22,6 +22,7 @@ from ledfx.api.v2.models.plugins import (
     secrets_set,
     shown_config,
 )
+from ledfx.api.v2.models.trouble import Trouble
 from ledfx.virtuals import DeviceRemoval as PlannedRemoval
 
 if TYPE_CHECKING:
@@ -61,6 +62,11 @@ class _LoadedDevice(BaseModel):
         description="False when LedFx last failed to reach the device. LedFx "
         "only tries while something uses the device, so on an unused one true "
         "means that nothing is known to be wrong."
+    )
+    trouble: Trouble | None = Field(
+        description="Why the device is offline, and since when. Null exactly "
+        "when online is true. It may be old: a device keeps its last trouble "
+        "while nothing uses it, and since shows how old it is."
     )
     address: str | None = Field(
         description="Where the device is, for people to read: an IP address or "
@@ -104,12 +110,15 @@ def shown_device(
     virtuals: "Sequence[Virtual]",
     own_virtual: "Virtual | None",
 ) -> Device:
+    # Read once: another thread can take the device offline meanwhile.
+    trouble = device.trouble
     return loaded_models("device", _LoadedDevice)[device.type].model_construct(
         id=device.id,
         name=device.name,
         type=device.type,
         config=shown_config("device", device.type, device.config.as_dict(mode="json")),
-        online=device.online,
+        online=trouble is None,
+        trouble=Trouble.of(trouble),
         address=device.address,
         pixel_count=device.known_pixel_count,
         virtuals=[virtual.id for virtual in virtuals],
