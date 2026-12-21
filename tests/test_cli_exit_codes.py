@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 import pytest
 
 from ledfx import __main__ as cli
+from ledfx.audio_service import AudioService
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
 
@@ -264,6 +265,7 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core._mpris_now_playing = None
     core.preview_sampler = MagicMock()
     core.events = MagicMock()
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()

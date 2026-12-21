@@ -57,11 +57,11 @@ def test_melbank_name_absent_when_not_given() -> None:
 
 
 def test_melbanks_max_frequencies_items_are_coerced_and_bounded() -> None:
-    assert validate_dict(MelbanksConfig, {"max_frequencies": [1.9]})[
+    assert validate_dict(MelbanksConfig, {"max_frequencies": [350.9, 2000, 15000]})[
         "max_frequencies"
-    ] == (1,)
+    ] == (350, 2000, 15000)
     with pytest.raises(ValidationError):
-        MelbanksConfig.model_validate({"max_frequencies": [20000]})
+        MelbanksConfig.model_validate({"max_frequencies": [350, 2000, 20000]})
 
 
 def test_wled_defaults_and_partial_nested_update() -> None:

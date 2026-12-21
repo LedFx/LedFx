@@ -13,6 +13,7 @@ from paho.mqtt.client import (
     CallbackAPIVersion,
     CleanStartOption,
     ConnectFlags,
+    DisconnectFlags,
     MQTTMessageInfo,
     PayloadType,
 )
@@ -42,6 +43,9 @@ if TYPE_CHECKING:
 ACCEPTED = ReasonCode(PacketTypes.CONNACK, "Success")
 NOT_AUTHORISED = ReasonCode(PacketTypes.CONNACK, "Not authorized")
 NEW_SESSION = ConnectFlags(session_present=False)
+# What paho reports when a connection ends without a DISCONNECT packet.
+LOST = ReasonCode(PacketTypes.DISCONNECT, "Unspecified error")
+NOT_FROM_THE_BROKER = DisconnectFlags(is_disconnect_packet_from_server=False)
 
 
 class SocketLeftOpen:
@@ -299,6 +303,7 @@ class Heard:
     def __init__(self) -> None:
         self.connected: list[mqtt.Client] = []
         self.messages: list[mqtt.MQTTMessage] = []
+        self.shown: list[bool] = []
 
     def connection(self, client: mqtt.Client) -> None:
         self.connected.append(client)
@@ -310,7 +315,9 @@ class Heard:
 def _owner() -> tuple[MqttClient, Heard]:
     """An MqttClient, and what its integration heard from it."""
     heard = Heard()
-    owner = MqttClient(asyncio.get_running_loop(), heard.connection, heard.message)
+    owner = MqttClient(
+        asyncio.get_running_loop(), heard.connection, heard.message, heard.shown.append
+    )
     return owner, heard
 
 
@@ -660,6 +667,58 @@ async def test_a_slow_disconnect_does_not_undo_a_newer_activation(kind: str) -> 
     assert integration.status == Status.CONNECTING
 
 
+@pytest.mark.parametrize("kind", ["mqtt_hass", "mqtt"])
+async def test_switching_on_as_the_disconnect_ends_still_shows_the_connection(
+    kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The old client has stopped, and the switch-on comes before the
+    disconnect sets its status."""
+    integration = _integration(kind)
+    await integration.activate()
+    await _wait_for_the_client()
+    stop = integration._mqtt.stop
+    stopped = asyncio.Event()
+    may_finish = asyncio.Event()
+
+    async def stop_then_wait() -> bool:
+        is_latest = await stop()
+        stopped.set()
+        await may_finish.wait()
+        return is_latest
+
+    monkeypatch.setattr(integration._mqtt, "stop", stop_then_wait)
+    switching_off = asyncio.create_task(integration.deactivate_and_wait())
+    await stopped.wait()
+
+    await integration.activate()
+    may_finish.set()
+    await switching_off
+    newer = await _wait_for_client_number(2)
+    assert integration.status == Status.CONNECTING
+
+    await _paho_reports_a_connection(integration, newer)
+    assert integration.status == Status.CONNECTED
+    await integration.deactivate_and_wait()
+
+
+@pytest.mark.parametrize("kind", ["mqtt_hass", "mqtt"])
+async def test_news_of_the_connection_does_not_undo_a_switch_off(kind: str) -> None:
+    """paho's news can reach the loop after the switch-off, before the
+    client stops."""
+    integration = _integration(kind)
+    await integration.activate()
+    client = await _wait_for_the_client()
+
+    client.stop_may_finish.clear()  # so that the test sees what comes between
+    _report_connection(integration, client)
+    await integration.deactivate()
+    await _until(lambda: "disconnect" in client.calls)
+    assert integration.status == Status.DISCONNECTING
+
+    client.stop_may_finish.set()
+    await _until(lambda: integration.status == Status.DISCONNECTED)
+
+
 async def test_a_cleanup_wait_that_times_out_leaves_a_newer_client_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -717,6 +776,7 @@ async def test_an_accepted_connection_is_handed_to_the_integration() -> None:
     await asyncio.sleep(0)
 
     assert heard.connected == [client]
+    assert heard.shown == [True]
     assert owner.has_connected is True
     await owner.stop()
 
@@ -732,8 +792,25 @@ async def test_a_refused_connection_is_not_handed_to_the_integration(
     await asyncio.sleep(0)
 
     assert heard.connected == []
+    assert heard.shown == []
     assert owner.has_connected is False
     assert "refused" in caplog.text
+    await owner.stop()
+
+
+async def test_a_client_only_published_through_shows_nothing() -> None:
+    owner, heard = _owner()
+    connecting = asyncio.create_task(
+        owner.connect_to_publish("192.0.2.1", 1883, "", "")
+    )
+    client = await _wait_for_client_number(1)
+
+    owner.on_connect(client, None, NEW_SESSION, ACCEPTED, None)
+    assert await connecting is client
+    owner.on_disconnect(client, None, NOT_FROM_THE_BROKER, LOST, None)
+    await asyncio.sleep(0)
+
+    assert heard.shown == []
     await owner.stop()
 
 

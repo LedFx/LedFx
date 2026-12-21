@@ -18,6 +18,8 @@ from typing import (
 import numpy as np
 import serial
 import serial.tools.list_ports
+from icmplib import Host as PingResult
+from icmplib import async_ping
 from ledfx_senders.e131_packet import DEFAULT_PORT
 from numpy.typing import NDArray
 from pydantic import Field, TypeAdapter
@@ -48,7 +50,7 @@ from ledfx.devices.output_supervisor import (
     OutputT,
     OutputUnsupported,
 )
-from ledfx.errors import ensure_writable
+from ledfx.errors import Conflict, ensure_writable
 from ledfx.events import (
     DeviceCreatedEvent,
     DeviceGeometryChangedEvent,
@@ -1494,6 +1496,8 @@ class DeviceManager(RegistryLoader[Device]):
         finally:
             del self._being_added[device.id]
         self._ledfx.events.fire_event(DeviceCreatedEvent(device.name))
+        # A virtual may have segments on it from when it was missing.
+        self._ledfx.events.fire_event(DeviceGeometryChangedEvent(device.id))
         return device
 
     def _store_new_device(
@@ -1608,9 +1612,11 @@ class DeviceManager(RegistryLoader[Device]):
     def update_device_config(
         self, device: Device, changes: Mapping[str, object]
     ) -> None:
-        """Apply an API update to device's config. Raises ValueError (a
-        pydantic ValidationError for a bad config), and refuses an update
-        that gives device a multicast universe another device sends to.
+        """Apply an API update to device's config, and store the whole
+        config that results: changes need not name every setting. Raises
+        ValueError (a pydantic ValidationError for a bad config), and refuses
+        an update that gives device a multicast universe another device sends
+        to.
 
         A new name renames the device's own virtual too. It is refused
         with Conflict when another device, or a virtual other than the
@@ -1628,6 +1634,28 @@ class DeviceManager(RegistryLoader[Device]):
         )
         if new_name is not None:
             self._rename_own_virtual(device)
+        self._context.save_device_config(device.id, device.config)
+
+    async def refresh_address(self, device: Device) -> None:
+        """Look a WLED's address up again, before it is activated: it may
+        have moved. Any other device keeps the address it has. Loop only."""
+        if device.type == "wled" and isinstance(device, NetworkedDevice):
+            await device.resolve_address()
+
+    async def ping_device(self, device: Device) -> PingResult:
+        """Ping device's address ten times, a second apart. Raises Conflict
+        when it has no address, and OutputNotReady when its host does not
+        resolve. Loop only."""
+        host = getattr(device.config, "ip_address", None)
+        if not host:
+            raise Conflict(f"Device {device.id} has no IP address")
+        address = await self._context.look_up(host)
+        return await async_ping(
+            address=address_text(address),
+            count=10,
+            privileged=False,
+            timeout=0.500,
+        )
 
     @staticmethod
     def _new_name(device: Device, changes: Mapping[str, object]) -> str | None:
