@@ -316,6 +316,13 @@ class MelbankConfig(LedFxModel):
         return value
 
 
+# Three at least: audio.py reads the bass from the first melbank and the highs
+# from the third.
+MIN_MELBANKS = 3
+# Each melbank of MelbanksConfig starts at 20 Hz.
+MelbankEnd = Annotated[int, Field(ge=21, le=15000)]
+
+
 class MelbanksConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
@@ -326,10 +333,8 @@ class MelbanksConfig(LedFxModel):
         "matt_mel", "triangle", "bark", "mel", "htk", "scott", "scott_mel"
     ] = "matt_mel"
     # A tuple, so the frozen, shared model can't be changed in place either.
-    # Three at least: audio.py reads the bass from the first melbank and the
-    # highs from the third. Each starts at 20 Hz (MelbankConfig).
-    max_frequencies: tuple[Annotated[int, Field(ge=21, le=15000), coerce(int)], ...] = (
-        Field((350, 2000, 15000), min_length=3)
+    max_frequencies: tuple[Annotated[MelbankEnd, coerce(int)], ...] = Field(
+        (350, 2000, 15000), min_length=MIN_MELBANKS
     )
     min_frequency: CoercedInt = Field(20, ge=0, le=15000)
     normalization: MelbankNormalization = Field(
@@ -810,10 +815,9 @@ class LedFxConfig(HoldsSecrets):
     def _none_or_enough_melbanks(
         cls, value: list[MelbankCollectionEntry]
     ) -> list[MelbankCollectionEntry]:
-        # The same three as in MelbanksConfig.max_frequencies.
-        if 0 < len(value) < 3:
+        if 0 < len(value) < MIN_MELBANKS:
             raise ValueError(
-                "melbank_collection needs 3 or more melbanks, for the bass, the mids"
+                f"melbank_collection needs {MIN_MELBANKS} or more melbanks, for the bass, the mids"
                 " and the highs, or none, to build them from melbanks.max_frequencies"
             )
         return value

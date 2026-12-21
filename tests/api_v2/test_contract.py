@@ -29,6 +29,10 @@ BASE_URL = f"http://127.0.0.1:{BASE_PORT}"
 SPEC_URL = f"{BASE_URL}/api/v2/openapi.json"
 STARTUP_TIMEOUT_S = 60
 
+# These restart the live LedFx, and import_config gives it another port and
+# devices. test_config_routes.py checks their answers against the spec.
+RESTARTING = ["import_config", "reset_config"]
+
 # schemathesis.check is typed as returning a function or a check class; these
 # three are functions.
 CHECKS = cast(
@@ -64,8 +68,11 @@ def live_v2_schema() -> schemathesis.BaseSchema:
 
 
 # Lazy: the spec is fetched when the test runs, not at collection, when the
-# live server may still be starting.
-schema = schemathesis.pytest.from_fixture("live_v2_schema")
+# live server may still be starting. The exclusion belongs here: this schema's
+# filters replace those of the fixture's.
+schema = schemathesis.pytest.from_fixture("live_v2_schema").exclude(
+    operation_id=RESTARTING
+)
 
 
 @pytest.mark.order(-1)

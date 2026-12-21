@@ -23,7 +23,7 @@ END = "<!-- v1 coverage: end -->"
 # How many v1 operations v2 does not cover yet. It may only go down: v1 is
 # frozen, so a new v1 operation that v2 lacks is a mistake. The one exception,
 # decided by the project owner, is the 7 venue operations (#1838).
-MISSING = 86
+MISSING = 82
 
 
 @dataclass(frozen=True)
@@ -39,6 +39,8 @@ class ReplacedBy:
     operations: tuple[str, ...]
     # What they do not do yet, although all of them are built.
     lacks: str = ""
+    # What they do not do on purpose, and why.
+    leaves_out: str = ""
 
 
 @dataclass(frozen=True)
@@ -48,11 +50,12 @@ class NotCarriedOver:
     reason: str
 
 
-def by(*operations: str, lacks: str = "") -> ReplacedBy:
-    return ReplacedBy(operations, lacks)
+def by(*operations: str, lacks: str = "", leaves_out: str = "") -> ReplacedBy:
+    return ReplacedBy(operations, lacks, leaves_out)
 
 
 WEBSOCKET = "The v2 websocket (not designed yet)"
+_WLED_PREFERENCES = "`wled_preferences`, which LedFx stores and nothing reads"
 _TOOL_NAMES = "It only lists tool names, and in v2 each tool is a path of its own"
 
 COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
@@ -185,12 +188,16 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/colors/{color_id}": by(
         "DELETE /colors/{color_id}", "DELETE /gradients/{gradient_id}"
     ),
-    # Config and audio. v1 restarts LedFx by itself after these; v2 leaves that
-    # to the client.
-    "GET /api/config": by("GET /config", "GET /config/export"),
-    "PUT /api/config": by("PATCH /config", "POST /system/restart"),
-    "POST /api/config": by("POST /config/import", "POST /system/restart"),
-    "DELETE /api/config": by("POST /config/reset", "POST /system/restart"),
+    # Config and audio. An import and a reset restart LedFx by themselves, in v1
+    # and v2. After a change v1 does too; v2 leaves that to the client.
+    "GET /api/config": by(
+        "GET /config", "GET /config/export", leaves_out=_WLED_PREFERENCES
+    ),
+    "PUT /api/config": by(
+        "PATCH /config", "POST /system/restart", leaves_out=_WLED_PREFERENCES
+    ),
+    "POST /api/config": by("POST /config/import"),
+    "DELETE /api/config": by("POST /config/reset"),
     "GET /api/audio/devices": by("GET /audio/devices"),
     "PUT /api/audio/devices": by("PATCH /config"),
     # Schemas
@@ -318,7 +325,11 @@ def _replacement(entry: ReplacedBy) -> str:
         operation if operation == WEBSOCKET else f"`{operation}`"
         for operation in entry.operations
     )
-    return f"{text}. Not there yet: {entry.lacks}" if entry.lacks else text
+    if entry.lacks:
+        text += f". Not there yet: {entry.lacks}"
+    if entry.leaves_out:
+        text += f". Not carried over: {entry.leaves_out}"
+    return text
 
 
 def tables() -> str:

@@ -7,6 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from ledfx.configuration.migrations import Step
+from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.errors import Invalid
 from ledfx.events import BaseConfigUpdateEvent
@@ -98,7 +99,7 @@ def test_a_listener_that_fails_undoes_the_update(core: MagicMock) -> None:
 async def test_import_replaces_everything_and_restarts(core: MagicMock) -> None:
     core.settings.update({"global_brightness": 0.5})
 
-    await core.settings.import_config({"port": 7777})
+    await core.settings.import_config({"port": 7777}, take_access_settings=False)
 
     assert core.config.port == 7777
     assert core.config.global_brightness == 1.0
@@ -118,9 +119,36 @@ async def test_import_refuses_what_it_cannot_read(
     core: MagicMock, raw: object, why: str
 ) -> None:
     with pytest.raises(Invalid, match=why):
-        await core.settings.import_config(raw)
+        await core.settings.import_config(raw, take_access_settings=False)
 
     core.loop.call_soon_threadsafe.assert_not_called()
+
+
+@pytest.mark.parametrize("take_access_settings", [True, False])
+async def test_an_import_puts_no_secret_back_beside_the_files_access_settings(
+    core: MagicMock, take_access_settings: bool
+) -> None:
+    """A website the file lets in could read it."""
+    mqtt = {"name": "M", "ip_address": "10.0.0.2", "port": 1883}
+    entry = {"id": "m", "type": "mqtt", "config": {**mqtt, "password": "hunter2"}}
+    core.config.integrations = LedFxConfig.model_validate(
+        {"integrations": [entry]}
+    ).integrations
+    file = core.settings.export(include_secrets=False)
+
+    imported = await core.settings.import_config(
+        {**file, "allowed_origins": ["https://elsewhere.example"]},
+        take_access_settings=take_access_settings,
+    )
+
+    if take_access_settings:
+        assert core.config.allowed_origins == ["https://elsewhere.example"]
+        assert "hunter2" not in core.config_store.serialise()
+        assert [secrets.id for secrets in imported.secrets_to_enter] == ["m"]
+    else:
+        assert core.config.allowed_origins == []
+        assert "hunter2" in core.config_store.serialise()
+        assert imported.secrets_to_enter == []
 
 
 async def test_a_failed_migration_does_not_quote_the_file(
@@ -134,7 +162,9 @@ async def test_a_failed_migration_does_not_quote_the_file(
     monkeypatch.setattr("ledfx.configuration.migrations.MIGRATIONS", [Step(99, broken)])
 
     with pytest.raises(MigrationFailed) as failed:
-        await core.settings.import_config({"integrations": "hunter2"})
+        await core.settings.import_config(
+            {"integrations": "hunter2"}, take_access_settings=False
+        )
 
     assert "hunter2" not in failed.value.detail
     assert "hunter2" not in caplog.text
@@ -166,7 +196,9 @@ async def test_nothing_changes_when_the_disk_refuses(
 
     with pytest.raises(ConfigNotWritten):
         if action == "import":
-            await core.settings.import_config({"port": 7777})
+            await core.settings.import_config(
+                {"port": 7777}, take_access_settings=False
+            )
         else:
             await core.settings.reset()
 
