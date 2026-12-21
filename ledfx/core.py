@@ -23,6 +23,7 @@ from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.effects import EffectRegistry
+from ledfx.effects.audio import SENDSPIN_ONLY
 from ledfx.errors import SafeMode
 from ledfx.events import (
     AudioDeviceListChangedEvent,
@@ -529,13 +530,11 @@ class LedFxCore:
         # while virtuals load, below).
         self.now_playing = NowPlayingService(self)
 
-        # Start SMTC Now Playing provider (Windows-only; no-op elsewhere)
-        self._smtc_now_playing = SMTCNowPlayingProvider(self)
-        self._smtc_now_playing.start()
-
-        # Start MPRIS Now Playing provider (Linux-only; no-op elsewhere)
-        self._mpris_now_playing = MPRISNowPlayingProvider(self)
-        self._mpris_now_playing.start()
+        if not SENDSPIN_ONLY:
+            self._smtc_now_playing = SMTCNowPlayingProvider(self)
+            self._smtc_now_playing.start()
+            self._mpris_now_playing = MPRISNowPlayingProvider(self)
+            self._mpris_now_playing.start()
 
         # TODO: Deferr
         self.devices.create_from_config(self.config.devices)
@@ -556,7 +555,8 @@ class LedFxCore:
         await self.http.start(get_ssl_certs(config_dir=self.config_dir))
 
         # Start audio device monitor for OS-level device change notifications
-        self._start_audio_device_monitor()
+        if not SENDSPIN_ONLY:
+            self._start_audio_device_monitor()
 
         # Only open the UI once devices and virtuals have been initialized
         if open_ui:

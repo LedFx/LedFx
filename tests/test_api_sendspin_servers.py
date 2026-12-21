@@ -275,6 +275,18 @@ class TestPutSendspinServer:
         await self.client.close()
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
+    async def test_edit_always_on_without_effects(self, _):
+        path = "/api/sendspin/servers/living-room"
+        with patch.object(
+            self.mock_ledfx.audio_service, "restart_sendspin_stream"
+        ) as restart:
+            await self.client.put(path, json={"client_name": "LedFx"})
+            restart.assert_not_called()
+            await self.client.put(path, json={"client_name": "New name"})
+            await self.client.put(path, json={"server_url": "ws://ma:8927/sendspin"})
+            assert restart.call_count == 2
+
+    @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
     async def test_update_url(self, _):
         """Updates server_url on an existing server."""
         payload = {"server_url": "ws://192.168.1.20:8927/sendspin"}

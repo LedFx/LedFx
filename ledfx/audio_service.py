@@ -26,6 +26,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ledfx.effects.audio import (
+    SENDSPIN_ONLY,
     AudioAnalysisSource,
     AudioInputSource,
     SilenceObserver,
@@ -209,9 +210,14 @@ class AudioService:
     @staticmethod
     def _sendspin_device_chosen(audio: AudioConfig) -> bool:
         """Whether the chosen input device is a Sendspin server: by name,
-        or by index for configs from before the name was stored. The name
-        goes first, as indexes move when the device list changes."""
-        return audio.audio_device_name.startswith("SENDSPIN:") or is_sendspin_device(
+        or by index for configs from before the name was stored. A stored
+        name decides alone, as indexes move when the device list changes."""
+        if audio.audio_device_name:
+            return audio.audio_device_name.startswith("SENDSPIN:")
+        if SENDSPIN_ONLY:
+            # Indexes move with the servers listed: only a name selects one.
+            return False
+        return is_sendspin_device(
             audio.audio_device,
             AudioInputSource.query_devices,
             AudioInputSource.query_hostapis,
@@ -240,7 +246,9 @@ class AudioService:
         Raises SafeMode in safe mode, then Invalid when no input device has
         this index now. Storing the device's current name replaces a stale
         one, so the choice is found by name if the indexes move before the
-        next start. A source started later reads the stored choice.
+        next start. A source started later reads the stored choice. With
+        no source yet, choosing a Sendspin server opens its stream at once
+        when Sendspin's always-on is set, as it would at start-up.
         """
         assert_loop_thread(self._core.loop)
         ensure_writable(self._core)
@@ -265,6 +273,10 @@ class AudioService:
             handed = self._store_audio_config(selected)
         if source is not None:
             source.update_config_in_turn(handed)
+        else:
+            # Nothing has listened since start-up, so nothing would open the
+            # stream until an audio effect starts.
+            self.reconcile_sendspin_always_on()
         self._core.config_store.request_save()
 
     def _store_audio_config(self, audio: AudioConfig) -> Mapping[str, object]:

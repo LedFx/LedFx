@@ -47,6 +47,25 @@ Instead of capturing audio from a local sound device, LedFx connects to a Sendsp
 - A running [Sendspin server](https://www.sendspin-audio.com/) on your network
 - Network connectivity between LedFx and the Sendspin server
 
+## Sendspin-only mode
+
+Set `LEDFX_SENDSPIN_ONLY=1` before starting LedFx to use only Sendspin
+inputs. This skips PortAudio initialization, local audio device monitoring
+and desktop media providers, and excludes browser audio inputs. If the saved
+input is local or identified only by index, select a Sendspin server in the
+audio settings before playback. Device indices can change in this mode.
+
+The `sendspin` Docker target sets this flag and runs without PulseAudio.
+Build it from the repository root:
+
+```bash
+docker build -f ledfx_docker/Dockerfile --target sendspin -t ledfx:sendspin .
+docker run --rm -p 127.0.0.1:8888:8888 -v ledfx-config:/home/ledfx/ledfx-config ledfx:sendspin
+```
+
+Open `http://localhost:8888` on the Docker host. If discovery is unavailable
+on the Docker bridge, add the server manually using its LAN address.
+
 ## Adding a Sendspin Server
 
 Open the LedFx UI and navigate to **Settings** → **Features**.

@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import math
+import os
 import queue
 import threading
 import time
@@ -13,9 +14,13 @@ import aubio
 import numpy as np
 import samplerate
 
+SENDSPIN_ONLY = os.getenv("LEDFX_SENDSPIN_ONLY") == "1"
 _sounddevice_error: Exception | None = None
 try:
-    import sounddevice as sd
+    if SENDSPIN_ONLY:
+        sd = None
+    else:
+        import sounddevice as sd
 except Exception as err:  # noqa: BLE001
     # sounddevice starts PortAudio when it is imported. Without a PortAudio
     # library, or with one that cannot start (Ubuntu 26.04's fails when no
@@ -103,6 +108,8 @@ def _load_sounddevice():
     cannot start.
     """
     global sd
+    if SENDSPIN_ONLY:
+        return None
     if sd is None:
         try:
             import sounddevice
@@ -553,7 +560,7 @@ class AudioInputSource:
                 "max_input_channels": 1,
                 "client": client,
             }
-            for client in WEB_AUDIO_CLIENTS
+            for client in (() if SENDSPIN_ONLY else WEB_AUDIO_CLIENTS)
         )
         if SENDSPIN_AVAILABLE:
             sendspin_idx = next(
@@ -838,6 +845,9 @@ class AudioInputSource:
         )
 
         configured_name = self._config.audio_device_name
+        if SENDSPIN_ONLY and not configured_name.startswith("SENDSPIN:"):
+            _LOGGER.warning("Select a Sendspin input to replace %r", configured_name)
+            return
         if configured_name.startswith("SENDSPIN:"):
             sendspin_idx = self.get_device_index_by_name(configured_name)
             device_idx = sendspin_idx if sendspin_idx != -1 else None
@@ -1124,8 +1134,8 @@ class AudioInputSource:
         configured_name = (
             self._config.audio_device_name if hasattr(self, "_config") else ""
         )
-        if isinstance(configured_name, str) and configured_name.startswith("SENDSPIN:"):
-            return True
+        if configured_name or SENDSPIN_ONLY:
+            return configured_name.startswith("SENDSPIN:")
 
         device_idx = self._config.audio_device if hasattr(self, "_config") else None
         result = is_sendspin_always_on(
@@ -1365,7 +1375,8 @@ class AudioInputSource:
         if self._is_idle():
             self.deactivate()
 
-    def get_device_index_by_name(self, device_name: str):
+    @staticmethod
+    def get_device_index_by_name(device_name: str):
         """
         Find device index by name string.
         Tries exact match first, then falls back to partial match since
@@ -1374,12 +1385,16 @@ class AudioInputSource:
         Uses careful partial matching to avoid false positives when device
         names are similar (e.g., "Microphone" vs "Microphone (Realtek)").
         """
-        devices = self.input_devices()
+        devices = AudioInputSource.input_devices()
 
         # First try exact match
         for key, value in devices.items():
             if device_name == value:
                 return key
+
+        if SENDSPIN_ONLY:
+            # Server IDs are exact; a similarly named server is a different input.
+            return -1
 
         # Fallback to partial match (device names can be truncated)
         # Only match if the stored name is contained in the current device name
