@@ -53,6 +53,7 @@ class Number(Texter2d):
         "impulse_decay",
         "multiplier",
         "gradient_roll",
+        "gradient_roll_bass",
         "height_percent",
         "gradient",
     ]

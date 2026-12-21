@@ -22,6 +22,7 @@ class Plasma2d(Twod, GradientEffect):
         "background_brightness",
         "background_mode",
         "gradient_roll",
+        "gradient_roll_bass",
     ]
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []
 

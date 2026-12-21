@@ -1,9 +1,11 @@
 import itertools
 import logging
-from typing import Literal
+import time
+from typing import TYPE_CHECKING, ClassVar, Literal
 
 import numpy as np
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.color import RGB, parse_gradient
 from ledfx.configuration.fields import CoercedFloat, Gradient
@@ -12,7 +14,14 @@ from ledfx.effects import Effect
 from ledfx.effects.modulate import ModulateEffect
 from ledfx.effects.temporal import TemporalEffect
 
+if TYPE_CHECKING:
+    from ledfx.effects.audio import AudioAnalysisSource
+
 _LOGGER = logging.getLogger(__name__)
+
+# After this long without a block of audio, the last bass level says nothing
+# about now.
+LOWS_VALID_SECONDS = 1.0
 
 
 @Effect.no_registration
@@ -35,12 +44,22 @@ class GradientEffect(Effect):
         gradient_roll: CoercedFloat = Field(
             0, description="Amount to shift the gradient", ge=0, le=10
         )
+        gradient_roll_bass: CoercedFloat = Field(
+            0,
+            description="How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            ge=0,
+            le=10,
+        )
 
     config = TypedConfig(Config)
 
     _gradient_curve = None
     _curve_source: str | None = None
     _gradient_roll_counter: float = 0
+    # How loud the lows last were, 0 to 1, and when that was (time.monotonic).
+    # Read only while gradient_roll_bass uses it.
+    _gradient_roll_lows: float = 0
+    _gradient_roll_lows_at: float = 0
     _gradient_override: str | None = None  # venue colour override
 
     def _comb(self, N, k):
@@ -158,15 +177,29 @@ class GradientEffect(Effect):
             self._gradient_override = None
             self._gradient_curve = None  # force rebuild from config on next frame
 
+    @override
+    def follow_audio(self, audio: "AudioAnalysisSource") -> None:
+        if self.config.gradient_roll_bass > 0 and self.config.gradient_roll > 0:
+            self._gradient_roll_lows = audio.lows_power()
+            self._gradient_roll_lows_at = time.monotonic()
+
+    def _roll_speed(self) -> float:
+        """gradient_roll, sped up by the bass while blocks of audio arrive."""
+        speed = self.config.gradient_roll
+        if (
+            self.config.gradient_roll_bass > 0
+            and time.monotonic() - self._gradient_roll_lows_at <= LOWS_VALID_SECONDS
+        ):
+            speed *= 1 + self.config.gradient_roll_bass * self._gradient_roll_lows
+        return speed
+
     def roll_gradient(self):
         if self.config.gradient_roll == 0:
             return
 
         self._assert_gradient()
 
-        increment = (
-            self.config.gradient_roll / self.pixel_count * self.gradient_pixel_count
-        )
+        increment = self._roll_speed() / self.pixel_count * self.gradient_pixel_count
         self._gradient_roll_counter += increment
 
         if self._gradient_roll_counter >= 1.0:
@@ -249,6 +282,7 @@ class TemporalGradientEffect(TemporalEffect, GradientEffect, ModulateEffect):
 
     NAME = "Gradient"
     CATEGORY = "Non-Reactive"
+    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll_bass"]
 
     def on_activate(self, pixel_count):
         pass

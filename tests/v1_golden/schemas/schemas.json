@@ -198,7 +198,7 @@
         "effects": [
           {
             "bands": {
-              "schema": "7d8f2a0bc3387c1c53859b5979793586d140d10cd272b61863f0294c27a9de9f",
+              "schema": "d66701af952699caf85f649c8cc800c45d47acbace53ad3c83697eca38a3047a",
               "id": "bands",
               "name": "Bands",
               "category": "2D",
@@ -210,7 +210,7 @@
           },
           {
             "bands_matrix": {
-              "schema": "8f225275b07fb336cbb3d235319f6a01f7af04a264966959129cdb3e2af63c59",
+              "schema": "86640af7a42441d37183add1b07d87b5daacc8286a78fb514268ea3ff5b0c807",
               "id": "bands_matrix",
               "name": "Bands Matrix",
               "category": "2D",
@@ -222,13 +222,14 @@
           },
           {
             "bar": {
-              "schema": "e0db68a7ea5a44a1a8fc68b747fe02bddb117703f85e06964906d4a694b91549",
+              "schema": "4b50497833c7ae7fffab4f304f5181dddf4e0a1decbd846ad28f3552ae94447c",
               "id": "bar",
               "name": "Bar",
               "category": "BPM",
               "uses_melbank_range": false,
               "hidden_keys": [
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag"
@@ -237,7 +238,7 @@
           },
           {
             "blade_power_plus": {
-              "schema": "ff2370db71dd7cb83d6ffe5c2479a17e37cd0ecaff9225f84e5267a71a9605b0",
+              "schema": "ab6008f58e4237b5569253cf37c03f0ac0708d1086f1025e95473bb01ca46399",
               "id": "blade_power_plus",
               "name": "Blade Power+",
               "category": "Classic",
@@ -249,7 +250,7 @@
           },
           {
             "bleep": {
-              "schema": "cca744c1184ee193a8776e5f2074953436d8a2ae063f5559a5a923eea96379d8",
+              "schema": "f6216be838f1541683b20abbf74bc9b0e07d66cb5e42db826ac862ad37dea004",
               "id": "bleep",
               "name": "Bleep",
               "category": "Matrix",
@@ -259,7 +260,8 @@
                 "flip",
                 "blur",
                 "dump",
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag",
@@ -290,7 +292,7 @@
           },
           {
             "block_reflections": {
-              "schema": "bd747248bc47e4ace9120a2afc56ced3d3fe25a2ec9ad5a8b1c55672895ffcde",
+              "schema": "4d3284e29412747768882cb3561201a0fe40e95eabf231a2ebd12769d66eb6ee",
               "id": "block_reflections",
               "name": "Block Reflections",
               "category": "Atmospheric",
@@ -302,7 +304,7 @@
           },
           {
             "blocks": {
-              "schema": "3031a005230f1de966c07d96dc7deca493395a00476729a8c4145e5da9a271f7",
+              "schema": "ee1b6d185b70138662a6098009e0d0fdef8a9b0daaad0a50a264db491eaef178",
               "id": "blocks",
               "name": "Blocks",
               "category": "2D",
@@ -341,7 +343,7 @@
           },
           {
             "concentric": {
-              "schema": "af9ab9f5330b12a07e4509a8ad36c126a1d4a09bea16579be0899d903f47279c",
+              "schema": "532f47d929909dbaab651c4438f5e1729e11ca1d8be71ebcd6101d8144a6adcc",
               "id": "concentric",
               "name": "Concentric",
               "category": "Matrix",
@@ -352,6 +354,7 @@
                 "blur",
                 "dump",
                 "gradient_roll",
+                "gradient_roll_bass",
                 "background_color",
                 "background_brightness",
                 "test"
@@ -368,7 +371,7 @@
           },
           {
             "crawler": {
-              "schema": "5b509a401bc759608825aea4137f54cf8f37eed1670a9b114589bba1fa82b862",
+              "schema": "2946acb533b519800c7829574956138bbd7488a7171ead4277c949f3e61c204c",
               "id": "crawler",
               "name": "Crawler",
               "category": "Atmospheric",
@@ -380,7 +383,7 @@
           },
           {
             "digitalrain2d": {
-              "schema": "2324d6660685fd0ebad588db7789e4aad51efce00e5b1560f58d25d2513ecfae",
+              "schema": "78b0eed1027fca52c8974b2bcc29dddd70f941709bf13636b5a3cc1accbe11dd",
               "id": "digitalrain2d",
               "name": "Digital Rain",
               "category": "Matrix",
@@ -390,7 +393,8 @@
                 "flip",
                 "blur",
                 "dump",
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag",
@@ -418,7 +422,7 @@
           },
           {
             "energy2": {
-              "schema": "49145a92fbfb13adce6d949ccba44ce23f73ec88f11ede660867a072ea61180a",
+              "schema": "11ee619ad552814acca5597bd8766b8962be8daca16b53c65767023beb2e5502",
               "id": "energy2",
               "name": "Energy 2",
               "category": "Atmospheric",
@@ -430,7 +434,7 @@
           },
           {
             "equalizer": {
-              "schema": "b99493f85dd27a5170b35d9d9968b50b73dba9640ee29b5ce8854ae158555379",
+              "schema": "80584e0c1deaf03b0e497cdd476992894d3d0955d6000499c80b585f96b64c0b",
               "id": "equalizer",
               "name": "Equalizer",
               "category": "2D",
@@ -442,7 +446,7 @@
           },
           {
             "equalizer2d": {
-              "schema": "58a81510b3c6a1badc54ae3171a6d2bef3745e32eaa4f422bae305ac1c9f60b3",
+              "schema": "5802bb4981c5abc2a6c40b073524aa1e31e41caad8dc530d26a4c0d8e5fcd190",
               "id": "equalizer2d",
               "name": "Equalizer2d",
               "category": "Matrix",
@@ -474,13 +478,14 @@
           },
           {
             "fade": {
-              "schema": "5986b67faaf8b049e002b668977f3fc5645e44711deadd70ac4806c046314cfb",
+              "schema": "06de8cbbbcd4f2336940895fed9f31dabec55ba99fc51579667b62f92a585d73",
               "id": "fade",
               "name": "Fade",
               "category": "Non-Reactive",
               "uses_melbank_range": false,
               "hidden_keys": [
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag"
@@ -489,7 +494,7 @@
           },
           {
             "filter": {
-              "schema": "0774adac9b488c80b7727037ccf50bdfdbda4742efe17b0e0bc2bebb384a8ebd",
+              "schema": "4a36772c264200d4c2fb2a3f2ec30882c57141ef4dac08030ae4c84f4021d372",
               "id": "filter",
               "name": "Filter",
               "category": "Simple",
@@ -500,7 +505,8 @@
                 "blur",
                 "mirror",
                 "flip",
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag"
@@ -509,7 +515,7 @@
           },
           {
             "fire": {
-              "schema": "782a7b27f114acef64fc4951712f5e14fe3fd7d56f14df302898f8c14f030672",
+              "schema": "755f6cceb34f35b097373461feb9df44c293f2c172bb0a31f5e0249e1746305d",
               "id": "fire",
               "name": "Fire",
               "category": "Atmospheric",
@@ -633,7 +639,7 @@
           },
           {
             "glitch": {
-              "schema": "2841a6819ec5074bd6b6ea30db4e9a2681200c831e0fa18873c20054faea0b48",
+              "schema": "99ec38e2d4bb7de371ac62538667909d363edd21eaf74618cdda91ef568e6559",
               "id": "glitch",
               "name": "Glitch",
               "category": "Atmospheric",
@@ -645,11 +651,14 @@
           },
           {
             "gradient": {
-              "schema": "3b0b41e45f8dfc69e769bd39f250809eb0f80443d59abd48081cf0162e5f54b5",
+              "schema": "6216b1cc4dc0515e2878ff6426a31c9b0ab71a31eb4384f3912ff3217f2f6976",
               "id": "gradient",
               "name": "Gradient",
               "category": "Non-Reactive",
               "uses_melbank_range": false,
+              "hidden_keys": [
+                "gradient_roll_bass"
+              ],
               "advanced_keys": [
                 "diag"
               ]
@@ -733,7 +742,7 @@
           },
           {
             "lava_lamp": {
-              "schema": "771fbc076057c8cfc22666bbf540aa781540759ea7cb3f08e74ee49276242d5c",
+              "schema": "015e22faa9675dbdbeb44d05e3f11b0c7185d21615d69dafc0a56b676c90ac32",
               "id": "lava_lamp",
               "name": "Lava lamp",
               "category": "Atmospheric",
@@ -745,7 +754,7 @@
           },
           {
             "magnitude": {
-              "schema": "84581e6e1f1d6ca70ee9bb0679fbc61c707fa7d77e8d6481e7ab7250e7694f4c",
+              "schema": "1cc1c4dde95530c3de3ffc262bcdf9fc618f7ecdb90b45ba3b54941e274c2b5f",
               "id": "magnitude",
               "name": "Magnitude",
               "category": "Classic",
@@ -757,7 +766,7 @@
           },
           {
             "marching": {
-              "schema": "49145a92fbfb13adce6d949ccba44ce23f73ec88f11ede660867a072ea61180a",
+              "schema": "11ee619ad552814acca5597bd8766b8962be8daca16b53c65767023beb2e5502",
               "id": "marching",
               "name": "Marching",
               "category": "Atmospheric",
@@ -769,7 +778,7 @@
           },
           {
             "melt": {
-              "schema": "7f294ea353a395427a2cccaa6dc14d7b9c469af90ba0dc0904a7dca68c6eb2b3",
+              "schema": "9d2066fa51ee5b3e2492b2b1a7e60361affbc1a049553c650260c9facc8dce53",
               "id": "melt",
               "name": "Melt",
               "category": "Atmospheric",
@@ -781,7 +790,7 @@
           },
           {
             "melt_and_sparkle": {
-              "schema": "ae50785cb605af288aa12a400a042b7ff9d68e3a5aa770e4da29dbfb8215760f",
+              "schema": "8f25018af7837ab221029f38db973c3831b845e6d5b0a8e3d25d30f2cc0c5f14",
               "id": "melt_and_sparkle",
               "name": "Melt and Sparkle",
               "category": "Atmospheric",
@@ -810,13 +819,14 @@
           },
           {
             "multiBar": {
-              "schema": "d57113ced00080b0e7f1a93f4073fe6b537a2c6f87d6791fa9c095f9e781476b",
+              "schema": "9ad3a477f36ceff95a027b25831383afcf1413720b4e095025159dc22526d563",
               "id": "multiBar",
               "name": "Multicolor Bar",
               "category": "BPM",
               "uses_melbank_range": false,
               "hidden_keys": [
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag"
@@ -825,7 +835,7 @@
           },
           {
             "noise2d": {
-              "schema": "5b256d2731462df50aef36d114cf8aa1d7503a889be7a8e7cdb81cf26059191a",
+              "schema": "6dc728256432043fef865f6c5d99cf136c3de2d0f58b15c6552bdbbf35869923",
               "id": "noise2d",
               "name": "Noise",
               "category": "Matrix",
@@ -839,6 +849,7 @@
                 "background_brightness",
                 "background_mode",
                 "gradient_roll",
+                "gradient_roll_bass",
                 "test"
               ],
               "advanced_keys": [
@@ -853,7 +864,7 @@
           },
           {
             "number": {
-              "schema": "534af6826d9e4a589eeb90153ae2e2c625eb4221695193435dd68878d70b9fb1",
+              "schema": "47b63ee5f66e11d861ae49267654242ca70878b2ecfa7929597c1db32fbebf94",
               "id": "number",
               "name": "Number",
               "category": "Diagnostic",
@@ -875,6 +886,7 @@
                 "impulse_decay",
                 "multiplier",
                 "gradient_roll",
+                "gradient_roll_bass",
                 "height_percent",
                 "gradient"
               ],
@@ -898,7 +910,7 @@
           },
           {
             "pitchSpectrum": {
-              "schema": "03c5ae88de0c8466708aadcb2d1653928258f7543e39a934c0faf4b24d07fc77",
+              "schema": "0b2b5f08b1566d82cb937fcdd21e2991b5f9494a9007d04e8f14afcc1e0d01bf",
               "id": "pitchSpectrum",
               "name": "Pitch Spectrum",
               "category": "Classic",
@@ -928,7 +940,7 @@
           },
           {
             "plasma2d": {
-              "schema": "3782f7b3876d1e7df0850feb9becaf769b6101619f87a01ad593f0d38af38030",
+              "schema": "87733376d4e8b1bb6d0c1ea9a21f71de1bd2d652741c7c2b9d45d44d6f82d84f",
               "id": "plasma2d",
               "name": "Plasma2d",
               "category": "Matrix",
@@ -941,7 +953,8 @@
                 "background_color",
                 "background_brightness",
                 "background_mode",
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag",
@@ -955,7 +968,7 @@
           },
           {
             "plasmawled": {
-              "schema": "4ac4d7fb678f53d728f6d8f586926955a6a67c30ebd81b20ab5265040a09512a",
+              "schema": "ca0d4a6bc7d3ea5757006f7e4b9261d55f6737d724788e4d8e718aa64228745c",
               "id": "plasmawled",
               "name": "PlasmaWled2d",
               "category": "Matrix",
@@ -968,7 +981,8 @@
                 "background_color",
                 "background_brightness",
                 "background_mode",
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag",
@@ -982,7 +996,7 @@
           },
           {
             "power": {
-              "schema": "75b601385c1c08f5e88cff7d47b8c50d822a91242e104fbc85d322a67ccc8268",
+              "schema": "7e27135aed596bf72e36a5beb687345852d852883b7affa3bff1f9a6e965edaa",
               "id": "power",
               "name": "Power",
               "category": "Classic",
@@ -1062,13 +1076,14 @@
           },
           {
             "real_strobe": {
-              "schema": "539de3d7d601c63c2a64f296232b83c2c5a8d48a35e87edeead3cda59327cc67",
+              "schema": "c89a48a773f1e71d76ce02235392f7dac47ecaca17db2f87be1157556aa523e2",
               "id": "real_strobe",
               "name": "Strobe",
               "category": "Classic",
               "uses_melbank_range": false,
               "hidden_keys": [
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag"
@@ -1077,7 +1092,7 @@
           },
           {
             "scan": {
-              "schema": "fb5c4de28c00863250ae0936cc802918c33155290a75944aeed687959c158863",
+              "schema": "85cfeff7d4867c25dda5385730b10d3751551c9960d24459c00194d290804244",
               "id": "scan",
               "name": "Scan",
               "category": "Classic",
@@ -1086,6 +1101,7 @@
                 "diag",
                 "count",
                 "gradient_roll",
+                "gradient_roll_bass",
                 "modulation_speed",
                 "modulate",
                 "modulation_effect",
@@ -1095,13 +1111,14 @@
           },
           {
             "scan_and_flare": {
-              "schema": "cf210bb7d2f5d2525df577559a586fedb4c09b54c80349b4423bcf8665211ffe",
+              "schema": "d8ef4d68bc65fbb8aa375d10e3bf76cdc3e78d0bcf8c2fd888896e0d79923910",
               "id": "scan_and_flare",
               "name": "Scan and Flare",
               "category": "Classic",
               "uses_melbank_range": false,
               "hidden_keys": [
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag"
@@ -1110,13 +1127,14 @@
           },
           {
             "scan_multi": {
-              "schema": "4eac530274bdf82758721367bdd3a98b75579587293701b4ff0dee3e67d30a03",
+              "schema": "81fe8d11aa8853eea92184741201fbbc1953fda2cab13bc4d8c796d5d63c9196",
               "id": "scan_multi",
               "name": "Scan Multi",
               "category": "Classic",
               "uses_melbank_range": true,
               "hidden_keys": [
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag",
@@ -1165,7 +1183,7 @@
           },
           {
             "smoke2d": {
-              "schema": "786463f5487bf684d92ed8fd978877a1317be8dd64dfd9024e8e1bd12f5e9ecf",
+              "schema": "77be991a0f304810b5d870aa6c7db36b265b57db307b47e2b13d7dc22b9fdaec",
               "id": "smoke2d",
               "name": "Smoke",
               "category": "Matrix",
@@ -1179,6 +1197,7 @@
                 "background_brightness",
                 "background_mode",
                 "gradient_roll",
+                "gradient_roll_bass",
                 "test"
               ],
               "advanced_keys": [
@@ -1193,7 +1212,7 @@
           },
           {
             "soap2d": {
-              "schema": "3959dbbac11f29ef5745682b813b6d87b5784a45c06da6b41a295eff6dac96e0",
+              "schema": "434a6adcd896ab082d36e3d46fd2e3b44b33e37cac1994f02cacf15f26cdc1df",
               "id": "soap2d",
               "name": "Soap",
               "category": "Matrix",
@@ -1207,6 +1226,7 @@
                 "background_brightness",
                 "background_mode",
                 "gradient_roll",
+                "gradient_roll_bass",
                 "test"
               ],
               "advanced_keys": [
@@ -1233,13 +1253,14 @@
           },
           {
             "spotlight": {
-              "schema": "f1e2bdda2fcf7c5f4116eb6f84022505dd9d04cf8b7a3a34a9a7cc17946bae14",
+              "schema": "17fa4f1e62a34aa914bb6689d89a6b965602bc21d32115ae112678cd816c7451",
               "id": "spotlight",
               "name": "Spotlight",
               "category": "Classic",
               "uses_melbank_range": false,
               "hidden_keys": [
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag",
@@ -1254,13 +1275,14 @@
           },
           {
             "strobe": {
-              "schema": "9b9d1ae0740f8208e8f9ec32cc55e0fdcf43ffaf244aad9847cfd352e8be841c",
+              "schema": "7b0b70366ffc274c7de18cc620226cd16ed32fbae9481252fe962fea5e237f81",
               "id": "strobe",
               "name": "BPM Strobe",
               "category": "BPM",
               "uses_melbank_range": false,
               "hidden_keys": [
-                "gradient_roll"
+                "gradient_roll",
+                "gradient_roll_bass"
               ],
               "advanced_keys": [
                 "diag"
@@ -1269,7 +1291,7 @@
           },
           {
             "texter2d": {
-              "schema": "1e05ed61e675345277e5e19fb61f2daf37e12d560c6238285aa45066a7c5a1eb",
+              "schema": "1b8ac7d12fd406e821e330bf9a21bc8684a718fee5e939a1f85c55402a31caea",
               "id": "texter2d",
               "name": "Texter",
               "category": "Matrix",
@@ -1294,7 +1316,7 @@
           },
           {
             "twinklefox": {
-              "schema": "eb3a2c5b01cb87bc6ceda86f1d1b6cc9b5689bdb41ffc8260a2c4110c3178e6f",
+              "schema": "b45825cc196d681b5ab9c53a31b4017d8f7b34e04e8255f174d84b911cf2659d",
               "id": "twinklefox",
               "name": "Twinklefox",
               "category": "Atmospheric",
@@ -1323,7 +1345,7 @@
           },
           {
             "water": {
-              "schema": "396d23f2e06f02948479a018e3293fc2cc95a6bbd3c4d841be1d12e1e3beeb38",
+              "schema": "76b72329b484a970e7b81c76ca1fe3a221552e67361bd736b7b89601edffb836",
               "id": "water",
               "name": "Water",
               "category": "Atmospheric",
@@ -1335,7 +1357,7 @@
           },
           {
             "waterfall2d": {
-              "schema": "56080f023ff46630484e6a33bd1f7f5ba1fce4fc9af101ff0ca39c459f3c662b",
+              "schema": "e31ceb625a99c0811b12b18db4a9de1219fdb575e4df977940818625be440a0a",
               "id": "waterfall2d",
               "name": "Waterfall",
               "category": "Matrix",
@@ -1362,7 +1384,7 @@
           },
           {
             "wavelength": {
-              "schema": "6844d813b625f6c31b959611df608a11efa0f5a02c1a71a25e66011965f0b5c4",
+              "schema": "cdb2659229e859b54a00429d4d170b75bb26361e7379423a69161b8f71d83f71",
               "id": "wavelength",
               "name": "Wavelength",
               "category": "Classic",

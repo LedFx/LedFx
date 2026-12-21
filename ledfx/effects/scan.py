@@ -17,6 +17,7 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
     ADVANCED_KEYS = AudioReactiveEffect.ADVANCED_KEYS + [
         "count",
         "gradient_roll",
+        "gradient_roll_bass",
         "modulation_speed",
         "modulate",
         "modulation_effect",

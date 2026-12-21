@@ -24,6 +24,7 @@ class Soap2D(Twod, GradientEffect):
         "background_brightness",
         "background_mode",
         "gradient_roll",
+        "gradient_roll_bass",
         "test",
     ]
 

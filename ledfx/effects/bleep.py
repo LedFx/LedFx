@@ -208,7 +208,7 @@ class Bleep(Twod, GradientEffect):
     NAME = "Bleep"
     CATEGORY = "Matrix"
     # add keys you want hidden or in advanced here
-    HIDDEN_KEYS = Twod.HIDDEN_KEYS + ["gradient_roll"]
+    HIDDEN_KEYS = Twod.HIDDEN_KEYS + ["gradient_roll", "gradient_roll_bass"]
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []
 
     class Config(Twod.Config, GradientEffect.Config):
