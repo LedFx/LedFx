@@ -200,7 +200,8 @@ class OutputHooks(Generic[OutputT]):
     open_output: Callable[["OpenAttempt"], Awaitable[OutputT]]
     # Close an output open_output returned, published or not.
     close_output: Callable[[OutputT], Awaitable[None]]
-    # Announce the device's new online state (DevicesUpdatedEvent).
+    # Announce the device's new online state, or the new reason it is
+    # offline (DevicesUpdatedEvent).
     online_changed: Callable[[], None]
     # The open in flight is no longer wanted: end it early if it can be
     # (a connect that would block for seconds), or let it finish, as its
@@ -471,15 +472,18 @@ class OutputSupervisor(Generic[OutputT]):
                 return
             self._opened = None
             self._to_close.append(output)
-            # A connectionless output that failed its sends showed the
-            # device offline already: no change to announce.
-            went_offline = self._trouble is None
+            before = self._trouble
+            if told is None:
+                # The peer of a connectionless output did not answer, and
+                # there was no connection to lose.
+                lost_because = self._unreachable_by.get(PeerCheck.SENDS, lost_because)
             self._lost_because = lost_because
             self._failed_because(lost_because)
             # Set before the runner can see the output gone, so it cannot
             # reopen ahead of the backoff.
             self._loss_pending = True
-        call_on_loop(self._loop, self._lost_on_loop, reason, went_offline)
+            trouble_changed = self._trouble != before
+        call_on_loop(self._loop, self._lost_on_loop, reason, trouble_changed)
 
     def report_unreachable(self, reason: str) -> None:
         """A send on the open output failed, and the output stays open (a
@@ -510,9 +514,9 @@ class OutputSupervisor(Generic[OutputT]):
             if check is PeerCheck.SENDS:
                 # The output reports for itself from here on.
                 self._lost_because = None
-            was_online = self._trouble is None
+            before = self._trouble
             self._show_published_state()
-            if was_online == (self._trouble is None):
+            if self._trouble == before:
                 return
         call_on_loop(self._loop, self._hooks.online_changed)
 
@@ -584,13 +588,13 @@ class OutputSupervisor(Generic[OutputT]):
             if found and self._wanted and not self._offline_by_lookup:
                 # Online, and wanted: its open will say.
                 return
-            was_online = self._trouble is None
+            before = self._trouble
             self._offline_by_lookup = not found
             if found:
                 self._trouble = None
             else:
                 self._failed_because(failed_because)
-            if was_online == found:
+            if self._trouble == before:
                 return
         call_on_loop(self._loop, self._hooks.online_changed)
 
@@ -652,18 +656,19 @@ class OutputSupervisor(Generic[OutputT]):
                 self._sends_finished = None
             opened = self._opened
             still_published = opened is not None and opened.output is output
-            came_online = False
+            trouble_changed = False
             first_frame_through = (
                 completed and still_published and self._lost_because is not None
             )
             if first_frame_through:
                 self._lost_because = None
                 # Still offline if the background probe finds it so.
+                before = self._trouble
                 self._show_published_state()
-                came_online = self._trouble is None
+                trouble_changed = self._trouble != before
         if finished is not None:
             call_on_loop(self._loop, finished.set)
-        if came_online:
+        if trouble_changed:
             call_on_loop(self._loop, self._hooks.online_changed)
 
     def _mark_attempt_stale(self) -> None:
@@ -714,7 +719,7 @@ class OutputSupervisor(Generic[OutputT]):
             self._retry.cancel()
             self._retry = None
 
-    def _lost_on_loop(self, reason: str, went_offline: bool) -> None:
+    def _lost_on_loop(self, reason: str, trouble_changed: bool) -> None:
         with self._lock:
             self._loss_pending = False
         what = f"output lost: {reason}"
@@ -726,7 +731,7 @@ class OutputSupervisor(Generic[OutputT]):
         else:
             self._log_failure(what, error=None)
         self._schedule_retry()
-        if went_offline:
+        if trouble_changed:
             self._hooks.online_changed()
         self._nudge_on_loop()
 
@@ -826,7 +831,7 @@ class OutputSupervisor(Generic[OutputT]):
                 )
             announce = current
         else:
-            was_online = False
+            trouble_changed = False
             published_online = False
             after_a_loss = False
             with self._lock:
@@ -838,9 +843,10 @@ class OutputSupervisor(Generic[OutputT]):
                     self._unreachable_by.clear()
                     after_a_loss = self._lost_because is not None
                     # After a loss, online once a frame goes through.
-                    was_online = self._trouble is None
+                    before = self._trouble
                     self._show_published_state()
                     published_online = self._trouble is None
+                    trouble_changed = self._trouble != before
                     self._offline_by_lookup = False
                 else:
                     # Closed in the next step, never published.
@@ -849,10 +855,10 @@ class OutputSupervisor(Generic[OutputT]):
                 self._loss_was_quiet = False
                 self._check_healthy_later(output)
                 self._start_background_prepare(attempt, after_a_loss)
-            # Published offline after a loss while already offline: no
-            # change to announce until a frame goes through
-            # (_send_finished).
-            announce = current and (published_online or was_online)
+            # Published offline after a loss while already offline for the
+            # same reason: no change to announce until a frame goes
+            # through (_send_finished).
+            announce = current and (published_online or trouble_changed)
         if announce:
             self._hooks.online_changed()
         # Whatever happened, look again: a stale result is waiting to close,
