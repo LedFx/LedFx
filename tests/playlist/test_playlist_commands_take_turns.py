@@ -133,3 +133,26 @@ async def test_a_runner_that_failed_does_not_block_the_next_command(
     assert await manager.start("a")
     assert len(running_tasks()) == 1
     await manager.stop()
+
+
+async def test_a_playlist_stored_again_while_its_scenes_go_plays_on() -> None:
+    """A skip, an edit and the deletion of every scene it has arrive together.
+    The skip's runner starts while the playlist is gone."""
+    manager = await manager_with_playlists("a")
+    await manager.start("a")
+    await asyncio.sleep(0)
+
+    async def delete_its_scenes() -> None:
+        for scene_id in ("s1", "s2", "s3", "s4"):
+            manager.forget_scene(scene_id)
+        await manager.stop_if_deleted()
+
+    edited = manager.get_playlist("a")
+    assert edited is not None
+    await asyncio.gather(
+        manager.next(), manager.create_or_replace(edited), delete_its_scenes()
+    )
+
+    assert (await manager.get_state())["active_playlist"] == "a"
+    assert len(running_tasks()) == 1
+    await manager.stop()

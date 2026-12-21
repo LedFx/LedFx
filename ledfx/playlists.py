@@ -321,9 +321,9 @@ class PlaylistManager:
         """
         try:
             while self._active_playlist_id == pid:
-                playlist = self._playlists.get(pid)
-                if not playlist:
-                    break
+                # Missing only for a moment: whatever deletes a playlist stops it
+                # next, unless an edit stores it again first.
+                playlist = self._playlists.get(pid, {})
 
                 # Ensure we have a concrete order matching the current items
                 self._ensure_order(playlist, self._runtime_items)
