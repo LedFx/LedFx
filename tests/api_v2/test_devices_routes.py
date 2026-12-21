@@ -3,10 +3,12 @@ network (tests/test_utilities/devices_core.py)."""
 
 import json
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import NotRequired, TypedDict
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
+import serial
 from icmplib import Host
 
 from ledfx.devices import Device, DeviceManager, NetworkedDevice
@@ -144,6 +146,12 @@ CONFIG: dict[str, object] = {
 }
 
 
+class TroubleJson(TypedDict):
+    code: str | None
+    reason: str
+    since: str
+
+
 class DeviceJson(TypedDict):
     """A device as the routes show it (Device_<type> or DeviceNotLoaded)."""
 
@@ -152,6 +160,7 @@ class DeviceJson(TypedDict):
     type: str
     config: NotRequired[dict[str, object]]
     online: NotRequired[bool]
+    trouble: NotRequired[TroubleJson | None]
     address: NotRequired[str | None]
     pixel_count: NotRequired[int]
     virtuals: NotRequired[list[str]]
@@ -214,6 +223,7 @@ async def test_a_device(v2_client: Client) -> None:
         "name": "Desk",
         "type": "dummy",
         "online": True,
+        "trouble": None,
         "address": None,
         "pixel_count": 10,
         # Once, though it has two segments there.
@@ -240,6 +250,45 @@ async def test_the_address_is_for_people(
     v2_client: Client, device_id: str, address: str | None
 ) -> None:
     assert (await get(v2_client, device_id))["address"] == address
+
+
+async def lose_the_serial_port(client: Client) -> None:
+    """Have the device at SERIAL try its port, which does not open."""
+    device = core_of(client).devices.get(SERIAL)
+    failed = serial.SerialException(f"no port at {SECRET}")
+    with patch("serial.Serial", side_effect=failed):
+        resp = await client.post(f"{D}/{SERIAL}/activate")
+        assert resp.status == 200, await resp.text()
+        assert await device.wait_until_output_settles(5)
+    device.deactivate()
+    assert await device.wait_until_output_settles(5)
+
+
+async def test_an_offline_device_says_why_and_since_when(v2_client: Client) -> None:
+    before = datetime.now(UTC)
+    await lose_the_serial_port(v2_client)
+    device = await get(v2_client, SERIAL)
+    trouble = device["trouble"]
+    assert not device["online"] and trouble is not None
+    assert trouble["reason"].startswith("The serial port could not be opened")
+    # Devices don't name the kind of trouble yet.
+    assert trouble["code"] is None
+    assert SECRET not in json.dumps(device)
+    assert before <= datetime.fromisoformat(trouble["since"]) <= datetime.now(UTC)
+    # The time it went offline, not the time of the request.
+    assert (await get(v2_client, SERIAL))["trouble"] == trouble
+
+
+async def test_a_device_never_shows_trouble_and_online_together(
+    v2_client: Client,
+) -> None:
+    """Another thread can take it offline between two reads: the answer
+    takes both from one."""
+    await lose_the_serial_port(v2_client)
+    with patch.object(Device, "online", PropertyMock(return_value=True)):
+        device = await get(v2_client, SERIAL)
+    assert device["trouble"] is not None
+    assert device["online"] is False
 
 
 async def test_a_stored_name_that_is_no_text_is_not_shown(v2_client: Client) -> None:
