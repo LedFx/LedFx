@@ -598,6 +598,88 @@ def tell_offset(stream: SnapcastAudioStream, offset: float) -> None:
     stream._on_time(header, latency=2 * offset)
 
 
+async def test_a_server_that_says_nothing_is_given_up() -> None:
+    stream = SnapcastAudioStream({"host": "x"}, lambda *a: None)
+    stream._active = True
+    stream.READ_TIMEOUT = 0.05
+    receiving = asyncio.create_task(stream._receive(asyncio.StreamReader()))
+    await asyncio.wait({receiving}, timeout=5)
+    assert receiving.done()
+    assert isinstance(receiving.exception(), TimeoutError)
+
+
+async def test_audio_that_is_late_is_not_played() -> None:
+    played: list[float] = []
+    stream = SnapcastAudioStream({"host": "x"}, lambda data, *a: played.append(data[0]))
+    now = asyncio.get_running_loop().time()
+    for late, value in ((5.0, 0.5), (0.2, 0.4), (0.0, 0.3)):
+        stream._pending.append((now - late, np.full(800, value, dtype=np.float32)))
+    playback = asyncio.create_task(stream._playback_scheduler())
+    await asyncio.sleep(0.02)
+    playback.cancel()
+    assert played == pytest.approx([0.3])
+
+
+async def test_nothing_of_a_connection_outlives_it() -> None:
+    stream = SnapcastAudioStream({"host": "127.0.0.1"}, lambda *a: None)
+    stream._active = True
+    stream._offset = 5.0
+    stream._offsets.append(5.0)
+    stream._pending.append((0.0, np.zeros(800, dtype=np.float32)))
+    playback = asyncio.create_task(asyncio.sleep(60))
+    decoder = MagicMock()
+    with FakeSnapserver("pcm", wav_header(), [], drop_connection=True) as server:
+        send = stream._send
+
+        def send_then_decode(*args: object) -> None:
+            stream._flac_decoder = decoder
+            send(MessageType.HELLO, protocol.encode_json({}))
+
+        with (
+            patch.object(stream, "_send", send_then_decode),
+            pytest.raises(ConnectionResetError),
+        ):
+            await stream._connect_and_receive("127.0.0.1", server.port, playback)
+    playback.cancel()
+    assert stream._offset is None
+    assert not stream._offsets
+    assert not stream._pending
+    decoder.finish.assert_called_once_with()
+
+
+async def test_the_wait_grows_until_a_connection_lasts() -> None:
+    """The third connection lasts a minute, the others end at once."""
+    stream = SnapcastAudioStream({"host": "x"}, lambda *a: None)
+    stream._active = True
+    now = 0.0
+    connections = 0
+    waits: list[float] = []
+
+    async def connect(playback: asyncio.Task[None]) -> str:
+        nonlocal now, connections
+        connections += 1
+        now += 60 if connections == 3 else 0
+        return "gone"
+
+    async def wait(seconds: float) -> None:
+        waits.append(seconds)
+        stream._active = len(waits) < 9
+
+    stream_asyncio = SimpleNamespace(
+        **{n: getattr(asyncio, n) for n in dir(asyncio) if n[0] != "_"}
+    )
+    stream_asyncio.sleep = wait
+    stream_asyncio.get_running_loop = lambda: SimpleNamespace(time=lambda: now)
+    playback = asyncio.create_task(asyncio.sleep(60))
+    with (
+        patch.object(stream, "_connect_once", connect),
+        patch.object(stream, "_start_playback", return_value=playback),
+        patch("ledfx.snapcast.stream.asyncio", stream_asyncio),
+    ):
+        await stream._reconnect_loop()
+    assert waits == [1, 2, 1, 2, 4, 8, 16, 30, 30]
+
+
 async def test_a_timeout_is_named_in_the_log() -> None:
     """It has no text of its own."""
     stream = SnapcastAudioStream({"host": "x"}, lambda *a: None)
