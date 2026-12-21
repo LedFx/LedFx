@@ -14,6 +14,7 @@ import pytest
 
 from ledfx.api import RestEndpoint
 from ledfx.api.virtual import VirtualEndpoint
+from ledfx.api.virtual_effects import EffectsEndpoint
 from ledfx.api.virtual_presets import VirtualPresetsEndpoint
 from ledfx.configuration.models import Preset
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
@@ -26,7 +27,11 @@ from tests.v1_golden.harness import (
     updating,
 )
 
-ENDPOINTS: tuple[type[RestEndpoint], ...] = (VirtualPresetsEndpoint, VirtualEndpoint)
+ENDPOINTS: tuple[type[RestEndpoint], ...] = (
+    VirtualPresetsEndpoint,
+    VirtualEndpoint,
+    EffectsEndpoint,
+)
 
 BIRD = "/api/virtuals/dj%20bird"
 PRESETS = f"{BIRD}/presets"
@@ -53,6 +58,29 @@ SCENARIOS: dict[str, list[Step]] = {
         apply("singleColor", "reset"),
         apply("rainbow", "my-rainbow", "user_presets"),
         ("GET", BIRD, None),
+    ],
+    # "active" marks the presets that have the running effect's settings.
+    "active": [
+        ("GET", PRESETS, None),
+        ("GET", "/api/virtuals/ghost/presets", None),
+        # A user preset that leaves settings out.
+        apply("rainbow", "slow", "user_presets"),
+        ("GET", PRESETS, None),
+        ("PUT", f"{BIRD}/effects", {"config": {"speed": 0.75}}),
+        ("GET", PRESETS, None),
+        # Built-in presets that an effect starts with other settings.
+        apply("rain", "ripples"),
+        ("GET", PRESETS, None),
+        apply("spotlight", "small-spotlights"),
+        ("GET", PRESETS, None),
+        apply("metro", "reset"),
+        ("GET", PRESETS, None),
+        apply("random_flash", "reset"),
+        ("GET", PRESETS, None),
+        # While the effect fades out, none is active any more.
+        ("DELETE", PRESETS, None),
+        ("GET", PRESETS, None),
+        ("POST", PRESETS, {"name": "Fading"}),
     ],
     # Saving under a preset's own name updates it; a name giving its id
     # under another name would overwrite it, and is refused.
@@ -111,6 +139,10 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
 async def test_v1_virtual_presets_are_unchanged(name: str, ledfx: MagicMock) -> None:
+    if name == "active":
+        ledfx.config.user_presets["rainbow"] = {
+            "slow": Preset(name="Slow", config={"speed": 0.5})
+        }
     if name == "bad_preset":
         ledfx.config.user_presets["rainbow"] = {
             "broken": Preset(name="broken", config={"speed": "fast"})

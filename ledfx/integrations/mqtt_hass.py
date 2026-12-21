@@ -140,7 +140,12 @@ class MQTT_HASS(Integration):
 
         self._ledfx = ledfx
         self._config = config
-        self._mqtt = MqttClient(ledfx.loop, self._handle_connect, self._handle_message)
+        self._mqtt = MqttClient(
+            ledfx.loop,
+            self._handle_connect,
+            self._handle_message,
+            self._show_connected,
+        )
         self._data = []
         self._listeners = []
         # The virtuals whose states the broker may keep, also those deleted

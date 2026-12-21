@@ -564,6 +564,28 @@ async def test_delete_a_devices_virtual_removes_its_device_and_scene_entry(
     assert list(core.config.scenes["s"].virtuals) == ["mirror"]
 
 
+async def test_a_segment_on_a_missing_device_is_shown_and_kept(
+    v2_client: Client,
+) -> None:
+    """A PATCH may send it back unchanged, or leave it out to remove it."""
+    core = core_of(v2_client)
+    stored: list[list[object]] = [["strip", 0, 4, False], ["ghost", 0, 9, True]]
+    add_virtual(core, "room", "Room", stored)
+    room = f"{V}/room"
+    strip = {**_segment("strip", 0, 4), "invert": False}
+    ghost = {**_segment("ghost", 0, 9), "invert": True}
+    body = await (await v2_client.get(room)).json()
+    assert body["segments"] == [strip, ghost]
+    assert body["pixel_count"] == 15
+    resp = await v2_client.patch(room, json={"segments": [ghost, strip]})
+    assert (await resp.json())["segments"] == [ghost, strip]
+    resp = await v2_client.patch(room, json={"segments": [{**ghost, "end": 8}]})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "segments", 0, "device_id"]
+    resp = await v2_client.patch(room, json={"segments": [strip]})
+    assert (await resp.json())["segments"] == [strip]
+
+
 async def test_the_patch_schema_requires_whole_segments(v2_client: Client) -> None:
     spec = await (await v2_client.get("/api/v2/openapi.json")).json()
     patch = spec["paths"]["/api/v2/virtuals/{virtual_id}"]["patch"]

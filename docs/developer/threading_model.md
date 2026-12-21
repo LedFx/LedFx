@@ -310,8 +310,14 @@ virtual.
   change and hands it to the loop's `_handle_activity`.
 - `AudioInputSource.unsubscribe` (`ledfx/effects/audio.py`): safe from
   any thread; it hands the stream's idle stop to the loop, which arms it
-  with `call_later` (5 s, or at once while LedFx is stopping) and hands
-  the blocking stream close to the executor.
+  with `call_later` (5 s) and hands the blocking stream close to the
+  executor. `LedFxCore.async_stop` closes the stream whoever listens
+  (`AudioService.close`) before it shuts the executor down, and none is
+  opened again: an in-place restart runs the next core in the same process,
+  and the stream state is shared by the whole class. The stop waits for that
+  close, but at most `SHUTDOWN_CLOSE_SECONDS`, as a driver can hang. The
+  source then drops its queued changes, and an open that ends later closes
+  only its own stream.
 - `AudioInputSource._change_stream` (`ledfx/effects/audio.py`): every
   open, close, reopen, config change and hotplug refresh of the audio
   stream is a stream change. They run one at a time, in the order asked

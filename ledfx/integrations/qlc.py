@@ -455,7 +455,7 @@ class QLC(Integration):
             # A newer attempt may have connected meanwhile; leave its status.
             if generation == self._connect_generation:
                 _LOGGER.warning("QLC+ %s: %s", self.name, e)
-                await super().disconnect()
+                self._status = Status.DISCONNECTED
             return
         if generation != self._connect_generation:
             return

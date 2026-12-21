@@ -291,7 +291,7 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     monkeypatch.setattr(Virtual, "thread_function", no_render)
     monkeypatch.setattr("socket.getaddrinfo", fake_getaddrinfo)
     monkeypatch.setattr("ledfx.utils.requests.get", fake_wled_get)
-    monkeypatch.setattr("ledfx.api.ping.async_ping", fake_ping)
+    monkeypatch.setattr("ledfx.devices.async_ping", fake_ping)
     core = fake_ledfx(CONFIG)
     deliver_events(core)
     core.thread_executor = None  # the loop's own

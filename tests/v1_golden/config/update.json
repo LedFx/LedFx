@@ -114,6 +114,14 @@
           {
             "id": "m",
             "config": {}
+          },
+          {
+            "id": "n",
+            "config": {}
+          },
+          {
+            "id": "o",
+            "config": {}
           }
         ]
       }
@@ -130,7 +138,7 @@
       ]
     ],
     "status": 200,
-    "body": "{\"melbank_collection\": [{\"id\": \"m\", \"config\": {\"min_frequency\": 20, \"max_frequency\": 15000}}]}"
+    "body": "{\"melbank_collection\": [{\"id\": \"m\", \"config\": {\"min_frequency\": 20, \"max_frequency\": 15000}}, {\"id\": \"n\", \"config\": {\"min_frequency\": 20, \"max_frequency\": 15000}}, {\"id\": \"o\", \"config\": {\"min_frequency\": 20, \"max_frequency\": 15000}}]}"
   },
   {
     "stop_codes": [

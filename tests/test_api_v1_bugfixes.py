@@ -57,6 +57,7 @@ async def test_unknown_device_is_named_in_the_reason() -> None:
 async def test_device_post_reports_the_global_pause() -> None:
     ledfx = fake_ledfx()
     ledfx.devices.get.return_value = MagicMock(type="dummy")
+    ledfx.devices.refresh_address = AsyncMock()
     # A stand-in with the VirtualManager class's surface: only its public paused
     # property gives the answer; its private _paused reads as a Mock.
     ledfx.virtuals = MagicMock(spec=VirtualManager)
@@ -612,7 +613,7 @@ async def test_openrgb_connects_off_the_loop(method: str) -> None:
     device.name = "strip"
     client = MagicMock(devices=[device])
     connect, threads = _record_thread(client)
-    with patch("ledfx.api.find_openrgb.OpenRGBClient", connect):
+    with patch("ledfx.api.find_openrgb.EndingOpenRGBClient", connect):
         status, reply = await _call(
             FindOpenRGBDevicesEndpoint(fake_ledfx()), method, {}
         )
@@ -628,7 +629,7 @@ async def test_openrgb_connects_off_the_loop(method: str) -> None:
 
 async def test_openrgb_disconnects_after_listing() -> None:
     client = MagicMock(devices=[])
-    with patch("ledfx.api.find_openrgb.OpenRGBClient", return_value=client):
+    with patch("ledfx.api.find_openrgb.EndingOpenRGBClient", return_value=client):
         await _call(FindOpenRGBDevicesEndpoint(fake_ledfx()), "GET")
     client.disconnect.assert_called_once_with()
 
