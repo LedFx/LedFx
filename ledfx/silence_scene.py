@@ -25,6 +25,7 @@ from ledfx.events import (
 from ledfx.fsutil import fsync_directory, write_atomically
 from ledfx.playlists import CheckpointRefused, PlaylistRecoveryCheckpoint
 from ledfx.temporary_effects import PreviousEffect
+from ledfx.virtuals import EffectRejected
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -399,6 +400,15 @@ class SilenceSceneController:
                     self._ledfx.virtuals.set_runtime_active(
                         VirtualIdStr(virtual_id), bool(saved.get("active", True))
                     )
+                except EffectRejected as err:
+                    _LOGGER.warning(
+                        "Could not bring back the effect of virtual %s: %s",
+                        virtual_id,
+                        err,
+                    )
+                    # Without a segment it can run nothing, however often tried.
+                    if virtual._devices:
+                        complete = False
                 except Exception:
                     _LOGGER.exception(
                         "Could not restore virtual %s from silence snapshot", virtual_id
