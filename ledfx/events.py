@@ -709,6 +709,7 @@ class Resource(StrEnum):
     CLIENT = "client"
     ASSET = "asset"
     SENDSPIN_SERVER = "sendspin_server"
+    SNAPCAST_SERVER = "snapcast_server"
     VENUE = "venue"
     MIGRATION_REPORT = "migration_report"
 

@@ -291,7 +291,7 @@ class TestPutSendspinServer:
     async def test_edit_always_on_without_effects(self, _):
         path = "/api/sendspin/servers/living-room"
         with patch.object(
-            self.mock_ledfx.audio_service, "restart_sendspin_stream"
+            self.mock_ledfx.audio_service, "restart_server_stream"
         ) as restart:
             await self.client.put(path, json={"client_name": "LedFx"})
             restart.assert_not_called()

@@ -1,0 +1,91 @@
+"""What the servers that send LedFx its audio have in common, whichever way they
+send it. Each kind has an owner of its own: ledfx.sendspin_servers and
+ledfx.snapcast_servers."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
+
+from ledfx.configuration.models import SendspinServerConfig, SnapcastServerConfig
+from ledfx.effects.audio import NetworkSourceKind
+from ledfx.errors import InUse, NotFound
+from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
+from ledfx.utils import generate_id
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+
+ServerConfigT = TypeVar("ServerConfigT", SendspinServerConfig, SnapcastServerConfig)
+
+
+def server_id_of(name: str) -> str:
+    """What a server of this name is stored and chosen by: "Living Room!" is
+    "living-room"."""
+    return generate_id(name)
+
+
+class NetworkAudioServers(ABC, Generic[ServerConfigT]):
+    """Owner of the servers of one kind in the config. Each change is saved and
+    reaches the audio devices at once, and a server's open stream too. Loop
+    only."""
+
+    kind: ClassVar[NetworkSourceKind]
+    resource: ClassVar[Resource]
+
+    def __init__(self, ledfx: LedFxCore) -> None:
+        self._ledfx = ledfx
+
+    @abstractmethod
+    def all(self) -> dict[str, ServerConfigT]:
+        """Every server by its id."""
+
+    @abstractmethod
+    def _load(self) -> None:
+        """List the servers as audio devices, as the config has them now."""
+
+    def get_or_raise(self, server_id: str) -> ServerConfigT:
+        server = self.all().get(server_id)
+        if server is None:
+            raise NotFound(f"{self.kind} server", server_id)
+        return server
+
+    def remove(self, server_id: str) -> None:
+        """Forget a server and close its stream. Raises NotFound."""
+        self.get_or_raise(server_id)
+        del self.all()[server_id]
+        self._save_and_load()
+        self._ledfx.audio_service.close_server_stream(self.kind, server_id)
+        self._tell(server_id, "removed")
+
+    def _store_new(self, name: str, server: ServerConfigT) -> str:
+        """Add server and return its id, which it gets from name. Raises InUse
+        when a server has that id."""
+        server_id = server_id_of(name)
+        if server_id in self.all():
+            msg = f"{self.kind} server '{server_id}' already exists"
+            raise InUse(msg, self.resource.value, server_id)
+        self.all()[server_id] = server
+        self._save_and_load()
+        self._tell(server_id, "changed")
+        return server_id
+
+    def _replace(self, server_id: str, new: ServerConfigT) -> None:
+        """Give a server its new settings. An open stream of the server starts
+        again with them."""
+        old = self.get_or_raise(server_id)
+        self.all()[server_id] = new
+        self._save_and_load()
+        if new != old:
+            # The stream reads its server's settings when it opens.
+            self._ledfx.audio_service.restart_server_stream(self.kind, server_id)
+            self._tell(server_id, "changed")
+
+    def _tell(self, server_id: str, change: ResourceChange) -> None:
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(self.resource, server_id, change)
+        )
+
+    def _save_and_load(self) -> None:
+        self._ledfx.config_store.request_save()
+        self._load()
