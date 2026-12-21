@@ -19,7 +19,6 @@ from pydantic import ValidationError
 from ledfx.assets import (
     STAGED_PREFIX,
     STAGED_SUFFIX,
-    AssetRefused,
     StagedAsset,
     get_assets_directory,
     invalidate_thumbnails,
@@ -30,7 +29,7 @@ from ledfx.assets import (
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import GlobalEffectUpdate, NowPlayingConfig
 from ledfx.configuration.presets import resolve_preset
-from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
+from ledfx.errors import Conflict, Invalid, LedFxError, NotFound, SafeMode
 from ledfx.events import (
     NowPlayingArtworkChangedEvent,
     NowPlayingClearedEvent,
@@ -475,8 +474,8 @@ class NowPlayingService:
     ) -> StagedAsset | None:
         try:
             return stage_asset(config_dir, relative_path, data, allow_overwrite=True)
-        except AssetRefused as refusal:
-            _LOGGER.error("Failed to save artwork via asset system: %s", refusal)
+        except (LedFxError, OSError) as exc:
+            _LOGGER.error("Failed to save artwork via asset system: %s", exc)
             return None
 
     def publish_artwork(

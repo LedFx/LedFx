@@ -34,6 +34,7 @@ from uuid import uuid4
 from PIL import Image
 
 from ledfx.consts import LEDFX_ASSETS_PATH
+from ledfx.errors import Conflict, Invalid, LedFxError, NotFound
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.fsutil import fsync_directory
 from ledfx.loop_thread import assert_loop_thread
@@ -54,6 +55,10 @@ _LOGGER = logging.getLogger(__name__)
 
 # Asset storage configuration
 ASSETS_DIRECTORY = "assets"  # Directory name under .ledfx/
+
+# LedFx's own pictures: their folder, and what their address starts with
+BUILTIN_ASSETS_DIRECTORY = os.path.join(LEDFX_ASSETS_PATH, "gifs")
+BUILTIN_PREFIX = "builtin://"
 
 # Maximum file size for uploaded assets (10MB default)
 # Accounts for animated GIFs and WebP which can be larger
@@ -380,8 +385,9 @@ def validate_asset_size(
     return True, None
 
 
-class AssetRefused(Exception):
-    """An asset that can't be saved; the message says why."""
+def listed_path(path: str) -> str:
+    """A path in an asset folder as the list shows it."""
+    return posixpath.normpath(path.strip().replace("\\", "/"))
 
 
 @dataclass(frozen=True)
@@ -393,10 +399,14 @@ class StagedAsset:
     private_path: str
     path: str
     relative_path: str
+    allow_overwrite: bool = True
 
     def publish(self) -> None:
-        """Put the asset in its place, over any that is there. Raises OSError."""
+        """Put the asset in its place. Raises Conflict when another is there and
+        may not be replaced, and OSError."""
         with asset_files_lock:
+            if not self.allow_overwrite and os.path.exists(self.path):
+                raise _already_exists(self.relative_path)
             os.replace(self.private_path, self.path)
         invalidate_thumbnails(self.relative_path)
 
@@ -410,16 +420,23 @@ class StagedAsset:
             _LOGGER.warning("Failed to clean up %s: %s", self.private_path, exc)
 
 
+def _already_exists(relative_path: str) -> Conflict:
+    return Conflict(
+        f"File already exists: {relative_path}. Send overwrite=true to replace it"
+    )
+
+
 def invalidate_thumbnails(relative_path: str) -> None:
-    """Drop the cached thumbnails of the asset that was at this path before."""
-    try:
-        cache = get_image_cache()
-        if cache:
-            cache.delete_all_for_url(f"asset://{relative_path}")
-    except Exception as exc:  # noqa: BLE001 - the asset is in its place already
-        _LOGGER.warning(
-            "Failed to clear cached thumbnails for %s: %s", relative_path, exc
-        )
+    """Drop the cached thumbnails of a picture that was replaced or removed. v1 caches
+    them under the path as the client wrote it, and v2 as it is listed."""
+    cache = get_image_cache()
+    if cache is None:
+        return
+    for path in {relative_path, listed_path(relative_path)}:
+        try:
+            cache.delete_all_for_url(f"asset://{path}")
+        except Exception as e:  # noqa: BLE001 - the asset itself is done
+            _LOGGER.warning("Failed to clear cached thumbnails for %s: %s", path, e)
 
 
 def stage_asset(
@@ -429,71 +446,81 @@ def stage_asset(
     max_size: int = DEFAULT_MAX_ASSET_SIZE_BYTES,
     allow_overwrite: bool = False,
 ) -> StagedAsset:
-    """Check an asset as save_asset does and write it to its private file, for
-    the caller to publish or discard. Raises AssetRefused. Blocks on the disk."""
-    # Ensure assets directory exists
-    try:
-        ensure_assets_directory(config_dir)
-    except OSError as e:
-        raise AssetRefused(f"Assets directory error: {e}") from e
+    """Check a picture for the user's asset folder and write it to its private
+    file, for the caller to publish or discard. Blocks on the disk.
 
-    # 1. Validate and resolve safe path
+    Raises:
+        Invalid: for a path outside the folder, a type LedFx doesn't take, and
+            data that is too large or no picture of that type
+        Conflict: when there is a picture and allow_overwrite is False
+        OSError: when it can't be written
+    """
+    ensure_assets_directory(config_dir)
+
     with asset_files_lock:  # it makes the folder, and a delete removes empty ones
         is_valid, absolute_path, error = resolve_safe_asset_path(
             config_dir, relative_path, create_dirs=True
         )
     if not is_valid or absolute_path is None:
-        _LOGGER.warning("Path validation failed: %s", error)
-        raise AssetRefused(error)
-
-    # 2. Validate file extension
+        raise Invalid(error or "Invalid path", loc=("body", "path"))
     is_valid, error = validate_asset_extension(absolute_path)
     if not is_valid:
-        _LOGGER.warning("Extension validation failed: %s", error)
-        raise AssetRefused(error)
-
-    # 3. Check for overwrite if not allowed
+        raise Invalid(error or "Invalid file extension", loc=("body", "path"))
     if not allow_overwrite and os.path.exists(absolute_path):
-        raise AssetRefused(
-            f"File already exists: {relative_path} (overwrite not allowed)"
-        )
-
-    # 4. Validate file size
+        raise _already_exists(relative_path)
     is_valid, error = validate_asset_size(data, max_size)
     if not is_valid:
-        _LOGGER.warning("Size validation failed: %s", error)
-        raise AssetRefused(error)
-
-    # 5. Validate content is a real image
+        raise Invalid(error or "File too large", loc=("body", "file"))
     is_valid, error, image = validate_asset_content(data, absolute_path)
     if not is_valid:
-        _LOGGER.warning("Content validation failed: %s", error)
-        raise AssetRefused(error)
-
-    # Image validated, can close it now
+        raise Invalid(error or "Not a valid image file", loc=("body", "file"))
     if image:
         image.close()
 
-    # 6. Write the private file
     parent_dir = os.path.dirname(absolute_path)
-    private_path = None
+    # A delete may have emptied and removed the folder since it was made.
+    with asset_files_lock:
+        os.makedirs(parent_dir, exist_ok=True)
+        fd, private_path = tempfile.mkstemp(
+            dir=parent_dir, prefix=STAGED_PREFIX, suffix=STAGED_SUFFIX
+        )
+    staged = StagedAsset(private_path, absolute_path, relative_path, allow_overwrite)
     try:
-        # A delete may have emptied and removed the folder since step 1.
-        with asset_files_lock:
-            os.makedirs(parent_dir, exist_ok=True)
-            fd, private_path = tempfile.mkstemp(
-                dir=parent_dir, prefix=STAGED_PREFIX, suffix=STAGED_SUFFIX
-            )
         with os.fdopen(fd, "wb") as private_file:
             private_file.write(data)
             private_file.flush()
             os.fsync(private_file.fileno())
-    except OSError as e:
-        _LOGGER.warning("Failed to save asset %s: %s", relative_path, e)
-        if private_path is not None:
-            StagedAsset(private_path, absolute_path, relative_path).discard()
-        raise AssetRefused(f"Write failed: {e}") from e
-    return StagedAsset(private_path, absolute_path, relative_path)
+    except OSError:
+        staged.discard()
+        raise
+    return staged
+
+
+def store_asset(
+    config_dir: str,
+    relative_path: str,
+    data: bytes,
+    max_size: int = DEFAULT_MAX_ASSET_SIZE_BYTES,
+    allow_overwrite: bool = False,
+) -> str:
+    """Store a picture in the user's asset folder, and return its absolute path.
+    Nobody reads half a picture, and the cached thumbnails of one that it
+    replaces go. Raises as stage_asset() and publish() do."""
+    staged = stage_asset(config_dir, relative_path, data, max_size, allow_overwrite)
+    try:
+        staged.publish()
+    finally:
+        staged.discard()
+    fsync_directory(os.path.dirname(staged.path))  # persist the rename itself
+    _LOGGER.info("Saved asset: %s (%s bytes)", relative_path, len(data))
+    return staged.path
+
+
+def _v1_text(error: LedFxError) -> str:
+    """How v1 says it."""
+    if isinstance(error, NotFound):
+        return f"{error.kind} not found: {error.id}"
+    return error.detail
 
 
 def withdraw_asset(config_dir: str, relative_path: str) -> StagedAsset | None:
@@ -524,103 +551,44 @@ def save_asset(
     max_size: int = DEFAULT_MAX_ASSET_SIZE_BYTES,
     allow_overwrite: bool = False,
 ) -> tuple[bool, str | None, str | None]:
-    """
-    Securely save an asset file with full validation and atomic write.
-
-    This function performs comprehensive security checks:
-    1. Path validation (no traversal, stays in assets directory)
-    2. Extension validation (only allowed image types)
-    3. Size validation (enforces max size limit)
-    4. Content validation (MIME type, PIL format, real image data)
-    5. Overwrite protection (optional)
-    6. Atomic write (temp file + rename)
-    7. Thumbnail cache invalidation (clears stale cached thumbnails)
-
-    Args:
-        config_dir: LedFx configuration directory path
-        relative_path: Relative path within assets directory for the file
-        data: Binary file data to save
-        max_size: Maximum allowed file size in bytes
-        allow_overwrite: If False, reject if file already exists (default)
-
-    Returns:
-        tuple: (success, absolute_path, error_message)
-            - success: True if file was saved successfully
-            - absolute_path: Full path to saved file (None if failed)
-            - error_message: Description of failure (None if successful)
-
-    Note:
-        When an asset is saved (either new or overwriting existing), any cached
-        thumbnails for that asset path are automatically cleared to prevent serving
-        stale thumbnails on subsequent requests. Cache clearing failures do not
-        affect the save operation.
-    """
+    """store_asset(), answered as v1 does: (success, absolute path, error)."""
     try:
-        staged = stage_asset(config_dir, relative_path, data, max_size, allow_overwrite)
-    except AssetRefused as refusal:
-        return False, None, str(refusal)
-
-    try:
-        staged.publish()
-    except OSError as e:
+        path = store_asset(config_dir, relative_path, data, max_size, allow_overwrite)
+    except LedFxError as e:
+        _LOGGER.warning("Did not save asset %s: %s", relative_path, e)
+        return False, None, _v1_text(e)
+    except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Failed to save asset %s: %s", relative_path, e)
-        staged.discard()
         return False, None, f"Write failed: {e}"
-
-    fsync_directory(os.path.dirname(staged.path))  # persist the rename itself
-    _LOGGER.info("Saved asset: %s (%s bytes)", relative_path, len(data))
-    return True, staged.path, None
+    return True, path, None
 
 
-def delete_asset(config_dir: str, relative_path: str) -> tuple[bool, str | None]:
-    """
-    Securely delete an asset file.
-
-    Validates that the path is within the assets directory before deletion.
-
-    Args:
-        config_dir: LedFx configuration directory path
-        relative_path: Relative path within assets directory to delete
-
-    Returns:
-        tuple: (success, error_message)
-            - success: True if file was deleted successfully
-            - error_message: Description of failure (None if successful)
-    """
-    # Validate and resolve safe path (don't create dirs)
-    is_valid, absolute_path, error = resolve_safe_asset_path(
-        config_dir, relative_path, create_dirs=False
-    )
-    if not is_valid or absolute_path is None:
-        _LOGGER.warning("Path validation failed for delete: %s", error)
-        return False, error
-
-    # Check if file exists
-    if not os.path.exists(absolute_path):
-        return False, f"Asset not found: {relative_path}"
-
-    # Ensure it's a file, not a directory
-    if not os.path.isfile(absolute_path):
-        return False, f"Not a file: {relative_path}"
-
-    # Delete the file
+def remove_asset(config_dir: str, relative_path: str) -> None:
+    """Delete a picture from the user's asset folder, and the folders it leaves
+    empty. Raises Invalid for a path outside the folder or of a folder, NotFound
+    when there is none, and OSError when it can't be deleted."""
+    absolute_path = find_user_asset(config_dir, relative_path)
     try:
         with asset_files_lock:
             os.remove(absolute_path)
-        _LOGGER.info("Deleted asset: %s", relative_path)
-
-        _forget_asset_metadata(config_dir, relative_path)
-
-        # Optionally clean up empty parent directories (but not assets root)
-        _cleanup_empty_directories(config_dir, os.path.dirname(absolute_path))
-
-        return True, None
-
     except FileNotFoundError:  # another request deleted it since the check
-        return False, f"Asset not found: {relative_path}"
+        raise NotFound("Asset", relative_path) from None
+    _LOGGER.info("Deleted asset: %s", relative_path)
+    _forget_asset_metadata(config_dir, relative_path)
+    _cleanup_empty_directories(config_dir, os.path.dirname(absolute_path))
+
+
+def delete_asset(config_dir: str, relative_path: str) -> tuple[bool, str | None]:
+    """remove_asset(), answered as v1 does: (success, error)."""
+    try:
+        remove_asset(config_dir, relative_path)
+    except LedFxError as e:
+        _LOGGER.warning("Did not delete asset %s: %s", relative_path, e)
+        return False, _v1_text(e)
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Failed to delete asset %s: %s", relative_path, e)
         return False, f"Delete failed: {e}"
+    return True, None
 
 
 @_with_metadata_cache
@@ -870,96 +838,56 @@ def list_assets(config_dir: str) -> list[dict]:
     return _list_assets_from_directory(assets_root, "assets")
 
 
+def find_user_asset(config_dir: str, relative_path: str) -> str:
+    """The absolute path of a picture in the user's asset folder. Raises Invalid
+    for a path outside the folder or of a folder, NotFound when there is none."""
+    return _find_file("Asset", get_assets_directory(config_dir), relative_path)
+
+
+def find_asset(config_dir: str, src: str) -> str:
+    """The absolute path of a picture of the user's ("backgrounds/galaxy.jpg")
+    or of LedFx's own ("builtin://pixelart/dj_bird.gif"). Raises as
+    find_user_asset() does."""
+    if src.startswith(BUILTIN_PREFIX):
+        path = src.removeprefix(BUILTIN_PREFIX)
+        return _find_file("Built-in asset", BUILTIN_ASSETS_DIRECTORY, path)
+    return find_user_asset(config_dir, src)
+
+
+def _find_file(kind: str, root: str, relative_path: str) -> str:
+    is_valid, absolute_path, error = resolve_safe_path_in_directory(
+        root,
+        relative_path,
+        create_dirs=False,
+        directory_name="assets" if kind == "Asset" else "built-in assets",
+    )
+    if not is_valid or absolute_path is None:
+        raise Invalid(error or "Invalid path")
+    if not os.path.exists(absolute_path):
+        raise NotFound(kind, relative_path)
+    if not os.path.isfile(absolute_path):
+        raise Invalid(f"Not a file: {relative_path}")
+    return absolute_path
+
+
 def get_asset_path(
     config_dir: str, relative_path: str
 ) -> tuple[bool, str | None, str | None]:
-    """
-    Get the absolute path to an existing asset file.
-
-    This is a convenience function for retrieving assets with validation.
-
-    Args:
-        config_dir: LedFx configuration directory path
-        relative_path: Relative path within assets directory
-
-    Returns:
-        tuple: (exists, absolute_path, error_message)
-            - exists: True if asset exists and is accessible
-            - absolute_path: Full path to asset file (None if not found)
-            - error_message: Description of issue (None if successful)
-    """
-    # Validate and resolve safe path
-    is_valid, absolute_path, error = resolve_safe_asset_path(
-        config_dir, relative_path, create_dirs=False
-    )
-    if not is_valid:
-        return False, None, error
-
-    # Check if file exists
-    if not os.path.exists(absolute_path):
-        return False, None, f"Asset not found: {relative_path}"
-
-    # Ensure it's a file
-    if not os.path.isfile(absolute_path):
-        return False, None, f"Not a file: {relative_path}"
-
-    return True, absolute_path, None
+    """find_user_asset(), answered as v1 does: (exists, absolute path, error)."""
+    try:
+        return True, find_user_asset(config_dir, relative_path), None
+    except LedFxError as e:
+        return False, None, _v1_text(e)
 
 
 def get_asset_or_builtin_path(
     config_dir: str, relative_path: str
 ) -> tuple[bool, str | None, str | None]:
-    """
-    Get the absolute path to an asset file from either user assets or built-in assets.
-
-    Uses explicit prefix to differentiate sources:
-    - "builtin://path" -> Built-in assets from LEDFX_ASSETS_PATH/gifs/
-    - "path" (no prefix) -> User assets from config_dir/assets/
-
-    Args:
-        config_dir: LedFx configuration directory path
-        relative_path: Relative path to the asset, optionally with "builtin://" prefix
-
-    Returns:
-        tuple: (exists, absolute_path, error_message)
-            - exists: True if asset exists and is accessible
-            - absolute_path: Full path to asset file (None if not found)
-            - error_message: Description of issue (None if successful)
-
-    Examples:
-        "backgrounds/galaxy.jpg" -> User asset at {config_dir}/assets/backgrounds/galaxy.jpg
-        "builtin://skull.gif" -> Built-in asset at {ledfx_assets}/gifs/skull.gif
-        "builtin://pixelart/dj_bird.gif" -> Built-in at {ledfx_assets}/gifs/pixelart/dj_bird.gif
-    """
-    # Check for builtin:// prefix
-    if relative_path.startswith("builtin://"):
-        # Built-in asset requested explicitly
-        actual_path = relative_path[10:]  # Remove "builtin://" prefix
-        gifs_root = os.path.join(LEDFX_ASSETS_PATH, "gifs")
-
-        # Use the same path validation as user assets
-        is_valid, resolved_path, error = resolve_safe_path_in_directory(
-            gifs_root,
-            actual_path,
-            create_dirs=False,
-            directory_name="built-in assets",
-        )
-
-        if not is_valid:
-            return False, None, error
-
-        # Check if file exists
-        if not os.path.exists(resolved_path):
-            return False, None, f"Built-in asset not found: {actual_path}"
-
-        # Ensure it's a file
-        if not os.path.isfile(resolved_path):
-            return False, None, f"Not a file: {actual_path}"
-
-        return True, resolved_path, None
-
-    # No prefix - user asset
-    return get_asset_path(config_dir, relative_path)
+    """find_asset(), answered as v1 does: (exists, absolute path, error)."""
+    try:
+        return True, find_asset(config_dir, relative_path), None
+    except LedFxError as e:
+        return False, None, _v1_text(e)
 
 
 class Assets:
@@ -997,8 +925,6 @@ class Assets:
     def say_changed(self, path: str, change: ResourceChange = "changed") -> None:
         """Tell the pages. For who stored the image with save_asset() itself."""
         assert_loop_thread(self._ledfx.loop)
-        # As save_asset() stores it, and list_assets() names it.
-        listed_path = posixpath.normpath(path.strip().replace("\\", "/"))
         self._ledfx.events.fire_event(
-            ResourceChangedEvent(Resource.ASSET, listed_path, change)
+            ResourceChangedEvent(Resource.ASSET, listed_path(path), change)
         )
