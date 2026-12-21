@@ -393,3 +393,81 @@ def test_sendspin_only_mode_lists_no_snapcast_server(
     make_core(always_on=True)
     assert AudioInputSource.input_devices() == {}
     assert hosts_opened(streams) == []
+
+
+def test_a_format_ledfx_cannot_read_is_the_inputs_problem(
+    streams: MagicMock,
+) -> None:
+    """The stream stays open: the server may change its format."""
+    core = make_core(always_on=True)
+    audio = core.audio_service
+    assert audio.input_status().state == "silent"
+    told = core.events.fire_event
+    told.reset_mock()
+    on_format = streams.call_args.kwargs["on_format"]
+
+    on_format("It is opus.")
+    on_format("It is opus.")
+    assert [call.args[0].resource for call in told.call_args_list] == ["audio_device"]
+    audio.apply_audio_config(core.config.audio)  # another audio setting changed
+    status = audio.input_status()
+    assert (status.state, status.reason) == ("failed", "It is opus.")
+
+    on_format(None)
+    status = audio.input_status()
+    assert (status.state, status.reason) == ("silent", None)
+
+    on_format("It is opus.")
+    core.config.snapcast_always_on = False
+    audio.source.close_stream("SNAPCAST: living-room")
+    status = audio.input_status()
+    assert (status.state, status.reason) == ("idle", None)
+
+
+async def test_a_server_that_is_added_again_is_the_same_input(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=False)
+    before = core.audio_service.input_status()
+    await delete(core)
+    missing = core.audio_service.input_status()
+    assert missing.missing is not None
+    assert missing.missing.kind == "snapcast"
+    assert missing.chosen_id == before.chosen_id
+
+    core.config.snapcast_servers["living-room"] = SnapcastServerConfig(
+        host="192.0.2.99"
+    )
+    core.load_snapcast_servers()
+    after = core.audio_service.input_status()
+    assert (after.chosen_id, after.missing) == (before.chosen_id, None)
+
+
+def test_a_new_stream_starts_without_the_last_ones_problem(
+    streams: MagicMock,
+) -> None:
+    """Its server may not answer, and then nothing else would clear it."""
+    core = make_core(always_on=True)
+    audio = core.audio_service
+    streams.call_args.kwargs["on_format"]("It is opus.")
+    told = core.events.fire_event
+    told.reset_mock()
+
+    core.config.snapcast_servers["living-room"] = SnapcastServerConfig(
+        host="192.0.2.20"
+    )
+    audio.source.reopen_stream_on("SNAPCAST: living-room")
+
+    status = audio.input_status()
+    assert (status.state, status.reason) == ("silent", None)
+    assert "audio_device" in [
+        getattr(call.args[0], "resource", None) for call in told.call_args_list
+    ]
+
+
+def test_a_problem_found_while_the_stream_starts_is_kept(streams: MagicMock) -> None:
+    streams.return_value.start.side_effect = lambda: streams.call_args.kwargs[
+        "on_format"
+    ]("It is opus.")
+    core = make_core(always_on=True)
+    assert core.audio_service.input_status().reason == "It is opus."

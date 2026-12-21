@@ -493,6 +493,19 @@ class TestSnapcastStream:
         mono = stream._decode_pcm(frames + b"\x01\x02\x03")
         assert mono == pytest.approx([0.5])
 
+    def test_each_format_is_told(self) -> None:
+        """What LedFx can't read, and that it can again."""
+        told: list[str | None] = []
+        stream = SnapcastAudioStream(
+            {"host": "x"}, lambda *a: None, on_format=told.append
+        )
+        stream._on_codec_header("opus", b"OPUS")
+        stream._on_codec_header("pcm", b"no wav")
+        stream._on_codec_header("pcm", wav_header())
+        assert "opus" in (told[0] or "")
+        assert "header" in (told[1] or "")
+        assert told[2:] == [None]
+
     def test_unsupported_codec_reports_error(self):
         ledfx = SimpleNamespace(events=MagicMock())
         with FakeSnapserver("opus", b"OPUS", []) as server:

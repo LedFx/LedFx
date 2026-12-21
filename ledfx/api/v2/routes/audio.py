@@ -22,8 +22,9 @@ async def list_audio_devices(ledfx: LedFxDep) -> AudioDevices:
     one while LedFx uses a substitute.
 
     state is running (within the last second it was louder than the audio
-    setting min_volume), silent, failed (no input could be opened) or idle:
-    nothing needs audio, so the input is closed. reason says in a sentence what
-    is wrong with the chosen input, and is null when all is well.
+    setting min_volume), silent, failed (no input could be opened, or LedFx
+    can't read what the open one sends) or idle: nothing needs audio, so the
+    input is closed. reason says in a sentence what is wrong with the chosen
+    input, and is null when all is well.
     """
     return AudioDevices.of(ledfx.audio_service.input_status())

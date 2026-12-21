@@ -17,6 +17,7 @@ MIC = "Windows WASAPI: USB Microphone"
 LINE = "Windows WASAPI: Line in"
 PHONE = "WEB AUDIO: phone"
 KITCHEN = "SENDSPIN: kitchen"
+HALL = "SNAPCAST: hall"
 
 
 class DeviceJson(TypedDict):
@@ -80,7 +81,7 @@ def open_on(monkeypatch: pytest.MonkeyPatch, index: int, full_name: str) -> None
 async def test_the_inputs_with_nothing_chosen(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    list_devices(monkeypatch, {1: MIC, 4: PHONE, 5: KITCHEN})
+    list_devices(monkeypatch, {1: MIC, 4: PHONE, 5: KITCHEN, 6: HALL})
     assert await read(v2_client) == {
         "inputs": [
             {
@@ -101,6 +102,13 @@ async def test_the_inputs_with_nothing_chosen(
                 "id": input_id(KITCHEN),
                 "name": "kitchen",
                 "kind": "sendspin",
+                "host_api": None,
+                "available": True,
+            },
+            {
+                "id": input_id(HALL),
+                "name": "hall",
+                "kind": "snapcast",
                 "host_api": None,
                 "available": True,
             },
@@ -153,6 +161,27 @@ async def test_an_input_that_could_not_be_opened(
 
     assert (body["state"], body["reason"]) == ("failed", source.problem)
     assert body["active_id"] is None
+
+
+@pytest.mark.parametrize(("volume", "state"), [(0.0, "failed"), (0.5, "running")])
+async def test_an_open_input_that_ledfx_cannot_read(
+    v2_client: Client,
+    source: FakeSource,
+    monkeypatch: pytest.MonkeyPatch,
+    volume: float,
+    state: str,
+) -> None:
+    """What was played before the format changed can still be heard."""
+    list_devices(monkeypatch, {1: HALL})
+    choose(core_of(v2_client), {"audio_device": 1, "audio_device_name": HALL})
+    open_on(monkeypatch, 1, HALL)
+    core_of(v2_client).audio_service.report_volume(volume)
+    source.problem = "LedFx can't read opus."
+
+    body = await read(v2_client)
+
+    assert (body["state"], body["reason"]) == (state, source.problem)
+    assert body["active_id"] == input_id(HALL)
 
 
 async def test_a_substitute_for_an_unplugged_input(

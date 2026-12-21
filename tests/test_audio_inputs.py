@@ -42,6 +42,8 @@ def test_an_alsa_card_with_another_number_is_the_same(before: str, after: str) -
         ),
         ("WEB AUDIO: phone", "WEB AUDIO: tablet"),
         ("SENDSPIN: kitchen", "SENDSPIN: hall"),
+        ("SENDSPIN: kitchen", "SNAPCAST: kitchen"),
+        ("SNAPCAST: kitchen", "SNAPCAST: kitchen-2"),
     ],
 )
 def test_different_inputs_have_different_ids(one: str, other: str) -> None:
