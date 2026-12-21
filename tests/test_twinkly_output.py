@@ -10,9 +10,12 @@ import requests
 import xled
 from ledfx_senders.encoders import RGBGather
 from numpy.typing import NDArray
+from xled.control import REALTIME_UDP_PORT_NUMBER
 
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.twinkly_squares import (
+    FRAME_PORT,
+    FrameSocket,
     TwinklyOutput,
     TwinklySquaresDevice,
     controller,
@@ -186,6 +189,17 @@ def test_two_twinklys_stream_at_once(
     assert len(set(senders)) == 2
     # Protocol version 3, and the frame.
     assert all(packet[0] == 3 and packet.endswith(b"\x09" * 12) for packet in packets)
+
+
+def test_a_closed_frame_socket_sends_no_more() -> None:
+    frame_socket = FrameSocket("127.0.0.1")
+    frame_socket.close()
+    with pytest.raises(OSError):
+        frame_socket.send(b"frame")
+
+
+def test_frames_go_to_the_port_xled_sends_them_to() -> None:
+    assert FRAME_PORT == REALTIME_UDP_PORT_NUMBER
 
 
 def test_a_refused_real_time_mode_is_a_failure(twinkly: FakeTwinkly) -> None:
