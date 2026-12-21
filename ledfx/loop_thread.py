@@ -197,6 +197,30 @@ def _raise_interrupt(interrupt: KeyboardInterrupt | SystemExit) -> None:
     raise interrupt
 
 
+async def wait_despite_cancel(work: asyncio.Future[_Result]) -> None:
+    """Wait until ``work`` has finished, even if the waiter is cancelled
+    meanwhile: it then ends cancelled, but only once ``work`` is done.
+    Loop only.
+
+    For work the waiter must not leave running: a call in the executor,
+    which a cancel cannot cut short, or a task that awaits one. At shutdown
+    the core cancels every task still running, and what a task does after
+    its cancel (closing a sender) must not run under such a call.
+
+    ``work`` is not cancelled, and what it raises is not raised here: read
+    its result() or exception().
+    """
+    cancelled = False
+    while not work.done():
+        try:
+            # asyncio.wait never cancels the work, nor raises its error.
+            await asyncio.wait({work})
+        except asyncio.CancelledError:
+            cancelled = True
+    if cancelled:
+        raise asyncio.CancelledError
+
+
 async def apply_if_current(
     work: Awaitable[_Result],
     *,

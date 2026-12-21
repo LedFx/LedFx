@@ -426,10 +426,10 @@ class OutputSupervisor(Generic[OutputT]):
     def report_lost(self, output: OutputT, reason: str) -> None:
         """A send on output failed for good: take it out of service, and
         reopen with backoff. A report about an output that is no longer
-        the published one is ignored."""
+        the published one is ignored, as is one about an output that is
+        about to close anyway: unwanted, or opened for an earlier config."""
         with self._lock:
-            opened = self._opened
-            if opened is None or opened.output is not output:
+            if self._published_output() is not output:
                 return
             self._opened = None
             self._to_close.append(output)
