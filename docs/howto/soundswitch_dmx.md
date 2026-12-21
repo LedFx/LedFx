@@ -9,7 +9,7 @@ software, etc.).
 The key idea: you do **not** need any extra hardware or a separate bridge.
 SoundSwitch can output Art-Net over the network **at the same time** as it
 drives your real fixtures through its USB-DMX interface. LedFx simply listens
-to that Art-Net stream on `127.0.0.1` and maps DMX channels to LedFx actions.
+to that Art-Net stream and maps DMX channels to LedFx actions.
 
 ## What you can do with it
 
@@ -24,10 +24,11 @@ three mapping types:
 2. **Color** &mdash; live **R/G/B passthrough**. The target's effect keeps
    animating, but its colors are recolored to the incoming DMX color in real
    time (the same mechanism as a venue color override).
-3. **Fixture / wash** &mdash; treat a virtual like a dumb DMX wash. A
-   **mode-toggle** channel switches the virtual between "run the LedFx effect"
-   and "act as a solid wash" driven by a **dimmer** channel and **R/G/B**
-   channels. Toggle it back off and the current effect is revealed again.
+3. **Fixture / wash** &mdash; treat a virtual like a dumb DMX wash: a solid
+   color driven by a **dimmer** channel and **R/G/B** channels. The wash takes
+   over as soon as DMX arrives, and a dimmer at 0 is black. The virtual's effect
+   is shown again when the DMX stream stops or the mapping is switched off. The
+   virtual needs an effect that runs, or it shows nothing.
 
 ## Step 1 &mdash; Enable Art-Net output in SoundSwitch
 
@@ -48,18 +49,21 @@ USB-DMX interface, and mirror the universe(s) you want LedFx to see:
 
 1. Go to **Settings &rarr; Integrations** and add a **DMX Input** integration.
 2. Configuration options:
-   - **bind_address** (default `127.0.0.1`) &mdash; the local address LedFx
-     listens on. Use `0.0.0.0` to accept Art-Net from other machines.
-   - **port** (default `6454`) &mdash; the standard Art-Net UDP port. If
-     LedFx's own Art-Net *output* or another Art-Net node already uses this
-     port, you will see a bind error in the log; free the port or change it.
+   - **bind_address** (default `0.0.0.0`) &mdash; the local address LedFx
+     listens on. `0.0.0.0` accepts Art-Net from any machine on your network;
+     use `127.0.0.1` if SoundSwitch runs on the same machine.
+   - **port** (default `6454`) &mdash; the standard Art-Net UDP port. Only one
+     program on a computer can listen on it. If another one does, the
+     integration stays disconnected and the log says that the port is in use.
    - **update_fps** (default `60`) &mdash; how often incoming DMX is applied.
-   - **stale_timeout** (default `2.0` s) &mdash; if the Art-Net stream stops,
-     LedFx releases any overrides/washes it owns after this many seconds.
+   - **stale_timeout** (default `5.0` s) &mdash; if the Art-Net stream stops,
+     LedFx releases any overrides/washes it owns after this many seconds. Some
+     programs repeat DMX that does not change only every 4 seconds: with a
+     lower value the lights then go back and forth.
    - **hold_last_look** (default off) &mdash; keep the last look instead of
      releasing it when the stream stops.
 3. Toggle the integration **on**. The log should show
-   `DMX Input listening for Art-Net on 127.0.0.1:6454`.
+   `DMX Input listens for Art-Net on 0.0.0.0:6454`.
 
 ## Step 3 &mdash; Find the right channel (DMX learn)
 
@@ -100,12 +104,12 @@ Add a mapping for each control you want to bridge.
 | -------------- | ----------------------------- |
 | type           | `fixture`                     |
 | universe       | `1`                           |
-| channels       | mode, dimmer, R, G, B         |
+| channels       | dimmer, R, G, B (e.g. 1-4)    |
 | target virtual | the LED run to use as a wash  |
-| on / off       | `128` / `96` (mode toggle)    |
+| strobe_probability | `1.0`                     |
 
-When the **mode** channel is high the virtual outputs a solid `RGB x dimmer`
-wash; when it is low the virtual's normal LedFx effect plays again.
+With a **strobe_probability** below 1, a virtual leaves out some of the flashes
+when the dimmer strobes, so several of them don't flash in step.
 
 ## Tips
 
@@ -113,9 +117,13 @@ wash; when it is low the virtual's normal LedFx effect plays again.
   mappings &mdash; the animation keeps playing. Fixture mode is the only mode
   that replaces the effect with a solid wash.
 - LedFx releases only the overrides/washes **it** owns, so you can still
-  control effects normally from the LedFx UI alongside DMX control.
+  control effects normally from the LedFx UI alongside DMX control. A pad that
+  you press by hand stays on when the DMX button is let go.
 - If a channel is already high when LedFx starts, it will **not** auto-fire;
   LedFx waits for a fresh low&rarr;high edge.
+- Art-Net has no password: anyone on your network can send it. If two machines
+  send the same universe, LedFx follows the first one until it has been silent
+  for 4 seconds, and says so in the log.
 
 ## Optional: wireless / USB DMX input
 
