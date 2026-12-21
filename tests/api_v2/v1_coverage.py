@@ -65,10 +65,14 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     ),
     "PUT /api/virtuals/{virtual_id}/effects": by(
         "PATCH /virtuals/{virtual_id}/effect",
+        "PUT /virtuals/{virtual_id}/effect",
         "POST /virtuals/{virtual_id}/effect/randomize",
         "POST /virtuals/{virtual_id}/effect/reset",
     ),
-    "POST /api/virtuals/{virtual_id}/effects": by("PUT /virtuals/{virtual_id}/effect"),
+    "POST /api/virtuals/{virtual_id}/effects": by(
+        "PUT /virtuals/{virtual_id}/effect",
+        "POST /virtuals/{virtual_id}/effect/randomize",
+    ),
     "DELETE /api/virtuals/{virtual_id}/effects": by(
         "DELETE /virtuals/{virtual_id}/effect"
     ),

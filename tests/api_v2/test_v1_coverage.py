@@ -21,7 +21,7 @@ from tests.api_v2.v1_coverage import (
     with_tables,
 )
 
-OPERATION = re.compile(r"(GET|POST|PUT|PATCH|DELETE) /[a-z]")
+OPERATION = re.compile(r"(GET|POST|PUT|PATCH|DELETE) /[a-z][a-z0-9_/{}-]*")
 
 
 def operations_served(app: web.Application) -> set[str]:
@@ -68,7 +68,7 @@ def test_entries_name_operations_and_reasons() -> None:
             continue
         assert entry.operations, operation
         for replacement in entry.operations:
-            assert replacement == WEBSOCKET or OPERATION.match(replacement), (
+            assert replacement == WEBSOCKET or OPERATION.fullmatch(replacement), (
                 f"{operation}: {replacement!r} is not an operation"
             )
 

@@ -215,8 +215,8 @@ missing is [issue #2370](https://github.com/LedFx/LedFx/issues/2370).
 | `POST /api/virtuals/{virtual_id}` | `PATCH /virtuals/{virtual_id}` |
 | `DELETE /api/virtuals/{virtual_id}` | `DELETE /virtuals/{virtual_id}` |
 | `GET /api/virtuals/{virtual_id}/effects` | `GET /virtuals/{virtual_id}/effect`, `GET /virtuals/{virtual_id}/effects` |
-| `PUT /api/virtuals/{virtual_id}/effects` | `PATCH /virtuals/{virtual_id}/effect`, `POST /virtuals/{virtual_id}/effect/randomize`, `POST /virtuals/{virtual_id}/effect/reset` |
-| `POST /api/virtuals/{virtual_id}/effects` | `PUT /virtuals/{virtual_id}/effect` |
+| `PUT /api/virtuals/{virtual_id}/effects` | `PATCH /virtuals/{virtual_id}/effect`, `PUT /virtuals/{virtual_id}/effect`, `POST /virtuals/{virtual_id}/effect/randomize`, `POST /virtuals/{virtual_id}/effect/reset` |
+| `POST /api/virtuals/{virtual_id}/effects` | `PUT /virtuals/{virtual_id}/effect`, `POST /virtuals/{virtual_id}/effect/randomize` |
 | `DELETE /api/virtuals/{virtual_id}/effects` | `DELETE /virtuals/{virtual_id}/effect` |
 | `POST /api/virtuals/{virtual_id}/effects/delete` | `DELETE /virtuals/{virtual_id}/effects/{effect_type}` |
 | `GET /api/virtuals/{virtual_id}/fallback` | `POST /virtuals/{virtual_id}/fallback` |
