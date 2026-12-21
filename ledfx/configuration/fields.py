@@ -38,6 +38,7 @@ X_READONLY = "readOnly"  # JSON Schema 2020-12: shown in the UI, not editable
 X_WRITEONLY = "writeOnly"  # JSON Schema 2020-12: a secret; v2 takes it, never shows it
 X_RESTART = "x-ledfx-restart"  # changing this core field requires a restart
 X_LEGACY_SOURCE = "x-ledfx-legacy-source"  # legacy: list this EnumSource's options
+X_REQUIRED_WHEN = "x-ledfx-required-when"  # the settings that make this one required
 BACKEND_ONLY_KEYS = (
     X_REQUIRED,
     X_OMIT_DEFAULT,
@@ -60,6 +61,44 @@ class JsonExtra:
         json_schema = handler(schema)
         json_schema.update(self.extra)
         return json_schema
+
+
+REQUIRED_WHEN_ERROR = "required_when"
+
+
+@dataclass(frozen=True)
+class RequiredWhen:
+    """Annotated metadata: the field needs a value while setting is value, as in
+    ``ip_address: Annotated[str | None, RequiredWhen("transmission", "unicast",
+    "unicast needs an ip_address")]``. None and "" are no value, and message is
+    the refusal. The JSON Schema says it to forms: x-ledfx-required-when.
+
+    The model declares setting before the field, and validates defaults
+    (LedFxModel does), or a field that is left out goes unnoticed."""
+
+    setting: str
+    value: bool | int | str
+    message: str
+
+    def _check(self, own_value: object, info: ValidationInfo) -> object:
+        # info.data lacks a setting that is refused itself.
+        if own_value in (None, "") and info.data.get(self.setting) == self.value:
+            raise PydanticCustomError(
+                REQUIRED_WHEN_ERROR, "{told}", {"told": self.message}
+            )
+        return own_value
+
+    def __get_pydantic_core_schema__(
+        self, source: object, handler: Callable[[object], core_schema.CoreSchema]
+    ) -> core_schema.CoreSchema:
+        return core_schema.with_info_after_validator_function(
+            self._check, handler(source)
+        )
+
+    def __get_pydantic_json_schema__(
+        self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return {**handler(schema), X_REQUIRED_WHEN: {self.setting: self.value}}
 
 
 @dataclass(frozen=True)

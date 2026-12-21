@@ -20,6 +20,7 @@ from ledfx.api.schemas import SchemasEndpoint, build_schemas
 from ledfx.api.schemas_kind import SchemasKindEndpoint
 from ledfx.api.v2.core.registry import build_standalone_spec, load_plugin_registries
 from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
+from ledfx.configuration.fields import X_REQUIRED_WHEN
 from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import RESTART_FIELDS, MelbankConfig
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
@@ -257,6 +258,16 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
     }
     assert effects["rainbow"]["hidden"] == ["advanced"]
     assert effects["rainbow"]["uses_rows"] is False
+
+
+async def test_a_setting_says_when_it_is_required(v2_client: Client) -> None:
+    [e131] = [
+        d for d in await _get(v2_client, f"{SCHEMAS}/device") if d["type"] == "e131"
+    ]
+    settings = as_dict(as_dict(e131["schema"])["properties"])
+    marked = {k: v for k, v in settings.items() if X_REQUIRED_WHEN in as_dict(v)}
+    assert list(marked) == ["ip_address"]
+    assert as_dict(marked["ip_address"])[X_REQUIRED_WHEN] == {"transmission": "unicast"}
 
 
 async def test_uses_melbank_range_is_what_v1_says(v2_client: Client) -> None:

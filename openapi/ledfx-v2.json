@@ -2631,7 +2631,10 @@
             ],
             "default": null,
             "description": "Hostname or IP address of the device (unicast only)",
-            "title": "Ip Address"
+            "title": "Ip Address",
+            "x-ledfx-required-when": {
+              "transmission": "unicast"
+            }
           },
           "name": {
             "description": "Friendly name for the device",
@@ -4865,7 +4868,10 @@
               }
             ],
             "description": "Hostname or IP address of the device (unicast only)",
-            "title": "Ip Address"
+            "title": "Ip Address",
+            "x-ledfx-required-when": {
+              "transmission": "unicast"
+            }
           },
           "name": {
             "description": "Friendly name for the device",
@@ -28877,6 +28883,24 @@
             "description": "The value names a picture, as the src of /images does. Empty: none.",
             "title": "X-Ledfx-Picture",
             "type": "boolean"
+          },
+          "x-ledfx-required-when": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The setting needs a value while the setting named here has the value given here, or has no value and that is its default. null and \"\" are no value.",
+            "title": "X-Ledfx-Required-When",
+            "type": "object"
           }
         },
         "title": "SchemaNode",

@@ -96,6 +96,14 @@ SchemaNode = TypedDict(
                 "Empty: none."
             ),
         ],
+        "x-ledfx-required-when": Annotated[
+            dict[str, bool | int | str],
+            Field(
+                description="The setting needs a value while the setting named here "
+                "has the value given here, or has no value and that is its default. "
+                'null and "" are no value.'
+            ),
+        ],
         "$ref": str,
         "anyOf": "list[SchemaNode]",
         "items": "SchemaNode",

@@ -650,15 +650,19 @@ def e131_config(settings: dict[str, object]) -> E131Device.Config:
     return E131Device.Config.model_validate({"name": "strip", **settings})
 
 
-def test_unicast_needs_an_address() -> None:
-    with pytest.raises(ValidationError, match="unicast needs an ip_address"):
-        e131_config({"transmission": "unicast"})
+@pytest.mark.parametrize("address", [{}, {"ip_address": None}, {"ip_address": ""}])
+def test_unicast_needs_an_address(address: dict[str, object]) -> None:
+    with pytest.raises(ValidationError, match="unicast needs an ip_address") as refused:
+        e131_config({"transmission": "unicast", **address})
+    assert [error["loc"] for error in refused.value.errors()] == [("ip_address",)]
+    assert e131_config({"transmission": "multicast", **address}).ip_address is None
 
 
 @pytest.mark.parametrize("address", ["239.255.0.1", "multicast", "MULTICAST"])
 def test_a_multicast_address_points_at_multicast_transmission(address: str) -> None:
-    with pytest.raises(ValidationError, match='transmission "multicast"'):
+    with pytest.raises(ValidationError, match='transmission "multicast"') as refused:
         e131_config({"transmission": "unicast", "ip_address": address})
+    assert [error["loc"] for error in refused.value.errors()] == [("ip_address",)]
 
 
 @pytest.mark.parametrize("address", ["239.1.2.3", "224.0.0.5"])
