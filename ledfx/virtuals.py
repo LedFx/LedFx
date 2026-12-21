@@ -39,6 +39,7 @@ from ledfx.configuration.models import (
     VirtualConfig,
     VirtualEntry,
     replace_model,
+    segment_format_problem,
 )
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
@@ -371,16 +372,10 @@ class Virtual:
             device.clear_virtual_segments(self.id)
 
     def validate_segment(self, segment):
-        if not (
-            isinstance(segment, (list, tuple))
-            and len(segment) == 4
-            and isinstance(segment[0], str)
-            and isinstance(segment[1], int)
-            and isinstance(segment[2], int)
-        ):
-            msg = f"Invalid segment format: {segment}, should be [device_id, start, end, invert]"
-            _LOGGER.warning(msg)
-            raise ValueError(msg)
+        format_problem = segment_format_problem(segment)
+        if format_problem is not None:
+            _LOGGER.warning(format_problem)
+            raise ValueError(format_problem)
 
         device_id, start_pixel, end_pixel, invert = segment
 

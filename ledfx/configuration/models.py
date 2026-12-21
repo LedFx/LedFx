@@ -17,6 +17,7 @@ from pydantic import (
 )
 from pydantic.fields import ComputedFieldInfo, FieldInfo
 from pydantic.json_schema import JsonDict
+from pydantic_core import PydanticCustomError
 from typing_extensions import override
 
 from ledfx.color import validate_color, validate_color_or_gradient
@@ -42,6 +43,7 @@ from ledfx.configuration.fields import (
     VirtualId,
     coerce,
 )
+from ledfx.configuration.lenient import MALFORMED_ENTRY
 from ledfx.errors import Invalid
 from ledfx.utils import generate_title
 
@@ -496,10 +498,33 @@ class DevicePart(LedFxModel):
     part: str | None
 
 
+def segment_format_problem(segment: object) -> str | None:
+    """What to say when segment is not [device_id, start, end, invert], as
+    config.json and v1 hold one; None when it is."""
+    if (
+        isinstance(segment, (list, tuple))
+        and len(segment) == 4
+        and isinstance(segment[0], str)
+        and isinstance(segment[1], int)
+        and isinstance(segment[2], int)
+    ):
+        return None
+    return (
+        f"Invalid segment format: {segment}, should be [device_id, start, end, invert]"
+    )
+
+
+def _well_formed_segment(segment: object) -> object:
+    problem = segment_format_problem(segment)
+    if problem is not None:
+        raise PydanticCustomError(MALFORMED_ENTRY, "{problem}", {"problem": problem})
+    return segment
+
+
 class VirtualEntry(LedFxModel):
     id: str
     config: VirtualConfig
-    segments: list[list[object]] = []
+    segments: list[Annotated[list[object], BeforeValidator(_well_formed_segment)]] = []
     is_device: DeviceId | Literal[False] = False
     auto_generated: bool = False
     # Set on a device part's virtual (VirtualManager.add_sub_virtuals).
