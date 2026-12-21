@@ -196,8 +196,10 @@ Behaviour worth knowing:
   device LedFx already had there when the search found it, or null; it does not
   change afterwards.
 - A WLED's `config` has its host name, so that a new IP address does not lose
-  it. Where names ending in `.local` do not resolve, as in some containers, use
-  `address` instead: it is the WLED's IP address, when it gave one.
+  it. Where LedFx cannot resolve that name, as names ending in `.local` in a
+  container, `config` has the WLED's IP address, and LedFx loses the WLED when
+  that changes: give it a fixed one in the router. `address` is always its IP
+  address, when it gave one.
 - A search for WLEDs listens for 5 seconds, and ends once each WLED it saw has
   answered or run out of time (14 seconds in all at most). Its `result` grows
   meanwhile, so a client can show what is there before the search ends. While

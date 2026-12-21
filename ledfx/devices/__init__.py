@@ -1553,7 +1553,7 @@ class DeviceManager(RegistryLoader[Device]):
                 raise RefusedConfig(
                     f"Could not resolve {device_ip}", setting="ip_address"
                 ) from None
-            self._check_shared_address(device_type, checked, resolved_dest)
+            self.check_shared_address(device_type, checked, resolved_dest)
 
         # If WLED device, get all the necessary config from the device itself
         wled_matrix_rows: int | None = None
@@ -1566,7 +1566,7 @@ class DeviceManager(RegistryLoader[Device]):
             wled_config = await wled.get_config()
             # Another add of this address may have registered its device
             # while this one waited for the reply.
-            self._check_shared_address(device_type, device_config, resolved_dest)
+            self.check_shared_address(device_type, device_config, resolved_dest)
 
             led_info = wled_config["leds"]
             if "matrix" in led_info and "h" in led_info["matrix"]:
@@ -1751,7 +1751,7 @@ class DeviceManager(RegistryLoader[Device]):
         ]:
             yield test(new_type, new_config, pre_device)
 
-    def _check_shared_address(
+    def check_shared_address(
         self,
         new_type: str,
         new_config: dict[str, object],
