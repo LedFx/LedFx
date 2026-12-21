@@ -1543,7 +1543,7 @@ class AudioInputSource:
             if device_name == value:
                 return key
 
-        if SENDSPIN_ONLY:
+        if SENDSPIN_ONLY or device_name.startswith("SENDSPIN:"):
             # Server IDs are exact; a similarly named server is a different input.
             return -1
 

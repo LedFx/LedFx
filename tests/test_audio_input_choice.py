@@ -240,6 +240,26 @@ def test_a_substitute_does_not_replace_the_choice(
     assert core.audio_service.chosen_input_id() == input_id(MIC)
 
 
+@pytest.mark.parametrize("new", ["SENDSPIN: two", "SENDSPIN: one more"])
+def test_a_new_sendspin_server_does_not_replace_the_chosen_one(
+    monkeypatch: pytest.MonkeyPatch, new: str
+) -> None:
+    """It gets the index of the chosen one, which was removed."""
+    chosen = "SENDSPIN: one"
+    list_devices(monkeypatch, {0: LINE, 2: chosen})
+    core = core_with({})
+    core.audio_service.select_device(2)
+    list_devices(monkeypatch, {0: LINE, 2: new})
+    assert core.audio_service.chosen_input_id() == input_id(chosen)
+
+    source = started_source(core)
+
+    assert source.get_device_index_by_name(chosen) == -1
+    assert core.config.audio.audio_device_name == chosen
+    assert core.config.audio.audio_device_id == input_id(chosen)
+    assert core.audio_service.chosen_input_id() == input_id(chosen)
+
+
 def test_an_index_alone_chooses_nothing_with_only_sendspin(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
