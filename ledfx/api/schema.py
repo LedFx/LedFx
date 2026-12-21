@@ -1,8 +1,9 @@
 import logging
 from json import JSONDecodeError
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from aiohttp import web
+from pydantic import BaseModel
 
 from ledfx.api import RestEndpoint
 from ledfx.api.jsonutil import dumps
@@ -18,6 +19,9 @@ from ledfx.configuration.models import (
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.configuration.schema import legacy_schema
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,6 +48,25 @@ LEGACY_CORE_EXTRAS: dict[str, dict[str, object]] = {
         "default": LEGACY_CONFIGURATION_VERSION,
     },
 }
+
+
+def schema_models(ledfx: "LedFxCore") -> list[type[BaseModel]]:
+    """Every settings model that GET /api/schema shows."""
+    return [
+        *(device.config_model() for device in ledfx.devices.classes().values()),
+        *(effect.config_model() for effect in ledfx.effects.classes().values()),
+        *(
+            integration.config_model()
+            for integration in ledfx.integrations.classes().values()
+        ),
+        VirtualConfig,
+        AudioInputConfig,
+        AudioAnalysisConfig,
+        MelbanksConfig,
+        MelbankConfig,
+        WledPreferences,
+        LedFxConfig,
+    ]
 
 
 class SchemaEndpoint(RestEndpoint):

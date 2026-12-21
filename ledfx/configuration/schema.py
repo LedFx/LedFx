@@ -1,7 +1,7 @@
 """JSON Schema export for config models, plus the legacy /api/schema shape."""
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from functools import cache
 from typing import Literal
 
@@ -93,6 +93,14 @@ def _generated_schema(model: type[BaseModel]) -> JsonSchemaValue:
     light. A choice that changes while LedFx runs is only named in it
     (X_ENUM_SOURCE, X_LEGACY_SOURCE). Callers must not change the result."""
     return model.model_json_schema()
+
+
+def generate_schemas(models: Iterable[type[BaseModel]]) -> None:
+    """Generate each model's schema now, so that a request finds it ready. For
+    a thread at the start: on the loop, the first GET /api/schema held LedFx
+    up for about 0.15 s."""
+    for model in models:
+        _generated_schema(model)
 
 
 @cache
