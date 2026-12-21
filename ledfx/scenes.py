@@ -22,7 +22,13 @@ from ledfx.events import (
     SceneDeletedEvent,
     SceneNamesChangedEvent,
 )
-from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
+from ledfx.names import (
+    NAME_IN_BODY,
+    ensure_unique_name,
+    is_blank,
+    is_same_name,
+    name_and_id,
+)
 from ledfx.utils import generate_default_config, generate_id
 
 if TYPE_CHECKING:
@@ -633,5 +639,22 @@ class SceneManager:
         """The id of the scene called name, or None when there is none."""
         for scene_id, scene in self._scenes.items():
             if scene.name == name:
+                return scene_id
+        return None
+
+    def id_of_typed(self, id_or_name: str) -> str | None:
+        """The id of the scene that a person means with its id or its name,
+        or None when there is none. An id comes first. Case and surrounding
+        spaces of a name don't matter, unless only they tell two old scenes
+        apart."""
+        if id_or_name in self._scenes:
+            return id_or_name
+        if is_blank(id_or_name):
+            return None
+        exact = self.id_of_name(id_or_name)
+        if exact is not None:
+            return exact
+        for scene_id, scene in self._scenes.items():
+            if is_same_name(scene.name, id_or_name):
                 return scene_id
         return None
