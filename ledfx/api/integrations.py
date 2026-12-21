@@ -5,6 +5,7 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
+from ledfx.names import name_and_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -175,9 +176,9 @@ class IntegrationsEndpoint(RestEndpoint):
             )
 
         _LOGGER.info(
-            "Updating %s integration '%s'",
+            "Updating %s integration %s",
             integration_type,
-            integration_id,
+            name_and_id(existing_integration.name, integration_id),
         )
         await self._ledfx.integrations.update(integration_id, integration_config)
         return await self.request_success()

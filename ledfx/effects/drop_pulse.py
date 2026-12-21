@@ -93,8 +93,9 @@ BUILD_MIN_S = 8.0  # and in no less than this
 BUILD_SINK_S = 3.0  # how long a full build takes to sink when the music lets go
 # The drop and its kicks may use the second's last flash, for this long
 FLASH_KEEP_S = 0.1
-# From this far into a build the style gets no flash (FlashGuard.apply with most 0):
-# one in the second before the drop would cost the drop a kick
+# From this far into a build the style gets no flash (FlashGuard.apply with most 0),
+# but light may come back after a blackout: a flash in the second before the drop
+# would cost the drop a kick
 RIPE = 0.5
 
 # The settings page lists the styles there are; the exported schema gives only

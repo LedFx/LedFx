@@ -178,8 +178,9 @@ async def test_a_deleted_scene_leaves_the_playlists(
     scene, and the log says so; one that had none is kept."""
     with caplog.at_level(logging.INFO, logger="ledfx.playlists"):
         await core.scenes.destroy("chill")
-    assert "Playlist evening deleted: its only scene, chill, was deleted" in (
-        caplog.messages
+    assert (
+        "Playlist Evening (evening) deleted: its only scene, Chill (chill), was deleted"
+        in (caplog.messages)
     )
     assert playlist_scenes(core) == {"morning": ["party"], "everything": []}
     assert core.config.startup_playlist_id == ""

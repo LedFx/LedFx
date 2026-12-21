@@ -22,6 +22,7 @@ class DummyCoreWithEvents:
             {
                 "activated": [],
                 "activate": lambda self, s: self.activated.append(s),
+                "log_name": lambda self, scene_id: scene_id,
             },
         )()
         # simple event collector

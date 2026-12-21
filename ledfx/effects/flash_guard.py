@@ -20,6 +20,7 @@ ZONE_STEPS = 128  # a strip's quarters are followed this many steps apart, or an
 LUMINANCE = np.array([0.2126, 0.7152, 0.0722]) / 255.0
 DECIMALS = 6  # levels are compared to this many, so that a tenth is a tenth
 CALM_S = 5.0  # with none to spare: one after this long without any, held or shown
+DARK_S = 1.0  # or, once, after this long in which the effect drew the LEDs dark
 HOLD = 0.09  # an LED that may not flash still shows this much over its last low
 
 
@@ -54,6 +55,7 @@ class FlashGuard:
         self.tried_t = -9.0  # when the last flash was shown, or began to be held
         self.holding = False
         self.none_before = False
+        self.lit_t = -9.0  # when the effect last drew a large area lit
         self.calm_t = 0.0  # with none to spare, flashes count from here on
 
         # the zones: solid quarters of the strip, blocks of a matrix, the whole
@@ -81,11 +83,15 @@ class FlashGuard:
     def apply(self, pixels: np.ndarray, now: float, most: int) -> np.ndarray:
         """pixels, held back where they would make more than most flashes in the
         second up to now. With most 0, one gets through after CALM_S in which
-        none did or tried to: light that comes up to stay counts as one too."""
+        none did or tried to: light that comes up to stay counts as one too. So
+        does light that comes back after DARK_S of dark, which is let through."""
         out = np.clip(pixels, 0.0, 255.0)
+        dark_s = now - self.lit_t
+        if np.mean(out.max(-1) >= 255.0 * FLASH_RISE) >= FLASH_AREA:
+            self.lit_t = now
         most, window, none = min(most, MAX_FLASHES), FLASH_WINDOW_S, most < 1
         if none:
-            if not self.none_before:
+            if not self.none_before or (self.lit_t == now and dark_s > DARK_S):
                 self.calm_t = now
             elif now - self.tried_t > CALM_S:
                 self.calm_t = now - CALM_S

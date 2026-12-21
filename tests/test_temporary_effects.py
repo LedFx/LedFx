@@ -5,8 +5,9 @@ effect's end timer as the loop would when it is due, even one that was
 cancelled, as a timer racing its cancellation would."""
 
 import asyncio
+import threading
 from collections.abc import Callable, Iterator
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
 from unittest.mock import MagicMock
 
 import pytest
@@ -14,9 +15,12 @@ import pytest
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import replace_model
 from ledfx.effects import DummyEffect, Effect
+from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.texter2d import Texter2d
 from ledfx.errors import Conflict
 from ledfx.events import EffectCycleCompleteEvent
+from ledfx.nowplaying.providers.sendspin import SendspinNowPlayingProvider
+from ledfx.nowplaying.service import NowPlayingService
 from ledfx.temporary_effects import TemporaryEffect
 from ledfx.virtuals import EffectRejected, Virtual
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -34,6 +38,9 @@ from tests.test_utilities.virtuals_core import (
     stop_virtuals,
     temporary_effects_of,
 )
+
+if TYPE_CHECKING:
+    from aiosendspin.models.core import ServerStatePayload
 
 BIRD = VirtualIdStr("dj bird")
 MIRROR = VirtualIdStr("mirror")
@@ -477,8 +484,24 @@ def fire_fallback(core: MagicMock, virtual: Virtual) -> None:
     core.virtuals.fire_fallback(VirtualIdStr(virtual.id))
 
 
-@pytest.mark.parametrize("call", [read_running_on, end, end_all, fire_fallback])
-def test_its_loop_only_methods_raise_off_the_loop(
+def is_running(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).is_running(virtual)
+
+
+def start(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).start(
+        virtual, MagicMock(spec=Effect), 30.0, None, resume_active=True
+    )
+
+
+def drop(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).drop(virtual)
+
+
+@pytest.mark.parametrize(
+    "call", [read_running_on, is_running, start, drop, end, end_all, fire_fallback]
+)
+def test_its_methods_raise_off_the_loop(
     core_on_a_loop: tuple[MagicMock, LoopInThread],
     call: Callable[[MagicMock, Virtual], None],
 ) -> None:
@@ -488,31 +511,71 @@ def test_its_loop_only_methods_raise_off_the_loop(
         call(core, virtual)
 
 
-def test_a_start_off_the_loop_is_handed_to_the_loop(
-    core_on_a_loop: tuple[MagicMock, LoopInThread],
-) -> None:
-    """Until #2183, Sendspin's now-playing provider starts temporary
-    effects from its own thread."""
-    core, running = core_on_a_loop
-    core.virtuals.set_effect(BIRD, "singleColor", cfg({}))
-    virtual = core.virtuals.set_effect(BIRD, "rainbow", cfg({}), fallback=30.0)
+@pytest.fixture
+def sendspin(
+    core_on_a_loop: tuple[MagicMock, LoopInThread], monkeypatch: pytest.MonkeyPatch
+) -> SendspinNowPlayingProvider:
+    """Sendspin's provider, whose tracks show as text on BIRD for 30 s; the
+    test's thread stands for Sendspin's."""
+    # Not installed everywhere: Sendspin needs Python 3.12.
+    pytest.importorskip("aiosendspin", exc_type=ImportError)
+    core, _running = core_on_a_loop
+    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", True)
+    core.now_playing = NowPlayingService(core)
+    core.now_playing.update_config(
+        {"track_text": {"virtual_ids": [BIRD], "duration": 30}}
+    )
+    return SendspinNowPlayingProvider(core)
 
-    temporary = on_the_loop(
-        running, lambda: temporary_effects_of(core).running_on(virtual)
+
+def track(title: str) -> "ServerStatePayload":
+    from aiosendspin.models.core import ServerStatePayload
+    from aiosendspin.models.metadata import SessionUpdateMetadata
+
+    return ServerStatePayload(
+        metadata=SessionUpdateMetadata(timestamp=0, title=title, artist="Artist")
     )
 
-    assert temporary is not None and temporary.effect is virtual.active_effect
-    assert temporary.previous is not None and temporary.previous.type == "singleColor"
-    on_the_loop(running, temporary_effects_of(core).end_all)  # cancels its timer
 
-
-def test_a_drop_off_the_loop_is_handed_to_the_loop(
+def test_two_queued_tracks_bring_the_lights_own_effect_back(
     core_on_a_loop: tuple[MagicMock, LoopInThread],
+    sendspin: SendspinNowPlayingProvider,
 ) -> None:
     core, running = core_on_a_loop
-    virtual = core.virtuals.set_effect(BIRD, "rainbow", cfg({}), fallback=30.0)
-    core.virtuals.set_effect(BIRD, "scroll", cfg({}))
+    on_the_loop(running, lambda: core.virtuals.set_effect(BIRD, "scroll", cfg({})))
+    loop_may_go_on = threading.Event()
+    running.loop.call_soon_threadsafe(loop_may_go_on.wait)
+    sendspin.on_metadata(track("First"))
+    sendspin.on_metadata(track("Second"))
+    loop_may_go_on.set()
 
-    assert on_the_loop(
-        running, lambda: temporary_effects_of(core).running_on(virtual)
-    ) is (None)
+    text = on_the_loop(
+        running, lambda: core.virtuals.get_or_raise(BIRD).active_effect.config.text
+    )
+    on_the_loop(running, lambda: core.virtuals.fire_fallback(BIRD))
+
+    assert text == "Artist - Second"
+    assert running_type(core, BIRD) == "scroll"
+
+
+def test_a_late_end_of_a_tracks_text_leaves_the_effect_picked_since(
+    core_on_a_loop: tuple[MagicMock, LoopInThread],
+    sendspin: SendspinNowPlayingProvider,
+) -> None:
+    core, running = core_on_a_loop
+    temporary_effects = temporary_effects_of(core)
+    virtual = core.virtuals.get_or_raise(BIRD)
+    sendspin.on_metadata(track("First"))
+
+    def pick_then_end() -> None:
+        text = temporary_effects.running_on(virtual)
+        assert text is not None
+        core.virtuals.set_effect(BIRD, "scroll", cfg({}))
+        temporary_effects._time_is_up(text)
+        temporary_effects._on_effect_cycle_complete(
+            EffectCycleCompleteEvent(BIRD, text.effect.id, text.effect.instance_number)
+        )
+
+    on_the_loop(running, pick_then_end)
+
+    assert running_type(core, BIRD) == "scroll"

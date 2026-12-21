@@ -15,6 +15,7 @@ import os
 import re
 import socket
 import ssl
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Iterator
@@ -740,12 +741,15 @@ def safe_urlopen_within(
 ) -> Iterator[http.client.HTTPResponse]:
     """safe_urlopen for a response that must be read within seconds in all,
     however slowly the server sends. TimeoutError when it is not."""
+    # Each read waits for the time that is left, so the socket's own timeout means
+    # the same, even if the clock, which is coarse on Windows, shows time left.
     deadline = _Deadline(seconds)
     try:
         with safe_urlopen(request, seconds, allow_private, deadline) as response:
             yield response
     except Exception as exc:
-        if deadline.passed:
+        cause = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+        if deadline.passed or isinstance(cause, TimeoutError):
             raise TimeoutError(f"Not done within {seconds} s") from exc
         raise
 

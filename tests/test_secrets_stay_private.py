@@ -476,9 +476,12 @@ async def test_a_changed_device_is_logged_without_its_settings(
     request = MagicMock()
     request.json = AsyncMock(return_value={"config": {"auth_token": MARK}})
 
-    await DeviceEndpoint(MagicMock()).put("leaf", request)
+    ledfx = MagicMock()
+    ledfx.devices.get.return_value.log_name = "Leaf (leaf)"
 
-    assert "Updating device leaf: ['auth_token']" in caplog.text
+    await DeviceEndpoint(ledfx).put("leaf", request)
+
+    assert "Updating device Leaf (leaf): ['auth_token']" in caplog.text
     assert MARK not in caplog.text
 
 

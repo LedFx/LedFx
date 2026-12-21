@@ -323,6 +323,25 @@ def test_with_none_to_spare_the_flash_guard_lets_only_light_that_stays_through()
     np.testing.assert_allclose(glow[-1], bright)
 
 
+@pytest.mark.parametrize("dark_s, back", [(1.5, True), (0.5, False)])
+def test_with_none_to_spare_light_comes_back_after_a_blackout(
+    dark_s: float, back: bool
+) -> None:
+    """A build style may go black before the drop: its light returns at once after
+    a second or more of black. After less, that is the flash that is held."""
+    guard = FlashGuard(64)
+    lit, black = np.full((64, 3), 120.0), np.zeros((64, 3))
+    for i in range(120):
+        guard.apply(lit, i / 60, 0)
+    for i in range(round(dark_s * 60)):
+        guard.apply(black, 2 + i / 60, 0)
+    shown = [guard.apply(lit, 2 + dark_s + i / 60, 0) for i in range(30)]
+    if back:
+        np.testing.assert_allclose(shown, [lit] * 30)
+    else:
+        assert np.max(shown) < 25.5
+
+
 def test_the_flash_guard_leaves_slow_music_alone() -> None:
     guard = FlashGuard(64)
     for i in range(300):  # a flash every half second, fading

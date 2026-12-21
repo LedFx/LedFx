@@ -27,7 +27,7 @@ from ledfx.events import (
     PlaylistStartedEvent,
     PlaylistStoppedEvent,
 )
-from ledfx.names import NAME_IN_BODY, ensure_unique_name
+from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 from ledfx.playlist_order import order_after_change
 from ledfx.utils import generate_id
 
@@ -112,6 +112,11 @@ class PlaylistManager:
     def ids(self) -> list[str]:
         """The id of every playlist, in stored order."""
         return list(self._playlists)
+
+    def log_name(self, playlist_id: str) -> str:
+        """The playlist as the log shows it; only its id when it is gone."""
+        playlist = self._core.config.playlists.get(playlist_id)
+        return name_and_id(playlist.name if playlist else None, playlist_id)
 
     def enum_source(self) -> EnumSource:
         """These playlists as the choices of a setting that names one (the
@@ -305,8 +310,8 @@ class PlaylistManager:
             if not remaining:
                 _LOGGER.info(
                     "Playlist %s deleted: its only scene, %s, was deleted",
-                    playlist_id,
-                    scene_id,
+                    name_and_id(playlist.name, playlist_id),
+                    self._core.scenes.log_name(scene_id),
                 )
                 self._remove(playlist_id)
                 continue
@@ -480,10 +485,15 @@ class PlaylistManager:
                 with automated():
                     self._core.scenes.activate(scene_id, save_config_after=False)
         except SafeMode:
-            _LOGGER.debug("Playlist scene %s skipped: safe mode", scene_id)
+            _LOGGER.debug(
+                "Playlist scene %s skipped: safe mode",
+                self._core.scenes.log_name(scene_id),
+            )
         except Exception:
             # Log scene activation errors, but keep the playlist running
-            _LOGGER.exception("Playlist scene %s failed", scene_id)
+            _LOGGER.exception(
+                "Playlist scene %s failed", self._core.scenes.log_name(scene_id)
+            )
 
         # Emit an event that we activated a scene / advanced
         try:
@@ -902,7 +912,9 @@ class PlaylistManager:
             return False
         items = checkpoint.get("runtime_items")
         if not isinstance(items, list) or not items:
-            _LOGGER.warning("Cannot restore playlist %s without runtime items", pid)
+            _LOGGER.warning(
+                "Cannot restore playlist %s without runtime items", self.log_name(pid)
+            )
             return False
         stored = self._core.config.playlists[pid]
         # A checkpoint of an older version doesn't have the playlist.

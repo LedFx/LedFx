@@ -357,7 +357,7 @@ def test_invalid_override_falls_back_to_white_for_gradient_effects() -> None:
     virtual = object.__new__(Virtual)
     virtual._color_override = "not-a-colour"
     virtual._active_effect = MagicMock(spec=GradientEffect)
-    with patch.object(Virtual, "id", "v"):
+    with patch.object(Virtual, "log_name", "v"):
         virtual._apply_color_override_to_effect()
     virtual._active_effect.set_gradient_override.assert_called_once_with("#ffffff")
 
@@ -379,7 +379,7 @@ def test_an_empty_gradient_override_falls_back_to_white() -> None:
     # the render path.
     virtual = object.__new__(Virtual)
     virtual._color_override = "linear-gradient(90deg,)"
-    with patch.object(Virtual, "id", "v"):
+    with patch.object(Virtual, "log_name", "v"):
         assert virtual._valid_color_override() == "#ffffff"
 
 

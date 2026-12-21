@@ -20,7 +20,7 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import Effect, settings_without_virtual
 from ledfx.events import EffectCycleCompleteEvent, Event
-from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
+from ledfx.loop_thread import assert_loop_thread
 
 if TYPE_CHECKING:
     from ledfx.events import Events
@@ -46,7 +46,9 @@ def effect_to_bring_back(virtual: Virtual) -> PreviousEffect | None:
     if not isinstance(effect, Effect):
         return None
     return PreviousEffect(
-        type=effect.type, config=effect.config, runs_unstored=effect.runs_unstored
+        type=effect.type,
+        config=effect.stored_config,
+        runs_unstored=effect.runs_unstored,
     )
 
 
@@ -67,7 +69,7 @@ class TemporaryEffect:
 class TemporaryEffects:
     """The temporary effects running on the virtuals. Loop only: each
     public method raises RuntimeError when called from another thread
-    while the loop runs (assert_loop_thread), except where it says so."""
+    while the loop runs (assert_loop_thread)."""
 
     def __init__(
         self, virtuals: VirtualManager, loop: asyncio.AbstractEventLoop, events: Events
@@ -88,11 +90,8 @@ class TemporaryEffects:
 
     def is_running(self, virtual: Virtual) -> bool:
         """Whether a temporary effect runs on virtual: effects then change
-        with no transition. Loop only, except the call from another thread
-        described at _called_from_another_thread, which reads the answer
-        as it stands."""
-        if not self._called_from_another_thread():
-            assert_loop_thread(self._loop)
+        with no transition. Loop only."""
+        assert_loop_thread(self._loop)
         return self._running_on(virtual) is not None
 
     # ---- changes -------------------------------------------------------
@@ -112,22 +111,8 @@ class TemporaryEffects:
         renewal, while another temporary effect runs, keeps what the first
         one brings back.
 
-        Loop only, except the call from another thread described at
-        _called_from_another_thread, which is handed to the loop."""
-        if self._called_from_another_thread():
-            call_on_loop(
-                self._loop,
-                self.start,
-                virtual,
-                effect,
-                seconds,
-                previous,
-                resume_active,
-            )
-            return
+        Loop only."""
         assert_loop_thread(self._loop)
-        if virtual.active_effect is not effect:
-            return  # replaced again before a handed-over start ran
         running = self._running_on(virtual)
         if running is not None:
             previous = running.previous
@@ -156,15 +141,7 @@ class TemporaryEffects:
     def drop(self, virtual: Virtual) -> None:
         """Forget virtual's temporary effect, bringing nothing back: a
         normal effect replaced it, it was cleared, or the virtual is being
-        removed.
-
-        Loop only, except the call from another thread described at
-        _called_from_another_thread, which is handed to the loop."""
-        if self._called_from_another_thread():
-            call_on_loop(
-                self._loop, self._drop_if_still_running, virtual, virtual.active_effect
-            )
-            return
+        removed. Loop only."""
         assert_loop_thread(self._loop)
         running = self._running_on(virtual)
         if running is not None:
@@ -230,13 +207,6 @@ class TemporaryEffects:
             return
         self._end(temporary)
 
-    def _drop_if_still_running(self, virtual: Virtual, effect: Effect | None) -> None:
-        """A drop handed over from another thread: effect replaced the
-        temporary one there. Drop only if it still runs, so a temporary
-        effect started since is kept."""
-        if virtual.active_effect is effect:
-            self.drop(virtual)
-
     def _end(self, temporary: TemporaryEffect) -> None:
         self._forget(temporary)
         self._virtuals.restore_after_temporary(
@@ -255,13 +225,3 @@ class TemporaryEffects:
         if temporary is None or temporary.virtual is not virtual:
             return None
         return temporary
-
-    def _called_from_another_thread(self) -> bool:
-        """Whether the caller is off the running loop, which only one caller
-        may be: until #2183, NowPlayingService starts effects from Sendspin's
-        own thread and loop when Sendspin reports a new track, so the
-        VirtualManager calls is_running, start and drop from there. They
-        accept that call (start and drop by handing it to the loop); every
-        other call off the loop raises. Remove this once #2183 moves the
-        Sendspin provider onto the loop."""
-        return self._loop.is_running() and not on_loop_thread(self._loop)

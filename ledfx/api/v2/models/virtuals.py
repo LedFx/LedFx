@@ -229,7 +229,7 @@ def current_effect(virtual: "VirtualObject") -> BaseModel | None:
     (which cannot run, so only the config shows it); else None."""
     effect = virtual.active_effect
     if effect is not None and not isinstance(effect, DummyEffect):
-        return effect_state(effect.type, effect.config.as_dict(mode="json"))
+        return effect_state(effect.type, effect.stored_config.as_dict(mode="json"))
     entry = virtual.entry
     if entry is not None and entry.effect is not None:
         state = effect_state(entry.effect.type, entry.effect.config)

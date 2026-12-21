@@ -131,6 +131,19 @@ class NameInUse(InUse):
         )
 
 
+def name_and_id(name: str | None, item_id: str) -> str:
+    """How the log shows a thing: "Kitchen (vrt_7k2m9x4qwe)". The name is for
+    people, and the id finds the thing in config.json and the API. Only the
+    id for a thing whose name is not known, such as one that is gone."""
+    return item_id if name is None else f"{name} ({item_id})"
+
+
+def stored_name_and_id(config: Mapping[str, object], item_id: str) -> str:
+    """name_and_id for a stored config that may not be valid."""
+    name = config.get("name")
+    return name_and_id(name if isinstance(name, str) else None, item_id)
+
+
 def first_free_name(name: str, taken: Iterable[str]) -> str:
     """name, or the first of "name (2)", "name (3)", ... that is not the
     same as any name in taken. For names LedFx picks itself, such as a
