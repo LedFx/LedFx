@@ -74,6 +74,8 @@ async def rename_preset(
     presets for this type has. To change a preset's settings, save a virtual's
     effect under its name.
     """
+    ensure_writable(ledfx)  # safe mode answers before a 409 or a 404
+    ledfx.presets.ensure_not_builtin(effect_type, preset_id)
     ledfx.presets.rename(effect_type, preset_id, body.name)
     return Preset.of(ledfx.presets.get_or_raise(effect_type, preset_id))
 
@@ -83,6 +85,8 @@ async def delete_preset(
     effect_type: TypeId, preset_id: PresetIdParam, ledfx: LedFxDep
 ) -> None:
     """Delete a preset. 409 for a built-in one."""
+    ensure_writable(ledfx)  # safe mode answers before a 409 or a 404
+    ledfx.presets.ensure_not_builtin(effect_type, preset_id)
     ledfx.presets.delete(effect_type, preset_id)
 
 
