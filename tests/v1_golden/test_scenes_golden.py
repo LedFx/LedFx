@@ -155,6 +155,17 @@ SCENARIOS: dict[str, list[Step]] = {
         put("refused", "deactivate"),
         ("GET", BIRD, None),
     ],
+    # The scene's action for matrix is "ignore", or an empty entry in "stopper".
+    "deactivate_ignored": [
+        put("plain", "activate"),
+        put("actions", "deactivate"),
+        ("GET", BIRD, None),
+        ("GET", "/api/virtuals/matrix", None),
+        put("plain", "activate"),
+        put("stopper", "deactivate"),
+        ("GET", BIRD, None),
+        ("GET", "/api/virtuals/matrix", None),
+    ],
     "unknown_virtual": [
         put("ghost", "activate"),
         ("GET", BIRD, None),
