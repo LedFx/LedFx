@@ -1140,11 +1140,12 @@ class AudioInputSource:
         if it is closed, in turn with other stream changes: during a close,
         the subscribe returns at once and the stream opens again once the
         close is done. A stop armed when the last subscriber left is
-        cancelled, on the loop."""
+        cancelled, on the loop: asked for before the open, whose own idle
+        check may arm a new one."""
         self._callbacks.append(callback)
         self._idle_period.next()
-        self._change_stream(self._open_if_wanted)
         call_on_loop(self._ledfx.loop, self._cancel_idle_stop)
+        self._change_stream(self._open_if_wanted)
 
     def _add_own_callbacks(self, *callbacks: Callable[[], object]) -> None:
         """Register the source's own work on every block, as the analysis

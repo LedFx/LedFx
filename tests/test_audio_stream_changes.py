@@ -625,6 +625,32 @@ def test_an_effect_that_leaves_while_its_queued_open_runs_lets_the_stream_stop(
     assert not AudioInputSource._audio_stream_active
 
 
+def test_an_effect_that_leaves_while_its_subscribe_opens_lets_the_stream_stop(
+    opens: SlowOpens,
+) -> None:
+    """CodeRabbit on #2360, and so before it. An effect subscribes on a
+    render thread and leaves while that opens the stream. The subscribe then
+    cancelled the idle stop the open had just armed, and the stream stayed
+    open with nothing listening."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    opens.blocking = True
+    render_thread = threading.Thread(
+        target=core.audio_service.subscribe, args=(an_effect_callback,), daemon=True
+    )
+    render_thread.start()
+    assert opens.opening.wait(timeout=5)
+
+    core.audio_service.unsubscribe(an_effect_callback)
+    core.loop.run_ready()
+    opens.let_go.set()
+    render_thread.join(timeout=5)
+    core.loop.run_ready()
+    wait_out_the_idle_window(core)
+
+    assert len(opens.devices) == 1
+    assert not AudioInputSource._audio_stream_active
+
+
 class DeviceListChanges:
     """Wraps the core's fire_event: for each device list changed event,
     records how many PortAudio rescans had run when it fired."""
