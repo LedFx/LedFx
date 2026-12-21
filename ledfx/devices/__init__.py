@@ -1170,8 +1170,16 @@ def _no_answer(error: BaseException) -> str:
 
 
 class OddReply(ValueError):
-    """The device answered something else than it should. Its cause is the
-    ValidationError of the answer, which is not one of the user's settings."""
+    """The device answered something else than it should. The ValidationError
+    of the answer, which is not one of the user's settings, is its cause or,
+    when the answer can hold a token, its bad_answer: a traceback quotes the
+    cause. An answer that is not even JSON has neither."""
+
+    def __init__(
+        self, reason: str, *, bad_answer: ValidationError | None = None
+    ) -> None:
+        super().__init__(reason)
+        self.bad_answer = bad_answer
 
 
 class NotPaired(Exception):
