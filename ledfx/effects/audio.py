@@ -40,6 +40,12 @@ except Exception as err:  # noqa: BLE001
 
 import ledfx.api.websocket
 from ledfx.api.websocket import WEB_AUDIO_CLIENTS, WebAudioStream
+from ledfx.audio_inputs import (
+    AudioInput,
+    find_input,
+    find_same_card,
+    list_inputs,
+)
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     EnumSource,
@@ -379,6 +385,7 @@ class AudioInputSource:
         changes = {"audio_device": current_idx}
         if not self._config.audio_device_name:
             changes["audio_device_name"] = current_name
+            changes["audio_device_id"] = self.input_id(current_idx)
 
         if any(getattr(self._config, key) != value for key, value in changes.items()):
             self._set_config(**changes)
@@ -407,6 +414,7 @@ class AudioInputSource:
         it in turn with the other stream changes
         (handle_device_list_change_in_turn).
         """
+        chosen_before = self._find_chosen(self._config.audio_device_name)
         # Stop any active stream and refresh the device list
         was_active = self.refresh_device_list(self._ledfx)
 
@@ -428,7 +436,14 @@ class AudioInputSource:
             preferred_name,
             last_device_idx,
         )
-        found_idx = self.get_device_index_by_name(preferred_name)
+        same_card = None
+        if chosen_before is not None:
+            same_card = find_same_card(self.inputs(), chosen_before)
+        if same_card is None:
+            found_idx = self._index_of_chosen(preferred_name)
+        else:
+            found_idx = same_card.index
+            self._set_config(audio_device_id=same_card.id)
 
         if found_idx == -1:
             # For Sendspin virtual devices, never silently switch to a real
@@ -665,6 +680,50 @@ class AudioInputSource:
         devices = AudioInputSource.input_devices()
         return devices.get(index, "")
 
+    @staticmethod
+    def inputs() -> tuple[AudioInput, ...]:
+        """The input devices with their ids. Safe from any thread."""
+        return list_inputs(AudioInputSource.input_devices())
+
+    @staticmethod
+    def input_id(index: int) -> str | None:
+        """The id of the input with this index now, or None."""
+        for audio_input in AudioInputSource.inputs():
+            if audio_input.index == index:
+                return audio_input.id
+        return None
+
+    @staticmethod
+    def find_stored_input(
+        full_name: str, id: str | None, index: int | None
+    ) -> AudioInput | None:
+        """The input stored with this name, id and index, if it is there
+        (find_input), or else one whose name contains the stored one: a host
+        API can cut names short."""
+        if not full_name:
+            return None
+        inputs = AudioInputSource.inputs()
+        found = find_input(inputs, full_name, id, index)
+        if found is not None:
+            return found
+        partial_index = AudioInputSource.get_device_index_by_name(full_name)
+        for audio_input in inputs:
+            if audio_input.index == partial_index:
+                return audio_input
+        return None
+
+    def _find_chosen(self, full_name: str) -> AudioInput | None:
+        """The input with this name, if it is there now. The stored id tells
+        inputs with the same name apart."""
+        return self.find_stored_input(
+            full_name, self._config.audio_device_id, self._config.audio_device
+        )
+
+    def _index_of_chosen(self, full_name: str) -> int:
+        """The index the input with this name has now, or -1."""
+        found = self._find_chosen(full_name)
+        return -1 if found is None else found.index
+
     def __init__(self, ledfx, config, silence_observer: SilenceObserver):
         self._ledfx = ledfx
         # Told each sample's volume and a Sendspin stream's playback: the
@@ -706,10 +765,9 @@ class AudioInputSource:
         Called at startup/config-update to handle index drift across restarts.
 
         Resolution order:
-        1. Name match at saved index (fast path, no drift)
-        2. Name match at different index (drift detected, update index)
-        3. No name stored (legacy config) — use index as-is
-        4. Name not found — fall through to existing index/default logic
+        1. No name stored (legacy config) — use index as-is
+        2. The stored input (find_stored_input) — update the index if it moved
+        3. Not found — fall through to existing index/default logic
         """
         saved_name = self._config.audio_device_name
         saved_idx = self._config.audio_device
@@ -718,19 +776,18 @@ class AudioInputSource:
             # No name stored (legacy config or first run) — use index as-is
             return
 
-        devices = self.input_devices()
+        found_idx = self._index_of_chosen(saved_name)
+        if found_idx != -1 and not self._config.audio_device_id:
+            # A config from before the ids. It is saved with the next change.
+            self._set_config(audio_device_id=self.input_id(found_idx))
 
-        # Fast path: saved index exists and name matches
-        if saved_idx in devices and devices[saved_idx] == saved_name:
+        if found_idx == saved_idx:
             _LOGGER.debug(
                 "Audio device '%s' confirmed at index %s",
                 saved_name,
                 saved_idx,
             )
             return
-
-        # Name-based search (index has drifted)
-        found_idx = self.get_device_index_by_name(saved_name)
 
         if found_idx != -1:
             _LOGGER.info(
@@ -806,6 +863,7 @@ class AudioInputSource:
                 config["audio_device_name"] = self.input_devices().get(
                     config["audio_device"], ""
                 )
+                config["audio_device_id"] = self.input_id(config["audio_device"])
         new_config = AudioConfig.model_validate(config, context=RUNTIME_CONTEXT)
 
         device_changing = False
@@ -946,7 +1004,7 @@ class AudioInputSource:
             # Web audio devices follow PortAudio's in the list, and any saved
             # index moves when PortAudio starts after LedFx: go by the name,
             # keeping the saved index when the name is not listed.
-            named_idx = self.get_device_index_by_name(configured_name)
+            named_idx = self._index_of_chosen(configured_name)
             if named_idx != -1:
                 device_idx = named_idx
 
@@ -1469,7 +1527,7 @@ class AudioInputSource:
             self.deactivate()
 
     @staticmethod
-    def get_device_index_by_name(device_name: str):
+    def get_device_index_by_name(device_name: str) -> int:
         """
         Find device index by name string.
         Tries exact match first, then falls back to partial match since

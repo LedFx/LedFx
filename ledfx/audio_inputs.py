@@ -77,8 +77,22 @@ def list_inputs(names: Mapping[int, str]) -> tuple[AudioInput, ...]:
     return tuple(inputs)
 
 
+def find_same_card(
+    inputs: Sequence[AudioInput], before: AudioInput
+) -> AudioInput | None:
+    """The sound card that was listed as before and is still plugged in, or
+    None, also for any other kind of input. It keeps its card number while
+    LedFx runs. Its id can change: that counts the equal cards."""
+    if recognised_name(before.full_name) == before.full_name:
+        return None
+    for candidate in inputs:
+        if candidate.full_name == before.full_name:
+            return candidate
+    return None
+
+
 def find_input(
-    inputs: Sequence[AudioInput], full_name: str, id: str, index: int | None
+    inputs: Sequence[AudioInput], full_name: str, id: str | None, index: int | None
 ) -> AudioInput | None:
     """The input that was stored with this name, id and index, or None.
 

@@ -99,7 +99,7 @@ def test_a_card_is_found_when_another_has_its_old_number() -> None:
 
 def test_without_an_id_the_index_decides_between_equal_names() -> None:
     name = "Windows WASAPI: USB Microphone"
-    found = find_input(list_inputs({0: name, 4: name}), name, "", index=4)
+    found = find_input(list_inputs({0: name, 4: name}), name, None, index=4)
     assert found is not None
     assert found.index == 4
 
@@ -114,4 +114,4 @@ def test_an_id_of_another_name_is_ignored() -> None:
 
 def test_an_input_that_is_gone_is_not_found() -> None:
     inputs = list_inputs({0: "MME: Line in"})
-    assert find_input(inputs, "MME: Microphone", "", index=0) is None
+    assert find_input(inputs, "MME: Microphone", None, index=0) is None

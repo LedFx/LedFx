@@ -52,6 +52,7 @@ EFFECT_CONFIGS = (
 )
 
 NOT_AN_ID_OF_OURS = {
+    "audio.audio_device_id": "a sound card's, worked out from its name",
     "audio.audio_device_name": "a sound card",
     "instance_id": "this LedFx, for Sendspin",
     "melbank_collection.*.id": "nothing names a melbank",

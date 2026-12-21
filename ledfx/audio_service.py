@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
+from ledfx.audio_inputs import AudioInput, input_id
 from ledfx.effects.audio import (
     SENDSPIN_ONLY,
     AudioAnalysisSource,
@@ -273,6 +274,7 @@ class AudioService:
                 update={
                     "audio_device": device_index,
                     "audio_device_name": self.device_name(device_index),
+                    "audio_device_id": self.device_id(device_index),
                 }
             )
             handed = self._store_audio_config(selected)
@@ -370,6 +372,38 @@ class AudioService:
         """The name stored with a device index: the name of the input device
         with that index now, or "" when there is none."""
         return AudioInputSource.input_devices().get(index, "")
+
+    @staticmethod
+    def device_id(index: int) -> str | None:
+        """The id stored with a device index: the id of the input device with
+        that index now, or None when there is none."""
+        return AudioInputSource.input_id(index)
+
+    @staticmethod
+    def input_by_id(id: str, *, loc: tuple[str | int, ...] = ()) -> AudioInput:
+        """The input with this id. Raises Invalid, at loc, when it isn't
+        there now."""
+        for audio_input in AudioInputSource.inputs():
+            if audio_input.id == id:
+                return audio_input
+        raise Invalid(f"No audio input has the id '{id}'", loc=loc)
+
+    def chosen_input_id(self) -> str | None:
+        """The id of the chosen input, whether or not it is there now, or
+        None when none is chosen. A config from before the ids has only a
+        name, or only an index."""
+        audio = self._core.config.audio
+        if not audio.audio_device_name:
+            # With only Sendspin, only a name selects a server.
+            if SENDSPIN_ONLY or audio.audio_device is None:
+                return None
+            return self.device_id(audio.audio_device)
+        found = AudioInputSource.find_stored_input(
+            audio.audio_device_name, audio.audio_device_id, audio.audio_device
+        )
+        if found is not None:
+            return found.id
+        return audio.audio_device_id or input_id(audio.audio_device_name)
 
     async def close(self) -> None:
         """Close the stream for good: LedFx is stopping. Loop only: the stop
