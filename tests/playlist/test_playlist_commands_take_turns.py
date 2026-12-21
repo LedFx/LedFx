@@ -2,6 +2,7 @@
 plays the running playlist, and none is left after a stop."""
 
 import asyncio
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -99,3 +100,22 @@ async def test_two_playlists_created_during_a_stop_both_stay() -> None:
     stored = {pid: p["name"] for pid, p in manager.list_playlists().items()}
     assert (first["id"], second["id"]) == ("set-a", "set-a-1")
     assert stored == {"running": "running", "set-a": "Set A!", "set-a-1": "Set A?"}
+
+
+async def test_a_runner_that_failed_does_not_block_the_next_command(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    manager = await manager_with_playlists("a")
+    with monkeypatch.context() as failing:
+        failing.setattr(
+            manager, "_get_timing_for_playlist", MagicMock(side_effect=ValueError)
+        )
+        await manager.start("a")
+        await asyncio.sleep(0)
+
+    await manager.stop()
+
+    assert "Playlist runner failed" in caplog.text
+    assert await manager.start("a")
+    assert len(running_tasks()) == 1
+    await manager.stop()

@@ -218,7 +218,9 @@ class PlaylistManager:
             p = dict(playlist)  # work on a shallow copy
             if not p.get("id"):
                 if not isinstance(p.get("name"), str):
-                    raise ValueError("Playlist must include 'id' or 'name' when creating")
+                    raise ValueError(
+                        "Playlist must include 'id' or 'name' when creating"
+                    )
                 base = generate_id(p["name"])
                 new_id = base
                 idx = 1
@@ -455,6 +457,20 @@ class PlaylistManager:
             if self._task and self._task.done():
                 self._task = None
 
+    async def _end_runner(self) -> None:
+        """Cancel the runner, if there is one, and wait until it has ended. One
+        that failed is logged, and does not fail the command that ends it."""
+        runner, self._task = self._task, None
+        if runner is None:
+            return
+        runner.cancel()
+        try:
+            await runner
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            _LOGGER.exception("Playlist runner failed")
+
     async def start(
         self, pid: str, mode: str | None = None, timing: dict | None = None
     ) -> bool:
@@ -580,14 +596,7 @@ class PlaylistManager:
         self._paused = False
         self._pause_event.set()
 
-        # cancel any running task
-        if self._task:
-            self._task.cancel()
-            try:
-                await self._task
-            except asyncio.CancelledError:
-                pass
-            self._task = None
+        await self._end_runner()
 
         # Snapshot timing values before clearing them for event emission
         effective_duration_ms = self._item_effective_duration_ms
@@ -627,14 +636,8 @@ class PlaylistManager:
             return False
         self._paused = True
         self._pause_event.clear()
-        # Cancel current runner so it doesn't advance while paused
-        if self._task:
-            self._task.cancel()
-            try:
-                await self._task
-            except asyncio.CancelledError:
-                pass
-            self._task = None
+        # End the current runner so it doesn't advance while paused
+        await self._end_runner()
         # compute remaining_ms eagerly if we have an active item running
         try:
             if self._item_start_ts and self._item_effective_duration_ms:
@@ -805,12 +808,7 @@ class PlaylistManager:
         self._active_index = (self._active_index + direction) % len(self._order)
 
         # Restart runner to pick up new index immediately
-        if self._task:
-            self._task.cancel()
-            try:
-                await self._task
-            except asyncio.CancelledError:
-                pass
+        await self._end_runner()
         self._task = asyncio.create_task(self._runner(self._active_playlist_id))
         return True
 
