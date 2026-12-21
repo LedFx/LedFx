@@ -231,7 +231,12 @@ class Texter2d(Twod, GradientEffect):
         self.scroll_velocity = (self.base_speed, 0.0 if self.scrolls_right else 0.5)
 
         space = self.sentence.space_block.w_width
-        words = self.sentence.words_left_to_right()
+        # Right to Left keeps the order it had before the text could move right.
+        words = (
+            self.sentence.words_left_to_right()
+            if self.scrolls_right
+            else self.sentence.wordblocks
+        )
         width = sum(word.w_width + space for word in words) - space
 
         if self.base_speed == 0:

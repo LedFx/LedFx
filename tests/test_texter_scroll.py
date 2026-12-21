@@ -62,6 +62,21 @@ def test_text_can_move_right(ledfx: MagicMock, sound_reactive: bool) -> None:
 
 
 @pytest.mark.parametrize("config", [{}, LEFT_TO_RIGHT])
+def test_the_bass_speeds_the_text_up_with_option_1(
+    ledfx: MagicMock, config: dict[str, object]
+) -> None:
+    def moved(bass: float) -> float:
+        texter = _texter(ledfx, text="one", option_1=True, **config)
+        start = _positions(texter)["one"]
+        texter.lows_impulse = bass
+        texter.side_scroll_func()
+        texter.sentence.update(0.1)
+        return _positions(texter)["one"] - start
+
+    assert moved(0.5) == pytest.approx(1.5 * moved(0))
+
+
+@pytest.mark.parametrize("config", [{}, LEFT_TO_RIGHT])
 def test_a_cycle_ends_once_all_text_has_left(
     ledfx: MagicMock, config: dict[str, object]
 ) -> None:
@@ -85,12 +100,24 @@ def test_a_cycle_ends_once_all_text_has_left(
     assert _positions(texter) == start  # ready to scroll through again
 
 
-@pytest.mark.parametrize("config", [{}, LEFT_TO_RIGHT, {"speed_option_1": 0}])
-def test_hebrew_words_stand_from_right_to_left(
-    ledfx: MagicMock, config: dict[str, object]
+@pytest.mark.parametrize("speed", [0, 1])
+def test_hebrew_words_stand_from_right_to_left_when_moving_right(
+    ledfx: MagicMock, speed: int
 ) -> None:
-    positions = _positions(_texter(ledfx, text="שלום עולם", **config))
+    texter = _texter(ledfx, text="שלום עולם", speed_option_1=speed, **LEFT_TO_RIGHT)
+    positions = _positions(texter)
     assert positions["שלום"] > positions["עולם"]
+
+
+@pytest.mark.parametrize("speed", [0, 1])
+def test_right_to_left_keeps_the_words_in_their_old_order(
+    ledfx: MagicMock, speed: int
+) -> None:
+    """The fonts have no Hebrew letters: the title is all there is to read."""
+    texter = _texter(ledfx, text="שלום - Live in Paris", speed_option_1=speed)
+    positions = _positions(texter)
+    in_order = ["שלום", "-", "Live", "in", "Paris"]
+    assert sorted(positions, key=positions.__getitem__) == in_order
 
 
 @pytest.mark.parametrize("config", [{}, LEFT_TO_RIGHT])
