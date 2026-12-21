@@ -98,6 +98,38 @@ def test_a_saved_trigger_is_kept(tmp_path: Path, stored: str) -> None:
     assert effect.config.bass_strobe_trigger == stored
 
 
+def test_an_effect_the_silence_scene_put_aside_keeps_the_volume_beat(
+    tmp_path: Path,
+) -> None:
+    """LedFx was updated while the silence scene showed: the effect it brings
+    back when the sound returns is in its own file, not in config.json."""
+
+    def put_aside(effect_type: str, **config: object) -> dict[str, object]:
+        return {"active": True, "effect_type": effect_type, "effect_config": config}
+
+    (tmp_path / "config.json").write_text(json.dumps({"schema_version": 5}))
+    recovery = tmp_path / "silence_scene_recovery.json"
+    snapshot: dict[str, object] = {
+        "version": 1,
+        "virtuals": {
+            "old": put_aside("real_strobe", strobe_width=48),
+            "chosen": put_aside("real_strobe", bass_strobe_trigger="kick"),
+            "other": put_aside("singleColor"),
+        },
+    }
+    recovery.write_text(json.dumps(snapshot))
+
+    assert ConfigStore.load(str(tmp_path)).error is None
+
+    assert json.loads(recovery.read_text())["virtuals"] == {
+        "old": put_aside(
+            "real_strobe", strobe_width=48, bass_strobe_trigger="volume beat"
+        ),
+        "chosen": put_aside("real_strobe", bass_strobe_trigger="kick"),
+        "other": put_aside("singleColor"),
+    }
+
+
 @pytest.mark.parametrize(("choice", "accessor"), TRIGGER_ACCESSORS.items())
 def test_bass_strobe_fires_on_its_trigger_only(choice: str, accessor: str) -> None:
     # The percussive strobe listens to something else, which never fires.
