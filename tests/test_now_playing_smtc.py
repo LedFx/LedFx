@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import sys
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -797,3 +798,62 @@ class TestPositionNow:
         position, _, playing = provider._read_timing_blocking(session("PAUSED"))
         assert playing is False
         assert position == 10.0
+
+
+class TestReadsThatHang:
+    """A WinRT call may never return. LedFx's stop waits for the executor's
+    threads, so the reads may not run there."""
+
+    async def test_they_leave_one_daemon_thread_and_no_more(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            "ledfx.nowplaying.providers.smtc._TIMING_READ_TIMEOUT", 0.05
+        )
+        returns = threading.Event()
+        threads: list[threading.Thread] = []
+
+        def hang() -> None:
+            threads.append(threading.current_thread())
+            returns.wait(30)
+
+        session = MagicMock(source_app_user_model_id="player")
+        session.get_timeline_properties.side_effect = hang
+        try:
+            for _ in range(3):  # events keep coming
+                assert await provider._read_timing(session) == (None, None, None)
+            assert [thread.daemon for thread in threads] == [True]
+
+            other = MagicMock(source_app_user_model_id="other player")
+            other.get_timeline_properties.return_value.end_time.total_seconds = lambda: (
+                9
+            )
+            assert (await provider._read_timing(other))[1] == 9
+        finally:
+            returns.set()
+        threads[0].join(5)
+
+        session.get_timeline_properties.side_effect = None
+        await provider._read_timing(session)
+        assert session.get_timeline_properties.call_count == 2
+
+    async def test_a_cover_that_hangs_is_looked_up(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            "ledfx.nowplaying.providers.smtc._ARTWORK_READ_TIMEOUT", 0.05
+        )
+        returns = threading.Event()
+        threads: list[threading.Thread] = []
+
+        def hang(props: object) -> None:
+            threads.append(threading.current_thread())
+            returns.wait(30)
+
+        monkeypatch.setattr(provider, "_read_thumbnail_blocking", hang)
+        provider._session = MagicMock(source_app_user_model_id="player")
+        try:
+            assert await provider._read_thumbnail(MagicMock()) == (None, None)
+            assert [thread.daemon for thread in threads] == [True]
+        finally:
+            returns.set()

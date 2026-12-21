@@ -10,14 +10,17 @@ import asyncio
 import functools
 import logging
 import sys
+import threading
+from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
     call_on_loop,
     log_failure_of,
+    on_a_daemon_thread,
     start_on_loop,
 )
 from ledfx.nowplaying.album_art.resolver import prepare_off_the_loop
@@ -36,6 +39,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 SOURCE_ID = "smtc"
+
+_T = TypeVar("_T")
 
 # Bounds for WinRT calls that can stall in ways asyncio alone cannot interrupt.
 # Generous rather than tight: blowing one of these costs a bonus (artwork,
@@ -88,9 +93,19 @@ def _looks_like_a_cover(artwork: ArtworkReference) -> bool:
     return 0.8 <= artwork.width / artwork.height <= 1.25
 
 
+def _app_of(session: "Session") -> str:
+    """The app that a session belongs to, as Windows names it."""
+    try:
+        return session.source_app_user_model_id or "<unknown>"
+    except Exception:  # noqa: BLE001
+        return "<unknown>"
+
+
 class SMTCNowPlayingProvider:
     def __init__(self, ledfx):
         self._ledfx = ledfx
+        # By app: whether its read that took too long has ended since.
+        self._slow_reads: dict[str, threading.Event] = {}
         self._loop = None
         # stop() starts a new one: a session change from before it is dropped.
         self._listening = Generation()
@@ -285,11 +300,7 @@ class SMTCNowPlayingProvider:
         if current is None:
             return None
 
-        try:
-            app_id = current.source_app_user_model_id or "<unknown>"
-        except Exception:  # noqa: BLE001
-            app_id = "<unknown>"
-
+        app_id = _app_of(current)
         if not await self._looks_like_music(current, app_id):
             return None
 
@@ -371,8 +382,7 @@ class SMTCNowPlayingProvider:
 
     def _request_timing_push(self):
         # Coalesce. Timeline events fire as position advances, and every read
-        # takes a worker thread that a stalled WinRT call never hands back, so
-        # keep one read in flight and remember that another event came in. The
+        # takes a thread, so keep one read in flight and remember that another event came in. The
         # trailing read means the last event (often a pause) is never lost.
         # Runs on the loop, so the flag needs no lock.
         if self._timing_task is not None and not self._timing_task.done():
@@ -546,9 +556,10 @@ class SMTCNowPlayingProvider:
             # WinRT stream calls directly on LedFx's running loop stalls
             # indefinitely - not even asyncio.wait_for can interrupt it - while
             # the identical code completes instantly under a fresh asyncio.run.
-            return await asyncio.wait_for(
-                asyncio.to_thread(self._read_thumbnail_blocking, props),
-                timeout=_ARTWORK_READ_TIMEOUT,
+            return await self._read_in_time(
+                self._session,
+                functools.partial(self._read_thumbnail_blocking, props),
+                _ARTWORK_READ_TIMEOUT,
             )
         except TimeoutError:
             _LOGGER.warning(
@@ -645,10 +656,14 @@ class SMTCNowPlayingProvider:
         ``session`` defaults to the attached one; selection passes a candidate
         it has not attached to yet.
         """
+        session = session if session is not None else self._session
+        if session is None:
+            return None, None, None
         try:
-            return await asyncio.wait_for(
-                asyncio.to_thread(self._read_timing_blocking, session),
-                timeout=_TIMING_READ_TIMEOUT,
+            return await self._read_in_time(
+                session,
+                functools.partial(self._read_timing_blocking, session),
+                _TIMING_READ_TIMEOUT,
             )
         except TimeoutError:
             _LOGGER.warning("SMTC: timed out reading playback timing")
@@ -656,6 +671,33 @@ class SMTCNowPlayingProvider:
         except Exception:
             _LOGGER.debug("SMTC: timing unavailable", exc_info=True)
             return None, None, None
+
+    async def _read_in_time(
+        self, session: "Session", read: Callable[[], _T], timeout: float
+    ) -> _T:
+        """read() on a thread of its own, as a stalled WinRT call may never
+        hand it back. Raises TimeoutError after timeout seconds, and at once
+        while an earlier read of the same app still hangs: events keep coming,
+        and each would leave one more thread behind."""
+        app_id = _app_of(session)
+        slow_read = self._slow_reads.get(app_id)
+        if slow_read is not None and not slow_read.is_set():
+            raise TimeoutError
+        ended = threading.Event()
+
+        def read_and_tell() -> _T:
+            try:
+                return read()
+            finally:
+                ended.set()
+
+        try:
+            return await asyncio.wait_for(
+                on_a_daemon_thread(read_and_tell, "SMTC"), timeout
+            )
+        except TimeoutError:
+            self._slow_reads[app_id] = ended
+            raise
 
     def _read_timing_blocking(self, session: "Session | None" = None):
         """Best-effort playback timing from the session we already hold.

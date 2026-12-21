@@ -10,6 +10,7 @@ import functools
 import logging
 import threading
 from collections.abc import Awaitable, Callable, Coroutine
+from concurrent.futures import Future
 from contextlib import AbstractContextManager
 from typing import TypeVar, TypeVarTuple
 
@@ -68,6 +69,35 @@ def off_the_loop(
         return
     name = getattr(work, "__name__", "work").strip("_")
     threading.Thread(target=work, args=args, name=name, daemon=True).start()
+
+
+async def on_a_daemon_thread(work: Callable[[], _Result], name: str) -> _Result:
+    """``work()`` on a daemon thread of its own, awaited: asyncio.to_thread for
+    a call that may never return. LedFx's stop waits for the executor's
+    threads, but not for this one. A cancelled caller is free at once, and the
+    thread ends by itself, if it does."""
+    loop = asyncio.get_running_loop()
+    done: asyncio.Future[_Result] = loop.create_future()
+
+    def finish(outcome: Future[_Result]) -> None:
+        if done.cancelled():
+            return
+        error = outcome.exception()
+        if error is not None:
+            done.set_exception(error)
+        else:
+            done.set_result(outcome.result())
+
+    def run() -> None:
+        outcome: Future[_Result] = Future()
+        try:
+            outcome.set_result(work())
+        except Exception as exc:  # noqa: BLE001 - raised in the caller
+            outcome.set_exception(exc)
+        call_on_loop(loop, finish, outcome)
+
+    threading.Thread(target=run, daemon=True, name=name).start()
+    return await done
 
 
 def call_on_loop(
