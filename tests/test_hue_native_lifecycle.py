@@ -19,7 +19,7 @@ from ledfx_senders.frames import Frame
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.core import LedFxCore
 from ledfx.devices import DeviceManager
-from ledfx.devices.hue import HueDevice
+from ledfx.devices.hue import HueDevice, _order_by_position
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.log_queue import LogQueue
 from ledfx.virtuals import Virtual
@@ -127,6 +127,8 @@ class FakeBridge:
         self.channel_ids = [7, 12]
         # The y position the zone reports for each channel.
         self.channel_position: object = 0
+        # A whole position for a channel, in place of the y one above.
+        self.channel_positions: dict[int, dict[str, object]] = {}
         self.requests: list[BridgeRequest] = []
         # How many zone stops fail (time out) before one succeeds.
         self.failing_stops = 0
@@ -248,7 +250,9 @@ class FakeBridge:
             channels = [
                 {
                     "channel_id": channel,
-                    "position": {"x": 0, "y": self.channel_position, "z": 0},
+                    "position": self.channel_positions.get(
+                        channel, {"x": 0, "y": self.channel_position, "z": 0}
+                    ),
                 }
                 for channel in self.channel_ids
             ]
@@ -799,7 +803,9 @@ async def test_bridge_errors_do_not_log_credentials(
     assert "secret-user" not in caplog.text
 
 
-@pytest.mark.parametrize("bad", [None, "1.5", True, float("nan"), float("inf")])
+@pytest.mark.parametrize(
+    "bad", [None, "1.5", True, float("nan"), float("inf"), 10**309]
+)
 async def test_a_zone_with_a_non_numeric_channel_position_does_not_stream(
     bridge: FakeBridge,
     senders: FakeSenders,
@@ -816,6 +822,23 @@ async def test_a_zone_with_a_non_numeric_channel_position_does_not_stream(
     assert "start" not in bridge.actions()
     assert senders.built == []
     assert not device.online
+    await device.async_shutdown()
+
+
+@pytest.mark.parametrize("axis", ["x", "y", "z"])
+async def test_a_non_numeric_position_on_any_axis_does_not_stream(
+    bridge: FakeBridge,
+    senders: FakeSenders,
+    caplog: pytest.LogCaptureFixture,
+    axis: str,
+) -> None:
+    bridge.channel_positions = {7: {"x": 0, "y": 0, "z": 0, axis: float("nan")}}
+    device = HueDevice(device_context(), config(entertainment_id=None))
+    with caplog.at_level(logging.WARNING):
+        device.activate()
+        await settle(device)
+    assert "did not answer its discovery" in caplog.text
+    assert senders.built == []
     await device.async_shutdown()
 
 
@@ -1180,5 +1203,344 @@ async def test_a_keepalive_that_fails_unexpectedly_reopens_the_stream(
     assert senders.built[0].closed
     assert streaming_to(device, senders) is senders.built[1]
     assert "a bug" in caplog.text
+    device.deactivate()
+    await settle(device)
+
+
+# Entertainment-area positions as the bridge reports them, keyed by channel id.
+# Channels are numbered in the order lights were added, not by layout.
+POSITIONS = {
+    "0": [0.8, 0.0, 0.0],  # right
+    "1": [-0.8, 0.0, 0.0],  # left
+    "2": [0.0, 0.5, 0.0],  # middle, further along y
+    "3": [0.0, -0.5, 0.0],  # middle, nearer along y
+}
+WITHOUT_CHANNEL_2 = {k: v for k, v in POSITIONS.items() if k != "2"}
+
+
+def channel_order(**changes: object) -> tuple[int, ...]:
+    four_lights: dict[str, object] = {
+        "pixel_count": 4,
+        "channel_ids": [0, 1, 2, 3],
+        "pixel_lights": POSITIONS,
+    }
+    device = HueDevice(MagicMock(), config(**(four_lights | changes)))
+    return device._channel_ids()
+
+
+NEW_DEVICE = {"name": "Hue", "ip_address": "127.0.0.1", "group_name": "Room"}
+
+
+def test_new_devices_default_to_position_order() -> None:
+    assert HueDevice.Config.model_validate(NEW_DEVICE).pixel_order == "position"
+
+
+def test_existing_zones_keep_channel_order_on_upgrade() -> None:
+    # A device saved before pixel_order existed has an entertainment_id but no
+    # pixel_order: it must keep the bridge order it has always streamed in.
+    assert channel_order() == (0, 1, 2, 3)
+    saved = HueDevice.Config.model_validate(
+        {**NEW_DEVICE, "entertainment_id": ZONE, "pixel_lights": POSITIONS}
+    )
+    assert saved.pixel_order == "channel"
+    # Once saved, the choice is explicit and survives a reload unchanged.
+    assert HueDevice.Config.model_validate(saved.as_dict()).pixel_order == "channel"
+
+
+@pytest.mark.parametrize("choice", ["channel", "position"])
+def test_explicit_pixel_order_always_wins(choice: str) -> None:
+    for data in (NEW_DEVICE, {**NEW_DEVICE, "entertainment_id": ZONE}):
+        assert (
+            HueDevice.Config.model_validate({**data, "pixel_order": choice}).pixel_order
+            == choice
+        )
+
+
+async def test_new_device_keeps_position_order_after_discovery() -> None:
+    # Discovery stores entertainment_id on a brand-new device; that must not
+    # flip it to channel order, because pixel_order is already set by then.
+    device = HueDevice(device_context(), HueDevice.Config.model_validate(NEW_DEVICE))
+    device.update_config(
+        {
+            "entertainment_id": ZONE,
+            "pixel_count": 4,
+            "channel_ids": [0, 1, 2, 3],
+            "pixel_lights": POSITIONS,
+        }
+    )
+    assert device.config.pixel_order == "position"
+    assert device._channel_ids() == (1, 3, 2, 0)
+    await device.async_shutdown()
+
+
+async def test_a_new_hue_streams_its_discovered_lights_by_position(
+    bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    # Discovery from the bridge, end to end: channel 7 is on the right and
+    # channel 12 on the left, so the stream sends 12 first.
+    bridge.channel_positions = {
+        7: {"x": 0.5, "y": 0, "z": 0},
+        12: {"x": -0.5, "y": 0, "z": 0},
+    }
+    device = HueDevice(device_context(), config(entertainment_id=None))
+    assert device.config.pixel_order == "position"
+    device.activate()
+    await settle(device)
+    assert device.config.as_dict()["entertainment_id"] == ZONE
+    assert device.config.pixel_order == "position"
+    assert senders.channel_ids == [(12, 7)]
+    device.deactivate()
+    await settle(device)
+    await device.async_shutdown()
+
+
+async def test_partial_update_keeps_channel_order_on_upgraded_device() -> None:
+    # An upgraded device has no stored pixel_order. update_config merges a
+    # partial change onto the stored config, so an unrelated key must not
+    # re-derive the order and move the device off its bridge order.
+    device = HueDevice(
+        device_context(),
+        HueDevice.Config.model_validate(
+            {
+                **NEW_DEVICE,
+                "entertainment_id": ZONE,
+                "pixel_count": 4,
+                "channel_ids": [0, 1, 2, 3],
+                "pixel_lights": POSITIONS,
+            }
+        ),
+    )
+    assert device.config.pixel_order == "channel"
+    device.update_config({"udp_port": 2101})
+    assert device.config.udp_port == 2101
+    assert device.config.pixel_order == "channel"
+    assert device._channel_ids() == (0, 1, 2, 3)
+    await device.async_shutdown()
+
+
+@pytest.mark.parametrize("entertainment_id", [None, ""])
+def test_unpaired_devices_default_to_position_order(
+    entertainment_id: str | None,
+) -> None:
+    # A device that never discovered a zone has no working order to preserve,
+    # so an empty entertainment_id must not count as an upgraded device.
+    saved = HueDevice.Config.model_validate(
+        {**NEW_DEVICE, "entertainment_id": entertainment_id}
+    )
+    assert saved.pixel_order == "position"
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected_order", "expected_channels"),
+    [
+        # Saved before pixel_order existed: stays on bridge order.
+        ({"entertainment_id": ZONE}, "channel", (0, 1, 2, 3)),
+        # Saved with an explicit choice: kept.
+        (
+            {"entertainment_id": ZONE, "pixel_order": "position"},
+            "position",
+            (1, 3, 2, 0),
+        ),
+        ({"entertainment_id": ZONE, "pixel_order": "channel"}, "channel", (0, 1, 2, 3)),
+        # Added but never paired: sorts by position.
+        ({}, "position", (1, 3, 2, 0)),
+    ],
+)
+async def test_saved_devices_load_through_the_registry_with_their_order(
+    stored: dict[str, object],
+    expected_order: str,
+    expected_channels: tuple[int, ...],
+) -> None:
+    # The startup path: a raw config.json device entry goes through the real
+    # manager (DeviceEntry -> DeviceManager.create_from_config -> create).
+    entry = {
+        "id": "hue-room",
+        "type": "hue",
+        "config": {
+            **NEW_DEVICE,
+            "pixel_count": 4,
+            "channel_ids": [0, 1, 2, 3],
+            "pixel_lights": POSITIONS,
+            **stored,
+        },
+    }
+    core = fake_ledfx({"devices": [entry]})
+    core.loop = asyncio.get_running_loop()
+    core.thread_executor = None
+    core.devices = registry = DeviceManager(core, context_of_core(core))
+    registry.create_from_config(core.config.devices)
+
+    device = registry.get_device("hue-room")
+    assert isinstance(device, HueDevice)
+    assert device.config.pixel_order == expected_order
+    assert device._channel_ids() == expected_channels
+    await DeviceManager.async_shutdown_devices(registry)
+
+
+def test_position_order_sorts_left_to_right_then_by_depth() -> None:
+    assert channel_order(pixel_order="position") == (1, 3, 2, 0)
+
+
+def test_position_order_breaks_exact_ties_by_channel() -> None:
+    same = [0.0, 0.0, 0.0]
+    assert channel_order(
+        pixel_order="position",
+        channel_ids=[5, 2, 9],
+        pixel_count=3,
+        pixel_lights={"5": same, "2": same, "9": same},
+    ) == (2, 5, 9)
+
+
+def test_position_order_sorts_by_height_last() -> None:
+    assert channel_order(
+        pixel_order="position",
+        channel_ids=[0, 1],
+        pixel_count=2,
+        pixel_lights={"0": [0.0, 0.0, 1.0], "1": [0.0, 0.0, -1.0]},
+    ) == (1, 0)
+
+
+@pytest.mark.parametrize(
+    "pixel_lights",
+    [
+        None,
+        {"0": [0.8, 0.0, 0.0], "1": [-0.8, 0.0, 0.0]},  # channel 2 missing
+        {**POSITIONS, "2": [0.0, 0.5]},  # wrong arity
+        {**POSITIONS, "2": [0.0, float("nan"), 0.0]},
+    ],
+)
+def test_position_order_keeps_bridge_order_without_usable_positions(
+    pixel_lights: object,
+) -> None:
+    changes: dict[str, object] = {"pixel_order": "position"}
+    if pixel_lights is not None:
+        changes["pixel_lights"] = pixel_lights
+    device = HueDevice(
+        MagicMock(),
+        config(pixel_count=3, channel_ids=[0, 1, 2], **changes),
+    )
+    assert device._channel_ids() == (0, 1, 2)
+
+
+@pytest.mark.parametrize("axis", [0, 1, 2])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_position_order_keeps_bridge_order_for_an_unusable_value_on_any_axis(
+    axis: int, bad: object
+) -> None:
+    point: list[object] = [0.0, 0.5, 0.0]
+    point[axis] = bad
+    assert channel_order(
+        pixel_order="position", pixel_lights={**POSITIONS, "2": point}
+    ) == (0, 1, 2, 3)
+
+
+@pytest.mark.parametrize("axis", [0, 1, 2])
+@pytest.mark.parametrize("bad", [None, "1.5", True, 10**309])
+def test_position_sort_gives_up_on_a_non_number_on_any_axis(
+    axis: int, bad: object
+) -> None:
+    # The config refuses these when it loads (see the next test), so they
+    # reach the sort only through a raw mapping: it still gives up.
+    point: list[object] = [0.0, 0.5, 0.0]
+    point[axis] = bad
+    assert _order_by_position((0, 1, 2, 3), {**POSITIONS, "2": point}) is None
+
+
+@pytest.mark.parametrize("bad", [None, "1.5", True, 10**309])
+def test_the_config_refuses_a_position_that_is_not_a_number(bad: object) -> None:
+    # Without strict floats, true would load as 1.0 and "1.5" as 1.5, and be
+    # sorted as coordinates.
+    with pytest.raises(ValueError):
+        config(
+            pixel_order="position",
+            pixel_lights={"7": [bad, 0.0, 0.0], "12": [0.0, 0.0, 0.0]},
+        )
+
+
+@pytest.mark.parametrize("point", [[True, 0.0, 0.0], "0,0,0", None])
+def test_position_sort_gives_up_on_a_malformed_point(point: object) -> None:
+    assert _order_by_position((0, 1, 2, 3), {**POSITIONS, "2": point}) is None
+
+
+def test_position_order_fallback_warns_once_per_device(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = HueDevice(
+        MagicMock(),
+        config(
+            pixel_count=4,
+            channel_ids=[0, 1, 2, 3],
+            pixel_lights=WITHOUT_CHANNEL_2,
+            pixel_order="position",
+        ),
+    )
+    with caplog.at_level("WARNING", logger="ledfx.devices.hue"):
+        assert device._channel_ids() == (0, 1, 2, 3)
+        assert device._channel_ids() == (0, 1, 2, 3)
+    warnings = [r for r in caplog.records if "no usable light positions" in r.message]
+    assert len(warnings) == 1
+
+
+@pytest.mark.parametrize(
+    ("pixel_order", "pixel_lights"),
+    [("position", POSITIONS), ("channel", WITHOUT_CHANNEL_2)],
+)
+def test_no_fallback_warning_when_positions_are_used_or_not_wanted(
+    caplog: pytest.LogCaptureFixture, pixel_order: str, pixel_lights: object
+) -> None:
+    with caplog.at_level("WARNING", logger="ledfx.devices.hue"):
+        channel_order(pixel_order=pixel_order, pixel_lights=pixel_lights)
+    assert "no usable light positions" not in caplog.text
+
+
+def test_position_order_accepts_integer_positions() -> None:
+    assert channel_order(
+        pixel_order="position",
+        channel_ids=[0, 1, 2],
+        pixel_count=3,
+        pixel_lights={"0": [1, 0, 0], "1": [-1, 0, 0], "2": [0, 0, 0]},
+    ) == (1, 2, 0)
+
+
+def test_position_order_applies_to_legacy_configs_without_channel_ids() -> None:
+    device = HueDevice(
+        MagicMock(),
+        HueDevice.Config.model_validate(
+            {
+                "name": "Hue",
+                "ip_address": "127.0.0.1",
+                "group_name": "Room",
+                "pixel_count": 4,
+                "pixel_lights": POSITIONS,
+                "pixel_order": "position",
+            }
+        ),
+    )
+    assert device._channel_ids() == (1, 3, 2, 0)
+
+
+def test_unknown_pixel_order_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        config(pixel_order="random")
+
+
+async def test_changing_pixel_order_reopens_with_sorted_channels(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    bridge.channel_positions = {
+        7: {"x": 0.5, "y": 0, "z": 0},
+        12: {"x": -0.5, "y": 0, "z": 0},
+    }
+    device.activate()
+    await settle(device)
+    # The fixture's device was saved with a zone: it keeps bridge order.
+    assert device.config.pixel_order == "channel"
+    assert senders.channel_ids == [(7, 12)]
+
+    device.update_config({"pixel_order": "position"})
+    await settle(device)
+    assert senders.built[0].closed
+    assert senders.channel_ids == [(7, 12), (12, 7)]
+    assert streaming_to(device, senders) is senders.built[1]
     device.deactivate()
     await settle(device)
