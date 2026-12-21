@@ -11,6 +11,7 @@ PERMITTED_KEYS = {
         "onset_method",
         "onset_low_latency",
         "pitch_tolerance",
+        "tempo_method",
         "tempo_range",
         "tempo_bpm",
         "beat_oscillator_source",

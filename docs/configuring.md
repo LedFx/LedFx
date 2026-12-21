@@ -37,7 +37,19 @@ it judges a frame unvoiced, and `pitch_tolerance` has no effect on it.
 many frames with no note in them. A saved config keeps the pitch method it
 has.
 
-## Tempo range and beat oscillator
+## Tempo method, range and beat oscillator
+
+`tempo_method` picks how beats are found:
+
+- `default`: aubio's beat tracker.
+- `beatnn`: the same tracker, led by a small neural network that hears beats.
+  It follows most music better, but some songs worse, so try it on yours. The
+  settings page offers it only where the installed aubio-ledfx has it; 0.6.0
+  does not.
+
+A change starts a new beat tracker, which takes a few seconds to find the beat
+again. A config that names a method the installed aubio-ledfx does not have
+keeps it, and LedFx uses `default` and logs an error.
 
 `tempo_range` tells the beat tracker what tempo to expect. aubio prefers
 tempos near 120 bpm, so music far from it can be followed at double or half
