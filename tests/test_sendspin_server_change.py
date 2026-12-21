@@ -210,9 +210,10 @@ async def test_removing_the_old_server_leaves_the_newly_chosen_one_open(
     core.loop.run_ready()
     slow = SlowClose()
     streams.return_value.close.side_effect = slow
-    core.loop.advance(STREAM_IDLE_SECONDS)
-    executor = threading.Thread(target=core.loop.run_executor_jobs, daemon=True)
-    executor.start()
+    stopping = threading.Thread(
+        target=core.loop.advance, args=(STREAM_IDLE_SECONDS,), daemon=True
+    )
+    stopping.start()
     assert slow.closing.wait(timeout=5)
 
     core.audio_service.subscribe(an_effect_callback)
@@ -222,9 +223,9 @@ async def test_removing_the_old_server_leaves_the_newly_chosen_one_open(
     _, response = await _call(
         SendspinServerEndpoint(core), "DELETE", {}, server_id="living-room"
     )
-    assert executor.is_alive()  # the close still blocks: all three wait
+    assert stopping.is_alive()  # the close still blocks: all three wait
     slow.let_go.set()
-    executor.join(timeout=5)
+    stopping.join(timeout=5)
 
     assert response["status"] == "success", response
     kitchen_url = SERVERS["kitchen"]["server_url"]
@@ -245,9 +246,10 @@ async def test_choosing_a_server_and_removing_it_during_a_close_leaves_no_stream
     core.loop.run_ready()
     slow = SlowClose()
     streams.return_value.close.side_effect = slow
-    core.loop.advance(STREAM_IDLE_SECONDS)
-    executor = threading.Thread(target=core.loop.run_executor_jobs, daemon=True)
-    executor.start()
+    stopping = threading.Thread(
+        target=core.loop.advance, args=(STREAM_IDLE_SECONDS,), daemon=True
+    )
+    stopping.start()
     assert slow.closing.wait(timeout=5)
 
     core.audio_service.subscribe(an_effect_callback)
@@ -259,9 +261,9 @@ async def test_choosing_a_server_and_removing_it_during_a_close_leaves_no_stream
     _, response = await _call(
         SendspinServerEndpoint(core), "DELETE", {}, server_id="living-room"
     )
-    assert executor.is_alive()  # the close still blocks: all four wait
+    assert stopping.is_alive()  # the close still blocks: all four wait
     slow.let_go.set()
-    executor.join(timeout=5)
+    stopping.join(timeout=5)
 
     assert response["status"] == "success", response
     assert core.config.audio.audio_device_name == "SENDSPIN: living-room"

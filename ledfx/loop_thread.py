@@ -51,6 +51,25 @@ def assert_loop_thread(loop: asyncio.AbstractEventLoop | None) -> None:
     )
 
 
+def off_the_loop(
+    loop: asyncio.AbstractEventLoop,
+    work: Callable[[*_Args], object],
+    *args: *_Args,
+) -> None:
+    """Run ``work(*args)``, which can block for seconds, without holding
+    ``loop`` up: on a daemon thread of its own if the caller is on it,
+    otherwise right here. Safe from any thread.
+
+    For a driver that may hang: LedFx's stop waits for all of the executor's
+    work, but not for a daemon thread.
+    """
+    if not on_loop_thread(loop):
+        work(*args)
+        return
+    name = getattr(work, "__name__", "work").strip("_")
+    threading.Thread(target=work, args=args, name=name, daemon=True).start()
+
+
 def call_on_loop(
     loop: asyncio.AbstractEventLoop,
     callback: Callable[[*_Args], object],

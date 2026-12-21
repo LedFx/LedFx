@@ -2,9 +2,9 @@
 
 The deferred stop is a loop timer, not a threading.Timer: a non-daemon
 timer thread kept LedFx from exiting for up to 5 s after an audio effect
-ran. The fake loop runs nothing by itself: run_ready runs the hand-offs,
-advance moves the clock and fires due timers, and run_executor_jobs runs
-the work handed to the executor.
+ran. The fake loop runs nothing by itself: run_ready runs the hand-offs, and
+advance moves the clock and fires due timers. The stop then runs right there:
+test_audio_off_the_loop.py has a real loop, which it must not hold up.
 """
 
 import threading
@@ -100,16 +100,12 @@ def test_the_stream_stays_open_for_5_s_after_the_last_subscriber_leaves(
     assert stream_is_open(stream)
 
 
-def test_the_stream_stops_after_the_window_off_the_loop(
+def test_the_stream_stops_after_the_window(
     source: AudioInputSource, core: FakeCore, stream: MagicMock
 ) -> None:
     source.unsubscribe(an_effect_callback)
     core.loop.advance(5.0)
 
-    # Closing a stream blocks (a Sendspin stream joins its thread), so the
-    # loop hands it to the executor.
-    assert stream_is_open(stream)
-    assert core.loop.run_executor_jobs() == 1
     assert not AudioInputSource._audio_stream_active
     stream.close.assert_called_once_with()
 
@@ -130,22 +126,41 @@ def test_a_resubscribe_inside_the_window_keeps_the_stream_open(
     assert stream_is_open(stream)
 
 
-def test_a_stop_still_queued_for_the_executor_spares_a_new_idle_window(
-    source: AudioInputSource, core: FakeCore, stream: MagicMock
-) -> None:
-    source.unsubscribe(an_effect_callback)
-    core.loop.advance(5.0)
-    assert len(core.loop.executor_jobs) == 1  # waiting for a free worker
+class SlowChange:
+    """A change to the stream that is under way until let go."""
 
-    # An effect comes and goes before the executor gets to the stop, and
-    # before the loop has run their hand-offs.
+    def __init__(self) -> None:
+        self.began = threading.Event()
+        self.let_go = threading.Event()
+
+    def __call__(self) -> None:
+        self.began.set()
+        self.let_go.wait(timeout=10)
+
+
+def test_a_stop_still_waiting_for_its_turn_spares_a_new_idle_window(
+    source: AudioInputSource,
+    core: FakeCore,
+    stream: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    under_way = SlowChange()
+    monkeypatch.setattr(source, "_open_if_wanted", under_way)
+    opening = threading.Thread(target=source.open_stream, daemon=True)
+    opening.start()
+    assert under_way.began.wait(timeout=5)
+    source.unsubscribe(an_effect_callback)
+    core.loop.advance(5.0)  # the stop is queued behind the open
+
+    # An effect comes and goes before the stop has its turn, and before the
+    # loop has run their hand-offs.
     source.subscribe(an_effect_callback)
     source.unsubscribe(an_effect_callback)
-    core.loop.run_executor_jobs()
+    under_way.let_go.set()
+    opening.join(timeout=5)
 
     assert stream_is_open(stream)
     core.loop.advance(5.0)
-    assert core.loop.run_executor_jobs() == 1
     stream.close.assert_called_once_with()
 
 
@@ -162,11 +177,9 @@ def test_a_due_timer_that_runs_after_a_new_idle_period_spares_it(
     source.unsubscribe(an_effect_callback)
     stop.callback(*stop.args)
     stop.cancel()  # it has run: the fake loop must not run it again
-    core.loop.run_executor_jobs()
 
     assert stream_is_open(stream)
     core.loop.advance(5.0)
-    assert core.loop.run_executor_jobs() == 1
     stream.close.assert_called_once_with()
 
 
@@ -228,6 +241,20 @@ async def test_shutdown_closes_the_stream_an_effect_still_listens_to(
     stream.close.assert_called_once_with()
 
 
+def test_no_idle_stop_is_armed_while_ledfx_stops(
+    source: AudioInputSource, core: FakeCore, stream: MagicMock
+) -> None:
+    """The stream may still be open: its close can take seconds. A timer
+    armed now would run on the loop of a stopped core."""
+    core.stopping = True
+
+    source.unsubscribe(an_effect_callback)
+    core.loop.run_ready()
+
+    assert stream_is_open(stream)
+    assert core.loop.armed_timers == []
+
+
 class SubscribeDuringTheIdleCheck:
     """Stands in for the source's _is_idle: answers as the real one does,
     then has an effect subscribe from a render thread before the stop goes
@@ -269,11 +296,11 @@ def test_an_effect_that_subscribes_while_the_stop_decides_keeps_a_stream(
     just found open."""
     monkeypatch.setattr(AudioInputSource, "activate", reopen_stream)
     source.unsubscribe(an_effect_callback)
-    core.loop.advance(5.0)
+    core.loop.run_ready()
     racing = SubscribeDuringTheIdleCheck(source)
     monkeypatch.setattr(source, "_is_idle", racing)
 
-    core.loop.run_executor_jobs()
+    core.loop.advance(5.0)
     assert racing.render_thread is not None
     racing.render_thread.join(timeout=5)
 
@@ -329,11 +356,10 @@ def test_always_on_switched_back_on_during_the_stop_keeps_a_stream(
     keep_config(source, SENDSPIN_CONFIG)
     source.unsubscribe(an_effect_callback)
     core.loop.run_ready()
-    source.release_unused_stream()  # always-on is off: stop now, off the loop
     racing = AlwaysOnBackDuringTheClose(source, core)
     monkeypatch.setattr(source, "deactivate", racing)
 
-    assert core.loop.run_executor_jobs() == 1
+    source.release_unused_stream()  # always-on is off: stop now
     assert racing.loop_thread is not None
     racing.loop_thread.join(timeout=5)
 

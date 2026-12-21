@@ -345,8 +345,8 @@ virtual.
   change and hands it to the loop's `_handle_activity`.
 - `AudioInputSource.unsubscribe` (`ledfx/effects/audio.py`): safe from
   any thread; it hands the stream's idle stop to the loop, which arms it
-  with `call_later` (5 s) and hands the blocking stream close to the
-  executor. `LedFxCore.async_stop` closes the stream whoever listens
+  with `call_later` (5 s). The close is a stream change (below).
+  `LedFxCore.async_stop` closes the stream whoever listens
   (`AudioService.close`) before it shuts the executor down, and none is
   opened again: an in-place restart runs the next core in the same process,
   and the stream state is shared by the whole class. The stop waits for that
@@ -359,6 +359,9 @@ virtual.
   for, outside any lock. A thread that asks while another change runs
   returns at once, and the thread making that change makes the new one
   after it: no subscribe or config change waits for a Sendspin close.
+  A change asked for on the loop runs on a daemon thread
+  (`off_the_loop`), not in the executor, whose work the stop waits for.
+  So the stream has not changed yet when the call returns.
   As a config change can run on another thread, its write-back to the
   shared audio config goes through `AudioService.write_back_audio_config`,
   which drops it once the loop has stored a newer config.

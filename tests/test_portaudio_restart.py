@@ -249,3 +249,27 @@ def test_the_next_core_opens_its_stream_after_a_restart_under_way(
 
     assert open_devices(portaudio) == ["mic"]
     assert AudioInputSource.stream_active()
+
+
+def test_a_first_source_made_during_a_refresh_opens_its_device(
+    portaudio: FakePortAudio,
+) -> None:
+    """The source finds its device by its index in the old list, and the
+    refresh gives that index to another device."""
+    core = a_core(always_on=False, audio=MIC)
+    hold = Hold()
+    portaudio.during_a_restart = hold
+    portaudio.plugged_in = ["usb", "mic"]
+    refreshing = on_a_thread(core.audio_service.handle_device_list_change)
+    assert hold.began.wait(timeout=5)
+    subscribing = threading.Thread(target=listen, args=(core,), daemon=True)
+    subscribing.start()
+    subscribing.join(timeout=0.2)
+
+    hold.let_go.set()
+    subscribing.join(timeout=5)
+    refreshing.join(timeout=5)
+
+    assert open_devices(portaudio) == ["mic"]
+    assert AudioInputSource.stream_active()
+    assert core.config.audio.audio_device == 1

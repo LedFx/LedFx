@@ -32,7 +32,7 @@ from ledfx.effects.audio import (
 )
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.events import AudioDeviceListChangedEvent
-from ledfx.loop_thread import assert_loop_thread
+from ledfx.loop_thread import assert_loop_thread, off_the_loop
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
 
 if TYPE_CHECKING:
@@ -223,15 +223,22 @@ class AudioService:
         wants it, in turn with its other stream changes. Then it fires
         AudioDeviceListChangedEvent, so a listener that reads the device
         list gets the new one. Loop only: the core's audio-hotplug monitor
-        calls it."""
-        with self._source_lock:
-            source = self._source
-            if source is None:
-                # Under the lock, a first source waits for the rescan.
-                AudioInputSource.refresh_device_list(self._core)
-                self._core.events.fire_event(AudioDeviceListChangedEvent())
-                return
+        calls it. The refresh can take seconds, so it runs off the loop, and
+        this returns before it is done."""
+        source = self._finished_source()
+        if source is None:
+            off_the_loop(self._core.loop, self._refresh_without_a_source)
+            return
         source.handle_device_list_change_in_turn()
+
+    def _refresh_without_a_source(self) -> None:
+        """Refresh the device list. Off the loop."""
+        AudioInputSource.refresh_device_list(self._core)
+        self._core.events.fire_event(AudioDeviceListChangedEvent())
+        # A source started meanwhile may know its device by its old index.
+        source = self._finished_source()
+        if source is not None:
+            source.handle_device_list_change_in_turn()
 
     def select_device(self, index: int) -> None:
         """Choose the audio input device: store its index and name, switch

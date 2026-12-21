@@ -50,7 +50,12 @@ from ledfx.events import (
     AudioDeviceListChangedEvent,
     AudioSourceErrorEvent,
 )
-from ledfx.loop_thread import Generation, GenerationTicket, call_on_loop
+from ledfx.loop_thread import (
+    Generation,
+    GenerationTicket,
+    call_on_loop,
+    off_the_loop,
+)
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
 
@@ -1274,15 +1279,16 @@ class AudioInputSource:
 
     def _change_stream(self, change: Callable[[*_Args], None], *args: *_Args) -> None:
         """Make change(*args), in turn with the other stream changes. Safe
-        from any thread. With no change under way, it runs on this thread,
-        with any others asked for meanwhile. Otherwise this returns at once,
-        and the thread making the change under way makes this one after it."""
+        from any thread. With no change under way, it runs on this thread, or
+        off the loop if this is the loop's, with any others asked for
+        meanwhile. Otherwise this returns at once, and the thread making the
+        change under way makes this one after it."""
         with self._stream_lock:
             self._stream_changes.append(partial(change, *args))
             if self._changing_stream:
                 return
             self._changing_stream = True
-        self._make_stream_changes()
+        off_the_loop(self._ledfx.loop, self._make_stream_changes)
 
     def _make_stream_changes(self) -> None:
         """Make the stream changes asked for, in order, until none is left.
@@ -1381,16 +1387,9 @@ class AudioInputSource:
             self._idle_stop = None
 
     def _stop_if_idle(self, idle_period: GenerationTicket) -> None:
-        """Loop only. Hands the stop to the executor, for the idle period
-        the stop was armed in: closing a stream blocks (a Sendspin stream
-        waits for its thread to end)."""
+        """Loop only. The stop, as a stream change, for the idle period it was
+        armed in."""
         self._idle_stop = None
-        self._ledfx.loop.run_in_executor(
-            self._ledfx.thread_executor, self._stop_if_still_idle, idle_period
-        )
-
-    def _stop_if_still_idle(self, idle_period: GenerationTicket) -> None:
-        """In the executor: the stop, as a stream change."""
         self._change_stream(self._close_if_still_idle, idle_period)
 
     def _close_if_still_idle(self, idle_period: GenerationTicket) -> None:
@@ -1407,18 +1406,13 @@ class AudioInputSource:
         and it opens none of its own.
 
         LedFx is stopping, so nothing opens the stream after this
-        (wants_stream). The close has a thread of its own, not one of the
-        executor's, as the stop waits for all of the executor's work: a
-        driver can hang. An open or a close under way on another thread
-        finishes first."""
+        (wants_stream). An open or a close under way on another thread
+        finishes first. No stream change runs in the executor, as the stop
+        waits for all of its work: a driver can hang."""
         self._cancel_idle_stop()
+        loop = asyncio.get_running_loop()
         closed = asyncio.Event()
-        threading.Thread(
-            target=self._change_stream,
-            args=(self._close_and_tell, asyncio.get_running_loop(), closed),
-            name="audio-shutdown-close",
-            daemon=True,
-        ).start()
+        off_the_loop(loop, self._change_stream, self._close_and_tell, loop, closed)
         try:
             await asyncio.wait_for(closed.wait(), SHUTDOWN_CLOSE_SECONDS)
         except TimeoutError:
