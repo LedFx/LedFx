@@ -28,7 +28,7 @@ from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION, SILENCE_RECOVERY_FILE_NAME
-from ledfx.fsutil import fsync_directory, write_atomically
+from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON, fsync_directory, write_atomically
 from ledfx.loop_thread import assert_loop_thread, on_loop_thread
 
 _LOGGER = logging.getLogger(__name__)
@@ -36,11 +36,6 @@ _LOGGER = logging.getLogger(__name__)
 CONFIG_FILE_NAME = "config.json"
 QUARANTINE_FILE_NAME = "config.quarantine.jsonl"
 SAVE_DELAY_SECONDS = 1.0
-
-# Text that was cut in the middle of an emoji holds half of it, which UTF-8 has
-# no bytes for. Python then writes "\ud83d", which is also how JSON spells it,
-# so it reads back the same.
-_HALF_AN_EMOJI_AS_JSON = "backslashreplace"
 
 BACKUP_REASONS = {
     "DECODE": "config.json is not valid JSON.",
@@ -335,7 +330,7 @@ class ConfigStore:
                 os.path.join(self.config_dir, QUARANTINE_FILE_NAME),
                 "a",
                 encoding="utf-8",
-                errors=_HALF_AN_EMOJI_AS_JSON,
+                errors=HALF_AN_EMOJI_AS_JSON,
             ) as file:
                 file.write(json.dumps(record, ensure_ascii=False, default=repr) + "\n")
         except OSError as err:
@@ -401,7 +396,7 @@ class ConfigStore:
             )
             try:
                 with os.fdopen(
-                    fd, "w", encoding="utf-8", errors=_HALF_AN_EMOJI_AS_JSON
+                    fd, "w", encoding="utf-8", errors=HALF_AN_EMOJI_AS_JSON
                 ) as file:
                     file.write(text)
                     file.flush()

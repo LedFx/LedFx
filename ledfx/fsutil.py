@@ -1,8 +1,14 @@
-"""Durability helpers for files that must survive a crash."""
+"""Helpers for writing files: that they survive a crash, and hold any text."""
 
 import contextlib
 import os
 import tempfile
+
+# The errors= for JSON as UTF-8, in a file or an answer. Text that was cut in
+# the middle of an emoji holds half of it, which UTF-8 has no bytes for. Python
+# then writes "\ud83d", which is also how JSON spells it, so it reads back the
+# same.
+HALF_AN_EMOJI_AS_JSON = "backslashreplace"
 
 
 def fsync_directory(directory: str | os.PathLike[str]) -> None:
@@ -23,15 +29,16 @@ def fsync_directory(directory: str | os.PathLike[str]) -> None:
 
 
 def write_atomically(path: str, text: str) -> None:
-    """Replace the file at path: after a crash it holds its old text or all of
-    the new one. Only its owner can read it. Raises OSError, or ValueError
-    when UTF-8 can't hold the text."""
+    """Replace the JSON file at path: after a crash it holds its old text or
+    all of the new one. Only its owner can read it. Raises OSError."""
     directory = os.path.dirname(path)
     descriptor, temporary = tempfile.mkstemp(
         dir=directory, prefix=f".{os.path.basename(path)}.", suffix=".tmp"
     )
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+        with os.fdopen(
+            descriptor, "w", encoding="utf-8", errors=HALF_AN_EMOJI_AS_JSON
+        ) as file:
             file.write(text)
             file.flush()
             os.fsync(file.fileno())

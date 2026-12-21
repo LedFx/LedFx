@@ -29,6 +29,7 @@ from pydantic import (
 )
 
 from ledfx.api.v2.core.encode import (
+    check_body,
     encode,
     json_with_etag,
     validate_responses_enabled,
@@ -190,7 +191,7 @@ class BoundRoute:
             # Round-trip what we send: this also catches a model instance that
             # was built without validation.
             try:
-                self.return_adapter.validate_json(body, strict=True)
+                check_body(self.return_adapter, body)
             except ValidationError as err:
                 raise AssertionError(
                     f"{self.operation_id} returned a body that is not its "

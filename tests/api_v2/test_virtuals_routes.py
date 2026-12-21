@@ -458,6 +458,26 @@ async def test_a_patch_of_one_frequency_checks_it_against_the_stored_other(
     assert body["errors"][0]["loc"] == ["body", "config", "frequency_min"]
 
 
+async def test_a_stored_name_with_half_an_emoji(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is sent as JSON's own escape, as in config.json, and doesn't stop
+    the list. A PATCH can give the virtual a better name."""
+    name = "灯 \ud83d"
+    add_virtual(core_of(v2_client), "cut", name, [])
+    resp = await v2_client.get(V)
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())[-1]["config"]["name"] == name
+    assert '"灯 \\ud83d"' in await resp.text()
+
+    monkeypatch.setenv("LEDFX_API_VALIDATE_RESPONSES", "0")
+    assert (await v2_client.get(f"{V}/cut")).status == 200
+
+    renamed = await v2_client.patch(f"{V}/cut", json={"config": {"name": "灯 😀"}})
+    assert renamed.status == 200, await renamed.text()
+    assert (await renamed.json())["config"]["name"] == "灯 😀"
+
+
 async def test_delete(v2_client: Client) -> None:
     resp = await v2_client.delete(f"{V}/mirror")
     assert resp.status == 204
