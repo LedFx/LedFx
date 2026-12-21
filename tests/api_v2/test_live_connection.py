@@ -4,9 +4,10 @@ import asyncio
 import json
 import struct
 from typing import Literal, cast
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from aiohttp import WSCloseCode, WSMsgType
+from aiohttp import WSCloseCode, WSMsgType, web
 
 from ledfx.api.v2.core import live_connection
 from ledfx.api.v2.core.live import LiveRouter
@@ -167,6 +168,9 @@ async def test_an_id_with_half_an_emoji_is_sent() -> None:
         [change] = cast(list[Json], (await client.receive())["changes"])
         assert change["id"] == "half \ud83d"
 
+        server.connections[0].send(Said(word="half \ud83d"))
+        assert (await client.receive())["word"] == "half \ud83d"
+
 
 async def test_an_error_of_ledfx_itself_closes_with_1011(
     caplog: pytest.LogCaptureFixture,
@@ -177,6 +181,30 @@ async def test_an_error_of_ledfx_itself_closes_with_1011(
         await client.socket.receive(timeout=5)
         assert client.socket.close_code == WSCloseCode.INTERNAL_ERROR
     assert "A websocket connection failed" in caplog.text
+
+
+async def test_an_error_while_reading_closes_with_1011_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(live_connection, "_id_in", MagicMock(side_effect=TypeError))
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.socket.send_str("not JSON")
+        await client.socket.receive(timeout=5)
+        assert client.socket.close_code == WSCloseCode.INTERNAL_ERROR
+
+
+async def test_a_client_that_went_is_no_error_of_ledfx(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    gone = AsyncMock(side_effect=ConnectionResetError)
+    monkeypatch.setattr(web.WebSocketResponse, "send_bytes", gone)
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        server.connections[0].send_newest(1, b"a frame")
+        await client.socket.receive(timeout=5)
+        assert client.socket.close_code == WSCloseCode.OK
+    assert "failed" not in caplog.text
 
 
 async def test_a_client_that_vanished_is_noticed(
