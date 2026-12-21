@@ -38,7 +38,7 @@ Virtuals:
 | `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`) or clear the effect |
 | `POST /virtuals/{virtual_id}/effect/randomize`, `…/effect/reset` | Random or default settings for the running effect |
 | `GET /virtuals/{virtual_id}/effects`, `DELETE …/effects/{effect_type}` | The effect types this virtual remembers settings for |
-| `POST /virtuals/{virtual_id}/fallback` | Return now to the effect a timed effect replaced |
+| `POST /virtuals/{virtual_id}/fallback` | Return now to the effect a timed effect replaced, and to the virtuals it paused |
 | `POST /virtuals/clear-effects`, `/virtuals/apply-config`, `/virtuals/set-effect` | Act on many virtuals (default: all) |
 | `POST`/`DELETE /virtuals/oneshot`, `/virtuals/{virtual_id}/oneshot` | Flash all virtuals or one, or end the flashes |
 | `POST /virtuals/force-color`, `/virtuals/{virtual_id}/force-color` | Show one colour |

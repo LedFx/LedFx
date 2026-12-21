@@ -336,6 +336,26 @@ def test_a_device_turns_off_when_a_paused_virtual_refuses_its_effect_back(
     assert not kitchen(ledfx).is_active()
 
 
+@pytest.mark.parametrize("ran_before", [True, False])
+def test_a_device_stays_on_while_a_temporary_effect_gives_it_back(
+    ledfx: MagicMock, ran_before: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Off and on again would open a new connection (a Hue's takes seconds)."""
+    if ran_before:
+        start(ledfx, "left")
+    start(ledfx, "kitchen-1")
+    ledfx.virtuals.set_effect(
+        VirtualIdStr("left"), "singleColor", cfg({}), fallback=30.0
+    )
+    turned_off = MagicMock()
+    monkeypatch.setattr(kitchen(ledfx)._supervisor, "unwant", turned_off)
+
+    ledfx.virtuals.fire_fallback(VirtualIdStr("left"))
+
+    assert running(ledfx) == {"kitchen-1"}
+    turned_off.assert_not_called()
+
+
 def test_the_end_of_a_temporary_effect_stores_no_pause(ledfx: MagicMock) -> None:
     """Bug fix: left, stored as running, is paused only because kitchen-1 runs
     on its pixels. A temporary effect on it stored that pause at its end."""

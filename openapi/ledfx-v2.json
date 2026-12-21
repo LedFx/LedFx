@@ -33716,7 +33716,7 @@
         ]
       },
       "put": {
-        "description": "config is checked against the type's settings; without it the settings\nthis virtual last used for the type apply (409 if they no longer pass\nthe type's checks). With fallback_s the current effect comes back after\nthat many seconds (409 if the virtual is being streamed to). Starting an\neffect makes the virtual active.",
+        "description": "config is checked against the type's settings; without it the settings\nthis virtual last used for the type apply (409 if they no longer pass\nthe type's checks). With fallback_s the current effect comes back after\nthat many seconds (409 if the virtual is being streamed to), and so do the\nvirtuals that it paused to get their pixels. Starting an effect makes the\nvirtual active.",
         "operationId": "set_effect",
         "parameters": [
           {
@@ -35265,6 +35265,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/fallback": {
       "post": {
+        "description": "So do the virtuals that it paused to get their pixels, unless somebody\nchanged them meanwhile. 204 also when no temporary effect runs.",
         "operationId": "fire_fallback",
         "parameters": [
           {
