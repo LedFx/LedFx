@@ -6,10 +6,25 @@ Artwork is NOT fetched here; that is handled by the album-art resolver.
 """
 
 import asyncio
+import functools
 import logging
 import sys
+from typing import TYPE_CHECKING
 
+from ledfx.loop_thread import (
+    Generation,
+    GenerationTicket,
+    log_failure_of,
+    start_on_loop,
+)
 from ledfx.nowplaying.models import TrackMetadata
+
+if TYPE_CHECKING:
+    from winrt.windows.media.control import (
+        CurrentSessionChangedEventArgs,
+        GlobalSystemMediaTransportControlsSession,
+        GlobalSystemMediaTransportControlsSessionManager,
+    )
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -20,6 +35,8 @@ class SMTCNowPlayingProvider:
     def __init__(self, ledfx):
         self._ledfx = ledfx
         self._loop = None
+        # stop() starts a new one: a session change from before it is dropped.
+        self._listening = Generation()
         self._manager = None
         self._manager_token = None
         self._session = None
@@ -40,8 +57,10 @@ class SMTCNowPlayingProvider:
             return
         self._loop = asyncio.get_running_loop()
         self._init_task = asyncio.ensure_future(self._initialize())
+        log_failure_of(self._init_task)
 
     def stop(self):
+        self._listening.next()
         if self._init_task is not None:
             self._init_task.cancel()
             self._init_task = None
@@ -86,7 +105,7 @@ class SMTCNowPlayingProvider:
 
         self._manager = manager
         self._manager_token = manager.add_current_session_changed(
-            self._on_session_changed
+            functools.partial(self._on_session_changed, self._listening.current())
         )
         await self._attach_to_session(manager.get_current_session())
 
@@ -94,22 +113,36 @@ class SMTCNowPlayingProvider:
     # WinRT event callbacks (called from WinRT thread pool)
     # ------------------------------------------------------------------
 
-    def _on_session_changed(self, manager, args):
+    def _on_session_changed(
+        self,
+        listening: GenerationTicket,
+        manager: "GlobalSystemMediaTransportControlsSessionManager",
+        args: "CurrentSessionChangedEventArgs",
+    ) -> None:
         """Fires when the active media session changes."""
         if self._loop is None:
             return
         session = manager.get_current_session()
-        asyncio.run_coroutine_threadsafe(self._attach_to_session(session), self._loop)
+        start_on_loop(self._loop, self._change_session(listening, session))
 
     def _on_media_properties_changed(self, session, args):
         """Fires when track title/artist/album changes."""
         if self._loop is None:
             return
-        asyncio.run_coroutine_threadsafe(self._fetch_and_push_metadata(), self._loop)
+        start_on_loop(self._loop, self._fetch_and_push_metadata())
 
     # ------------------------------------------------------------------
     # Session management
     # ------------------------------------------------------------------
+
+    async def _change_session(
+        self,
+        listening: GenerationTicket,
+        session: "GlobalSystemMediaTransportControlsSession | None",
+    ) -> None:
+        """Attach to session, unless the provider stopped after WinRT reported it."""
+        if listening.is_current():
+            await self._attach_to_session(session)
 
     async def _attach_to_session(self, session):
         self._detach_session_events()
@@ -135,13 +168,17 @@ class SMTCNowPlayingProvider:
     # ------------------------------------------------------------------
 
     async def _fetch_and_push_metadata(self):
-        if self._session is None:
+        session = self._session
+        if session is None:
             return
         try:
-            props = await self._session.try_get_media_properties_async()
+            props = await session.try_get_media_properties_async()
         except Exception:  # noqa: BLE001
             _LOGGER.warning("SMTC: failed to fetch media properties")
             return
+
+        if self._session is not session:
+            return  # stopped, or another session took over, meanwhile
 
         if props is None:
             self._maybe_clear()
