@@ -1,5 +1,6 @@
 """gradient_roll_bass: the gradient rolls faster while the bass is loud."""
 
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -39,12 +40,15 @@ def gradient_of(effect: MagnitudeAudioEffect | Melt) -> NDArray[np.float64]:
     return gradient.copy()
 
 
-def rolled_after(effect: MagnitudeAudioEffect | Melt, frames: int) -> int:
+def rolled_after(
+    effect: MagnitudeAudioEffect | Melt, frames: int, audio_stopped: bool = False
+) -> int:
     """How many colours the gradient has moved after so many frames, each
-    with its block of audio."""
+    with its block of audio unless the audio has stopped."""
     start = gradient_of(effect)
     for _ in range(frames):
-        effect._audio_data_updated()
+        if not audio_stopped:
+            effect._audio_data_updated()
         effect.render()
     moved = gradient_of(effect)
     [shift] = [
@@ -73,6 +77,23 @@ def test_the_gradient_rolls_faster_while_the_bass_is_loud(
 ) -> None:
     effect, _ = playing(effect_type, lows, gradient_roll=1, gradient_roll_bass=bass)
     assert rolled_after(effect, 10) == moved
+
+
+def test_it_rolls_at_its_own_speed_again_once_the_audio_stops(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = 100.0
+    monkeypatch.setattr(
+        "ledfx.effects.gradient.time", SimpleNamespace(monotonic=lambda: now)
+    )
+    effect, _ = playing(
+        MagnitudeAudioEffect, 1.0, gradient_roll=1, gradient_roll_bass=1
+    )
+    assert rolled_after(effect, 10) == 20
+    now += 0.5
+    assert rolled_after(effect, 10, audio_stopped=True) == 20
+    now += 0.6
+    assert rolled_after(effect, 10, audio_stopped=True) == 10
 
 
 def test_a_gradient_that_does_not_roll_stays_still() -> None:

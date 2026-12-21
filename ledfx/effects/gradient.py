@@ -1,5 +1,6 @@
 import itertools
 import logging
+import time
 from typing import TYPE_CHECKING, ClassVar, Literal
 
 import numpy as np
@@ -17,6 +18,10 @@ if TYPE_CHECKING:
     from ledfx.effects.audio import AudioAnalysisSource
 
 _LOGGER = logging.getLogger(__name__)
+
+# After this long without a block of audio, the last bass level says nothing
+# about now.
+LOWS_VALID_SECONDS = 1.0
 
 
 @Effect.no_registration
@@ -51,8 +56,10 @@ class GradientEffect(Effect):
     _gradient_curve = None
     _curve_source: str | None = None
     _gradient_roll_counter: float = 0
-    # How loud the lows are, 0 to 1. Read only while gradient_roll_bass uses it.
+    # How loud the lows last were, 0 to 1, and when that was (time.monotonic).
+    # Read only while gradient_roll_bass uses it.
     _gradient_roll_lows: float = 0
+    _gradient_roll_lows_at: float = 0
     _gradient_override: str | None = None  # venue colour override
 
     def _comb(self, N, k):
@@ -174,6 +181,17 @@ class GradientEffect(Effect):
     def follow_audio(self, audio: "AudioAnalysisSource") -> None:
         if self.config.gradient_roll_bass > 0 and self.config.gradient_roll > 0:
             self._gradient_roll_lows = audio.lows_power()
+            self._gradient_roll_lows_at = time.monotonic()
+
+    def _roll_speed(self) -> float:
+        """gradient_roll, sped up by the bass while blocks of audio arrive."""
+        speed = self.config.gradient_roll
+        if (
+            self.config.gradient_roll_bass > 0
+            and time.monotonic() - self._gradient_roll_lows_at <= LOWS_VALID_SECONDS
+        ):
+            speed *= 1 + self.config.gradient_roll_bass * self._gradient_roll_lows
+        return speed
 
     def roll_gradient(self):
         if self.config.gradient_roll == 0:
@@ -181,10 +199,7 @@ class GradientEffect(Effect):
 
         self._assert_gradient()
 
-        speed = self.config.gradient_roll * (
-            1 + self.config.gradient_roll_bass * self._gradient_roll_lows
-        )
-        increment = speed / self.pixel_count * self.gradient_pixel_count
+        increment = self._roll_speed() / self.pixel_count * self.gradient_pixel_count
         self._gradient_roll_counter += increment
 
         if self._gradient_roll_counter >= 1.0:
