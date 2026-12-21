@@ -739,8 +739,9 @@ which are a quarter smaller than `compressed` and need no decoding:
 {"id": 7, "type": "subscribe_event", "event_type": "visualisation_update", "event_filter": {"vis_id": "my_virtual_id"}, "binary": true}
 ```
 
-This is up to each subscription, whatever `transmission_mode` says; the others go
-on as before.
+This is up to each subscription, whatever `transmission_mode` says. On one
+connection, subscribe to a light either way and not both: LedFx keeps only the
+newest frame of a light for a connection, so only one of the two gets it.
 
 A frame does not name its `vis_id`: the subscription's id says whose pixels it
 holds. So the `event_filter` has to name one `vis_id`, and the `id` has to be from
@@ -760,7 +761,7 @@ row, a byte each for red, green and blue:
 | 10-11 | columns |
 
 The client has to read the JSON form too. It gets that for a frame that the header
-cannot describe (more than 65535 rows or columns), and from a LedFx that does not
+cannot describe (more than 65535 rows or columns, or fewer pixels than rows), and from a LedFx that does not
 know `binary`, which ignores it.
 
 ### virtual_config_update

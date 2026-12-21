@@ -105,9 +105,11 @@ class Previews:
             }
         )
 
-    async def show(self, vis_id: str, colour: int = 7, pixels: int = 2) -> None:
+    async def show(
+        self, vis_id: str, colour: int = 7, pixels: int = 2, rows: int = 1
+    ) -> None:
         self._sampler.forget(False, vis_id)  # no wait for the next frame's turn
-        self._sampler.submit(False, vis_id, np.full((pixels, 3), colour), 1)
+        self._sampler.submit(False, vis_id, np.full((pixels, 3), colour), rows)
 
 
 async def _receive(socket: ClientWebSocketResponse) -> bytes | dict[str, object]:
@@ -218,6 +220,29 @@ async def test_what_a_binary_frame_cannot_say_is_refused(
         "error": {"message": error},
     }
     assert not connection._listeners
+
+
+async def test_a_refused_replacement_leaves_the_earlier_subscription() -> None:
+    previews = Previews()
+    async with wire_client(previews.connection) as (socket, _):
+        await _receive(socket)
+        previews.subscribe(1, "strip", binary=True)
+        previews.subscribe(1, "strip", binary="yes")
+        refusal = await _receive(socket)
+        assert isinstance(refusal, dict) and refusal["success"] is False
+        await previews.show("strip")
+        assert isinstance(await _receive(socket), bytes)
+
+
+async def test_a_shape_without_pixels_is_sent_as_json() -> None:
+    previews = Previews()
+    async with wire_client(previews.connection) as (socket, _):
+        await _receive(socket)
+        previews.subscribe(1, "strip", binary=True)
+        await previews.show("strip", pixels=3, rows=10)
+        frame = await _receive(socket)
+    assert isinstance(frame, dict)
+    assert frame["shape"] == [10, 0]
 
 
 @pytest.mark.parametrize("id", [0, 2**32 - 1])
