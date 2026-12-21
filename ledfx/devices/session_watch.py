@@ -99,11 +99,10 @@ class SessionWatch:
     async def _wait_until_forgotten(self) -> None:
         given_away = False
         unanswered = 0
-        paused = False
         # A whole period first, so that a device that forgets each time is not
         # opened again more often than that. Nor may a Govee be asked at once:
         # it can miss the command to stream when another follows on its heels.
-        await self._wait_while_streaming(CHECK_PERIOD_S)
+        paused = await self._wait_while_streaming(CHECK_PERIOD_S)
         while True:
             answer = await self._ask()
             if answer is SessionAnswer.NO_ANSWER:
