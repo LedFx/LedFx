@@ -109,3 +109,45 @@ async def test_a_server_drop_still_warns_and_reconnects(
             await connection
 
     assert any("triggering reconnect" in message for message in warnings_logged(caplog))
+
+
+async def test_a_failed_playback_reconnects(
+    stream: SendspinAudioStream, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The scheduler hands the received audio to LedFx. When it failed, the
+    connection stayed up, and LedFx heard nothing until it was closed."""
+
+    async def fails() -> None:
+        raise ValueError("no clock")
+
+    monkeypatch.setattr(stream, "_playback_scheduler", fails)
+    with (
+        patch("ledfx.sendspin.stream.SendspinClient", return_value=FakeClient()),
+        pytest.raises(ValueError, match="no clock"),
+    ):
+        await asyncio.wait_for(stream._connect_and_receive(), timeout=2)
+
+
+def test_a_failed_watchdog_is_logged_while_the_stream_plays(
+    stream: SendspinAudioStream,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Nothing awaits it. asyncio told of the failure only once the stream
+    was closed, maybe days later."""
+
+    async def fails() -> None:
+        raise ValueError("no watchdog")
+
+    logged_while_it_played: list[bool] = []
+
+    async def plays() -> None:
+        await asyncio.sleep(0.05)
+        logged_while_it_played.append("no watchdog" in caplog.text)
+
+    monkeypatch.setattr(stream, "_heartbeat_watchdog_loop", fails)
+    monkeypatch.setattr(stream, "_reconnect_loop", plays)
+
+    stream._run_client()
+
+    assert logged_while_it_played == [True]
