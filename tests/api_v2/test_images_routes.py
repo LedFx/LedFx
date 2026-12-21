@@ -246,6 +246,8 @@ async def test_a_replaced_picture_has_a_new_thumbnail_and_new_colours(
         ("led.txt", png(), "path"),
         ("a\0b.png", png(), "path"),
         ("ä" * 256 + ".png", png(), "path"),
+        ("a:b.png", png(), "path"),
+        (".asset_led.png", png(), "path"),
         ("ä" * 256 + "/led.png", png(), "path"),
         ("icons/led.png/led.png", png(), "path"),
         ("led.png", b"no picture", "file"),

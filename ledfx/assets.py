@@ -24,6 +24,7 @@ import logging
 import mimetypes
 import os
 import posixpath
+import re
 import tempfile
 import threading
 from collections.abc import Callable, Iterator
@@ -33,7 +34,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal, NamedTuple, ParamSpec, TypedDict, TypeVar
 from uuid import uuid4
 
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import Conflict, Invalid, LedFxError, NotFound
@@ -95,6 +96,17 @@ _NO_FILE_NAME = {
     errno.ENOTDIR,
     errno.EEXIST,
 }
+
+# What Windows reads as something else than a file in a folder: "a.png:s.png" is a
+# part of a.png, "C:x.png" is on another drive, "CON.png" is the console, and a dot
+# or a space at the end of a name is dropped.
+_OTHER_NAME_ON_WINDOWS = re.compile(
+    r"""  .*:.*
+        | .*[. ]
+        | (con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9¹²³])[ ]*(\..*)?
+    """,
+    re.IGNORECASE | re.VERBOSE | re.DOTALL,
+)
 
 # This work runs in executor threads (asyncio.to_thread), several at a time.
 #
@@ -367,6 +379,9 @@ def validate_asset_content(
 
         return True, None, image
 
+    except UnidentifiedImageError:  # its text names a Python object
+        _LOGGER.warning("Image validation failed for %s: no known format", file_path)
+        return False, "Not a valid image file", None
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Image validation failed for %s: %s", file_path, e)
         return False, f"Not a valid image file: {e}", None
@@ -473,6 +488,28 @@ def invalidate_thumbnails(relative_path: str) -> None:
         )
 
 
+def _check_new_name(relative_path: str) -> None:
+    """Raise Invalid for a path that would not come back as it was given, on this
+    system or on one that the folder is copied to."""
+    if "\0" in relative_path:
+        raise Invalid("A NUL character is not allowed in a path", loc=("body", "path"))
+    if "://" in relative_path:
+        return  # an address, which resolve_safe_asset_path() refuses
+    names = listed_path(relative_path).split("/")
+    if names[-1].startswith(STAGED_PREFIX):
+        raise Invalid(
+            f"Names that start with {STAGED_PREFIX} are for LedFx's own files",
+            loc=("body", "path"),
+        )
+    for name in names:
+        if name not in (".", "..") and _OTHER_NAME_ON_WINDOWS.fullmatch(name):
+            raise Invalid(
+                f"This name is not allowed, for it means something else to Windows:"
+                f" {name}",
+                loc=("body", "path"),
+            )
+
+
 def stage_asset(
     config_dir: str,
     relative_path: str,
@@ -484,11 +521,13 @@ def stage_asset(
     file, for the caller to publish or discard. Blocks on the disk.
 
     Raises:
-        Invalid: for a path outside the folder, a type LedFx doesn't take, and
-            data that is too large or no picture of that type
+        Invalid: for a path outside the folder, a name that LedFx or Windows
+            uses for something else, a type LedFx doesn't take, and data that is
+            too large or no picture of that type
         Conflict: when there is a picture and allow_overwrite is False
         OSError: when it can't be written
     """
+    _check_new_name(relative_path)
     ensure_assets_directory(config_dir)
 
     with asset_files_lock:  # it makes the folder, and a delete removes empty ones

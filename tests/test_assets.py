@@ -21,12 +21,13 @@ from ledfx.assets import (
     list_assets,
     resolve_safe_asset_path,
     save_asset,
+    stage_asset,
     store_asset,
     validate_asset_content,
     validate_asset_extension,
     validate_asset_size,
 )
-from ledfx.errors import Invalid
+from ledfx.errors import Conflict, Invalid
 
 
 @pytest.fixture
@@ -435,6 +436,65 @@ class TestSaveAsset:
                 temp_config_dir, "led.png", sample_png_data, allow_overwrite=True
             )
         assert refused.value.detail == "Write failed: Is a directory"
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "a.png:s.png",
+            "C:x.png",
+            "CON.png",
+            "icons/nul/led.png",
+            "com1 .png",
+            "LPT³.old.png",
+            "conout$.png",
+            "icons./led.png",
+            "icons /led.png",
+            ".asset_led.png",
+            "icons\\.asset_led.png",
+            "a\0b.png",
+        ],
+    )
+    def test_a_name_that_means_something_else_is_refused(
+        self, temp_config_dir: str, sample_png_data: bytes, path: str
+    ) -> None:
+        """To Windows, on every system, or to LedFx, whose list leaves it out."""
+        with pytest.raises(Invalid) as refused:
+            store_asset(temp_config_dir, path, sample_png_data)
+        assert refused.value.loc == ("body", "path")
+        assert not os.path.exists(get_assets_directory(temp_config_dir))
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "console.png",
+            "com.png",
+            "com10.png",
+            "a.b.png",
+            ".led.png",
+            " ./icons/../led.png ",
+            "my icons/led 1.png",
+            ".asset_folder/led.png",
+        ],
+    )
+    def test_a_name_that_only_looks_like_one_is_taken(
+        self, temp_config_dir: str, sample_png_data: bytes, path: str
+    ) -> None:
+        stored = store_asset(temp_config_dir, path, sample_png_data)
+        [listed] = list_assets(temp_config_dir)
+        assert listed["path"] == stored.listed.path
+
+    def test_of_two_uploads_at_once_one_is_refused(
+        self, temp_config_dir: str, sample_png_data: bytes
+    ) -> None:
+        """Both found the place free."""
+        first, second = (
+            stage_asset(temp_config_dir, "led.png", sample_png_data) for _ in range(2)
+        )
+        first.publish()
+        with pytest.raises(Conflict):
+            second.publish()
+        second.discard()
+        assert [asset["path"] for asset in list_assets(temp_config_dir)] == ["led.png"]
 
     def test_save_valid_png(self, temp_config_dir, sample_png_data):
         """Test saving a valid PNG asset."""

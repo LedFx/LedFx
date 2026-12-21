@@ -54,7 +54,8 @@ async def upload_asset(body: AssetUpload, ledfx: LedFxDep) -> Asset:
     """Store a picture in the user's assets.
 
     It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in
-    the path are made. 409 when there is a picture with this path: send
+    the path are made. Names that mean something else to Windows are refused, such
+    as `CON.png` and `a:b.png`. 409 when there is a picture with this path: send
     `overwrite=true` to replace it. Effects that use it show the new one when they
     start again.
     """

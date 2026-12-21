@@ -29130,7 +29130,7 @@
         ]
       },
       "post": {
-        "description": "It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in\nthe path are made. 409 when there is a picture with this path: send\n`overwrite=true` to replace it. Effects that use it show the new one when they\nstart again.",
+        "description": "It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in\nthe path are made. Names that mean something else to Windows are refused, such\nas `CON.png` and `a:b.png`. 409 when there is a picture with this path: send\n`overwrite=true` to replace it. Effects that use it show the new one when they\nstart again.",
         "operationId": "upload_asset",
         "requestBody": {
           "content": {
