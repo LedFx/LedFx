@@ -104,6 +104,9 @@ class SnapcastAudioStream:
             group, volume and latency across restarts.
         ledfx: LedFx core instance, used to report errors to the frontend.
         name: Server id, used to name this source in error reports.
+        on_format: Called from the stream's thread for each format the server
+            announces: with None, or with why LedFx can't read it. The stream
+            stays connected, so it hears when the server changes its format.
     """
 
     CONNECT_TIMEOUT = 5.0
@@ -140,8 +143,10 @@ class SnapcastAudioStream:
         instance_id: str = "",
         ledfx: _LedFx | None = None,
         name: str = "",
+        on_format: Callable[[str | None], None] | None = None,
     ) -> None:
         self.config = config
+        self._on_format = on_format
         self._device_name = f"SNAPCAST: {name}" if name else "SNAPCAST"
         self.callback = callback
         self._ledfx = ledfx
@@ -529,6 +534,8 @@ class SnapcastAudioStream:
             self._format.bit_depth,
             self._format.channels,
         )
+        if self._on_format is not None:
+            self._on_format(None)
 
     def _on_wire_chunk(self, timestamp: float, data: bytes) -> None:
         if self._format is None or self._muted:
@@ -740,6 +747,8 @@ class SnapcastAudioStream:
 
     def _report_error(self, error_type: str, message: str) -> None:
         _LOGGER.warning("Snapcast: %s", message)
+        if self._on_format is not None:
+            self._on_format(message)
         if self._ledfx is not None:
             self._ledfx.events.fire_event(
                 AudioSourceErrorEvent(

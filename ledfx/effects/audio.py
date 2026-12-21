@@ -321,6 +321,8 @@ class AudioInputSource:
     _last_device_name = None
     # Why the source hears nothing, for people, or None.
     _problem: str | None = None
+    # Why LedFx can't read what the open stream gets, for people, or None.
+    _stream_problem: str | None = None
     # Read from any thread, also while PortAudio restarts.
     _portaudio_devices: ClassVar[PortAudioDevices] = _list_portaudio_devices()
     _class_lock = threading.Lock()  # Class-level lock for shared state
@@ -788,6 +790,15 @@ class AudioInputSource:
         if not self._ledfx.stopping:
             self._problem = message
 
+    def _note_stream_problem(self, message: str | None) -> None:
+        """Keep why the open stream can't be read, or with None that it can,
+        and tell the clients if that is news. Called from the stream's thread,
+        which has ended before another stream opens."""
+        if self._ledfx.stopping or message == self._stream_problem:
+            return
+        self._stream_problem = message
+        self._ledfx.events.fire_event(ResourceChangedEvent(Resource.AUDIO_DEVICE, None))
+
     def _report_problem(self, error_type: str, message: str, device_name: str) -> None:
         """Keep why the chosen input can't be opened, and tell the clients."""
         self._note_problem(message)
@@ -798,9 +809,10 @@ class AudioInputSource:
         )
 
     def input_problem(self) -> str | None:
-        """Why no input could be opened when one was last needed, in a sentence
-        for people, or None. Safe from any thread."""
-        return self._problem
+        """Why LedFx can't read the open input, or why none could be opened when
+        one was last needed, in a sentence for people, or None. Safe from any
+        thread."""
+        return self._stream_problem if self.stream_active() else self._problem
 
     def _find_chosen(self, full_name: str) -> AudioInput | None:
         """The input with this name, if it is there now. The stored id tells
@@ -1279,6 +1291,7 @@ class AudioInputSource:
                     instance_id=self._ledfx.config.instance_id,
                     ledfx=self._ledfx,
                     name=device["name"],
+                    on_format=self._note_stream_problem,
                 )
                 # A missing server counts as silence until told otherwise.
                 self._silence_observer.report_source_unknown("snapcast_opened")
@@ -1313,6 +1326,7 @@ class AudioInputSource:
                 device.get("name", device.get("client")),
             )
 
+            self._stream_problem = None
             stream.start()
             with AudioInputSource._class_lock:
                 wanted = not self._ledfx.stopping
@@ -1552,7 +1566,7 @@ class AudioInputSource:
     def _input_state(self) -> tuple[bool, str | None, str | None]:
         """What clients see of the stream: whether it is open, on which input,
         and what is wrong."""
-        return self.stream_active(), self.active_device_name(), self._problem
+        return self.stream_active(), self.active_device_name(), self.input_problem()
 
     def _open_if_wanted(self) -> None:
         """A stream change: open the stream if it is closed and something

@@ -463,11 +463,11 @@ class AudioService:
         )
 
     def _input_state(self) -> InputState:
-        if self.stream_active:
-            return "running" if self._sound.hears_sound() else "silent"
+        if self.stream_active and self._sound.hears_sound():
+            return "running"
         if self.input_problem() is not None:
             return "failed"
-        return "idle"
+        return "silent" if self.stream_active else "idle"
 
     def _say_running_or_silent(self) -> None:
         """Tell the clients that the open input changed between the two. The
@@ -481,8 +481,9 @@ class AudioService:
         self, chosen: KnownInput | None, active: AudioInput | None, is_missing: bool
     ) -> str | None:
         """What is wrong with the chosen input, for people, or None."""
-        if not self.stream_active:
-            return self.input_problem()
+        problem = self.input_problem()
+        if problem is not None or not self.stream_active:
+            return problem
         if chosen is None or (active is not None and active.id == chosen.id):
             return None
         if is_missing:
@@ -516,8 +517,9 @@ class AudioService:
         return source.measured_volume()
 
     def input_problem(self) -> str | None:
-        """Why no input could be opened when one was last needed, in a sentence
-        for people, or None. Safe from any thread."""
+        """Why LedFx can't read the open input, or why none could be opened when
+        one was last needed, in a sentence for people, or None. Safe from any
+        thread."""
         source = self._source
         if source is None:
             return None

@@ -18,7 +18,7 @@ def _as_text(text: str) -> str:
 class AudioDevice(BaseModel):
     """An audio input. host_api is the system's audio interface that lists it,
     such as "ALSA" or "Windows WASAPI", and null for the other kinds: a browser
-    that sends its audio (web) and a Sendspin server."""
+    that sends its audio (web), a Sendspin server and a Snapcast server."""
 
     model_config = _CLOSED
 
