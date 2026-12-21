@@ -120,7 +120,7 @@ async def test_govee_streams_once_it_answers_and_stops_streaming_on_close() -> N
         "devStatus",
         "brightness",
         STREAMING_ON,
-        "uwD6sAABESIz8A==",
+        "uwAFsAABESIzDw==",
         STREAMING_OFF,
     ]
     assert {address for _, _, address in shared.sent} == {("127.0.0.1", 4003)}

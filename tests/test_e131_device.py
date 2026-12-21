@@ -743,6 +743,23 @@ async def test_multicast_connects_without_a_lookup() -> None:
     await settle(d)
 
 
+async def test_a_broadcast_address_is_sent_to_as_a_broadcast() -> None:
+    senders = CapturedE131Senders()
+    d = device()
+    d.update_config({"transmission": "unicast", "ip_address": "192.0.2.255"})
+    with (
+        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.check_if_ip_is_broadcast", return_value=True),
+    ):
+        d.activate()
+        await settle(d)
+    assert senders.destinations == [
+        E131Destinations.broadcast(IPv4Address("192.0.2.255"))
+    ]
+    d.deactivate()
+    await settle(d)
+
+
 async def test_switching_transmission_reopens_the_output() -> None:
     senders = CapturedE131Senders()
     d = device()

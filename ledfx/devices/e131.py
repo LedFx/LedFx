@@ -14,7 +14,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import AddressLookupDevice, Device
-from ledfx.devices.addresses import Host, OptionalHost
+from ledfx.devices.addresses import Host, OptionalHost, address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import (
@@ -24,6 +24,7 @@ from ledfx.devices.output_supervisor import (
 )
 from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import wait_despite_cancel
+from ledfx.utils import check_if_ip_is_broadcast
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -303,12 +304,20 @@ def channel_layout(config: E131Device.Config) -> ChannelLayout:
 def e131_sender(
     config: E131Device.Config, destination: IPv4Address | None, source_name: str
 ) -> E131Sender:
-    """A sender to destination, or with None to each universe's sACN
-    multicast group."""
+    """A sender to destination, which can be the broadcast address of one of
+    this host's networks, or with None to each universe's sACN multicast
+    group."""
     layout = channel_layout(config)
     if destination is None:
         return E131Sender.multicast(
             layout, source_name=source_name, priority=config.packet_priority
+        )
+    if check_if_ip_is_broadcast(address_text(destination)):
+        return E131Sender.broadcast(
+            layout,
+            destination,
+            source_name=source_name,
+            priority=config.packet_priority,
         )
     return E131Sender.unicast(
         layout,
