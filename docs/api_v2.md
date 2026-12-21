@@ -686,7 +686,6 @@ than one call. The options of a call can differ.
 | `POST /api/find_openrgb` | `POST /discovery/openrgb` |
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
-| `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
 | `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
@@ -782,6 +781,7 @@ than one call. The options of a call can differ.
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
 | `POST /api/find_lifx` | `POST /devices` |
+| `POST /api/get_nanoleaf_token` | `POST /devices` |
 | `GET /api/info` | `GET /system` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
