@@ -27504,6 +27504,11 @@
             ],
             "title": "Last Effect"
           },
+          "led_count": {
+            "description": "How many device pixels the segments light, without the gaps; a pixel that two segments share counts once",
+            "title": "Led Count",
+            "type": "integer"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -27520,6 +27525,7 @@
             "description": "The part of a device that this virtual was made for"
           },
           "pixel_count": {
+            "description": "How many pixels the effect draws: with the gaps, and with the mapping copy only the longest segment",
             "title": "Pixel Count",
             "type": "integer"
           },
@@ -27544,6 +27550,7 @@
           "auto_generated",
           "segments",
           "pixel_count",
+          "led_count",
           "active",
           "streaming",
           "last_effect",

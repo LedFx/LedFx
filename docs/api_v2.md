@@ -256,7 +256,9 @@ Behaviour worth knowing:
 - v2 never adjusts a value it was sent. A segment must name a known device and
   pixels inside it, start not after end. A `device_id` of `"gap"` names no
   device: its pixels are the empty cells of a matrix, and only their number
-  counts. A virtual's gaps take at most 262144 pixels together.
+  counts. A virtual's gaps take at most 262144 pixels together. `pixel_count`
+  includes them, as the effect draws them too; `led_count` does not, and
+  counts a pixel that two segments share once.
   A segment whose device is gone or did not load stays in the virtual: its
   pixels count and light nothing, and a `PATCH` may send it back unchanged.
   `frequency_min` must be below `frequency_max`, and `rotate` needs more than

@@ -90,6 +90,37 @@ async def test_create_with_segments(v2_client: Client) -> None:
     assert await (await v2_client.get(resp.headers["Location"])).json() == created
 
 
+@pytest.mark.parametrize(("mapping", "pixel_count"), [("span", 25), ("copy", 10)])
+async def test_led_count_leaves_out_the_gaps(
+    v2_client: Client, mapping: str, pixel_count: int
+) -> None:
+    """pixel_count is what the effect draws: gaps too, and for "copy" only the
+    longest segment. led_count is what the segments light."""
+    segments = [
+        _segment("strip", 0, 9),
+        _segment("gap", 0, 4),
+        _segment("strip", 20, 29),
+    ]
+    resp = await v2_client.post(
+        V,
+        json={"config": {"name": "Shelf", "mapping": mapping}, "segments": segments},
+    )
+    assert resp.status == 201, await resp.text()
+    created = await resp.json()
+    assert (created["pixel_count"], created["led_count"]) == (pixel_count, 20)
+
+
+async def test_led_count_counts_a_shared_pixel_once(v2_client: Client) -> None:
+    """Two segments may light the same LEDs; those LEDs are there only once."""
+    segments = [_segment("strip", 0, 9), _segment("strip", 5, 14)]
+    resp = await v2_client.post(
+        V, json={"config": {"name": "Shelf"}, "segments": segments}
+    )
+    assert resp.status == 201, await resp.text()
+    created = await resp.json()
+    assert (created["pixel_count"], created["led_count"]) == (20, 15)
+
+
 async def test_create_without_segments_has_none(v2_client: Client) -> None:
     body = await (await v2_client.post(V, json={"config": {"name": "Shelf"}})).json()
     assert (body["segments"], body["pixel_count"]) == ([], 0)
