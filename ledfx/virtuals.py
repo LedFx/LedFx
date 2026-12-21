@@ -352,8 +352,7 @@ class Virtual:
 
         # DMX pause (device-level mute): when True, the DMX input integration
         # must not apply any mapping (wash, color, or venue-trigger override)
-        # to this virtual. Persisted so it survives restarts, mirroring the
-        # "active" key stored in virtual_cfg.
+        # to this virtual. Stored in its entry, as "active" is.
         self._dmx_paused: bool = False
 
         self._debug_flush_total = 0.0
@@ -1037,18 +1036,11 @@ class Virtual:
         self._dmx_wash = None
 
     def set_dmx_paused(self, paused: bool) -> None:
-        """Mute (or unmute) DMX Input takeover for this virtual.
-
-        While paused, the DMX Input integration must not apply any mapping
-        (fixture wash, color tint, or venue-trigger override) to this
-        virtual. Pausing releases any currently owned wash/color override
-        immediately so the running effect is visible again right away,
-        instead of waiting for the next stale-stream timeout.
-        """
-        self._dmx_paused = bool(paused)
-        if self._dmx_paused:
-            self.clear_dmx_wash()
-            self.clear_color_override()
+        """Mute (or unmute) DMX Input for this virtual. The DMX Input
+        integration reads it with every frame of DMX: it lets go of its wash
+        and colour on a paused virtual, and leaves a colour from someone else.
+        Stored by VirtualManager.set_dmx_paused."""
+        self._dmx_paused = paused
 
     def is_dmx_paused(self) -> bool:
         return self._dmx_paused
@@ -3224,6 +3216,23 @@ class VirtualManager:
         entry = virtual.entry
         if entry is not None:
             entry.active = virtual.active
+
+    def set_dmx_paused(self, virtual_id: VirtualIdStr, paused: bool) -> Virtual:
+        """Mute DMX Input on a virtual, or unmute it, and store that. Raises
+        NotFound."""
+        ensure_writable(self._ledfx)
+        virtual = self.get_or_raise(virtual_id)
+        if virtual.is_dmx_paused() == paused:
+            return virtual
+        virtual.set_dmx_paused(paused)
+        entry = virtual.entry
+        if entry is not None:
+            entry.dmx_paused = paused
+        self._ledfx.config_store.request_save()
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.VIRTUAL, virtual_id)
+        )
+        return virtual
 
     # ---- the running effect ------------------------------------------------
 

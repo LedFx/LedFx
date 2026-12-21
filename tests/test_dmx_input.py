@@ -94,6 +94,8 @@ def _make_dmx_input(
     # `is_dmx_paused()` would look "paused" to `_targets` and silently
     # filter the virtual out. Default every fake virtual to unpaused.
     virtual.is_dmx_paused.return_value = False
+    no_venues: dict[str, Venue] = {}
+    ledfx.venues.list_venues.return_value = no_venues
     config = {
         "name": "test",
         "description": "test",
@@ -293,7 +295,8 @@ def _make_venue_mapped_dmx_input(
     venue = Venue(name="venue", virtual_ids=list(virtuals_by_id.keys()))
     ledfx.venues.list_venues.return_value = {venue_id: venue}
 
-    for v in virtuals_by_id.values():
+    for virtual_id, v in virtuals_by_id.items():
+        v.id = virtual_id
         v.is_dmx_paused.return_value = False
 
     integration = DMXInput(ledfx, _base_config(), False, [])

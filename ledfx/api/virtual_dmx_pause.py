@@ -12,9 +12,9 @@ class VirtualDMXPauseEndpoint(RestEndpoint):
     """REST end-point for muting DMX Input takeover on a single virtual.
 
     Pausing blocks every mapping type (fixture wash, color tint, and
-    venue-trigger override) from applying to this virtual, and immediately
-    releases any currently owned wash/color override. Persists across
-    restarts alongside the virtual's other config.
+    venue-trigger override) from applying to this virtual, and releases the
+    wash or color that DMX holds on it. A pad pressed by hand stays. Persists
+    across restarts alongside the virtual's other config.
 
     PUT — set the paused state. Body: ``{"paused": true|false}``.
     """
@@ -32,17 +32,12 @@ class VirtualDMXPauseEndpoint(RestEndpoint):
             return await self.json_decode_error()
 
         paused = data.get("paused")
-        if paused is None:
+        if not isinstance(paused, bool):
             return await self.invalid_request(
-                'Required attribute "paused" was not provided'
+                'Required attribute "paused" must be true or false'
             )
 
-        virtual.set_dmx_paused(bool(paused))
-        entry = virtual.entry
-        if entry is not None:
-            entry.dmx_paused = virtual.is_dmx_paused()
-
-        self._ledfx.config_store.request_save()
+        virtual = self._ledfx.virtuals.set_dmx_paused(virtual_id, paused)
 
         return await self.request_success(
             type="success",

@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import colorsys
 import logging
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import TYPE_CHECKING, NamedTuple
 
 from ledfx.configuration.fields import VirtualIdStr
@@ -254,7 +254,8 @@ class VenueManager:
         updated = replace_model(venue, paused=paused)
         self._venues[venue_id] = updated
         if paused:
-            self.clear_override(venue_id)
+            self._active_pads.pop(venue_id, None)
+            self._clear_colors(venue.virtual_ids)
         self._ledfx.config_store.request_save()
         self._changed(venue_id)
         return updated
@@ -265,9 +266,12 @@ class VenueManager:
 
     # Nothing about an override is saved, so it works in safe mode too.
 
-    def activate_override(self, venue_id: str, pad_index: int) -> None:
-        """Give the venue's virtuals the pad's colour or gradient. Raises
-        Invalid (loc body.pad_index) when there is no such pad."""
+    def activate_override(
+        self, venue_id: str, pad_index: int, *, without: Collection[str] = ()
+    ) -> None:
+        """Give the venue's virtuals the pad's colour or gradient, but not those
+        in without. Raises Invalid (loc body.pad_index) when there is no such
+        pad."""
         venue = self.get_or_raise(venue_id)
         pads = venue.color_pads.pads
         if not 0 <= pad_index < len(pads):
@@ -278,7 +282,7 @@ class VenueManager:
         was_on = self.active_pad(venue_id)
         pressed = ActivePad(pad_index, pad_shows(pads[pad_index]))
         self._active_pads[venue_id] = pressed
-        self._show(venue.virtual_ids, pressed.shown)
+        self._show([v for v in venue.virtual_ids if v not in without], pressed.shown)
         if was_on != pad_index:
             self._changed(venue_id)
 

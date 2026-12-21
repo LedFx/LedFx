@@ -29,14 +29,14 @@ class VenuePauseEndpoint(RestEndpoint):
             return await self.json_decode_error()
 
         paused = data.get("paused")
-        if paused is None:
+        if not isinstance(paused, bool):
             return await self.invalid_request(
-                'Required attribute "paused" was not provided'
+                'Required attribute "paused" must be true or false'
             )
 
         mgr = self._ledfx.venues
         try:
-            venue = mgr.set_paused(venue_id, bool(paused))
+            venue = mgr.set_paused(venue_id, paused)
         except NotFound as err:
             return await self.invalid_request(quoted_reason(err))
 

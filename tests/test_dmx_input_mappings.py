@@ -11,12 +11,15 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api.integration_dmx_input import DMXInputEndpoint
+from ledfx.api.integration_dmx_input_pause import DMXInputPauseEndpoint
+from ledfx.api.venue_pause import VenuePauseEndpoint
+from ledfx.api.virtual_dmx_pause import VirtualDMXPauseEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.errors import SafeMode
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.integrations import IntegrationManager
-from ledfx.integrations.dmx_input import DMXInput
+from ledfx.integrations.dmx_input import DMXInput, compute_dmx_mapped
 from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
@@ -279,6 +282,106 @@ def test_a_frame_shows_the_live_colour_and_the_wash_wins() -> None:
     np.testing.assert_array_equal(virtual._dmx_wash, [127.5, 50, 0])
 
 
+# Pausing
+
+
+@pytest.mark.parametrize("mapping", [WASH, COLOR, BUTTON])
+@pytest.mark.parametrize("paused", ["all", "venue", "virtual"])
+def test_a_pause_lets_go_of_the_lights_until_it_ends(
+    core: MagicMock, mapping: Stored, paused: str
+) -> None:
+    integration = listening(core, mapping)
+
+    def pause(on: bool) -> None:
+        if paused == "all":
+            integration.set_paused(on)
+        elif paused == "venue":
+            core.venues.set_paused("stage", on)
+        else:
+            core.virtuals.set_dmx_paused("dj bird", on)
+        send(integration, RED)
+
+    def lit() -> bool:
+        return bool(wash_of(bird(core)) or bird(core).color_override)
+
+    send(integration, RED)
+    assert lit()
+    pause(True)
+    assert not lit()
+    send(integration, BLUE)
+    assert not lit()
+    pause(False)
+    assert lit()
+
+
+def test_a_paused_virtual_does_not_show_the_pad_that_dmx_presses(
+    core: MagicMock,
+) -> None:
+    core.venues.add_virtual("stage", VirtualIdStr("matrix"))
+    core.virtuals.set_dmx_paused("dj bird", True)
+    integration = listening(core, BUTTON)
+    send(integration, RED)
+    assert core.venues.active_pad("stage") == 0
+    assert core.virtuals.get("matrix").color_override is not None
+    assert bird(core).color_override is None
+
+
+def test_a_change_to_the_venue_does_not_light_a_paused_virtual(
+    core: MagicMock,
+) -> None:
+    core.virtuals.set_dmx_paused("dj bird", True)
+    integration = listening(core, BUTTON)
+    send(integration, RED)
+    core.venues.add_virtual("stage", VirtualIdStr("matrix"))
+    send(integration, RED)
+    assert core.virtuals.get("matrix").color_override is not None
+    assert bird(core).color_override is None
+
+
+def test_pausing_a_virtual_leaves_a_pad_that_was_pressed_by_hand(
+    core: MagicMock,
+) -> None:
+    integration = listening(core, COLOR)
+    core.venues.activate_override("stage", 1)
+    pad_color = bird(core).color_override
+    send(integration, RED)
+    assert bird(core).color_override == "#ff0000"
+    core.virtuals.set_dmx_paused("dj bird", True)
+    send(integration, BLUE)
+    assert bird(core).color_override == pad_color
+
+
+def test_pausing_a_virtual_under_a_dmx_pad_and_a_live_colour(core: MagicMock) -> None:
+    """Whichever mapping comes first, neither puts its colour back."""
+    for mappings in ((COLOR, BUTTON), (BUTTON, COLOR)):
+        integration = listening(core, *mappings)
+        send(integration, BLUE)  # the pad is red
+        core.virtuals.set_dmx_paused("dj bird", True)
+        for _ in range(2):
+            send(integration, BLUE)
+            assert bird(core).color_override is None
+        core.virtuals.set_dmx_paused("dj bird", False)
+        integration._release_all()
+
+
+def test_a_bare_list_of_mappings_still_loads(core: MagicMock) -> None:
+    from_the_list = DMXInput(core, DMXInput.Config(), False, [WASH])
+    kept = {"mappings": [WASH], "paused": False}
+    assert from_the_list.stored_data == kept
+    from_the_list.set_paused(True)
+    loaded = DMXInput(core, DMXInput.Config(), False, from_the_list.stored_data)
+    assert loaded.stored_data == {**kept, "paused": True}
+    assert loaded.paused
+
+
+def test_what_is_mapped(core: MagicMock) -> None:
+    core.integrations.values.return_value = [dmx_input(core, WASH, BUTTON)]
+    assert compute_dmx_mapped(core) == ({"dj bird"}, {"stage"})
+    broken: Stored = {"type": "color", "virtual_id": ["not", "text"]}
+    core.integrations.values.return_value = [dmx_input(core, broken)]
+    assert compute_dmx_mapped(core) == (set(), set())
+
+
 # The v1 API
 
 
@@ -339,3 +442,35 @@ async def test_safe_mode_refuses_a_change_before_it_is_made(
     with pytest.raises(SafeMode):
         await api.delete("dmx", request({"index": 0}))
     assert core.integrations.get("dmx").get_mappings() == [BUTTON]
+
+
+async def test_the_api_pauses_and_stores_it(
+    core: MagicMock, api: DMXInputEndpoint
+) -> None:
+    on = {"paused": True}
+    everything = answer(await DMXInputPauseEndpoint(core).put("dmx", request(on)))
+    venue = answer(await VenuePauseEndpoint(core).put("stage", request(on)))
+    virtual = answer(await VirtualDMXPauseEndpoint(core).put("dj bird", request(on)))
+    assert [a["status"] for a in (everything, venue, virtual)] == ["success"] * 3
+    assert core.config.integrations[0].data["paused"] is True
+    assert core.config.venues["stage"].paused is True
+    entry = bird(core).entry
+    assert entry is not None
+    assert entry.dmx_paused is True
+
+    text = answer(
+        await DMXInputPauseEndpoint(core).put("dmx", request({"paused": "no"}))
+    )
+    assert text["status"] == "failed"
+    ghost = answer(await VenuePauseEndpoint(core).put("ghost", request(on)))
+    assert ghost["status"] == "failed"
+
+    enter_safe_mode(core)
+    for endpoint, target in (
+        (DMXInputPauseEndpoint(core), "dmx"),
+        (VenuePauseEndpoint(core), "stage"),
+        (VirtualDMXPauseEndpoint(core), "dj bird"),
+    ):
+        with pytest.raises(SafeMode):
+            await endpoint.put(target, request({"paused": False}))
+    assert core.integrations.get("dmx").paused
