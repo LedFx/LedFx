@@ -213,7 +213,11 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
         """Unicast: send to destination, one receiver. A multicast group is
         refused, typed in or found by looking up a host name."""
         if destination.is_multicast:
-            raise OutputUnsupported(not_unicast_message(destination))
+            raise OutputUnsupported(
+                not_unicast_message(destination),
+                told="Its address is a multicast group, not one device. Set the "
+                "transmission setting to multicast",
+            )
         return self._sender_output(destination)
 
     @override

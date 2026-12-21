@@ -12,7 +12,7 @@ import pytest
 
 from ledfx.devices.nanoleaf import NanoleafDevice
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import reason_offline, settle
 
 TOKEN = "s3cret-value"
 BROKEN_HTTP = b"this is not HTTP\r\n\r\n"
@@ -103,6 +103,25 @@ async def test_a_refused_token_says_how_to_get_a_new_one(
     assert "does not accept this auth_token" in str(error)
     assert "power button" in str(error)
     assert TOKEN not in "".join(traceback.format_exception(error))
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        ("401 Unauthorized", "The Nanoleaf does not accept its auth token"),
+        ("403 Forbidden", "The Nanoleaf does not accept its auth token"),
+        ("500 Internal Server Error", "The Nanoleaf refused what LedFx sent"),
+    ],
+)
+async def test_a_panel_that_refuses_to_stream_says_why(
+    status: str, reason: str
+) -> None:
+    async with panel_that_answers(http(status, TOKEN)) as port:
+        device = panels(port)
+        device.activate()
+        await settle(device)
+        assert reason_offline(device) == reason
+        await device.async_shutdown()
 
 
 @pytest.mark.parametrize("auth_token", [TOKEN, ""], ids=["info", "new token"])

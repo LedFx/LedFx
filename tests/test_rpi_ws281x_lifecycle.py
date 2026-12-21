@@ -15,7 +15,7 @@ import pytest
 
 from ledfx.devices.rpi_ws281x import RPI_WS281X
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle, use_fast_retries
+from tests.test_utilities.device_output import reason_offline, settle, use_fast_retries
 
 
 class StripRecord:
@@ -171,7 +171,9 @@ async def test_without_the_ws281x_module_the_strip_is_offline() -> None:
         device = strip_device()
         device.activate()
         await settle(device)
-        assert not device.online
+        assert reason_offline(device) == (
+            "The library for LED strips did not load. It needs a Raspberry Pi"
+        )
         await device.async_shutdown()
 
 
@@ -193,7 +195,10 @@ async def test_a_strip_that_will_not_begin_waits_for_a_config_change(
         # Past the supervisor's retry delays: not begun again.
         await asyncio.sleep(0.3)
         assert STRIPS.events.count("begin pin 18") == 1
-        assert not device.online
+        assert reason_offline(device) == (
+            "The LED strip could not be started. LedFx needs to run as root, on a "
+            "pin that nothing else uses"
+        )
         await device.async_shutdown()
     # Unsupported, not a bug: no traceback.
     assert all(record.exc_info is None for record in caplog.records)
@@ -209,6 +214,7 @@ async def test_a_strip_that_fails_to_show_is_freed_and_begun_again(
         await settle(device)
         STRIPS.show_error = RuntimeError("ws2811_render failed with code -1")
         device.flush(np.array([[1.0, 2.0, 3.0], [255.0, 0.0, 0.0]]))
+        assert reason_offline(device) == "The LED strip stopped taking frames"
         async with asyncio.timeout(2):
             while STRIPS.events.count("begin pin 18") < 2:
                 await asyncio.sleep(0.01)

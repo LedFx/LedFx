@@ -8,6 +8,9 @@ from typing import Protocol
 
 import pytest
 
+from ledfx.devices import Device
+from ledfx.devices.output_supervisor import OutputT
+
 # Seconds a test waits for a supervisor to settle before it fails: more
 # than a machine busy with other test runs has been seen to need. A test
 # whose supervisor settles does not wait it out.
@@ -50,3 +53,10 @@ async def settle(device: SupervisedDevice) -> None:
     activate, deactivate or a config change asked for."""
     finished = await device.wait_until_output_settles(SETTLE_TIMEOUT_S)
     assert finished, f"{device.name}: the output supervisor did not settle"
+
+
+def reason_offline(device: Device[OutputT]) -> str:
+    """What the device tells people about why it is offline."""
+    trouble = device.trouble
+    assert trouble is not None and not device.online
+    return trouble.reason
