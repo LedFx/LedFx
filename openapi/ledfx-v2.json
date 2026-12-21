@@ -27571,7 +27571,7 @@
             "title": "Last Effect"
           },
           "led_count": {
-            "description": "How many device pixels the segments light, without the gaps; a pixel that two segments share counts once",
+            "description": "How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once",
             "title": "Led Count",
             "type": "integer"
           },

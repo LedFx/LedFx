@@ -1690,17 +1690,22 @@ class Virtual:
 
     @property
     def led_count(self) -> int:
-        """How many device pixels its segments light, without the gaps; a
+        """How many device pixels its segments hold, without the gaps; a
         pixel that two segments share counts once. pixel_count is what the
-        effect draws."""
-        return len(
-            {
-                (device_id, pixel)
-                for device_id, start, end, _invert in self._segments
-                if not is_gap(self._ledfx.devices, device_id)
-                for pixel in range(start, end + 1)
-            }
-        )
+        effect draws. A segment on a missing device counts, as in
+        pixel_count, so the count doesn't change when the device comes back."""
+        ranges_by_device: dict[str, list[tuple[int, int]]] = {}
+        for device_id, start, end, _invert in self._segments:
+            if not is_gap(self._ledfx.devices, device_id):
+                ranges_by_device.setdefault(device_id, []).append((start, end))
+        count = 0
+        for ranges in ranges_by_device.values():
+            counted_up_to = -1
+            for start, end in sorted(ranges):
+                if end > counted_up_to:
+                    count += end - max(start, counted_up_to + 1) + 1
+                    counted_up_to = end
+        return count
 
     @cached_property
     def pixel_count(self):
