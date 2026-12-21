@@ -41,7 +41,9 @@ from tests.test_utilities.fake_twinkly import FakeTwinkly, FakeUDPClients
 STREAMS = SessionAnswer.STREAMS
 FORGOT = SessionAnswer.FORGOT
 SILENT = SessionAnswer.NO_ANSWER
-OTHER = SessionAnswer.DOES_NOT_SAY_SO
+STOPPED = SessionAnswer.STOPPED
+MAY_STREAM = SessionAnswer.MAY_STREAM
+GIVEN_AWAY = SessionAnswer.GIVEN_AWAY
 # Seconds a test waits to see that nothing happens: many checks.
 MANY_CHECKS_S = 0.3
 
@@ -106,6 +108,7 @@ async def watching(device: ScriptedDevice) -> AsyncIterator[None]:
         device.ask,
         device.frames_sent,
         device.report,
+        unanswered_when_away=2,
     )
     try:
         yield
@@ -117,9 +120,13 @@ async def watching(device: ScriptedDevice) -> AsyncIterator[None]:
     "answers",
     [
         pytest.param([STREAMS, FORGOT], id="it says so"),
-        pytest.param([SILENT, SILENT, SILENT, OTHER], id="it was away"),
-        pytest.param([STREAMS, SILENT, OTHER], id="it was silent once"),
-        pytest.param([STREAMS, OTHER, FORGOT], id="after another app had it"),
+        pytest.param([STREAMS, SILENT, SILENT, STOPPED], id="it stopped while away"),
+        pytest.param([MAY_STREAM, SILENT, SILENT, MAY_STREAM], id="it cannot tell"),
+        pytest.param([SILENT, SILENT, STOPPED], id="away from the start"),
+        pytest.param(
+            [STREAMS, STOPPED, STREAMS, SILENT, SILENT, STOPPED],
+            id="another app gave it back",
+        ),
     ],
 )
 async def test_a_forgotten_session_is_reported_once(
@@ -137,11 +144,16 @@ async def test_a_forgotten_session_is_reported_once(
     [
         pytest.param([STREAMS], id="it streams"),
         pytest.param([STREAMS, SILENT, SILENT, SILENT, STREAMS], id="only away"),
-        pytest.param([STREAMS, OTHER], id="another app has it"),
-        pytest.param([STREAMS, OTHER, SILENT, OTHER], id="and an answer was lost"),
+        pytest.param([STREAMS, STOPPED], id="another app has it"),
+        pytest.param([STREAMS, SILENT, STOPPED], id="one answer lost"),
+        pytest.param([STREAMS, STOPPED, SILENT, SILENT, STOPPED], id="had it, away"),
+        pytest.param([STREAMS, STOPPED, SILENT, SILENT, FORGOT], id="had it, power"),
+        pytest.param([STREAMS, SILENT, SILENT, GIVEN_AWAY], id="turned off while away"),
+        pytest.param(
+            [MAY_STREAM, GIVEN_AWAY, SILENT, SILENT, MAY_STREAM], id="was turned off"
+        ),
         pytest.param([SILENT], id="it never answers"),
-        pytest.param([OTHER], id="it never says that it streams"),
-        pytest.param([OTHER, SILENT, SILENT, OTHER], id="two answers lost"),
+        pytest.param([MAY_STREAM], id="it never says that it streams"),
     ],
 )
 async def test_a_session_that_may_still_run_is_left_alone(
@@ -162,7 +174,7 @@ async def test_a_device_that_gets_no_frames_is_not_asked() -> None:
         device.sends_frames = False
         await asyncio.sleep(MANY_CHECKS_S)
         asked = device.asked
-        device.answers = [OTHER]
+        device.answers = [STOPPED]
         await asyncio.sleep(MANY_CHECKS_S)
         assert (device.asked, device.forgotten) == (asked, 0)
         device.sends_frames = True
@@ -214,19 +226,39 @@ async def test_a_nanoleaf_that_was_off_is_asked_for_external_control_again(
         await wait_until(lambda: panel.effect_reads > 1)
         assert len(panel.commands) == 1
         panel.selected_effect = "Northern Lights"
-        panel.effect_status = 503
-        reads = panel.effect_reads
-        await wait_until(lambda: panel.effect_reads > reads)
-        panel.effect_status = 200
+        await be_away(panel)
         await wait_until(lambda: len(panel.commands) == 2)
         assert panel.selected_effect == EXTERNAL_CONTROL
         await wait_until(lambda: device.online)
 
 
+async def be_away(panel: FakeNanoleaf) -> None:
+    """Leave a few questions without an answer, then answer again."""
+    panel.effect_status = 503
+    reads = panel.effect_reads
+    await wait_until(lambda: panel.effect_reads > reads + 3)
+    panel.effect_status = 200
+
+
 async def test_a_nanoleaf_keeps_an_effect_chosen_in_its_app() -> None:
+    """Also when the network fails for a while after."""
     async with running_panel() as (panel, _):
         await wait_until(lambda: panel.effect_reads > 1)
         panel.selected_effect = "Northern Lights"
+        reads = panel.effect_reads
+        await wait_until(lambda: panel.effect_reads > reads + 5)
+        await be_away(panel)
+        reads = panel.effect_reads
+        await wait_until(lambda: panel.effect_reads > reads + 5)
+        assert len(panel.commands) == 1
+
+
+async def test_a_nanoleaf_turned_off_while_the_network_failed_stays_off() -> None:
+    async with running_panel() as (panel, _):
+        await wait_until(lambda: panel.effect_reads > 1)
+        panel.selected_effect = "Northern Lights"
+        panel.is_on = False
+        await be_away(panel)
         reads = panel.effect_reads
         await wait_until(lambda: panel.effect_reads > reads + 5)
         assert len(panel.commands) == 1
@@ -302,16 +334,54 @@ async def test_a_twinkly_whose_token_got_too_old_is_started_again(
     [
         pytest.param(FakeTwinkly.play_its_own_effects, id="another effect"),
         pytest.param(FakeTwinkly.end_the_token, id="another login"),
+        pytest.param(FakeTwinkly.turn_off, id="turned off"),
     ],
 )
 async def test_a_twinkly_another_app_took_over_is_left_to_it(
     twinkly: FakeTwinkly, take_over: Callable[[FakeTwinkly], None]
 ) -> None:
+    """Also when the network fails for a while after."""
     async with running_squares():
         await wait_until(lambda: twinkly.mode_reads > 1)
         take_over(twinkly)
-        gestalt_reads = twinkly.gestalt_reads
-        await wait_until(lambda: twinkly.gestalt_reads > gestalt_reads + 5)
+        await ask_uptime_often(twinkly)
+        twinkly.is_reachable = False
+        await asyncio.sleep(MANY_CHECKS_S)
+        twinkly.is_reachable = True
+        await ask_uptime_often(twinkly)
+        assert twinkly.modes_asked.count("rt") == 1
+
+
+async def ask_uptime_often(twinkly: FakeTwinkly) -> None:
+    """Wait for a few answers that do not say "real-time mode": the uptime
+    is asked for after each."""
+    reads = twinkly.gestalt_reads
+    await wait_until(lambda: twinkly.gestalt_reads > reads + 5)
+
+
+async def test_a_twinkly_that_missed_its_frames_is_started_again(
+    twinkly: FakeTwinkly,
+) -> None:
+    """It goes back to its own effects when the network fails for a while."""
+    async with running_squares():
+        await wait_until(lambda: twinkly.mode_reads > 1)
+        twinkly.is_reachable = False
+        twinkly.play_its_own_effects()
+        await asyncio.sleep(MANY_CHECKS_S)
+        twinkly.is_reachable = True
+        await wait_until(lambda: twinkly.modes_asked.count("rt") == 2)
+
+
+async def test_a_twinkly_turned_off_while_the_network_failed_stays_off(
+    twinkly: FakeTwinkly,
+) -> None:
+    async with running_squares():
+        await wait_until(lambda: twinkly.mode_reads > 1)
+        twinkly.is_reachable = False
+        twinkly.turn_off()
+        await asyncio.sleep(MANY_CHECKS_S)
+        twinkly.is_reachable = True
+        await ask_uptime_often(twinkly)
         assert twinkly.modes_asked.count("rt") == 1
 
 
@@ -334,6 +404,25 @@ async def test_a_govee_that_was_away_streams_again() -> None:
             assert shared.commands().count(STREAMING_ON) == 1
             shared.reply_from = "127.0.0.1"
             await wait_until(lambda: shared.commands().count(STREAMING_ON) == 2)
+        await device.async_shutdown()
+
+
+async def test_a_govee_turned_off_stays_off_after_an_outage() -> None:
+    sockets = FakeSockets(FakeGoveeSocket())
+    device = govee()
+    with (
+        govee_sockets(sockets),
+        patch("ledfx.devices.govee.STATUS_TIMEOUT_S", 0.01),
+    ):
+        device.activate()
+        await settle(device)
+        async with streaming(device):
+            shared = sockets.shared
+            shared.status = b'{"msg": {"cmd": "devStatus", "data": {"onOff": 0}}}'
+            for reply_from in ("127.0.0.1", None, "127.0.0.1"):
+                shared.reply_from = reply_from
+                await asyncio.sleep(MANY_CHECKS_S)
+            assert shared.commands().count(STREAMING_ON) == 1
         await device.async_shutdown()
 
 

@@ -6,8 +6,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from ipaddress import IPv4Address
 
+import aiohttp
 import numpy as np
-import requests
 import xled
 from ledfx_senders.encoders import RGBGather
 from numpy.typing import NDArray
@@ -38,9 +38,8 @@ PANEL_LEDS = 64
 REQUEST_TIMEOUT_S = (3.0, 5.0)
 # The device's UDP port for real-time frames.
 FRAME_PORT = 7777
-# The same for the question whether it still streams: shorter, as the
-# output closes only once that has ended.
-QUESTION_TIMEOUT_S = (1.0, 2.0)
+# Seconds the device has to answer whether it still streams.
+QUESTION_TIMEOUT_S = 2.0
 
 
 class ModeReply(TypedDict):
@@ -199,43 +198,49 @@ def leave_real_time(ctrl: xled.HighControlInterface) -> None:
     set_mode(ctrl, "movie")
 
 
-def ask_for_real_time(
+async def ask_for_real_time(
     ctrl: xled.HighControlInterface, started_at: float
 ) -> SessionAnswer:
     """Ask the device whether it is still in real-time mode, for the token
     the frames are sent with. started_at is time.monotonic() from before
-    ctrl started that mode. Blocking HTTP: run it in the executor.
+    ctrl started that mode.
 
     The requests are not ctrl's: it would log in again when the token has
     ended, which ends another app's, and have none for the frames
     meanwhile."""
-    token = {AUTH_HEADER_NAME: ctrl.session.access_token}
+    token = {AUTH_HEADER_NAME: str(ctrl.session.access_token)}
+    timeout = aiohttp.ClientTimeout(total=QUESTION_TIMEOUT_S)
     try:
-        reply = ask(f"{ctrl.base_url}led/mode", token)
-        if reply.status_code >= 500:
-            return SessionAnswer.NO_ANSWER  # busy, or still starting
-        if reply.ok and MODE_REPLY.validate_json(reply.content)["mode"] == "rt":
-            return SessionAnswer.STREAMS
-        if reply.status_code == 401 and ctrl.session.client.token_expired:
-            return SessionAnswer.FORGOT
-        # Needs no token.
-        gestalt = ask(f"{ctrl.base_url}gestalt", {})
-        up_for = UPTIME_REPLY.validate_json(gestalt.content)["uptime"] / 1000
-    except requests.RequestException:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(
+                f"{ctrl.base_url}led/mode", headers=token, allow_redirects=False
+            ) as reply:
+                status = reply.status
+                if status >= 500:
+                    return SessionAnswer.NO_ANSWER  # busy, or still starting
+                mode = None
+                if status != 401:  # the token has ended
+                    mode = MODE_REPLY.validate_json(await reply.read())["mode"]
+            if mode == "rt":
+                return SessionAnswer.STREAMS
+            # Needs no token.
+            async with session.get(
+                f"{ctrl.base_url}gestalt", allow_redirects=False
+            ) as reply:
+                gestalt = UPTIME_REPLY.validate_json(await reply.read())
+    except (aiohttp.ClientError, TimeoutError):
         return SessionAnswer.NO_ANSWER
     except ValueError:  # an odd reply
-        return SessionAnswer.DOES_NOT_SAY_SO
+        return SessionAnswer.MAY_STREAM
     # Its clock and this one's can differ a little.
-    if up_for < 0.9 * (time.monotonic() - started_at):
+    if gestalt["uptime"] / 1000 < 0.9 * (time.monotonic() - started_at):
+        return SessionAnswer.FORGOT  # it has restarted
+    if status == 401 and ctrl.session.client.token_expired:
         return SessionAnswer.FORGOT
-    return SessionAnswer.DOES_NOT_SAY_SO
-
-
-def ask(url: str, headers: Mapping[str, str | None]) -> Response:
-    """GET url, giving up soon. Blocking HTTP."""
-    return requests.get(
-        url, headers=headers, timeout=QUESTION_TIMEOUT_S, allow_redirects=False
-    )
+    if status == 401 or mode == "off":
+        # Another app logged in, or turned it off.
+        return SessionAnswer.GIVEN_AWAY
+    return SessionAnswer.STOPPED
 
 
 class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
@@ -352,13 +357,14 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         self._watch = SessionWatch(
             self._context.loop,
             self.name,
-            ask=lambda: self._run_blocking(ask_for_real_time, ctrl, started_at),
+            ask=lambda: ask_for_real_time(ctrl, started_at),
             frames_sent=lambda: output.frames_sent,
             report_forgotten=lambda: self._supervisor.report_lost(
                 output,
                 "the Twinkly left real-time mode",
                 told="The Twinkly stopped showing LedFx's colours",
             ),
+            unanswered_when_away=2,
         )
         return output
 

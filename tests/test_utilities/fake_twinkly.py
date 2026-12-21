@@ -63,6 +63,9 @@ class FakeTwinkly:
         # How often it was asked which mode it is in.
         self.mode_reads = 0
         self.gestalt_reads = 0
+        # Whether it answers: False for an outage of the network, or while
+        # it is without power.
+        self.is_reachable = True
         # Seconds a token lasts, as a login says.
         self.token_lasts_s = 14400
         self.booted_at = time.monotonic()
@@ -83,6 +86,9 @@ class FakeTwinkly:
                 path = self.path.removeprefix(twinkly.API)
                 if path in twinkly.hangs_on:
                     twinkly._closing.wait(twinkly.HANG_S)
+                if not twinkly.is_reachable:
+                    self.close_connection = True
+                    return
                 token = self.headers.get("X-Auth-Token")
                 if path in twinkly.NEEDS_NO_TOKEN or token == twinkly._token:
                     status = 200
@@ -149,6 +155,9 @@ class FakeTwinkly:
 
     def play_its_own_effects(self) -> None:
         self.mode = "movie"
+
+    def turn_off(self) -> None:
+        self.mode = "off"
 
     def cut_the_power(self) -> None:
         self.booted_at = time.monotonic()

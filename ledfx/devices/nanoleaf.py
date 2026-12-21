@@ -85,6 +85,12 @@ class LengthReply(TypedDict):
     numLEDs: int
 
 
+class OnReply(TypedDict):
+    """Whether the panel is on."""
+
+    value: bool
+
+
 class StreamControlReply(TypedDict):
     """A v1 panel's reply to the switch to UDP streaming."""
 
@@ -99,6 +105,7 @@ INFO_REPLY = TypeAdapter(NanoleafInfo)
 LENGTH_REPLY = TypeAdapter(LengthReply)
 STREAM_CONTROL_REPLY = TypeAdapter(StreamControlReply)
 EFFECT_REPLY = TypeAdapter(str)
+ON_REPLY = TypeAdapter(OnReply)
 
 
 @contextmanager
@@ -177,25 +184,33 @@ async def put_udp_command(
 async def ask_for_external_control(
     session: aiohttp.ClientSession, url: str
 ) -> SessionAnswer:
-    """Ask the panel whether it still takes frames over UDP."""
+    """Ask the panel whether it still takes frames over UDP, and if not,
+    whether it is on."""
     try:
-        async with session.get(
-            url + "/effects/select",
-            timeout=aiohttp.ClientTimeout(total=SHORT_REQUEST_TIMEOUT_S),
-            allow_redirects=False,  # as in _get_reply
-        ) as response:
-            if response.status >= 500:
-                return SessionAnswer.NO_ANSWER  # busy, or still starting
-            effect = EFFECT_REPLY.validate_python(
-                await response.json(content_type=None)
-            )
+        effect = EFFECT_REPLY.validate_json(
+            await read_answer(session, url + "/effects/select")
+        )
+        if effect == EXTERNAL_CONTROL:
+            return SessionAnswer.STREAMS
+        on = ON_REPLY.validate_json(await read_answer(session, url + "/state/on"))
     except (aiohttp.ClientError, TimeoutError):
         return SessionAnswer.NO_ANSWER
-    except ValueError:  # not JSON, or not a name
-        return SessionAnswer.DOES_NOT_SAY_SO
-    if effect == EXTERNAL_CONTROL:
-        return SessionAnswer.STREAMS
-    return SessionAnswer.DOES_NOT_SAY_SO
+    except ValueError:  # firmware that does not know the request, say
+        return SessionAnswer.MAY_STREAM
+    return SessionAnswer.STOPPED if on["value"] else SessionAnswer.GIVEN_AWAY
+
+
+async def read_answer(session: aiohttp.ClientSession, url: str) -> bytes:
+    """What the panel answers to a GET of url. Raises an aiohttp.ClientError
+    if it is busy or still starting."""
+    async with session.get(
+        url,
+        timeout=aiohttp.ClientTimeout(total=SHORT_REQUEST_TIMEOUT_S),
+        allow_redirects=False,  # as in _get_reply
+    ) as response:
+        if response.status >= 500:
+            raise aiohttp.ClientError(f"HTTP {response.status}")
+        return await response.read()
 
 
 def check_nanoleaf_layout(version: int, panel_ids: tuple[int, ...]) -> None:
@@ -474,6 +489,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 "the Nanoleaf left external control",
                 told="The Nanoleaf stopped showing LedFx's colours",
             ),
+            unanswered_when_away=2,
         )
         return output
 

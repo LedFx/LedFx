@@ -9,7 +9,7 @@ from typing import Annotated, Final, Literal, Protocol
 import numpy as np
 from ledfx_senders.encoders import encode_govee
 from numpy.typing import NDArray
-from pydantic import Field
+from pydantic import Field, TypeAdapter
 from typing_extensions import TypedDict, override
 
 from ledfx.configuration.fields import X_REQUIRED, Fps, OutputSetting
@@ -72,6 +72,25 @@ class GoveeMessage(TypedDict):
     """A message to the device's control port."""
 
     msg: GoveeCommand
+
+
+class StatusData(TypedDict):
+    """The part of a status reply's data that is read."""
+
+    onOff: int
+
+
+class StatusBody(TypedDict):
+    data: StatusData
+
+
+class StatusReply(TypedDict):
+    """A device's reply to the status enquiry."""
+
+    msg: StatusBody
+
+
+STATUS_REPLY = TypeAdapter(StatusReply)
 
 
 class GoveeSocket(Protocol):
@@ -180,16 +199,19 @@ class GoveeOutput:
                 return reply.decode("utf-8")
             _LOGGER.info("Discarding packet from unknown %s on port %s", sender, port)
 
-    def ask_whether_it_answers(self) -> SessionAnswer:
-        """Whether the device answers. It does not tell whether it still
-        streams. Blocking: run it in the executor."""
+    def ask_whether_it_is_on(self) -> SessionAnswer:
+        """Whether the device answers, and is on. It does not tell whether
+        it still streams. Blocking, as status_reply."""
         try:
             reply = self.status_reply()
+            if reply is None:
+                return SessionAnswer.NO_ANSWER
+            is_on = STATUS_REPLY.validate_json(reply)["msg"]["data"]["onOff"]
         except OSError:
             return SessionAnswer.NO_ANSWER
-        if reply is None:
-            return SessionAnswer.NO_ANSWER
-        return SessionAnswer.DOES_NOT_SAY_SO
+        except ValueError:  # an odd reply
+            return SessionAnswer.MAY_STREAM
+        return SessionAnswer.MAY_STREAM if is_on else SessionAnswer.GIVEN_AWAY
 
     def close(self) -> None:
         """Switch the device out of streaming, if it can be reached, and
@@ -208,10 +230,11 @@ class Govee(NetworkedDevice[GoveeOutput]):
     """
     Support for Govee devices with local API control
 
-    A device that was away is switched to streaming again (SessionWatch):
-    without power, it forgets it. It must not be sent that command while it
-    streams: some models go dark for a moment. With ignore_status it is not
-    asked for its status, so nothing tells that it was away.
+    A device that was away, and is on, is switched to streaming again
+    (SessionWatch): without power, it forgets it. It must not be sent that
+    command while it streams: some models go dark for a moment. With
+    ignore_status it is not asked for its status, so nothing tells that it
+    was away.
     """
 
     NAME = "Govee"
@@ -308,21 +331,24 @@ class Govee(NetworkedDevice[GoveeOutput]):
             self._watch = SessionWatch(
                 self._context.loop,
                 self.name,
-                ask=lambda: self._ask_whether_it_answers(output),
+                ask=lambda: self._ask_whether_it_is_on(output),
                 frames_sent=lambda: output.frames_sent,
                 report_forgotten=lambda: self._supervisor.report_lost(
                     output,
                     "the Govee was away, and may have left streaming mode",
                     told="The Govee stopped answering for a while",
                 ),
+                # One more than for a device that tells whether it streams:
+                # to start it again needlessly makes it blink.
+                unanswered_when_away=3,
             )
         return output
 
-    async def _ask_whether_it_answers(self, output: GoveeOutput) -> SessionAnswer:
+    async def _ask_whether_it_is_on(self, output: GoveeOutput) -> SessionAnswer:
         """Ask in turn. The turn is waited for on the loop, not in one of the
         few threads: a silent device takes STATUS_TIMEOUT_S."""
         async with output.udp.turn:
-            return await self._run_blocking(output.ask_whether_it_answers)
+            return await self._run_blocking(output.ask_whether_it_is_on)
 
     @override
     async def _disconnect(self, output: GoveeOutput) -> None:

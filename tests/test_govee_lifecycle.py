@@ -34,6 +34,8 @@ class FakeGoveeSocket:
         self.sent: list[tuple[str, str, tuple[str, int]]] = []
         self.releases = 0
         self.turn = asyncio.Lock()
+        # What it answers to a status enquiry.
+        self.status = b'{"msg": {"cmd": "devStatus", "data": {"onOff": 1}}}'
         # Raised by every send from now on, if set.
         self.send_error: OSError | None = None
 
@@ -51,7 +53,7 @@ class FakeGoveeSocket:
     def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]:
         if self.reply_from is None:
             raise TimeoutError
-        return b'{"msg": {"cmd": "devStatus", "data": {}}}', (self.reply_from, 4003)
+        return self.status, (self.reply_from, 4003)
 
     def release(self) -> None:
         self.releases += 1

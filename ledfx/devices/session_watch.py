@@ -9,8 +9,8 @@ shows its own effects.
 
 So the output's device is asked, now and then, whether it still streams
 (SessionWatch). When it forgot to, the device reports the output lost, and
-the supervisor opens a new one. A device that someone gave to another app
-is left to that app.
+the supervisor opens a new one. A device that someone turned off, or gave
+to another app, is left alone.
 """
 
 import asyncio
@@ -24,35 +24,39 @@ _LOGGER = logging.getLogger(__name__)
 CHECK_PERIOD_S = 5.0
 # Seconds until a device that did not answer is asked again.
 ASK_AGAIN_S = 1.0
-# Questions in a row without an answer after which a device counts as
-# having been away. Fewer are lost answers, on a weak Wi-Fi.
-UNANSWERED_WHEN_AWAY = 3
 
 
 class SessionAnswer(Enum):
     """What a device answers when asked whether it still streams."""
 
     STREAMS = "streams"
-    # It does not, and that is not another app's doing: it has restarted,
-    # say.
+    # It is on, and does not tell whether it streams.
+    MAY_STREAM = "may stream"
+    # It does not, and that is nobody's doing: it has restarted, say.
     FORGOT = "forgot"
-    # It does something else, maybe for another app, or cannot tell.
-    DOES_NOT_SAY_SO = "does not say so"
+    # It does not. It may have stopped by itself, or for another app.
+    STOPPED = "stopped"
+    # It does not, as somebody turned it off or gave it to another app.
+    GIVEN_AWAY = "given away"
     NO_ANSWER = "no answer"
 
 
 class SessionWatch:
     """Asks a device whether its session still runs, from when it is made
     until stop() or until it calls report_forgotten, once. That is when the
-    device says that it forgot, or does not say that it streams and
+    device answers
 
-    - it did just before a question went unanswered, or before LedFx sent
-      it no frames for a while (paused), or
-    - it was away: it may have been without power. A device that can never
-      tell (a Govee) is reported for this alone.
+    - that it forgot, or
+    - that it stopped, after it was away or LedFx sent it no frames for a
+      while (paused), or
+    - that it is on, after it was away: it may have been without power.
 
-    One that stops streaming from one answer to the next was taken over by
-    another app, and keeps what that shows.
+    Away means that unanswered_when_away questions in a row went without an
+    answer: fewer are lost answers, on a weak Wi-Fi.
+
+    A device that stops from one answer to the next was turned off, or taken
+    over by another app. It is left alone from then on, whatever happens to
+    it, until it streams again.
 
     A device that gets no frames is not asked: a Twinkly leaves real-time
     mode by itself while LedFx is paused, and would do so again after every
@@ -65,12 +69,15 @@ class SessionWatch:
         ask: Callable[[], Awaitable[SessionAnswer]],
         frames_sent: Callable[[], int],
         report_forgotten: Callable[[], None],
+        *,
+        unanswered_when_away: int,
     ) -> None:
         self._device_name = device_name
         self._ask = ask
         # How many frames the output was given so far.
         self._frames_sent = frames_sent
         self._report_forgotten = report_forgotten
+        self._unanswered_when_away = unanswered_when_away
         self._watching = loop.create_task(self._watch())
 
     async def stop(self) -> None:
@@ -90,7 +97,7 @@ class SessionWatch:
         self._report_forgotten()
 
     async def _wait_until_forgotten(self) -> None:
-        last_answer = None
+        given_away = False
         unanswered = 0
         paused = False
         # Not at once: a Govee can miss the command to stream when another
@@ -102,15 +109,18 @@ class SessionWatch:
                 unanswered += 1
                 paused |= await self._wait_while_streaming(ASK_AGAIN_S)
                 continue
-            if answer is SessionAnswer.FORGOT:
+            away = unanswered >= self._unanswered_when_away
+            forgot = (
+                answer is SessionAnswer.FORGOT
+                or (answer is SessionAnswer.STOPPED and (away or paused))
+                or (answer is SessionAnswer.MAY_STREAM and away)
+            )
+            if forgot and not given_away:
                 return
-            if answer is SessionAnswer.DOES_NOT_SAY_SO:
-                interrupted = unanswered > 0 or paused
-                if interrupted and last_answer is SessionAnswer.STREAMS:
-                    return
-                if unanswered >= UNANSWERED_WHEN_AWAY:
-                    return
-            last_answer = answer
+            given_away = answer not in (
+                SessionAnswer.STREAMS,
+                SessionAnswer.MAY_STREAM,
+            )
             unanswered = 0
             paused = await self._wait_while_streaming(CHECK_PERIOD_S)
 

@@ -203,10 +203,10 @@ on the loop. The device never opens or closes it itself.
   the device every `CHECK_PERIOD_S` (5 s) whether it still streams, only
   while it gets frames. It reports the output lost when the device
   restarted, or stopped streaming while it did not answer or LedFx was
-  paused. A device that stops from one answer to the next was taken over
-  by another app, and is left to it. A Govee can't tell whether it
-  streams: it is reported when it answers again after three questions
-  without an answer.
+  paused. A device that stops from one answer to the next was turned off,
+  or taken over by another app, and is left alone. A Govee can't tell
+  whether it streams: it is reported when it answers that it is on after
+  three questions without an answer.
 - **Connectionless outputs.** A UDP sender has no connection to lose.
   `ConnectionlessOutput` (`ledfx/devices/native_packet.py`) keeps it
   published when a send fails, and reports only the change: offline at

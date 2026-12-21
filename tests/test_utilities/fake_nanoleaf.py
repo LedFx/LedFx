@@ -55,6 +55,7 @@ class FakeNanoleaf:
         self.selected_effect = "*Solid*"
         self.effect_reads = 0
         self.effect_status = 200
+        self.is_on = True
         self.frame_status = 200
         # None: a v1 reply that names no port.
         self.stream_port: int | None = V1_STREAM_PORT
@@ -126,6 +127,10 @@ class FakeNanoleaf:
             return web.Response(status=self.effect_status)
         return web.json_response(self.selected_effect)
 
+    async def get_on(self, request: web.Request) -> web.Response:
+        self._record(request)
+        return web.json_response({"value": self.is_on})
+
     async def put_effect(self, request: web.Request) -> web.Response:
         self._record(request)
         write = (await request.json())["write"]
@@ -173,6 +178,7 @@ async def running_nanoleaf(
     app.router.add_get(f"/api/v1/{TOKEN}/length", panel.get_length)
     app.router.add_put(f"/api/v1/{TOKEN}/effects", panel.put_effect)
     app.router.add_get(f"/api/v1/{TOKEN}/effects/select", panel.get_effect)
+    app.router.add_get(f"/api/v1/{TOKEN}/state/on", panel.get_on)
     app.router.add_get("/api/v1/{other_token}", panel.refuse_token)
     runner = web.AppRunner(app, shutdown_timeout=0.1)
     await runner.setup()
