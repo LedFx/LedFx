@@ -6,15 +6,21 @@ asked for: a thread that asks while another change is under way leaves its
 change to the thread making that one, and returns at once.
 """
 
+import json
 import logging
 import threading
 from collections.abc import Iterator
-from unittest.mock import MagicMock, patch
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from aiohttp import web
 from typing_extensions import override
 
+from ledfx.api.config import ConfigEndpoint
 from ledfx.audio_service import AudioService
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
+from ledfx.configuration.store import ConfigStore
 from ledfx.core import LedFxCore
 from ledfx.effects.audio import AudioInputSource
 from ledfx.events import AudioDeviceListChangedEvent, Event
@@ -399,11 +405,7 @@ class FinishTheChangeUnderWayFirst:
         self.opens = opens
 
     def __call__(self) -> None:
-        under_way = self.opens.let_go
-        self.opens.let_go = threading.Event()
-        self.opens.opening.clear()
-        under_way.set()
-        assert self.opens.opening.wait(timeout=5)
+        next_open(self.opens)
         self.reconcile_sendspin_always_on()
 
 
@@ -440,6 +442,163 @@ def test_a_config_change_under_way_does_not_undo_a_newer_one(
 
     assert source._config.delay_ms == 10
     assert core.config.audio.delay_ms == 10
+
+
+def next_open(opens: SlowOpens) -> None:
+    """Let the blocked open go, and wait for the next one to block."""
+    under_way = opens.let_go
+    opens.let_go = threading.Event()
+    opens.opening.clear()
+    under_way.set()
+    assert opens.opening.wait(timeout=5)
+
+
+def test_a_config_replaced_while_queued_writes_nothing_back(opens: SlowOpens) -> None:
+    """The API stores A, B and A again while an open blocks. Each change
+    reopens the stream, so while the last one opens, the first two are done:
+    neither has written its own config over the last one stored."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    a = MICROPHONE.model_copy(update={"delay_ms": 5})
+    b = MICROPHONE.model_copy(update={"delay_ms": 10})
+    opens.blocking = True
+    render = threading.Thread(
+        target=core.audio_service.subscribe, args=(an_effect_callback,), daemon=True
+    )
+    render.start()
+    assert opens.opening.wait(timeout=5)
+    core.audio_service.apply_audio_config(a)
+    core.audio_service.apply_audio_config(b)
+    core.audio_service.apply_audio_config(a)
+
+    next_open(opens)  # the first A's
+    next_open(opens)  # B's
+    next_open(opens)  # the last A's
+    delay_after_b = core.config.audio.delay_ms
+    opens.let_go.set()
+    render.join(timeout=5)
+
+    assert delay_after_b == 5
+    assert core.config.audio.delay_ms == 5
+
+
+class ChoiceDuringTheRescan(Rescans):
+    """While PortAudio rescans its devices, the user chooses another one."""
+
+    def __init__(self, core: MagicMock) -> None:
+        super().__init__()
+        self.core = core
+
+    @override
+    def _initialize(self) -> None:
+        super()._initialize()
+        loop = threading.Thread(
+            target=self.core.audio_service.select_device, args=(1,), daemon=True
+        )
+        loop.start()
+        loop.join(timeout=5)
+
+
+class SavedDevices:
+    """Stands in for the store's request_save: records the device each save
+    would write."""
+
+    def __init__(self, core: MagicMock) -> None:
+        self.core = core
+        self.names: list[str] = []
+
+    def __call__(self) -> None:
+        self.names.append(self.core.config.audio.audio_device_name)
+
+
+@pytest.mark.usefixtures("opens")
+def test_a_hotplug_recovery_does_not_save_over_a_device_chosen_meanwhile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The recovery finds the microphone it was using and stores its index.
+    The loopback chosen during the rescan stays the stored device."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    core.audio_service.subscribe(an_effect_callback)
+    monkeypatch.setattr("ledfx.effects.audio.sd", ChoiceDuringTheRescan(core))
+    saved = SavedDevices(core)
+    core.config_store.request_save.side_effect = saved
+
+    core.audio_service.handle_device_list_change()
+
+    assert set(saved.names) == {"ALSA: loopback"}
+    assert core.config.audio.audio_device_name == "ALSA: loopback"
+
+
+def a_core_with_a_stored_config(tmp_path: Path) -> MagicMock:
+    """a_core over a real config store in tmp_path, whose config is read
+    from the store each time, as the core's is."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    store = ConfigStore.load(str(tmp_path))
+    store.data.audio = MICROPHONE
+    store.data.sendspin_always_on = False
+    core.config_store = store
+    type(core).config = LedFxCore.config
+    return core
+
+
+def a_config_change_under_way(core: MagicMock, opens: SlowOpens) -> threading.Thread:
+    """An effect's stream is opening again on another thread, for a delay
+    of 20 ms."""
+    core.audio_service.subscribe(an_effect_callback)
+    opens.blocking = True
+    changing = threading.Thread(
+        target=core.audio_service.apply_audio_config,
+        args=(MICROPHONE.model_copy(update={"delay_ms": 20}),),
+        daemon=True,
+    )
+    changing.start()
+    assert opens.opening.wait(timeout=5)
+    return changing
+
+
+def stored_delay(core: MagicMock) -> int:
+    """The delay in config.json once a save has been written."""
+    core.config_store.request_save()
+    core.config_store.flush_sync()
+    stored = json.loads(Path(core.config_store.path).read_text(encoding="utf-8"))
+    return stored["audio"].get("delay_ms", 0)
+
+
+async def test_a_config_change_under_way_does_not_undo_an_import(
+    opens: SlowOpens, tmp_path: Path
+) -> None:
+    core = a_core_with_a_stored_config(tmp_path)
+    changing = a_config_change_under_way(core, opens)
+    request = MagicMock(spec=web.Request, method="POST")
+    imported = MICROPHONE.model_copy(update={"delay_ms": 77})
+    request.json = AsyncMock(
+        return_value={
+            "schema_version": CURRENT_SCHEMA_VERSION,
+            "audio": imported.model_dump(),
+        }
+    )
+
+    response = await ConfigEndpoint(core).post(request)
+    opens.let_go.set()
+    changing.join(timeout=5)
+
+    assert response.status == 200
+    assert core.config.audio.delay_ms == 77
+    assert stored_delay(core) == 77
+
+
+async def test_a_config_change_under_way_does_not_undo_a_reset(
+    opens: SlowOpens, tmp_path: Path
+) -> None:
+    core = a_core_with_a_stored_config(tmp_path)
+    changing = a_config_change_under_way(core, opens)
+
+    response = await ConfigEndpoint(core).delete()
+    opens.let_go.set()
+    changing.join(timeout=5)
+
+    assert response.status == 200
+    assert core.config.audio.delay_ms == 0
+    assert stored_delay(core) == 0
 
 
 def test_an_effect_that_leaves_while_its_queued_open_runs_lets_the_stream_stop(

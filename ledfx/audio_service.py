@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
@@ -31,11 +32,11 @@ from ledfx.effects.audio import (
 )
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.events import AudioDeviceListChangedEvent
-from ledfx.loop_thread import Generation, assert_loop_thread
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
 
 if TYPE_CHECKING:
-    from ledfx.configuration.models import AudioConfig, MelbanksConfig
+    from ledfx.configuration.models import AudioConfig, LedFxConfig, MelbanksConfig
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,6 +60,15 @@ AudioCallback = Callable[[], None]
 """Called on every audio frame, on the audio thread."""
 
 
+@dataclass(frozen=True, eq=False)
+class HandedConfig:
+    """An audio config handed to the source, and the shared config it was
+    read from."""
+
+    audio: Mapping[str, object]
+    shared: LedFxConfig
+
+
 class AudioService:
     """The audio source's public face. Its accessors are safe from any
     thread: they read values the audio thread replaces whole."""
@@ -73,12 +83,11 @@ class AudioService:
         self._source_lock = threading.Lock()
         # Guards the shared audio config between the loop, which stores the
         # configs it accepts, and the source's stream changes, which write
-        # back what they resolve from one. Each store starts a generation;
-        # the source holds the ticket of the store it last took
-        # (take_audio_config).
+        # back what they resolve from one: only while the config the source
+        # took last is also the last one handed to it.
         self._audio_config_lock = threading.Lock()
-        self._audio_config_stores = Generation()
-        self._audio_config_taken = self._audio_config_stores.current()
+        self._audio_config_handed: HandedConfig | None = None
+        self._audio_config_taken: HandedConfig | None = None
 
     def attach_silence_observer(self, observer: SilenceObserver) -> None:
         """Tell observer every sample's volume from now on. Loop only: the
@@ -139,7 +148,7 @@ class AudioService:
             if self._source is None:
                 self._source = AudioAnalysisSource(
                     self._core,
-                    self._core.config.audio.model_dump(),
+                    self._hand_over_audio_config(),
                     silence_observer=self,
                 )
             return self._source
@@ -152,10 +161,10 @@ class AudioService:
         It stores the config the API accepted again, under the audio config
         lock: a write-back from an older stream change may have landed over
         it, and none lands after."""
-        self._store_audio_config(audio)
+        handed = self._store_audio_config(audio)
         source = self._finished_source()
         if source is not None:
-            source.update_config_in_turn(audio.model_dump())
+            source.update_config_in_turn(handed)
         self.reconcile_sendspin_always_on()
 
     def apply_melbanks_config(self, melbanks: MelbanksConfig) -> None:
@@ -193,7 +202,7 @@ class AudioService:
             if source is None:
                 self.start_source().open_stream()
             else:
-                source.update_config_in_turn(config.audio.model_dump())
+                source.update_config_in_turn(self._hand_over_audio_config())
         except Exception as exc:  # noqa: BLE001 - startup goes on without it
             _LOGGER.warning("Sendspin always-on could not start audio: %s", exc)
 
@@ -253,37 +262,51 @@ class AudioService:
                     "audio_device_name": self.device_name(device_index),
                 }
             )
-            self._store_audio_config(selected)
+            handed = self._store_audio_config(selected)
         if source is not None:
-            source.update_config_in_turn(selected.model_dump())
+            source.update_config_in_turn(handed)
         self._core.config_store.request_save()
 
-    def _store_audio_config(self, audio: AudioConfig) -> None:
-        """Make audio the shared audio config. Loop only. A write-back from
-        a stream change that took an earlier config is dropped from now on:
-        this config is queued behind it."""
+    def _store_audio_config(self, audio: AudioConfig) -> Mapping[str, object]:
+        """Make audio the shared audio config, and return it to hand to the
+        source. Loop only. A write-back from a stream change that took an
+        earlier config is dropped from now on."""
         with self._audio_config_lock:
-            self._core.config.audio = audio
-            self._audio_config_stores.next()
+            shared = self._core.config
+            shared.audio = audio
+            self._audio_config_handed = HandedConfig(audio.model_dump(), shared)
+            return self._audio_config_handed.audio
+
+    def _hand_over_audio_config(self) -> Mapping[str, object]:
+        """The shared audio config as it is, to hand to the source."""
+        with self._audio_config_lock:
+            shared = self._core.config
+            self._audio_config_handed = HandedConfig(shared.audio.model_dump(), shared)
+            return self._audio_config_handed.audio
 
     def take_audio_config(self, config: Mapping[str, object]) -> None:
-        """The source begins a config change with config. If it is the
-        shared config as stored now, the source's write-backs land from now
-        on, until the loop stores another. If not, the loop has stored a
-        newer one since this change was queued, and its own change is
-        queued behind: the write-backs are dropped till it begins."""
+        """The source begins a config change with config. If it is the very
+        object handed over last, the source's write-backs land from now on.
+        If not, a newer one is queued behind: they are dropped till that
+        one begins."""
         with self._audio_config_lock:
-            if config == self._core.config.audio.model_dump():
-                self._audio_config_taken = self._audio_config_stores.current()
+            handed = self._audio_config_handed
+            if handed is not None and config is handed.audio:
+                self._audio_config_taken = handed
 
     def write_back_audio_config(self, audio: AudioConfig) -> bool:
         """Store what the source resolved from the config it took: a device
         index, a normalised config. Safe from any thread. Returns False, and
-        stores nothing, if the loop has stored a newer config since."""
+        stores nothing, if a newer config has been handed over since, or an
+        import or a reset has replaced the whole config."""
         with self._audio_config_lock:
-            if not self._audio_config_taken.is_current():
+            taken = self._audio_config_taken
+            shared = self._core.config
+            if taken is not self._audio_config_handed:
                 return False
-            self._core.config.audio = audio
+            if taken is not None and taken.shared is not shared:
+                return False
+            shared.audio = audio
             return True
 
     def restart_sendspin_stream(self, server_id: str) -> None:

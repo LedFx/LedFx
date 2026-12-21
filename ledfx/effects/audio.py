@@ -704,7 +704,8 @@ class AudioInputSource:
 
     def update_config(self, config):
         """Deactivate the audio, update the config, then reactivate"""
-        # A config the loop has since replaced writes nothing back.
+        # The very object the service handed over, which it knows it by: a
+        # config the loop has since replaced writes nothing back.
         self._ledfx.audio_service.take_audio_config(config)
         explicit_index_change = (
             hasattr(self, "_config")
