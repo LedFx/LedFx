@@ -8,7 +8,7 @@ from concurrent.futures import Executor
 from contextlib import contextmanager
 from ipaddress import IPv4Address
 from typing import Self
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
@@ -24,6 +24,7 @@ from ledfx.devices.output_supervisor import OutputLost
 from ledfx.events import DeviceGeometryChangedEvent
 from tests.test_utilities.device_context import device_context, device_context_parts
 from tests.test_utilities.device_output import settle, use_fast_retries
+from tests.test_utilities.fake_lifx import FakeMatrix, tile
 
 SERIAL = "d073d5000004"
 
@@ -40,6 +41,11 @@ class BulbRecord:
         self.colours: list[packets.Light.SetColor] = []
         self.sent = asyncio.Event()
         self.power_fails = False
+        self.power_off_fails = False
+        # Cleared, a power off waits for it.
+        self.release_power_off = asyncio.Event()
+        self.release_power_off.set()
+        self.power_off_started = asyncio.Event()
         # Raised by every colour sent from now on, if set.
         self.send_error: LifxNetworkError | None = None
         # Cleared, a colour's send waits for it.
@@ -345,3 +351,88 @@ async def test_a_strip_without_extended_multizone_waits_for_a_config_change(
         assert "power True" not in BULBS.calls
         assert [record for record in caplog.records if record.exc_info] == []
         await device.async_shutdown()
+
+
+class RecordedMatrix(FakeMatrix):
+    """A matrix of one tile that records what it is asked in BULBS."""
+
+    def __init__(self, serial: str, ip: str, port: int) -> None:
+        super().__init__([tile(0.0)], serial=serial, ip=ip, port=port)
+
+    @override
+    async def set_power(self, level: bool | int, duration: float = 0.0) -> None:
+        if BULBS.power_fails:
+            raise LifxTimeoutError("no response")
+        BULBS.calls.append(f"power {level}")
+        if level:
+            return
+        BULBS.power_off_started.set()
+        await BULBS.release_power_off.wait()
+        if BULBS.power_off_fails:
+            raise LifxTimeoutError("no response")
+
+    @override
+    async def close(self) -> None:
+        BULBS.calls.append("close")
+
+
+async def find_matrix(ip: str, port: int) -> RecordedMatrix:
+    return RecordedMatrix(serial=SERIAL, ip=ip, port=port)
+
+
+@contextmanager
+def a_recorded_matrix(animator: AsyncMock) -> Iterator[None]:
+    """find_by_ip finds a RecordedMatrix, whose Animator animator builds."""
+    BULBS.clear()
+    with (
+        patch("ledfx.devices.lifx.find_by_ip", new=find_matrix),
+        patch.dict(
+            "ledfx.devices.lifx.LIFX_CLASS_MAP", {"RecordedMatrix": RecordedMatrix}
+        ),
+        patch("ledfx.devices.lifx.Animator.for_matrix", new=animator),
+    ):
+        yield
+
+
+@pytest.mark.parametrize("power_off_fails", [False, True])
+@pytest.mark.parametrize("error", [LifxTimeoutError("no tiles"), RuntimeError("a bug")])
+async def test_a_matrix_whose_animator_fails_is_powered_off_again(
+    error: Exception, power_off_fails: bool
+) -> None:
+    with a_recorded_matrix(AsyncMock(side_effect=error)):
+        BULBS.power_off_fails = power_off_fails
+        device = bulb_device()
+        device.activate()
+        await settle(device)
+        assert not device.online
+        assert BULBS.calls == ["power True", "power False", "close"]
+        await device.async_shutdown()
+
+
+async def test_a_matrix_that_was_not_powered_on_is_not_powered_off() -> None:
+    with a_recorded_matrix(AsyncMock()):
+        BULBS.power_fails = True
+        device = bulb_device()
+        device.activate()
+        await settle(device)
+        assert BULBS.calls == ["close"]
+        await device.async_shutdown()
+
+
+async def test_a_power_off_the_core_cancels_still_closes_the_connection() -> None:
+    animator = MagicMock(spec=Animator, canvas_width=8, canvas_height=8, pixel_count=64)
+    with a_recorded_matrix(AsyncMock(return_value=animator)):
+        device = bulb_device()
+        device.activate()
+        await settle(device)
+        assert device.online
+        BULBS.release_power_off.clear()
+        device.deactivate()
+        await asyncio.wait_for(BULBS.power_off_started.wait(), 2)
+        # As the core does at shutdown, once its wait for the devices is
+        # over.
+        left = asyncio.all_tasks() - {asyncio.current_task()}
+        for task in left:
+            task.cancel()
+        await asyncio.wait(left, timeout=2)
+        assert BULBS.calls == ["power True", "power False", "close"]

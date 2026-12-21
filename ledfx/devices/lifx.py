@@ -739,22 +739,15 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             # For a Mirror this initialises the state, whose version gives
             # its component layout.
             await device.set_power(True)
-            if isinstance(device, MirrorLight):
-                positions = mirror_positions(device.layout)
-                animator = await Animator.for_matrix(device)
-                output = LifxAnimatorOutput(device, animator, self.name, positions)
-            elif isinstance(device, MatrixLight):
-                animator = await Animator.for_matrix(device)
-                output = LifxAnimatorOutput(device, animator, self.name)
-            elif isinstance(device, MultiZoneLight):
-                animator = await Animator.for_multizone(device)
-                output = LifxAnimatorOutput(device, animator, self.name)
-            else:
-                raise OutputUnsupported(
-                    f"{type(device).__name__} cannot be driven by an Animator"
-                )
+            try:
+                output = await self._build_animator(device)
+            except BaseException:
+                # No output is published, so _disconnect won't do it.
+                await self._power_off(device)
+                raise
         except LifxTimeoutError as error:
             raise OutputNotReady(f"Animator creation failed: {error}") from error
+        animator = output.animator
         _LOGGER.info(
             "LIFX %s: Animator ready (%dx%d, %d pixels)",
             self.name,
@@ -764,6 +757,30 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         )
         return output
 
+    async def _build_animator(self, device: Light) -> LifxAnimatorOutput:
+        if isinstance(device, MirrorLight):
+            positions = mirror_positions(device.layout)
+            animator = await Animator.for_matrix(device)
+            return LifxAnimatorOutput(device, animator, self.name, positions)
+        if isinstance(device, MatrixLight):
+            animator = await Animator.for_matrix(device)
+            return LifxAnimatorOutput(device, animator, self.name)
+        if isinstance(device, MultiZoneLight):
+            animator = await Animator.for_multizone(device)
+            return LifxAnimatorOutput(device, animator, self.name)
+        raise OutputUnsupported(
+            f"{type(device).__name__} cannot be driven by an Animator"
+        )
+
+    async def _power_off(self, device: Light) -> None:
+        """Power the device off; a failure is only logged."""
+        try:
+            await device.set_power(False)
+        except TimeoutError:
+            _LOGGER.warning("LIFX %s: Power off timed out", self.name)
+        except (LifxError, OSError) as e:
+            _LOGGER.warning("LIFX %s: Power off error: %s", self.name, e)
+
     async def _close_after_failure(self, device: Light) -> None:
         try:
             await device.close()
@@ -772,18 +789,16 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
 
     @override
     async def _disconnect(self, output: LifxOutput) -> None:
-        """Stop streaming, power the device off and close the connection."""
+        """Stop streaming, power the device off and close the connection,
+        even if the core cancels the power off at shutdown."""
         output.close()
         try:
-            await output.device.set_power(False)
-        except TimeoutError:
-            _LOGGER.warning("LIFX %s: Power off timed out", self.name)
-        except (LifxError, OSError) as e:
-            _LOGGER.warning("LIFX %s: Power off error: %s", self.name, e)
-        try:
-            await output.device.close()
-        except (LifxError, OSError) as e:
-            _LOGGER.warning("LIFX %s: Close error: %s", self.name, e)
+            await self._power_off(output.device)
+        finally:
+            try:
+                await output.device.close()
+            except (LifxError, OSError) as e:
+                _LOGGER.warning("LIFX %s: Close error: %s", self.name, e)
 
     @property
     def effective_refresh_rate(self):
