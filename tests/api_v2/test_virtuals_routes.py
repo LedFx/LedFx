@@ -400,6 +400,19 @@ async def test_a_stored_setting_beyond_the_bounds_does_not_block_a_patch(
     assert (await (await v2_client.get(BIRD)).json())["config"]["grouping"] == 5000
 
 
+async def test_a_stored_setting_beyond_the_bounds_beside_half_an_emoji(
+    v2_client: Client,
+) -> None:
+    name = "灯 \ud83d"
+    virtual = add_virtual(core_of(v2_client), "cut", name, [])
+    virtual._config = replace_model(virtual.config, grouping=5000)  # v2 max 4096
+    resp = await v2_client.patch(f"{V}/cut", json={"config": {"rows": 2}})
+    assert resp.status == 200, await resp.text()
+    config = (await resp.json())["config"]
+    assert (config["name"], config["grouping"], config["rows"]) == (name, 5000, 2)
+    assert (virtual.config.name, virtual.config.grouping) == (name, 5000)
+
+
 @pytest.mark.filterwarnings("ignore:Pydantic serializer warnings")
 async def test_a_stored_setting_of_the_wrong_type_is_still_a_409(
     v2_client: Client,
@@ -456,6 +469,43 @@ async def test_a_patch_of_one_frequency_checks_it_against_the_stored_other(
     resp = await v2_client.patch(BIRD, json={"config": {"frequency_max": 400}})
     body = await expect_problem(resp, 422, "validation")
     assert body["errors"][0]["loc"] == ["body", "config", "frequency_min"]
+
+
+async def test_a_stored_name_with_half_an_emoji(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is sent as JSON's own escape, as in config.json, and doesn't stop
+    the list. A PATCH can give the virtual a better name."""
+    name = "灯 \ud83d"
+    add_virtual(core_of(v2_client), "cut", name, [])
+    resp = await v2_client.get(V)
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())[-1]["config"]["name"] == name
+    assert '"灯 \\ud83d"' in await resp.text()
+
+    monkeypatch.setenv("LEDFX_API_VALIDATE_RESPONSES", "0")
+    assert (await v2_client.get(f"{V}/cut")).status == 200
+
+    renamed = await v2_client.patch(f"{V}/cut", json={"config": {"name": "灯 😀"}})
+    assert renamed.status == 200, await renamed.text()
+    assert (await renamed.json())["config"]["name"] == "灯 😀"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"active": False}, {"config": {"rows": 2}}, {"segments": []}, {}],
+    ids=["active", "config", "segments", "nothing"],
+)
+async def test_a_name_with_half_an_emoji_stands_no_change_in_the_way(
+    v2_client: Client, change: dict[str, object]
+) -> None:
+    name = "灯 \ud83d😀"
+    segments: list[list[object]] = [["strip", 0, 9, False]]
+    add_virtual(core_of(v2_client), "cut", name, segments)
+    resp = await v2_client.patch(f"{V}/cut", json=change)
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"]["name"] == name
+    assert core_of(v2_client).virtuals.get_or_raise("cut").config.name == name
 
 
 async def test_delete(v2_client: Client) -> None:

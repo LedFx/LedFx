@@ -28,6 +28,7 @@ from ledfx.events import (
     FrontendVisualiserDataEvent,
     SongDetectedEvent,
 )
+from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON
 
 _LOGGER = logging.getLogger(__name__)
 MAX_PENDING_MESSAGES = 256
@@ -820,7 +821,7 @@ class WebsocketConnection:
         # Validate payload size
         payload = validated_data["payload"]
         payload_bytes = json.dumps(payload, ensure_ascii=False, default=default).encode(
-            "utf-8"
+            errors=HALF_AN_EMOJI_AS_JSON
         )
         payload_size = len(payload_bytes)
         if payload_size > MAX_PAYLOAD_SIZE:

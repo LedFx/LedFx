@@ -19,6 +19,7 @@ from pydantic import (
 from pydantic.main import IncEx
 from typing_extensions import TypedDict
 
+from ledfx.api.v2.core.stored import validate_stored, validate_stored_dict
 from ledfx.api.v2.models.plugins import strict_variant
 from ledfx.configuration.fields import X_ENUM_SOURCE, SceneId
 from ledfx.configuration.models import (
@@ -225,9 +226,8 @@ class StoredSettings(_StoredFields):
 
     @classmethod
     def of(cls, config: LedFxConfig) -> Self:
-        return cls.model_validate_json(
-            config.model_dump_json(include=_included(cls.model_fields))
-        )
+        shown = config.model_dump(mode="json", include=_included(cls.model_fields))
+        return validate_stored(cls, shown, {})
 
 
 # The settings of the models that can hold more than v2 shows.
@@ -240,7 +240,7 @@ _SHOWN: Mapping[str, IncEx | bool] = {
 
 
 def _included(names: Collection[str]) -> dict[str, IncEx | bool]:
-    """What model_dump_json takes for the settings in names."""
+    """What model_dump takes for the settings in names."""
     return {name: _SHOWN.get(name, True) for name in names}
 
 
@@ -250,7 +250,9 @@ def config_view(config: LedFxConfig, keys: Collection[str] | None = None) -> Con
     include = _included(names)
     if "audio" in names:
         include["audio"] = {*PERMITTED_KEYS["audio"], *_READ_ONLY_AUDIO}
-    return _CONFIG.validate_json(config.model_dump_json(include=include))
+    return validate_stored_dict(
+        _CONFIG, config.model_dump(mode="json", include=include)
+    )
 
 
 SETTING_NAMES = (*SECTIONS, *PERMITTED_KEYS["core"])

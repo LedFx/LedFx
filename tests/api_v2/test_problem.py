@@ -31,6 +31,7 @@ from ledfx.errors import (
     SafeMode,
     Unavailable,
 )
+from ledfx.names import NameInUse
 
 
 class _Body(BaseModel):
@@ -201,6 +202,13 @@ def test_problem_response_is_problem_json_without_null_errors() -> None:
         "detail": "x",
         "instance": "req-1",
     }
+
+
+def test_a_problem_may_quote_a_name_with_half_an_emoji() -> None:
+    error = NameInUse("preset", "fire", "Fire \ud83d")
+    response = problem_response(problem_for(error, "req-1"))
+    assert isinstance(response.body, bytes)
+    assert json.loads(response.body)["detail"] == error.detail
 
 
 def test_a_problem_lists_at_most_100_errors() -> None:

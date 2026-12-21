@@ -15,7 +15,6 @@ pydantic needs their schema.
 """
 
 import copy
-import json
 import operator
 import types
 from collections.abc import Callable, Container, Iterator, Mapping, Sequence
@@ -55,6 +54,7 @@ from pydantic_core import (
 
 from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.core.problem import validation_errors, validation_problem
+from ledfx.api.v2.core.stored import validate_stored
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     Coercion,
@@ -421,9 +421,7 @@ def checked_config(
     # exists; a stored one is not checked again.
     context = {**RUNTIME_CONTEXT, "fields": frozenset(sent)}
     try:
-        valid = variant.model_validate_json(
-            json.dumps(config), strict=True, context=context
-        )
+        valid = validate_stored(variant, config, context)
     except ValidationError as err:
         errors = validation_errors(err, prefix=at)
         name_at = len(at)
@@ -441,9 +439,7 @@ def checked_config(
         beyond = {e.loc[name_at] for e in errors}
         rest = {name: value for name, value in config.items() if name not in beyond}
         try:
-            valid = partial_variant(variant).model_validate_json(
-                json.dumps(rest), strict=True, context=context
-            )
+            valid = validate_stored(partial_variant(variant), rest, context)
         except ValidationError:
             stored = ".".join(str(part) for part in errors[0].loc[1:])
             raise PatchValidationError([], stored) from None
