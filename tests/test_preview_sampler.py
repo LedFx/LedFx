@@ -21,6 +21,7 @@ def make_sampler(**config: object) -> tuple[PreviewSampler, SimpleNamespace]:
         loop=FakeLoop(),
         config=SimpleNamespace(
             visualisation_fps=60,
+            preview_max_fps=60,
             visualisation_maxlen=81,
             ui_brightness_boost=0,
             transmission_mode="compressed",
@@ -319,6 +320,51 @@ def watch(
     return frames, stop
 
 
+def settle(host: SimpleNamespace) -> None:
+    """Run the loop, and the threads that make the frames, until both are idle."""
+    while host.loop.run_ready() or host.loop.run_executor_jobs():
+        pass
+
+
+def test_frames_are_made_off_the_loop_one_of_each_light_at_a_time() -> None:
+    sampler, host = make_sampler()
+    whole, _ = watch(sampler)
+    small, _ = watch(sampler, max_pixels=1)
+
+    def show(colour: int) -> None:
+        sampler.submit(False, "light", np.full((4, 3), colour, float), 2)
+        host.loop.advance(1)
+
+    show(1)
+    assert (len(host.loop.executor_jobs), whole, small) == (1, [], [])
+    show(2)
+    show(3)
+    assert len(host.loop.executor_jobs) == 1  # the first is still being made
+    sampler.submit(False, "other", np.zeros((1, 3)), 1)
+    host.loop.run_ready()
+    assert len(host.loop.executor_jobs) == 1  # which nobody watches
+    settle(host)
+
+    # The first, and of those that came meanwhile the newest.
+    assert [frame.rgb for frame in whole] == [bytes([1]) * 12, bytes([3]) * 12]
+    assert [frame.rgb for frame in small] == [bytes([1]) * 3, bytes([3]) * 3]
+
+
+def test_a_frame_that_cannot_be_made_is_logged_and_the_next_one_comes(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    sampler, host = make_sampler()
+    frames, _ = watch(sampler, max_pixels=1)
+    sampler.submit(False, "light", np.zeros((4, 2)), 2)  # no blue
+    settle(host)
+    host.loop.advance(1)
+    assert "Preview for light failed" in caplog.text
+
+    sampler.submit(False, "light", np.zeros((4, 3)), 2)
+    settle(host)
+    assert [frame.rgb for frame in frames] == [bytes(3)]
+
+
 def test_a_watcher_gets_the_true_colours_whatever_v1s_settings_say() -> None:
     sampler, host = make_sampler(visualisation_maxlen=2, ui_brightness_boost=0.5)
     frames, _ = watch(sampler)
@@ -327,7 +373,7 @@ def test_a_watcher_gets_the_true_colours_whatever_v1s_settings_say() -> None:
     pixels = np.arange(18, dtype=float).reshape(6, 3)
 
     sampler.submit(False, "light", pixels, 2)
-    host.loop.run_ready()
+    settle(host)
 
     assert frames == [PreviewFrame(2, 3, bytes(range(18)))]
 
@@ -347,6 +393,8 @@ def test_a_watcher_gets_the_true_colours_whatever_v1s_settings_say() -> None:
         (5, 3, None, (3, 1)),  # more rows than pixels
         (1, 0, None, (1, 0)),
         (0, 4, None, (1, 4)),
+        (4, 400_000, 300_000, (2, 65535)),  # more than 65535 pixels, not on a side
+        (1, 70_000, None, (1, 65535)),  # the most a binary message can say
     ],
 )
 def test_a_frame_fits_the_size_its_watcher_asked_for(
@@ -356,11 +404,29 @@ def test_a_frame_fits_the_size_its_watcher_asked_for(
     frames, _ = watch(sampler, max_pixels=max_pixels)
 
     sampler.submit(False, "light", np.full((count, 3), 7.0), rows)
-    host.loop.run_ready()
+    settle(host)
 
     [frame] = frames
     assert (frame.rows, frame.columns) == size
     assert frame.rgb == bytes([7]) * (3 * size[0] * size[1])
+
+
+def test_a_pixel_of_a_smaller_frame_is_the_mean_of_those_it_stands_for() -> None:
+    """Whole blocks are averaged, so no lit pixel is lost. It takes a third of
+    the time that Pillow's smooth filter takes over the whole frame."""
+    sampler, host = make_sampler()
+    frames, _ = watch(sampler, max_pixels=16)
+    pixels = np.zeros((8, 8, 3))
+    pixels[2, 2] = (200, 100, 40)
+
+    sampler.submit(False, "light", pixels.reshape(-1, 3), 8)
+    settle(host)
+
+    [frame] = frames
+    shown = np.frombuffer(frame.rgb, np.uint8).reshape(4, 4, 3)
+    assert shown[1, 1].tolist() == [50, 25, 10]
+    shown_elsewhere = shown.sum() - shown[1, 1].sum()
+    assert shown_elsewhere == 0
 
 
 def test_each_watcher_has_its_own_rate_beside_v1s() -> None:
@@ -371,7 +437,9 @@ def test_each_watcher_has_its_own_rate_beside_v1s() -> None:
 
     for _ in range(120):
         sampler.submit(False, "light", np.zeros((1, 3)), 1)
+        settle(host)
         host.loop.advance(1 / 60)
+        settle(host)
 
     assert abs(len(received) - 60) <= 1
     assert abs(len(slow) - 10) <= 1
@@ -384,10 +452,10 @@ def test_a_slow_watcher_does_not_delay_the_first_frame_of_another() -> None:
     first, _ = watch(sampler, "other")
     for _ in range(2):  # the second waits for a timer, most of a second
         sampler.submit(False, "slow", np.zeros((1, 3)), 1)
-        host.loop.run_ready()
+        settle(host)
 
     sampler.submit(False, "other", np.zeros((1, 3)), 1)
-    host.loop.run_ready()
+    settle(host)
 
     assert len(first) == 1
     assert len(host.loop.armed_timers) == 1
@@ -400,7 +468,7 @@ def test_watchers_of_one_stream_share_its_bytes() -> None:
     slower, _ = watch(sampler, max_pixels=4, fps=10)
 
     sampler.submit(False, "light", np.zeros((100, 3)), 1)
-    host.loop.run_ready()
+    settle(host)
 
     assert first[0].rgb is second[0].rgb
     assert first[0].rgb is slower[0].rgb
@@ -413,7 +481,7 @@ def test_a_watcher_that_stops_gets_nothing_more_and_leaves_the_others() -> None:
     sampler.submit(False, "light", np.zeros((1, 3)), 1)
     stop()
     stop()
-    host.loop.run_ready()
+    settle(host)
     assert (len(stopped), len(staying)) == (0, 1)
 
     stop_staying()
@@ -421,15 +489,27 @@ def test_a_watcher_that_stops_gets_nothing_more_and_leaves_the_others() -> None:
     assert host.loop.run_ready() == 0
 
 
+def test_a_watcher_that_stops_while_its_frame_is_made_does_not_get_it() -> None:
+    sampler, host = make_sampler()
+    stopped, stop = watch(sampler)
+    staying, _ = watch(sampler)
+    sampler.submit(False, "light", np.zeros((1, 3)), 1)
+    host.loop.run_ready()
+    assert len(host.loop.executor_jobs) == 1
+    stop()
+    settle(host)
+    assert (len(stopped), len(staying)) == (0, 1)
+
+
 def test_a_light_that_comes_back_is_still_watched() -> None:
     sampler, host = make_sampler()
     frames, _ = watch(sampler, is_device=True)
     sampler.submit(True, "light", np.zeros((1, 3)), 1)
-    host.loop.run_ready()
+    settle(host)
     sampler.forget(True, "light")
 
     sampler.submit(True, "light", np.ones((1, 3)), 1)
-    host.loop.run_ready()
+    settle(host)
 
     assert [frame.rgb for frame in frames] == [b"\0\0\0", b"\1\1\1"]
 
@@ -445,10 +525,36 @@ def test_a_watcher_that_fails_does_not_stop_the_others(
     sampler.watch(PreviewStream(False, "light", None, 60), fail)
     frames, _ = watch(sampler)
     sampler.submit(False, "light", np.zeros((1, 3)), 1)
-    host.loop.run_ready()
+    settle(host)
 
     assert len(frames) == 1
     assert "gone" in caplog.text
+
+
+def test_a_frame_that_is_ready_when_it_closes_is_not_sent() -> None:
+    sampler, host = make_sampler()
+    frames, _ = watch(sampler)
+    sampler.submit(False, "light", np.zeros((1, 3)), 1)
+    host.loop.run_ready()
+    host.loop.run_executor_jobs()
+    sampler.close()
+    settle(host)
+    assert frames == []
+
+
+def test_a_frame_made_after_the_loop_closed_is_dropped() -> None:
+    """LedFx closes its loop once it has stopped. The maker may still finish."""
+    sampler, host = make_sampler()
+    frames, _ = watch(sampler)
+    sampler.submit(False, "light", np.zeros((1, 3)), 1)
+    host.loop.run_ready()
+
+    def closed(*_: object) -> None:
+        raise RuntimeError("Event loop is closed")
+
+    host.loop.call_soon_threadsafe = closed
+    host.loop.run_executor_jobs()
+    assert frames == []
 
 
 def test_nothing_comes_after_close() -> None:
@@ -456,7 +562,7 @@ def test_nothing_comes_after_close() -> None:
     frames, stop = watch(sampler)
     sampler.submit(False, "light", np.zeros((1, 3)), 1)
     sampler.close()
-    host.loop.run_ready()
+    settle(host)
     assert frames == []
     assert not sampler.wants_virtual("light")
     stop()
