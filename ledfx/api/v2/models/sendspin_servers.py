@@ -4,12 +4,12 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ledfx.api.v2.models.network_audio_servers import ClientName, ServerName
 from ledfx.configuration.models import SendspinServerConfig
 from ledfx.sendspin.config import DEFAULT_CLIENT_NAME
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
-SendspinServerIdParam = Annotated[str, Field(min_length=1, max_length=128)]
 ServerUrl = Annotated[
     str,
     Field(
@@ -19,10 +19,6 @@ ServerUrl = Annotated[
         description="Where the server listens, as ws:// or wss://",
         examples=["ws://music.local:8927/sendspin"],
     ),
-]
-ClientName = Annotated[
-    str,
-    Field(min_length=1, max_length=128, description="What the server calls this LedFx"),
 ]
 
 
@@ -47,7 +43,7 @@ class SendspinServerCreate(BaseModel):
 
     model_config = _CLOSED
 
-    name: Annotated[str, Field(min_length=1, max_length=128)]
+    name: ServerName
     server_url: ServerUrl
     client_name: ClientName = DEFAULT_CLIENT_NAME
 

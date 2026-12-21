@@ -20336,10 +20336,16 @@
           "sendspin": {
             "title": "Sendspin",
             "type": "boolean"
+          },
+          "snapcast_flac": {
+            "description": "Whether it can decode a Snapcast stream in flac, snapserver's default codec. If not, the stream must be in pcm.",
+            "title": "Snapcast Flac",
+            "type": "boolean"
           }
         },
         "required": [
-          "sendspin"
+          "sendspin",
+          "snapcast_flac"
         ],
         "title": "Features",
         "type": "object"
@@ -24037,6 +24043,148 @@
           "recovery_pending"
         ],
         "title": "SilenceSceneStatus",
+        "type": "object"
+      },
+      "SnapcastServer": {
+        "description": "A Snapcast server that LedFx can take its audio from.",
+        "properties": {
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "host",
+          "port",
+          "client_name"
+        ],
+        "title": "SnapcastServer",
+        "type": "object"
+      },
+      "SnapcastServerCreate": {
+        "additionalProperties": false,
+        "description": "POST /snapcast-servers. The id comes from the name.",
+        "properties": {
+          "client_name": {
+            "default": "LedFx",
+            "description": "What the server calls this LedFx",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Client Name",
+            "type": "string"
+          },
+          "host": {
+            "description": "The host name or IP address of the snapserver, without a port",
+            "examples": [
+              "music.local"
+            ],
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Host",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 1704,
+            "description": "Where the snapserver listens for its clients",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "host"
+        ],
+        "title": "SnapcastServerCreate",
+        "type": "object"
+      },
+      "SnapcastServerUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /snapcast-servers/{server_id}: any of these.",
+        "properties": {
+          "client_name": {
+            "description": "What the server calls this LedFx",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Client Name",
+            "type": "string"
+          },
+          "host": {
+            "description": "The host name or IP address of the snapserver, without a port",
+            "examples": [
+              "music.local"
+            ],
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Host",
+            "type": "string"
+          },
+          "port": {
+            "description": "Where the snapserver listens for its clients",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "host",
+          "port",
+          "client_name"
+        ],
+        "title": "SnapcastServerUpdate",
+        "type": "object"
+      },
+      "SnapcastServerUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /snapcast-servers/{server_id}: any of these.",
+        "properties": {
+          "client_name": {
+            "description": "What the server calls this LedFx",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Client Name",
+            "type": "string"
+          },
+          "host": {
+            "description": "The host name or IP address of the snapserver, without a port",
+            "examples": [
+              "music.local"
+            ],
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Host",
+            "type": "string"
+          },
+          "port": {
+            "description": "Where the snapserver listens for its clients",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "title": "SnapcastServerUpdate",
         "type": "object"
       },
       "StopRequest": {
@@ -30105,6 +30253,429 @@
         ]
       }
     },
+    "/api/v2/snapcast-servers": {
+      "get": {
+        "operationId": "list_snapcast_servers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SnapcastServer"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the Snapcast servers LedFx can take its audio from.",
+        "tags": [
+          "snapcast-servers"
+        ]
+      },
+      "post": {
+        "description": "Its id is made from the name (lowercase, other characters as \"-\") and\nstays the same. A name that gives the id of another server is a 409.\n\nWhen `features.snapcast_flac` in GET /system is false, the server's stream\nmust use the pcm codec: this LedFx can't decode flac, which is what\nsnapserver uses unless it is set to another one.",
+        "operationId": "add_snapcast_server",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapcastServerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapcastServer"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Add a Snapcast server. It then is one of the audio devices.",
+        "tags": [
+          "snapcast-servers"
+        ]
+      }
+    },
+    "/api/v2/snapcast-servers/{server_id}": {
+      "delete": {
+        "operationId": "remove_snapcast_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Remove a Snapcast server. Its audio stops if LedFx is taking it.",
+        "tags": [
+          "snapcast-servers"
+        ]
+      },
+      "get": {
+        "operationId": "get_snapcast_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapcastServer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get a Snapcast server.",
+        "tags": [
+          "snapcast-servers"
+        ]
+      },
+      "patch": {
+        "description": "Only the fields sent change. If LedFx is taking its audio from the\nserver, it connects again with the new settings.",
+        "operationId": "update_snapcast_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapcastServerUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapcastServer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change a Snapcast server's address, or the name it knows this LedFx by.",
+        "tags": [
+          "snapcast-servers"
+        ]
+      }
+    },
     "/api/v2/system": {
       "get": {
         "operationId": "get_system",
@@ -36109,6 +36680,9 @@
     },
     {
       "name": "sendspin-servers"
+    },
+    {
+      "name": "snapcast-servers"
     },
     {
       "name": "system"

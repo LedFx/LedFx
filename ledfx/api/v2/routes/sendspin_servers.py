@@ -4,10 +4,10 @@ import ledfx.sendspin
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
+from ledfx.api.v2.models.network_audio_servers import ServerIdParam
 from ledfx.api.v2.models.sendspin_servers import (
     SendspinServer,
     SendspinServerCreate,
-    SendspinServerIdParam,
     SendspinServerUpdate,
     SendspinServerUpdateView,
 )
@@ -53,7 +53,7 @@ async def add_sendspin_server(
 
 @router.get("/sendspin-servers/{server_id}", errors=[Unavailable])
 async def get_sendspin_server(
-    server_id: SendspinServerIdParam, ledfx: LedFxDep
+    server_id: ServerIdParam, ledfx: LedFxDep
 ) -> SendspinServer:
     """Get a Sendspin server."""
     _ensure_available()
@@ -62,7 +62,7 @@ async def get_sendspin_server(
 
 @router.patch("/sendspin-servers/{server_id}", errors=[Unavailable])
 async def update_sendspin_server(
-    server_id: SendspinServerIdParam,
+    server_id: ServerIdParam,
     body: Partial[SendspinServerUpdate],
     ledfx: LedFxDep,
 ) -> SendspinServer:
@@ -82,9 +82,7 @@ async def update_sendspin_server(
 
 
 @router.delete("/sendspin-servers/{server_id}", status=204, errors=[Unavailable])
-async def remove_sendspin_server(
-    server_id: SendspinServerIdParam, ledfx: LedFxDep
-) -> None:
+async def remove_sendspin_server(server_id: ServerIdParam, ledfx: LedFxDep) -> None:
     """Remove a Sendspin server. Its audio stops if LedFx is taking it."""
     _ensure_available()
     ensure_writable(ledfx)

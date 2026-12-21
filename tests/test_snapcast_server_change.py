@@ -343,6 +343,16 @@ def test_a_server_named_like_an_asio_driver_is_listed(
     assert "ASIO: ASIO4ALL v2" not in names
 
 
+@pytest.mark.parametrize("change", ["restart_server_stream", "close_server_stream"])
+def test_a_sendspin_server_of_the_same_name_is_another_one(
+    streams: MagicMock, change: str
+) -> None:
+    core = make_core(always_on=True)
+    getattr(core.audio_service, change)("Sendspin", "living-room")
+    assert hosts_opened(streams) == ["192.0.2.12"]
+    streams.return_value.close.assert_not_called()
+
+
 async def test_saving_the_same_settings_leaves_the_stream_alone(
     streams: MagicMock,
 ) -> None:
