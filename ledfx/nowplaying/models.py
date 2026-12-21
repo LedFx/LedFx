@@ -58,7 +58,10 @@ class ArtworkReference:
     source_id: str
 
     url: str | None = None
+    # The stored picture: where it is on the disk, and in the assets folder, as
+    # "now_playing/now_playing.png". Only v1 shows clients the first.
     cache_key: str | None = None
+    asset_path: str | None = None
 
     content_type: str | None = None
     hash: str | None = None

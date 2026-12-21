@@ -454,6 +454,7 @@ class NowPlayingService:
             source_id=source_id,
             url=url,
             cache_key=artwork_path,
+            asset_path=relative_path,
             content_type=content_type,
             hash=artwork_hash,
             width=width,
@@ -994,16 +995,13 @@ class NowPlayingService:
         if not metadata or not metadata.title:
             return
 
-        # cache_key is an absolute filesystem path, but the frontend resolves
-        # thumbnails through /api/assets/download, which is relative to
-        # .ledfx/assets. Send the assets-relative path instead - the artwork
-        # lives in a subdirectory, so a bare filename would not resolve.
-        # The last track's cover is not sent for this one.
+        # The frontend gets the cover from /api/assets/download, which takes a
+        # path in the assets folder. The last track's cover is not sent for
+        # this one.
         artwork = self._state.artwork
         thumbnail = None
-        if artwork and artwork.cache_key and self._cover_fits_track():
-            filename = artwork.cache_key.replace("\\", "/").rsplit("/", 1)[-1]
-            thumbnail = f"{_NOW_PLAYING_ASSET_DIR}/{filename}"
+        if artwork and self._cover_fits_track():
+            thumbnail = artwork.asset_path
 
         # Only anchor a timestamp when there is actually timing to anchor -
         # the frontend keys its interpolation off position + timestamp, and a

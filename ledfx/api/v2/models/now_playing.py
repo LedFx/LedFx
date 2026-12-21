@@ -157,7 +157,9 @@ class Artwork(BaseModel):
     model_config = _CLOSED
 
     src: str | None = Field(
-        description="LedFx's copy of the picture, as an effect's image_source takes it"
+        description="LedFx's copy of the picture: its path in the user's assets, "
+        "which an effect's image_source takes",
+        examples=["now_playing/now_playing.png"],
     )
     content_type: str | None
     width: int | None
@@ -177,7 +179,7 @@ class Artwork(BaseModel):
                 }
             )
         return cls(
-            src=artwork.cache_key,
+            src=artwork.asset_path,
             content_type=artwork.content_type,
             width=artwork.width,
             height=artwork.height,
