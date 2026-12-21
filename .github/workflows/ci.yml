@@ -324,6 +324,11 @@ jobs:
       - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
       - name: Create audio input
         run: pactl load-module module-null-sink sink_name=LedFx_Test_Source sink_properties=device.description=LedFx_Test_Source
+      - name: Hear a real audio input # the tests hear fake ones
+        run: uv run python -m tests.scripts.real_audio_input
+        timeout-minutes: 3
+        env:
+          LEDFX_CI_AUDIO_INPUT: "PulseAudio: LedFx_Test_Source.monitor"
       - name: Run tests
         run: uv run pytest -v --timeout=120
         timeout-minutes: 10
