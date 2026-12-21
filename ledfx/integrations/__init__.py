@@ -12,7 +12,7 @@ from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Event
-from ledfx.loop_thread import start_on_loop
+from ledfx.loop_thread import Generation, GenerationTicket, start_on_loop
 from ledfx.names import ensure_unique_name
 from ledfx.trouble import Trouble, trouble_after_failure
 from ledfx.utils import (
@@ -42,6 +42,10 @@ class Status(IntEnum):
     CONNECTING = 3
 
 
+# For a sentence that can't name the host (see Integration.address).
+HOST_NOT_SHOWN = "the address in its settings"
+
+
 @BaseRegistry.no_registration
 class Integration(BaseRegistry):
     beta = True  # Over ride in child classes to publish
@@ -54,6 +58,7 @@ class Integration(BaseRegistry):
         self._data = data
         self._status = Status.DISCONNECTED
         self._trouble: Trouble | None = None  # see trouble
+        self._activations = Generation()
         self._retired = False  # set by retire
 
     def __del__(self):
@@ -64,9 +69,10 @@ class Integration(BaseRegistry):
         _LOGGER.info("Activating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
         self._active = True
         self._status = Status.CONNECTING
-        start_on_loop(self._ledfx.loop, self._connect_if_still_active())
+        activation = self._activations.next()
+        start_on_loop(self._ledfx.loop, self._connect_if_still_active(activation))
 
-    async def _connect_if_still_active(self) -> None:
+    async def _connect_if_still_active(self, activation: GenerationTicket) -> None:
         """What activate() starts. By the time it runs, the integration may
         have been switched off or deleted, or LedFx may be stopping, and it must
         not connect after that."""
@@ -74,8 +80,14 @@ class Integration(BaseRegistry):
             return
         try:
             await self.connect()
+        except UnicodeError:
+            # From the look-up of a name with an empty or a too long part.
+            _LOGGER.warning("The address of %s is not the name of a host", self.id)
+            if activation.is_current():
+                self._give_up(f"{self._shown_address()} is not the name of a host")
         except Exception:
-            self._give_up(f"LedFx could not connect to {self._shown_address()}")
+            if activation.is_current():  # else a newer one may be connected
+                self._give_up(f"LedFx could not connect to {self._shown_address()}")
             raise
 
     async def deactivate(self):
@@ -138,7 +150,7 @@ class Integration(BaseRegistry):
 
     def _shown_address(self) -> str:
         """The address in a sentence for people."""
-        return self.address or "the service"
+        return self.address or HOST_NOT_SHOWN
 
     def retire(self) -> None:
         """LedFx is stopping: open no connection from now on. One opened after
@@ -208,8 +220,8 @@ class Integration(BaseRegistry):
 
     @property
     def address(self) -> str | None:
-        """The host it connects to, for people to read. None when it connects
-        to none."""
+        """The host it connects to, for people to read (host_for_people). None
+        when it connects to none, or when the host can't be told from a login."""
         return None
 
     @property

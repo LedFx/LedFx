@@ -19,6 +19,7 @@ from ledfx.devices.output_supervisor import OutputNotReady
 # from ledfx.events import Event
 from ledfx.integrations import Integration, StoredData
 from ledfx.loop_thread import start_on_loop
+from ledfx.utilities.security_utils import host_for_people
 
 # import time
 # import os
@@ -460,7 +461,7 @@ class QLC(Integration):
             # A newer attempt may have connected meanwhile; leave its status.
             if generation == self._connect_generation:
                 _LOGGER.warning("QLC+ %s: %s", self.name, e)
-                self._give_up(e.told or f"No answer from {self.address}")
+                self._give_up(e.told or f"No answer from {self._shown_address()}")
             return
         if generation != self._connect_generation:
             return
@@ -475,10 +476,12 @@ class QLC(Integration):
 
     def _connect_failed(self, error: aiohttp.ClientError) -> None:
         """An attempt to connect failed; the client tries again."""
-        if isinstance(error, aiohttp.WSServerHandshakeError):
-            self._failed(f"{self.address} did not answer as QLC+ does")
+        if isinstance(
+            error, (aiohttp.ClientConnectorError, aiohttp.ServerTimeoutError)
+        ):
+            self._failed(f"No answer from {self._shown_address()}")
         else:
-            self._failed(f"No answer from {self.address}")
+            self._failed(f"{self._shown_address()} did not answer as QLC+ does")
 
     async def disconnect(self):
         self._connect_generation += 1
@@ -501,8 +504,8 @@ class QLC(Integration):
 
     @property
     @override
-    def address(self) -> str:
-        return self.config.ip_address
+    def address(self) -> str | None:
+        return host_for_people(self.config.ip_address)
 
     @override
     def release(self) -> None:

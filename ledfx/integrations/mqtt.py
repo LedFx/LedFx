@@ -15,13 +15,14 @@ from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import SafeMode
 
 # from ledfx.events import Event
-from ledfx.integrations import Integration
+from ledfx.integrations import HOST_NOT_SHOWN, Integration
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
     call_on_loop,
     start_on_loop,
 )
+from ledfx.utilities.security_utils import host_for_people
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,7 +44,8 @@ class StartedClient:
         hands_over_to_integration: bool,
     ) -> None:
         self.client = client
-        self.host = host
+        # For a sentence to people.
+        self.shown_host = host_for_people(host) or HOST_NOT_SHOWN
         # The generation it was started in: current until the next start
         # or stop.
         self.generation = generation
@@ -137,10 +139,13 @@ class MqttClient:
         hands_over_to_integration: bool,
     ) -> StartedClient | None:
         """Loop only. Returns None, starting nothing, when something newer
-        was started or stopped while the previous client was stopping."""
+        was started or stopped while the previous client was stopping. Raises
+        UnicodeError for a host that can't be a host's name."""
         no_newer_change = await self.stop()
         if not no_newer_change:
             return None
+        # As the look-up does. There the UnicodeError would end paho's thread.
+        host.encode("idna")
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         client.on_connect = self.on_connect
         client.on_connect_fail = self.on_connect_fail
@@ -231,7 +236,9 @@ class MqttClient:
                 refusal = "did not accept the user name or password"
             else:
                 refusal = "refused the connection"
-            self._tell_failed(started, f"The MQTT broker at {started.host} {refusal}")
+            self._tell_failed(
+                started, f"The MQTT broker at {started.shown_host} {refusal}"
+            )
             return
         self.has_connected = True
         started.accepted.set()
@@ -246,7 +253,7 @@ class MqttClient:
         had_answer, started.has_answer = started.has_answer, False
         if not had_answer:
             self._tell_failed(
-                started, f"{started.host} did not answer as an MQTT broker does"
+                started, f"{started.shown_host} did not answer as an MQTT broker does"
             )
         if started.hands_over_to_integration:
             self._show_connected(False)
@@ -254,7 +261,7 @@ class MqttClient:
     def _not_reached(self, client: mqtt.Client) -> None:
         started = self._started_as_current(client)
         if started is not None:
-            self._tell_failed(started, f"No answer from {started.host}")
+            self._tell_failed(started, f"No answer from {started.shown_host}")
 
     def _tell_failed(self, started: StartedClient, reason: str) -> None:
         if started.hands_over_to_integration:
@@ -427,8 +434,8 @@ class MQTT(Integration):
 
     @property
     @override
-    def address(self) -> str:
-        return self.config.ip_address
+    def address(self) -> str | None:
+        return host_for_people(self.config.ip_address)
 
     async def connect(self):
         _LOGGER.info("Connecting to MQTT at %s", self.config.ip_address)

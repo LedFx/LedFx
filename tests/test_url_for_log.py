@@ -17,11 +17,42 @@ from ledfx.libraries.cache import ImageCache
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.utilities.security_utils import (
     error_for_log,
+    host_for_people,
     url_for_log,
     without_url_secrets,
 )
 
 SECRET = "5ec2e7"
+
+
+@pytest.mark.parametrize(
+    ("address", "host"),
+    [
+        ("192.0.2.7", "192.0.2.7"),
+        (" broker.local ", "broker.local"),
+        ("k\u00fcche_1.local:1883", "k\u00fcche_1.local"),
+        ("::1", "::1"),
+        ("mqtt://broker.local:1883/x", "broker.local"),
+        (f"mqtt://me:{SECRET}@broker", "broker"),
+        (f"me:{SECRET}@broker:1883", "broker"),
+        (f"mqtt:me:{SECRET}@broker", "broker"),
+        (f"{SECRET}@broker", "broker"),
+        (f"mqtt://me:{SECRET}@{SECRET}@broker", "broker"),
+        (f"broker?token={SECRET}", "broker"),
+        # The host can't be told from the login.
+        (f"mqtt://{SECRET}/{SECRET}@broker", None),
+        (f"{SECRET}#{SECRET}@broker", None),
+        (f"{SECRET}?{SECRET}@broker", None),
+        (f"mqtt:/me:{SECRET}@broker", None),
+        (f"broker;{SECRET}", None),
+        (f"broker {SECRET}", None),
+        (f"mqtt://me:{SECRET}@", None),
+        (f"mqtt://[{SECRET}", None),
+        ("", None),
+    ],
+)
+def test_only_the_host_is_told_to_people(address: str, host: str | None) -> None:
+    assert host_for_people(address) == host
 
 
 @pytest.mark.parametrize(

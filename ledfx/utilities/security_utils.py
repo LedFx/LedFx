@@ -54,6 +54,29 @@ def url_for_log(location: str) -> str:
     return urllib.parse.urlunsplit((parsed.scheme, host, path, "", ""))
 
 
+# Letters of any language, as in "küche.local".
+_HOST_NAME = re.compile(r"[\w.-]+")
+
+
+def host_for_people(address: str) -> str | None:
+    """The host in an address that someone typed for a service, which may be a
+    whole URL with a login. None when what looks like the host may be a part of
+    the login."""
+    text = address.strip()
+    try:
+        return str(ipaddress.ip_address(text))
+    except ValueError:
+        pass
+    try:
+        parsed = urllib.parse.urlsplit(text if "://" in text else f"//{text}")
+    except ValueError:
+        return None
+    if "@" in parsed.path + parsed.query + parsed.fragment:
+        return None  # a login with a raw / ? or # in it
+    host = parsed.netloc.rpartition("@")[2].partition(":")[0]
+    return host if _HOST_NAME.fullmatch(host) else None
+
+
 def _path_for_log(path: str) -> str:
     before_query, _, query = path.partition("?")
     if "=" in query:

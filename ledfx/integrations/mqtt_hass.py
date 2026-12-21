@@ -37,6 +37,7 @@ from ledfx.events import (
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import MqttClient
 from ledfx.presets import ledfx_presets
+from ledfx.utilities.security_utils import host_for_people
 
 if TYPE_CHECKING:
     from ledfx.virtuals import Virtual
@@ -163,8 +164,8 @@ class MQTT_HASS(Integration):
 
     @property
     @override
-    def address(self) -> str:
-        return self.config.ip_address
+    def address(self) -> str | None:
+        return host_for_people(self.config.ip_address)
 
     def _publish_state(
         self, client: mqtt.Client, topic: str, state: str | float
