@@ -4,6 +4,7 @@ through."""
 import base64
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from typing_extensions import override
@@ -61,6 +62,10 @@ class FakeTwinkly:
         self.mode = "movie"
         # How often it was asked which mode it is in.
         self.mode_reads = 0
+        self.gestalt_reads = 0
+        # Seconds a token lasts, as a login says.
+        self.token_lasts_s = 14400
+        self.booted_at = time.monotonic()
         self._logins = 0
         self._token = ""
         self._closing = threading.Event()
@@ -112,10 +117,12 @@ class FakeTwinkly:
                 "code": 1000,
                 "authentication_token": self._token,
                 "challenge-response": "0" * 40,
-                "authentication_token_expires_in": 14400,
+                "authentication_token_expires_in": self.token_lasts_s,
             }
         if path == "gestalt":
-            return {"code": 1000, "number_of_led": 4}
+            self.gestalt_reads += 1
+            up_for_ms = int((time.monotonic() - self.booted_at) * 1000)
+            return {"code": 1000, "number_of_led": 4, "uptime": str(up_for_ms)}
         if path == "led/layout/full":
             corners = [(-1, -1), (1, -1), (-1, 1), (1, 1)]
             return {
@@ -136,14 +143,16 @@ class FakeTwinkly:
             return {"code": code}
         return {"code": 1000}
 
-    def expire_the_token(self) -> None:
+    def end_the_token(self) -> None:
+        """As another app's login does, or its age."""
         self._token = ""
 
     def play_its_own_effects(self) -> None:
         self.mode = "movie"
 
     def cut_the_power(self) -> None:
-        self.expire_the_token()
+        self.booted_at = time.monotonic()
+        self.end_the_token()
         self.play_its_own_effects()
 
     def stop(self) -> None:

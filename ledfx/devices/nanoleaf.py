@@ -317,8 +317,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
     UDP mode streams through a NanoleafSender, once a PUT has switched the
     panel to external control: to the port a v1 panel names in its reply,
     or to udp_port. A panel that stops taking frames shows offline
-    (ConnectionlessOutput), and one that left external control is switched
-    to it again (SessionWatch). TCP mode sends each frame as an HTTP PUT
+    (ConnectionlessOutput), and one that left external control while it did
+    not answer is switched to it again (SessionWatch). TCP mode sends each frame as an HTTP PUT
     (NanoleafTcpOutput). Switching modes closes the old output before the
     new one opens: the last TCP frame's PUT has ended before the UDP
     command is sent, so no TCP frame reaches a panel in UDP mode.

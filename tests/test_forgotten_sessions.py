@@ -35,6 +35,7 @@ from tests.test_utilities.fake_nanoleaf import (
 from tests.test_utilities.fake_twinkly import FakeTwinkly, FakeUDPClients
 
 STREAMS = SessionAnswer.STREAMS
+FORGOT = SessionAnswer.FORGOT
 SILENT = SessionAnswer.NO_ANSWER
 OTHER = SessionAnswer.DOES_NOT_SAY_SO
 # Seconds a test waits to see that nothing happens: many checks.
@@ -111,9 +112,10 @@ async def watching(device: ScriptedDevice) -> AsyncIterator[None]:
 @pytest.mark.parametrize(
     "answers",
     [
-        pytest.param([STREAMS, OTHER], id="it said that it streams before"),
+        pytest.param([STREAMS, FORGOT], id="it says so"),
         pytest.param([SILENT, SILENT, SILENT, OTHER], id="it was away"),
         pytest.param([STREAMS, SILENT, OTHER], id="it was silent once"),
+        pytest.param([STREAMS, OTHER, FORGOT], id="after another app had it"),
     ],
 )
 async def test_a_forgotten_session_is_reported_once(
@@ -131,6 +133,8 @@ async def test_a_forgotten_session_is_reported_once(
     [
         pytest.param([STREAMS], id="it streams"),
         pytest.param([STREAMS, SILENT, SILENT, SILENT, STREAMS], id="only away"),
+        pytest.param([STREAMS, OTHER], id="another app has it"),
+        pytest.param([STREAMS, OTHER, SILENT, OTHER], id="and an answer was lost"),
         pytest.param([SILENT], id="it never answers"),
         pytest.param([OTHER], id="it never says that it streams"),
         pytest.param([OTHER, SILENT, SILENT, OTHER], id="two answers lost"),
@@ -148,11 +152,15 @@ async def test_a_session_that_may_still_run_is_left_alone(
 async def test_a_device_that_gets_no_frames_is_not_asked() -> None:
     """LedFx is paused: a Twinkly goes back to its own effects, and opening
     its output again would only have it do so once more."""
-    device = ScriptedDevice(STREAMS, OTHER)
-    device.sends_frames = False
+    device = ScriptedDevice(STREAMS)
     async with watching(device):
+        await wait_until(lambda: device.asked > 0)
+        device.sends_frames = False
         await asyncio.sleep(MANY_CHECKS_S)
-        assert (device.asked, device.forgotten) == (0, 0)
+        asked = device.asked
+        device.answers = [OTHER]
+        await asyncio.sleep(MANY_CHECKS_S)
+        assert (device.asked, device.forgotten) == (asked, 0)
         device.sends_frames = True
         await wait_until(lambda: device.forgotten == 1)
 
@@ -168,12 +176,12 @@ async def test_a_stopped_watch_asks_no_more() -> None:
 
 @asynccontextmanager
 async def running_panel(
-    model: str = "NL29", names_its_effect: bool = True
+    model: str = "NL29", effect_status: int = 200
 ) -> AsyncIterator[tuple[FakeNanoleaf, NanoleafDevice]]:
     """A panel that streams over UDP, and its device."""
     capture = CaptureNanoleafSenders()
     async with running_nanoleaf({"model": model}) as panel:
-        panel.names_its_effect = names_its_effect
+        panel.effect_status = effect_status
         config = NanoleafDevice.Config.model_validate(
             {
                 "name": "panels",
@@ -195,21 +203,34 @@ async def running_panel(
 
 
 @pytest.mark.parametrize("model", ["NL22", "NL29"])
-async def test_a_nanoleaf_that_left_external_control_is_asked_for_it_again(
+async def test_a_nanoleaf_that_was_off_is_asked_for_external_control_again(
     model: str,
 ) -> None:
     async with running_panel(model) as (panel, device):
         await wait_until(lambda: panel.effect_reads > 1)
         assert len(panel.commands) == 1
         panel.selected_effect = "Northern Lights"
+        panel.effect_status = 503
+        reads = panel.effect_reads
+        await wait_until(lambda: panel.effect_reads > reads)
+        panel.effect_status = 200
         await wait_until(lambda: len(panel.commands) == 2)
         assert panel.selected_effect == EXTERNAL_CONTROL
         await wait_until(lambda: device.online)
 
 
+async def test_a_nanoleaf_keeps_an_effect_chosen_in_its_app() -> None:
+    async with running_panel() as (panel, _):
+        await wait_until(lambda: panel.effect_reads > 1)
+        panel.selected_effect = "Northern Lights"
+        reads = panel.effect_reads
+        await wait_until(lambda: panel.effect_reads > reads + 5)
+        assert len(panel.commands) == 1
+
+
 async def test_a_nanoleaf_that_names_no_effect_keeps_its_output() -> None:
     """Firmware that does not know the request."""
-    async with running_panel(names_its_effect=False) as (panel, _):
+    async with running_panel(effect_status=404) as (panel, _):
         await wait_until(lambda: panel.effect_reads > 5)
         assert len(panel.commands) == 1
 
@@ -246,26 +267,48 @@ async def running_squares() -> AsyncIterator[TwinklySquaresDevice]:
     await device.async_shutdown()
 
 
-@pytest.mark.parametrize(
-    "forget",
-    [
-        pytest.param(FakeTwinkly.cut_the_power, id="power cut"),
-        pytest.param(FakeTwinkly.expire_the_token, id="token expired"),
-        pytest.param(FakeTwinkly.play_its_own_effects, id="own effects"),
-    ],
-)
-async def test_a_twinkly_that_left_real_time_mode_is_started_again(
-    twinkly: FakeTwinkly, forget: Callable[[FakeTwinkly], None]
+async def test_a_twinkly_whose_power_was_cut_is_started_again(
+    twinkly: FakeTwinkly,
 ) -> None:
     async with running_squares() as device:
-        await wait_until(lambda: twinkly.mode_reads > 1)
+        await wait_until(lambda: twinkly.mode_reads > 10)
         assert twinkly.modes_asked.count("rt") == 1
-        forget(twinkly)
+        twinkly.cut_the_power()
         await wait_until(lambda: twinkly.modes_asked.count("rt") == 2)
         await wait_until(lambda: device.online)
         reads = twinkly.mode_reads
         await wait_until(lambda: twinkly.mode_reads > reads + 3)
         assert twinkly.modes_asked.count("rt") == 2
+
+
+async def test_a_twinkly_whose_token_got_too_old_is_started_again(
+    twinkly: FakeTwinkly,
+) -> None:
+    twinkly.token_lasts_s = 1
+    async with running_squares():
+        await wait_until(lambda: twinkly.mode_reads > 1)
+        await asyncio.sleep(1.1)
+        starts = twinkly.modes_asked.count("rt")
+        twinkly.end_the_token()
+        await wait_until(lambda: twinkly.modes_asked.count("rt") > starts)
+
+
+@pytest.mark.parametrize(
+    "take_over",
+    [
+        pytest.param(FakeTwinkly.play_its_own_effects, id="another effect"),
+        pytest.param(FakeTwinkly.end_the_token, id="another login"),
+    ],
+)
+async def test_a_twinkly_another_app_took_over_is_left_to_it(
+    twinkly: FakeTwinkly, take_over: Callable[[FakeTwinkly], None]
+) -> None:
+    async with running_squares():
+        await wait_until(lambda: twinkly.mode_reads > 1)
+        take_over(twinkly)
+        gestalt_reads = twinkly.gestalt_reads
+        await wait_until(lambda: twinkly.gestalt_reads > gestalt_reads + 5)
+        assert twinkly.modes_asked.count("rt") == 1
 
 
 async def test_a_govee_that_was_away_streams_again() -> None:

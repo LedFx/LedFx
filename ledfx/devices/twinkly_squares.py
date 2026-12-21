@@ -1,6 +1,7 @@
 import io
 import logging
 import socket
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from ipaddress import IPv4Address
@@ -48,7 +49,15 @@ class ModeReply(TypedDict):
     mode: str
 
 
+class UptimeReply(TypedDict):
+    """The part of the reply to gestalt that is read again."""
+
+    # Milliseconds, in the firmware that takes LedFx's frames (version 3).
+    uptime: float
+
+
 MODE_REPLY = TypeAdapter(ModeReply)
+UPTIME_REPLY = TypeAdapter(UptimeReply)
 
 
 class TimedAdapter(HTTPAdapter):
@@ -190,35 +199,52 @@ def leave_real_time(ctrl: xled.HighControlInterface) -> None:
     set_mode(ctrl, "movie")
 
 
-def ask_for_real_time(ctrl: xled.HighControlInterface) -> SessionAnswer:
+def ask_for_real_time(
+    ctrl: xled.HighControlInterface, started_at: float
+) -> SessionAnswer:
     """Ask the device whether it is still in real-time mode, for the token
-    the frames are sent with. A request of its own: ctrl would log in again
-    when the token has ended, and have none for the frames meanwhile.
-    Blocking HTTP: run it in the executor."""
+    the frames are sent with. started_at is time.monotonic() from before
+    ctrl started that mode. Blocking HTTP: run it in the executor.
+
+    The requests are not ctrl's: it would log in again when the token has
+    ended, which ends another app's, and have none for the frames
+    meanwhile."""
+    token = {AUTH_HEADER_NAME: ctrl.session.access_token}
     try:
-        response = requests.get(
-            f"{ctrl.base_url}led/mode",
-            headers={AUTH_HEADER_NAME: ctrl.session.access_token},
-            timeout=QUESTION_TIMEOUT_S,
-            allow_redirects=False,
-        )
+        reply = ask(f"{ctrl.base_url}led/mode", token)
+        if reply.status_code >= 500:
+            return SessionAnswer.NO_ANSWER  # busy, or still starting
+        if reply.ok and MODE_REPLY.validate_json(reply.content)["mode"] == "rt":
+            return SessionAnswer.STREAMS
+        if reply.status_code == 401 and ctrl.session.client.token_expired:
+            return SessionAnswer.FORGOT
+        # Needs no token.
+        gestalt = ask(f"{ctrl.base_url}gestalt", {})
+        up_for = UPTIME_REPLY.validate_json(gestalt.content)["uptime"] / 1000
     except requests.RequestException:
         return SessionAnswer.NO_ANSWER
-    if response.status_code >= 500:
-        return SessionAnswer.NO_ANSWER  # busy, or still starting
-    try:
-        mode = MODE_REPLY.validate_json(response.content)["mode"]
-    except ValueError:  # the token has ended (HTTP 401), or an odd reply
+    except ValueError:  # an odd reply
         return SessionAnswer.DOES_NOT_SAY_SO
-    return SessionAnswer.STREAMS if mode == "rt" else SessionAnswer.DOES_NOT_SAY_SO
+    # Its clock and this one's can differ a little.
+    if up_for < 0.9 * (time.monotonic() - started_at):
+        return SessionAnswer.FORGOT
+    return SessionAnswer.DOES_NOT_SAY_SO
+
+
+def ask(url: str, headers: Mapping[str, str | None]) -> Response:
+    """GET url, giving up soon. Blocking HTTP."""
+    return requests.get(
+        url, headers=headers, timeout=QUESTION_TIMEOUT_S, allow_redirects=False
+    )
 
 
 class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
     """Twinkly Squares device support. Its layout is read from the device
     before each connect (_prepare_at), and gives the pixel count.
     Frames go over UDP: a send that fails shows the device offline, and
-    the output keeps sending (ConnectionlessOutput). A device that left
-    real-time mode is started again (SessionWatch)."""
+    the output keeps sending (ConnectionlessOutput). A device that
+    restarted, or left real-time mode for want of frames, is started again
+    (SessionWatch)."""
 
     NAME = "Twinkly Squares"
 
@@ -313,6 +339,7 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             self._prepare_again()
         if layout is None:
             raise OutputNotReady("its layout has not been read")
+        started_at = time.monotonic()
         try:
             ctrl = await self._run_blocking(
                 start_real_time, str(destination), discard=leave_real_time
@@ -325,7 +352,7 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         self._watch = SessionWatch(
             self._context.loop,
             self.name,
-            ask=lambda: self._run_blocking(ask_for_real_time, ctrl),
+            ask=lambda: self._run_blocking(ask_for_real_time, ctrl, started_at),
             frames_sent=lambda: output.frames_sent,
             report_forgotten=lambda: self._supervisor.report_lost(
                 output,

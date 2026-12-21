@@ -54,8 +54,7 @@ class FakeNanoleaf:
         # The effect the panel runs, and how often it was asked for it.
         self.selected_effect = "*Solid*"
         self.effect_reads = 0
-        # Whether the panel knows that request, or answers HTTP 404.
-        self.names_its_effect = True
+        self.effect_status = 200
         self.frame_status = 200
         # None: a v1 reply that names no port.
         self.stream_port: int | None = V1_STREAM_PORT
@@ -123,8 +122,8 @@ class FakeNanoleaf:
     async def get_effect(self, request: web.Request) -> web.Response:
         self._record(request)
         self.effect_reads += 1
-        if not self.names_its_effect:
-            return web.Response(status=404)
+        if self.effect_status != 200:
+            return web.Response(status=self.effect_status)
         return web.json_response(self.selected_effect)
 
     async def put_effect(self, request: web.Request) -> web.Response:
