@@ -66,7 +66,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.errors import Invalid
-from ledfx.utilities.security_utils import host_for_people, is_host
+from ledfx.utilities.security_utils import address_without_login, is_host
 from ledfx.utils import BaseRegistry
 
 PluginKind = Literal["effect", "device", "integration"]
@@ -469,7 +469,7 @@ def shown_config(
     view = _views(kind)[type_id]
     declared = {k: v for k, v in config.items() if k in view.model_fields}
     if kind == "integration" and "ip_address" in declared:
-        declared["ip_address"] = host_for_people(str(declared["ip_address"])) or ""
+        declared["ip_address"] = address_without_login(str(declared["ip_address"]))
     return view.model_construct(_fields_set=None, **declared)
 
 

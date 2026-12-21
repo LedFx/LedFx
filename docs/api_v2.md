@@ -386,6 +386,9 @@ Behaviour worth knowing:
   belong to: `"secrets_left_out": ["password"]`. An import puts such a secret back
   when LedFx still has it for the same id, type and address (`ip_address` and
   ports). It lists the others in `secrets_to_enter`, for the user to enter again.
+  An `ip_address` with a login in it is left out the same way: the file has its
+  host alone, or `""` when LedFx can't tell the host from the login. So is one
+  with a path, a query or a fragment, which can hold a token.
   Of a device or integration whose type is not installed, the export leaves out
   the whole `config`, as LedFx can't tell what is secret in it.
 - An import never lets anyone new reach LedFx. It keeps LedFx's own `host`,

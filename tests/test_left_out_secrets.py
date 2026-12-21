@@ -320,3 +320,107 @@ def test_every_type_with_a_secret_has_a_destination() -> None:
         "mqtt": {"ip_address", "port"},
         "mqtt_hass": {"ip_address", "port"},
     }
+
+
+# An address with a login in it
+
+
+WITH_LOGIN = "mqtt://me:hunter2@broker.local"
+LOGIN_ALONE = "me:hunter2"  # LedFx can't tell whether a host is in it
+LOGINS = a_config(
+    entry("mqtt", name="A", ip_address=WITH_LOGIN, port=1, password="p4ss"),
+    entry("qlc", name="B", ip_address=LOGIN_ALONE),
+    devices=(entry("ddp", name="C", ip_address="me:hunter2@strip.local"),),
+)
+
+
+def test_the_export_has_the_host_alone_of_an_address_with_a_login() -> None:
+    file = exported(LOGINS)
+
+    assert "hunter2" not in str(file)
+    assert file["integrations"] == [
+        {
+            "id": "my-mqtt",
+            "type": "mqtt",
+            "config": {"name": "A", "ip_address": "broker.local", "port": 1},
+            "secrets_left_out": ["ip_address", "password"],
+        },
+        {
+            "id": "my-qlc",
+            "type": "qlc",
+            "config": {"name": "B", "ip_address": ""},
+            "secrets_left_out": ["ip_address"],
+        },
+    ]
+    assert the_config_of(file, "devices")["ip_address"] == "strip.local"
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "10.0.0.2",
+        " broker.local ",
+        "2001:0DB8::1",
+        "fe80::1%eth0",
+        # v1 takes these too.
+        "broker.local:1883",
+        "mqtt://broker.local/",
+        "[::1]",
+        "[2001:db8::1]:1883",
+        "",
+        None,
+    ],
+)
+def test_the_export_keeps_an_address_without_a_login(address: str | None) -> None:
+    config = a_config(entry("mqtt", name="M", ip_address=address))
+
+    assert exported(config) == config
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["broker.local?token=hunter2", "broker.local/hunter2", "broker.local#hunter2"],
+)
+def test_the_export_has_the_host_alone_of_an_address_with_more(address: str) -> None:
+    """A token can be anywhere after the host."""
+    file = exported(a_config(entry("mqtt", name="M", ip_address=address)))
+
+    assert file["integrations"] == [
+        {
+            "id": "my-mqtt",
+            "type": "mqtt",
+            "config": {"name": "M", "ip_address": "broker.local"},
+            "secrets_left_out": ["ip_address"],
+        }
+    ]
+
+
+def test_an_address_with_a_login_comes_back_into_the_same_ledfx() -> None:
+    config, to_enter = imported(exported(LOGINS), stored=LOGINS)
+
+    assert config == LOGINS
+    assert to_enter == []
+
+
+def test_another_ledfx_uses_the_host_and_names_an_address_without_one() -> None:
+    config, to_enter = imported(exported(LOGINS), stored=NOTHING)
+
+    assert "hunter2" not in str(config)
+    assert the_config_of(config, "devices")["ip_address"] == "strip.local"
+    assert to_enter == [
+        SecretsToEnter("integrations", "my-mqtt", "mqtt", ("password",)),
+        SecretsToEnter("integrations", "my-qlc", "qlc", ("ip_address",)),
+    ]
+
+
+@pytest.mark.parametrize("elsewhere", [{"ip_address": "10.6.6.6"}, {"port": 2}])
+def test_a_stored_login_never_goes_to_another_destination(
+    elsewhere: dict[str, object],
+) -> None:
+    stored = a_config(entry("mqtt", name="A", ip_address=WITH_LOGIN, port=1))
+    file = exported(stored)
+    the_config_of(file).update(elsewhere)
+
+    config, _ = imported(file, stored)
+
+    assert "hunter2" not in str(config)

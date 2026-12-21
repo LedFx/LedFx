@@ -28075,7 +28075,7 @@
     },
     "/api/v2/config/export": {
       "get": {
-        "description": "Passwords, tokens and keys are left out: each device and integration that\nhas one names it in secrets_left_out. include_secrets=true puts them in;\nkeep such a file to yourself.\n\nLedFx refuses when config.json did not load: it runs on the default\nsettings then, and the file would hold those.",
+        "description": "Passwords, tokens and keys are left out: each device and integration that\nhas one names it in secrets_left_out. An ip_address with a login in it\nbecomes its host. include_secrets=true puts them in; keep such a file to\nyourself.\n\nLedFx refuses when config.json did not load: it runs on the default\nsettings then, and the file would hold those.",
         "operationId": "export_config",
         "parameters": [
           {

@@ -119,6 +119,21 @@ def host_for_people(address: str) -> str | None:
     return host if _HOST_NAME.fullmatch(host) else None
 
 
+def address_without_login(address: str) -> str:
+    """address as it is when no login or token can be in it: a host, with a
+    scheme or a port maybe. Else the host in it: "" when host_for_people can't
+    tell it from a login."""
+    if is_host(address.strip()):
+        return address
+    host = host_for_people(address)
+    if host is None:
+        return ""
+    text = address.strip()
+    parsed = urllib.parse.urlsplit(text if "://" in text else f"//{text}")
+    has_more = "@" in text or parsed.path not in ("", "/") or parsed.query
+    return host if has_more or parsed.fragment else address
+
+
 def _path_for_log(path: str) -> str:
     before_query, _, query = path.partition("?")
     if "=" in query:
