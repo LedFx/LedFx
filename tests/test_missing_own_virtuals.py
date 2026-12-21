@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from ledfx.configuration.fields import DeviceIdStr
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
 from ledfx.core import LedFxCore
@@ -285,6 +286,45 @@ async def test_a_wled_not_reached_yet_is_fitted_when_it_answers(
         await device.async_initialize()
     await asyncio.sleep(0)
     assert virtual.segments == [["shelf", 0, 29, False]]
+
+
+HUE = {
+    "id": "hue",
+    "type": "hue",
+    "config": {"name": "Hue", "ip_address": "127.0.0.1", "group_name": "Zone"},
+}
+
+
+@pytest.mark.parametrize("pixel_count", [{}, {"pixel_count": None}])
+def test_a_hue_whose_zone_was_never_found_gets_one_with_one_pixel(
+    starts: Starts, pixel_count: dict[str, object]
+) -> None:
+    """LedFx stores no such Hue, but an edited or imported config can hold one.
+    It has no pixel_count, and that ended the start."""
+    device = {**HUE, "config": {**HUE["config"], **pixel_count}}
+    write_config(starts.config_dir, {"devices": [device]})
+    core = starts.start()
+    virtual = own_virtual(core, "hue")
+    assert virtual.segments == [["hue", 0, 0, False]]
+
+    # The zone is found, and has four channels.
+    core.devices.get("hue")._set_config_values(pixel_count=4)
+    core.virtuals.fit_to_device(DeviceIdStr("hue"))
+    assert virtual.segments == [["hue", 0, 3, False]]
+
+
+def test_a_virtual_on_a_hue_whose_zone_was_never_found_loads(starts: Starts) -> None:
+    own = {
+        "id": "hue",
+        "is_device": "hue",
+        "config": {"name": "Hue"},
+        "segments": [["hue", 0, 3, False]],
+        "active": True,
+        "effect": {"type": "singleColor", "config": {"color": "#ff0000"}},
+    }
+    write_config(starts.config_dir, {"devices": [HUE], "virtuals": [own]})
+    core = starts.start()
+    assert own_virtual(core, "hue").segments == [["hue", 0, 0, False]]
 
 
 class VirtualsAreLoaded(Exception):
