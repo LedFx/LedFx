@@ -10,6 +10,7 @@ quit.
 import asyncio
 import logging
 import threading
+import time
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -47,20 +48,31 @@ class StartedCore(LedFxCore):
     @override
     async def _start_output(self, pause_all: bool) -> None:
         await super()._start_output(pause_all)
-        self.when_started()
+        await self.when_started()
         self.was_playing = AudioInputSource.stream_active()
         self.stop(self.exit_with)
 
-    def when_started(self) -> None:
+    async def when_started(self) -> None:
         """What happens between the start and the stop."""
+        await a_stream_opens()
+
+
+async def a_stream_opens() -> None:
+    """The loop asks for a stream, and another thread opens it."""
+    deadline = time.monotonic() + 5
+    while not AudioInputSource.stream_active():
+        if time.monotonic() > deadline:
+            return  # the test sees that nothing plays
+        await asyncio.sleep(0.01)
 
 
 class CoreWithAnEffect(StartedCore):
     """An effect listens, and does not let go before the stop."""
 
     @override
-    def when_started(self) -> None:
+    async def when_started(self) -> None:
         self.audio_service.subscribe(an_effect_callback)
+        await a_stream_opens()
 
 
 class CoreOpeningOffTheLoop(StartedCore):
@@ -71,7 +83,7 @@ class CoreOpeningOffTheLoop(StartedCore):
     render_thread: threading.Thread
 
     @override
-    def when_started(self) -> None:
+    async def when_started(self) -> None:
         self.slow_opens.blocking = True
         self.render_thread = threading.Thread(
             target=self.audio_service.subscribe,
@@ -90,7 +102,7 @@ class CoreOpeningForAnEffectThatLeft(StartedCore):
     slow_opens: SlowOpens
 
     @override
-    def when_started(self) -> None:
+    async def when_started(self) -> None:
         self.slow_opens.blocking = True
         self.loop.run_in_executor(
             self.thread_executor, self.audio_service.subscribe, an_effect_callback
@@ -250,20 +262,36 @@ class CoreWhoseCloseHangs(CoreWithAnEffect):
     hang: Hang
 
     @override
-    def when_started(self) -> None:
-        super().when_started()
+    async def when_started(self) -> None:
+        await super().when_started()
         stream = AudioInputSource._stream
         assert isinstance(stream, MagicMock)
         stream.close.side_effect = self.hang
 
 
+class CoreWhoseIdleCloseHangs(CoreWhoseCloseHangs):
+    """The driver already hangs when the stop begins: the effect has left,
+    and the idle stop is closing its stream."""
+
+    @override
+    async def when_started(self) -> None:
+        await super().when_started()
+        self.audio_service.unsubscribe(an_effect_callback)
+        assert await asyncio.to_thread(self.hang.began.wait, 5)
+
+
 @pytest.mark.usefixtures("opens", "short_wait")
+@pytest.mark.parametrize("a_core", [CoreWhoseCloseHangs, CoreWhoseIdleCloseHangs])
 def test_a_stop_does_not_wait_forever_for_a_close_that_hangs(
-    config_dir: Path, caplog: pytest.LogCaptureFixture
+    config_dir: Path,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    a_core: type[CoreWhoseCloseHangs],
 ) -> None:
     """Neither for the close itself nor again for the executor."""
+    monkeypatch.setattr("ledfx.effects.audio.STREAM_IDLE_SECONDS", 0.0)
     configure(config_dir, always_on=False, audio=MICROPHONE)
-    core = CoreWhoseCloseHangs(str(config_dir), offline_mode=True)
+    core = a_core(str(config_dir), offline_mode=True)
     core.hang = Hang()
 
     assert run(core) == RESTART
@@ -365,3 +393,49 @@ def test_an_open_that_outlives_its_core_leaves_the_next_cores_stream_alone(
     assert AudioInputSource.stream_active()
     [old_stream] = [stream for stream in opened.made if stream is not new_stream]
     old_stream.close.assert_called_once_with()
+
+
+@needs_sendspin
+def test_nothing_opens_a_stream_once_ledfx_stops(streams: MagicMock) -> None:
+    core = make_core(always_on=False)
+    core.stopping = True
+
+    core.audio_service.subscribe(an_effect_callback)
+
+    source = core.audio_service.source
+    assert source is not None
+    assert not source.wants_stream()
+    streams.assert_not_called()
+
+
+@needs_sendspin
+@pytest.mark.usefixtures("short_wait")
+def test_an_open_that_outlives_its_core_leaves_the_next_cores_device_alone(
+    streams: MagicMock,
+) -> None:
+    """Both cores share the name of the device in use, which a hotplug
+    recovers the stream by."""
+    hang = Hang()
+    streams.side_effect = StreamsInOrder(hang, "start")
+    old_core = make_core(always_on=False)
+    render_thread = threading.Thread(
+        target=old_core.audio_service.subscribe,
+        args=(an_effect_callback,),
+        daemon=True,
+    )
+    render_thread.start()
+    assert hang.began.wait(timeout=5)
+    stop_audio(old_core)
+
+    new_core = make_core(always_on=False)
+    new_core.audio_service.apply_audio_config(
+        AudioConfig(audio_device=1, audio_device_name="SENDSPIN: kitchen")
+    )
+    new_core.audio_service.subscribe(an_effect_callback)
+    old_core.config_store.request_save.reset_mock()
+    hang.let_go.set()
+    render_thread.join(timeout=5)
+
+    assert AudioInputSource.active_device_name() == "SENDSPIN: kitchen"
+    # Its config is the old one: a save would replace the next core's.
+    old_core.config_store.request_save.assert_not_called()

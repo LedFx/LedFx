@@ -23,7 +23,7 @@ END = "<!-- v1 coverage: end -->"
 # How many v1 operations v2 does not cover yet. It may only go down: v1 is
 # frozen, so a new v1 operation that v2 lacks is a mistake. The one exception,
 # decided by the project owner, is the 7 venue operations (#1838).
-MISSING = 93
+MISSING = 43
 
 
 @dataclass(frozen=True)
@@ -39,6 +39,8 @@ class ReplacedBy:
     operations: tuple[str, ...]
     # What they do not do yet, although all of them are built.
     lacks: str = ""
+    # What they do not do on purpose, and why.
+    leaves_out: str = ""
 
 
 @dataclass(frozen=True)
@@ -48,18 +50,17 @@ class NotCarriedOver:
     reason: str
 
 
-def by(*operations: str, lacks: str = "") -> ReplacedBy:
-    return ReplacedBy(operations, lacks)
+def by(*operations: str, lacks: str = "", leaves_out: str = "") -> ReplacedBy:
+    return ReplacedBy(operations, lacks, leaves_out)
 
 
 WEBSOCKET = "The v2 websocket (not designed yet)"
+_WLED_PREFERENCES = "`wled_preferences`, which LedFx stores and nothing reads"
 _TOOL_NAMES = "It only lists tool names, and in v2 each tool is a path of its own"
 
 COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     # Virtuals
-    "GET /api/virtuals": by(
-        "GET /virtuals", "GET /system", lacks="Whether LedFx is paused"
-    ),
+    "GET /api/virtuals": by("GET /virtuals", "GET /system"),
     "POST /api/virtuals": by("POST /virtuals", "PATCH /virtuals/{virtual_id}"),
     "PUT /api/virtuals": by("PATCH /system"),
     "GET /api/virtuals/{virtual_id}": by("GET /virtuals/{virtual_id}"),
@@ -147,6 +148,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "PATCH /scenes/{scene_id}",
         "POST /scenes/{scene_id}/activate",
         "POST /scenes/{scene_id}/deactivate",
+        lacks="Activating a scene after a delay",
     ),
     "POST /api/scenes": by(
         "POST /scenes", "PATCH /scenes/{scene_id}", "POST /scenes/{scene_id}/snapshot"
@@ -164,7 +166,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "POST /playlist-player/next",
         "POST /playlist-player/prev",
     ),
-    "POST /api/playlists": by("POST /playlists", "PUT /playlists/{playlist_id}"),
+    "POST /api/playlists": by("POST /playlists", "PATCH /playlists/{playlist_id}"),
     "DELETE /api/playlists": by("DELETE /playlists/{playlist_id}"),
     "GET /api/playlists/{id}": by("GET /playlists/{playlist_id}"),
     "DELETE /api/playlists/{id}": by("DELETE /playlists/{playlist_id}"),
@@ -172,11 +174,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "GET /api/venues": by("GET /venues"),
     "POST /api/venues": by("POST /venues"),
     "GET /api/venues/{venue_id}": by("GET /venues/{venue_id}"),
-    "PUT /api/venues/{venue_id}": by(
-        "PATCH /venues/{venue_id}",
-        "PUT /venues/{venue_id}/virtuals/{virtual_id}",
-        "DELETE /venues/{venue_id}/virtuals/{virtual_id}",
-    ),
+    "PUT /api/venues/{venue_id}": by("PATCH /venues/{venue_id}"),
     "DELETE /api/venues/{venue_id}": by("DELETE /venues/{venue_id}"),
     "POST /api/venues/{venue_id}/override": by("PUT /venues/{venue_id}/override"),
     "DELETE /api/venues/{venue_id}/override": by("DELETE /venues/{venue_id}/override"),
@@ -189,12 +187,16 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/colors/{color_id}": by(
         "DELETE /colors/{color_id}", "DELETE /gradients/{gradient_id}"
     ),
-    # Config and audio. v1 restarts LedFx by itself after these; v2 leaves that
-    # to the client.
-    "GET /api/config": by("GET /config", "GET /config/export"),
-    "PUT /api/config": by("PATCH /config", "POST /system/restart"),
-    "POST /api/config": by("POST /config/import", "POST /system/restart"),
-    "DELETE /api/config": by("POST /config/reset", "POST /system/restart"),
+    # Config and audio. An import and a reset restart LedFx by themselves, in v1
+    # and v2. After a change v1 does too; v2 leaves that to the client.
+    "GET /api/config": by(
+        "GET /config", "GET /config/export", leaves_out=_WLED_PREFERENCES
+    ),
+    "PUT /api/config": by(
+        "PATCH /config", "POST /system/restart", leaves_out=_WLED_PREFERENCES
+    ),
+    "POST /api/config": by("POST /config/import"),
+    "DELETE /api/config": by("POST /config/reset"),
     "GET /api/audio/devices": by("GET /audio/devices"),
     "PUT /api/audio/devices": by("PATCH /config"),
     # Schemas
@@ -251,22 +253,19 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/cache/images": by("DELETE /image-cache"),
     "POST /api/cache/images/refresh": by("POST /image-cache/refresh"),
     # Discovery. Finding never adds in v2; v1's find_devices always does, and
-    # its find_lifx can.
-    "GET /api/find_devices": by("POST /discovery/{kind}", "POST /devices"),
-    "POST /api/find_devices": by("POST /discovery/{kind}", "POST /devices"),
-    "GET /api/find_lifx": by("POST /discovery/{kind}", "POST /devices"),
-    "POST /api/find_lifx": by("POST /discovery/{kind}"),
-    "GET /api/find_openrgb": by("POST /discovery/{kind}"),
-    "POST /api/find_openrgb": by("POST /discovery/{kind}"),
-    "GET /api/find_launchpad": by("POST /discovery/{kind}"),
-    "GET /api/sendspin/discover": by("POST /discovery/{kind}"),
-    "POST /api/get_nanoleaf_token": by("POST /discovery/{kind}"),
+    # its find_lifx can. find_devices also takes the icons that the devices it
+    # adds get by name (name_to_icon): v2 leaves the icon to the client.
+    "GET /api/find_devices": by("POST /discovery/wled", "POST /devices"),
+    "POST /api/find_devices": by("POST /discovery/wled", "POST /devices"),
+    "GET /api/find_lifx": by("POST /discovery/lifx", "POST /devices"),
+    "POST /api/find_lifx": by("POST /discovery/lifx"),
+    "GET /api/find_openrgb": by("POST /discovery/openrgb"),
+    "POST /api/find_openrgb": by("POST /discovery/openrgb"),
+    "GET /api/find_launchpad": by("POST /discovery/launchpad"),
+    "GET /api/sendspin/discover": by("POST /discovery/sendspin"),
+    "POST /api/get_nanoleaf_token": by("POST /discovery/nanoleaf"),
     # System and app
-    "GET /api/info": by(
-        "GET /system",
-        lacks="All but the name and version: the features, the config error, "
-        "the silence scene, the URL and the build",
-    ),
+    "GET /api/info": by("GET /system"),
     "GET /api/migration_report": by("GET /system/migration-report"),
     "POST /api/migration_report/ack": by("PATCH /system/migration-report"),
     "GET /api/check_for_updates": by("GET /system/updates"),
@@ -322,7 +321,11 @@ def _replacement(entry: ReplacedBy) -> str:
         operation if operation == WEBSOCKET else f"`{operation}`"
         for operation in entry.operations
     )
-    return f"{text}. Not there yet: {entry.lacks}" if entry.lacks else text
+    if entry.lacks:
+        text += f". Not there yet: {entry.lacks}"
+    if entry.leaves_out:
+        text += f". Not carried over: {entry.leaves_out}"
+    return text
 
 
 def tables() -> str:

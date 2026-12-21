@@ -9,6 +9,8 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 import serial
+from serial.urlhandler import protocol_loop as loop_port
+from typing_extensions import override
 
 from ledfx.devices.adalight import AdalightDevice
 from ledfx.devices.dummy import DummyDevice
@@ -71,6 +73,25 @@ async def test_adalight_opens_its_port_and_sends_frames() -> None:
     assert port.read(len(frame)) == frame
     await device.async_shutdown()
     assert not port.is_open
+
+
+async def test_the_port_closes_off_the_loop() -> None:
+    """Closing a port waits until the bytes written to it are sent: up to
+    30 s on Linux, for a board that stopped reading."""
+    closed_on: list[threading.Thread] = []
+
+    class RecordingPort(loop_port.Serial):
+        @override
+        def close(self) -> None:
+            closed_on.append(threading.current_thread())
+            super().close()
+
+    device = adalight()
+    with patch("serial.Serial", return_value=RecordingPort("loop://")):
+        device.activate()
+        await settle(device)
+        await device.async_shutdown()
+    assert closed_on and threading.current_thread() not in closed_on
 
 
 async def test_the_port_opens_with_a_write_timeout() -> None:

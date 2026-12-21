@@ -32,6 +32,8 @@ def validate_sendspin_server_url(url: object) -> tuple[bool, str]:
     - Hostname must be non-empty
     - Port, if present, must be in the valid range 0-65535
     - Path must not contain null bytes or path-traversal sequences
+    - No @ after the host: it ends a login with a raw / or ? in it, so what
+      looks like the host is the user name
 
     Returns:
         (True, "")            — URL is valid
@@ -67,6 +69,11 @@ def validate_sendspin_server_url(url: object) -> tuple[bool, str]:
         return False, "server_url path contains null bytes"
     if ".." in path.split("/"):
         return False, "server_url path contains path-traversal sequence"
+    if "@" in parsed.path + parsed.query + parsed.fragment:
+        return False, (
+            "server_url has an @ after its host. In a user name or password, write"
+            " / as %2F, ? as %3F, # as %23 and @ as %40"
+        )
 
     return True, ""
 

@@ -14,13 +14,19 @@ under `.ledfx/assets/` with strict security controls:
 Supported image formats: png, jpg, jpeg, webp, gif, bmp, tiff, tif, ico
 """
 
+import asyncio
+import functools
 import io
 import json
 import logging
 import mimetypes
 import os
 import tempfile
+import threading
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from typing import ParamSpec, TypeVar
 
 from PIL import Image
 
@@ -56,6 +62,75 @@ IGNORED_FILES = {
     "desktop.ini",
     ASSET_METADATA_CACHE_FILE,
 }
+
+
+# This work runs in executor threads (asyncio.to_thread), several at a time.
+#
+# Held while a user's asset is read into memory, written or removed, or a folder
+# made or removed: Windows refuses to replace or remove a file that is open. Hold
+# it for that alone, not while a picture is decoded.
+asset_files_lock = threading.Lock()
+# Held while a metadata cache file is read and written back. A listing holds it
+# while it extracts gradients, which can take seconds, so a second listing
+# finds them done. Never take it on the event loop.
+_metadata_cache_lock = threading.Lock()
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+class AssetWork:
+    """Decodes pictures for the asset routes, off the loop. The core has one
+    (core.asset_work), and a new one after an in-place restart: a lock
+    belongs to the loop that first waits for it."""
+
+    # A decoded picture can take 100 MB, and a thread keeps much of that for
+    # its next one. So two threads of its own do this, not all the executor's,
+    # which config writes and device lookups need meanwhile.
+    THREADS = 2
+
+    def __init__(self) -> None:
+        self._threads = ThreadPoolExecutor(
+            max_workers=self.THREADS, thread_name_prefix="pictures"
+        )
+        # Hold it for work that takes _metadata_cache_lock (a list, a delete):
+        # the others wait here, and not in a thread.
+        self.metadata = asyncio.Lock()
+
+    async def decode(
+        self, work: Callable[_P, _R], *args: _P.args, **kwargs: _P.kwargs
+    ) -> _R:
+        """Run work, which decodes pictures, on one of the two threads."""
+        return await asyncio.get_running_loop().run_in_executor(
+            self._threads, functools.partial(work, *args, **kwargs)
+        )
+
+    def shut_down(self) -> None:
+        """Wait until the work in progress has ended. Blocks: not on the loop."""
+        self._threads.shutdown()
+
+
+def _with_metadata_cache(work: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Run work with _metadata_cache_lock held."""
+
+    @functools.wraps(work)
+    def with_lock(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        with _metadata_cache_lock:
+            return work(*args, **kwargs)
+
+    return with_lock
+
+
+def read_picture(path: str) -> io.BytesIO:
+    """The picture's file, read into memory: decoding it can take seconds, and
+    an upload or a delete doesn't have to wait for that."""
+    with asset_files_lock:
+        return _read_file(path)
+
+
+def _read_file(path: str) -> io.BytesIO:
+    with open(path, "rb") as f:
+        return io.BytesIO(f.read())
 
 
 def get_assets_directory(config_dir: str) -> str:
@@ -293,12 +368,26 @@ def validate_asset_size(
     return True, None
 
 
+def invalidate_asset_thumbnails(relative_path: str) -> None:
+    """Drop thumbnails only after a new file becomes visible at this path."""
+    try:
+        cache = get_image_cache()
+        if cache:
+            cache.delete_all_for_url(f"asset://{relative_path}")
+    except Exception as exc:  # noqa: BLE001 - a cache failure cannot undo publication
+        _LOGGER.warning(
+            "Failed to clear cached thumbnails for %s: %s", relative_path, exc
+        )
+
+
 def save_asset(
     config_dir: str,
     relative_path: str,
     data: bytes,
     max_size: int = DEFAULT_MAX_ASSET_SIZE_BYTES,
     allow_overwrite: bool = False,
+    *,
+    staged: bool = False,
 ) -> tuple[bool, str | None, str | None]:
     """
     Securely save an asset file with full validation and atomic write.
@@ -318,6 +407,7 @@ def save_asset(
         data: Binary file data to save
         max_size: Maximum allowed file size in bytes
         allow_overwrite: If False, reject if file already exists (default)
+        staged: Defer thumbnail invalidation until the caller publishes the file.
 
     Returns:
         tuple: (success, absolute_path, error_message)
@@ -338,10 +428,11 @@ def save_asset(
         return False, None, f"Assets directory error: {e}"
 
     # 1. Validate and resolve safe path
-    is_valid, absolute_path, error = resolve_safe_asset_path(
-        config_dir, relative_path, create_dirs=True
-    )
-    if not is_valid:
+    with asset_files_lock:  # it makes the folder, and a delete removes empty ones
+        is_valid, absolute_path, error = resolve_safe_asset_path(
+            config_dir, relative_path, create_dirs=True
+        )
+    if not is_valid or absolute_path is None:
         _LOGGER.warning("Path validation failed: %s", error)
         return False, None, error
 
@@ -381,10 +472,13 @@ def save_asset(
     temp_path = None
 
     try:
-        # Create temporary file in same directory (ensures same filesystem)
-        temp_fd, temp_path = tempfile.mkstemp(
-            suffix=".tmp", dir=parent_dir, prefix=".asset_"
-        )
+        # Create temporary file in same directory (ensures same filesystem).
+        # A delete may have emptied and removed the folder since step 1.
+        with asset_files_lock:
+            os.makedirs(parent_dir, exist_ok=True)
+            temp_fd, temp_path = tempfile.mkstemp(
+                suffix=".tmp", dir=parent_dir, prefix=".asset_"
+            )
 
         # Write data to temp file
         os.write(temp_fd, data)
@@ -393,35 +487,15 @@ def save_asset(
         temp_fd = None  # Mark as closed
 
         # Atomically replace target file with temp file
-        # On Windows, need to remove target first if it exists
-        if os.name == "nt" and os.path.exists(absolute_path):
-            os.remove(absolute_path)
-
-        os.rename(temp_path, absolute_path)
+        with asset_files_lock:
+            os.replace(temp_path, absolute_path)
         temp_path = None  # Mark as moved
         fsync_directory(parent_dir)  # persist the rename itself
 
         _LOGGER.info("Saved asset: %s (%s bytes)", relative_path, len(data))
 
-        # Clear any cached thumbnails for this asset to prevent stale thumbnails
-        try:
-            cache = get_image_cache()
-            if cache:
-                cache_url = f"asset://{relative_path}"
-                deleted_count = cache.delete_all_for_url(cache_url)
-                if deleted_count > 0:
-                    _LOGGER.info(
-                        "Cleared %s cached thumbnail(s) for %s",
-                        deleted_count,
-                        relative_path,
-                    )
-        except Exception as e:  # noqa: BLE001
-            # Log but don't fail the save operation if cache clearing fails
-            _LOGGER.warning(
-                "Failed to clear cached thumbnails for %s: %s",
-                relative_path,
-                e,
-            )
+        if not staged:
+            invalidate_asset_thumbnails(relative_path)
 
         return True, absolute_path, None
 
@@ -463,7 +537,7 @@ def delete_asset(config_dir: str, relative_path: str) -> tuple[bool, str | None]
     is_valid, absolute_path, error = resolve_safe_asset_path(
         config_dir, relative_path, create_dirs=False
     )
-    if not is_valid:
+    if not is_valid or absolute_path is None:
         _LOGGER.warning("Path validation failed for delete: %s", error)
         return False, error
 
@@ -477,26 +551,34 @@ def delete_asset(config_dir: str, relative_path: str) -> tuple[bool, str | None]
 
     # Delete the file
     try:
-        os.remove(absolute_path)
+        with asset_files_lock:
+            os.remove(absolute_path)
         _LOGGER.info("Deleted asset: %s", relative_path)
 
-        # Invalidate metadata cache entry
-        assets_dir = get_assets_directory(config_dir)
-        metadata_cache = _load_asset_metadata_cache(assets_dir)
-        # Normalize path for cache lookup
-        cache_key = relative_path.replace("\\", "/")
-        if cache_key in metadata_cache:
-            del metadata_cache[cache_key]
-            _save_asset_metadata_cache(assets_dir, metadata_cache)
+        _forget_asset_metadata(config_dir, relative_path)
 
         # Optionally clean up empty parent directories (but not assets root)
         _cleanup_empty_directories(config_dir, os.path.dirname(absolute_path))
 
         return True, None
 
+    except FileNotFoundError:  # another request deleted it since the check
+        return False, f"Asset not found: {relative_path}"
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Failed to delete asset %s: %s", relative_path, e)
         return False, f"Delete failed: {e}"
+
+
+@_with_metadata_cache
+def _forget_asset_metadata(config_dir: str, relative_path: str) -> None:
+    """Drop a deleted asset's entry from the metadata cache."""
+    assets_dir = get_assets_directory(config_dir)
+    metadata_cache = _load_asset_metadata_cache(assets_dir)
+    # Normalize path for cache lookup
+    cache_key = relative_path.replace("\\", "/")
+    if cache_key in metadata_cache:
+        del metadata_cache[cache_key]
+        _save_asset_metadata_cache(assets_dir, metadata_cache)
 
 
 def _cleanup_empty_directories(config_dir: str, dir_path: str) -> None:
@@ -514,19 +596,20 @@ def _cleanup_empty_directories(config_dir: str, dir_path: str) -> None:
     current = dir_path
     while current and current != assets_root:
         try:
-            # Only remove if directory is empty
-            if os.path.isdir(current) and not os.listdir(current):
+            with asset_files_lock:
+                # Only remove if directory is empty
+                if not os.path.isdir(current) or os.listdir(current):
+                    # Not empty or not a directory, stop
+                    break
                 os.rmdir(current)
-                _LOGGER.debug("Removed empty directory: %s", current)
-                current = os.path.dirname(current)
-            else:
-                # Not empty or not a directory, stop
-                break
+            _LOGGER.debug("Removed empty directory: %s", current)
+            current = os.path.dirname(current)
         except Exception as e:  # noqa: BLE001
             _LOGGER.debug("Could not remove directory %s: %s", current, e)
             break
 
 
+@_with_metadata_cache
 def _list_assets_from_directory(
     root_dir: str, log_prefix: str = "assets", cache_dir: str | None = None
 ) -> list[dict]:
@@ -603,26 +686,34 @@ def _list_assets_from_directory(
 
                 # Get file metadata
                 try:
-                    stat_info = os.stat(abs_path)
-                    file_size = stat_info.st_size
-                    modified_time = datetime.fromtimestamp(
-                        stat_info.st_mtime, tz=UTC
-                    ).isoformat()
+                    cached_entry = metadata_cache.get(rel_path) or {}
+                    # Held for all that is read, or an upload could replace the
+                    # picture halfway.
+                    with asset_files_lock:
+                        stat_info = os.stat(abs_path)
+                        file_size = stat_info.st_size
+                        modified_time = datetime.fromtimestamp(
+                            stat_info.st_mtime, tz=UTC
+                        ).isoformat()
 
-                    # Get image dimensions and animation metadata
-                    width, height, img_format, n_frames, is_animated = (
-                        get_image_metadata(abs_path)
-                    )
+                        # Get image dimensions and animation metadata
+                        width, height, img_format, n_frames, is_animated = (
+                            get_image_metadata(abs_path)
+                        )
 
-                    # Extract gradient metadata with caching for performance
-                    # Check if we have cached metadata and if file hasn't been modified
+                        # Colours are extracted once for each version of a file
+                        colours_are_known = (
+                            cached_entry.get("modified_time") == modified_time
+                        )
+                        picture = None
+                        if not colours_are_known:
+                            try:
+                                picture = _read_file(abs_path)
+                            except OSError:
+                                picture = io.BytesIO()  # listed as a broken one
+
                     gradient_data = None
-                    cached_entry = metadata_cache.get(rel_path)
-
-                    if (
-                        cached_entry
-                        and cached_entry.get("modified_time") == modified_time
-                    ):
+                    if picture is None:
                         # Use cached metadata if file hasn't changed
                         gradient_data = cached_entry.get("gradients")
                         _LOGGER.debug(
@@ -633,7 +724,7 @@ def _list_assets_from_directory(
                     else:
                         # Extract gradients for new or modified files
                         try:
-                            gradient_data = extract_gradient_metadata(abs_path)
+                            gradient_data = extract_gradient_metadata(picture)
                             # Update cache
                             metadata_cache[rel_path] = {
                                 "gradients": gradient_data,

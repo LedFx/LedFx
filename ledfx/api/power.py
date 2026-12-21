@@ -5,17 +5,23 @@ from typing import ClassVar
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
+from ledfx.power import (
+    MAX_STOP_DELAY_S,
+    RESTART_EXIT_CODE,
+    SHUTDOWN_EXIT_CODE,
+    stop_later,
+)
 
 _LOGGER = logging.getLogger(__name__)
-
-# Longest delay, in seconds, a shutdown or restart may be scheduled for.
-MAX_POWER_TIMEOUT = 3600
 
 
 class InfoEndpoint(RestEndpoint):
     ENDPOINT_PATH = "/api/power"
 
-    exit_codes: ClassVar[dict[str, int]] = {"shutdown": 3, "restart": 4}
+    exit_codes: ClassVar[dict[str, int]] = {
+        "shutdown": SHUTDOWN_EXIT_CODE,
+        "restart": RESTART_EXIT_CODE,
+    }
 
     async def post(self, request: web.Request) -> web.Response:
         """
@@ -49,11 +55,11 @@ class InfoEndpoint(RestEndpoint):
         if (
             isinstance(timeout, bool)
             or not isinstance(timeout, int)
-            or not 0 <= timeout <= MAX_POWER_TIMEOUT
+            or not 0 <= timeout <= MAX_STOP_DELAY_S
         ):
             return await self.invalid_request(
-                f"Timeout must be a whole number of seconds from 0 to {MAX_POWER_TIMEOUT}"
+                f"Timeout must be a whole number of seconds from 0 to {MAX_STOP_DELAY_S}"
             )
 
-        self._ledfx.loop.call_later(timeout, self._ledfx.stop, self.exit_codes[action])
+        stop_later(self._ledfx, self.exit_codes[action], timeout)
         return await self.request_success()

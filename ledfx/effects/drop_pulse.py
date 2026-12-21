@@ -18,7 +18,9 @@ section tracker (AudioAnalysisSource.sections).
   (or onsets, where LedFx reads no drums) sparkle in white.
 
 FlashGuard aims to keep large areas to three flashes in any second, whatever the
-music does, unless fast_flashes is turned on. It is no guarantee.
+music does, unless fast_flashes is turned on. It is no guarantee. The limit comes
+before the kicks: from about 170 bpm, a kick on every beat is more than three a
+second, and some of them come up to 50 ms late, or are held back.
 
 Without a section tracker in the installed aubio-ledfx, the effect still
 breathes and pulses on the beat.
@@ -26,7 +28,6 @@ breathes and pulses on the beat.
 
 import time
 from collections.abc import Callable
-from typing import Annotated
 
 import numpy as np
 from pydantic import Field
@@ -36,7 +37,6 @@ from ledfx.configuration.fields import (
     X_LEGACY_SOURCE,
     CoercedFloat,
     EnumSource,
-    JsonExtra,
     register_enum_source,
 )
 from ledfx.configuration.plugin import TypedConfig
@@ -57,6 +57,7 @@ WHITE = np.array([255.0, 255.0, 255.0])
 RING_S = 0.45  # how long a kick's ring takes to reach the ends
 KICK_S = 0.3  # how long a kick's flash takes to fade
 KICK_GAP_S = 0.18  # no two low-end kicks closer than this
+BAR_S = 0.05  # how long a kick holds the bass bar full
 SPARK_S = 0.08  # how long a sparkle lasts
 BASS_S = 1.5  # the bass level is smoothed over this long
 MIN_BASS = 0.02  # a low end under this is no bass at all
@@ -92,6 +93,9 @@ BUILD_MIN_S = 8.0  # and in no less than this
 BUILD_SINK_S = 3.0  # how long a full build takes to sink when the music lets go
 # The drop and its kicks may use the second's last flash, for this long
 FLASH_KEEP_S = 0.1
+# From this far into a build the style gets no flash (FlashGuard.apply with most 0):
+# one in the second before the drop would cost the drop a kick
+RIPE = 0.5
 
 # The settings page lists the styles there are; the exported schema gives only
 # the default, so a new style changes no generated file.
@@ -127,14 +131,11 @@ class DropPulse(AudioReactiveEffect):
             ge=0.1,
             le=1.5,
         )
-        build_style: Annotated[
-            str,
-            Field(examples=[drop_builds.DEFAULT]),
-            JsonExtra({X_LEGACY_SOURCE: "drop_pulse_builds"}),
-        ] = Field(
+        build_style: str = Field(
             drop_builds.DEFAULT,
-            max_length=64,
             description="What plays before a drop. fill: dark, then light filling in from both ends",
+            examples=[drop_builds.DEFAULT],
+            json_schema_extra={X_LEGACY_SOURCE: "drop_pulse_builds"},
         )
         fast_flashes: bool = Field(
             False,
@@ -350,7 +351,10 @@ class DropPulse(AudioReactiveEffect):
             hot = HOT[self.color_i % len(HOT)]
             out = np.tile(hot * 0.03, (len(idx), 1))
             level = 0.7 + 0.3 * self.energy
-            bar = np.clip((0.45 * self.bass - idx) / 0.1, 0, 1) * self.bass
+            # (full from the start of a kick: were it to dim with the kick's flash
+            # and come up after it, that would be a second flash)
+            bass = 1.0 if now - self.last_kick < BAR_S else self.bass
+            bar = np.clip((0.45 * bass - idx) / 0.1, 0, 1) * bass
             out = np.maximum(out, bar[:, None] * hot * level)
             for start, colour in self.rings:
                 age = min(1.0, (now - start) / RING_S)
@@ -384,5 +388,7 @@ class DropPulse(AudioReactiveEffect):
         kicked = self.strong_kick and now - self.last_kick < FLASH_KEEP_S
         kicked = kicked and self.drop_look
         most = MAX_FLASHES if hit or kicked else MAX_FLASHES - 1
+        if self.build >= RIPE:  # it is 0 in the drop
+            most = 0
         # by the clock as the frame goes out, not as its drawing began
         self.pixels = self.guard.apply(out, time.monotonic() - self.t0, most)

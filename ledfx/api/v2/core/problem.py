@@ -1,14 +1,18 @@
 """RFC 9457 problem responses for /api/v2."""
 
+import logging
 import secrets
 from collections.abc import Mapping
 from http import HTTPStatus
 
 from aiohttp import web
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic_core import from_json
 
-from ledfx.errors import LedFxError, NotFound
+from ledfx.api.v2.core.encode import as_json
+from ledfx.errors import InUse, LedFxError, NotFound
+
+_LOGGER = logging.getLogger(__name__)
 
 PROBLEM_PREFIX = "urn:ledfx:problem:"
 PROBLEM_MEDIA_TYPE = "application/problem+json"
@@ -43,6 +47,15 @@ class ProblemDetailError(BaseModel):
     type: str
 
 
+class InUseBy(BaseModel):
+    """What has the thing that only one can have."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str = Field(description='What it is, such as "device" or "virtual"')
+    id: str
+
+
 class Problem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -52,6 +65,11 @@ class Problem(BaseModel):
     detail: str
     instance: str
     errors: list[ProblemDetailError] | None = None
+    in_use_by: InUseBy | None = Field(
+        None,
+        description="In a 409 for something that is in use, such as a name or "
+        "an address: what uses it",
+    )
 
 
 class ProblemError(Exception):
@@ -123,6 +141,7 @@ def _problem(
     detail: str,
     instance: str,
     errors: list[ProblemDetailError] | None = None,
+    in_use_by: InUseBy | None = None,
 ) -> Problem:
     return Problem(
         type=PROBLEM_PREFIX + suffix,
@@ -131,6 +150,7 @@ def _problem(
         detail=detail,
         instance=instance,
         errors=errors,
+        in_use_by=in_use_by,
     )
 
 
@@ -154,8 +174,11 @@ def problem_for(exc: BaseException, instance: str) -> Problem:
                 )
                 for i in exc.ids[:MAX_PROBLEM_ERRORS]
             ]
+        in_use_by = None
+        if isinstance(exc, InUse):
+            in_use_by = InUseBy(kind=exc.kind, id=exc.holder_id)
         return _problem(
-            exc.status, exc.problem, exc.title, exc.detail, instance, errors
+            exc.status, exc.problem, exc.title, exc.detail, instance, errors, in_use_by
         )
     # A ValidationError is not mapped: the binder reports request errors itself,
     # so one reaching here is the server's own (stored config, a built model)
@@ -174,6 +197,17 @@ def problem_for(exc: BaseException, instance: str) -> Problem:
     return _problem(500, "internal", _TITLES["internal"], "Internal error", instance)
 
 
+def logged_problem(exc: BaseException, what: str) -> Problem:
+    """The Problem for what (a request, a job) that failed with exc. The
+    server's own failure is logged, with the instance that the client sees."""
+    problem = problem_for(exc, new_instance())
+    if problem.status == 503:  # expected: a device is off, or a library is missing
+        _LOGGER.warning("v2 %s: %s [%s]", what, problem.detail, problem.instance)
+    elif problem.status >= 500:
+        _LOGGER.error("v2 %s failed [%s]", what, problem.instance, exc_info=exc)
+    return problem
+
+
 def problem_headers(exc: BaseException) -> dict[str, str]:
     """Headers a Problem must keep from the exception: Allow on a 405."""
     if isinstance(exc, web.HTTPMethodNotAllowed):
@@ -186,7 +220,8 @@ def problem_response(
 ) -> web.Response:
     return web.Response(
         status=problem.status,
-        text=problem.model_dump_json(exclude_none=True),
+        body=as_json(problem.model_dump(mode="json", exclude_none=True)),
         content_type=PROBLEM_MEDIA_TYPE,
+        charset="utf-8",
         headers=headers,
     )

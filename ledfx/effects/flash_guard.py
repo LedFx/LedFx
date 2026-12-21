@@ -19,6 +19,7 @@ MAX_FLASHES = 3
 ZONE_STEPS = 128  # a strip's quarters are followed this many steps apart, or an LED
 LUMINANCE = np.array([0.2126, 0.7152, 0.0722]) / 255.0
 DECIMALS = 6  # levels are compared to this many, so that a tenth is a tenth
+CALM_S = 5.0  # with none to spare: one after this long without any, held or shown
 HOLD = 0.09  # an LED that may not flash still shows this much over its last low
 
 
@@ -50,6 +51,10 @@ class FlashGuard:
         self.rose_t = np.full((2, n), -9.0)
         self.flashed_t = np.full(2, -9.0)  # by each signal: the last flash,
         self.flashes: list[list[float]] = [[], []]  # and the latest each can be seen
+        self.tried_t = -9.0  # when the last flash was shown, or began to be held
+        self.holding = False
+        self.none_before = False
+        self.calm_t = 0.0  # with none to spare, flashes count from here on
 
         # the zones: solid quarters of the strip, blocks of a matrix, the whole
         leds = np.arange(n)
@@ -75,13 +80,25 @@ class FlashGuard:
 
     def apply(self, pixels: np.ndarray, now: float, most: int) -> np.ndarray:
         """pixels, held back where they would make more than most flashes in the
-        second up to now."""
+        second up to now. With most 0, one gets through after CALM_S in which
+        none did or tried to: light that comes up to stay counts as one too."""
         out = np.clip(pixels, 0.0, 255.0)
-        most = min(most, MAX_FLASHES)
+        most, window, none = min(most, MAX_FLASHES), FLASH_WINDOW_S, most < 1
+        if none:
+            if not self.none_before:
+                self.calm_t = now
+            elif now - self.tried_t > CALM_S:
+                self.calm_t = now - CALM_S
+            most, window = 1, max(now - self.calm_t, FLASH_WINDOW_S)
+        self.none_before = none
+        held_before, self.holding = self.holding, False
         for attempt in range(4):
-            held = self._too_many(out, now, most)
+            held = self._too_many(out, now, most, window)
             if not held.any():
                 break
+            self.holding = True
+            if not held_before:  # a new try, not the same light still held back
+                self.tried_t = now
             quiet = np.minimum(out, self.last) if attempt else self._hint(out)
             out = np.where(held[:, None], quiet, out)
         else:
@@ -115,18 +132,20 @@ class FlashGuard:
         means.append(sums[:, -1:] / leds.shape[1])
         return np.round(leds, DECIMALS), np.round(np.hstack(means), DECIMALS)
 
-    def _too_many(self, pixels: np.ndarray, now: float, most: int) -> np.ndarray:
-        """The LEDs that would make a flash too many."""
+    def _too_many(
+        self, pixels: np.ndarray, now: float, most: int, window: float
+    ) -> np.ndarray:
+        """The LEDs that would make more than most flashes in the window (s)."""
         leds, means = self._signals(pixels)
         held = np.zeros(len(pixels), dtype=bool)
         for signal, level in enumerate(leds):
-            flashes = [t for t in self.flashes[signal] if now - t <= FLASH_WINDOW_S]
+            flashes = [t for t in self.flashes[signal] if now - t <= window]
             if len(flashes) < most:
                 continue
             rises = ~self.up[signal] & (level - self.turn[signal] >= FLASH_RISE)
             if np.mean(rises | self._gathered(signal, now)) >= FLASH_AREA:
                 held |= rises
-        recent = now - self.zone_rose <= FLASH_WINDOW_S
+        recent = now - self.zone_rose <= window
         rises = ~self.zone_up & (means - self.zone_turn >= FLASH_RISE)
         goes_on = self.zone_up & (means - self.zone_mark >= FLASH_RISE)
         over = (rises & recent[-most]) | (goes_on & recent[-most - 1])
@@ -144,19 +163,21 @@ class FlashGuard:
         rises, _ = _follow(self.up, self.turn, leds)
         self.rose_t[rises] = now
         for signal, flashes in enumerate(self.flashes):
-            flashes[:] = [t for t in flashes if now - t <= FLASH_WINDOW_S]
+            del flashes[:-MAX_FLASHES]
             if np.mean(self._gathered(signal, now)) < FLASH_AREA:
                 continue
             # all at once, it is seen now; gathered, or soon after another, later
             at_once = np.mean(rises[signal]) >= FLASH_AREA
             seen = now if at_once else now + FLASH_SPAN_S
             flashes.append(max(seen, flashes[-1] + FLASH_SPAN_S if flashes else seen))
-            self.flashed_t[signal] = now
+            self.flashed_t[signal] = self.tried_t = now
 
         goes_on = self.zone_up & (means - self.zone_mark >= FLASH_RISE)
         rises, _ = _follow(self.zone_up, self.zone_turn, means)
         self.zone_rose[:, rises] = np.roll(self.zone_rose[:, rises], -1, axis=0)
         self.zone_rose[-1, rises | goes_on] = now
+        if (rises | goes_on).any():
+            self.tried_t = now
         self.zone_mark = np.where(rises | goes_on, means, self.zone_mark)
 
 

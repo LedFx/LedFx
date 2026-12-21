@@ -8,7 +8,9 @@ import logging
 import os
 import time
 from enum import Enum
-from typing import TYPE_CHECKING, NotRequired, TypedDict, TypeGuard
+from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict, TypeGuard
+
+from pydantic import ValidationError
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.consts import SILENCE_RECOVERY_FILE_NAME
@@ -21,13 +23,25 @@ from ledfx.events import (
     SilenceSceneExitedEvent,
 )
 from ledfx.fsutil import fsync_directory, write_atomically
-from ledfx.playlists import PlaylistRecoveryCheckpoint
+from ledfx.playlists import CheckpointRefused, PlaylistRecoveryCheckpoint
 from ledfx.temporary_effects import PreviousEffect
+from ledfx.virtuals import EffectRejected
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
+
+
+SilenceSceneState = Literal[
+    "normal",
+    "silence_pending",
+    "activating",
+    "silence_active",
+    "restoring",
+    "startup_recovery",
+    "recovery_failed",
+]
 
 
 class StartupRecoveryOutcome(Enum):
@@ -60,7 +74,7 @@ class SilenceSceneController:
     def __init__(self, ledfx: LedFxCore) -> None:
         self._ledfx = ledfx
         self._journal_path = os.path.join(ledfx.config_dir, SILENCE_RECOVERY_FILE_NAME)
-        self._state = "normal"
+        self._state: SilenceSceneState = "normal"
         self._silent: bool | None = None
         self._timer: asyncio.TimerHandle | None = None
         self._operation: asyncio.Task[None] | None = None
@@ -96,8 +110,23 @@ class SilenceSceneController:
         ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
 
     @property
-    def state(self) -> str:
+    def state(self) -> SilenceSceneState:
         return self._state
+
+    @property
+    def audio_silent(self) -> bool | None:
+        """Whether the audio is silent, or None until it was heard."""
+        return self._silent
+
+    @property
+    def last_reason(self) -> str | None:
+        """What last changed audio_silent."""
+        return self._last_reason
+
+    @property
+    def recovery_pending(self) -> bool:
+        """Whether what played before the silence scene is still to come back."""
+        return self._journal is not None or self._recovery_failed
 
     def status(self) -> dict[str, object]:
         settings = self._ledfx.config.silence_scene
@@ -111,7 +140,7 @@ class SilenceSceneController:
             "restoring": self._state in ("restoring", "startup_recovery"),
             "state": self._state,
             "reason": self._last_reason,
-            "recovery_pending": self._journal is not None or self._recovery_failed,
+            "recovery_pending": self.recovery_pending,
         }
 
     def start_monitoring(self) -> None:
@@ -393,31 +422,19 @@ class SilenceSceneController:
                     )
                     continue
                 try:
-                    effect_type = saved.get("effect_type")
-                    if effect_type:
-                        effect_config = saved.get("effect_config") or {}
-                        config = self._ledfx.effects.validate_config(
-                            effect_type, effect_config
-                        )
-                        # A virtual it names may have been deleted meanwhile.
-                        config = without_missing_virtuals(
-                            config, self._ledfx.virtuals.ids()
-                        )
-                        self._ledfx.virtuals.bring_back_effect(
-                            VirtualIdStr(virtual_id),
-                            PreviousEffect(
-                                type=effect_type,
-                                config=config,
-                                runs_unstored=saved.get("runs_unstored", False),
-                            ),
-                        )
-                    else:
-                        self._ledfx.virtuals.clear_effect(
-                            VirtualIdStr(virtual_id), store=False
-                        )
+                    self._restore_effect(VirtualIdStr(virtual_id), saved)
                     self._ledfx.virtuals.set_runtime_active(
                         VirtualIdStr(virtual_id), bool(saved.get("active", True))
                     )
+                except EffectRejected as err:
+                    _LOGGER.warning(
+                        "Could not bring back the effect of virtual %s: %s",
+                        virtual_id,
+                        err,
+                    )
+                    # Without a segment it can run nothing, however often tried.
+                    if virtual._devices:
+                        complete = False
                 except Exception:
                     _LOGGER.exception(
                         "Could not restore virtual %s from silence snapshot", virtual_id
@@ -438,6 +455,10 @@ class SilenceSceneController:
                             "Could not fully restore the pre-silence playlist state"
                         )
                         complete = False
+            except CheckpointRefused as err:
+                # Refused again at every retry, so the snapshot counts as
+                # restored. Kept, it would block the silence scene for good.
+                _LOGGER.warning("The pre-silence playlist stays off: %s", err)
             except Exception:
                 _LOGGER.exception("Could not restore the pre-silence playlist")
                 complete = False
@@ -453,6 +474,39 @@ class SilenceSceneController:
             "Silence recovery is incomplete; durable snapshot retained for retry"
         )
         return False
+
+    def _restore_effect(
+        self, virtual_id: VirtualIdStr, saved: VirtualRecoverySnapshot
+    ) -> None:
+        """Put back the effect from before the silence. One this version refuses
+        stays off, and the virtual keeps the effect it has."""
+        effect_type = saved.get("effect_type")
+        if not effect_type:
+            self._ledfx.virtuals.clear_effect(virtual_id, store=False)
+            return
+        effect_config = saved.get("effect_config") or {}
+        try:
+            config = self._ledfx.effects.validate_config(effect_type, effect_config)
+        except (KeyError, ValidationError) as err:
+            # Refused again at every retry, so the virtual counts as restored.
+            # A snapshot kept for it would block the silence scene for good.
+            _LOGGER.warning(
+                "The pre-silence effect %s of virtual %s stays off: %r",
+                effect_type,
+                virtual_id,
+                err,
+            )
+            return
+        # A virtual it names may have been deleted meanwhile.
+        config = without_missing_virtuals(config, self._ledfx.virtuals.ids())
+        self._ledfx.virtuals.bring_back_effect(
+            virtual_id,
+            PreviousEffect(
+                type=effect_type,
+                config=config,
+                runs_unstored=saved.get("runs_unstored", False),
+            ),
+        )
 
     async def recover_startup(self) -> StartupRecoveryOutcome:
         """Restore any durable snapshot before configured startup scene/playlist."""
@@ -685,7 +739,7 @@ class SilenceSceneController:
             self._timer.cancel()
             self._timer = None
 
-    def _set_state(self, state: str) -> None:
+    def _set_state(self, state: SilenceSceneState) -> None:
         if self._state == state:
             return
         old_state = self._state

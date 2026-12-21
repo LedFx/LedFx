@@ -108,7 +108,7 @@ class TestStreamStartFinishesDecoder:
         stream._flac_decoder = mock_decoder
 
         msg = MagicMock()
-        msg.payload.player = None
+        msg.payload.player = MagicMock()
         stream._stream_start_handler(msg)
 
         mock_decoder.finish.assert_called_once()
@@ -163,7 +163,7 @@ class TestSendspinSilenceClassification:
         stream._expecting_audio = True
 
         msg = MagicMock()
-        msg.payload.player = None
+        msg.payload.player = MagicMock()
         stream._stream_start_handler(msg)
 
         assert calls == [("unknown", "sendspin_stream_started")]
@@ -178,7 +178,7 @@ class TestSendspinSilenceClassification:
 
         stream._stream_end_handler(roles=None)
         msg = MagicMock()
-        msg.payload.player = None
+        msg.payload.player = MagicMock()
         stream._stream_start_handler(msg)
 
         assert calls == [
@@ -278,7 +278,7 @@ class TestPcmPathNoDecoderCleanup:
         stream._leftover_ts = 12345
 
         msg = MagicMock()
-        msg.payload.player = None
+        msg.payload.player = MagicMock()
         stream._stream_start_handler(msg)
 
         assert stream._flac_decoder is None

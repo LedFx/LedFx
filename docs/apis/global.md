@@ -43,7 +43,7 @@ This operation is exposed as a bulk action on the existing **effects collection*
 
 - At least one configuration field must be provided.
 - `gradient` supports built-in gradients, user-defined gradients, and full gradient definitions. Preset names are resolved to full definitions for storage.
-- Gradient keys resolve via `LedFxCore.gradients` (user + built-ins).
+- A gradient name is looked up in the user's own gradients first, then in the built-in ones.
 - `background_color` is validated using `validate_color`.
 - Boolean fields (`flip`, `mirror`) support `"toggle"` to flip the current state of each effect.
 - Fields in an effect's `HIDDEN_KEYS` list are ignored for that specific effect.

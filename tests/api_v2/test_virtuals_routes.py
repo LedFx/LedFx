@@ -74,6 +74,27 @@ async def test_create_makes_an_id_from_the_name(v2_client: Client) -> None:
     core.config_store.request_save.assert_called()
 
 
+async def test_create_with_segments(v2_client: Client) -> None:
+    """One request makes the whole virtual; a gap may be part of it."""
+    segments = [
+        {"device_id": "strip", "start": 0, "end": 9, "invert": True},
+        {"device_id": "gap", "start": 0, "end": 4, "invert": False},
+    ]
+    resp = await v2_client.post(
+        V, json={"config": {"name": "Shelf"}, "segments": segments}
+    )
+    assert resp.status == 201, await resp.text()
+    created = await resp.json()
+    assert created["segments"] == segments
+    assert created["pixel_count"] == 15
+    assert await (await v2_client.get(resp.headers["Location"])).json() == created
+
+
+async def test_create_without_segments_has_none(v2_client: Client) -> None:
+    body = await (await v2_client.post(V, json={"config": {"name": "Shelf"}})).json()
+    assert (body["segments"], body["pixel_count"]) == ([], 0)
+
+
 async def test_a_name_in_use_is_a_409(v2_client: Client) -> None:
     """Names are unique, ignoring case: on create and on rename."""
     core = core_of(v2_client)
@@ -156,6 +177,11 @@ def _segment(device_id: str, start: int, end: int) -> dict[str, object]:
 
 
 @pytest.mark.parametrize(
+    ("method", "path", "rest"),
+    [("PATCH", BIRD, {}), ("POST", V, {"config": {"name": "Shelf"}})],
+    ids=["patch", "create"],
+)
+@pytest.mark.parametrize(
     ("segments", "loc"),
     [
         ([_segment("strip", 0, 99)], ["body", "segments", 0, "end"]),
@@ -168,16 +194,23 @@ def _segment(device_id: str, start: int, end: int) -> dict[str, object]:
     ],
     ids=["end-past-device", "start-past-device", "start-after-end", "unknown-device"],
 )
-async def test_patch_refuses_segments_it_would_repair(
-    v2_client: Client, segments: list[dict[str, object]], loc: list[str | int]
+async def test_segments_it_would_repair_are_refused(
+    v2_client: Client,
+    segments: list[dict[str, object]],
+    loc: list[str | int],
+    method: str,
+    path: str,
+    rest: dict[str, object],
 ) -> None:
     """A 200 never carries values the client did not send: 422, nothing stored."""
     core = core_of(v2_client)
     before = core.config.model_dump()
-    resp = await v2_client.patch(BIRD, json={"segments": segments})
+    listed = await (await v2_client.get(V)).json()
+    resp = await v2_client.request(method, path, json={**rest, "segments": segments})
     body = await expect_problem(resp, 422, "validation")
     assert body["errors"][0]["loc"] == loc
     assert core.config.model_dump() == before
+    assert await (await v2_client.get(V)).json() == listed
     core.config_store.request_save.assert_not_called()
 
 
@@ -234,6 +267,9 @@ async def test_safe_mode_answers_before_a_404_or_a_422(v2_client: Client) -> Non
     ):
         resp = await v2_client.patch(path, json=body)
         await expect_problem(resp, 409, "safe-mode")
+    body = {"config": {"name": "New"}, "segments": [_segment("ghost", 0, 9)]}
+    resp = await v2_client.post(V, json=body)
+    await expect_problem(resp, 409, "safe-mode")
 
 
 @pytest.mark.parametrize(
@@ -364,6 +400,19 @@ async def test_a_stored_setting_beyond_the_bounds_does_not_block_a_patch(
     assert (await (await v2_client.get(BIRD)).json())["config"]["grouping"] == 5000
 
 
+async def test_a_stored_setting_beyond_the_bounds_beside_half_an_emoji(
+    v2_client: Client,
+) -> None:
+    name = "灯 \ud83d"
+    virtual = add_virtual(core_of(v2_client), "cut", name, [])
+    virtual._config = replace_model(virtual.config, grouping=5000)  # v2 max 4096
+    resp = await v2_client.patch(f"{V}/cut", json={"config": {"rows": 2}})
+    assert resp.status == 200, await resp.text()
+    config = (await resp.json())["config"]
+    assert (config["name"], config["grouping"], config["rows"]) == (name, 5000, 2)
+    assert (virtual.config.name, virtual.config.grouping) == (name, 5000)
+
+
 @pytest.mark.filterwarnings("ignore:Pydantic serializer warnings")
 async def test_a_stored_setting_of_the_wrong_type_is_still_a_409(
     v2_client: Client,
@@ -420,6 +469,43 @@ async def test_a_patch_of_one_frequency_checks_it_against_the_stored_other(
     resp = await v2_client.patch(BIRD, json={"config": {"frequency_max": 400}})
     body = await expect_problem(resp, 422, "validation")
     assert body["errors"][0]["loc"] == ["body", "config", "frequency_min"]
+
+
+async def test_a_stored_name_with_half_an_emoji(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is sent as JSON's own escape, as in config.json, and doesn't stop
+    the list. A PATCH can give the virtual a better name."""
+    name = "灯 \ud83d"
+    add_virtual(core_of(v2_client), "cut", name, [])
+    resp = await v2_client.get(V)
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())[-1]["config"]["name"] == name
+    assert '"灯 \\ud83d"' in await resp.text()
+
+    monkeypatch.setenv("LEDFX_API_VALIDATE_RESPONSES", "0")
+    assert (await v2_client.get(f"{V}/cut")).status == 200
+
+    renamed = await v2_client.patch(f"{V}/cut", json={"config": {"name": "灯 😀"}})
+    assert renamed.status == 200, await renamed.text()
+    assert (await renamed.json())["config"]["name"] == "灯 😀"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"active": False}, {"config": {"rows": 2}}, {"segments": []}, {}],
+    ids=["active", "config", "segments", "nothing"],
+)
+async def test_a_name_with_half_an_emoji_stands_no_change_in_the_way(
+    v2_client: Client, change: dict[str, object]
+) -> None:
+    name = "灯 \ud83d😀"
+    segments: list[list[object]] = [["strip", 0, 9, False]]
+    add_virtual(core_of(v2_client), "cut", name, segments)
+    resp = await v2_client.patch(f"{V}/cut", json=change)
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"]["name"] == name
+    assert core_of(v2_client).virtuals.get_or_raise("cut").config.name == name
 
 
 async def test_delete(v2_client: Client) -> None:

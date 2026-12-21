@@ -142,7 +142,7 @@ If any virtual differs from its expected state based on the action, `active` ret
 - Scene with `action: "forceblack"` is active only when the virtual shows black (Single Color #000000)
 - Scene with `action: "activate"` and preset is active when the virtual's effect matches the resolved preset configuration
 
-If any virtual referenced in the scene no longer exists, the scene is not active.
+A virtual in the scene that no longer exists is left out of the comparison. A scene none of whose virtuals exist, or that has none, is not active.
 
 More than one scene can be active. A virtual that is switched off keeps its effect, so it matches both a scene that starts that effect and a scene that stops it. Only `stop` looks at whether the virtual is on: two virtuals that share pixels can't both be on, so a scene that starts both would otherwise never be active.
 
@@ -363,7 +363,7 @@ Action-based controller for scenes. All actions require an `id` to specify which
 ```
 
 - `activate` — Activates the specified scene, applying its effect configurations to all virtuals.
-- `deactivate` — Deactivates the specified scene, clearing effects from its virtuals.
+- `deactivate` — Deactivates the specified scene, clearing effects from its virtuals. A virtual whose action is `ignore` keeps its effect, as the scene didn't set it.
 - `activate_in` — Schedules scene activation after a delay (requires `ms`, a delay in seconds despite its name).
 - `rename` — Renames the scene (requires `name` field).
 

@@ -4,14 +4,17 @@ import argparse
 import asyncio
 import sys
 import threading
+import webbrowser
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
+import requests
 
 from ledfx import __main__ as cli
+from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
@@ -269,6 +272,7 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
+    core.asset_work = MagicMock(spec=AssetWork)
     core.config_store = MagicMock()
     core.log_queue = MagicMock(spec=LogQueue)
     core.setup_icon_menu()
@@ -332,6 +336,51 @@ def test_tray_quit_exits_the_process_with_status_0(
     finally:
         core.loop.close()
     tray_icon_class.assert_called_once()
+
+
+@pytest.mark.parametrize("from_tray", [True, False])
+@pytest.mark.parametrize(
+    ("answer", "shown", "opened"),
+    [
+        (
+            {
+                "tag_name": "v99.0.0",
+                "published_at": "2026-01-02T03:04:05Z",
+                "html_url": "https://github.com/LedFx/LedFx/releases/tag/v99.0.0",
+            },
+            "New version of LedFx available: 99.0.0",
+            ["https://github.com/LedFx/LedFx/releases/tag/v99.0.0"],
+        ),
+        (None, "Unable to get update information", []),
+    ],
+)
+def test_an_update_shows_in_the_tray_and_a_failed_check_only_on_request(
+    from_tray: bool,
+    answer: dict[str, str] | None,
+    shown: str,
+    opened: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tray_without_display: FakeTrayIcon,
+) -> None:
+    monkeypatch.setenv("IS_RELEASE", "true")
+    response = Mock(**{"json.return_value": answer})
+    failure = requests.ConnectionError("no network")
+    monkeypatch.setattr(
+        requests, "get", Mock(side_effect=[response if answer else failure])
+    )
+    browser = Mock()
+    monkeypatch.setattr(webbrowser, "get", lambda: browser)
+    core = _core_with_tray_menu(tray_without_display)
+    try:
+        core.check_and_notify_updates(show_check_notification=from_tray)
+    finally:
+        core.loop.close()
+
+    expected = ["Checking for updates..."] if from_tray else []
+    if answer or from_tray:
+        expected.append(shown)
+    assert tray_without_display.notifications == expected
+    assert [call.args[0] for call in browser.open.call_args_list] == opened
 
 
 def test_tray_check_for_update_shows_that_it_is_checking(

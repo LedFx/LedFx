@@ -1,6 +1,7 @@
 """Binding: a handler's signature becomes request parsing, once, at app
 build. BoundRoute is the aiohttp handler for one route."""
 
+import hashlib
 import inspect
 import re
 import types
@@ -27,7 +28,12 @@ from pydantic import (
     create_model,
 )
 
-from ledfx.api.v2.core.encode import encode, validate_responses_enabled
+from ledfx.api.v2.core.encode import (
+    check_body,
+    encode,
+    json_with_etag,
+    validate_responses_enabled,
+)
 from ledfx.api.v2.core.partial import Patch, aliased_field, partial_model
 from ledfx.api.v2.core.problem import (
     ProblemDetailError,
@@ -82,6 +88,7 @@ class BoundRoute:
     query_params: tuple[str, ...] = ()
     list_params: frozenset[str] = frozenset()
     body_type: object = None  # the body annotation; M for Partial[M]
+    body_default: object = None  # what a request without a body stands for
     return_type: object = None  # the return annotation
     patch_model: type[BaseModel] | None = None  # M for a Partial[M] body
     location: bool = False  # set by link_locations: 201s answer with Location
@@ -141,6 +148,9 @@ class BoundRoute:
         self, request: web.Request, name: str, kwargs: dict[str, object]
     ) -> list[ProblemDetailError]:
         raw = await request.read()
+        if not raw and self.body_default is not None:
+            kwargs[name] = self.body_default
+            return []
         if self.patch_model is not None:
             try:
                 kwargs[name] = Patch.parse(self.patch_model, raw)
@@ -181,12 +191,14 @@ class BoundRoute:
             # Round-trip what we send: this also catches a model instance that
             # was built without validation.
             try:
-                self.return_adapter.validate_json(body, strict=True)
+                check_body(self.return_adapter, body)
             except ValidationError as err:
                 raise AssertionError(
                     f"{self.operation_id} returned a body that is not its "
                     f"declared type: {err}"
                 ) from err
+        if self.spec.etag:
+            return json_with_etag(request, body, hashlib.sha256(body).hexdigest())
         response = web.Response(
             status=self.spec.status, body=body, content_type="application/json"
         )
@@ -292,6 +304,7 @@ def bind(spec: RouteSpec) -> BoundRoute:
     request_param: str | None = None
     body_param: str | None = None
     body_type: object = None
+    body_default: object = None
     body_adapter: TypeAdapter[object] | None = None
     patch_model: type[BaseModel] | None = None
     for param_name, param in signature.parameters.items():
@@ -347,6 +360,8 @@ def bind(spec: RouteSpec) -> BoundRoute:
             else:
                 body_type = annotation
                 body_adapter = _adapter(annotation, where)
+                if param.default is not inspect.Parameter.empty:
+                    body_default = param.default
         elif _is_scalar(annotation) or _list_item(annotation) is not None:
             item = _list_item(annotation)
             if item is not None:
@@ -398,6 +413,7 @@ def bind(spec: RouteSpec) -> BoundRoute:
         query_params=tuple(query_params),
         list_params=frozenset(list_params),
         body_type=body_type,
+        body_default=body_default,
         return_type=returns,
         patch_model=patch_model,
     )

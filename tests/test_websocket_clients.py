@@ -17,6 +17,7 @@ from ledfx.api.websocket import (
     VALID_CLIENT_TYPES,
     BroadcastData,
     ClientMetadata,
+    ClientType,
     WebsocketConnection,
 )
 from ledfx.events import ClientBroadcastEvent, ClientsUpdatedEvent
@@ -48,7 +49,7 @@ def websocket_connection(mock_ledfx):
     return conn
 
 
-def _metadata(name: str, client_type: str = "unknown") -> ClientMetadata:
+def _metadata(name: str, client_type: ClientType = "unknown") -> ClientMetadata:
     """Another connected client's metadata."""
     return {
         "ip": "192.0.2.10",

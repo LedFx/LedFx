@@ -11,7 +11,7 @@ class SchemasKindEndpoint(RestEndpoint):
     ENDPOINT_PATH = "/api/schemas/{kind}"
 
     async def get(self, request: web.Request) -> web.Response:
-        schemas = build_schemas(self._ledfx)
+        schemas = build_schemas()
         kind = request.match_info["kind"]
         if kind not in schemas:
             return await self.invalid_request(f"Unknown schema kind: {kind}")

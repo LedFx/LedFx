@@ -1,0 +1,50 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "no_such_section": {
+          "enabled": true
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": false, \"variant\": \"led_punchy\", \"virtual_ids\": []}, \"track_text\": {\"enabled\": true, \"duration\": 60, \"virtual_ids\": [], \"preset\": \"\"}, \"album_art\": {\"enabled\": true, \"duration\": 10, \"virtual_ids\": []}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "gradient": {
+          "no_such_setting": 1
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"extra_forbidden\", \"loc\": [\"gradient\", \"no_such_setting\"], \"msg\": \"Extra inputs are not permitted\", \"input\": 1}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "track_text": {
+          "duration": "7"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": false, \"variant\": \"led_punchy\", \"virtual_ids\": []}, \"track_text\": {\"enabled\": true, \"duration\": 7, \"virtual_ids\": [], \"preset\": \"\"}, \"album_art\": {\"enabled\": true, \"duration\": 10, \"virtual_ids\": []}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/now-playing",
+      null
+    ],
+    "status": 200,
+    "body": "{\"active_source_id\": null, \"metadata\": null, \"artwork\": null, \"selected_gradient_variant\": \"led_punchy\", \"current_gradient\": null, \"updated_at\": null, \"config\": {\"gradient\": {\"enabled\": false, \"variant\": \"led_punchy\", \"virtual_ids\": []}, \"track_text\": {\"enabled\": true, \"duration\": 7, \"virtual_ids\": [], \"preset\": \"\"}, \"album_art\": {\"enabled\": true, \"duration\": 10, \"virtual_ids\": []}}}"
+  }
+]

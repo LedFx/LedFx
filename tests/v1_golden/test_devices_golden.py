@@ -10,30 +10,23 @@ and whether it asked for a save. Regenerate with:
 """
 
 import json
-import socket
 from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-import requests
-from icmplib import Host, SocketPermissionError
 
 from ledfx.api import RestEndpoint
 from ledfx.api.device import DeviceEndpoint
 from ledfx.api.devices import DevicesEndpoint
 from ledfx.api.ping import InfoEndpoint as PingEndpoint
-from ledfx.devices import Device, DeviceManager
-from ledfx.virtuals import Virtual
-from tests.test_utilities.device_context import context_of_core
-from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.fake_wled_http import http_answered_by
-from tests.test_utilities.virtuals_core import (
-    deliver_events,
-    enter_safe_mode,
-    install_virtuals,
-    no_render,
-    stop_virtuals,
+from ledfx.devices import Device
+from tests.test_utilities.devices_core import (
+    NO_PERMISSION_ADDRESS,
+    STRIP_ADDRESS,
+    devices_core,
 )
+from tests.test_utilities.fake_nanoleaf import TOKEN, running_nanoleaf
+from tests.test_utilities.virtuals_core import enter_safe_mode
 from tests.v1_golden.harness import (
     Raw,
     Step,
@@ -49,15 +42,6 @@ ENDPOINTS: tuple[type[RestEndpoint], ...] = (
     DeviceEndpoint,
     PingEndpoint,
 )
-
-# Every address is loopback: no test here may reach a device.
-STRIP_ADDRESS = "127.0.0.3"
-NO_PERMISSION_ADDRESS = "127.0.0.6"
-ADDRESS_OF_HOST = {
-    "wled.test": "127.0.0.2",
-    "silent.test": "127.0.0.4",
-    "printer.test": "127.0.0.5",
-}
 
 # "desk-lamp" is a device whose own virtual has another id; it runs an effect.
 CONFIG: dict[str, object] = {
@@ -234,80 +218,11 @@ SCENARIOS: dict[str, list[Step]] = {
     ],
 }
 
-real_getaddrinfo = socket.getaddrinfo
-
-
-def fake_getaddrinfo(
-    host: str | None,
-    port: int | str | None,
-    family: int = 0,
-    type: int = 0,
-    proto: int = 0,
-    flags: int = 0,
-) -> object:
-    """The addresses of ADDRESS_OF_HOST; no other ".test" or ".invalid" host."""
-    if host in ADDRESS_OF_HOST:
-        address = (ADDRESS_OF_HOST[host], 0)
-        return [(socket.AF_INET, socket.SOCK_DGRAM, 17, "", address)]
-    if host is not None and host.endswith((".test", ".invalid")):
-        raise socket.gaierror(-2, "Name or service not known")
-    return real_getaddrinfo(host, port, family, type, proto, flags)
-
-
-def fake_wled_get(url: str, *, timeout: float) -> requests.Response:
-    """What answers HTTP at the hosts of ADDRESS_OF_HOST: a WLED, nothing,
-    and something that is no WLED."""
-    replies: dict[str, object] = {
-        "http://127.0.0.2/json/info": {
-            "brand": "WLED",
-            "name": "Kitchen",
-            "mac": "aabbccddeeff",
-            "vid": 2304090,
-            "leds": {"count": 30, "rgbw": False},
-        },
-        "http://127.0.0.2/json/nodes": {
-            "nodes": [{"name": "Porch", "ip": "127.0.0.9"}]
-        },
-        "http://127.0.0.2/json/state": {"seg": []},
-        "http://127.0.0.5/json/info": {"name": "Printer"},
-    }
-    if url not in replies:
-        raise requests.ConnectionError(url)
-    reply = requests.Response()
-    reply.status_code = 200
-    reply._content = json.dumps(replies[url]).encode()
-    return reply
-
-
-async def fake_ping(address: str, **options: object) -> Host:
-    if address == NO_PERMISSION_ADDRESS:
-        raise SocketPermissionError(privileged=False)
-    return Host(address, 4, [1.0, 2.0, 3.0])
-
 
 @pytest.fixture
 async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
-    """A fake core on the running loop with the real device and virtual
-    managers, loaded from CONFIG."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
-    monkeypatch.setattr("socket.getaddrinfo", fake_getaddrinfo)
-    monkeypatch.setattr("ledfx.utils.WLED._http", http_answered_by(fake_wled_get))
-    monkeypatch.setattr("ledfx.devices.async_ping", fake_ping)
-    core = fake_ledfx(CONFIG)
-    deliver_events(core)
-    core.thread_executor = None  # the loop's own
-    install_virtuals(core)
-    core.devices = DeviceManager(core, context_of_core(core))
-    core.devices.create_from_config(core.config.devices)
-    core.virtuals.create_from_config(core.config.virtuals)
-    # The output of the device in use opens on a later turn of the loop.
-    in_use = core.devices.get("desk-lamp")
-    assert in_use is not None
-    assert await in_use.wait_until_output_settles(5)
-    core.config_store.request_save.reset_mock()
-    yield core
-    stop_virtuals(core)
-    await core.devices.async_shutdown_devices()
+    async for core in devices_core(monkeypatch, CONFIG):
+        yield core
 
 
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
@@ -322,6 +237,83 @@ async def test_v1_devices_family_is_unchanged(name: str, ledfx: MagicMock) -> No
         }
     )
     check("devices", name, records)
+
+
+@pytest.mark.parametrize(
+    ("auth_token", "info", "reason", "error"),
+    [
+        (
+            "refused",
+            {},
+            (
+                "The Nanoleaf does not accept this auth_token. Clear it, hold the "
+                "Nanoleaf's power button for 5 to 7 seconds, until its lights "
+                "flash, then try again"
+            ),
+            {
+                "type": "dict_type",
+                "loc": [],
+                "msg": "Input should be a valid dictionary",
+                "input": None,
+            },
+        ),
+        (
+            TOKEN,
+            {"name": "Wall"},
+            (
+                "Wall: something answered, but not like a Nanoleaf (HTTP 200). "
+                "Check its IP address and port"
+            ),
+            {
+                "type": "missing",
+                "loc": ["model"],
+                "msg": "Field required",
+                "input": {"name": "Wall"},
+            },
+        ),
+    ],
+)
+async def test_an_odd_reply_of_a_nanoleaf_is_told_as_a_bad_value(
+    ledfx: MagicMock,
+    auth_token: str,
+    info: dict[str, object],
+    reason: str,
+    error: object,
+) -> None:
+    async with running_nanoleaf(info) as panel:
+        config = {
+            "name": "Wall",
+            "ip_address": "127.0.0.1",
+            "port": panel.port,
+            "auth_token": auth_token,
+        }
+        [record] = await replay(
+            build_app(ledfx, ENDPOINTS),
+            [("POST", D, {"type": "nanoleaf", "config": config})],
+        )
+    assert isinstance(record, dict)
+    assert record["status"] == 400
+    assert json.loads(str(record["body"])) == {
+        "status": "failed",
+        "payload": {"type": "error", "reason": reason},
+        "errors": [error],
+    }
+
+
+async def test_a_nanoleaf_that_has_no_leds_is_told_as_a_bad_value(
+    ledfx: MagicMock,
+) -> None:
+    async with running_nanoleaf({"model": "NL72"}) as panel:
+        panel.led_count = 0
+        config = {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port}
+        [record] = await replay(
+            build_app(ledfx, ENDPOINTS),
+            [("POST", D, {"type": "nanoleaf", "config": config})],
+        )
+    assert isinstance(record, dict)
+    assert record["status"] == 400
+    [error] = json.loads(str(record["body"]))["errors"]
+    assert (error["type"], error["loc"]) == ("greater_than_equal", ["pixel_count"])
 
 
 async def post_with_a_failing(

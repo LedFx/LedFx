@@ -56,7 +56,7 @@ def test_a_delayed_block_survives_the_driver_reusing_its_buffer(
     is not resampled, so it reaches the queue as a view of that buffer."""
     blocks = [np.full(HOP, 0.01 * (i + 1), np.float32) for i in range(10)]
     listener = Listener(source)
-    source._callbacks = [listener]
+    source._callbacks = (listener,)
     driver_buffer = np.zeros(HOP, np.float32)
 
     for block in blocks:

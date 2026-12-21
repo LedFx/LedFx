@@ -35,6 +35,11 @@ jobs:
   # before any ran, and no macOS job failed on code. Pushes to main run them,
   # and before merging a release PR, run this workflow on main by hand
   # (workflow_dispatch) so macOS is proven on the release tree.
+  #
+  # Runners are few for the other jobs too. A PR runs its Linux tests on the
+  # oldest and newest Python, and builds Docker images, installers and packages
+  # only when it changes what they are made from. Main runs all of it after
+  # every merge.
   plan:
     name: Plan
     runs-on: ubuntu-latest
@@ -97,6 +102,19 @@ jobs:
           if [ -n "$PR" ] && ! files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)'); then
             echo "::warning::Could not read the pull request's changed files: running every job"
           elif [ -n "$PR" ]; then
+            # What the PR changes against main. For a PR on another PR's branch
+            # that is the whole stack; empty means unreadable, or at compare's
+            # 300-file limit.
+            all_files=$files base=$BASE_SHA
+            if [[ "$BASE_REF" != main && "$BASE_REF" != release/* ]]; then
+              all_files=
+              if stack=$(gh api "repos/$REPO/compare/main...$HEAD_SHA" \
+                    --jq '.merge_base_commit.sha, (.files | length), (.files[] | .filename, (.previous_filename // empty))') &&
+                  [ "$(sed -n 2p <<< "$stack")" -lt 300 ]; then
+                base=$(head -n 1 <<< "$stack")
+                all_files=$(tail -n +3 <<< "$stack")
+              fi
+            fi
             # here-string, not a pipe: grep -q exiting early + pipefail would read as "no match"
             # docs/**/*.py is type-checked by the Pyrefly lint hook, so it counts as code.
             grep -qvE '^(frontend|docs|ledfx_frontend)/' <<< "$files" \
@@ -107,8 +125,13 @@ jobs:
               # prose) is checked by lint (actionlint, zizmor); nothing to test.
               meta='^(frontend/|docs/|ledfx_frontend/|\.github/|\.vscode/|renovate\.json$|release-please-config\.json$|\.release-please-manifest\.json$|\.readthedocs\.yml$|\.gitignore$|\.git-blame-ignore-revs$|[^/]+\.(md|rst|txt)$)'
               grep -qvE "$meta" <<< "$files" || tests=false
-              # Tests alone can't break a build.
-              grep -qvE "$meta|^tests/" <<< "$files" || build=false
+              # pyproject.toml and uv.lock: also what every Python has to install.
+              deps='^(pyproject\.toml|uv\.lock)$'
+              packaging="$deps"'|^(hiddenimports\.py|[^/]+\.spec|\.dockerignore|ledfx/__main__\.py)$|^(installer|ledfx_docker)/'
+              if [ -n "$all_files" ] && [[ "$BASE_REF" != release/* ]]; then
+                grep -qE "$packaging" <<< "$all_files" || build=false
+                grep -qE "$deps" <<< "$all_files" || pythons='["3.11", "3.14"]'
+              fi
               # Mid-stack (another open PR here builds on this branch): lint
               # and Linux tests on the oldest and newest Python. The top of a
               # stack (based on another PR's branch, nothing on top) runs
@@ -123,29 +146,17 @@ jobs:
                 platform=false build=false
                 pythons='["3.11", "3.14"]'
               elif [ "$BASE_REF" != main ]; then
-                code=true tests=true platform=true build=true
+                code=true tests=true platform=true
               fi
             fi
 
             # macOS: see the comment above this job. A maintenance branch's
-            # PRs are release candidates and run it. The top of a stack plans
-            # from everything the stack changes against main, since the
-            # layers below it ran no macOS jobs.
+            # PRs are release candidates and run it.
             macos=false
-            mac_files=$files base=$BASE_SHA
-            if [[ "$BASE_REF" == release/* ]]; then
+            if [[ "$BASE_REF" == release/* || -z "$all_files" ]]; then
               macos=true
-            elif [ "$BASE_REF" != main ]; then
-              if stack=$(gh api "repos/$REPO/compare/main...$HEAD_SHA" \
-                    --jq '.merge_base_commit.sha, (.files | length), (.files[] | .filename, (.previous_filename // empty))') &&
-                  [ "$(sed -n 2p <<< "$stack")" -lt 300 ]; then
-                base=$(head -n 1 <<< "$stack")
-                mac_files=$(tail -n +3 <<< "$stack")
-              else
-                macos=true # unreadable, or at compare's 300-file limit
-              fi
             fi
-            deps=false
+            mac_deps=false
             while IFS= read -r f; do
               case "$f" in
                 # this workflow and its macOS planner; the macOS PyInstaller
@@ -155,10 +166,10 @@ jobs:
                 .github/workflows/ci.yml|.github/scripts/macos_deps.py \
                   |osx-binary.spec|hiddenimports.py|*.icns|*.plist|*.entitlements \
                   |ledfx/mac_tray.py|ledfx/__main__.py) macos=true ;;
-                pyproject.toml|uv.lock) deps=true ;;
+                pyproject.toml|uv.lock) mac_deps=true ;;
               esac
-            done <<< "$mac_files"
-            if [ "$macos" = false ] && [ "$deps" = true ]; then
+            done <<< "$all_files"
+            if [ "$macos" = false ] && [ "$mac_deps" = true ]; then
               # The base's copies; a missing one makes the script answer true.
               for f in pyproject.toml uv.lock; do
                 gh api -H "Accept: application/vnd.github.raw" "repos/$REPO/contents/$f?ref=$base" \
@@ -264,8 +275,10 @@ jobs:
             echo "::notice::api-break label: skipping the breaking-change check"
             exit 0
           fi
-          git fetch --depth=1 origin "$BASE_REF"
-          if git show FETCH_HEAD:openapi/ledfx-v2.json > base-spec.json 2>/dev/null; then
+          # The commit this run's merge was made with, not the newest one: the
+          # base may have moved since, and what it gained would look removed.
+          git fetch --depth=2 origin "$GITHUB_SHA"
+          if git show "$GITHUB_SHA^1:openapi/ledfx-v2.json" > base-spec.json 2>/dev/null; then
             echo "check=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::$BASE_REF has no openapi/ledfx-v2.json yet: nothing to compare"
@@ -311,6 +324,11 @@ jobs:
       - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
       - name: Create audio input
         run: pactl load-module module-null-sink sink_name=LedFx_Test_Source sink_properties=device.description=LedFx_Test_Source
+      - name: Hear a real audio input # the tests hear fake ones
+        run: uv run python -m tests.scripts.real_audio_input
+        timeout-minutes: 3
+        env:
+          LEDFX_CI_AUDIO_INPUT: "PulseAudio: LedFx_Test_Source.monitor"
       - name: Run tests
         run: uv run pytest -v --timeout=120
         timeout-minutes: 10

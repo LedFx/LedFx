@@ -24,6 +24,7 @@ from ledfx.nowplaying.providers.sendspin import (
 )
 from ledfx.sendspin.config import BUFFER_CAPACITY, MANUFACTURER, PRODUCT_NAME
 from ledfx.sendspin.identity import load_or_create_identity
+from ledfx.utilities.security_utils import url_for_log
 
 try:
     import pyflac
@@ -33,6 +34,7 @@ except (ImportError, OSError):
 from aiosendspin.client import SendspinClient
 from aiosendspin.client.models import AudioFormat
 from aiosendspin.models import AudioCodec, PlayerCommand, Roles
+from aiosendspin.models.artwork import ArtworkChannel, ClientHelloArtworkSupport
 from aiosendspin.models.core import (
     DeviceInfo,
     ServerCommandPayload,
@@ -41,7 +43,7 @@ from aiosendspin.models.core import (
 )
 from aiosendspin.models.metadata import SessionUpdateMetadata
 from aiosendspin.models.player import ClientHelloPlayerSupport, SupportedAudioFormat
-from aiosendspin.models.types import UndefinedField
+from aiosendspin.models.types import ArtworkSource, PictureFormat, UndefinedField
 from aiosendspin.noise import (
     ClientPairingStore,
     FileClientPairingStore,
@@ -91,6 +93,12 @@ class _FlacDecoder(Protocol):
     def process(self, data: bytes) -> None: ...
 
     def finish(self) -> None: ...
+
+
+def _log_failure(task: asyncio.Task[None]) -> None:
+    """Log what ended a task that nothing awaits while the stream is open."""
+    if not task.cancelled() and (error := task.exception()) is not None:
+        _LOGGER.error("Sendspin's %s failed", task.get_name(), exc_info=error)
 
 
 class SendspinAudioStream:
@@ -199,7 +207,7 @@ class SendspinAudioStream:
 
         _LOGGER.info(
             "Sendspin stream initialized for server: %s (id=%s)",
-            config.get("server_url", "unknown"),
+            url_for_log(str(config.get("server_url", "unknown"))),
             id(self),
         )
 
@@ -641,7 +649,8 @@ class SendspinAudioStream:
                 player.channels,
             )
         else:
-            _LOGGER.info("Sendspin stream started (no player info)")
+            # Artwork starts independently, even while the player is idle.
+            return
 
         # Reset pyFLAC decoder on new stream (format may have changed).
         self._finish_flac_decoder("stream start")
@@ -666,6 +675,8 @@ class SendspinAudioStream:
         Also disarms the watchdog so an idle always-on connection does not
         repeatedly reconnect just because no audio is playing.
         """
+        if roles is not None and "player" not in roles:
+            return
         _LOGGER.info("Sendspin stream ended (id=%s)", id(self))
         self._expecting_audio = False
         self._last_audio_chunk_time = None
@@ -688,6 +699,8 @@ class SendspinAudioStream:
         Without this the decoder can accumulate stale internal state across
         seeks/discontinuities, eventually causing decode failures.
         """
+        if roles is not None and "player" not in roles:
+            return
         self._finish_flac_decoder("stream clear")
         buf_len = self._clear_playback_buffer()
         _LOGGER.info(
@@ -951,10 +964,14 @@ class SendspinAudioStream:
             self._reconnect_task = self._loop.create_task(self._reconnect_loop())
             # Start heartbeat/watchdog task
             self._heartbeat_task = self._loop.create_task(
-                self._heartbeat_watchdog_loop()
+                self._heartbeat_watchdog_loop(), name="watchdog"
             )
+            self._heartbeat_task.add_done_callback(_log_failure)
             # Silence whenever no audio arrives, for the stream's lifetime.
-            self._silence_task = self._loop.create_task(self._feed_silence())
+            self._silence_task = self._loop.create_task(
+                self._feed_silence(), name="silence feed"
+            )
+            self._silence_task.add_done_callback(_log_failure)
             self._loop.run_until_complete(self._reconnect_task)
         except asyncio.CancelledError:
             _LOGGER.info("Sendspin reconnect task cancelled (id=%s)", id(self))
@@ -1152,7 +1169,7 @@ class SendspinAudioStream:
             )
         _LOGGER.info(
             "Connecting to Sendspin server: %s as '%s' (id=%s) %s",
-            server_url,
+            url_for_log(server_url),
             client_name,
             id(self),
             identity.peer_id,
@@ -1193,7 +1210,17 @@ class SendspinAudioStream:
             client = SendspinClient(
                 identity=identity,
                 client_name=client_name,
-                roles=[Roles.PLAYER, Roles.METADATA],
+                roles=[Roles.PLAYER, Roles.METADATA, Roles.ARTWORK],
+                artwork_support=ClientHelloArtworkSupport(
+                    channels=[
+                        ArtworkChannel(
+                            source=ArtworkSource.ALBUM,
+                            format=PictureFormat.JPEG,
+                            media_width=512,
+                            media_height=512,
+                        )
+                    ]
+                ),
                 pairing_store=pairing_store,
                 device_info=DeviceInfo(
                     product_name=PRODUCT_NAME,
@@ -1246,6 +1273,7 @@ class SendspinAudioStream:
             client.add_server_command_listener(_server_command_handler)
             if self._now_playing_provider is not None:
                 client.add_metadata_listener(self._now_playing_provider.on_metadata)
+                client.add_artwork_listener(self._now_playing_provider.on_artwork)
 
             # Connect to server
             await client.connect(server_url)
@@ -1253,8 +1281,11 @@ class SendspinAudioStream:
             self._sendspin_disconnected = False
             self._report_sendspin_state("sendspin_connected")
 
+            server_info = client.server_info
             _LOGGER.info(
-                "Connected to Sendspin server",
+                "Connected to Sendspin server %s as '%s'",
+                server_info.name if server_info else server_url,
+                client_name,
             )
 
             # Start the playback scheduler that drains the buffer at the
@@ -1266,6 +1297,8 @@ class SendspinAudioStream:
             while self._active:
                 if _disconnect_event.is_set():
                     raise ConnectionError("Sendspin server disconnected")
+                if self._scheduler_task.done():
+                    self._scheduler_task.result()  # raises what ended it
                 try:
                     stop_event = self._stop_event
                     if stop_event is None:
@@ -1316,3 +1349,5 @@ class SendspinAudioStream:
                         exc_info=True,
                     )
             self._client = None
+            if self._now_playing_provider is not None:
+                self._now_playing_provider.clear()

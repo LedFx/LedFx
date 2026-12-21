@@ -8,7 +8,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from ledfx.api.sendspin_discover import SendspinDiscoverEndpoint
+from ledfx.api.sendspin_discover import DiscoveredServer, SendspinDiscoverEndpoint
 from ledfx.api.sendspin_server import SendspinServerEndpoint
 from ledfx.api.sendspin_servers import SendspinServersEndpoint
 from ledfx.configuration.models import SendspinServerConfig
@@ -24,7 +24,8 @@ class MockLedFx:
         self.config_store = fake.config_store
         self.config_dir = "/tmp/test_sendspin"
         self.audio_service = fake.audio_service
-        self.load_sendspin_servers = MagicMock()
+        self.load_sendspin_servers = fake.load_sendspin_servers
+        self.sendspin_servers = fake.sendspin_servers
 
 
 # ---------------------------------------------------------------------------
@@ -187,6 +188,30 @@ class TestPostSendspinServers:
             assert data["status"] == "failed", f"Expected failure for url: {bad_url}"
             assert "must be ws or wss" in data["payload"]["reason"]
 
+    @pytest.mark.parametrize("url", ["ws://me:12/pw@host/s", "ws://me:12?pw@host/s"])
+    @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
+    async def test_add_server_with_a_slash_in_its_login(self, _, url: str):
+        """LedFx would connect to "me", and the log would tell the password."""
+        resp = await self.client.post(
+            "/api/sendspin/servers", json={"id": "bad", "server_url": url}
+        )
+        data = await resp.json()
+        assert data["status"] == "failed"
+        assert "%2F" in data["payload"]["reason"]
+        assert "pw" not in data["payload"]["reason"]
+
+    @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
+    async def test_a_refused_url_is_not_logged(
+        self, _, caplog: pytest.LogCaptureFixture
+    ):
+        """It can hold a password."""
+        await self.client.post(
+            "/api/sendspin/servers",
+            json={"id": "bad", "server_url": "http://me:s3cret@192.0.2.7/"},
+        )
+        assert "invalid server_url" in caplog.text
+        assert "s3cret" not in caplog.text
+
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_add_duplicate_server(self, _):
         """Rejects adding a server with an ID that already exists."""
@@ -263,6 +288,18 @@ class TestPutSendspinServer:
         await self.client.close()
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
+    async def test_edit_always_on_without_effects(self, _):
+        path = "/api/sendspin/servers/living-room"
+        with patch.object(
+            self.mock_ledfx.audio_service, "restart_sendspin_stream"
+        ) as restart:
+            await self.client.put(path, json={"client_name": "LedFx"})
+            restart.assert_not_called()
+            await self.client.put(path, json={"client_name": "New name"})
+            await self.client.put(path, json={"server_url": "ws://ma:8927/sendspin"})
+            assert restart.call_count == 2
+
+    @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
     async def test_update_url(self, _):
         """Updates server_url on an existing server."""
         payload = {"server_url": "ws://192.168.1.20:8927/sendspin"}
@@ -293,6 +330,39 @@ class TestPutSendspinServer:
         server = self.mock_ledfx.config.sendspin_servers["living-room"]
         assert server.client_name == "LedFx-Updated"
         assert server.server_url == "ws://192.168.1.12:8927/sendspin"
+
+    @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
+    async def test_a_stored_url_that_would_be_refused_now_can_stay(self, _):
+        servers = self.mock_ledfx.config.sendspin_servers
+        url = "ws://me:12/pw@host/s"
+        servers["living-room"] = SendspinServerConfig(server_url=url)
+
+        resp = await self.client.put(
+            "/api/sendspin/servers/living-room",
+            json={"server_url": url, "client_name": "Kitchen"},
+        )
+        assert (await resp.json())["status"] == "success"
+        assert servers["living-room"].server_url == url
+        assert servers["living-room"].client_name == "Kitchen"
+
+        resp = await self.client.put(
+            "/api/sendspin/servers/living-room", json={"server_url": url + "2"}
+        )
+        assert (await resp.json())["status"] == "failed"
+
+    @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
+    async def test_a_refused_url_is_not_logged(
+        self, _, caplog: pytest.LogCaptureFixture
+    ):
+        """It can hold a password."""
+        servers = self.mock_ledfx.config.sendspin_servers
+        servers["living-room"] = SendspinServerConfig()
+        await self.client.put(
+            "/api/sendspin/servers/living-room",
+            json={"server_url": "http://me:s3cret@192.0.2.7/"},
+        )
+        assert "invalid server_url" in caplog.text
+        assert "s3cret" not in caplog.text
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
     async def test_update_not_found(self, _):
@@ -482,31 +552,38 @@ class TestGetSendspinDiscover:
         assert data["status"] == "failed"
 
 
-async def test_discover_keeps_a_service_known_only_by_hostname() -> None:
-    """An SRV answer without address records still yields the server's hostname."""
-    from zeroconf import ServiceStateChange
+SERVICE_TYPE = "_sendspin-server._tcp.local."
+
+
+async def _discover_one(
+    instance: str, properties: dict[str | bytes, str | bytes | None], *, answers: bool
+) -> DiscoveredServer:
+    """What a scan finds when one server is on the network, by its name and
+    TXT record there. answers: its address records arrive in time."""
+    from zeroconf import ServiceInfo, ServiceStateChange
 
     from ledfx.api import sendspin_discover
 
-    service_type = "_sendspin-server._tcp.local."
-    name = f"Kitchen.{service_type}"
+    name = f"{instance}.{SERVICE_TYPE}"
 
     class Info:
-        def __init__(self, *_: object) -> None:
+        def __init__(self, type_: str, name: str) -> None:
             self.server = "kitchen.local."
             self.port = 8927
-            self.decoded_properties: dict[str, str] = {}
+            # As zeroconf reads them from the network.
+            record = ServiceInfo(type_, name, properties=properties)
+            self.decoded_properties = record.decoded_properties
 
         async def async_request(self, *_: object) -> bool:
-            return False  # address records timed out
+            return answers
 
         def parsed_addresses(self) -> list[str]:
-            return []
+            return ["192.0.2.7"] if answers else []
 
     def browser(
         zc: object, _type: str, handlers: list[Callable[..., None]]
     ) -> MagicMock:
-        handlers[0](zc, service_type, name, ServiceStateChange.Added)
+        handlers[0](zc, SERVICE_TYPE, name, ServiceStateChange.Added)
         return MagicMock(async_cancel=AsyncMock())
 
     with (
@@ -518,5 +595,47 @@ async def test_discover_keeps_a_service_known_only_by_hostname() -> None:
         patch.object(sendspin_discover, "AsyncServiceBrowser", side_effect=browser),
         patch.object(sendspin_discover, "AsyncServiceInfo", Info),
     ):
-        found = await SendspinDiscoverEndpoint(MockLedFx())._discover(0.01)
-    assert [s["server_url"] for s in found] == ["ws://kitchen.local:8927/sendspin"]
+        (found,) = await SendspinDiscoverEndpoint(MockLedFx())._discover(0.01)
+    return found
+
+
+async def test_discover_keeps_a_service_known_only_by_hostname() -> None:
+    """An SRV answer without address records still yields the server's hostname."""
+    found = await _discover_one("Kitchen", {}, answers=False)
+    assert found["server_url"] == "ws://kitchen.local:8927/sendspin"
+    assert found["name"] == "Kitchen"
+
+
+async def test_discover_shows_the_name_a_server_gives_itself() -> None:
+    """Newer servers are known on the network by a key, not by a name."""
+    found = await _discover_one(
+        "Eg-HpzjKb8In1EqfW_x",
+        {"name": "Music Assistant (2be628ade594)", "path": "/sendspin"},
+        answers=True,
+    )
+    assert found == {
+        "name": "Music Assistant (2be628ade594)",
+        "server_url": "ws://192.0.2.7:8927/sendspin",
+        "host": "192.0.2.7",
+        "port": 8927,
+    }
+
+
+@pytest.mark.parametrize(
+    ("sent", "shown"),
+    [
+        ("  Küche 🎵 ", "Küche 🎵"),
+        ("x" * 200, "x" * 128),
+        (None, "Kitchen"),
+        ("", "Kitchen"),
+        ("   ", "Kitchen"),
+        (b"Caf\xe9", "Kitchen"),
+        ("Living\nroom", "Kitchen"),
+        ("Living\x00room", "Kitchen"),
+    ],
+)
+async def test_discover_shows_only_a_usable_name(
+    sent: str | bytes | None, shown: str
+) -> None:
+    found = await _discover_one("Kitchen", {"name": sent}, answers=True)
+    assert found["name"] == shown

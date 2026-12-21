@@ -28,6 +28,7 @@ from ledfx.events import (
     FrontendVisualiserDataEvent,
     SongDetectedEvent,
 )
+from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON
 
 _LOGGER = logging.getLogger(__name__)
 MAX_PENDING_MESSAGES = 256
@@ -50,15 +51,10 @@ def pcm16_to_float32(pcm: bytes) -> np.ndarray:
 
 
 # Phase 2: Client metadata constants
-VALID_CLIENT_TYPES = [
-    "controller",
-    "visualiser",
-    "mobile",
-    "display",
-    "api",
-    "not-set",
-    "unknown",
+ClientType = Literal[
+    "controller", "visualiser", "mobile", "display", "api", "not-set", "unknown"
 ]
+VALID_CLIENT_TYPES: tuple[ClientType, ...] = get_args(ClientType)
 
 # Phase 3: Broadcasting constants and message models
 BroadcastType = Literal["visualiser_control", "scene_sync", "color_palette", "custom"]
@@ -74,7 +70,7 @@ class ClientMetadata(TypedDict):
 
     ip: str | None
     name: str | None
-    type: str
+    type: ClientType
     device_id: str | None
     connected_at: float | None
 
@@ -187,7 +183,7 @@ class WebsocketConnection:
         # The web audio client whose audio comes in unmarked binary frames.
         self._unmarked_audio_client: str | None = None
         self.client_name = None
-        self.client_type = "unknown"
+        self.client_type: ClientType = "unknown"
         self.connected_at = None  # Set in handle() method
 
     def close(self) -> None:
@@ -398,7 +394,7 @@ class WebsocketConnection:
                     await socket.send_json(message, dumps=dumps)
                 except TypeError as err:
                     _LOGGER.error(
-                        "Unable to serialize to JSON: %s\n%s",
+                        "Unable to serialize to JSON: %s: %s",
                         err,
                         message,
                     )
@@ -421,7 +417,7 @@ class WebsocketConnection:
                         await socket.send_json(message, dumps=dumps)
                     except TypeError as err:
                         _LOGGER.error(
-                            "Unable to serialize to JSON: %s\n%s",
+                            "Unable to serialize to JSON: %s: %s",
                             err,
                             message,
                         )
@@ -825,7 +821,7 @@ class WebsocketConnection:
         # Validate payload size
         payload = validated_data["payload"]
         payload_bytes = json.dumps(payload, ensure_ascii=False, default=default).encode(
-            "utf-8"
+            errors=HALF_AN_EMOJI_AS_JSON
         )
         payload_size = len(payload_bytes)
         if payload_size > MAX_PAYLOAD_SIZE:

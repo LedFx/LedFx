@@ -201,6 +201,8 @@ def _forbidden(request: web.Request, reason: str) -> web.Response:
 
 def _add_cors_headers(headers, origin: str) -> None:
     headers[hdrs.ACCESS_CONTROL_ALLOW_ORIGIN] = origin
+    # A page can't read the ETag otherwise, so it couldn't send it back.
+    headers[hdrs.ACCESS_CONTROL_EXPOSE_HEADERS] = hdrs.ETAG
     headers.add(hdrs.VARY, hdrs.ORIGIN)
 
 

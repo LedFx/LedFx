@@ -1,0 +1,68 @@
+[
+  {
+    "request": [
+      "DELETE",
+      "/api/sendspin/servers/kitchen",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Sendspin server 'kitchen' removed.\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/sendspin/servers/kitchen",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Server 'kitchen' not found.\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/sendspin/servers/ghost",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Server 'ghost' not found.\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/servers",
+      null
+    ],
+    "status": 200,
+    "body": "{\"servers\": {\"living-room\": {\"server_url\": \"wss://music.example:443/sendspin\", \"client_name\": \"Lights\"}}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/sendspin/servers",
+      {
+        "id": "kitchen",
+        "server_url": "ws://192.0.2.7:8927/sendspin"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Sendspin server 'kitchen' added.\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/servers",
+      null
+    ],
+    "status": 200,
+    "body": "{\"servers\": {\"living-room\": {\"server_url\": \"wss://music.example:443/sendspin\", \"client_name\": \"Lights\"}, \"kitchen\": {\"server_url\": \"ws://192.0.2.7:8927/sendspin\", \"client_name\": \"LedFx\"}}}"
+  },
+  {
+    "ledfx": [
+      "request_save()",
+      "load_sendspin_servers()",
+      "audio_service.close_sendspin_stream('kitchen',)",
+      "request_save()",
+      "load_sendspin_servers()"
+    ]
+  }
+]
