@@ -74,7 +74,7 @@ def test_a_stop_does_not_wait_for_the_next_loop(virtual: MagicMock) -> None:
         assert effect.looped.acquire(timeout=5)
         asked_at = time.perf_counter()
 
-    assert time.perf_counter() - asked_at < 4
+    assert time.perf_counter() - asked_at < 1
     assert effect_threads() == []
 
 
