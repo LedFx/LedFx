@@ -1203,24 +1203,27 @@ def _validate_and_open_image(
 
     Args:
         resolved_path: Absolute path to the image file
-        original_path: Original path for error messages
+        original_path: Original path for log messages
         check_size: Whether to check file size limits
 
     Returns:
         PIL Image object or None if validation fails
     """
+    # A mistyped URL is looked up as a file too.
+    shown_path = url_for_log(original_path)
+
     # Check file exists
     if not os.path.exists(resolved_path):
-        _LOGGER.warning("File not found: %s", original_path)
+        _LOGGER.warning("File not found: %s", shown_path)
         return None
 
     if not os.path.isfile(resolved_path):
-        _LOGGER.warning("Path is not a file: %s", original_path)
+        _LOGGER.warning("Path is not a file: %s", shown_path)
         return None
 
     # Validate extension
     if not is_allowed_image_extension(resolved_path):
-        _LOGGER.warning("Invalid image extension: %s", original_path)
+        _LOGGER.warning("Invalid image extension: %s", shown_path)
         return None
 
     # Check file size
@@ -1236,19 +1239,19 @@ def _validate_and_open_image(
 
     # Validate MIME type
     if not validate_image_mime_type(resolved_path):
-        _LOGGER.warning("Invalid image MIME type: %s", original_path)
+        _LOGGER.warning("Invalid image MIME type: %s", shown_path)
         return None
 
     # Open the image
     try:
         gif = Image.open(resolved_path)
     except Exception as e:  # noqa: BLE001
-        _LOGGER.warning("Failed to open image: %s : %s", original_path, e)
+        _LOGGER.warning("Failed to open image: %s : %s", shown_path, error_for_log(e))
         return None
 
     # Validate PIL format and dimensions
     if not validate_pil_image(gif):
-        _LOGGER.warning("Invalid PIL format or dimensions: %s", original_path)
+        _LOGGER.warning("Invalid PIL format or dimensions: %s", shown_path)
         gif.close()
         return None
 
@@ -1419,9 +1422,7 @@ def open_gif(
             # Allow single-letter schemes (Windows drive letters like C:)
             if parsed.scheme and len(parsed.scheme) > 1:
                 _LOGGER.warning(
-                    "Invalid URL scheme '%s' for local file: %s",
-                    parsed.scheme,
-                    url_for_log(gif_path),
+                    "Invalid URL scheme for local file: %s", url_for_log(gif_path)
                 )
                 return None
 
@@ -1614,9 +1615,7 @@ def open_image(image_path, force_refresh=False, config_dir=None):
             # Allow single-letter schemes (Windows drive letters like C:)
             if parsed.scheme and len(parsed.scheme) > 1:
                 _LOGGER.warning(
-                    "Invalid URL scheme '%s' for local file: %s",
-                    parsed.scheme,
-                    url_for_log(image_path),
+                    "Invalid URL scheme for local file: %s", url_for_log(image_path)
                 )
                 return None
 

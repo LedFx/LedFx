@@ -41,7 +41,24 @@ SECRET = "5ec2e7"
         (f"http:/ha.local/a.png?token={SECRET}", "http:///ha.local/a.png"),
         (f"ftp://me:{SECRET}@ha.local/a.png", "ftp://ha.local/a.png"),
         (f"//me:{SECRET}@ha.local/a.png", "//ha.local/a.png"),
+        # Part of a path, or a password: 12 may be the port or its start.
+        (f"http://me:12/{SECRET}@ha.local/a.png", "http://<...>ha.local/a.png"),
+        (f"ws://me:12/{SECRET}@ha.local/s", "ws://<...>ha.local/s"),
+        (f"http://proxy/http://me:{SECRET}@h/a.png?{SECRET}", "http://<...>h/a.png"),
+        (f"asset://HTTP://me:{SECRET}@h/a.png", "asset://<...>h/a.png"),
+        # What follows the @ may be a host, or the end of a token.
+        (f"http://me:12?{SECRET}@ha.local/a.png", "<url>"),
+        (f"http://ha.local/a.png?token=x@{SECRET}", "<url>"),
+        (f"http://me:12;{SECRET}@ha.local/a.png", "http://ha.local/a.png"),
+        (f"http://me:12/;{SECRET}@ha.local/a.png", "<url>"),
+        (f"http://ha.local/a.png;token={SECRET}", "http://ha.local/a.png"),
+        # Mistyped.
+        (f"me:{SECRET}@ha.local/a.png", "<...>ha.local/a.png"),
+        (f"{SECRET}:me@ha.local/a.png", "<...>ha.local/a.png"),
+        (f"http:/me:{SECRET}@ha.local/a.png", "<...>ha.local/a.png"),
         # Not a URL: a path is logged as it is.
+        ("C:\\me@home\\a.gif", "C:\\me@home\\a.gif"),
+        ("pictures/me@home.gif", "pictures/me@home.gif"),
         ("builtin://skull.gif", "builtin://skull.gif"),
         ("pictures/what?.gif", "pictures/what?.gif"),
         ("C:\\pictures\\a.gif", "C:\\pictures\\a.gif"),
@@ -62,12 +79,26 @@ def test_a_url_is_logged_without_what_could_be_secret(
         ),
         (f"(url=URL('http://h/a.png#{SECRET}'))", "(url=URL('http://h/a.png'))"),
         (f"at ws://me:{SECRET}@h/s and HTTP://{SECRET}@h", "at ws://h/s and HTTP://h"),
-        (f'"http://h/a?t={SECRET}","next"', '"http://h/a","next"'),
+        # Where a query ends can't be told from its quotes, only from a space.
+        (f'"http://h/a?t={SECRET}","next" and', '"http://h/a" and'),
+        (f"http://h/a?l=',&t={SECRET}", "http://h/a"),
+        (f'http://h/a?l=",&t={SECRET} and', "http://h/a and"),
+        (f"http://h/a?l=>)&t={SECRET}).", "http://h/a)."),
+        (f"<R(http://h/a?t={SECRET}) [500]>", "<R(http://h/a) [500]>"),
+        (f'http://h/a"b?t={SECRET}', 'http://h/a"b'),
+        (f"http://h/a;token={SECRET}, and", "http://h/a, and"),
+        # A URL in a URL.
+        (f"http://proxy/http://me:{SECRET}@h/x", "http://proxy/http://h/x"),
+        (f"asset://HTTP://me:{SECRET}@h/x", "asset://HTTP://h/x"),
+        (f"'http://h/a','http://me:{SECRET}@h/b'", "'http://h/a','http://h/b'"),
+        (f"http:///me:{SECRET}@h/x", "http:///h/x"),
+        # What follows the @ may be a host, or the end of a token.
+        (f"http://h?t=x@{SECRET}", "http://<...>"),
         (f"http://h/a?t=it's{SECRET}&u='{SECRET}", "http://h/a"),
-        (f"http://me:a'?#{SECRET}@h/a", "http://h/a"),
+        (f"http://me:a'?#{SECRET}@h/a", "http://<...>"),
         (f"unknown url type: '//me:{SECRET}@h/a'", "unknown url type: '//h/a'"),
         # Not in a URL.
-        ("mail me@h? (#5) 7 // 2 a/b?c http://h/@me", None),
+        ("mail me@h? (#5) 7 // 2 a/b?c http://h/@me//b", None),
     ],
 )
 def test_a_text_is_written_without_what_could_be_secret_in_its_urls(
@@ -77,7 +108,13 @@ def test_a_text_is_written_without_what_could_be_secret_in_its_urls(
 
 
 def test_a_long_text_is_searched_in_a_moment() -> None:
-    for text in ("a" * 10**6, "//" * 10**5, "//a@" * 10**5, "http://h?'" * 10**5):
+    for text in (
+        "a" * 10**6,
+        "//" * 10**5,
+        "//a@" * 10**5,
+        "http://h?'" * 10**5,
+        "http://h?" + "'" * 10**6 + "a",
+    ):
         started = time.perf_counter()
         without_url_secrets(text)
         assert time.perf_counter() - started < 2
@@ -116,6 +153,41 @@ def test_an_image_that_does_not_open_logs_no_token(
     # A loopback address is refused, so nothing is fetched.
     assert opener(f"http://127.0.0.1/{name}?token={SECRET}") is None
     assert f"http://127.0.0.1/{name}" in caplog.text
+    assert SECRET not in caplog.text
+
+
+@pytest.mark.parametrize("opener", [utils.open_image, utils.open_gif])
+@pytest.mark.parametrize(
+    "location",
+    [
+        f"me:{SECRET}@192.0.2.1/a.png",
+        f"{SECRET}:me@192.0.2.1/a.png",
+        f"http:/me:{SECRET}@192.0.2.1/a.png",
+        f"HTTP://me:12/{SECRET}@192.0.2.1/a.png",
+        f"http://me:{SECRET}/x@192.0.2.1/a.png",
+        f"{SECRET}:me@192.0.2.1/{'a' * 300}.png",  # too long for a file
+        f"{SECRET}:me@192.0.2.1/\0.png",
+    ],
+)
+@pytest.mark.parametrize("started_in", ["the config directory", "another"])
+def test_a_mistyped_image_address_is_logged_without_its_secrets(
+    opener: Callable[..., object],
+    location: str,
+    started_in: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    # What is no URL is looked up as a file, where LedFx was started.
+    monkeypatch.chdir(config_dir if started_in == "the config directory" else tmp_path)
+    monkeypatch.setattr(utils, "_config_dir", str(config_dir))
+    caplog.set_level(logging.DEBUG)
+
+    assert opener(location) is None
+    assert opener(location, config_dir=str(config_dir)) is None
+    assert caplog.text
     assert SECRET not in caplog.text
 
 
