@@ -196,7 +196,7 @@ def test_close_without_live_thread_clears_playback_state(
     assert stream._leftover_ts == 0
     assert not stream._chunk_buffer
     assert stream._client is None
-    assert provider.clear.call_count == 2
+    assert provider.stop.call_count == 2
 
 
 async def test_identity_load_failure_falls_back(
