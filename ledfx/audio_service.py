@@ -40,9 +40,14 @@ from ledfx.effects.audio import (
     SilenceObserver,
 )
 from ledfx.errors import Invalid, ensure_writable
-from ledfx.events import AudioDeviceListChangedEvent
+from ledfx.events import (
+    AudioDeviceListChangedEvent,
+    Resource,
+    ResourceChangedEvent,
+)
 from ledfx.loop_thread import assert_loop_thread, off_the_loop
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
+from ledfx.sound_watch import SoundWatch
 
 if TYPE_CHECKING:
     from ledfx.configuration.models import AudioConfig, LedFxConfig, MelbanksConfig
@@ -85,6 +90,7 @@ class AudioService:
     def __init__(self, core: LedFxCore) -> None:
         self._core = core
         self._silence_observer: SilenceObserver | None = None
+        self._sound = SoundWatch(self._say_running_or_silent)
         self._source: AudioAnalysisSource | None = None
         # Effects subscribe from the loop and from render threads, so two
         # first subscribers must not both create a source. Creating one opens
@@ -104,8 +110,11 @@ class AudioService:
         self._silence_observer = observer
 
     def report_volume(self, volume: float | None) -> None:
-        """Pass a sample's filtered volume to the silence observer, if one
-        is attached. Called by the audio callback; safe from any thread."""
+        """Note whether a sample has sound, and pass its filtered volume to
+        the silence observer, if one is attached. Called by the audio callback;
+        safe from any thread."""
+        if volume is not None and volume > self._core.config.audio.min_volume:
+            self._sound.heard(self._core.loop)
         observer = self._silence_observer
         if observer is not None:
             observer.report_volume(volume)
@@ -443,13 +452,18 @@ class AudioService:
 
     def _input_state(self) -> InputState:
         if self.stream_active:
-            volume = self.measured_volume()
-            if volume is not None and volume > self.min_volume:
-                return "running"
-            return "silent"
+            return "running" if self._sound.hears_sound() else "silent"
         if self.input_problem() is not None:
             return "failed"
         return "idle"
+
+    def _say_running_or_silent(self) -> None:
+        """Tell the clients that the open input changed between the two. The
+        source tells that it closes."""
+        if self.stream_active and not self._core.stopping:
+            self._core.events.fire_event(
+                ResourceChangedEvent(Resource.AUDIO_DEVICE, None)
+            )
 
     def _input_reason(
         self, chosen: KnownInput | None, active: AudioInput | None, is_missing: bool
