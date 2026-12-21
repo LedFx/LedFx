@@ -50,12 +50,7 @@ class FakeSource:
     """What the audio service asks its source for the status."""
 
     def __init__(self) -> None:
-        self.volume: float | None = None
-        self.min_volume = 0.2
         self.problem: str | None = None
-
-    def measured_volume(self) -> float | None:
-        return self.volume
 
     def input_problem(self) -> str | None:
         return self.problem
@@ -130,7 +125,6 @@ async def test_no_inputs(v2_client: Client, monkeypatch: pytest.MonkeyPatch) -> 
 )
 async def test_an_open_input(
     v2_client: Client,
-    source: FakeSource,
     monkeypatch: pytest.MonkeyPatch,
     volume: float | None,
     state: str,
@@ -139,7 +133,7 @@ async def test_an_open_input(
     list_devices(monkeypatch, {0: LINE, 1: MIC})
     choose(core_of(v2_client), {"audio_device": 1, "audio_device_name": MIC})
     open_on(monkeypatch, 1, MIC)
-    source.volume = volume
+    core_of(v2_client).audio_service.report_volume(volume)
 
     body = await read(v2_client)
 
@@ -162,13 +156,13 @@ async def test_an_input_that_could_not_be_opened(
 
 
 async def test_a_substitute_for_an_unplugged_input(
-    v2_client: Client, source: FakeSource, monkeypatch: pytest.MonkeyPatch
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Only the chosen one stays in the list."""
     list_devices(monkeypatch, {0: LINE})
     choose(core_of(v2_client), {"audio_device": 0, "audio_device_name": MIC})
     open_on(monkeypatch, 0, LINE)
-    source.volume = 0.5
+    core_of(v2_client).audio_service.report_volume(0.5)
 
     body = await read(v2_client)
 
