@@ -398,7 +398,7 @@ class WebsocketConnection:
                     await socket.send_json(message, dumps=dumps)
                 except TypeError as err:
                     _LOGGER.error(
-                        "Unable to serialize to JSON: %s\n%s",
+                        "Unable to serialize to JSON: %s: %s",
                         err,
                         message,
                     )
@@ -421,7 +421,7 @@ class WebsocketConnection:
                         await socket.send_json(message, dumps=dumps)
                     except TypeError as err:
                         _LOGGER.error(
-                            "Unable to serialize to JSON: %s\n%s",
+                            "Unable to serialize to JSON: %s: %s",
                             err,
                             message,
                         )

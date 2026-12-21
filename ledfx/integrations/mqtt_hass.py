@@ -660,7 +660,7 @@ class MQTT_HASS(Integration):
         """Loop only: a message from the current client, which replies go
         through."""
         _LOGGER.debug(
-            "MQTT-Message incoming: \n[MQTT    ] Topic: %s\n[MQTT    ] Payload: %s",
+            "MQTT message incoming: topic %s, payload %s",
             msg.topic,
             msg.payload,
         )
