@@ -1,5 +1,6 @@
 """Unit tests for gradient extraction utilities."""
 
+import pytest
 from PIL import Image
 
 from ledfx.utilities.gradient_extraction import (
@@ -276,6 +277,19 @@ class TestExtractGradientMetadata:
         assert "led_punchy" in metadata
         assert "led_max" in metadata
         assert "metadata" in metadata
+
+    @pytest.mark.parametrize(
+        ("variant", "red"), [("led_safe", 255), ("led_punchy", 242), ("led_max", 255)]
+    )
+    def test_a_plain_cover_gives_its_own_colour(self, variant: str, red: int) -> None:
+        """led_punchy caps the brightness at 95%."""
+        img = Image.new("RGB", (100, 100), color=(255, 0, 0))
+
+        gradient = extract_gradient_metadata(img)[variant]["gradient"]
+
+        assert gradient == (
+            f"linear-gradient(90deg, rgb({red},0,0) 0%, rgb({red},0,0) 100%)"
+        )
 
     def test_led_safe_variant_structure(self):
         """LED-safe variant has correct structure."""

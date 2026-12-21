@@ -504,14 +504,15 @@ def build_gradient_stops(
     - Island: Uses all colors from extraction (no additional limits)
 
     Args:
-        colors: List of color dicts with 'rgb', 'hsv', 'frequency' keys
+        colors: List of color dicts with 'rgb', 'hsv', 'frequency' keys. Empty
+            for a plain image, whose one color is its background
         background_color: Optional background color dict for interleaved pattern
 
     Returns:
         List of gradient stop dicts with 'color' (hex), 'position' (0-1),
         'type' ('color'/'accent'/'background'), and 'weight' (frequency)
     """
-    if not colors:
+    if not colors and background_color is None:
         return []
 
     stops = []
