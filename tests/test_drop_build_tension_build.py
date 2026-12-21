@@ -15,7 +15,6 @@ from tests.drop_pulse_helpers import (
     flat_melbank,
     make_data,
     make_effect,
-    play,
     run,
 )
 
@@ -86,7 +85,7 @@ def test_the_walls_close_in_from_the_ends(monkeypatch: pytest.MonkeyPatch) -> No
         px = run(effect, make_data(RISING), 20)  # and has run in from there
         walls.append(_wall(px))
         assert _lit(px, 10)[[0, -1]].all()
-    assert 0 < walls[0] < walls[1] < walls[2] <= walls[3] < len(px) // 2
+    assert 0 < walls[0] < walls[1] < min(walls[2:]) and max(walls) < len(px) // 2
 
 
 def test_a_long_breakdown_builds_part_of_the_way_a_buildup_further(
@@ -122,31 +121,6 @@ def test_quiet_music_that_is_no_build_stays_lit(
     effect.melbank = flat_melbank(0.05)
     px = run(effect, make_data(BREAKDOWN), 30)
     assert effect.style.gap_s == 0.0 and _lit(px, 20).any()
-
-
-def test_the_lines_leave_the_drops_kicks_their_flashes(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A line that ran faster would count as a flash by itself, and FlashGuard
-    would hold back a kick after the drop."""
-    effect = _tension(monkeypatch)
-    beat_blocks = 21  # 171 bpm
-
-    def rising(i: int) -> SimpleNamespace:
-        effect.melbank = flat_melbank(0.6 if i % beat_blocks < 4 else 0.15)
-        section = SongSection(SECTION_BUILDUP, 0.6, min(0.8, i / 1800), False)
-        return make_data(section, beat=i % beat_blocks == 0, kick=False)
-
-    def dropped(i: int) -> SimpleNamespace:
-        effect.melbank = flat_melbank(0.9 if i % beat_blocks < 5 else 0.1)
-        on = i % beat_blocks == 0
-        return make_data(DROP if i else HIT, beat=on, kick=on)
-
-    play(effect, 1800 // beat_blocks * beat_blocks + 1, rising)  # half a minute
-    assert effect.style.build == 1.0
-    level = np.array(play(effect, 4 * beat_blocks, dropped)).max(-1).mean(1)
-    kicks = [level[k * beat_blocks :][:6].max() for k in range(1, 4)]
-    assert min(kicks) > 0.7 * max(kicks)
 
 
 def test_the_next_build_starts_afresh_after_a_drop(

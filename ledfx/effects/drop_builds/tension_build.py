@@ -33,7 +33,7 @@ BLOOM_DEPTH = np.array([0.35, 0.32, 0.25])  # each at its loudest, of half the s
 BLOOM_LEVEL = 0.5  # the blooms at their brightest, of full
 HUE_DRIFT_S = 32.0  # their colours swing to and fro over this long
 WALL_HUE, BUILD_HUE = 0.68, 0.92  # the walls run from blue to hot pink
-WALL_LEVEL = 0.34  # the walls at a full build, of full: room for the drop
+WALL_LEVEL = 0.27  # the walls at a full build, of full: room for the drop
 HALF_TIME_S = 0.52  # beats closer than this pulse the walls every other one, so
 # that they stay clear of FlashGuard's limit
 LINE_WIDTH = 0.035  # a line's half width, of half the strip
