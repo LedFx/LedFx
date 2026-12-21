@@ -279,6 +279,7 @@ class Virtual:
 
     _paused = False
     _active = False
+    _retired = False  # set by retire
     _output_thread = None
     _active_effect = None
     _transition_effect = None
@@ -640,6 +641,7 @@ class Virtual:
             RuntimeError: If an error occurs while setting the active effect.
 
         """
+        self._refuse_once_retired()
         with self.lock:
             if not self._devices:
                 error = (
@@ -1120,7 +1122,20 @@ class Virtual:
             np.multiply(frame, self._ledfx.config.global_brightness, frame)
         return frame
 
+    def retire(self) -> None:
+        """LedFx is stopping: refuse every effect and activation from now on.
+
+        The loop still runs for seconds after the lights have gone dark. An
+        effect started then would light them again, and the process would wait
+        for its render thread for ever."""
+        self._retired = True
+
+    def _refuse_once_retired(self) -> None:
+        if self._retired:
+            raise RuntimeError(f"Virtual {self.id}: LedFx is stopping")
+
     def activate(self):
+        self._refuse_once_retired()
         if not self._devices:
             error = f"Virtual {self.id}: Cannot activate, no configured device segments"
             _LOGGER.warning(error)
@@ -1806,6 +1821,8 @@ class VirtualManager:
         self._device_frames = device_frames
         self._virtuals = {}
         self._paused = False
+        # Set at shutdown: no virtual may run an effect again (Virtual.retire).
+        self._retired = False
         self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
         self._ledfx.events.add_listener(
             self._on_device_geometry_changed, Event.DEVICE_GEOMETRY_CHANGED
@@ -1824,14 +1841,20 @@ class VirtualManager:
             self.set_device_rows(device_id, event.rows)
 
     def _on_shutdown(self, e: Event) -> None:
-        """Blank every virtual, then deactivate the devices.
+        """Blank every virtual for good, then deactivate the devices.
+
+        Whoever asks for an effect after this is refused, on a virtual
+        created later too.
 
         The black frame reaches only active devices, so the devices are
         deactivated here, after it, and not by a listener of their own.
         """
         try:
-            self.fire_all_fallbacks()
+            self._end_temporary_effects_for_shutdown()
+            # Bringing an effect back, above, was the last start.
+            self._retired = True
             for virtual in list(self.values()):
+                virtual.retire()
                 self._blank_for_shutdown(virtual)
             # Devices whose cleared segments were not flushed send black.
             self.check_and_deactivate_devices()
@@ -1839,6 +1862,12 @@ class VirtualManager:
             devices = getattr(self._ledfx, "devices", None)
             if devices is not None:
                 devices.deactivate_devices()
+
+    def _end_temporary_effects_for_shutdown(self) -> None:
+        try:
+            self.fire_all_fallbacks()
+        except Exception:  # the lights must go dark all the same
+            _LOGGER.exception("Could not end the temporary effects at shutdown")
 
     @staticmethod
     def _blank_for_shutdown(virtual: Virtual) -> None:
@@ -1983,6 +2012,8 @@ class VirtualManager:
         obj.is_device = _is_device
         obj.auto_generated = _auto_generated
         obj.part_of = _part_of
+        if self._retired:
+            obj.retire()
 
         # Store the object into the internal list and return it
         self._virtuals[id] = obj
