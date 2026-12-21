@@ -791,6 +791,12 @@ class OutputSupervisor(Generic[OutputT]):
     async def _open(self, attempt: OpenAttempt) -> None:
         """Open an output for attempt, and publish it if the attempt is
         still current."""
+        # A device may change its own config while it opens, and its calls
+        # in the executor may finish without this task ever waiting: what
+        # config_changed queued then would run only after this open has
+        # failed, and take its failure for one of the config before. Let
+        # it run first. No output is open here for a cancel to lose.
+        await asyncio.sleep(0)
         try:
             output = await self._hooks.open_output(attempt)
         except Exception as error:  # noqa: BLE001 - every failure is retried
