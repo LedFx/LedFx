@@ -1,0 +1,20 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/assets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"assets\": [{\"path\": \"flag.png\", \"size\": 5498, \"modified\": \"<time>\", \"width\": 60, \"height\": 30, \"format\": \"PNG\", \"n_frames\": 1, \"is_animated\": false, \"gradients\": {\"led_safe\": {\"gradient\": \"linear-gradient(90deg, rgb(0,255,0) 0%, rgb(0,255,0) 30%, rgb(255,0,0) 36%, rgb(255,0,0) 63%, rgb(0,0,255) 70%, rgb(0,0,255) 100%)\"}, \"led_punchy\": {\"gradient\": \"linear-gradient(90deg, rgb(0,242,0) 0%, rgb(0,242,0) 30%, rgb(242,0,0) 36%, rgb(242,0,0) 63%, rgb(0,0,242) 70%, rgb(0,0,242) 100%)\"}, \"led_max\": {\"gradient\": \"linear-gradient(90deg, rgb(0,255,0) 0%, rgb(0,255,0) 30%, rgb(255,0,0) 36%, rgb(255,0,0) 63%, rgb(0,0,255) 70%, rgb(0,0,255) 100%)\"}, \"metadata\": {\"image_size\": [60, 30], \"processing_time_ms\": \"<time>\", \"extracted_color_count\": 3, \"has_dominant_background\": false, \"gradient_stop_count\": 6, \"pattern\": \"weighted\", \"background_color\": \"#00ff00\", \"background_frequency\": 0.333, \"extraction_version\": \"1.1\", \"extracted_at\": \"<time>\"}}}]}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets",
+      null
+    ],
+    "status": 200,
+    "body": "{\"assets\": [{\"path\": \"flag.png\", \"size\": 5498, \"modified\": \"<time>\", \"width\": 60, \"height\": 30, \"format\": \"PNG\", \"n_frames\": 1, \"is_animated\": false, \"gradients\": {\"led_safe\": {\"gradient\": \"linear-gradient(90deg, rgb(0,255,0) 0%, rgb(0,255,0) 30%, rgb(255,0,0) 36%, rgb(255,0,0) 63%, rgb(0,0,255) 70%, rgb(0,0,255) 100%)\"}, \"led_punchy\": {\"gradient\": \"linear-gradient(90deg, rgb(0,242,0) 0%, rgb(0,242,0) 30%, rgb(242,0,0) 36%, rgb(242,0,0) 63%, rgb(0,0,242) 70%, rgb(0,0,242) 100%)\"}, \"led_max\": {\"gradient\": \"linear-gradient(90deg, rgb(0,255,0) 0%, rgb(0,255,0) 30%, rgb(255,0,0) 36%, rgb(255,0,0) 63%, rgb(0,0,255) 70%, rgb(0,0,255) 100%)\"}, \"metadata\": {\"image_size\": [60, 30], \"processing_time_ms\": \"<time>\", \"extracted_color_count\": 3, \"has_dominant_background\": false, \"gradient_stop_count\": 6, \"pattern\": \"weighted\", \"background_color\": \"#00ff00\", \"background_frequency\": 0.333, \"extraction_version\": \"1.1\", \"extracted_at\": \"<time>\"}}}]}"
+  }
+]
