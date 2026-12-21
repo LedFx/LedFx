@@ -70,3 +70,15 @@ def test_binary_frame_layout():
 def test_oversized_dimension_raises_struct_error():
     with pytest.raises(struct.error):
         binary_vis_frame({"id": 1, "pixels": b"\0" * 3, "shape": (1, 70000)})
+
+
+def test_a_frame_leaves_out_the_pixels_after_its_last_full_row():
+    """7 pixels in 4 rows have the shape (4, 1)."""
+    frame = binary_vis_frame({"id": 7, "pixels": bytes(range(21)), "shape": (4, 1)})
+    assert struct.unpack("<BBBBIHH", frame[:12]) == (0x4C, 1, 0, 3, 7, 4, 1)
+    assert frame[12:] == bytes(range(12))
+
+
+def test_a_shape_without_pixels_raises_struct_error():
+    with pytest.raises(struct.error):
+        binary_vis_frame({"id": 1, "pixels": b"\0" * 9, "shape": (4, 0)})

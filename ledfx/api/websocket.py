@@ -42,37 +42,39 @@ MAX_PENDING_MESSAGES = 256
 VIS_BINARY_MAGIC = 0x4C
 VIS_BINARY_VERSION = 1
 VIS_BINARY_HEADER = "<BBBBIHH"
+BYTES_PER_PIXEL = 3
 
 
 def binary_vis_frame(message: dict[str, object]) -> bytes:
     """Binary frame for a vis message whose pixels are raw bytes.
 
     Built at send time, not when queued: the mailbox must keep dicts so
-    subscription removal can filter pending frames. Raises struct.error when
-    the id or a dimension does not fit its header field.
+    subscription removal can filter pending frames. Pixels after the last full
+    row are left out. Raises struct.error when the id or a dimension does not
+    fit its header field, or when the shape has no pixels.
     """
     pixels = message.get("pixels")
     if not isinstance(pixels, bytes):
         raise struct.error("vis message pixels are not bytes")
     match message.get("shape"):
-        case None:
-            rows, cols = 1, 0
         case [SupportsInt() as rows_value, SupportsInt() as cols_value]:
             rows, cols = int(rows_value), int(cols_value)
         case _:
             raise struct.error("vis message shape is not (rows, cols)")
-    count = rows * cols
+    size = rows * cols * BYTES_PER_PIXEL
+    if not 0 < size <= len(pixels):
+        raise struct.error(f"{len(pixels)} bytes do not fill the shape {rows, cols}")
     header = struct.pack(
         VIS_BINARY_HEADER,
         VIS_BINARY_MAGIC,
         VIS_BINARY_VERSION,
         1 if message.get("is_device") else 0,
-        len(pixels) // count if count else 0,
+        BYTES_PER_PIXEL,
         message.get("id"),
         rows,
         cols,
     )
-    return header + pixels
+    return header + pixels[:size]
 
 
 FINAL_ERROR_REPLY_TIMEOUT = 1.0
