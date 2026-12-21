@@ -28,7 +28,10 @@ class SnapcastServers(NetworkAudioServers[SnapcastServerConfig]):
     def add(self, name: str, settings: Mapping[str, object]) -> str:
         """Add a server and return its id, which it gets from name. Raises
         Invalid for bad settings, and InUse when a server has that id."""
-        return self._store_new(name, _checked_server(settings))
+        server = _checked_server(settings)
+        server_id = self._free_id(name)
+        self._store_new(server_id, server)
+        return server_id
 
     def update(self, server_id: str, changes: Mapping[str, object]) -> None:
         """Change a server's settings: those in changes, by name. An open

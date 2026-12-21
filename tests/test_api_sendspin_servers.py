@@ -213,6 +213,16 @@ class TestPostSendspinServers:
         assert "s3cret" not in caplog.text
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
+    async def test_a_duplicate_is_told_before_a_bad_client_name(self, _):
+        server = {"id": "living-room", "server_url": "ws://192.0.2.7:8927/sendspin"}
+        await self.client.post("/api/sendspin/servers", json=server)
+        resp = await self.client.post(
+            "/api/sendspin/servers", json={**server, "client_name": None}
+        )
+        assert resp.status == 200
+        assert "already exists" in (await resp.json())["payload"]["reason"]
+
+    @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_add_duplicate_server(self, _):
         """Rejects adding a server with an ID that already exists."""
         self.mock_ledfx.config.sendspin_servers["living-room"] = SendspinServerConfig(

@@ -32,7 +32,9 @@ class SendspinServers(NetworkAudioServers[SendspinServerConfig]):
         Invalid for a url that can't be a server's, InUse when a server
         has that id, and ValidationError for a value of another type."""
         settings = {"server_url": _checked_url(server_url), "client_name": client_name}
-        return self._store_new(name, SendspinServerConfig.model_validate(settings))
+        server_id = self._free_id(name)
+        self._store_new(server_id, SendspinServerConfig.model_validate(settings))
+        return server_id
 
     def update(self, server_id: str, changes: Mapping[str, object]) -> None:
         """Change a server's settings: those in changes, by name. An open

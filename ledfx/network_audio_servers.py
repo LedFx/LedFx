@@ -58,17 +58,19 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
         self._ledfx.audio_service.close_server_stream(self.kind, server_id)
         self._tell(server_id, "removed")
 
-    def _store_new(self, name: str, server: ServerConfigT) -> str:
-        """Add server and return its id, which it gets from name. Raises InUse
-        when a server has that id."""
+    def _free_id(self, name: str) -> str:
+        """The id of a new server of this name. Raises InUse when a server has
+        it."""
         server_id = server_id_of(name)
         if server_id in self.all():
             msg = f"{self.kind} server '{server_id}' already exists"
             raise InUse(msg, self.resource.value, server_id)
+        return server_id
+
+    def _store_new(self, server_id: str, server: ServerConfigT) -> None:
         self.all()[server_id] = server
         self._save_and_load()
         self._tell(server_id, "changed")
-        return server_id
 
     def _replace(self, server_id: str, new: ServerConfigT) -> None:
         """Give a server its new settings. An open stream of the server starts
