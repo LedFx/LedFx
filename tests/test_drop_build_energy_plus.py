@@ -14,6 +14,7 @@ from tests.drop_pulse_helpers import (
     banded_melbank,
     make_data,
     make_effect,
+    most_flashes,
     play,
     run,
 )
@@ -129,6 +130,28 @@ def test_the_bars_jump_at_most_twice_a_second(monkeypatch: pytest.MonkeyPatch) -
         run(effect, make_data(RISING, beat=i % 20 == 0))
         jumps.add(effect.style.jump_t)
     assert len(jumps) == 8  # every other beat
+
+
+@pytest.mark.parametrize("beat_blocks", [20, 28, 40])  # 180, 129 and 90 bpm
+@pytest.mark.parametrize("section", [LOW_RISER, RISING])
+def test_late_in_a_build_nothing_counts_as_a_flash(
+    monkeypatch: pytest.MonkeyPatch, section: SongSection, beat_blocks: int
+) -> None:
+    """So the drop and its first kicks have the whole second's flashes to
+    themselves. The bars keep moving."""
+    effect = _effect(monkeypatch)
+
+    def heard(i: int) -> SimpleNamespace:
+        level = 1.0 if i % (beat_blocks // 2) < 4 else 0.2
+        _music(effect, 0.9 * level, 0.6 * level, 0.4 * level)
+        return make_data(section, beat=i % beat_blocks == 0)
+
+    play(effect, 80 * beat_blocks, heard)
+    assert effect.style.build >= UNRISEN
+    late = np.array(play(effect, 16 * beat_blocks, heard))
+    assert most_flashes(late) <= 1  # the first frame, as it is counted from black
+    moving = np.abs(np.diff(late.max(-1), axis=0)) > 2.5
+    assert moving.mean() > 0.05
 
 
 def test_between_jumps_a_hit_runs_out_through_the_bars(

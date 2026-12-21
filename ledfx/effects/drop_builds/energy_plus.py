@@ -6,8 +6,12 @@ jumps every hit runs outwards through them as a ripple: Energy's own jumps, seve
 a second, are more than FlashGuard lets through, and it would dim them. As a build
 climbs the bars tighten, their colours go from cool to hot, and a faint glow
 fills the strip around them. Small white marks step in from the ends, one step a
-beat, then an eighth, then a sixteenth note: too few LEDs to be a flash. The bars
-stay well under full brightness, so the drop is brighter."""
+beat, then an eighth, then a sixteenth note: too few LEDs to be a flash.
+
+Late in a build the bars stop jumping: their length holds steady and the ripples
+bunch up, so that the light stays even and the flashes are left for the drop and
+its first kicks. The bars stay well under full brightness, so the drop is
+brighter."""
 
 import numpy as np
 from typing_extensions import override
@@ -39,17 +43,22 @@ FALL = 0.9  # and fall this far in a second (lengths in half-strips)
 # The ripples: how far they run in a second, how much darker the bars are between
 # them, and how much of the strip the bars may light before they get shallower
 RIPPLE_SPEED = 0.8
+TIGHT_SPEED = 0.2  # near the top of a build: they bunch up, so the light stays even
 RIPPLE_SMOOTH = 0.3  # per audio block
 RIPPLE_DEPTH = 0.7
 RIPPLE_AREA = 0.3
+TIGHT_AREA = 0.2  # once they bunch up
 RIPPLES = 128  # audio blocks of music kept for them: two seconds
-# At the top of a build the bars reach this much less far: under a quarter of the
-# strip, so a jump right before the drop takes no flash from it or its kicks
-NARROW = 0.76
+# Over this much of a build the bars go from jumping to holding steady, so that
+# nothing right before the drop takes a flash from it or its first kicks
+STEADY = (0.4, 0.7)
+STEADY_S = 1.5  # how slowly they then follow the music
+STEADY_WHITE = 0.08  # and how far a beat still takes them towards white
+NARROW = 0.5  # how much less far the bars reach: over a build, and again over STEADY
 CALM_LEVEL = 0.75  # how bright the bars are in a calm part,
 TOP_LEVEL = 0.8  # and at the top of a build
 GLOW = 0.08  # how bright the strip around them glows at the top,
-FLARE = 0.07  # and how much brighter on a jump: too little to be a flash
+FLARE = 0.04  # and how much brighter on a jump: too little to be a flash
 FLARE_S = 0.3  # how long a jump's flare takes to fade
 # The marks' steps per beat, by how far the build has come: quarter notes, then
 # eighths, then sixteenths
@@ -79,6 +88,7 @@ class Style(BuildStyle):
         super().__init__(idx)
         self.reach = np.zeros(3)  # how far the lows, mids and highs bars reach
         self.level = np.zeros(3)  # and the music, falling back slowly
+        self.slow = np.zeros(3)  # and its average lately
         self.low = np.zeros(3)  # the bars' shortest since they jumped
         # how loud the music was against its level lately, oldest first
         self.hits_t = np.arange(-RIPPLES, 0) / 60.0
@@ -102,6 +112,7 @@ class Style(BuildStyle):
         heard = np.array([np.mean(b) if len(b) else 0.0 for b in thirds])
         heard = np.clip(heard * BAR_GAIN, 0.0, 1.0)
         self.level = np.maximum(heard, self.level - FALL * block.dt)
+        self.slow += min(1.0, block.dt / STEADY_S) * (self.level - self.slow)
         loud = float(np.sum(heard) / max(np.sum(self.level), 1e-3))
         self.hits_t = np.append(self.hits_t[1:], block.now)
         smooth = self.hits[-1] + RIPPLE_SMOOTH * (loud - self.hits[-1])
@@ -139,7 +150,9 @@ class Style(BuildStyle):
         colours = bar_colours(r)
         frames = 60 * float(np.clip(now - self.drawn, 0.0, 0.1))
         self.drawn = now
-        reach = self.reach * (1 - NARROW * r)
+        steady = float(np.clip((r - STEADY[0]) / (STEADY[1] - STEADY[0]), 0, 1))
+        reach = self.reach + steady * (self.slow - self.reach)
+        reach *= (1 - NARROW * r) * (1 - NARROW * steady)
         within = np.clip((reach[:, None] - idx) / BAR_EDGE, 0.0, 1.0)
         bars = np.zeros((len(idx), 3))
         for band in np.argsort(-reach, kind="stable"):  # the shortest on top
@@ -150,14 +163,17 @@ class Style(BuildStyle):
 
         # each hit runs out from the middle; over more of the strip they are fainter
         lit = max(np.mean(self.bars.max(-1) > 25.0), 1e-3)
-        depth = RIPPLE_DEPTH * min(1.0, (RIPPLE_AREA / lit) ** 2)
-        hit = np.interp(now - idx / RIPPLE_SPEED, self.hits_t, self.hits)
+        area = RIPPLE_AREA + steady * (TIGHT_AREA - RIPPLE_AREA)
+        depth = RIPPLE_DEPTH * min(1.0, (area / lit) ** 2)
+        lag = (1 - steady) / RIPPLE_SPEED + steady / TIGHT_SPEED
+        hit = np.interp(now - idx * lag, self.hits_t, self.hits)
         rippled = self.bars * (1 - depth * (1 - hit))[:, None]
 
         flare = max(0.0, 1 - (now - self.jump_t) / FLARE_S) ** 2
         # a jump takes the bars towards white, no brighter than they are
         peak = rippled.max(-1, keepdims=True)
-        out = rippled + flare * (0.15 + 0.35 * r) * (peak - rippled)
+        white = (1 - steady) * (0.15 + 0.35 * r) + steady * STEADY_WHITE
+        out = rippled + flare * white * (peak - rippled)
         out = np.maximum(out, r * (GLOW + FLARE * flare) * colours[0])
         step = (self.mark_i % MARK_STEPS + 0.5) / MARK_STEPS
         place = 1 - (1 - MARK_END) * step
