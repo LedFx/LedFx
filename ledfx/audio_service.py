@@ -234,6 +234,8 @@ class AudioService:
     def _refresh_without_a_source(self) -> None:
         """Refresh the device list. Off the loop."""
         AudioInputSource.refresh_device_list(self._core)
+        if self._core.stopping:
+            return
         self._core.events.fire_event(AudioDeviceListChangedEvent())
         # A source started meanwhile may know its device by its old index.
         source = self._finished_source()

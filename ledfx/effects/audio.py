@@ -316,11 +316,14 @@ class AudioInputSource:
     def _persist_config(self):
         """
         Sync audio config to central config and persist to disk.
-        No-op when _ledfx is not available (e.g. in tests), and when the
-        loop has stored a newer config since this source took its own.
+        No-op when _ledfx is not available (e.g. in tests), when the
+        loop has stored a newer config since this source took its own, and
+        while LedFx is stopping: the next core may have saved its own by now.
         Returns True on success, False otherwise.
         """
         if not (hasattr(self, "_ledfx") and self._ledfx):
+            return False
+        if self._ledfx.stopping:
             return False
         try:
             if not self._ledfx.audio_service.write_back_audio_config(self._config):
@@ -1342,6 +1345,8 @@ class AudioInputSource:
         list once it is rescanned, and a subscriber that came during the
         refresh gets its stream here."""
         may_open = self.recover_device_after_list_change()
+        if self._ledfx.stopping:
+            return
         self._ledfx.events.fire_event(AudioDeviceListChangedEvent())
         if may_open:
             self._open_if_wanted()

@@ -209,11 +209,14 @@ def test_a_refresh_that_outlives_its_core_leaves_the_next_cores_stream_alone(
     new_core = a_core(always_on=False, audio=MIC)
     listen(new_core)
     assert len(portaudio.streams) == 2
+    old_core.config_store.request_save.reset_mock()
     hold.let_go.set()
     refreshing.join(timeout=5)
 
     assert open_devices(portaudio) == ["mic"]
     assert AudioInputSource.stream_active()
+    # Its config is the old one: a save would replace the next core's.
+    old_core.config_store.request_save.assert_not_called()
 
 
 def test_a_refresh_asked_of_a_stopped_core_leaves_the_next_cores_stream_alone(

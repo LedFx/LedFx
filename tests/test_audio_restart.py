@@ -432,7 +432,10 @@ def test_an_open_that_outlives_its_core_leaves_the_next_cores_device_alone(
         AudioConfig(audio_device=1, audio_device_name="SENDSPIN: kitchen")
     )
     new_core.audio_service.subscribe(an_effect_callback)
+    old_core.config_store.request_save.reset_mock()
     hang.let_go.set()
     render_thread.join(timeout=5)
 
     assert AudioInputSource.active_device_name() == "SENDSPIN: kitchen"
+    # Its config is the old one: a save would replace the next core's.
+    old_core.config_store.request_save.assert_not_called()
