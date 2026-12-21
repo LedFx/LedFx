@@ -120,6 +120,31 @@ def test_every_built_in_preset_starts_with_the_settings_it_lists(
     assert different == []
 
 
+def test_matching_takes_a_setting_left_out_for_its_default(
+    ledfx: MagicMock, presets: PresetManager
+) -> None:
+    presets.apply(BIRD, "rainbow", "slow")
+    _, running_config = ledfx.virtuals.running_effect(BIRD)
+
+    # The preset stores its speed alone; the effect runs with every setting.
+    of_the_running_effect = presets.matching("rainbow", running_config.as_dict())
+    of_the_speed_alone = presets.matching("rainbow", {"speed": 0.5})
+    of_no_setting = presets.matching("rainbow", {})
+
+    assert of_the_running_effect is not None
+    assert of_the_running_effect.id == "slow"
+    assert of_the_speed_alone is not None
+    assert of_the_speed_alone.id == "slow"
+    assert of_no_setting is not None
+    assert of_no_setting.id == "reset"
+
+
+def test_no_preset_matches_an_effect_type_that_is_gone(
+    presets: PresetManager,
+) -> None:
+    assert presets.matching("nosuchtype", {"speed": 1}) is None
+
+
 def test_apply_starts_the_effect_with_the_presets_settings(
     ledfx: MagicMock, presets: PresetManager
 ) -> None:

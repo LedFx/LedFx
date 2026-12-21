@@ -101,19 +101,15 @@ class PresetManager:
     def matching(
         self, effect_type: str, settings: Mapping[str, object]
     ) -> ListedPreset | None:
-        """The first preset of effect_type that has these settings, or None. No
-        preset matches a type that isn't registered: a stored scene can name one
-        that is gone."""
+        """The first preset of effect_type that has these settings, or None.
+        A setting left out counts as its default. No preset matches a type that
+        isn't registered: a stored scene can name one that is gone."""
         if effect_type not in self._ledfx.effects.types():
             return None
+        defaults = generate_default_config(self._ledfx.effects, effect_type)
+        every_setting = _with_defaults(settings, defaults)
         for preset in self.presets_of(effect_type):
-            # v1-compat: a user preset is compared as it is stored.
-            compared = (
-                preset.config
-                if preset.builtin
-                else self._user_presets[effect_type][preset.id].config
-            )
-            if configs_match(compared, settings):
+            if configs_match(preset.config, every_setting):
                 return preset
         return None
 
