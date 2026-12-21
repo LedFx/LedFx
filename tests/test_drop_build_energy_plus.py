@@ -18,6 +18,7 @@ from tests.drop_pulse_helpers import (
     play,
     run,
 )
+from tests.test_drop_builds import _up_to_a_drop
 
 LOW_RISER = SongSection(SECTION_BREAKDOWN, 0.2, 0.1, False)
 
@@ -154,6 +155,17 @@ def test_late_in_a_build_nothing_counts_as_a_flash(
     assert most_flashes(late) <= 1  # the first frame, as it is counted from black
     moving = np.abs(np.diff(late.max(-1), axis=0)) > 2.5
     assert moving.mean() > 0.05
+
+
+def test_a_low_riser_at_171_bpm_leaves_the_drop_its_kicks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With this style, a drop landing here lost a kick until Drop Pulse gave the
+    style no flash from half way into a build (RIPE)."""
+    _, drop, kicks = _up_to_a_drop(monkeypatch, "energy_plus", 171, 5, 0.1)
+    level = drop.max(-1).mean(1)
+    peaks = [level[k:][:6].max() for k in kicks[1:4]]
+    assert min(peaks) > 0.7 * max(peaks)
 
 
 def test_between_jumps_a_hit_runs_out_through_the_bars(
