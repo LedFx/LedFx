@@ -457,6 +457,59 @@ async def test_streamed_cover_stays_until_the_channel_replaces_it(
         download.assert_not_called()
 
 
+def encoded(image_format: str, width: int = 8, height: int = 8) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), "teal").save(buf, format=image_format)
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("frame", "shown"),
+    [
+        pytest.param(encoded("JPEG"), True, id="jpeg"),
+        pytest.param(encoded("PNG", 512, 512), True, id="largest"),
+        pytest.param(encoded("PNG", 513, 8), False, id="too wide"),
+        pytest.param(encoded("PNG", 8, 513), False, id="too high"),
+        pytest.param(encoded("GIF"), False, id="gif"),
+        pytest.param(encoded("WEBP"), False, id="webp"),
+        pytest.param(encoded("BMP"), False, id="bmp"),
+    ],
+)
+def test_only_the_covers_ledfx_asked_for_are_shown(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    tmp_path: Path,
+    frame: bytes,
+    shown: bool,
+) -> None:
+    """The client asks for a JPEG of 512 x 512 at most."""
+    ledfx.config_dir = str(tmp_path)
+
+    provider.on_artwork(0, frame)
+
+    assert (ledfx.now_playing.get_current().artwork is not None) == shown
+
+
+@pytest.mark.parametrize("too_long", [False, True])
+def test_a_frame_over_the_size_limit_is_dropped(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    too_long: bool,
+) -> None:
+    ledfx.config_dir = str(tmp_path)
+    frame = encoded("PNG")
+    monkeypatch.setattr(
+        "ledfx.nowplaying.providers.sendspin.MAX_IMAGE_SIZE_BYTES",
+        len(frame) - too_long,
+    )
+
+    provider.on_artwork(0, frame)
+
+    assert (ledfx.now_playing.get_current().artwork is None) == too_long
+
+
 async def test_a_stop_does_not_wait_for_a_cover_server(
     provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
 ) -> None:
@@ -964,10 +1017,15 @@ async def test_clear_revokes_prepared_cover(
         source: str, data: bytes, mime: str
     ) -> PreparedArtwork | None:
         cover = prepare(source, data, mime)
+        cleared = threading.Event()
         if disconnect:
             loop.call_soon_threadsafe(provider.clear)
         else:
             loop.call_soon_threadsafe(provider.on_artwork, 0, b"")
+        # From Python 3.14 on, awaiting a thread that has already finished
+        # goes on at once, ahead of what the thread queued on the loop.
+        loop.call_soon_threadsafe(cleared.set)
+        assert cleared.wait(5)
         return cover
 
     provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="A")))

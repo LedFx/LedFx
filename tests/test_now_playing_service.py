@@ -1,5 +1,6 @@
 """Unit tests for the Now Playing Service (Phase 1 + Phase 3 events + Phase 5 artwork + Phase 6 gradient application + Phase 7 configuration)."""
 
+import asyncio
 import errno
 import io
 import ipaddress
@@ -14,7 +15,7 @@ from PIL import Image
 from pydantic import ValidationError
 
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import Preset
+from ledfx.configuration.models import GlobalEffectUpdate, Preset
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
@@ -360,6 +361,27 @@ class TestNowPlayingServiceSetArtworkBytes:
         assert image == (None, None)
         assert time.monotonic() - started < 3
         assert "Not done within 0.3 s" in caplog.text
+
+    @pytest.mark.parametrize(
+        ("active", "early", "published"),
+        [
+            ("sendspin", "mpris", False),
+            ("mpris", "smtc", False),
+            ("mpris", "sendspin", True),
+        ],
+    )
+    def test_an_early_cover_takes_over_only_from_a_lesser_source(
+        self, service: NowPlayingService, active: str, early: str, published: bool
+    ) -> None:
+        service.set_metadata(active, TrackMetadata(source_id=active, title="A"))
+        prepared = service.prepare_artwork(early, _make_test_png(), "image/png")
+        assert prepared is not None
+
+        assert service.publish_artwork(prepared, activate=True) is published
+
+        state = service.get_current()
+        assert state.active_source_id == (early if published else active)
+        assert (state.artwork is not None) == published
 
     def test_a_start_removes_what_a_killed_ledfx_left(
         self, service: NowPlayingService, ledfx: _DummyLedFx
@@ -907,6 +929,21 @@ class TestApplyGradientToVirtuals:
         assert (pixels == eff.get_gradient()).all()
         assert eff.config.as_dict()["gradient"] == before
         ledfx_with_virtuals.config_store.request_save.assert_not_called()
+
+    async def test_settings_are_written_on_the_loop_only(
+        self, ledfx_with_virtuals: MagicMock
+    ) -> None:
+        core = ledfx_with_virtuals
+        eff = _start(core, BIRD, "gradient")
+        before = eff.config.as_dict()["gradient"]
+        core.loop = asyncio.get_running_loop()
+        update = GlobalEffectUpdate(gradient=GRADIENT)
+
+        with pytest.raises(RuntimeError, match="event loop thread"):
+            await asyncio.to_thread(core.virtuals.apply_global_config, update)
+
+        assert eff.config.as_dict()["gradient"] == before
+        assert core.virtuals.apply_global_config(update).updated == 1
 
     def test_a_bad_gradient_is_logged_not_raised(
         self, service_v, ledfx_with_virtuals, caplog
