@@ -9,7 +9,6 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
 from ledfx.configuration.presets import (
     PresetCategory,
-    configs_match,
     preset_category,
 )
 from ledfx.errors import Conflict, NotFound
@@ -56,8 +55,8 @@ class VirtualPresetsEndpoint(RestEndpoint):
         presets = self._ledfx.presets.presets_of(effect_id)
         shown = v1_presets(presets)
         for preset in presets:
-            shown[v1_category(preset)][preset.id]["active"] = configs_match(
-                preset.config, running_config
+            shown[v1_category(preset)][preset.id]["active"] = preset.is_shown_by(
+                running_config
             )
 
         response = {

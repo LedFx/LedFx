@@ -6,13 +6,14 @@ from typing import TYPE_CHECKING
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
+from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.presets import (
     RESET_PRESET_ID,
     PresetCategory,
     configs_match,
     resolve_preset,
 )
-from ledfx.errors import NotFound, ensure_writable
+from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.names import (
     NAME_IN_BODY,
     NameInUse,
@@ -33,10 +34,16 @@ class ListedPreset:
     """A preset of an effect type, with every setting of the type: those the
     preset leaves out have their defaults."""
 
+    effect_type: str
     id: str
     name: str
     builtin: bool
     config: dict[str, object]
+
+    def is_shown_by(self, settings: Mapping[str, object] | PluginConfig) -> bool:
+        """Whether an effect of this type with these settings looks as the
+        preset does: the settings that only the UI uses don't count."""
+        return configs_match(self.config, settings)
 
 
 def _with_defaults(
@@ -78,11 +85,17 @@ class PresetManager:
 
     def presets_of(self, effect_type: str) -> list[ListedPreset]:
         """Every preset of a registered effect type: the built-in ones, of which
-        "reset" (the type's defaults) is the first, then the user's."""
+        "reset" (the type's defaults) is the first, then the user's.
+
+        Raises NotFound for a type that isn't registered."""
+        self.ensure_effect_type(effect_type)
         defaults = generate_default_config(self._ledfx.effects, effect_type)
-        reset = ListedPreset(RESET_PRESET_ID, RESET_PRESET_ID, True, defaults)
+        reset = ListedPreset(
+            effect_type, RESET_PRESET_ID, RESET_PRESET_ID, True, defaults
+        )
         builtin = [
             ListedPreset(
+                effect_type,
                 preset_id,
                 preset["name"],
                 True,
@@ -92,11 +105,28 @@ class PresetManager:
         ]
         users = [
             ListedPreset(
-                preset_id, preset.name, False, _with_defaults(preset.config, defaults)
+                effect_type,
+                preset_id,
+                preset.name,
+                False,
+                _with_defaults(preset.config, defaults),
             )
             for preset_id, preset in self._user_presets.get(effect_type, {}).items()
         ]
         return [reset, *builtin, *users]
+
+    def get_or_raise(self, effect_type: str, preset_id: str) -> ListedPreset:
+        """One of presets_of(effect_type). Raises NotFound when there is no
+        such preset, or no such effect type."""
+        for preset in self.presets_of(effect_type):
+            if preset.id == preset_id:
+                return preset
+        raise NotFound("Preset", preset_id)
+
+    def ensure_effect_type(self, effect_type: str) -> None:
+        """Raise NotFound for an effect type that isn't registered."""
+        if effect_type not in self._ledfx.effects.types():
+            raise NotFound("Effect type", effect_type)
 
     def matching(
         self, effect_type: str, settings: Mapping[str, object]
@@ -109,7 +139,7 @@ class PresetManager:
         defaults = generate_default_config(self._ledfx.effects, effect_type)
         every_setting = _with_defaults(settings, defaults)
         for preset in self.presets_of(effect_type):
-            if configs_match(preset.config, every_setting):
+            if preset.is_shown_by(every_setting):
                 return preset
         return None
 
@@ -142,6 +172,29 @@ class PresetManager:
         effect_type, config = self._ledfx.virtuals.running_effect(virtual_id)
         return self.create_or_replace(effect_type, name, config.as_dict())
 
+    def create(
+        self, effect_type: str, name: str, settings: Mapping[str, object]
+    ) -> str:
+        """Store settings as a new user preset for effect_type, and save.
+        Returns its id.
+
+        Raises Invalid when the name is blank, Conflict when a preset has it or
+        the id made from it (see create_or_replace and
+        ensure_no_builtin_has_id_of), and ValidationError for a name the Preset
+        model refuses. Nothing is stored then."""
+        ensure_writable(self._ledfx)
+        self.ensure_no_builtin_has_id_of(effect_type, name)
+        return self._store_new(effect_type, Preset(name=name, config=dict(settings)))
+
+    def ensure_no_builtin_has_id_of(self, effect_type: str, name: str) -> None:
+        """Raise Conflict when a user preset called name would get the id of a
+        built-in preset. By its id alone, only the built-in one is found; v1
+        names the category too, and allows it."""
+        preset_id = generate_id(name)
+        for preset in self.presets_of(effect_type):
+            if preset.builtin and preset.id == preset_id:
+                raise NameInUse("preset", preset_id, preset.name, loc=NAME_IN_BODY)
+
     def create_or_replace(
         self, effect_type: str, name: str, settings: Mapping[str, object]
     ) -> str:
@@ -162,11 +215,18 @@ class PresetManager:
         preset_id = generate_id(name)
         held = self._user_presets.get(effect_type, {}).get(preset_id)
         if held is None or not keeps_its_name(held.name, name):
-            ensure_unique_name(
-                "preset", name, self._names(effect_type), loc=NAME_IN_BODY
-            )
-            if held is not None:
-                raise NameInUse("preset", preset_id, held.name, loc=NAME_IN_BODY)
+            return self._store_new(effect_type, preset)
+        self._user_presets[effect_type][preset_id] = preset
+        self._save()
+        return preset_id
+
+    def _store_new(self, effect_type: str, preset: Preset) -> str:
+        names = self._names(effect_type)
+        ensure_unique_name("preset", preset.name, names, loc=NAME_IN_BODY)
+        preset_id = generate_id(preset.name)
+        held = self._user_presets.get(effect_type, {}).get(preset_id)
+        if held is not None:
+            raise NameInUse("preset", preset_id, held.name, loc=NAME_IN_BODY)
         self._user_presets.setdefault(effect_type, {})[preset_id] = preset
         self._save()
         return preset_id
@@ -175,9 +235,10 @@ class PresetManager:
         """Give a user preset a new name, and save. Its id stays the same.
 
         Raises NotFound when there is no such preset, Invalid when the name
-        is blank, Conflict when another preset of effect_type has it
-        (ignoring case and surrounding spaces), and ValidationError for a
-        name the Preset model refuses (the name is then unchanged)."""
+        is blank, Conflict for a built-in preset or when another user preset
+        of effect_type has the name (ignoring case and surrounding spaces),
+        and ValidationError for a name the Preset model refuses (the name is
+        then unchanged)."""
         ensure_writable(self._ledfx)
         preset = self._user_preset_or_raise(effect_type, preset_id)
         ensure_unique_name(
@@ -196,7 +257,8 @@ class PresetManager:
         even when that was its last preset: v1 answers differently for an
         effect that never had presets.
 
-        Raises NotFound when there is no such preset."""
+        Raises NotFound when there is no such preset, and Conflict for a
+        built-in one."""
         ensure_writable(self._ledfx)
         self._user_preset_or_raise(effect_type, preset_id)
         with self._ledfx.config_store.transaction(virtuals=()):
@@ -210,9 +272,11 @@ class PresetManager:
 
     def _user_preset_or_raise(self, effect_type: str, preset_id: str) -> Preset:
         preset = self._user_presets.get(effect_type, {}).get(preset_id)
-        if preset is None:
-            raise NotFound("Preset", preset_id)
-        return preset
+        if preset is not None:
+            return preset
+        if self.resolve(effect_type, preset_id, "ledfx_presets") is not None:
+            raise Conflict(f"Preset '{preset_id}' is built-in and can't be changed")
+        raise NotFound("Preset", preset_id)
 
     def _save(self) -> None:
         self._ledfx.config_store.request_save()
