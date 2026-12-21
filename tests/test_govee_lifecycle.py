@@ -16,7 +16,7 @@ from ledfx.devices.govee import Govee, GoveeOutput
 from ledfx.devices.session_watch import SessionAnswer
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import reason_offline, settle
 
 STREAMING_ON = "uwABsQEK"
 STREAMING_OFF = "uwABsQAL"
@@ -200,7 +200,7 @@ async def test_a_govee_whose_frames_cannot_be_sent_is_reopened() -> None:
         await settle(device)
         # Lost: closed (its socket let go of, though streaming could not
         # be switched off), and offline while it reopens.
-        assert not device.online
+        assert reason_offline(device) == "LedFx could not send to it"
         assert sockets.shared.releases == 1
         await device.async_shutdown()
 

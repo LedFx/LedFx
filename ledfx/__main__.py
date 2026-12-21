@@ -375,6 +375,10 @@ def entry_point(icon=None):
         )
 
         exit_code = ledfx.start(open_ui=args.open_ui, pause_all=args.pause_all)
+        # Left open, each restart would keep the loop's sockets. A thread that
+        # outlives the stop (a hung driver's) posts with call_on_loop, which
+        # drops the call.
+        ledfx.loop.close()
 
     if icon:
         icon.stop()

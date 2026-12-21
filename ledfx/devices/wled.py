@@ -36,8 +36,9 @@ from ledfx.devices.udp import (
     check_udp_realtime_config,
     udp_realtime_sender,
 )
+from ledfx.errors import RefusedConfig
 from ledfx.events import DeviceGeometryChangedEvent
-from ledfx.utils import WLED
+from ledfx.utils import WLED, WLEDNoAnswer, WLEDRefused
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -333,16 +334,33 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             wled_config = await wled.get_config()
             led_count = wled_config["leds"]["count"]
             rgbw = wled_config["leds"]["rgbw"]
-        except (ValueError, KeyError, TypeError) as error:
-            # WLED._wled_request reports a failed request as ValueError; a
-            # reply without the LED info is a KeyError, and one of the
-            # wrong shape a TypeError. Not ready, not a bug: the probe is
-            # retried with backoff.
+        # None of these is a bug: the probe is retried with backoff.
+        except WLEDNoAnswer as error:
             raise OutputNotReady(f"probing it failed: {error}") from error
+        except WLEDRefused as error:
+            raise OutputNotReady(
+                f"probing it failed: {error}",
+                told="The WLED refused LedFx's request",
+            ) from error
+        except RefusedConfig as error:
+            raise OutputNotReady(
+                f"probing it failed: {error}",
+                told="What answers at this address is not a WLED",
+            ) from error
+        except (ValueError, KeyError, TypeError) as error:
+            # Not JSON, without the LED info (KeyError), or of the wrong
+            # shape (TypeError).
+            raise OutputNotReady(
+                f"probing it failed: {error}",
+                told="LedFx could not read the WLED's answer",
+            ) from error
         if type(led_count) is not int or led_count < 1:
             # A device still starting up can report no LEDs. Keep the
             # stored count, and probe again with backoff.
-            raise OutputNotReady(f"probing it failed: it reported {led_count!r} LEDs")
+            raise OutputNotReady(
+                f"probing it failed: it reported {led_count!r} LEDs",
+                told="The WLED reports no LEDs",
+            )
         with self.device_lock:
             if not preparation.is_current():
                 raise OutputNotReady("superseded while probing")

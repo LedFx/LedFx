@@ -36,6 +36,7 @@ from PIL import Image
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.fsutil import fsync_directory
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.utilities.gradient_extraction import extract_gradient_metadata
 from ledfx.utilities.image_utils import get_image_metadata
 from ledfx.utilities.security_utils import (
@@ -995,6 +996,7 @@ class Assets:
 
     def say_changed(self, path: str, change: ResourceChange = "changed") -> None:
         """Tell the pages. For who stored the image with save_asset() itself."""
+        assert_loop_thread(self._ledfx.loop)
         # As save_asset() stores it, and list_assets() names it.
         listed_path = posixpath.normpath(path.strip().replace("\\", "/"))
         self._ledfx.events.fire_event(

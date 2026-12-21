@@ -24,7 +24,7 @@ from ledfx.devices.twinkly_squares import (
 )
 from ledfx.events import DeviceGeometryChangedEvent
 from tests.test_utilities.device_context import device_context, device_context_parts
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import reason_offline, settle
 from tests.test_utilities.fake_twinkly import FakeTwinkly, FakeUDPClients
 
 
@@ -279,6 +279,24 @@ async def test_a_layout_changed_while_output_was_off_is_read_when_it_resumes(
     # Its frames are gathered for the new layout.
     device.flush(np.zeros((8, 3), dtype=np.uint8))
     assert device.online and udp_clients.made[-1].sent
+    await device.async_shutdown()
+
+
+async def test_a_layout_with_two_leds_in_one_place_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def two_leds_in_one_place(destination: str) -> NDArray[np.float32]:
+        return np.array([[0, 0], [0, 0], [1, 1]], dtype=np.float32)
+
+    monkeypatch.setattr(
+        "ledfx.devices.twinkly_squares.read_led_coordinates", two_leds_in_one_place
+    )
+    device = squares(monkeypatch)
+    device.activate()
+    await settle(device)
+    assert reason_offline(device) == (
+        "LedFx can't use the LED layout that the Twinkly reports"
+    )
     await device.async_shutdown()
 
 

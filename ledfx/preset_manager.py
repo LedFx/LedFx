@@ -15,6 +15,7 @@ from ledfx.configuration.presets import (
 )
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import (
     NAME_IN_BODY,
     NameInUse,
@@ -163,6 +164,7 @@ class PresetManager:
         Raises NotFound when there is no such preset (see resolve),
         ValidationError when effect_type refuses its settings, and what
         VirtualManager.set_effect raises. Nothing starts then."""
+        assert_loop_thread(self._ledfx.loop)
         settings = self.resolve(effect_type, preset_id, category)
         if settings is None:
             raise NotFound("Preset", preset_id)
@@ -177,6 +179,7 @@ class PresetManager:
         called name, as create_or_replace does. Returns the id.
 
         Raises Conflict when no effect runs."""
+        assert_loop_thread(self._ledfx.loop)
         effect_type, config = self._ledfx.virtuals.running_effect_as_stored(virtual_id)
         return self.create_or_replace(effect_type, name, config.as_dict())
 
@@ -190,6 +193,7 @@ class PresetManager:
         the id made from it (see create_or_replace and
         ensure_no_builtin_has_id_of), and ValidationError for a name the Preset
         model refuses. Nothing is stored then."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self.ensure_no_builtin_has_id_of(effect_type, name)
         return self._store_new(effect_type, Preset(name=name, config=dict(settings)))
@@ -218,6 +222,7 @@ class PresetManager:
         refused too: once "my-rainbow" is renamed "Calm", saving "Calm"
         would make a second "Calm" at "calm". Raises ValidationError for a
         name the Preset model refuses. Nothing is stored when it raises."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         preset = Preset(name=name, config=dict(settings))
         preset_id = generate_id(name)
@@ -256,6 +261,7 @@ class PresetManager:
         of effect_type has the name (ignoring case and surrounding spaces),
         and ValidationError for a name the Preset model refuses (the name is
         then unchanged)."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         preset = self._user_preset_or_raise(effect_type, preset_id)
         ensure_unique_name(
@@ -279,6 +285,7 @@ class PresetManager:
 
         Raises NotFound when there is no such preset, and Conflict for a
         built-in one."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self._user_preset_or_raise(effect_type, preset_id)
         with self._ledfx.config_store.transaction(virtuals=()):

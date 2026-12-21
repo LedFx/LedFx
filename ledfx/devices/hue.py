@@ -151,11 +151,25 @@ class LinkButtonNotPressed(NotPaired, ValueError):
 class HueRejected(Exception):
     """The bridge refused a request: credentials it does not accept (HTTP
     401 or 403), or a zone action it answered with errors. The same
-    request cannot succeed until the config changes."""
+    request cannot succeed until the config changes. told is for people
+    (OutputError)."""
+
+    def __init__(self, message: str, *, told: str) -> None:
+        super().__init__(message)
+        self.told = told
 
 
 class HueZoneActionRejected(HueRejected):
     """The bridge answered a zone action with errors."""
+
+
+class HueAppNeeded(ValueError):
+    """Something on the bridge that the user has to put right in the Hue
+    app. told is for people (OutputError)."""
+
+    def __init__(self, message: str, *, told: str) -> None:
+        super().__init__(message)
+        self.told = told
 
 
 class HueBusy(Exception):
@@ -473,7 +487,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 allow_redirects=False,
             )
             if response.status_code in (401, 403):
-                raise HueRejected("Hue bridge refused the credentials")
+                raise HueRejected(
+                    "Hue bridge refused the credentials",
+                    told="The Hue bridge does not accept LedFx's login",
+                )
             response.raise_for_status()
             if not 200 <= response.status_code < 300:
                 raise ConnectionError("Hue HTTPS request rejected")
@@ -518,7 +535,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
             # A reply Hue cannot use: as if the bridge did not answer.
             raise ConnectionError("Hue zone action reply unexpected") from None
         if errors:
-            raise HueZoneActionRejected("Hue zone action rejected")
+            raise HueZoneActionRejected(
+                "Hue zone action rejected",
+                told="The Hue bridge refused to start the entertainment zone",
+            )
 
     def _start_zone_sync(self, lease: HueZoneLease) -> None:
         """Start a zone. Raises HueBusy if the bridge refuses while another
@@ -598,11 +618,14 @@ class HueDevice(NetworkedDevice[HueOutput]):
         with self.device_lock:
             settings = self._control_settings()
         if settings.username is None:
-            raise OutputUnsupported("Hue is not paired with its bridge")
+            raise OutputUnsupported(
+                "Hue is not paired with its bridge",
+                told="It is not paired with the Hue bridge",
+            )
         try:
             zone = await self._run_blocking(self._discover_zone, settings)
-        except HueRejected as rejection:
-            raise OutputUnsupported(str(rejection)) from None
+        except (HueRejected, HueAppNeeded) as error:
+            raise OutputUnsupported(str(error), told=error.told) from None
         except ValueError as problem:
             # Messages written here, with no credential in them.
             raise OutputUnsupported(str(problem)) from None
@@ -667,7 +690,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
             except (ValueError, TypeError):
                 # Until pairing stores the credentials and the zone. The
                 # error can quote a credential: never interpolate it.
-                raise OutputUnsupported("Hue is not paired with its bridge") from None
+                raise OutputUnsupported(
+                    "Hue is not paired with its bridge",
+                    told="It is not paired with the Hue bridge",
+                ) from None
         lease = HueZoneLease(settings, shared_zone(settings))
         sender: HueSender | None = None
         try:
@@ -685,12 +711,14 @@ class HueDevice(NetworkedDevice[HueOutput]):
             finally:
                 with self.device_lock:
                     self._connecting = None
-        except HueRejected as rejection:
+        except HueRejected as error:
             await self._stop_session(lease, sender)
-            raise OutputUnsupported(str(rejection)) from None
+            raise OutputUnsupported(str(error), told=error.told) from None
         except HueBusy as busy:
             await self._stop_session(lease, sender)
-            raise OutputNotReady(str(busy)) from None
+            raise OutputNotReady(
+                str(busy), told="Another app streams to the Hue bridge"
+            ) from None
         except (OSError, ConnectionError, TimeoutError):
             await self._stop_session(lease, sender)
             # Native and HTTPS errors can carry credentials.
@@ -838,7 +866,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
     def _check_hue_bridge(self, settings: HueControlSettings) -> None:
         response, _ = self._control_request(settings, "GET", "api/config")
         if int(_text(_object(response).get("swversion"))) < 1948086000:
-            raise ValueError("Update the Hue Bridge firmware using the Hue App")
+            raise HueAppNeeded(
+                "Update the Hue Bridge firmware using the Hue App",
+                told="The Hue bridge's firmware is too old. Update it in the Hue app",
+            )
 
     def _discover(self, settings: HueControlSettings) -> HueZone:
         response, _ = self._control_request(
@@ -857,8 +888,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
             None,
         )
         if group is None:
-            raise ValueError(
-                "Set up the requested Hue Entertainment zone in the Hue App"
+            raise HueAppNeeded(
+                "Set up the requested Hue Entertainment zone in the Hue App",
+                told="The Hue bridge has no entertainment zone with this name. "
+                "Set it up in the Hue app",
             )
         identifier = _text(group.get("id"))
         response, _ = self._control_request(

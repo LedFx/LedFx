@@ -140,9 +140,24 @@ constraint-dependencies = [
 ]
 
 [tool.ruff.lint]
-# ruff's defaults, plus: no f-strings in logging calls (format lazily).
+# ruff's defaults, plus: no f-strings in logging calls (format lazily), and no
+# blocking call in a coroutine (docs/developer/threading_model.md).
 # Pre-existing violations are baselined with `# noqa`; fix them as you go.
-extend-select = ["G004"]
+extend-select = [
+    "G004",
+    "ASYNC210", # an HTTP request
+    "ASYNC212",
+    "ASYNC220", # a process
+    "ASYNC221",
+    "ASYNC222",
+    "ASYNC230", # a file
+    "ASYNC240", # os.path and pathlib
+    "ASYNC250", # input()
+    "ASYNC251", # time.sleep()
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ASYNC240"] # nothing waits for a test's own loop
 
 [tool.pyrefly]
 # Require complete annotations and reject unsafe uses of Any.

@@ -22,6 +22,7 @@ from ledfx.events import (
     SceneDeletedEvent,
     SceneNamesChangedEvent,
 )
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import (
     NAME_IN_BODY,
     ensure_unique_name,
@@ -100,6 +101,7 @@ class SceneManager:
         Raises Invalid when the name is blank, and Conflict when another
         scene has it, ignoring case and surrounding spaces; nothing is
         stored then."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self._check_name(scene.name)
         name_id = generate_id(scene.name)
@@ -120,6 +122,7 @@ class SceneManager:
         Raises NotFound when there is no such scene, Invalid when the new
         definition takes the name away, and Conflict when it takes another
         scene's name."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         replaced_scene = self.get_or_raise(scene_id)
         self._check_name(scene.name, renamed_id=scene_id)
@@ -136,6 +139,7 @@ class SceneManager:
         Raises NotFound when there is no such scene, Invalid when the name
         is blank, Conflict when another scene has it, and ValidationError
         for a name the Scene model refuses (the name is then unchanged)."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         scene = self.get_or_raise(scene_id)
         # The model checks the name on a copy first, so a value it refuses
@@ -205,6 +209,7 @@ class SceneManager:
         virtual that is gone, and of one the scene ignores.
 
         Raises NotFound when there is no such scene or virtual."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         scene = self.get_or_raise(scene_id)
         if virtual_ids is not None:
@@ -232,6 +237,7 @@ class SceneManager:
 
     def activate_in(self, scene_id: str, delay: float) -> None:
         """Activate a scene after delay seconds, replacing any pending one."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self.cancel_pending(scene_id)
         self._pending[scene_id] = self._ledfx.loop.call_later(
@@ -248,6 +254,7 @@ class SceneManager:
 
     def cancel_pending(self, scene_id: str) -> None:
         """Cancel a delayed activation of scene_id, if there is one."""
+        assert_loop_thread(self._ledfx.loop)
         if handle := self._pending.pop(scene_id, None):
             handle.cancel()
 
@@ -270,6 +277,7 @@ class SceneManager:
                      virtual effects or requesting configuration saves.
             strict: Return False if any scene entry cannot be applied.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         if scene_id not in self._scenes:
             _LOGGER.error("No scene found with id: %s", scene_id)
@@ -284,6 +292,7 @@ class SceneManager:
         virtual that could not be set; the others are.
 
         Raises NotFound when there is no such scene."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         scene = self.get_or_raise(scene_id)
         self.cancel_pending(scene_id)
@@ -417,6 +426,7 @@ class SceneManager:
 
     def deactivate(self, scene_id: str) -> bool:
         """Clear the effect of each virtual that the scene sets."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self.cancel_pending(scene_id)
         scene = self.get(scene_id)
@@ -494,6 +504,7 @@ class SceneManager:
         effect settings of other entries that name it, which go back to
         their defaults. Does not save: the VirtualManager, which calls this
         while it deletes the virtual, does."""
+        assert_loop_thread(self._ledfx.loop)
         for scene_id, scene in self._scenes.items():
             changed = scene.virtuals.pop(virtual_id, None) is not None
             for scene_virtual in scene.virtuals.values():

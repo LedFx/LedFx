@@ -337,7 +337,10 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             perm = self.build_twinkly_perm(coords_xy, width, height, flip_y=True)
         except ValueError as error:
             # Probing again finds the same layout: wait for a config change.
-            raise OutputUnsupported(str(error)) from error
+            raise OutputUnsupported(
+                str(error),
+                told="LedFx can't use the LED layout that the Twinkly reports",
+            ) from error
         gather = RGBGather(tuple(int(index) for index in perm))
         return TwinklyLayout(len(coords_xy), width, height, gather)
 

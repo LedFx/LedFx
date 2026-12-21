@@ -57,6 +57,7 @@ from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import LedFxError, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.integrations import Integration
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.trouble import TroubleCode
 from ledfx.utils import get_local_ip
 
@@ -553,6 +554,7 @@ class DMXInput(Integration):
 
     def add_mapping(self, stored: dict[str, object]) -> None:
         """Raises ValidationError when LedFx can't use it."""
+        assert_loop_thread(self._ledfx.loop)
         mapping = _Mapping(stored, mapping_settings(stored))
         with telling_what_dmx_maps(self._ledfx):
             self._mappings.append(mapping)
@@ -560,6 +562,7 @@ class DMXInput(Integration):
     def replace_mapping(self, index: int, stored: dict[str, object]) -> None:
         """Put another mapping in the place of one, which lets go of its
         lights. Raises ValidationError when LedFx can't use the new one."""
+        assert_loop_thread(self._ledfx.loop)
         replacement = _Mapping(stored, mapping_settings(stored))
         self._release_mapping(self._mappings[index])
         with telling_what_dmx_maps(self._ledfx):
@@ -567,6 +570,7 @@ class DMXInput(Integration):
 
     def delete_mapping(self, index: int) -> None:
         """Remove a mapping, which lets go of its lights."""
+        assert_loop_thread(self._ledfx.loop)
         with telling_what_dmx_maps(self._ledfx):
             mapping = self._mappings.pop(index)
         self._release_mapping(mapping)
@@ -609,6 +613,7 @@ class DMXInput(Integration):
         stale-stream timeout. Unpausing needs no special action: the next
         DMX tick re-engages mappings naturally. Raises SafeMode.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         if paused == self._paused:
             return

@@ -9,6 +9,7 @@ from ledfx.configuration.models import SendspinServerConfig
 from ledfx.effects.audio import NetworkSourceKind
 from ledfx.errors import Invalid
 from ledfx.events import Resource
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.network_audio_servers import NetworkAudioServers
 from ledfx.sendspin.config import DEFAULT_CLIENT_NAME, validate_sendspin_server_url
 
@@ -31,6 +32,7 @@ class SendspinServers(NetworkAudioServers[SendspinServerConfig]):
         """Add a server and return its id, which it gets from name. Raises
         Invalid for a url that can't be a server's, InUse when a server
         has that id, and ValidationError for a value of another type."""
+        assert_loop_thread(self._ledfx.loop)
         settings = {"server_url": _checked_url(server_url), "client_name": client_name}
         server_id = self._free_id(name)
         self._store_new(server_id, SendspinServerConfig.model_validate(settings))
@@ -40,6 +42,7 @@ class SendspinServers(NetworkAudioServers[SendspinServerConfig]):
         """Change a server's settings: those in changes, by name. An open
         stream of the server starts again with them. Raises NotFound, and
         what add does for a bad value."""
+        assert_loop_thread(self._ledfx.loop)
         old = self.get_or_raise(server_id)
         settings = {**old.model_dump(), **changes}
         if "server_url" in changes:

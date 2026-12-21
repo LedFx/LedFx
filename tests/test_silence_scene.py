@@ -6,6 +6,7 @@ import json
 import threading
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
+from operator import methodcaller
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -1973,3 +1974,27 @@ async def test_unavailable_scene_does_not_create_a_recovery_journal(
 
     assert controller.state == "normal"
     assert not journal_path.exists()
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        methodcaller("report_volume", 1.0),
+        methodcaller("report_source_silence", "paused"),
+        methodcaller("report_source_active", "resumed"),
+        methodcaller("report_source_unknown", "started"),
+    ],
+    ids=["volume", "silence", "active", "unknown"],
+)
+def test_a_report_while_the_loop_closes_is_dropped(
+    tmp_path: Path, report: Callable[[SilenceSceneController], None]
+) -> None:
+    """The audio callback asks whether the loop runs, and then it closes."""
+    core = fake_ledfx()
+    core.config_dir = str(tmp_path)
+    core.loop.is_running.return_value = True
+    core.loop.call_soon_threadsafe.side_effect = RuntimeError("Event loop is closed")
+
+    report(SilenceSceneController(core))
+
+    core.loop.call_soon_threadsafe.assert_called_once()

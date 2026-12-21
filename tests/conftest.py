@@ -20,6 +20,7 @@ from lifx_emulator.devices import DeviceManager
 from lifx_emulator.factories import create_device
 from lifx_emulator.repositories import DeviceRepository
 
+from ledfx.loop_thread import raise_off_the_loop
 from tests.test_definitions.all_effects import get_ledfx_effects
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
 from tests.test_utilities import audio_input_guard, loopback_guard
@@ -42,6 +43,9 @@ os.environ[RECORD_VARIABLE] = _refusals_path
 _refusals = Refusals(Path(_refusals_path))
 loopback_guard.install()
 audio_input_guard.install()
+
+# A call off the event loop fails the test, where users get a log line.
+raise_off_the_loop()
 
 # The live LedFx child process, and where its stdout and stderr go
 ledfx: subprocess.Popen[bytes] | None = None
@@ -288,6 +292,14 @@ def leaves_no_app_behind() -> Iterator[None]:
     """Runs after the test's own fixtures have closed their clients."""
     yield
     forget_finished_apps()
+
+
+@pytest.fixture(autouse=True)
+def nothing_is_frozen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A started LedFx freezes its whole process for the garbage collector.
+    This one also holds what thousands of tests left behind: collecting that
+    first takes seconds, and frozen it would stay."""
+    monkeypatch.setattr("ledfx.core.freeze_what_stays", lambda: None)
 
 
 @pytest.fixture

@@ -21,5 +21,8 @@ if __name__ == "__main__":
     # Before LedFx's modules import the name.
     zeroconf.asyncio.AsyncZeroconf = LoopbackZeroconf
     from ledfx.__main__ import main
+    from ledfx.loop_thread import raise_off_the_loop
+
+    raise_off_the_loop()
 
     sys.exit(main())

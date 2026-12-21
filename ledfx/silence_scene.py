@@ -27,6 +27,7 @@ from ledfx.events import (
     SilenceSceneExitedEvent,
 )
 from ledfx.fsutil import fsync_directory, write_atomically
+from ledfx.loop_thread import call_on_loop
 from ledfx.playlists import CheckpointRefused, PlaylistRecoveryCheckpoint
 from ledfx.scenes import sets_its_virtual
 from ledfx.temporary_effects import PreviousEffect
@@ -233,7 +234,7 @@ class SilenceSceneController:
         self._last_reported_active = active
         loop = self._ledfx.loop
         if loop.is_running():
-            loop.call_soon_threadsafe(self._handle_activity, active, "audio")
+            call_on_loop(loop, self._handle_activity, active, "audio")
 
     def report_source_silence(self, reason: str) -> None:
         self._source_forced_silence = True
@@ -241,7 +242,7 @@ class SilenceSceneController:
         self._last_reason = reason
         loop = self._ledfx.loop
         if loop.is_running():
-            loop.call_soon_threadsafe(self._handle_activity, False, reason)
+            call_on_loop(loop, self._handle_activity, False, reason)
 
     def report_source_active(self, reason: str) -> None:
         self._source_forced_silence = False
@@ -249,7 +250,7 @@ class SilenceSceneController:
         self._last_reason = reason
         loop = self._ledfx.loop
         if loop.is_running():
-            loop.call_soon_threadsafe(self._handle_activity, True, reason)
+            call_on_loop(loop, self._handle_activity, True, reason)
 
     def report_source_unknown(self, reason: str) -> None:
         self._source_forced_silence = False
@@ -257,7 +258,7 @@ class SilenceSceneController:
         self._last_reason = reason
         loop = self._ledfx.loop
         if loop.is_running():
-            loop.call_soon_threadsafe(self._handle_activity, None, reason)
+            call_on_loop(loop, self._handle_activity, None, reason)
 
     def _handle_activity(self, active: bool | None, reason: str) -> None:
         if not self._monitoring:

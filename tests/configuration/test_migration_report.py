@@ -3,6 +3,7 @@ named by it, and served by the API (docs of the shapes: the endpoints)."""
 
 import errno
 import json
+import threading
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -14,12 +15,14 @@ from ledfx.api.info import InfoEndpoint
 from ledfx.api.migration_report import MigrationReportEndpoint
 from ledfx.api.migration_report_ack import MigrationReportAckEndpoint
 from ledfx.configuration import migrations
+from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     MIGRATIONS,
     ReportingStep,
 )
 from ledfx.configuration.migrations.new_ids import give_new_ids
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.configuration.store import ConfigStore
 from ledfx.ids import IdKind, is_id
@@ -196,7 +199,7 @@ def test_without_a_backup_config_json_stays_the_old_one(
     write_config(tmp_path, OLD)
     with monkeypatch.context() as broken:
         broken.setattr(
-            "ledfx.configuration.store.shutil.copyfile",
+            "ledfx.configuration.store.shutil.copyfileobj",
             MagicMock(side_effect=OSError("disk full")),
         )
         store = ConfigStore.load(str(tmp_path))
@@ -410,3 +413,23 @@ async def test_an_import_with_no_room_for_the_report_changes_nothing(
     assert response.status == 500
     assert config_on_disk(tmp_path) == before
     core.loop.call_soon_threadsafe.assert_not_called()
+
+
+async def test_an_import_writes_its_report_off_the_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    written_on: list[threading.Thread] = []
+
+    def record_thread(
+        config_dir: str, report: MigrationReport, from_version: int, backup: str | None
+    ) -> MigrationReportFile:
+        written_on.append(threading.current_thread())
+        return write_report(config_dir, report, from_version, backup)
+
+    monkeypatch.setattr("ledfx.settings.write_report", record_thread)
+    core = core_with(ConfigStore.load(str(tmp_path)))
+
+    await body_of(await ConfigEndpoint(core).post(import_of(OLD)))
+
+    assert len(written_on) == 1
+    assert written_on[0] is not threading.current_thread()

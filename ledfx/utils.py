@@ -44,6 +44,7 @@ from ledfx.color import LEDFX_GRADIENTS
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import RefusedConfig
 from ledfx.libraries.cache import ImageCache
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import stored_name_and_id
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
@@ -198,6 +199,14 @@ WLED_ANSWER_LIMIT_S = 5.0
 WLED_ANSWER_LIMIT_BYTES = 1024 * 1024
 
 
+class WLEDNoAnswer(ValueError):
+    """The WLED did not answer, or not in time."""
+
+
+class WLEDRefused(ValueError):
+    """The WLED answered with an HTTP error."""
+
+
 class WLED:
     """
     A collection of WLED helper functions
@@ -231,7 +240,8 @@ class WLED:
         endpoint: str,
         timeout: float = 0.5,
     ) -> bytes:
-        """What the WLED answers. Raises ValueError if it does not, or refuses."""
+        """What the WLED answers. Raises WLEDNoAnswer if it does not, and
+        WLEDRefused if it refuses: both are ValueErrors."""
         url = f"http://{ip_address}/{endpoint}"
 
         try:
@@ -240,11 +250,11 @@ class WLED:
             # Without a cause: DeviceManager.add shows the text of an error
             # that has none.
             msg = f"WLED {ip_address}: Failed to connect"
-            raise ValueError(msg) from None
+            raise WLEDNoAnswer(msg) from None
 
         if status >= 400:
             msg = f"WLED {ip_address}: API Error - {status}"
-            raise ValueError(msg)
+            raise WLEDRefused(msg)
 
         return body
 
@@ -613,6 +623,7 @@ class RegistryLoader(Generic[RegistryObject]):
 
     def create(self, type, id=None, *args, **kwargs):
         """Loads and creates an object from the registry by type. If type is missing, logs a warning and returns None instead of raising."""
+        assert_loop_thread(self._ledfx.loop)
         if type not in self._cls.registry():
             _LOGGER.warning(
                 "Couldn't find '%s' in the %s registry. Skipping creation.",
@@ -723,6 +734,7 @@ class RegistryLoader(Generic[RegistryObject]):
         return config
 
     def destroy(self, id):
+        assert_loop_thread(self._ledfx.loop)
         if id not in self._objects:
             raise AttributeError(f"Object with id '{id}' does not exist.")
         del self._objects[id]

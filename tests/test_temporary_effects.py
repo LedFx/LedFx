@@ -677,10 +677,10 @@ def core_on_a_loop(
     with loop_running_in_another_thread() as running:
         core = fake_ledfx()
         core.loop = running.loop
-        install_virtuals(core)
-        seed_standard(core)
+        on_the_loop(running, lambda: install_virtuals(core))
+        on_the_loop(running, lambda: seed_standard(core))
         yield core, running
-        stop_virtuals(core)
+        on_the_loop(running, lambda: stop_virtuals(core))
 
 
 def read_running_on(core: MagicMock, virtual: Virtual) -> None:
@@ -763,11 +763,12 @@ def sendspin(
     test's thread stands for Sendspin's."""
     # Not installed everywhere: Sendspin needs Python 3.12.
     pytest.importorskip("aiosendspin", exc_type=ImportError)
-    core, _running = core_on_a_loop
+    core, running = core_on_a_loop
     monkeypatch.setattr(AudioInputSource, "_audio_stream_active", True)
     core.now_playing = NowPlayingService(core)
-    core.now_playing.update_config(
-        {"track_text": {"enabled": True, "virtual_ids": [BIRD], "duration": 30}}
+    track_text = {"enabled": True, "virtual_ids": [BIRD], "duration": 30}
+    on_the_loop(
+        running, lambda: core.now_playing.update_config({"track_text": track_text})
     )
     return SendspinNowPlayingProvider(core)
 

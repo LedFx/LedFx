@@ -8,10 +8,12 @@ library, so any LedFx module can use it without an import cycle.
 import asyncio
 import functools
 import logging
+import sys
 import threading
 from collections.abc import Awaitable, Callable, Coroutine
 from concurrent.futures import Future
 from contextlib import AbstractContextManager
+from types import CodeType
 from typing import TypeVar, TypeVarTuple
 
 _LOGGER = logging.getLogger(__name__)
@@ -24,6 +26,12 @@ _Failure = TypeVar("_Failure", bound=Exception)
 # a weak reference to a task, so these hold them until they are done.
 _tasks_in_flight: set[asyncio.Task[object]] = set()
 
+# Whether assert_loop_thread raises, or logs each place that calls off the loop.
+# The tests ask for the first; the second follows the running core's config.
+_raises = False
+_dev_mode = False
+_places_reported: set[tuple[str, int, CodeType]] = set()
+
 
 def on_loop_thread(loop: asyncio.AbstractEventLoop) -> bool:
     """Whether the caller is running inside ``loop`` (one of its callbacks
@@ -34,22 +42,53 @@ def on_loop_thread(loop: asyncio.AbstractEventLoop) -> bool:
         return False
 
 
+def raise_off_the_loop() -> None:
+    """From now on assert_loop_thread raises, so that the tests fail on the
+    mistake."""
+    global _raises
+    _raises = True
+
+
+def raise_off_the_loop_in_dev_mode(dev_mode: bool) -> None:
+    """In dev mode assert_loop_thread raises too, so that a developer sees the
+    mistake at once. Each core says it when it starts: a restart in the same
+    process can turn dev mode off."""
+    global _dev_mode
+    _dev_mode = dev_mode
+
+
 def assert_loop_thread(loop: asyncio.AbstractEventLoop | None) -> None:
-    """Raise RuntimeError if ``loop`` is running and the caller is not on it.
+    """Report the caller if ``loop`` is running and it is not on it.
 
     Put it first in a method documented as "loop only". It does nothing
     while no loop runs (``loop`` is None, not started yet, stopped or
     closed): at startup, at shutdown and in tests without a loop, the
     thread that owns the object is the only caller. Safe from any thread.
+
+    In the tests and in dev mode it raises RuntimeError.
+    For users it logs an error with the stack, once for each method and place
+    that calls it, and the call goes on: the change they asked for nearly
+    always works, and refusing it would be the greater harm.
     """
     if loop is None or not loop.is_running():
         return
     if on_loop_thread(loop):
         return
-    raise RuntimeError(
-        "This must run on the event loop thread, "
+    method = sys._getframe(1)
+    message = (
+        f"{method.f_code.co_qualname} must run on the event loop thread, "
         f"not on thread {threading.current_thread().name!r}"
     )
+    if _raises or _dev_mode:
+        raise RuntimeError(message)
+    caller = method.f_back
+    if caller is not None:
+        # With the method: an executor calls all its work from one line.
+        place = (caller.f_code.co_filename, caller.f_lineno, method.f_code)
+        if place in _places_reported:
+            return
+        _places_reported.add(place)
+    _LOGGER.error(message, stack_info=True)
 
 
 def off_the_loop(

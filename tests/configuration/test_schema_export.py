@@ -1,3 +1,4 @@
+import gc
 import json
 import pathlib
 from collections.abc import Callable
@@ -568,3 +569,19 @@ def test_read_only_does_not_leak_into_legacy() -> None:
 
     legacy = render_legacy_schema()
     assert not [n for n in _walk(legacy) if "readOnly" in n or "x-ledfx-readonly" in n]
+
+
+def test_a_second_legacy_schema_leaves_no_reference_cycles() -> None:
+    """Each cycle waits for the garbage collector, which stops every light."""
+
+    class Demo(BaseModel):
+        name: str = "strip"
+
+    first = legacy_schema(Demo)
+    gc.collect()
+    gc.disable()
+    try:
+        assert legacy_schema(Demo) == first
+        assert gc.collect() == 0
+    finally:
+        gc.enable()

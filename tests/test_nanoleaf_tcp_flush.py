@@ -24,7 +24,7 @@ from tests.test_utilities.device_context import (
     context_of_core,
     device_context_parts,
 )
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import reason_offline, settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_nanoleaf import (
     MOVED_ADDRESS,
@@ -175,6 +175,16 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
     with patch("ledfx.devices.nanoleaf.SHORT_REQUEST_TIMEOUT_S", 0.1):
         flush_on_a_render_thread(device, 9).join(2)
         await wait_until_offline(device)
+    assert (
+        reason_offline(device)
+        == {
+            "timeout": "The connection to 127.0.0.1 was lost",
+            "bad request": "The Nanoleaf refused what LedFx sent",
+            "redirect": "The Nanoleaf refused what LedFx sent",
+            "revoked token": "The Nanoleaf does not accept its auth token",
+            "dropped connection": "The connection to 127.0.0.1 was lost",
+        }[failure]
+    )
     # Still wanted: the output reopens with backoff.
     assert device.is_active()
     fired_events = context.events.fired

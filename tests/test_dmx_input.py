@@ -90,6 +90,7 @@ def _make_dmx_input(
     """
     ledfx = MagicMock()
     ledfx.config_store.read_only = False
+    ledfx.loop.is_running.return_value = False  # so the loop-only guards do nothing
     ledfx.virtuals.get.return_value = virtual
     # MagicMock()'s default attributes are truthy, so an un-configured
     # `is_dmx_paused()` would look "paused" to `_targets` and silently
@@ -292,6 +293,7 @@ def _make_venue_mapped_dmx_input(
     pause precedence can be exercised without real venue persistence."""
     ledfx = MagicMock()
     ledfx.config_store.read_only = False
+    ledfx.loop.is_running.return_value = False  # so the loop-only guards do nothing
     ledfx.virtuals.get.side_effect = virtuals_by_id.get
 
     venue = Venue(name="venue", virtual_ids=list(virtuals_by_id.keys()))

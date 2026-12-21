@@ -41,6 +41,7 @@ from ledfx.events import (
     ResourceChangedEvent,
     SongDetectedEvent,
 )
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.nowplaying.album_art.musicbrainz import MusicBrainzArtProvider
 from ledfx.nowplaying.album_art.resolver import AlbumArtResolver
 from ledfx.nowplaying.models import (
@@ -200,6 +201,7 @@ class NowPlayingService:
         Returns:
             True if a track change was detected, False otherwise.
         """
+        assert_loop_thread(self._ledfx.loop)
         now = time.time()
         metadata.updated_at = now
 
@@ -306,6 +308,7 @@ class NowPlayingService:
     def request_album_art_lookup(self, source_id: str) -> None:
         """Look the current track's cover up after all: its source is one of
         _SOURCES_WITH_OWN_ARTWORK, and the player had none."""
+        assert_loop_thread(self._ledfx.loop)
         metadata = self._state.metadata
         if source_id != self._state.active_source_id or metadata is None:
             return
@@ -313,6 +316,7 @@ class NowPlayingService:
 
     def cancel_album_art_lookup(self) -> None:
         """Stop looking: the player had the current track's cover after all."""
+        assert_loop_thread(self._ledfx.loop)
         self._art_resolver.cancel_pending()
 
     def set_artwork_url(
@@ -337,6 +341,7 @@ class NowPlayingService:
         Returns:
             True if artwork changed, False otherwise.
         """
+        assert_loop_thread(self._ledfx.loop)
         if source_id != self._state.active_source_id:
             return False
 
@@ -387,6 +392,7 @@ class NowPlayingService:
         Returns:
             True if artwork changed, False otherwise.
         """
+        assert_loop_thread(self._ledfx.loop)
         if source_id != self._state.active_source_id:
             return False
 
@@ -477,6 +483,7 @@ class NowPlayingService:
         self, prepared: PreparedArtwork, *, activate: bool = False
     ) -> bool:
         """Commit a prepared cover and notify consumers on the owning loop."""
+        assert_loop_thread(self._ledfx.loop)
         artwork = prepared.reference
         source_id = artwork.source_id
         try:
@@ -532,6 +539,7 @@ class NowPlayingService:
         Args:
             source_id: Provider identifier.
         """
+        assert_loop_thread(self._ledfx.loop)
         if self._state.active_source_id != source_id:
             return
         if self._state.artwork is None:
@@ -551,6 +559,7 @@ class NowPlayingService:
         Args:
             source_id: Provider identifier to clear.
         """
+        assert_loop_thread(self._ledfx.loop)
         if self._state.active_source_id == source_id:
             _LOGGER.info("Clearing Now Playing state for active source: %s", source_id)
             prev_variant = self._state.selected_gradient_variant
@@ -569,6 +578,7 @@ class NowPlayingService:
         somebody who turns a privacy switch off does not expect the last cover
         to stay. What a Sendspin server shows is not behind the switch, so it
         stays, with its cover."""
+        assert_loop_thread(self._ledfx.loop)
         active = self._state.active_source_id
         if active in _SWITCHED_SOURCES:
             self.clear(active)
@@ -630,6 +640,7 @@ class NowPlayingService:
 
     @gradient_enabled.setter
     def gradient_enabled(self, value: bool) -> None:
+        assert_loop_thread(self._ledfx.loop)
         self._gradient_enabled = bool(value)
 
     @property
@@ -639,6 +650,7 @@ class NowPlayingService:
 
     @gradient_virtual_ids.setter
     def gradient_virtual_ids(self, value: list[str]) -> None:
+        assert_loop_thread(self._ledfx.loop)
         self._gradient_virtual_ids = list(value)
 
     @property
@@ -662,6 +674,7 @@ class NowPlayingService:
         Raises:
             pydantic.ValidationError: If validation fails.
         """
+        assert_loop_thread(self._ledfx.loop)
         # Merge: new values override current, then validate
         merged = {**self._config}
         for section in ("gradient", "track_text", "album_art"):
@@ -718,6 +731,7 @@ class NowPlayingService:
         Returns:
             The number of effects successfully updated.
         """
+        assert_loop_thread(self._ledfx.loop)
         gradient_str = self._state.current_gradient
         if not gradient_str:
             return 0

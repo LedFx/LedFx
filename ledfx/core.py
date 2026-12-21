@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import logging
 import signal
 import uuid
@@ -34,7 +35,7 @@ from ledfx.events import (
 from ledfx.http_manager import HttpServer
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
-from ledfx.loop_thread import start_on_loop
+from ledfx.loop_thread import raise_off_the_loop_in_dev_mode, start_on_loop
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
@@ -67,6 +68,21 @@ INTEGRATIONS_CLOSE_SECONDS = 1.0
 
 if currently_frozen():
     warnings.filterwarnings("ignore")
+
+
+def freeze_what_stays() -> None:
+    """Take everything there is now out of the garbage collector's sight.
+
+    A full collection looks at every object it knows, and no thread runs
+    meanwhile. The modules, schemas and settings of a started LedFx are
+    hundreds of thousands of objects that stay until it stops: looking at
+    them stopped the lights for up to 180 ms, again and again.
+
+    An in-place restart leaves the LedFx before it, frozen, as garbage. So
+    this first makes everything collectable again, and collects."""
+    gc.unfreeze()
+    gc.collect()
+    gc.freeze()
 
 
 class LedFxCore:
@@ -104,6 +120,7 @@ class LedFxCore:
             backup_config_file(config_dir, "DELETE", move=True)
 
         self.config_store = ConfigStore.load(config_dir)
+        raise_off_the_loop_in_dev_mode(self.config.dev_mode)
         self.venues = VenueManager(self)
         self.migration_reports = MigrationReports(self)
         self.asset_work = AssetWork()
@@ -647,6 +664,8 @@ class LedFxCore:
             start_on_loop(self.loop, self.zeroconf.discover_wled_devices())
 
         start_on_loop(self.loop, self.integrations.activate_integrations())
+
+        freeze_what_stays()
 
         if self.ci_testing:
             # Frozen/Docker jobs must load and exercise the shipped extension.

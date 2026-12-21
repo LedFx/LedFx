@@ -100,7 +100,8 @@ class SessionWatch:
 
     async def _wait_until_forgotten(self) -> None:
         given_away = False
-        unanswered = 0
+        lost_in_a_row = 0
+        away = False
         # A whole period first, so that a device that forgets each time is not
         # opened again more often than that. Nor may a Govee be asked at once:
         # it can miss the command to stream when another follows on its heels.
@@ -108,14 +109,15 @@ class SessionWatch:
         while True:
             answer = await self._ask()
             if answer is SessionAnswer.NO_ANSWER:
-                unanswered += 1
+                lost_in_a_row += 1
+                away |= lost_in_a_row >= self._unanswered_when_away
                 paused |= await self._wait_while_streaming(ASK_AGAIN_S)
                 continue
             if answer is SessionAnswer.UNCLEAR:
-                # As if it had not been asked: what was seen before still holds.
+                # It is there, but whatever was seen before still holds.
+                lost_in_a_row = 0
                 paused |= await self._wait_while_streaming(CHECK_PERIOD_S)
                 continue
-            away = unanswered >= self._unanswered_when_away
             forgot = (
                 answer is SessionAnswer.FORGOT
                 or (answer is SessionAnswer.STOPPED and (away or paused))
@@ -127,16 +129,21 @@ class SessionWatch:
                 SessionAnswer.STREAMS,
                 SessionAnswer.MAY_STREAM,
             )
-            unanswered = 0
+            lost_in_a_row = 0
+            away = False
             paused = await self._wait_while_streaming(CHECK_PERIOD_S)
 
     async def _wait_while_streaming(self, seconds: float) -> bool:
-        """Wait seconds, and again until frames were sent meanwhile. Returns
-        whether it had to wait again."""
-        frames_before = self._frames_sent()
-        waited_again = False
+        """Wait seconds, and until frames are being sent. Returns whether
+        they stopped meanwhile: none was sent for ASK_AGAIN_S. Even the
+        slowest output gets 10 a second."""
+        looks_left = round(seconds / ASK_AGAIN_S)
+        paused = False
         while True:
-            await asyncio.sleep(seconds)
-            if self._frames_sent() != frames_before:
-                return waited_again
-            waited_again = True
+            frames_before = self._frames_sent()
+            await asyncio.sleep(ASK_AGAIN_S)
+            looks_left -= 1
+            if self._frames_sent() == frames_before:
+                paused = True
+            elif looks_left <= 0:
+                return paused
