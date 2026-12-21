@@ -406,7 +406,7 @@ class Melbank:
         self.common_filter = ExpFilter(alpha_decay=0.99, alpha_rise=0.01)
         self.diff_filter = ExpFilter(alpha_decay=0.15, alpha_rise=0.99)
 
-        # Gain mode's energies are raised to power_factor (127 at peak_isolation
+        # The gain path raises energies to power_factor (127 at peak_isolation
         # 0.99), which overflows for a band louder than this. They are measured
         # in a unit that keeps them below it: 1 until one is louder.
         self._energy_limit: float = 1e300 ** (1.0 / self.power_factor)
@@ -424,6 +424,22 @@ class Melbank:
             self.mel_gain.value *= (self._energy_unit / unit) ** self.power_factor
         self._energy_unit = unit
 
+    def _apply_gain(self, bands: np.ndarray, blocks: int) -> None:
+        """The gain path, in place: band energies to the peak_isolation power,
+        divided by the gain, which moves on by blocks."""
+        loudest = float(np.max(bands))
+        if loudest > self._energy_limit * self._energy_unit:
+            self._raise_energy_unit(2.0 * loudest / self._energy_limit)
+        bands /= self._energy_unit
+        np.power(bands, self.power_factor, out=bands)
+        gain = self.mel_gain.update(np.max(fast_blur_array(bands, sigma=1.0)), blocks)
+        # The gain is 0 only when every band is 0 (silence from the first
+        # frame, or for long enough that its decay underflows): leave them
+        # at 0 instead of dividing into NaN, which the smoothing filters
+        # would then keep for good.
+        if gain > 0:
+            bands /= gain
+
     def _setup_pcen(self, audio: object) -> None:
         """Build this melbank's PCEN."""
         self._pcen = aubio.pcen(self._config.samples, _hop_size(audio), MIC_RATE)
@@ -435,11 +451,7 @@ class Melbank:
         self._pcen_cap = np.array(
             PCEN_MAX_VALUE ** (1.0 / self.power_factor), dtype=np.float64
         )
-        # The same for the gain path: at peak_isolation 0.99 a loud tone's
-        # energy overflows, and the smoothing would keep the NaN for good.
-        self._gain_path_cap = np.array(
-            1e300 ** (1.0 / self.power_factor), dtype=np.float64
-        )
+        self._gain_path_buffer = np.zeros(self._config.samples, dtype=np.float64)
 
     def _normalize_pcen(
         self, pcen: aubio.pcen, energies: np.ndarray, filter_banks: np.ndarray
@@ -483,38 +495,12 @@ class Melbank:
             # volume beat reads (#2250). Each band takes the larger of PCEN
             # and the gain path below: loud bands read as they do with gain,
             # quiet bands and quiet passages keep PCEN's level.
-            # The gain moves on by the blocks passed, as in gain mode.
-            gain_path = np.power(
-                np.minimum(energies, self._gain_path_cap),
-                self.power_factor,
-                dtype=np.float64,
-            )
-            gain = self.mel_gain.update(
-                np.max(fast_blur_array(gain_path, sigma=1.0)), blocks
-            )
-            if gain > 0:
-                gain_path /= gain
-            np.maximum(filter_banks, gain_path, out=filter_banks)
+            self._gain_path_buffer[:] = energies
+            self._apply_gain(self._gain_path_buffer, blocks)
+            np.maximum(filter_banks, self._gain_path_buffer, out=filter_banks)
         else:
             filter_banks[:] = energies
-            loudest = float(np.max(filter_banks))
-            if loudest > self._energy_limit * self._energy_unit:
-                self._raise_energy_unit(2.0 * loudest / self._energy_limit)
-            filter_banks /= self._energy_unit
-            np.power(
-                filter_banks,
-                self.power_factor,
-                out=filter_banks,
-            )
-            gain = self.mel_gain.update(
-                np.max(fast_blur_array(filter_banks, sigma=1.0)), blocks
-            )
-            # The gain is 0 only when every band is 0 (silence from the first
-            # frame, or for long enough that its decay underflows): leave them
-            # at 0 instead of dividing into NaN, which the smoothing filters
-            # would then keep for good.
-            if gain > 0:
-                filter_banks /= gain
+            self._apply_gain(filter_banks, blocks)
 
         filter_banks[:] = self.mel_smoothing.update(filter_banks, blocks)
 

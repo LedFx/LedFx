@@ -1,4 +1,4 @@
-"""Gain mode at the highest peak_isolation: loud bands must not overflow.
+"""The gain path at the highest peak_isolation: loud bands must not overflow.
 
 peak_isolation 0.99 raises the band energies to the power 127, and the types
 whose bands are scaled to one height read energies in the hundreds on ordinary
@@ -10,12 +10,14 @@ import aubio
 import numpy as np
 import pytest
 
+from ledfx.effects import fast_blur_array
+from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import FFT_SIZE, Melbank
 
 OVERFLOWING_TYPES = ("mel", "htk", "triangle", "bark", "scott")
 
 
-def _melbank(coeffs_type: str) -> Melbank:
+def _melbank(coeffs_type: str, normalization: str = "gain") -> Melbank:
     return Melbank(
         None,
         {
@@ -24,6 +26,7 @@ def _melbank(coeffs_type: str) -> Melbank:
             "coeffs_type": coeffs_type,
             "min_frequency": 20,
             "max_frequency": 15000,
+            "normalization": normalization,
         },
     )
 
@@ -64,3 +67,35 @@ def test_loud_music_reads_as_the_same_music_quieter(coeffs_type: str) -> None:
         assert np.isinf(np.float64(128.0 * loudest) ** quiet.power_factor)
     assert expected.max() > 0.5
     np.testing.assert_allclose(bands, expected, rtol=1e-6, atol=1e-9)
+
+
+@pytest.mark.parametrize("coeffs_type", OVERFLOWING_TYPES)
+def test_pcen_mode_takes_the_gain_path_without_the_overflow(coeffs_type: str) -> None:
+    """normalization="pcen": each band reads the larger of the PCEN stage and
+    the gain path, as the maths gives it when nothing overflows or is capped."""
+    melbank, stage = _melbank(coeffs_type, "pcen"), _melbank(coeffs_type, "pcen")
+    frames = _spectra(128.0)
+    energies = np.array(
+        [np.array(stage.filterbank(f), dtype=np.float64) for f in frames]
+    )
+    with np.errstate(over="ignore"):
+        assert np.isinf(energies.max() ** melbank.power_factor)
+    # The gain divides the level out, so in units of the loudest energy the
+    # gain path reads the same and cannot overflow.
+    powered = (energies / energies.max()) ** melbank.power_factor
+    gain = ExpFilter(alpha_decay=0.01, alpha_rise=0.99)
+    smoothing = ExpFilter(alpha_decay=0.7, alpha_rise=0.99)
+    pcen, pcen_stage = stage._pcen, np.zeros(24)
+    assert pcen is not None
+    reading = np.zeros(24)
+    expected: list[np.ndarray] = []
+    for frame, bands in zip(frames, powered, strict=True):
+        stage._normalize_pcen(pcen, stage.filterbank(frame), pcen_stage)
+        gain_path = bands / gain.update(np.max(fast_blur_array(bands, sigma=1.0)))
+        np.maximum(pcen_stage, gain_path, out=reading)
+        reading[:] = smoothing.update(reading)
+        expected.append(reading.copy())
+
+    bands = _bands(melbank, frames)[:, :24]
+
+    np.testing.assert_allclose(bands, np.array(expected), rtol=1e-6, atol=1e-9)
