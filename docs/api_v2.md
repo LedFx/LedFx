@@ -127,6 +127,9 @@ tools that save nothing: clear-effects, flashes, force-color, calibration,
 highlight, fallback (ending a temporary effect), pausing, and activating or
 pinging a device. Shutdown and restart work too.
 
+A shutdown or restart that waits for its `delay_s` can't be called off. A restart
+in the meantime, also that of an import or a reset, drops it.
+
 Settings schemas, for making forms:
 
 | Method and path | What it does |

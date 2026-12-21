@@ -80,12 +80,28 @@ async def test_get_of_a_release_in_safe_mode_that_is_still_starting(
     core = core_of(v2_client)
     enter_safe_mode(core)
     core.silence_scene = None  # not created yet
+    core.config.dev_mode = True
 
     body = await (await v2_client.get(SYSTEM)).json()
 
+    assert body["dev_mode"] is True
     assert (body["is_release"], body["github_sha"]) == (True, "abc1234")
     assert body["config_error"] == core.config_store.error
     assert body["silence_scene"] is None
+
+
+async def test_get_says_what_the_silence_scene_does(v2_client: Client) -> None:
+    status = {
+        "state": "silence_active",
+        "audio_silent": True,
+        "reason": "audio",
+        "recovery_pending": True,
+    }
+    core_of(v2_client).silence_scene = MagicMock(**status, last_reason="audio")
+
+    body = await (await v2_client.get(SYSTEM)).json()
+
+    assert body["silence_scene"] == status
 
 
 async def test_get_says_that_a_changed_setting_waits_for_a_restart(
@@ -121,9 +137,14 @@ async def test_pause_is_a_value(v2_client: Client, safe_mode: bool) -> None:
 
 
 async def test_an_empty_patch_changes_nothing(v2_client: Client) -> None:
-    core_of(v2_client).virtuals.set_paused(True)
+    core = core_of(v2_client)
+    core.virtuals.set_paused(True)
+    core.events.fire_event.reset_mock()
+
     resp = await v2_client.patch(SYSTEM, json={})
+
     assert (await resp.json())["paused"] is True
+    core.events.fire_event.assert_not_called()
 
 
 @pytest.mark.parametrize("body", [{"paused": 1}, {"paused": None}, {"name": "x"}])
@@ -302,6 +323,33 @@ async def test_clients_lists_who_is_connected(
         {"id": "c1", **known, "connected_at": "1970-01-01T00:16:40.500000Z"},
         {"id": "c2", **new},
     ]
+
+
+@pytest.mark.parametrize(
+    ("said", "shown"),
+    [
+        (5, "5"),
+        (["a"], "['a']"),
+        ({"a": 1}, "{'a': 1}"),
+        ("half an emoji: \ud83d", "half an emoji: ?"),
+        ("Phone \U0001f4f1", "Phone \U0001f4f1"),
+    ],
+)
+async def test_clients_shows_whatever_a_client_says_it_is(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, said: object, shown: str
+) -> None:
+    """The websocket takes any JSON for these two."""
+    monkeypatch.setattr(WebsocketConnection, "client_metadata", {})
+    socket = WebsocketConnection(core_of(v2_client))
+    socket.uid = "c1"
+    about = {"name": said, "device_id": said, "type": "mobile"}
+    socket.set_client_info_handler({"id": 1, "data": about})
+
+    resp = await v2_client.get("/api/v2/clients")
+
+    assert resp.status == 200
+    [client] = await resp.json()
+    assert (client["name"], client["device_id"]) == (shown, shown)
 
 
 async def test_serial_ports_lists_the_ports_present_now(
