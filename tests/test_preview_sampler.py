@@ -247,3 +247,57 @@ def test_a_frame_after_the_loop_closed_is_dropped() -> None:
     sampler.submit(False, "strip", np.zeros((10, 3)), 1)
 
     assert received == []
+
+
+RAMP_BASE64 = (
+    "AAIEBgkLDRASFBcZGx0gIiQnKSsuMDI0Nzk7PkBCRUdJS05QUlVXWVxeYGJlZ2lsbnBydXd5"
+    "fH6Ag4WHioyOkJOVl5qcnqGjpaeqrK6xs7W4ury+wcPFyMrMztHT1dja3N/h4+Xo6uzv8fP2"
+)
+
+
+@pytest.mark.parametrize(
+    ("rows", "config", "pixels", "shape"),
+    [
+        (1, {}, RAMP_BASE64, (1, 36)),
+        (6, {}, RAMP_BASE64, (6, 6)),
+        (1, {"visualisation_maxlen": 5}, "GhweR0lLeHt9qqyv19nc", (1, 5)),
+        (
+            6,
+            {"visualisation_maxlen": 9},
+            "IiQmLzEzOz0/bG5xeXt9hYeJtri7w8XHz9HT",
+            (3, 3),
+        ),
+        (
+            6,
+            {"visualisation_maxlen": 9, "ui_brightness_boost": 0.5},
+            "a21veHl7goOFpaeprq+wtre41NXX3N3e4+Tl",
+            (3, 3),
+        ),
+        (
+            6,
+            {"visualisation_maxlen": 4, "transmission_mode": "uncompressed"},
+            [[60, 77, 164, 180], [62, 79, 166, 183], [65, 82, 168, 185]],
+            (2, 2),
+        ),
+    ],
+)
+def test_v1s_message_stays_as_it_was(
+    rows: int, config: dict[str, object], pixels: object, shape: tuple[int, int]
+) -> None:
+    """Recorded from LedFx before v2 had previews."""
+    sampler, host = make_sampler(**config)
+    received, _ = listen(host)
+    ramp = np.arange(36 * 3, dtype=float).reshape(36, 3) * 2.3
+
+    sampler.submit(False, "light", ramp, rows)
+    host.loop.run_ready()
+
+    assert [event.to_dict() for event in received] == [
+        {
+            "event_type": "visualisation_update",
+            "is_device": False,
+            "vis_id": "light",
+            "pixels": pixels,
+            "shape": shape,
+        }
+    ]
