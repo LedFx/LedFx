@@ -19,10 +19,11 @@ SAVED_TRIGGER = "volume beat"
 
 def _with_saved_trigger(holder: object, key: str = "config") -> object:
     """A {key: config} holder with the saved trigger added to its config when
-    the config lacks one; anything else unchanged."""
+    the config lacks one; anything else unchanged. A holder without the key
+    runs on the defaults, so its config is an empty one."""
     if not isinstance(holder, dict):
         return holder
-    config = holder.get(key)
+    config = holder.get(key, {})
     if not isinstance(config, dict) or TRIGGER_KEY in config:
         return holder
     return {**holder, key: {**config, TRIGGER_KEY: SAVED_TRIGGER}}
@@ -53,7 +54,14 @@ def _scene(scene: object) -> object:
     virtuals = scene.get("virtuals")
     if not isinstance(virtuals, dict):
         return scene
-    return {**scene, "virtuals": {k: _effect(v) for k, v in virtuals.items()}}
+    # A scene skips an entry without a config: one must not get a config here.
+    return {
+        **scene,
+        "virtuals": {
+            k: _effect(v) if isinstance(v, dict) and "config" in v else v
+            for k, v in virtuals.items()
+        },
+    }
 
 
 def keep_real_strobe_trigger(raw: dict[str, object]) -> dict[str, object]:

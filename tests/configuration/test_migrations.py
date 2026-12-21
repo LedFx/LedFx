@@ -705,6 +705,26 @@ def test_real_strobe_trigger_step_keeps_a_stored_trigger(stored: str) -> None:
     }
 
 
+def test_real_strobe_trigger_step_without_a_config() -> None:
+    """A virtual or a preset without one runs on the defaults, so it gets the
+    old trigger. A scene skips such an entry, and must go on skipping it."""
+    bare: dict[str, object] = {"type": "real_strobe"}
+    out = migrate_to(
+        6,
+        {
+            "schema_version": 5,
+            "virtuals": [{"id": "v", "effect": bare, "effects": {"real_strobe": bare}}],
+            "scenes": {"s": {"name": "S", "virtuals": {"v": bare}}},
+            "user_presets": {"real_strobe": {"p": {"name": "P"}}},
+        },
+    )
+    saved = {"bass_strobe_trigger": "volume beat"}
+    assert _at(out, "virtuals", 0, "effect", "config") == saved
+    assert _at(out, "virtuals", 0, "effects", "real_strobe", "config") == saved
+    assert _at(out, "user_presets", "real_strobe", "p", "config") == saved
+    assert _at(out, "scenes", "s", "virtuals", "v") == bare
+
+
 def test_real_strobe_trigger_step_is_idempotent() -> None:
     once = keep_real_strobe_trigger(_saved_before_triggers())
     assert keep_real_strobe_trigger(once) == once
