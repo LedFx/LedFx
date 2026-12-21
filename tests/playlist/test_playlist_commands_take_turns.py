@@ -81,3 +81,21 @@ async def test_a_restore_and_a_start_at_once_leave_one_runner() -> None:
     assert len(running_tasks()) == 1
     await manager.stop()
     assert running_tasks() == set()
+
+
+async def test_two_playlists_created_during_a_stop_both_stay() -> None:
+    """Both names give the id "set-a". The second one picks its id after the
+    first one is stored."""
+    manager = await manager_with_playlists("running")
+    await manager.start("running")
+    await asyncio.sleep(0)
+
+    _, first, second = await asyncio.gather(
+        manager.stop(),
+        manager.create_or_replace({"name": "Set A!", "items": []}),
+        manager.create_or_replace({"name": "Set A?", "items": []}),
+    )
+
+    stored = {pid: p["name"] for pid, p in manager.list_playlists().items()}
+    assert (first["id"], second["id"]) == ("set-a", "set-a-1")
+    assert stored == {"running": "running", "set-a": "Set A!", "set-a-1": "Set A?"}

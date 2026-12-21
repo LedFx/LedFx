@@ -210,26 +210,26 @@ class PlaylistManager:
         return copy.deepcopy(self._playlists.get(pid))
 
     async def create_or_replace(self, playlist: dict) -> dict:
-        # If caller omitted an id, generate one from the provided name and
-        # ensure it's unique within current playlists. A name another
-        # playlist has, ignoring case and surrounding spaces, raises
-        # Conflict and stores nothing.
-        p = dict(playlist)  # work on a shallow copy
-        if not p.get("id"):
-            if not isinstance(p.get("name"), str):
-                raise ValueError("Playlist must include 'id' or 'name' when creating")
-            base = generate_id(p["name"])
-            new_id = base
-            idx = 1
-            while new_id in self._playlists:
-                new_id = f"{base}-{idx}"
-                idx += 1
-            p["id"] = new_id
-
-        playlist_model = Playlist.model_validate(p)
-        validated = playlist_model.model_dump()
-        pid = validated["id"]
         async with self._lock:
+            # If caller omitted an id, generate one from the provided name and
+            # ensure it's unique within current playlists. A name another
+            # playlist has, ignoring case and surrounding spaces, raises
+            # Conflict and stores nothing.
+            p = dict(playlist)  # work on a shallow copy
+            if not p.get("id"):
+                if not isinstance(p.get("name"), str):
+                    raise ValueError("Playlist must include 'id' or 'name' when creating")
+                base = generate_id(p["name"])
+                new_id = base
+                idx = 1
+                while new_id in self._playlists:
+                    new_id = f"{base}-{idx}"
+                    idx += 1
+                p["id"] = new_id
+
+            playlist_model = Playlist.model_validate(p)
+            validated = playlist_model.model_dump()
+            pid = validated["id"]
             self._check_name(playlist_model.name, pid)
             self._playlists[pid] = validated
             # persist to core config
