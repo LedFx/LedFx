@@ -1,0 +1,80 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/find_lifx?discovery_timeout=0.1&method=BOTH&add=TRUE",
+      null
+    ],
+    "status": 200,
+    "body": "{\"method\": \"both\", \"devices\": [{\"device_type\": \"lifx\", \"category\": \"matrix\", \"lifx_type\": \"MatrixLight\", \"label\": \"LIFX 000004\", \"serial\": \"d073d5000004\", \"ip\": \"127.0.0.6\", \"added\": true, \"discovery_method\": \"mdns\"}, {\"device_type\": \"lifx\", \"category\": \"light\", \"lifx_type\": \"Light\", \"label\": \"Lamp\", \"serial\": \"d073d5000001\", \"ip\": \"127.0.0.2\", \"added\": true, \"discovery_method\": \"mdns\"}, {\"device_type\": \"lifx\", \"category\": \"matrix\", \"lifx_type\": \"MatrixLight\", \"label\": \"Lamp\", \"serial\": \"d073d5000002\", \"ip\": \"127.0.0.3\", \"added\": true, \"discovery_method\": \"udp\"}, {\"device_type\": \"lifx\", \"category\": \"light\", \"lifx_type\": \"Light\", \"label\": \"LIFX 000003\", \"serial\": \"d073d5000003\", \"ip\": \"127.0.0.4\", \"added\": true, \"discovery_method\": \"udp\"}, {\"device_type\": \"lifx\", \"category\": \"light\", \"lifx_type\": \"Light\", \"label\": \"Hall\", \"serial\": \"d073d5000009\", \"ip\": \"127.0.0.5\", \"added\": false, \"existing_name\": \"Hall lamp\", \"discovery_method\": \"udp\"}]}"
+  },
+  {
+    "stored": [
+      {
+        "id": "hall-lamp",
+        "type": "lifx",
+        "config": {
+          "name": "Hall lamp",
+          "icon_name": "mdi:led-strip",
+          "center_offset": 0,
+          "ip_address": "127.0.0.9",
+          "pixel_count": 1,
+          "refresh_rate": 30,
+          "serial": "d073d5000009"
+        }
+      },
+      {
+        "id": "lifx-000004",
+        "type": "lifx",
+        "config": {
+          "name": "LIFX 000004",
+          "icon_name": "mdi:led-strip",
+          "center_offset": 0,
+          "ip_address": "127.0.0.6",
+          "pixel_count": 1,
+          "refresh_rate": 30,
+          "serial": "d073d5000004"
+        }
+      },
+      {
+        "id": "lamp",
+        "type": "lifx",
+        "config": {
+          "name": "Lamp",
+          "icon_name": "mdi:led-strip",
+          "center_offset": 0,
+          "ip_address": "127.0.0.2",
+          "pixel_count": 1,
+          "refresh_rate": 30,
+          "serial": "d073d5000001"
+        }
+      },
+      {
+        "id": "lamp-2",
+        "type": "lifx",
+        "config": {
+          "name": "Lamp (2)",
+          "icon_name": "mdi:led-strip",
+          "center_offset": 0,
+          "ip_address": "127.0.0.3",
+          "pixel_count": 1,
+          "refresh_rate": 30,
+          "serial": "d073d5000002"
+        }
+      },
+      {
+        "id": "lifx-000003",
+        "type": "lifx",
+        "config": {
+          "name": "LIFX 000003",
+          "icon_name": "mdi:led-strip",
+          "center_offset": 0,
+          "ip_address": "127.0.0.4",
+          "pixel_count": 1,
+          "refresh_rate": 30,
+          "serial": "d073d5000003"
+        }
+      }
+    ]
+  }
+]
