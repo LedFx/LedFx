@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import math
+import os
 import queue
 import threading
 import time
@@ -8,15 +9,27 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import cache, cached_property, lru_cache, partial
-from typing import Any, ClassVar, Protocol, TypeVarTuple, cast
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    ClassVar,
+    Protocol,
+    TypedDict,
+    TypeVarTuple,
+    cast,
+)
 
 import aubio
 import numpy as np
 import samplerate
 
+SENDSPIN_ONLY = os.getenv("LEDFX_SENDSPIN_ONLY") == "1"
 _sounddevice_error: Exception | None = None
 try:
-    import sounddevice as sd
+    if SENDSPIN_ONLY:
+        sd = None
+    else:
+        import sounddevice as sd
 except Exception as err:  # noqa: BLE001
     # sounddevice starts PortAudio when it is imported. Without a PortAudio
     # library, or with one that cannot start (Ubuntu 26.04's fails when no
@@ -42,9 +55,17 @@ from ledfx.events import (
     AudioDeviceListChangedEvent,
     AudioSourceErrorEvent,
 )
-from ledfx.loop_thread import Generation, GenerationTicket, call_on_loop
+from ledfx.loop_thread import (
+    Generation,
+    GenerationTicket,
+    call_on_loop,
+    off_the_loop,
+)
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
 
 # Sendspin server configurations discovered or configured
 SENDSPIN_SERVERS = {}
@@ -104,6 +125,8 @@ def _load_sounddevice():
     cannot start.
     """
     global sd
+    if SENDSPIN_ONLY:
+        return None
     if sd is None:
         try:
             import sounddevice
@@ -111,8 +134,51 @@ def _load_sounddevice():
             _LOGGER.warning("Local audio input is still unavailable: %s", err)
             return None
         sd = sounddevice
+        AudioInputSource._portaudio_devices = _list_portaudio_devices()
         _LOGGER.info("PortAudio started: local audio input is available")
     return sd
+
+
+class HostApi(TypedDict):
+    name: str
+
+
+class PortAudioDevice(TypedDict):
+    name: str
+    hostapi: int
+    max_input_channels: int
+    default_samplerate: float
+
+
+@dataclass(frozen=True)
+class PortAudioDevices:
+    """What PortAudio found when it last started: it looks only then."""
+
+    hostapis: tuple[HostApi, ...] = ()
+    devices: tuple[PortAudioDevice, ...] = ()
+    default_input: int = -1
+    default_output: int = -1
+
+
+def _list_portaudio_devices() -> PortAudioDevices:
+    if sd is None:
+        return PortAudioDevices()
+    default = sd.default.device
+    try:
+        return PortAudioDevices(
+            sd.query_hostapis(),
+            sd.query_devices(),
+            default["input"],
+            default["output"],
+        )
+    except Exception as err:  # noqa: BLE001 - this module's import runs it
+        _LOGGER.warning("PortAudio did not list its devices: %s", err)
+        return PortAudioDevices()
+
+
+# The process has one PortAudio, which the cores of in-place restarts share.
+# Held while it starts or restarts.
+_portaudio_lock = threading.Lock()
 
 
 MIN_MIDI = 21
@@ -194,72 +260,77 @@ class AudioInputSource:
     _last_active = None
     # Track device by name, not index (indices can change)
     _last_device_name = None
-    _device_list_cache = None  # Cache for device list
+    # Read from any thread, also while PortAudio restarts.
+    _portaudio_devices: ClassVar[PortAudioDevices] = _list_portaudio_devices()
     _class_lock = threading.Lock()  # Class-level lock for shared state
     # Set when a stream starts; the analysis runs without one when it is None.
     pre_emphasis: aubio.digital_filter | None
 
     @staticmethod
-    def refresh_device_list():
+    def restart_portaudio(core: "LedFxCore") -> bool:
+        """Restart PortAudio, the only way to make it look at the devices again,
+        or start it if it has not started. Returns whether it runs now.
+
+        This ends every PortAudio stream of the process, so the caller has closed
+        its own. A core that is stopping may not: the next core may have opened
+        one by now. Can take seconds: never on the loop.
+        """
+        with _portaudio_lock:
+            if core.stopping:
+                return False
+            if sd is None:
+                return _load_sounddevice() is not None
+            try:
+                sd._terminate()
+            except Exception as err:  # noqa: BLE001
+                # It did not start again the last time.
+                _LOGGER.debug("PortAudio was not running: %s", err)
+            try:
+                sd._initialize()
+                AudioInputSource._portaudio_devices = _list_portaudio_devices()
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("PortAudio did not restart: %s", err)
+                return False
+            return True
+
+    @staticmethod
+    def refresh_device_list(core: "LedFxCore") -> bool:
         """
         Force sounddevice/PortAudio to rescan audio devices.
         This is necessary because PortAudio caches the device list at initialization.
 
         If an audio stream is active, it will be gracefully stopped before refreshing.
 
-        No stream may open meanwhile: a source runs it as one of its stream
-        changes (handle_device_list_change_in_turn), and with no source the
-        audio service runs it under its source lock.
+        A source runs it as one of its stream changes
+        (handle_device_list_change_in_turn), so it opens no stream meanwhile.
+        Does nothing once core is stopping: the stream may be the next core's.
 
         Returns:
             bool: True if an audio stream was active before refresh (and should be reactivated),
                   False otherwise
         """
-        # Check if there's an active stream that needs to be stopped
-        # Use class lock to safely cache and clear the stream reference
-        stream_to_close = None
-        with AudioInputSource._class_lock:
-            was_active = AudioInputSource._audio_stream_active
+        if core.stopping:
+            return False
 
-            if was_active:
-                _LOGGER.info("Stopping audio stream before device list refresh...")
-                # Cache and clear inside lock (atomic operation)
-                stream_to_close = AudioInputSource._stream
-                AudioInputSource._stream = None
-                AudioInputSource._audio_stream_active = False
+        was_active = AudioInputSource._audio_stream_active
+        AudioInputSource.deactivate()
 
-        # Close outside lock to avoid deadlock with audio callbacks
-        if stream_to_close:
-            try:
-                stream_to_close.stop()
-                stream_to_close.close()
-            except Exception as e:  # noqa: BLE001
-                _LOGGER.warning("Error closing stream during refresh: %s", e)
-
-        try:
-            if sd is None:
-                # Importing sounddevice starts PortAudio, if it can start now
-                _load_sounddevice()
-            else:
-                # Force PortAudio to rescan devices by terminating and reinitializing
-                sd._terminate()
-                sd._initialize()
-            # Clear the device list cache
-            AudioInputSource._device_list_cache = None
+        if AudioInputSource.restart_portaudio(core):
             _LOGGER.info("Audio device list refreshed")
-        except Exception as e:  # noqa: BLE001
-            _LOGGER.warning("Failed to refresh audio device list: %s", e)
 
         return was_active
 
     def _persist_config(self):
         """
         Sync audio config to central config and persist to disk.
-        No-op when _ledfx is not available (e.g. in tests), and when the
-        loop has stored a newer config since this source took its own.
+        No-op when _ledfx is not available (e.g. in tests), when the
+        loop has stored a newer config since this source took its own, and
+        while LedFx is stopping: the next core may have saved its own by now.
         Returns True on success, False otherwise.
         """
         if not (hasattr(self, "_ledfx") and self._ledfx):
+            return False
+        if self._ledfx.stopping:
             return False
         try:
             if not self._ledfx.audio_service.write_back_audio_config(self._config):
@@ -330,7 +401,7 @@ class AudioInputSource:
         (handle_device_list_change_in_turn).
         """
         # Stop any active stream and refresh the device list
-        was_active = self.refresh_device_list()
+        was_active = self.refresh_device_list(self._ledfx)
 
         # The preferred name wins over the last active name, which may belong
         # to a temporary fallback used while that preference was unavailable.
@@ -468,15 +539,13 @@ class AudioInputSource:
         Returns:
             integer: the sounddevice device index to use for audio input
         """
-        if sd is None:
-            # No PortAudio: no loopback or system default to prefer, so the
-            # first valid (web audio or Sendspin) device below is the default
-            device_list = AudioInputSource.query_devices()
-            default_output_device_idx = default_input_device_idx = -1
-        else:
-            device_list = sd.query_devices()
-            default_output_device_idx = sd.default.device["output"]
-            default_input_device_idx = sd.default.device["input"]
+        portaudio = AudioInputSource._portaudio_devices
+        # PortAudio's devices come first. Without any there is no loopback or
+        # system default to prefer, so the first valid (web audio or Sendspin)
+        # device below is the default.
+        device_list = AudioInputSource.query_devices()
+        default_output_device_idx = portaudio.default_output
+        default_input_device_idx = portaudio.default_input
         if len(device_list) == 0 or default_output_device_idx == -1:
             _LOGGER.warning("No audio output devices found.")
         else:
@@ -530,9 +599,9 @@ class AudioInputSource:
 
     @staticmethod
     def query_hostapis():
-        # sounddevice is untyped: keep its results as loosely typed as before
+        # The devices of all sources share one loose type.
         # pyrefly: ignore[explicit-any]
-        portaudio_apis: Any = sd.query_hostapis() if sd is not None else ()
+        portaudio_apis: Any = AudioInputSource._portaudio_devices.hostapis
         apis = portaudio_apis + ({"name": "WEB AUDIO"},)
         if SENDSPIN_AVAILABLE:
             apis = apis + ({"name": "SENDSPIN"},)
@@ -544,9 +613,8 @@ class AudioInputSource:
         web_audio_idx = next(
             i for i, h in enumerate(hostapis) if h["name"] == "WEB AUDIO"
         )
-        # sounddevice is untyped: keep its results as loosely typed as before
         # pyrefly: ignore[explicit-any]
-        portaudio_devices: Any = sd.query_devices() if sd is not None else ()
+        portaudio_devices: Any = AudioInputSource._portaudio_devices.devices
         devices = portaudio_devices + tuple(
             {
                 "hostapi": web_audio_idx,
@@ -554,7 +622,7 @@ class AudioInputSource:
                 "max_input_channels": 1,
                 "client": client,
             }
-            for client in WEB_AUDIO_CLIENTS
+            for client in (() if SENDSPIN_ONLY else WEB_AUDIO_CLIENTS)
         )
         if SENDSPIN_AVAILABLE:
             sendspin_idx = next(
@@ -597,8 +665,11 @@ class AudioInputSource:
         self._silence_observer = silence_observer
         self.lock = threading.Lock()
         self._has_volume_measurement = False
-        # Called on every block for their effect; any result is ignored.
-        self._callbacks: list[Callable[[], object]] = []
+        # Called on every block for their effect; any result is ignored. The
+        # audio thread goes through them without the lock, so a change
+        # replaces the tuple.
+        self._callbacks: tuple[Callable[[], object], ...] = ()
+        self._callbacks_lock = threading.Lock()  # held to replace it
         self._input_overflows = InputOverflows(ledfx.loop)
         # The callbacks that failed on the last block.
         self._failing_callbacks: set[Callable[[], object]] = set()
@@ -746,7 +817,9 @@ class AudioInputSource:
             old_config = None
 
         if AudioInputSource._audio_stream_active and (
-            device_changing or pipeline_changing
+            device_changing
+            or pipeline_changing
+            or self._names_another_device(old_config, new_config)
         ):
             self.deactivate()
 
@@ -785,17 +858,31 @@ class AudioInputSource:
         # Shared, not copied: AudioConfig is frozen.
         self._ledfx.audio_service.write_back_audio_config(self._config)
 
+    @staticmethod
+    def _names_another_device(old: AudioConfig | None, new: AudioConfig) -> bool:
+        """Whether new names a device that old did not and the open stream is
+        not on. The index can be the same: when a Sendspin server is removed,
+        the next one takes its index."""
+        return (
+            old is not None
+            and new.audio_device_name not in ("", old.audio_device_name)
+            and new.audio_device_name != AudioInputSource.active_device_name()
+        )
+
     def activate(self):
         """Open the stream. A stream change (_change_stream): one at a time."""
         self._activate_inner()
 
     def _activate_inner(self):
 
-        portaudio_was_down = sd is None
-        if self._audio is None:
-            # None while PortAudio cannot start: only web audio and Sendspin
-            # devices are listed then, so no PortAudio stream is opened.
-            self._audio = _load_sounddevice()
+        # A restart under way ends first: a stream opened during it would not
+        # outlive it, and the devices' indexes may change.
+        with _portaudio_lock:
+            portaudio_was_down = sd is None
+            if self._audio is None:
+                # None while PortAudio cannot start: only web audio and Sendspin
+                # devices are listed then, so no PortAudio stream is opened.
+                self._audio = _load_sounddevice()
         # PortAudio's devices are listed first, so if it has just started,
         # every saved index may now point at a different device.
         portaudio_started = portaudio_was_down and sd is not None
@@ -839,6 +926,9 @@ class AudioInputSource:
         )
 
         configured_name = self._config.audio_device_name
+        if SENDSPIN_ONLY and not configured_name.startswith("SENDSPIN:"):
+            _LOGGER.warning("Select a Sendspin input to replace %r", configured_name)
+            return
         if configured_name.startswith("SENDSPIN:"):
             sendspin_idx = self.get_device_index_by_name(configured_name)
             device_idx = sendspin_idx if sendspin_idx != -1 else None
@@ -1050,13 +1140,7 @@ class AudioInputSource:
                 return False
             if reinit:
                 self.deactivate()
-                if sd is None:
-                    return False
-                try:
-                    sd._terminate()
-                    sd._initialize()
-                except Exception as reinit_err:  # noqa: BLE001
-                    _LOGGER.warning("PortAudio reinit failed: %s", reinit_err)
+                if not self.restart_portaudio(self._ledfx):
                     return False
             try:
                 open_audio_stream(dev_idx)
@@ -1099,7 +1183,10 @@ class AudioInputSource:
         )
         self.deactivate()
 
-    def deactivate(self):
+    @staticmethod
+    def deactivate() -> None:
+        """Close the stream, if one is open. A driver that fails to is logged:
+        its device may be gone."""
         # Stop the stream outside the lock to avoid deadlock with audio callback
         # The audio callback thread may be waiting to complete, and if it needs
         # any locks, holding the lock while calling stop() creates a circular wait
@@ -1111,9 +1198,17 @@ class AudioInputSource:
             AudioInputSource._audio_stream_active = False
 
         # Stop/close outside the lock
-        if stream_to_close:
+        if stream_to_close is None:
+            return
+        try:
             stream_to_close.stop()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("The audio stream did not stop: %s", err)
+        try:
             stream_to_close.close()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("The audio stream did not close: %s", err)
+        else:
             _LOGGER.info("Audio source closed.")
 
     def _should_always_keep_active(self):
@@ -1125,8 +1220,8 @@ class AudioInputSource:
         configured_name = (
             self._config.audio_device_name if hasattr(self, "_config") else ""
         )
-        if isinstance(configured_name, str) and configured_name.startswith("SENDSPIN:"):
-            return True
+        if configured_name or SENDSPIN_ONLY:
+            return configured_name.startswith("SENDSPIN:")
 
         device_idx = self._config.audio_device if hasattr(self, "_config") else None
         result = is_sendspin_always_on(
@@ -1143,7 +1238,8 @@ class AudioInputSource:
         close is done. A stop armed when the last subscriber left is
         cancelled, on the loop: asked for before the open, whose own idle
         check may arm a new one."""
-        self._callbacks.append(callback)
+        with self._callbacks_lock:
+            self._callbacks = (*self._callbacks, callback)
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._cancel_idle_stop)
         self._change_stream(self._open_if_wanted)
@@ -1152,15 +1248,19 @@ class AudioInputSource:
         """Register the source's own work on every block, as the analysis
         does. It runs while the stream is open but does not keep it open,
         so building a source opens no stream."""
-        self._callbacks.extend(callbacks)
-        self._subscriber_threshold = len(self._callbacks)
+        with self._callbacks_lock:
+            self._callbacks = (*self._callbacks, *callbacks)
+            self._subscriber_threshold = len(self._callbacks)
 
     def unsubscribe(self, callback):
         """Unregisters a callback with the input source. Safe from any
         thread: a render thread lets go of a transition's old effect. The
         loop then arms the stream's stop, if nothing else listens."""
-        if callback in self._callbacks:
-            self._callbacks.remove(callback)
+        with self._callbacks_lock:
+            left = list(self._callbacks)
+            if callback in left:
+                left.remove(callback)
+            self._callbacks = tuple(left)
         self._failing_callbacks.discard(callback)
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
@@ -1182,9 +1282,9 @@ class AudioInputSource:
         The stream reads its settings when it opens."""
         self._change_stream(self._reopen)
 
-    def close_stream(self) -> None:
-        """Close the stream on the device in use now, as a stream change."""
-        self._change_stream(self._close_if_on, AudioInputSource._last_device_name)
+    def close_stream(self, device_name: str) -> None:
+        """Close the stream if it is on this device, as a stream change."""
+        self._change_stream(self._close_if_on, device_name)
 
     def handle_device_list_change_in_turn(self) -> None:
         """recover_device_after_list_change, as a stream change, then open the
@@ -1193,20 +1293,24 @@ class AudioInputSource:
 
     def _change_stream(self, change: Callable[[*_Args], None], *args: *_Args) -> None:
         """Make change(*args), in turn with the other stream changes. Safe
-        from any thread. With no change under way, it runs on this thread,
-        with any others asked for meanwhile. Otherwise this returns at once,
-        and the thread making the change under way makes this one after it."""
+        from any thread. With no change under way, it runs on this thread, or
+        off the loop if this is the loop's, with any others asked for
+        meanwhile. Otherwise this returns at once, and the thread making the
+        change under way makes this one after it."""
         with self._stream_lock:
             self._stream_changes.append(partial(change, *args))
             if self._changing_stream:
                 return
             self._changing_stream = True
-        self._make_stream_changes()
+        off_the_loop(self._ledfx.loop, self._make_stream_changes)
 
     def _make_stream_changes(self) -> None:
         """Make the stream changes asked for, in order, until none is left.
         Outside the lock: a Sendspin stream's close can take seconds. A
-        change that fails is logged and the next one runs."""
+        change that fails is logged and the next one runs. After a
+        KeyboardInterrupt or SystemExit in a change, the ones left wait for
+        the next change asked for: LedFx is exiting, and its shutdown asks
+        for one."""
         while True:
             with self._stream_lock:
                 # Let go of the turn under the same lock as the check, so a
@@ -1235,7 +1339,7 @@ class AudioInputSource:
             self.activate()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
-    def _close_if_on(self, device_name: str | None) -> None:
+    def _close_if_on(self, device_name: str) -> None:
         """A stream change: close the stream, unless a change made since has
         opened one on another device."""
         if AudioInputSource._last_device_name == device_name:
@@ -1251,6 +1355,8 @@ class AudioInputSource:
         list once it is rescanned, and a subscriber that came during the
         refresh gets its stream here."""
         may_open = self.recover_device_after_list_change()
+        if self._ledfx.stopping:
+            return
         self._ledfx.events.fire_event(AudioDeviceListChangedEvent())
         if may_open:
             self._open_if_wanted()
@@ -1297,16 +1403,9 @@ class AudioInputSource:
             self._idle_stop = None
 
     def _stop_if_idle(self, idle_period: GenerationTicket) -> None:
-        """Loop only. Hands the stop to the executor, for the idle period
-        the stop was armed in: closing a stream blocks (a Sendspin stream
-        waits for its thread to end)."""
+        """Loop only. The stop, as a stream change, for the idle period it was
+        armed in."""
         self._idle_stop = None
-        self._ledfx.loop.run_in_executor(
-            self._ledfx.thread_executor, self._stop_if_still_idle, idle_period
-        )
-
-    def _stop_if_still_idle(self, idle_period: GenerationTicket) -> None:
-        """In the executor: the stop, as a stream change."""
         self._change_stream(self._close_if_still_idle, idle_period)
 
     def _close_if_still_idle(self, idle_period: GenerationTicket) -> None:
@@ -1323,18 +1422,13 @@ class AudioInputSource:
         and it opens none of its own.
 
         LedFx is stopping, so nothing opens the stream after this
-        (wants_stream). The close has a thread of its own, not one of the
-        executor's, as the stop waits for all of the executor's work: a
-        driver can hang. An open or a close under way on another thread
-        finishes first."""
+        (wants_stream). An open or a close under way on another thread
+        finishes first. No stream change runs in the executor, as the stop
+        waits for all of its work: a driver can hang."""
         self._cancel_idle_stop()
+        loop = asyncio.get_running_loop()
         closed = asyncio.Event()
-        threading.Thread(
-            target=self._change_stream,
-            args=(self._close_and_tell, asyncio.get_running_loop(), closed),
-            name="audio-shutdown-close",
-            daemon=True,
-        ).start()
+        off_the_loop(loop, self._change_stream, self._close_and_tell, loop, closed)
         try:
             await asyncio.wait_for(closed.wait(), SHUTDOWN_CLOSE_SECONDS)
         except TimeoutError:
@@ -1366,7 +1460,8 @@ class AudioInputSource:
         if self._is_idle():
             self.deactivate()
 
-    def get_device_index_by_name(self, device_name: str):
+    @staticmethod
+    def get_device_index_by_name(device_name: str):
         """
         Find device index by name string.
         Tries exact match first, then falls back to partial match since
@@ -1375,12 +1470,16 @@ class AudioInputSource:
         Uses careful partial matching to avoid false positives when device
         names are similar (e.g., "Microphone" vs "Microphone (Realtek)").
         """
-        devices = self.input_devices()
+        devices = AudioInputSource.input_devices()
 
         # First try exact match
         for key, value in devices.items():
             if device_name == value:
                 return key
+
+        if SENDSPIN_ONLY:
+            # Server IDs are exact; a similarly named server is a different input.
+            return -1
 
         # Fallback to partial match (device names can be truncated)
         # Only match if the stored name is contained in the current device name
@@ -1665,6 +1764,19 @@ def onset_window(hop: int) -> int:
     return window
 
 
+# aubio.drums (aubio-ledfx 0.6.0): kick, snare and hi-hat hits on each frame,
+# tuned at 30 kHz, hop 500 and a 1024-point window on the raw (not
+# pre-emphasised) signal, so it has a phase vocoder of its own at the onset
+# window. LedFx runs do_kick, which also takes the hop's samples: its kick
+# classifier tells a kick drum from a bass note, 2 hops after the hit. drums()
+# gives the kick, snare and hi-hat hit strengths (0 for no hit), then each
+# band's onset over its recent mean (about 1 when steady).
+DRUMS_OUTPUTS = 6
+# The detector runs only while an effect reads it: dropped after this long
+# with no read, so it costs nothing when no effect uses it.
+DRUMS_IDLE_S = 1.0
+
+
 # superflux is never run with a shorter window: at 1024 samples no threshold
 # kept it quiet on sustained pads without losing most drum onsets (2026-12-17).
 SUPERFLUX_MIN_WINDOW = 4096
@@ -1778,6 +1890,10 @@ class AudioAnalysisSource(AudioInputSource):
         3000,
         10000,
     ]
+    # aubio's drums detector and its phase vocoder: None until an effect
+    # reads drums(), and again once none has for DRUMS_IDLE_S.
+    _drums: aubio.drums | None
+    _drums_pvoc: aubio.pvoc | None
 
     def __init__(self, ledfx, config, silence_observer: SilenceObserver):
         super().__init__(ledfx, config, silence_observer)
@@ -1792,6 +1908,7 @@ class AudioAnalysisSource(AudioInputSource):
             self._volume_beat_tick,
             self.freq_power,
             self._sections_tick,
+            self._drums_frame,
         )
 
     def initialise_analysis(self):
@@ -1843,6 +1960,8 @@ class AudioAnalysisSource(AudioInputSource):
             self._config.pitch_method, self._config.pitch_tolerance, *fft_params
         )
         apply_tempo_prior(self._tempo, self._config)
+        # The drums detector depends on the hop: a new one if it runs.
+        self._reset_drums()
 
         # bar oscillator
         self.beat_counter = 0
@@ -1969,6 +2088,7 @@ class AudioAnalysisSource(AudioInputSource):
         self.pitch.cache_clear()
         self._pitch_compute.cache_clear()
         self.onset.cache_clear()
+        self._drums_step.cache_clear()
         self.bpm_beat_now.cache_clear()
         self.volume_beat_now.cache_clear()
         self._volume_beat_compute.cache_clear()
@@ -2062,6 +2182,109 @@ class AudioAnalysisSource(AudioInputSource):
         self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         apply_tempo_prior(self._tempo, self._config)
         self._tempo_waiting = True
+        # The drums' running means would carry the silence over too.
+        self._reset_drums()
+
+    def _build_drums(self):
+        """aubio's kick, snare and hi-hat detector, with a phase vocoder of
+        its own at the onset window, for the raw sample."""
+        hop = MIC_RATE // self._config.sample_rate
+        window = onset_window(hop)
+        self._drums_pvoc = aubio.pvoc(window, hop)
+        self._drums = aubio.drums(window, hop, MIC_RATE)
+        self._drums_idle_frames = 0
+
+    def _reset_drums(self):
+        """A new drums detector if one is running; none otherwise."""
+        if getattr(self, "_drums", None) is not None:
+            self._build_drums()
+        else:
+            self._drums = None
+            self._drums_pvoc = None
+            self._drums_idle_frames = 0
+
+    def _drums_frame(self):
+        """Per frame: feed the drums detector while an effect reads it, so it
+        sees every frame; drop it DRUMS_IDLE_S after the last read."""
+        if self._drums is None:
+            return
+        self._drums_idle_frames += 1
+        if self._drums_idle_frames > DRUMS_IDLE_S * self._config.sample_rate:
+            self._drums = None
+            self._drums_pvoc = None
+            return
+        self._drums_step()
+
+    @cache  # noqa: B019
+    def _drums_step(self) -> bool:
+        """Run the drums detector on this frame's raw sample, once a frame:
+        its spectrum, and the samples themselves for the kick classifier.
+        Whether it ran; its getters then read this frame's values."""
+        drums, pvoc = self._drums, self._drums_pvoc
+        if drums is None or pvoc is None:
+            return False
+        sample = self.audio_sample(raw=True)
+        try:
+            drums.do_kick(pvoc(sample), sample)
+        except ValueError as e:
+            _LOGGER.warning("%s", e)
+            return False
+        return True
+
+    def _read_drums(self) -> aubio.drums | None:
+        """The drums detector after this frame's step, or None if the step
+        failed. The first read starts the detector."""
+        if self._drums is None:
+            self._build_drums()
+        self._drums_idle_frames = 0
+        return self._drums if self._drums_step() else None
+
+    def drums(self) -> np.ndarray:
+        """This frame's kick, snare and hi-hat hit strengths (0 for no hit),
+        then the three bands' continuous levels (about 1 when steady)."""
+        drums = self._read_drums()
+        if drums is None:
+            return np.zeros(DRUMS_OUTPUTS, dtype=np.float32)
+        return np.array(
+            [
+                drums.get_kick(),
+                drums.get_snare(),
+                drums.get_hat(),
+                drums.get_kick_flux(),
+                drums.get_snare_flux(),
+                drums.get_hat_flux(),
+            ],
+            dtype=np.float32,
+        )
+
+    def kick_now(self) -> bool:
+        """Whether aubio heard a kick on this frame. On dense music the
+        bassline moves the kick band too: see kick_filtered_now()."""
+        drums = self._read_drums()
+        return drums is not None and drums.get_kick() > 0
+
+    def kick_filtered_now(self) -> bool:
+        """Whether aubio's classifier judged a kick hit a kick drum, not a
+        bass note. It reports the hit of 2 frames ago (get_kick_delay()):
+        about 33 ms later than kick_now()."""
+        drums = self._read_drums()
+        return drums is not None and drums.get_filtered_kick() > 0
+
+    def kick_probability(self) -> float:
+        """For the kick hit of 2 frames ago, the probability that it was a
+        kick drum and not a bass note; 0 if that frame had none."""
+        drums = self._read_drums()
+        return float(drums.get_kick_probability()) if drums is not None else 0.0
+
+    def snare_now(self) -> bool:
+        """Whether aubio heard a snare (or a clap, tom or rim shot)."""
+        drums = self._read_drums()
+        return drums is not None and drums.get_snare() > 0
+
+    def hat_now(self) -> bool:
+        """Whether aubio heard a hi-hat or cymbal."""
+        drums = self._read_drums()
+        return drums is not None and drums.get_hat() > 0
 
     @cache  # noqa: B019
     def bpm_beat_now(self):
@@ -2335,7 +2558,8 @@ class AudioReactiveEffect(Effect):
         super().__init__(ledfx, config)
         # protect against possible deactivate race condition
         self.audio = None
-        # The melbanks the cached band indexes below were worked out for.
+        # The melbanks the cached band indexes below were worked out for. None
+        # to have them worked out again.
         self._indexed_melbanks: Melbanks | None = None
 
     def activate(self, channel):
@@ -2368,8 +2592,8 @@ class AudioReactiveEffect(Effect):
             # source is stored once subscribe returns it.
             if self.is_active and self.audio is not None:
                 if self._indexed_melbanks is not self.audio.melbanks:
-                    self.clear_melbank_freq_props()
                     self._indexed_melbanks = self.audio.melbanks
+                    self.clear_melbank_freq_props()
                 self.audio_data_updated(self.audio)
 
     def audio_data_updated(self, data):
@@ -2378,11 +2602,17 @@ class AudioReactiveEffect(Effect):
         be implemented by subclasses
         """
 
+    def frequency_range_changed(self) -> None:
+        """The virtual has a new frequency range. Safe from any thread: the
+        audio thread, which may be using the cached data, clears it at the
+        next block."""
+        self._indexed_melbanks = None
+
     def clear_melbank_freq_props(self):
         """
         Clears the cached data for selecting and interpolating melbank.
         Almost all the properties used to build the melbank are cached
-        to try and ease computational load.
+        to try and ease computational load. Call with self.lock held.
         """
 
         for prop in [

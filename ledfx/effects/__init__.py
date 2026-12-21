@@ -2,7 +2,7 @@ import itertools
 import logging
 import threading
 import timeit
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 # from ledfx.effects.audio import FREQUENCY_RANGES
@@ -347,13 +347,16 @@ class Effect(BaseRegistry):
     """
 
     NAME = ""
+    CATEGORY: ClassVar[str]  # every registered effect sets it
     # over ride in effect children to hide existing keys from UI
-    HIDDEN_KEYS = None
+    HIDDEN_KEYS: ClassVar[Sequence[str] | None] = None
     # extend in effect children
     ADVANCED_KEYS: ClassVar[list[str]] = ["diag"]
     # over ride in effect children to allow edit and show others
-    PERMITTED_KEYS = None
+    PERMITTED_KEYS: ClassVar[Sequence[str] | None] = None
     USES_MELBANK_RANGE = False
+    # Whether the effect draws on the virtual's rows, so is made for a matrix
+    USES_ROWS = False
     _config = None
     _active = False
     _virtual: "Virtual | None" = None
@@ -445,6 +448,7 @@ class Effect(BaseRegistry):
     def update_config(self, config):
         if isinstance(config, PluginConfig):
             config = config.as_dict()  # effects are created from a validated model
+        sent = sorted(config)
         with self.lock:
             if self._config is not None:
                 config = self._config.as_dict() | config
@@ -487,7 +491,8 @@ class Effect(BaseRegistry):
                 self.logsec.diag = old_diag
                 raise
 
-            _LOGGER.debug("Effect %s config updated to %s.", self.NAME, self._config)
+            # Not the values: the address of an image can hold a login or token.
+            _LOGGER.debug("Effect %s: changed %s", self.NAME, sent)
 
             if self._virtual:
                 self._ledfx.events.fire_event(

@@ -5,6 +5,8 @@ import asyncio
 CONNECT = 1
 CONNACK = 0x20
 ACCEPTED = 0
+SERVER_UNAVAILABLE = 3
+BAD_LOGIN = 4
 NOT_AUTHORISED = 5
 
 
@@ -29,6 +31,9 @@ class LoopbackBroker:
             self._server.close()
         self.answers.set()
         self.drop_connections()
+
+    def has_connections(self) -> bool:
+        return bool(self._connections)
 
     def drop_connections(self) -> None:
         for connection in self._connections:

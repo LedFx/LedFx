@@ -24,7 +24,9 @@ def make_qlc() -> QLC:
 async def test_client_disconnect_closes_its_session() -> None:
     with patch("ledfx.integrations.qlc.aiohttp.ClientSession") as session_cls:
         session_cls.return_value.close = AsyncMock()
-        client = QLCWebsocketClient("http://127.0.0.1:9999/qlcplusWS", "x")
+        client = QLCWebsocketClient(
+            "http://127.0.0.1:9999/qlcplusWS", "x", connect_failed=MagicMock()
+        )
     client.websocket = AsyncMock()
 
     await client.disconnect()
@@ -62,7 +64,9 @@ async def test_client_connect_retries_after_a_handshake_error() -> None:
                 websocket,
             ]
         )
-        client = QLCWebsocketClient("http://127.0.0.1:9999/qlcplusWS", "x")
+        client = QLCWebsocketClient(
+            "http://127.0.0.1:9999/qlcplusWS", "x", connect_failed=MagicMock()
+        )
 
     with patch("ledfx.integrations.qlc.asyncio.sleep", AsyncMock()):
         assert await client.connect() is True
@@ -87,6 +91,24 @@ async def test_unresolvable_host_warns_and_leaves_the_integration_disconnected(
     assert [
         r.levelname for r in caplog.records if r.name == "ledfx.integrations.qlc"
     ] == ["WARNING"]
+
+
+async def test_switched_off_before_it_began_to_connect_it_stays_off() -> None:
+    """activate() only schedules connect(), and deactivate() runs at once."""
+    integration = make_qlc()
+    address = IPv4Address("127.0.0.1")
+    with (
+        patch("ledfx.integrations.qlc.look_up", AsyncMock(return_value=address)),
+        patch("ledfx.integrations.qlc.QLCWebsocketClient") as client_cls,
+    ):
+        client_cls.return_value.connect = AsyncMock(return_value=True)
+        await integration.activate()
+        await integration.deactivate()
+        for _ in range(10):
+            await asyncio.sleep(0)
+
+    client_cls.assert_not_called()
+    assert integration.status == Status.DISCONNECTED
 
 
 async def test_disconnect_during_a_widget_query_stops_the_query() -> None:
@@ -157,7 +179,9 @@ async def test_vc_json_is_none_when_qlc_serves_none(
         return real_timeout(total=0.2)
 
     async with TestServer(app, host="127.0.0.1") as server:
-        client = QLCWebsocketClient("unused", f"127.0.0.1:{server.port}")
+        client = QLCWebsocketClient(
+            "unused", f"127.0.0.1:{server.port}", connect_failed=MagicMock()
+        )
         try:
             with patch.object(aiohttp, "ClientTimeout", short_timeout):
                 assert await client.get_vc_json() is None
@@ -289,7 +313,9 @@ async def test_delete_during_host_resolution_does_not_connect() -> None:
 async def test_client_disconnect_closes_the_session_when_close_hangs() -> None:
     with patch("ledfx.integrations.qlc.aiohttp.ClientSession") as session_cls:
         session_cls.return_value.close = AsyncMock()
-        client = QLCWebsocketClient("http://127.0.0.1:9999/qlcplusWS", "x")
+        client = QLCWebsocketClient(
+            "http://127.0.0.1:9999/qlcplusWS", "x", connect_failed=MagicMock()
+        )
     client.websocket = MagicMock(close=AsyncMock(side_effect=asyncio.Event().wait))
 
     real_timeout = asyncio.timeout

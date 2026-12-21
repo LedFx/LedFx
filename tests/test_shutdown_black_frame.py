@@ -209,3 +209,17 @@ async def test_a_temporary_effect_that_fails_to_end_does_not_keep_the_lights_on(
 
     assert frames and not frames[-1].any()
     assert not virtual.active
+
+
+async def test_a_virtual_cannot_be_activated_once_ledfx_stops(
+    core: MagicMock,
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    virtual = red_strip(core)
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    with pytest.raises(RuntimeError, match="LedFx is stopping"):
+        virtual.activate()
+
+    assert not virtual.active

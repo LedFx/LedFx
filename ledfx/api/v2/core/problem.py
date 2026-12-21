@@ -1,5 +1,6 @@
 """RFC 9457 problem responses for /api/v2."""
 
+import logging
 import secrets
 from collections.abc import Mapping
 from http import HTTPStatus
@@ -9,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from pydantic_core import from_json
 
 from ledfx.errors import LedFxError, NotFound
+
+_LOGGER = logging.getLogger(__name__)
 
 PROBLEM_PREFIX = "urn:ledfx:problem:"
 PROBLEM_MEDIA_TYPE = "application/problem+json"
@@ -172,6 +175,17 @@ def problem_for(exc: BaseException, instance: str) -> Problem:
             title = HTTPStatus(exc.status).phrase
         return _problem(exc.status, suffix, title, exc.reason, instance)
     return _problem(500, "internal", _TITLES["internal"], "Internal error", instance)
+
+
+def logged_problem(exc: BaseException, what: str) -> Problem:
+    """The Problem for what (a request, a job) that failed with exc. The
+    server's own failure is logged, with the instance that the client sees."""
+    problem = problem_for(exc, new_instance())
+    if problem.status == 503:  # expected: a device is off, or a library is missing
+        _LOGGER.warning("v2 %s: %s [%s]", what, problem.detail, problem.instance)
+    elif problem.status >= 500:
+        _LOGGER.error("v2 %s failed [%s]", what, problem.instance, exc_info=exc)
+    return problem
 
 
 def problem_headers(exc: BaseException) -> dict[str, str]:

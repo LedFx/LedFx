@@ -18,6 +18,8 @@ _LOGGER = logging.getLogger(__name__)
 class DDPDevice(NativePacketDevice[DDPSender]):
     """DDP device support"""
 
+    NAME = "DDP"
+
     class Config(NetworkedDevice.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(
             1,

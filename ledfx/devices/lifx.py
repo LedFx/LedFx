@@ -448,6 +448,8 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
     created so each ring can run its own effect.
     """
 
+    NAME = "LIFX"
+
     class Config(NetworkedDevice.Config):
         pixel_count: int = Field(
             1, description="Number of pixels (auto-detected on connect)", ge=1

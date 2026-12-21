@@ -28,6 +28,7 @@ except ImportError:
 import ledfx.configuration.paths as config_helpers
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
+from ledfx.log_formatter import LogFormatter
 from ledfx.utils import (
     check_optional_dependencies,
     currently_frozen,
@@ -53,15 +54,16 @@ def setup_logging(loglevel, config_dir):
         mode="a",  # append
         maxBytes=0.5 * 1000 * 1000,  # 512kB
         encoding="utf8",
+        errors="backslashreplace",  # a traceback can hold half an emoji
         backupCount=5,  # once it hits 2.5MB total, start removing logs.
     )
     file_handler.setLevel(file_loglevel)  # set loglevel
-    file_formatter = logging.Formatter(file_logformat)
+    file_formatter = LogFormatter(file_logformat)
     file_handler.setFormatter(file_formatter)
 
     console_handler = logging.StreamHandler()
     console_handler.setLevel(console_loglevel)  # set loglevel
-    console_formatter = logging.Formatter(console_logformat)  # a simple console format
+    console_formatter = LogFormatter(console_logformat)  # a simple console format
     console_handler.setFormatter(
         console_formatter
     )  # tell the console_handler to use this format
@@ -76,6 +78,9 @@ def setup_logging(loglevel, config_dir):
     logging.getLogger("zeroconf").setLevel(logging.WARNING)
     logging.getLogger("lifx").setLevel(logging.WARNING)
     logging.getLogger("PIL").setLevel(logging.WARNING)
+    # Its debug lines have the URL of every request, and a Hue bridge takes its
+    # key in there.
+    logging.getLogger("urllib3").setLevel(logging.WARNING)
 
     global _LOGGER
     _LOGGER = logging.getLogger(__name__)
@@ -228,9 +233,11 @@ def main():
         import json
 
         from ledfx.api.schemas import build_schemas
+        from ledfx.api.v2.core.registry import load_plugin_registries
 
+        load_plugin_registries()
         with open(args.dump_schemas, "w", encoding="utf-8") as file:
-            json.dump(build_schemas(None), file, indent=2)
+            json.dump(build_schemas(), file, indent=2)
         return 0
     if args.dump_openapi:
         import json

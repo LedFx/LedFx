@@ -187,6 +187,18 @@ class TestPostSendspinServers:
             assert data["status"] == "failed", f"Expected failure for url: {bad_url}"
             assert "must be ws or wss" in data["payload"]["reason"]
 
+    @pytest.mark.parametrize("url", ["ws://me:12/pw@host/s", "ws://me:12?pw@host/s"])
+    @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
+    async def test_add_server_with_a_slash_in_its_login(self, _, url: str):
+        """LedFx would connect to "me", and the log would tell the password."""
+        resp = await self.client.post(
+            "/api/sendspin/servers", json={"id": "bad", "server_url": url}
+        )
+        data = await resp.json()
+        assert data["status"] == "failed"
+        assert "%2F" in data["payload"]["reason"]
+        assert "pw" not in data["payload"]["reason"]
+
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_add_duplicate_server(self, _):
         """Rejects adding a server with an ID that already exists."""
@@ -263,6 +275,18 @@ class TestPutSendspinServer:
         await self.client.close()
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
+    async def test_edit_always_on_without_effects(self, _):
+        path = "/api/sendspin/servers/living-room"
+        with patch.object(
+            self.mock_ledfx.audio_service, "restart_sendspin_stream"
+        ) as restart:
+            await self.client.put(path, json={"client_name": "LedFx"})
+            restart.assert_not_called()
+            await self.client.put(path, json={"client_name": "New name"})
+            await self.client.put(path, json={"server_url": "ws://ma:8927/sendspin"})
+            assert restart.call_count == 2
+
+    @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
     async def test_update_url(self, _):
         """Updates server_url on an existing server."""
         payload = {"server_url": "ws://192.168.1.20:8927/sendspin"}
@@ -293,6 +317,25 @@ class TestPutSendspinServer:
         server = self.mock_ledfx.config.sendspin_servers["living-room"]
         assert server.client_name == "LedFx-Updated"
         assert server.server_url == "ws://192.168.1.12:8927/sendspin"
+
+    @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
+    async def test_a_stored_url_that_would_be_refused_now_can_stay(self, _):
+        servers = self.mock_ledfx.config.sendspin_servers
+        url = "ws://me:12/pw@host/s"
+        servers["living-room"] = SendspinServerConfig(server_url=url)
+
+        resp = await self.client.put(
+            "/api/sendspin/servers/living-room",
+            json={"server_url": url, "client_name": "Kitchen"},
+        )
+        assert (await resp.json())["status"] == "success"
+        assert servers["living-room"].server_url == url
+        assert servers["living-room"].client_name == "Kitchen"
+
+        resp = await self.client.put(
+            "/api/sendspin/servers/living-room", json={"server_url": url + "2"}
+        )
+        assert (await resp.json())["status"] == "failed"
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
     async def test_update_not_found(self, _):

@@ -31,6 +31,7 @@ from ledfx.api.assets_thumbnail import AssetsThumbnailEndpoint
 from ledfx.api.cache_images import CacheImagesEndpoint
 from ledfx.api.cache_images_refresh import CacheRefreshEndpoint
 from ledfx.api.get_gif_frames import GetGifFramesEndpoint
+from ledfx.assets import AssetWork
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.utils import init_image_cache
 from tests.test_utilities.fake_web import fake_web
@@ -269,7 +270,7 @@ async def test_v1_images_golden(
 ) -> None:
     fake_web(monkeypatch, {FLAG_URL: FLAG})
     init_image_cache(str(tmp_path))
-    ledfx = MagicMock(config_dir=str(tmp_path))
+    ledfx = MagicMock(config_dir=str(tmp_path), asset_work=AssetWork())
     app = build_app(ledfx, ENDPOINTS)
     check("images", name, await replay(app, SCENARIOS[name], scrubber(tmp_path)))
 
@@ -279,7 +280,8 @@ async def test_v1_without_an_image_cache(
 ) -> None:
     fake_web(monkeypatch, {FLAG_URL: FLAG})
     monkeypatch.setattr("ledfx.utils._image_cache", None)
-    app = build_app(MagicMock(config_dir=str(tmp_path)), ENDPOINTS)
+    ledfx = MagicMock(config_dir=str(tmp_path), asset_work=AssetWork())
+    app = build_app(ledfx, ENDPOINTS)
     steps: list[Step] = [
         FLAG_IN_A_FOLDER,
         thumbnail(path="icons/flag.png", size="32"),

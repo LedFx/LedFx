@@ -1,6 +1,7 @@
 """Binding: a handler's signature becomes request parsing, once, at app
 build. BoundRoute is the aiohttp handler for one route."""
 
+import hashlib
 import inspect
 import re
 import types
@@ -27,7 +28,11 @@ from pydantic import (
     create_model,
 )
 
-from ledfx.api.v2.core.encode import encode, validate_responses_enabled
+from ledfx.api.v2.core.encode import (
+    encode,
+    json_with_etag,
+    validate_responses_enabled,
+)
 from ledfx.api.v2.core.partial import Patch, aliased_field, partial_model
 from ledfx.api.v2.core.problem import (
     ProblemDetailError,
@@ -187,6 +192,8 @@ class BoundRoute:
                     f"{self.operation_id} returned a body that is not its "
                     f"declared type: {err}"
                 ) from err
+        if self.spec.etag:
+            return json_with_etag(request, body, hashlib.sha256(body).hexdigest())
         response = web.Response(
             status=self.spec.status, body=body, content_type="application/json"
         )

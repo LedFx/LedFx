@@ -102,6 +102,7 @@ STRETCH_FUNCS_MAPPING = {
 class Blender(AudioReactiveEffect):
     NAME = "Blender"
     CATEGORY = "Matrix"
+    USES_ROWS = True
     HIDDEN_KEYS: ClassVar[list[str]] = [
         "background_color",
         "background_brightness",

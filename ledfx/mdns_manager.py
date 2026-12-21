@@ -1,146 +1,206 @@
+"""Finding WLEDs by mDNS. find_wleds only reports them; discover_wled_devices,
+which v1 and scan_on_startup use, adds each one. Both search the same way."""
+
 import asyncio
 import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from ipaddress import IPv4Address
+from typing import TYPE_CHECKING, Literal
 
-from zeroconf import ServiceStateChange, Zeroconf
+from typing_extensions import TypedDict
+from zeroconf import IPVersion, ServiceStateChange, Zeroconf
 from zeroconf.asyncio import (
     AsyncServiceBrowser,
     AsyncServiceInfo,
     AsyncZeroconf,
 )
 
+from ledfx.configuration.fields import DeviceIdStr
+from ledfx.devices.addresses import Host, address_text, normalise_host
+from ledfx.errors import Unavailable
 from ledfx.events import Event
 from ledfx.loop_thread import start_on_loop
+from ledfx.names import reported_name
+from ledfx.utils import WLED
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
 
+WLED_SERVICE = "_wled._tcp.local."
+# How long find_wleds listens. WLEDs answer the first query within a second or
+# so; zeroconf asks twice more in this time, for an answer that was lost.
+WLED_SEARCH_S = 5.0
+# How long a WLED that was seen has to say which host it is on.
+HOST_REPLY_TIMEOUT_MS = 3000
+
+
+class WLEDConfigToAdd(TypedDict):
+    """All that adding a WLED takes: it fills in the rest itself."""
+
+    ip_address: Host
+
+
+@dataclass(frozen=True)
+class WLEDHost:
+    """Where a WLED is: its host name, and the addresses it gave for that name
+    (none when that answer was lost)."""
+
+    name: Host
+    addresses: tuple[IPv4Address, ...]
+
+    @property
+    def reachable_at(self) -> Host:
+        """Its first address, or its host name when it gave no address."""
+        return address_text(self.addresses[0]) if self.addresses else self.name
+
+    def config_to_add(self) -> WLEDConfigToAdd:
+        return {"ip_address": self.name}
+
+
+@dataclass(frozen=True)
+class FoundWLED:
+    """A WLED on the network. To add it, create a device with this type and
+    config."""
+
+    type: Literal["wled"]
+    name: str
+    # Its IP address, or its host name when it gave no address.
+    address: Host
+    config: WLEDConfigToAdd
+    # The device LedFx had at that address when the WLED was found.
+    device_id: DeviceIdStr | None
+
+
+def browse_for_wleds(
+    zeroconf: AsyncZeroconf, on_seen: Callable[[str], object]
+) -> AsyncServiceBrowser:
+    """Call on_seen, on the loop, with the service name of each WLED that
+    appears, until the browser is cancelled."""
+
+    def service_changed(
+        zeroconf: Zeroconf,
+        service_type: str,
+        name: str,
+        state_change: ServiceStateChange,
+    ) -> None:
+        _LOGGER.debug(
+            "Service %s of type %s state changed: %s", name, service_type, state_change
+        )
+        if state_change is ServiceStateChange.Added:
+            on_seen(name)
+
+    return AsyncServiceBrowser(
+        zeroconf.zeroconf, [WLED_SERVICE], handlers=[service_changed]
+    )
+
+
+async def read_wled_host(zeroconf: AsyncZeroconf, service_name: str) -> WLEDHost | None:
+    """Ask the WLED seen as service_name which host it is on. None when it
+    does not say, or names one that LedFx cannot send to."""
+    info = AsyncServiceInfo(WLED_SERVICE, service_name)
+    # async_request returns False on timeout. An SRV record alone still sets
+    # info.server, and that host name can be resolved without mDNS's address.
+    await info.async_request(zeroconf.zeroconf, HOST_REPLY_TIMEOUT_MS)
+    if not info.server:
+        return None
+    try:
+        name = normalise_host(info.server)
+    except ValueError as reason:
+        _LOGGER.debug("Ignoring the WLED %s: %s", service_name, reason)
+        return None
+    _LOGGER.info("Found WLED device: %s", name)
+    addresses = info.parsed_addresses(IPVersion.V4Only)
+    return WLEDHost(name, tuple(IPv4Address(address) for address in addresses))
+
 
 class ZeroConfRunner:
-    """
-    Class responsible for handling zeroconf, WLED discovery and WLED device registration.
+    """Searches for WLEDs by mDNS. Loop only.
 
     Attributes:
-        aiobrowser: The async service browser for zeroconf.
-        aiozc: The async zeroconf instance.
-        _ledfx: The ledfx instance.
-
-    Methods:
-        on_service_state_change: Callback function for service state change.
-        async_on_service_state_change: Asynchronous function for handling WLED service state change.
-        add_wled_device: Asynchronous function for adding discovered WLED devices to config.
-        discover_wled_devices: Asynchronous function for discovering WLED devices.
-        async_close: Asynchronous function for closing zeroconf listener.
+        aiobrowser, aiozc: the search that adds what it finds; it stays open.
     """
 
-    def __init__(self, ledfx):
-        self.aiobrowser = None
-        self.aiozc = None
+    def __init__(self, ledfx: "LedFxCore") -> None:
+        self.aiobrowser: AsyncServiceBrowser | None = None
+        self.aiozc: AsyncZeroconf | None = None
         self._closing: set[asyncio.Task[None]] = set()
         self._ledfx = ledfx
 
-        def on_shutdown(e):
+        def on_shutdown(e: Event) -> None:
             start_on_loop(self._ledfx.loop, self.async_close())
 
         self._ledfx.events.add_listener(on_shutdown, Event.LEDFX_SHUTDOWN)
 
-    def on_service_state_change(
-        self,
-        zeroconf: Zeroconf,
-        service_type: str,
-        name: str,
-        state_change: ServiceStateChange,
-    ):
-        """
-        Callback function for service state change.
-
-        Args:
-            zeroconf (Zeroconf): The zeroconf instance.
-            service_type (str): The service type.
-            name (str): The service name.
-            state_change (ServiceStateChange): The state change event.
-        """
-        # Schedule the coroutine to be run on the event loop
-        start_on_loop(
-            self._ledfx.loop,
-            self.async_on_service_state_change(
-                zeroconf=zeroconf,
-                service_type=service_type,
-                name=name,
-                state_change=state_change,
-            ),
-        )
-
-    async def async_on_service_state_change(
-        self,
-        zeroconf: Zeroconf,
-        service_type: str,
-        name: str,
-        state_change: ServiceStateChange,
-    ):
-        """
-        Asynchronous function for handling service state change.
-
-        Args:
-            zeroconf (Zeroconf): The zeroconf instance.
-            service_type (str): The service type.
-            name (str): The service name.
-            state_change (ServiceStateChange): The state change event.
-        """
-        _LOGGER.debug(
-            "Service %s of type %s state changed: %s",
-            name,
-            service_type,
-            state_change,
-        )
-        if state_change is not ServiceStateChange.Added:
-            return
-
-        start_on_loop(
-            self._ledfx.loop, self.add_wled_device(zeroconf, service_type, name)
-        )
-
-    async def add_wled_device(
-        self, zeroconf: Zeroconf, service_type: str, name: str
-    ) -> None:
-        """
-        Asynchronous function for feeding discovered WLED devices to add_new_device.
-
-        Duplicate detection is handled within add_new_device.
-
-        Args:
-            zeroconf (Zeroconf): The zeroconf instance.
-            service_type (str): The service type.
-            name (str): The service name.
-        """
-        info = AsyncServiceInfo(service_type, name)
-        # async_request returns False on timeout. An SRV record alone still sets
-        # info.server, and add_new_device resolves that hostname itself.
-        await info.async_request(zeroconf, 3000)
-        if info.server:
-            hostname = str(info.server).rstrip(".")
-            _LOGGER.info("Found WLED device: %s", hostname)
-
-            start_on_loop(self._ledfx.loop, self._add_found_device(hostname))
-
-    async def _add_found_device(self, hostname: str) -> None:
-        """Add the WLED device found at hostname. One LedFx already has,
-        or one it cannot reach, raises ValueError: that is no error here."""
+    async def find_wleds(self, found: list[FoundWLED]) -> None:
+        """Search for WLED_SEARCH_S, and append each WLED to found as soon as
+        it has answered. Adds no device. Raises Unavailable when the network
+        can't be searched."""
         try:
-            await self._ledfx.devices.add_new_device("wled", {"ip_address": hostname})
-        except ValueError as reason:
-            _LOGGER.debug("Not adding the WLED device at %s: %s", hostname, reason)
+            zeroconf = AsyncZeroconf()
+        except OSError as error:
+            raise Unavailable("Searching the network", str(error)) from error
+
+        async def report(service_name: str) -> None:
+            try:
+                host = await read_wled_host(zeroconf, service_name)
+                if host is None:
+                    return
+                wled = await self._describe(host)
+            except Exception:
+                # Whatever one WLED answers, the others are still reported.
+                _LOGGER.exception("Leaving out the WLED %r", service_name)
+                return
+            # One WLED can be seen under two service names, or twice.
+            if all(wled.config != other.config for other in found):
+                found.append(wled)
+
+        # Left in reverse: the browsing stops, the WLEDs already seen are
+        # reported, and only then does zeroconf, which that needs, close.
+        async with (
+            zeroconf,
+            asyncio.TaskGroup() as reports,
+            browse_for_wleds(
+                zeroconf, on_seen=lambda name: reports.create_task(report(name))
+            ),
+        ):
+            await asyncio.sleep(WLED_SEARCH_S)
+
+    async def _describe(self, host: WLEDHost) -> FoundWLED:
+        name = await self._name_of(host)
+        existing = self._ledfx.devices.registered_device_at(host.name, *host.addresses)
+        return FoundWLED(
+            type="wled",
+            name=name,
+            address=host.reachable_at,
+            config=host.config_to_add(),
+            device_id=None if existing is None else DeviceIdStr(existing.id),
+        )
+
+    @staticmethod
+    async def _name_of(host: WLEDHost) -> str:
+        """The name the WLED reports, or its host name when it reports none."""
+        try:
+            name = (await WLED(host.reachable_at).get_config())["name"]
+        except (ValueError, KeyError, TypeError) as reason:
+            _LOGGER.debug("The WLED at %s gave no name: %r", host.name, reason)
+            return host.name
+        return reported_name(name, otherwise=host.name)
 
     async def discover_wled_devices(self) -> None:
-        """
-        Asynchronous function for discovering WLED devices.
-        """
+        """Search for WLEDs, and add each one that LedFx does not have.
+        The search stays open until the next one or the shutdown, so a WLED
+        that starts later is added too."""
         previous = self.aiobrowser, self.aiozc
-        self.aiozc = AsyncZeroconf()
-        services = ["_wled._tcp.local."]
+        self.aiozc = zeroconf = AsyncZeroconf()
         _LOGGER.info("Browsing for WLED devices...")
-        self.aiobrowser = AsyncServiceBrowser(
-            self.aiozc.zeroconf,
-            services,
-            handlers=[self.on_service_state_change],
+        self.aiobrowser = browse_for_wleds(
+            zeroconf,
+            on_seen=lambda name: start_on_loop(
+                self._ledfx.loop, self.add_wled_device(zeroconf, name)
+            ),
         )
         # Close the previous scan's instance, or its sockets and thread leak.
         # It is swapped out before the await so overlapping scans can't leak
@@ -151,10 +211,19 @@ class ZeroConfRunner:
         task.add_done_callback(self._closing.discard)
         await asyncio.shield(task)
 
+    async def add_wled_device(self, zeroconf: AsyncZeroconf, service_name: str) -> None:
+        """Add the WLED seen as service_name. One LedFx already has, or one it
+        cannot reach, raises ValueError: that is no error here."""
+        host = await read_wled_host(zeroconf, service_name)
+        if host is None:
+            return
+        try:
+            await self._ledfx.devices.add_new_device("wled", host.config_to_add())
+        except ValueError as reason:
+            _LOGGER.debug("Not adding the WLED device at %s: %s", host.name, reason)
+
     async def async_close(self) -> None:
-        """
-        Asynchronous function for closing zeroconf listener.
-        """
+        """Close the search that adds what it finds."""
         await self._close(self.aiobrowser, self.aiozc)
         if self._closing:
             await asyncio.gather(*self._closing, return_exceptions=True)

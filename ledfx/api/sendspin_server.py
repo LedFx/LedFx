@@ -46,11 +46,11 @@ class SendspinServerEndpoint(RestEndpoint):
             if isinstance(server_url, str):
                 server_url = server_url.strip()
             valid, reason = validate_sendspin_server_url(server_url)
-            if not valid:
+            # One that an older LedFx stored can stay.
+            if not valid and server_url != servers[server_id].server_url:
                 _LOGGER.warning(
-                    "PUT /api/sendspin/servers/%s: invalid server_url %r — %s",
+                    "PUT /api/sendspin/servers/%s: invalid server_url: %s",
                     server_id,
-                    server_url,
                     reason,
                 )
                 return await self.invalid_request(reason)

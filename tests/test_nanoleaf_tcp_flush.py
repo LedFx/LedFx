@@ -152,7 +152,9 @@ async def test_frames_flushed_during_a_slow_put_coalesce_to_the_newest(
     assert panel.frames == [anim_data(1), anim_data(4)]
 
 
-@pytest.mark.parametrize("failure", ["timeout", "bad request", "dropped connection"])
+@pytest.mark.parametrize(
+    "failure", ["timeout", "bad request", "redirect", "dropped connection"]
+)
 async def test_a_failed_tcp_frame_takes_the_device_offline(
     context: TestDeviceContext,
     device: NanoleafDevice,
@@ -163,6 +165,8 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
         panel.release_frames.clear()
     elif failure == "bad request":
         panel.frame_status = 400
+    elif failure == "redirect":
+        panel.frame_status = 302
     else:
         panel.drop_frame = anim_data(9)
     with patch("ledfx.devices.nanoleaf.SHORT_REQUEST_TIMEOUT_S", 0.1):

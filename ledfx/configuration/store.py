@@ -20,8 +20,10 @@ from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     run_migrations,
     schema_version_on_disk,
+    where_it_failed,
 )
 from ledfx.configuration.migrations.new_ids import recovery_with_new_ids
+from ledfx.configuration.migrations.real_strobe import recovery_with_saved_trigger
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
@@ -167,6 +169,8 @@ class ConfigStore:
         self.error: str | None = None
         # config.json exists but could not be read at load (OSERROR safe mode).
         self.unreadable = False
+        # data is the default config, as config.json did not load.
+        self.on_defaults = False
         self.quarantined = 0  # records written; load() saves the repaired data
         self.quarantine_failed = False  # a dropped value has no record on disk
         self._blocked_logged = False
@@ -225,10 +229,9 @@ class ConfigStore:
             backup_failed = backup is None
             try:
                 raw = run_migrations(raw, version, report)
-            except Exception as err:  # nothing may reach disk after a failed migration
-                _LOGGER.exception("Config migration failed.")
+            except Exception as err:  # noqa: BLE001 - nothing may reach disk after a failed migration
                 store._enter_safe_mode(
-                    None, f"config.json could not be migrated: {err}"
+                    None, f"config.json could not be migrated: {where_it_failed(err)}"
                 )
                 return store
             migrated = True
@@ -245,8 +248,8 @@ class ConfigStore:
             store._enter_safe_mode(None, "config.json is not a LedFx config")
             return store
         store.data = config
-        if not backup_failed and not report.is_empty:
-            store._store_report(report, version, backup)
+        if migrated and not backup_failed:
+            store._store_beside_config(report, version, backup)
         # No VERSION/DOWNGRADE backup was taken, and the rewrite below drops the
         # invalid entries; keep the original file first. That includes values
         # whose quarantine record could not be written: the file is then their
@@ -270,6 +273,7 @@ class ConfigStore:
         if reason is not None:
             self.backup(reason)
         self.data = LedFxConfig()
+        self.on_defaults = True
         self.error = message
         _LOGGER.error(
             "%s LedFx is running on default settings and will not save until "
@@ -277,20 +281,22 @@ class ConfigStore:
             message,
         )
 
-    def _store_report(
+    def _store_beside_config(
         self, report: MigrationReport, from_version: int, backup: str | None
     ) -> None:
-        """Write the report of the migration at load, and give the silence
-        scene's file the new ids. Without them on disk, config.json must not
-        change either: the next start migrates it again, to the same ids."""
+        """Write the report of the migration at load, if it has one, and
+        migrate the silence scene's file too. Without them on disk, config.json
+        must not change either: the next start migrates it again, to the same
+        ids."""
         try:
-            self.data.migration_report = write_report(
-                self.config_dir, report, from_version, backup
-            )
+            if not report.is_empty:
+                self.data.migration_report = write_report(
+                    self.config_dir, report, from_version, backup
+                )
             self._migrate_silence_recovery(report)
         except (OSError, ValueError) as err:
             self.error = (
-                f"The report of the config upgrade could not be written ({err}); "
+                f"The files of the config upgrade could not be written ({err}); "
                 "changes will not be saved"
             )
             _LOGGER.error(self.error)
@@ -304,7 +310,9 @@ class ConfigStore:
                 snapshot = json.load(file)
         except (FileNotFoundError, ValueError):
             return
-        migrated = recovery_with_new_ids(snapshot, report.ids)
+        migrated = recovery_with_saved_trigger(
+            recovery_with_new_ids(snapshot, report.ids)
+        )
         if migrated != snapshot:
             write_atomically(path, json.dumps(migrated, separators=(",", ":")))
 
@@ -313,7 +321,9 @@ class ConfigStore:
         return backup_config_file(self.config_dir, reason)
 
     def quarantine(self, path: str, value: object, errors: list[str]) -> None:
-        _LOGGER.warning("Quarantined invalid config at %s: %s", path, "; ".join(errors))
+        found = f"{path}: {'; '.join(errors)}"
+        # Both name keys, which can hold a line break; repr escapes it.
+        _LOGGER.warning("Quarantined invalid config at %s", repr(found)[1:-1])
         record = {
             "time": datetime.datetime.now().astimezone().isoformat(),
             "path": path,
@@ -512,6 +522,7 @@ class ConfigStore:
             self.error = None
             self._blocked_logged = False
             if await self.flush():
+                self.on_defaults = False
                 return True
             self.data, self.error, self._blocked_logged = previous
             return False

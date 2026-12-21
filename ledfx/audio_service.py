@@ -26,13 +26,14 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ledfx.effects.audio import (
+    SENDSPIN_ONLY,
     AudioAnalysisSource,
     AudioInputSource,
     SilenceObserver,
 )
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.events import AudioDeviceListChangedEvent
-from ledfx.loop_thread import assert_loop_thread
+from ledfx.loop_thread import assert_loop_thread, off_the_loop
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
 
 if TYPE_CHECKING:
@@ -209,9 +210,14 @@ class AudioService:
     @staticmethod
     def _sendspin_device_chosen(audio: AudioConfig) -> bool:
         """Whether the chosen input device is a Sendspin server: by name,
-        or by index for configs from before the name was stored. The name
-        goes first, as indexes move when the device list changes."""
-        return audio.audio_device_name.startswith("SENDSPIN:") or is_sendspin_device(
+        or by index for configs from before the name was stored. A stored
+        name decides alone, as indexes move when the device list changes."""
+        if audio.audio_device_name:
+            return audio.audio_device_name.startswith("SENDSPIN:")
+        if SENDSPIN_ONLY:
+            # Indexes move with the servers listed: only a name selects one.
+            return False
+        return is_sendspin_device(
             audio.audio_device,
             AudioInputSource.query_devices,
             AudioInputSource.query_hostapis,
@@ -223,15 +229,24 @@ class AudioService:
         wants it, in turn with its other stream changes. Then it fires
         AudioDeviceListChangedEvent, so a listener that reads the device
         list gets the new one. Loop only: the core's audio-hotplug monitor
-        calls it."""
-        with self._source_lock:
-            source = self._source
-            if source is None:
-                # Under the lock, a first source waits for the rescan.
-                AudioInputSource.refresh_device_list()
-                self._core.events.fire_event(AudioDeviceListChangedEvent())
-                return
+        calls it. The refresh can take seconds, so it runs off the loop, and
+        this returns before it is done."""
+        source = self._finished_source()
+        if source is None:
+            off_the_loop(self._core.loop, self._refresh_without_a_source)
+            return
         source.handle_device_list_change_in_turn()
+
+    def _refresh_without_a_source(self) -> None:
+        """Refresh the device list. Off the loop."""
+        AudioInputSource.refresh_device_list(self._core)
+        if self._core.stopping:
+            return
+        self._core.events.fire_event(AudioDeviceListChangedEvent())
+        # A source started meanwhile may know its device by its old index.
+        source = self._finished_source()
+        if source is not None:
+            source.handle_device_list_change_in_turn()
 
     def select_device(self, index: int) -> None:
         """Choose the audio input device: store its index and name, switch
@@ -240,15 +255,13 @@ class AudioService:
         Raises SafeMode in safe mode, then Invalid when no input device has
         this index now. Storing the device's current name replaces a stale
         one, so the choice is found by name if the indexes move before the
-        next start. A source started later reads the stored choice.
+        next start. A source started later reads the stored choice. With
+        no source yet, choosing a Sendspin server opens its stream at once
+        when Sendspin's always-on is set, as it would at start-up.
         """
         assert_loop_thread(self._core.loop)
         ensure_writable(self._core)
-        if (
-            isinstance(index, bool)
-            or index not in AudioInputSource.valid_device_indexes()
-        ):
-            raise Invalid(f"Invalid device index [{index}]")
+        self.ensure_input_device(index)
         device_index = int(index)  # JSON may name device 2 as 2.0
         # Under the source lock, a source being started finishes first (it
         # stores the config it started from), and one started after this
@@ -265,7 +278,20 @@ class AudioService:
             handed = self._store_audio_config(selected)
         if source is not None:
             source.update_config_in_turn(handed)
+        else:
+            # Nothing has listened since start-up, so nothing would open the
+            # stream until an audio effect starts.
+            self.reconcile_sendspin_always_on()
         self._core.config_store.request_save()
+
+    @staticmethod
+    def ensure_input_device(index: int, *, loc: tuple[str | int, ...] = ()) -> None:
+        """Raise Invalid, at loc, when no input device has this index now."""
+        if (
+            isinstance(index, bool)
+            or index not in AudioInputSource.valid_device_indexes()
+        ):
+            raise Invalid(f"Invalid device index [{index}]", loc=loc)
 
     def _store_audio_config(self, audio: AudioConfig) -> Mapping[str, object]:
         """Make audio the shared audio config, and return it to hand to the
@@ -330,10 +356,14 @@ class AudioService:
         if source is None or not self._uses_sendspin_server(server_id):
             return
         _LOGGER.info("Sendspin server '%s' removed; closing its stream.", server_id)
-        source.close_stream()
+        source.close_stream(self._sendspin_device_name(server_id))
 
     def _uses_sendspin_server(self, server_id: str) -> bool:
-        return self.active_device_name == f"SENDSPIN: {server_id}"
+        return self.active_device_name == self._sendspin_device_name(server_id)
+
+    @staticmethod
+    def _sendspin_device_name(server_id: str) -> str:
+        return f"SENDSPIN: {server_id}"
 
     @staticmethod
     def device_name(index: int) -> str:

@@ -3,7 +3,7 @@ import logging
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.errors import NotReady
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ class InfoEndpoint(RestEndpoint):
 
         try:
             ping = await self._ledfx.devices.ping_device(device)
-        except OutputNotReady as error:
+        except NotReady as error:
             return await self.invalid_request(str(error))
         response = {
             "max_ping": ping.max_rtt,

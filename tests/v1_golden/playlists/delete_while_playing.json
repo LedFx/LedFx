@@ -1,0 +1,91 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "start",
+        "id": "day"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Playlist 'day' started\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/playlists",
+      {
+        "id": "mixed"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Playlist 'mixed' deleted.\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "state"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 0, \"paused\": false, \"order\": [0, 1, 2], \"scenes\": [\"dawn\", \"noon\", \"dusk\"], \"scene_id\": \"dawn\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"mode\": \"sequence\", \"effective_duration_ms\": 60000, \"remaining_ms\": 59500}}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/playlists",
+      {
+        "id": "day"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Playlist 'day' deleted.\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "state"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": null, \"index\": 0, \"paused\": false}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/playlists",
+      {
+        "action": "resume"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"No active playlist to resume\"}}"
+  },
+  {
+    "stored": {
+      "all": {
+        "id": "all",
+        "name": "All",
+        "items": [],
+        "default_duration_ms": 60000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      }
+    },
+    "startup_playlist_id": "",
+    "save_requested": true
+  }
+]

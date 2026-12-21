@@ -39,9 +39,10 @@ def scene_action(virtual_config: SceneVirtual) -> str:
     return "activate"
 
 
-def is_empty(virtual_config: SceneVirtual) -> bool:
-    """True for an entry with nothing set (a legacy `{}`)."""
-    return not virtual_config.model_dump()
+def sets_its_virtual(virtual_config: SceneVirtual) -> bool:
+    """False for an entry whose virtual the scene leaves as it is: "ignore", an
+    empty entry, and an action that LedFx doesn't know."""
+    return scene_action(virtual_config) in ("activate", "stop", "forceblack")
 
 
 def shows_an_effect(virtual: "Virtual") -> bool:
@@ -102,9 +103,7 @@ class SceneManager:
         definition takes the name away, and Conflict when it takes another
         scene's name."""
         ensure_writable(self._ledfx)
-        replaced_scene = self.get(scene_id)
-        if replaced_scene is None:
-            raise NotFound("Scene", scene_id)
+        replaced_scene = self.get_or_raise(scene_id)
         self._check_name(scene.name, renamed_id=scene_id)
         self._scenes[scene_id] = scene
         self.save_to_config()
@@ -118,9 +117,7 @@ class SceneManager:
         is blank, Conflict when another scene has it, and ValidationError
         for a name the Scene model refuses (the name is then unchanged)."""
         ensure_writable(self._ledfx)
-        scene = self.get(scene_id)
-        if scene is None:
-            raise NotFound("Scene", scene_id)
+        scene = self.get_or_raise(scene_id)
         # The model checks the name on a copy first, so a value it refuses
         # (v1 passes the request's value on) is a ValidationError, not a
         # clash.
@@ -343,8 +340,8 @@ class SceneManager:
             )
         return generate_default_config(self._ledfx.effects, effect_type)
 
-    def deactivate(self, scene_id):
-        """Deactivate the effects defined in a scene by clearing those virtuals."""
+    def deactivate(self, scene_id: str) -> bool:
+        """Clear the effect of each virtual that the scene sets."""
         ensure_writable(self._ledfx)
         self.cancel_pending(scene_id)
         scene = self.get(scene_id)
@@ -357,8 +354,7 @@ class SceneManager:
                 # virtual has been deleted since scene was created
                 continue
 
-            # If the scene has an effect entry for this virtual, clear it
-            if not is_empty(virtual_config):
+            if sets_its_virtual(virtual_config):
                 try:
                     self._ledfx.virtuals.clear_effect(VirtualIdStr(virtual_id))
                 except (Invalid, NotFound, Conflict) as exc:
@@ -411,7 +407,7 @@ class SceneManager:
                     {"silence_scene": {"scene_id": None, "enabled": False}}
                 )
             )
-        await self._ledfx.playlists.stop_if_deleted()
+        await self._ledfx.playlists.follow_deletion()
 
     def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
         """Drop a deleted virtual from every scene: its own entry, and the
@@ -429,7 +425,7 @@ class SceneManager:
                     )
                 )
 
-    def is_active(self, scene_id):
+    def is_active(self, scene_id: str) -> bool:
         """Return True when the current virtual state matches the scene definition.
 
         Handles all action types: ignore, stop, forceblack, activate.
@@ -531,6 +527,12 @@ class SceneManager:
 
     def get(self, scene_id: str) -> Scene | None:
         return self._scenes.get(scene_id)
+
+    def get_or_raise(self, scene_id: str) -> Scene:
+        scene = self._scenes.get(scene_id)
+        if scene is None:
+            raise NotFound("Scene", scene_id)
+        return scene
 
     def last_activated(self) -> Scene | None:
         """The scene activated last since LedFx started; None before the

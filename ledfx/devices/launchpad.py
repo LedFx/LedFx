@@ -117,6 +117,12 @@ def open_launchpad() -> LaunchpadModel:
     raise OutputNotReady("no Launchpad is connected")
 
 
+def close_launchpad(model: LaunchpadModel) -> None:
+    """Close the MIDI ports of a Launchpad open_launchpad opened, for which
+    no output was made. Blocks: run it off the loop."""
+    model.pad.Close()
+
+
 class LaunchpadOutput:
     """An open Launchpad: each frame is sent to it as MIDI."""
 
@@ -146,6 +152,8 @@ class LaunchpadOutput:
 
 class LaunchpadDevice(Device[LaunchpadOutput]):
     """Launchpad device support"""
+
+    NAME = "Launchpad"
 
     class Config(Device.Config):
         # The output blanks the pads it was opened for when it closes: a
@@ -182,7 +190,7 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
     async def _connect(self, attempt: OpenAttempt) -> LaunchpadOutput:
         """Open the attached Launchpad, off the loop: finding its MIDI
         ports blocks."""
-        model = await self._run_blocking(open_launchpad)
+        model = await self._run_blocking(open_launchpad, discard=close_launchpad)
         return LaunchpadOutput(model, self)
 
     @override

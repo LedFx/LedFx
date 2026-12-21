@@ -320,6 +320,16 @@ virtual.
   it (and makes Keybeat2d's frames), and the loop hands it to the effect
   under `Effect.lock` while the request is current; a superseded load is
   closed. The effect draws nothing until its first image arrives.
+- The asset, thumbnail and image cache routes (`ledfx/api/assets*.py`,
+  `ledfx/api/cache_images*.py`): each hands its file and picture work to
+  `asyncio.to_thread`, or, to make a thumbnail or a list, to the two
+  threads of `core.asset_work` (`AssetWork`): decoded pictures take much
+  memory. Requests can then overlap, so `ledfx/assets.py` holds a lock
+  while a folder is made or removed, and one while a metadata cache is read
+  and written back. Lists and deletes wait for their turn on the loop
+  (`AssetWork.metadata`), so that they don't fill the executor. A
+  thumbnail made from a picture that an upload replaced meanwhile is not
+  kept in the cache.
 - `MqttClient` (`ledfx/integrations/mqtt.py`): paho's `on_connect` and
   `on_message` hand the client and its data to the loop and do nothing
   else. The loop drops a call from a client that is no longer the current
@@ -331,7 +341,10 @@ virtual.
   unregisters an integration and drops its stored entry before anything
   awaits, then awaits its `deactivate_and_wait` and its `on_delete`:
   nothing can switch it back on while it stops, and one added meanwhile
-  under the freed id keeps its own entry.
+  under the freed id keeps its own entry. As LedFx stops,
+  `close_all_connections` switches every integration off at the same time:
+  `LedFxCore.async_stop` cancels the tasks still running, and a paho client
+  whose stop had not begun would outlive an in-place restart.
 - `PlaylistManager` (`ledfx/playlists.py`): start, stop, pause, skip and
   the other commands await the old runner's end halfway, and another
   command could run there. Each holds the manager's `asyncio.Lock` from
@@ -342,8 +355,8 @@ virtual.
   change and hands it to the loop's `_handle_activity`.
 - `AudioInputSource.unsubscribe` (`ledfx/effects/audio.py`): safe from
   any thread; it hands the stream's idle stop to the loop, which arms it
-  with `call_later` (5 s) and hands the blocking stream close to the
-  executor. `LedFxCore.async_stop` closes the stream whoever listens
+  with `call_later` (5 s). The close is a stream change (below).
+  `LedFxCore.async_stop` closes the stream whoever listens
   (`AudioService.close`) before it shuts the executor down, and none is
   opened again: an in-place restart runs the next core in the same process,
   and the stream state is shared by the whole class. The stop waits for that
@@ -356,6 +369,16 @@ virtual.
   for, outside any lock. A thread that asks while another change runs
   returns at once, and the thread making that change makes the new one
   after it: no subscribe or config change waits for a Sendspin close.
+  A change asked for on the loop runs on a daemon thread
+  (`off_the_loop`), not in the executor, whose work the stop waits for.
+  So the stream has not changed yet when the call returns.
   As a config change can run on another thread, its write-back to the
   shared audio config goes through `AudioService.write_back_audio_config`,
   which drops it once the loop has stored a newer config.
+- `AudioInputSource.restart_portaudio` (`ledfx/effects/audio.py`): PortAudio looks at the
+  devices only when it starts, and the process has one PortAudio. This is the
+  only place that restarts it, off the loop, under a lock that an open takes
+  first, and never for a core that is stopping: a restart ends every open
+  stream, which may be the next core's. Each start leaves its device list in
+  `AudioInputSource._portaudio_devices`, and every reader of the devices
+  reads that, on any thread, never PortAudio itself.

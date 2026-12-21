@@ -75,6 +75,9 @@ class DevicesEndpoint(RestEndpoint):
         except ValidationError as err:
             return await self.validation_error(err)
         except ValueError as msg:
+            # An odd reply of the device has always been told as a bad value.
+            if isinstance(msg.__cause__, ValidationError):
+                return await self.validation_error(msg.__cause__)
             error_message = f"Error creating device: {msg}"
             _LOGGER.warning(error_message)
             return await self.invalid_request(error_message)

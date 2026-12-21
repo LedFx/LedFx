@@ -1,0 +1,16 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/info",
+      null
+    ],
+    "status": 200,
+    "body": "{\"url\": \"http://10.0.0.2:8888\", \"name\": \"LedFx Controller\", \"version\": \"9.8.7\", \"github_sha\": \"unknown\", \"is_release\": \"false\", \"developer_mode\": false, \"config_error\": null, \"migration_report\": null, \"features\": {\"sendspin\": true}, \"silence_scene\": {\"enabled\": true, \"scene_id\": \"quiet\", \"timeout_seconds\": 5.0, \"audio_silent\": null, \"timeout_pending\": false, \"silence_scene_active\": false, \"restoring\": false, \"state\": \"normal\", \"reason\": null, \"recovery_pending\": false}}"
+  },
+  {
+    "stops": [],
+    "notified": [],
+    "synced": []
+  }
+]

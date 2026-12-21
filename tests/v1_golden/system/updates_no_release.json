@@ -1,0 +1,16 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/check_for_updates",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"This instance of LedFx is not an official release - happy developing!\"}}"
+  },
+  {
+    "stops": [],
+    "notified": [],
+    "synced": []
+  }
+]

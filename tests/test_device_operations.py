@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from ledfx.devices import Device, DeviceManager, NetworkedDevice
 from ledfx.devices.output_supervisor import OutputNotReady
-from ledfx.errors import Conflict
+from ledfx.errors import Conflict, NotReady
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
@@ -102,7 +102,7 @@ async def test_a_ping_goes_to_the_address_the_host_resolves_to(
     ):
         assert await core.devices.ping_device(device_of(core, "strip")) is answer
     ping.assert_awaited_once_with(
-        address="192.0.2.7", count=10, privileged=False, timeout=0.5
+        address="192.0.2.7", count=10, interval=1.0, privileged=False, timeout=0.5
     )
 
 
@@ -111,7 +111,7 @@ async def test_a_host_that_does_not_resolve_is_not_pinged(core: MagicMock) -> No
     with (
         patch("ledfx.devices.context.look_up", AsyncMock(side_effect=unresolved)),
         patch("ledfx.devices.async_ping") as ping,
-        pytest.raises(OutputNotReady, match="did not resolve"),
+        pytest.raises(NotReady, match="did not resolve"),
     ):
         await core.devices.ping_device(device_of(core, "strip"))
     ping.assert_not_called()

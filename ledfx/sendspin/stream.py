@@ -24,6 +24,7 @@ from ledfx.nowplaying.providers.sendspin import (
 )
 from ledfx.sendspin.config import BUFFER_CAPACITY, MANUFACTURER, PRODUCT_NAME
 from ledfx.sendspin.identity import load_or_create_identity
+from ledfx.utilities.security_utils import url_for_log
 
 try:
     import pyflac
@@ -91,6 +92,12 @@ class _FlacDecoder(Protocol):
     def process(self, data: bytes) -> None: ...
 
     def finish(self) -> None: ...
+
+
+def _log_failure(task: asyncio.Task[None]) -> None:
+    """Log what ended a task that nothing awaits while the stream is open."""
+    if not task.cancelled() and (error := task.exception()) is not None:
+        _LOGGER.error("Sendspin's %s failed", task.get_name(), exc_info=error)
 
 
 class SendspinAudioStream:
@@ -199,7 +206,7 @@ class SendspinAudioStream:
 
         _LOGGER.info(
             "Sendspin stream initialized for server: %s (id=%s)",
-            config.get("server_url", "unknown"),
+            url_for_log(str(config.get("server_url", "unknown"))),
             id(self),
         )
 
@@ -951,10 +958,14 @@ class SendspinAudioStream:
             self._reconnect_task = self._loop.create_task(self._reconnect_loop())
             # Start heartbeat/watchdog task
             self._heartbeat_task = self._loop.create_task(
-                self._heartbeat_watchdog_loop()
+                self._heartbeat_watchdog_loop(), name="watchdog"
             )
+            self._heartbeat_task.add_done_callback(_log_failure)
             # Silence whenever no audio arrives, for the stream's lifetime.
-            self._silence_task = self._loop.create_task(self._feed_silence())
+            self._silence_task = self._loop.create_task(
+                self._feed_silence(), name="silence feed"
+            )
+            self._silence_task.add_done_callback(_log_failure)
             self._loop.run_until_complete(self._reconnect_task)
         except asyncio.CancelledError:
             _LOGGER.info("Sendspin reconnect task cancelled (id=%s)", id(self))
@@ -1152,7 +1163,7 @@ class SendspinAudioStream:
             )
         _LOGGER.info(
             "Connecting to Sendspin server: %s as '%s' (id=%s) %s",
-            server_url,
+            url_for_log(server_url),
             client_name,
             id(self),
             identity.peer_id,
@@ -1266,6 +1277,8 @@ class SendspinAudioStream:
             while self._active:
                 if _disconnect_event.is_set():
                     raise ConnectionError("Sendspin server disconnected")
+                if self._scheduler_task.done():
+                    self._scheduler_task.result()  # raises what ended it
                 try:
                     stop_event = self._stop_event
                     if stop_event is None:

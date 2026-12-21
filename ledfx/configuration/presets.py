@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Literal
 from ledfx.configuration.models import Preset
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.presets import ledfx_presets
-from ledfx.utils import generate_default_config, generate_defaults
+from ledfx.utils import generate_default_config
 
 if TYPE_CHECKING:
     from ledfx.effects import EffectRegistry
@@ -60,51 +60,6 @@ def configs_match(config1: object, config2: object) -> bool:
     return filter_config_for_comparison(config1) == filter_config_for_comparison(
         config2
     )
-
-
-def find_matching_preset(
-    ledfx_presets: Mapping[str, Mapping[str, object]],
-    user_presets: dict[str, dict[str, Preset]],
-    ledfx_effects: "EffectRegistry",
-    effect_type: str,
-    effect_config: Mapping[str, object],
-) -> tuple[str, str] | tuple[None, None]:
-    """Find a matching preset for the given effect configuration.
-
-    Searches through both system (ledfx) and user presets to find a preset
-    that matches the given effect configuration. Ignores UI-only keys like
-    'advanced' and 'diag' during comparison.
-
-    Args:
-        ledfx_presets (dict): The system presets configuration.
-        user_presets (dict): The user presets configuration.
-        ledfx_effects: The effects registry, for the "reset" preset's defaults.
-        effect_type (str): The type of effect to match.
-        effect_config: The effect settings to match against presets.
-
-    Returns:
-        tuple: (preset_id, category) if a match is found, otherwise (None, None).
-            category will be either 'ledfx_presets' or 'user_presets'. A type
-            that isn't registered matches none: a stored scene can name an
-            effect that is gone.
-    """
-    if effect_type not in ledfx_effects.types():
-        return None, None
-
-    # Check ledfx_presets first
-    ledfx_defaults = generate_defaults(ledfx_presets, ledfx_effects, effect_type)
-    for preset_id, preset_data in ledfx_defaults.items():
-        preset_config = preset_data.get("config")  # absent: compares as {}
-        if configs_match(preset_config, effect_config):
-            return preset_id, "ledfx_presets"
-
-    # Check user_presets (config.user_presets: Preset models)
-    if effect_type in user_presets:
-        for preset_id, preset_data in user_presets[effect_type].items():
-            if configs_match(preset_data.config, effect_config):
-                return preset_id, "user_presets"
-
-    return None, None
 
 
 def preset_category(

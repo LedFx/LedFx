@@ -8,8 +8,9 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
   <http://localhost:8888/api/v2/docs>).
 - The repository keeps the same document at `openapi/ledfx-v2.json`, and the
   reference below renders that copy. Its `info.version` is the contract
-  version, not the LedFx release, and changes only when the API does (minor
-  for additions, major for a break).
+  version, not the LedFx release. It stays 2.0.0 until LedFx 3.0.0 is released,
+  additions included. After that it changes only when the API does (minor for
+  additions, major for a break).
 - Requests are strict, and responses may gain fields: ignore response fields
   you do not know.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
@@ -40,6 +41,30 @@ Virtuals:
 | `POST /virtuals/force-color`, `/virtuals/{virtual_id}/force-color` | Show one colour |
 | `PUT /virtuals/{virtual_id}/calibration`, `PUT`/`DELETE …/highlight`, `POST …/copy-effect` | Calibration tools, and copying an effect to other virtuals |
 
+Devices:
+
+| Method and path | What it does |
+|---|---|
+| `GET /devices`, `GET /devices/{device_id}` | List devices, or read one: settings, address, whether it is online, its virtuals |
+| `POST /devices` | Add a device (`{"type": "wled", "config": {"ip_address": "192.0.2.7"}}`) and a virtual for its pixels, whose id is `own_virtual_id` |
+| `PATCH /devices/{device_id}` | Change only the settings you send |
+| `GET /devices/{device_id}/removal` | What deleting the device would delete and shorten |
+| `DELETE /devices/{device_id}` | Delete a device and the virtuals it leaves without pixels |
+| `POST /devices/{device_id}/activate` | Open the connection to a device, without waiting for it |
+| `POST /devices/{device_id}/ping` | Ping a device four times |
+
+Presets:
+
+| Method and path | What it does |
+|---|---|
+| `GET /effects/{effect_type}/presets`, `GET …/presets/{preset_id}` | List the presets of an effect type, or read one: the built-in ones (`"builtin": true`), then the user's |
+| `POST /effects/{effect_type}/presets` | Create a preset (`{"name": "Slow", "config": {"speed": 0.5}}`) |
+| `PATCH …/presets/{preset_id}` | Rename a preset of the user's (`{"name": "Calm"}`) |
+| `DELETE …/presets/{preset_id}` | Delete a preset of the user's |
+| `GET /virtuals/{virtual_id}/presets` | List the presets of the effect a virtual runs, each with `active` |
+| `POST /virtuals/{virtual_id}/apply-preset` | Start an effect with a preset's settings (`{"type": "rainbow", "preset_id": "cascade"}`) |
+| `POST /virtuals/{virtual_id}/save-preset` | Save the running effect's settings under a name (`{"name": "Slow"}`), or update the user's preset of that name |
+
 System:
 
 | Method and path | What it does |
@@ -48,20 +73,81 @@ System:
 | `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept. `null` when it changed nothing |
 | `PATCH /system/migration-report` | `{"acknowledged": true}`: the user has seen it, so clients show no message about it. The report stays, for clients that store ids |
 
+LedFx's own settings:
+
+| Method and path | What it does |
+|---|---|
+| `GET /config` | Read the settings, or with `?key=audio&key=port` only those |
+| `PATCH /config` | Change only what you send: `{"audio": {"min_volume": 0.3}}` keeps the rest of `audio` |
+| `GET /config/export` | The whole config as a file, without passwords, tokens and keys; `?include_secrets=true` puts them in |
+| `POST /config/import` | Replace the whole config with an exported file, and restart LedFx |
+| `POST /config/reset` | Back to the defaults, without devices, virtuals or scenes, and restart LedFx |
+
+Discovery and jobs:
+
+| Method and path | What it does |
+|---|---|
+| `POST /discovery/wled` | Start a search for WLEDs; answers 202 with a job |
+| `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far |
+
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
-type is installed again. In safe mode every change that would be saved answers
+type is installed again. A stored device that LedFx could not load shows as
+`{"id": "…", "name": "…", "type": "…", "available": false}`, after the others in
+the list; it can be deleted, and any other use of it is a 409.
+
+In safe mode every change that would be saved answers
 409 (`urn:ledfx:problem:safe-mode`); reads keep working, and so do the runtime
 tools that save nothing: clear-effects, flashes, force-color, calibration,
-highlight and fallback (ending a temporary effect).
+highlight and fallback (ending a temporary effect), and activating or pinging a
+device.
+
+Settings schemas, for making forms:
+
+| Method and path | What it does |
+|---|---|
+| `GET /schemas` | List every settings schema: effects, devices, integrations and LedFx's own config |
+| `GET /schemas/{kind}` | List one kind: `effect`, `device`, `integration` or `config` |
+| `GET /schemas/{kind}/{type}` | Read one, for example `/schemas/effect/rainbow` or `/schemas/config/audio` |
+
+- `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
+  shows them. It is the schema v1 has at `/api/schemas`; what
+  `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
+  same too.
+- Beside it is what a form needs to know about the settings: `hidden` names those
+  not to show, `advanced` those to show on request, and `restart` those that need
+  a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
+  effect doesn't have.
+- An effect's `uses_rows` is true when it draws on the virtual's rows, so is made
+  for a matrix. The `category` doesn't say that.
+- Plugin schemas say `additionalProperties: true`, because a stored config may
+  hold keys LedFx doesn't know. v2 requests refuse such keys.
+- The answers change only when LedFx or its plugins do. Send the `ETag` back in
+  `If-None-Match` to get a 304 with no body.
 
 Behaviour worth knowing:
 
+- Discovery adds no device: it lists what it finds in the job's `result`, each
+  with the `type` and `config` to create the device with. `device_id` is the
+  device LedFx already had there when the search found it, or null; it does not
+  change afterwards.
+- A WLED's `config` has its host name, so that a new IP address does not lose
+  it. Where names ending in `.local` do not resolve, as in some containers, use
+  `address` instead: it is the WLED's IP address, when it gave one.
+- A search for WLEDs listens for 5 seconds, and ends once each WLED it saw has
+  answered or run out of time (14 seconds in all at most). Its `result` grows
+  meanwhile, so a client can show what is there before the search ends. While
+  one runs, another `POST` returns the same job.
+- A job's `status` is `running`, `succeeded`, `failed` (its `problem` says
+  why) or `cancelled`. The last 100 jobs that finished can be read; older ones
+  are a 404, as is every job after a restart.
 - v2 shares the server's app-wide origin middleware; there is no separate CORS
   setup. Its 403 refusals on `/api/v2` are problems too
   (`urn:ledfx:problem:forbidden`).
 - A request body over the size limit answers 413, and a mutating route that
   gets a non-JSON body answers 415.
+- `POST /virtuals` takes `segments` beside `config`, so one request makes a
+  complete virtual. If any part is refused, no virtual is made.
 - `PATCH` is all-or-nothing: if any part is refused, nothing changes. Arrays in
   a `PATCH` replace the stored array wholesale, so send every item complete.
 - v2 never adjusts a value it was sent. A segment must name a known device and
@@ -72,6 +158,18 @@ Behaviour worth knowing:
   pixels count and light nothing, and a `PATCH` may send it back unchanged.
   `frequency_min` must be below `frequency_max`, and `rotate` needs more than
   one row. Anything else is a 422 at the offending field and nothing changes.
+- No answer has the value of a secret setting (a Nanoleaf's `auth_token`, a Hue
+  bridge's `username` and `clientkey`). A device's `secrets_set` names those that
+  have a value. A `PATCH` without the setting keeps its value; `null` or `""`
+  clears it.
+- A device's `online` is false when LedFx last failed to reach it. LedFx only
+  tries while something uses the device, so `true` on an unused one means that
+  nothing is known to be wrong. `POST …/ping` asks the device itself.
+- Adding a device whose address or name another one has is a 409 that names the
+  other device. One that does not answer is a 503. A Hue bridge or a Nanoleaf
+  added without credentials is paired first: until its button is pressed, that
+  is a 409 (`urn:ledfx:problem:needs-pairing`) whose `detail` says what to do.
+  Then send the same request again.
 - An effect setting that names a virtual (blender's `mask`, `foreground` and
   `background`, radial's `source_virtual`) takes the id of a virtual there is,
   or `""` for none. Any other id is a 422 at `body.config.<setting>`. Settings a
@@ -112,9 +210,43 @@ Behaviour worth knowing:
 - `apply-config` counts each running effect once: `updated`, `skipped` (it has
   none of the settings) or `failed` (it refused them). `flip` and `mirror` are
   plain booleans.
+- A preset shows every setting of its effect, those it does not store with their
+  defaults. Every effect type has a built-in preset `reset`, its defaults, so
+  `apply-preset` takes the type too. A built-in preset cannot be renamed or
+  deleted: that is a 409.
+- A preset is `active` when the running effect has all its settings, so several
+  can be, or none. `diag`, `advanced` and `gradient_name` do not count: only the
+  UI uses them.
+- Applying a preset with a stored setting that its effect type no longer takes
+  is a 409 naming the setting, and nothing starts.
 - `PUT …/effect` without a `config` restores the settings the virtual last used
   for the type; if one of them no longer passes the type's checks, that is a 409
   naming the field, and nothing starts.
+
+- `PATCH /config` never restarts LedFx. `restart_required` in its answer says that
+  a changed setting (such as `port`) waits for a restart. It stays true for
+  later changes too, until LedFx restarts or the setting is back at the value
+  LedFx runs with. Import and reset do restart LedFx by themselves: they answer
+  202 first.
+- `audio.audio_device` takes the index of an input device there is, or `null` for
+  the default one. Any other index is a 422 at `body.audio.audio_device`.
+- An export names the secrets it leaves out in the device or integration they
+  belong to: `"secrets_left_out": ["password"]`. An import puts such a secret back
+  when LedFx still has it for the same id, type and address (`ip_address` and
+  ports). It lists the others in `secrets_to_enter`, for the user to enter again.
+  Of a device or integration whose type is not installed, the export leaves out
+  the whole `config`, as LedFx can't tell what is secret in it.
+- An import never changes who may reach LedFx. It keeps LedFx's own `host`,
+  `allowed_origins`, `allowed_hosts` and `allow_null_origin`, and
+  `settings_kept` names those in which the file differs. `PATCH /config` changes
+  them.
+- An import brings the file's integrations, with the servers they connect to, such
+  as an MQTT broker. LedFx connects to the enabled ones when it restarts, so a
+  client should warn the user about a file from someone else.
+- When `config.json` did not load, LedFx runs on the default settings until an
+  import or a reset. `GET /config` shows those, and the export answers 409
+  `config-not-loaded`: copy `config.json` itself instead.
+- Import and reset work in safe mode, and end it.
 
 ## What v2 covers
 
@@ -133,20 +265,6 @@ than one call. The options of a call can differ.
 |---|---|
 | `GET /api/virtuals` | `GET /virtuals`, `GET /system`. Not there yet: Whether LedFx is paused |
 | `PUT /api/virtuals` | `PATCH /system` |
-| `GET /api/devices` | `GET /devices` |
-| `POST /api/devices` | `POST /devices` |
-| `GET /api/devices/{device_id}` | `GET /devices/{device_id}` |
-| `PUT /api/devices/{device_id}` | `PATCH /devices/{device_id}` |
-| `POST /api/devices/{device_id}` | `POST /devices/{device_id}/activate` |
-| `DELETE /api/devices/{device_id}` | `DELETE /devices/{device_id}` |
-| `GET /api/ping/{device_id}` | `POST /devices/{device_id}/ping` |
-| `GET /api/effects/{effect_id}/presets` | `GET /effects/{effect_type}/presets` |
-| `PUT /api/effects/{effect_id}/presets` | `PATCH /effects/{effect_type}/presets/{preset_id}` |
-| `DELETE /api/effects/{effect_id}/presets` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
-| `DELETE /api/effects/{effect_id}/presets/{preset_id}` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
-| `GET /api/virtuals/{virtual_id}/presets` | `GET /virtuals/{virtual_id}/presets` |
-| `PUT /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/apply-preset` |
-| `POST /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/save-preset` |
 | `GET /api/scenes` | `GET /scenes` |
 | `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate` |
 | `POST /api/scenes` | `POST /scenes`, `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/snapshot` |
@@ -155,14 +273,14 @@ than one call. The options of a call can differ.
 | `DELETE /api/scenes/{scene_id}` | `DELETE /scenes/{scene_id}` |
 | `GET /api/playlists` | `GET /playlists` |
 | `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/prev` |
-| `POST /api/playlists` | `POST /playlists`, `PUT /playlists/{playlist_id}` |
+| `POST /api/playlists` | `POST /playlists`, `PATCH /playlists/{playlist_id}` |
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/venues` | `GET /venues` |
 | `POST /api/venues` | `POST /venues` |
 | `GET /api/venues/{venue_id}` | `GET /venues/{venue_id}` |
-| `PUT /api/venues/{venue_id}` | `PATCH /venues/{venue_id}`, `PUT /venues/{venue_id}/virtuals/{virtual_id}`, `DELETE /venues/{venue_id}/virtuals/{virtual_id}` |
+| `PUT /api/venues/{venue_id}` | `PATCH /venues/{venue_id}` |
 | `DELETE /api/venues/{venue_id}` | `DELETE /venues/{venue_id}` |
 | `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
 | `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
@@ -170,14 +288,8 @@ than one call. The options of a call can differ.
 | `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `GET /api/config` | `GET /config`, `GET /config/export` |
-| `PUT /api/config` | `PATCH /config`, `POST /system/restart` |
-| `POST /api/config` | `POST /config/import`, `POST /system/restart` |
-| `DELETE /api/config` | `POST /config/reset`, `POST /system/restart` |
+| `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `GET /api/audio/devices` | `GET /audio/devices` |
-| `PUT /api/audio/devices` | `PATCH /config` |
-| `GET /api/schemas` | `GET /schemas` |
-| `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
 | `GET /api/integrations` | `GET /integrations` |
 | `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
 | `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
@@ -200,15 +312,13 @@ than one call. The options of a call can differ.
 | `GET /api/cache/images` | `GET /image-cache` |
 | `DELETE /api/cache/images` | `DELETE /image-cache` |
 | `POST /api/cache/images/refresh` | `POST /image-cache/refresh` |
-| `GET /api/find_devices` | `POST /discovery/{kind}`, `POST /devices` |
-| `POST /api/find_devices` | `POST /discovery/{kind}`, `POST /devices` |
-| `GET /api/find_lifx` | `POST /discovery/{kind}`, `POST /devices` |
-| `POST /api/find_lifx` | `POST /discovery/{kind}` |
-| `GET /api/find_openrgb` | `POST /discovery/{kind}` |
-| `POST /api/find_openrgb` | `POST /discovery/{kind}` |
-| `GET /api/find_launchpad` | `POST /discovery/{kind}` |
-| `GET /api/sendspin/discover` | `POST /discovery/{kind}` |
-| `POST /api/get_nanoleaf_token` | `POST /discovery/{kind}` |
+| `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
+| `POST /api/find_lifx` | `POST /discovery/lifx` |
+| `GET /api/find_openrgb` | `POST /discovery/openrgb` |
+| `POST /api/find_openrgb` | `POST /discovery/openrgb` |
+| `GET /api/find_launchpad` | `POST /discovery/launchpad` |
+| `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
+| `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
 | `GET /api/info` | `GET /system`. Not there yet: All but the name and version: the features, the config error, the silence scene, the URL and the build |
 | `GET /api/check_for_updates` | `GET /system/updates` |
 | `POST /api/power` | `POST /system/shutdown`, `POST /system/restart` |
@@ -245,6 +355,28 @@ than one call. The options of a call can differ.
 | `POST /api/virtuals_tools` | `POST /virtuals/oneshot` |
 | `PUT /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/force-color`, `PUT /virtuals/{virtual_id}/calibration`, `PUT /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/oneshot`, `POST /virtuals/{virtual_id}/copy-effect` |
 | `POST /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/oneshot` |
+| `GET /api/devices` | `GET /devices` |
+| `POST /api/devices` | `POST /devices` |
+| `GET /api/devices/{device_id}` | `GET /devices/{device_id}` |
+| `PUT /api/devices/{device_id}` | `PATCH /devices/{device_id}` |
+| `POST /api/devices/{device_id}` | `POST /devices/{device_id}/activate` |
+| `DELETE /api/devices/{device_id}` | `DELETE /devices/{device_id}` |
+| `GET /api/ping/{device_id}` | `POST /devices/{device_id}/ping` |
+| `GET /api/effects/{effect_id}/presets` | `GET /effects/{effect_type}/presets` |
+| `PUT /api/effects/{effect_id}/presets` | `PATCH /effects/{effect_type}/presets/{preset_id}` |
+| `DELETE /api/effects/{effect_id}/presets` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
+| `DELETE /api/effects/{effect_id}/presets/{preset_id}` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
+| `GET /api/virtuals/{virtual_id}/presets` | `GET /virtuals/{virtual_id}/presets` |
+| `PUT /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/apply-preset` |
+| `POST /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/save-preset` |
+| `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
+| `POST /api/config` | `POST /config/import` |
+| `DELETE /api/config` | `POST /config/reset` |
+| `PUT /api/audio/devices` | `PATCH /config` |
+| `GET /api/schemas` | `GET /schemas` |
+| `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
+| `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
+| `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
 

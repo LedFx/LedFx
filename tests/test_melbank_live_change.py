@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import MelbanksConfig
+from ledfx.configuration.models import MelbanksConfig, replace_model
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects.audio import (
     AudioAnalysisSource,
@@ -132,3 +132,31 @@ def test_a_new_type_brings_its_pre_emphasis(core: MagicMock) -> None:
     np.testing.assert_array_equal(
         source.pre_emphasis(impulse).copy(), pre_emphasis_filter("mel")(impulse)
     )
+
+
+def test_a_new_frequency_range_counts_from_the_next_block(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The loop changes the range while the audio thread is in the middle of
+    a block. Before, the effect then went on with the old range's melbank and
+    the new range's length, and the block could fail."""
+    source = playing_source(core)
+    effect = listening_effect(core, source)
+    virtual = core.virtuals.get_or_raise(BIRD)
+    play_a_block(source)
+    old_bands = bands_read(source, effect)
+    during_the_block: list[tuple[object, ...]] = []
+
+    def change_the_range(data: AudioAnalysisSource) -> None:
+        virtual.replace_config(
+            replace_model(virtual.config, frequency_min=100, frequency_max=900)
+        )
+        during_the_block.append(bands_read(source, effect))
+
+    monkeypatch.setattr(effect, "audio_data_updated", change_the_range)
+    play_a_block(source)
+    monkeypatch.undo()
+    play_a_block(source)
+
+    assert during_the_block == [old_bands]
+    assert bands_read(source, effect) != old_bands
