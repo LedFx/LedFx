@@ -146,6 +146,7 @@ def run_and_stop(
 
 
 async def next_scene_is_due(core: LedFxCore) -> None:
+    assert (await core.playlists.get_state())["active_playlist"] is None
     await asyncio.sleep(0.7)
 
 
