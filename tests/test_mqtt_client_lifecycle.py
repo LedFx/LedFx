@@ -632,6 +632,17 @@ async def test_deleting_gives_up_on_a_broker_that_does_not_answer(
     assert "Could not reach the MQTT broker" in caplog.text
 
 
+@pytest.mark.parametrize("kind", ["mqtt_hass", "mqtt"])
+async def test_deleted_before_it_began_to_connect_it_never_does(kind: str) -> None:
+    managed = Managed(kind, ListenerCount())
+    await managed.manager.set_active(managed.id, True)  # only schedules it
+    await managed.remove()
+    for _ in range(10):
+        await asyncio.sleep(0)
+
+    assert made_clients == []
+
+
 async def test_deleting_an_integration_that_never_connected_connects_to_nothing() -> (
     None
 ):

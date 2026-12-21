@@ -57,7 +57,13 @@ class Integration(BaseRegistry):
         _LOGGER.info("Activating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
         self._active = True
         self._status = Status.CONNECTING
-        start_on_loop(self._ledfx.loop, self.connect())
+        start_on_loop(self._ledfx.loop, self._connect_if_still_active())
+
+    async def _connect_if_still_active(self) -> None:
+        """What activate() starts. By the time it runs, the integration may
+        have been switched off or deleted, and must not connect after that."""
+        if self._active:
+            await self.connect()
 
     async def deactivate(self):
         self._begin_deactivating()
@@ -123,6 +129,8 @@ class Integration(BaseRegistry):
         Disconnect from the service.
         This method must be overwritten by the integration implementation.
         Be sure to end this function with await super().disconnect()
+        A connect() that fails must set DISCONNECTED itself: this leaves the
+        status of an integration that is switched on alone.
         """
         if not self._active:  # else switched on again meanwhile
             self._status = Status.DISCONNECTED
