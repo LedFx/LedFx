@@ -12,6 +12,7 @@ from ledfx.api.config import ConfigEndpoint
 from ledfx.api.presets import PresetsEndpoint
 from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
+from ledfx.presets import ledfx_presets
 from ledfx.scenes import SceneManager
 from tests.test_utilities.virtuals_core import running_core
 from tests.v1_golden.harness import build_app
@@ -67,6 +68,17 @@ async def test_a_scene_with_a_built_in_preset_shows_that_preset(
                 other[f"{effect_type}/{preset_id}"] = found["preset"]
     # These two have the same settings as an earlier preset of their type.
     assert other == {"filter/red-low": "reset", "singleColor/yellow": "orange"}
+
+
+async def test_the_config_has_every_stored_built_in_preset_and_no_other(
+    client: Client,
+) -> None:
+    """Not "reset", which LedFx makes from the defaults, and also the presets of
+    an effect type that isn't registered (template2d)."""
+    shown = {
+        effect_type: list(of) for effect_type, of in (await _library(client)).items()
+    }
+    assert shown == {effect_type: list(of) for effect_type, of in ledfx_presets.items()}
 
 
 async def test_the_presets_in_the_config_do_not_depend_on_what_was_listed(
