@@ -19,6 +19,7 @@ from ledfx.devices import NetworkedDevice
 from ledfx.devices.addresses import Host
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
+from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
 from ledfx.utils import AVAILABLE_FPS
 
@@ -120,10 +121,13 @@ class GoveeOutput:
         self.udp = udp
         self.destination = destination
         self.stretch_to_fit = stretch_to_fit
+        # How many frames it was given (SessionWatch).
+        self.frames_sent = 0
 
     def send(self, frame: NDArray[np.generic]) -> None:
         """Send one frame. Raises OutputLost if it cannot be sent: the
         supervisor reopens the output."""
+        self.frames_sent += 1
         try:
             self._send_packet(encode_govee(frame, self.stretch_to_fit))
         except OSError as error:
@@ -161,19 +165,30 @@ class GoveeOutput:
             while True:
                 time_left = deadline - time.monotonic()
                 if time_left <= 0:
-                    _LOGGER.info("No response received within the timeout period.")
+                    _LOGGER.debug("No response received within the timeout period.")
                     return None
                 self.udp.settimeout(time_left)
                 try:
                     reply, (sender, port) = self.udp.recvfrom(1024)
                 except TimeoutError:
-                    _LOGGER.info("No response received within the timeout period.")
+                    _LOGGER.debug("No response received within the timeout period.")
                     return None
                 if sender == self.destination:
                     return reply.decode("utf-8")
                 _LOGGER.info(
                     "Discarding packet from unknown %s on port %s", sender, port
                 )
+
+    def ask_whether_it_answers(self) -> SessionAnswer:
+        """Whether the device answers. It does not tell whether it still
+        streams. Blocking: run it in the executor."""
+        try:
+            reply = self.status_reply()
+        except OSError:
+            return SessionAnswer.NO_ANSWER
+        if reply is None:
+            return SessionAnswer.NO_ANSWER
+        return SessionAnswer.DOES_NOT_SAY_SO
 
     def close(self) -> None:
         """Switch the device out of streaming, if it can be reached, and
@@ -191,6 +206,11 @@ class GoveeOutput:
 class Govee(NetworkedDevice[GoveeOutput]):
     """
     Support for Govee devices with local API control
+
+    A device that was away is switched to streaming again (SessionWatch):
+    without power, it forgets it. It must not be sent that command while it
+    streams: some models go dark for a moment. With ignore_status it is not
+    asked for its status, so nothing tells that it was away.
     """
 
     NAME = "Govee"
@@ -227,6 +247,8 @@ class Govee(NetworkedDevice[GoveeOutput]):
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self._device_type = "Govee"
+        # Watches the device of the output, while there is one; loop only.
+        self._watch: SessionWatch | None = None
 
     @override
     async def _connect_to(
@@ -280,7 +302,26 @@ class Govee(NetworkedDevice[GoveeOutput]):
             udp.release()
             raise
         _LOGGER.info("Govee %s streaming", self.name)
+        if not ignore_status:
+            self._watch = SessionWatch(
+                self._context.loop,
+                self.name,
+                ask=lambda: self._run_blocking(output.ask_whether_it_answers),
+                frames_sent=lambda: output.frames_sent,
+                report_forgotten=lambda: self._supervisor.report_lost(
+                    output,
+                    "the Govee was away, and may have left streaming mode",
+                    told="The Govee stopped answering for a while",
+                ),
+            )
         return output
+
+    @override
+    async def _disconnect(self, output: GoveeOutput) -> None:
+        if self._watch is not None:
+            await self._watch.stop()
+            self._watch = None
+        await super()._disconnect(output)
 
     async def async_initialize(self):
         await super().async_initialize()

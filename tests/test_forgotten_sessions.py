@@ -16,6 +16,13 @@ from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.output_supervisor import OutputT
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.devices.twinkly_squares import TwinklySquaresDevice, controller
+from tests.test_govee_lifecycle import (
+    STREAMING_ON,
+    FakeGoveeSocket,
+    FakeSockets,
+    govee,
+    govee_sockets,
+)
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import settle, use_fast_retries
 from tests.test_utilities.fake_nanoleaf import (
@@ -259,3 +266,37 @@ async def test_a_twinkly_that_left_real_time_mode_is_started_again(
         reads = twinkly.mode_reads
         await wait_until(lambda: twinkly.mode_reads > reads + 3)
         assert twinkly.modes_asked.count("rt") == 2
+
+
+async def test_a_govee_that_was_away_streams_again() -> None:
+    sockets = FakeSockets(FakeGoveeSocket())
+    device = govee()
+    with (
+        govee_sockets(sockets),
+        patch("ledfx.devices.govee.STATUS_TIMEOUT_S", 0.01),
+    ):
+        device.activate()
+        await settle(device)
+        async with streaming(device):
+            shared = sockets.shared
+            await wait_until(lambda: shared.commands().count("devStatus") > 3)
+            assert shared.commands().count(STREAMING_ON) == 1
+            shared.reply_from = None
+            asked = shared.commands().count("devStatus")
+            await wait_until(lambda: shared.commands().count("devStatus") > asked + 4)
+            assert shared.commands().count(STREAMING_ON) == 1
+            shared.reply_from = "127.0.0.1"
+            await wait_until(lambda: shared.commands().count(STREAMING_ON) == 2)
+        await device.async_shutdown()
+
+
+async def test_a_govee_that_is_not_asked_for_its_status_is_not_watched() -> None:
+    sockets = FakeSockets(FakeGoveeSocket())
+    device = govee(ignore_status=True)
+    with govee_sockets(sockets):
+        device.activate()
+        await settle(device)
+        async with streaming(device):
+            await asyncio.sleep(MANY_CHECKS_S)
+        assert "devStatus" not in sockets.own[0].commands()
+        await device.async_shutdown()
