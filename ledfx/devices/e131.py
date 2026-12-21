@@ -22,6 +22,7 @@ from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputUnsupported,
 )
+from ledfx.loop_thread import wait_despite_cancel
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,12 +61,20 @@ class E131Output:
     async def stop_service(self) -> None:
         """Stop servicing the sender, and wait for a service call already
         running in the executor: cancelling cannot stop it, and the sender
-        must not close under it (run_blocking waits for it)."""
+        must not close under it (run_blocking waits for it).
+
+        A caller cancelled while it waits (at shutdown, when the call
+        outlasts the wait for the device) never gets to its own close: the
+        sender is closed here, once the call has returned."""
         service_task = self._service_task
         if service_task is None:
             return
         service_task.cancel()
-        await asyncio.wait({service_task})
+        try:
+            await wait_despite_cancel(service_task)
+        except asyncio.CancelledError:
+            self.close()
+            raise
 
     async def _service_every_quarter_second(self) -> None:
         while True:
@@ -172,6 +181,16 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             # to it does not reopen the output.
             return names - {"ip_address"}
         return names
+
+    @property
+    @override
+    def address(self) -> str | None:
+        if self.config.transmission == "unicast":
+            return self.config.ip_address
+        universes = channel_layout(self.config).universes
+        if len(universes) == 1:
+            return f"universe {universes[0]}"
+        return f"universes {universes[0]}-{universes[-1]}"
 
     @override
     def _address(self) -> Host | None:

@@ -16,13 +16,14 @@ from pydantic import (
     model_validator,
 )
 from pydantic.fields import ComputedFieldInfo, FieldInfo
-from pydantic.json_schema import JsonDict, SkipJsonSchema
+from pydantic.json_schema import JsonDict
 from typing_extensions import override
 
 from ledfx.color import validate_color, validate_color_or_gradient
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_LEGACY,
+    X_LEGACY_SOURCE,
     X_OMIT_DEFAULT,
     X_READONLY,
     X_REQUIRED,
@@ -32,6 +33,7 @@ from ledfx.configuration.fields import (
     CoercedInt,
     DeviceId,
     IPv4,
+    JsonExtra,
     OneOf,
     PlaylistId,
     PlaylistIdStr,
@@ -177,10 +179,24 @@ class AudioAnalysisConfig(LedFxModel):
             "and reports a pitch for many frames with no note in them."
         ),
     )
-    # Hidden from every schema, as the legacy /api/schema always did: the UI would
-    # offer free text. aubio raises RuntimeError for a method it does not know;
+    # The settings page offers the methods the installed aubio-ledfx has (the
+    # "tempo_methods" source in ledfx/effects/audio.py). The type stays str: a
+    # saved config may name any other aubio method, or one this aubio-ledfx does
+    # not have. aubio raises RuntimeError for a method it does not know;
     # AudioAnalysisSource logs it and falls back to aubio's default method.
-    tempo_method: SkipJsonSchema[str] = "default"
+    tempo_method: Annotated[
+        str,
+        Field(examples=["default", "beatnn"]),
+        JsonExtra({X_LEGACY_SOURCE: "tempo_methods"}),
+    ] = Field(
+        "default",
+        description=(
+            "How beats are found. default: aubio's beat tracker. beatnn: the "
+            "same tracker led by a small neural network, better on most music "
+            "but worse on some songs. It needs an aubio-ledfx that has it; "
+            "LedFx uses default otherwise."
+        ),
+    )
     onset_method: Literal[
         "energy",
         "hfc",
@@ -715,6 +731,18 @@ class ImageCacheConfig(LedFxModel):
     max_items: int = 500
 
 
+class MigrationReportFile(LedFxModel):
+    """The report of the migration that this config went through
+    (ledfx.configuration.migration_report)."""
+
+    file: str
+    from_version: int
+    to_version: int
+    created: str
+    # The user has seen it. The file stays: each browser needs it once.
+    acknowledged: bool = False
+
+
 class LedFxConfig(LedFxModel):
     """The persisted config.json (minus schema_version/configuration_version)."""
 
@@ -772,9 +800,9 @@ class LedFxConfig(LedFxModel):
     integrations: list[IntegrationEntry] = Field(
         list[IntegrationEntry](), json_schema_extra=_legacy_type("array", [])
     )
-    transmission_mode: Literal["compressed", "uncompressed"] = Field(
-        "compressed", json_schema_extra={X_RESTART: True}
-    )
+    # No restart: PreviewSampler._encode (ledfx/preview.py) reads it for every
+    # visualisation frame.
+    transmission_mode: Literal["compressed", "uncompressed"] = "compressed"
     visualisation_fps: int = Field(30, ge=1, le=60)
     visualisation_maxlen: int = Field(81, ge=5, le=65536)
     global_transitions: bool = Field(
@@ -829,6 +857,9 @@ class LedFxConfig(LedFxModel):
     )
     image_cache: ImageCacheConfig = Field(
         ImageCacheConfig(), json_schema_extra={X_LEGACY: {"omit": True}}
+    )
+    migration_report: MigrationReportFile | None = Field(
+        None, json_schema_extra={X_LEGACY: {"omit": True}}
     )
 
 

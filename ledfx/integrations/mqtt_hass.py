@@ -140,8 +140,15 @@ class MQTT_HASS(Integration):
 
         self._ledfx = ledfx
         self._config = config
-        self._mqtt = MqttClient(ledfx.loop, self._handle_connect, self._handle_message)
-        self._data = []
+        self._mqtt = MqttClient(
+            ledfx.loop,
+            self._handle_connect,
+            self._handle_message,
+            self._show_connected,
+        )
+        # The old ids of the virtuals that got new ones when LedFx was updated
+        # (migrations.new_ids), until their lights are out of Home Assistant.
+        self._data: dict[str, object] = data if isinstance(data, dict) else {}
         self._listeners = []
         # The virtuals whose states the broker may keep, also those deleted
         # while LedFx wasn't connected: deleting the integration takes them
@@ -186,6 +193,41 @@ class MQTT_HASS(Integration):
         self._forget_state(client, f"light/{virtual_id}/state")
         self._forget_state(client, f"light/{virtual_id}/meta")
         self._virtuals_with_states.discard(virtual_id)
+
+    def _remove_lights_of_old_ids(self, client: mqtt.Client) -> None:
+        """Before the new lights are announced, so that those can have the
+        same entity ids."""
+        old_ids = self._data.get("pending_retractions")
+        if not isinstance(old_ids, list):
+            return
+        _LOGGER.info("Removing %s old lights from Home Assistant", len(old_ids))
+        for old_id in old_ids:
+            self._announce_light_to_remove(client, old_id)
+            self._remove_light(client, old_id)
+
+    def _forget_old_ids(self) -> None:
+        """When Home Assistant has started: it was there to remove the lights.
+        Whether it is there when LedFx connects, LedFx can't know."""
+        if self._data.pop("pending_retractions", None) is not None:
+            self._ledfx.integrations.store_data(self.id)
+
+    def _announce_light_to_remove(self, client: mqtt.Client, old_id: str) -> None:
+        """Home Assistant removes a light only when it has seen its
+        announcement since it last started. A light it doesn't know would
+        stay as "unavailable"."""
+        topic = f"{self.config.topic}/light/{old_id}"
+        client.publish(
+            f"{topic}/config",
+            json.dumps(
+                {
+                    "schema": "template",
+                    "unique_id": old_id,
+                    "cmd_t": f"{topic}/set",
+                    "command_on_template": "on",
+                    "command_off_template": "off",
+                }
+            ),
+        )
 
     def publish_virtual_config(self, virtual_id, client):
         virtual = self._ledfx.virtuals.get(virtual_id)
@@ -357,6 +399,7 @@ class MQTT_HASS(Integration):
 
         for status_topic in self._home_assistant_status_topics():
             self._subscribe(client, status_topic)
+        self._remove_lights_of_old_ids(client)
         self._announce(client)
 
     def _home_assistant_status_topics(self) -> set[str]:
@@ -852,7 +895,12 @@ class MQTT_HASS(Integration):
 
     def _answer(self, client: mqtt.Client) -> None:
         self._waiting_answer = None
+        if not client.is_connected():
+            # Paho would drop it all. The next connection announces everything.
+            return
+        self._remove_lights_of_old_ids(client)
         self._announce(client)
+        self._forget_old_ids()
 
     def _cancel_answer(self) -> None:
         if self._waiting_answer is not None:

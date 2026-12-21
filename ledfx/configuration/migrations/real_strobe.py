@@ -17,15 +17,15 @@ TRIGGER_KEY = "bass_strobe_trigger"
 SAVED_TRIGGER = "volume beat"
 
 
-def _with_saved_trigger(holder: object) -> object:
-    """A {config: ...} holder with the saved trigger added to its config when
+def _with_saved_trigger(holder: object, key: str = "config") -> object:
+    """A {key: config} holder with the saved trigger added to its config when
     the config lacks one; anything else unchanged."""
     if not isinstance(holder, dict):
         return holder
-    config = holder.get("config")
+    config = holder.get(key)
     if not isinstance(config, dict) or TRIGGER_KEY in config:
         return holder
-    return {**holder, "config": {**config, TRIGGER_KEY: SAVED_TRIGGER}}
+    return {**holder, key: {**config, TRIGGER_KEY: SAVED_TRIGGER}}
 
 
 def _effect(entry: object) -> object:
@@ -74,3 +74,21 @@ def keep_real_strobe_trigger(raw: dict[str, object]) -> dict[str, object]:
                 REAL_STROBE: {k: _with_saved_trigger(v) for k, v in presets.items()},
             }
     return out
+
+
+def recovery_with_saved_trigger(snapshot: object) -> object:
+    """What the silence scene keeps in its own file, to put back when the
+    sound returns (ledfx.silence_scene), with the trigger in the Real Strobes
+    that lack one."""
+    virtuals = snapshot.get("virtuals") if isinstance(snapshot, dict) else None
+    if not isinstance(snapshot, dict) or not isinstance(virtuals, dict):
+        return snapshot
+    return {
+        **snapshot,
+        "virtuals": {
+            virtual_id: _with_saved_trigger(saved, "effect_config")
+            if isinstance(saved, dict) and saved.get("effect_type") == REAL_STROBE
+            else saved
+            for virtual_id, saved in virtuals.items()
+        },
+    }

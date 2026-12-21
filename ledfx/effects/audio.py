@@ -35,7 +35,7 @@ from ledfx.configuration.models import AudioConfig, MelbanksConfig, replace_mode
 from ledfx.effects import Effect
 from ledfx.effects.demand import Demand
 from ledfx.effects.math import ExpFilter
-from ledfx.effects.melbank import MIC_RATE, Melbanks
+from ledfx.effects.melbank import FFT_SIZE, MIC_RATE, Melbanks
 from ledfx.events import (
     AudioDeviceChangeEvent,
     AudioDeviceListChangedEvent,
@@ -1555,6 +1555,20 @@ class AudioInputSource:
 AUBIO_DEFAULT_TEMPO_PRIOR_BPM = 120.0
 TEMPO_RANGE_BPM: dict[str, float] = {"slow": 90.0, "house": 128.0, "fast": 170.0}
 
+
+@cache
+def tempo_methods() -> list[str]:
+    """The tempo methods the settings page offers: beatnn only where the
+    installed aubio-ledfx has it (0.6.0 does not). aubio takes the names of its
+    onset methods too; a config may still use one."""
+    methods = ["default"]
+    try:
+        aubio.tempo("beatnn", FFT_SIZE, MIC_RATE // 60, MIC_RATE)
+    except RuntimeError:  # "unknown tempo method"
+        return methods
+    return [*methods, "beatnn"]
+
+
 # Seconds of silence (volume at or below min_volume) after which the beat
 # tracker starts afresh with the next sound.
 TEMPO_RESTART_SILENCE_S = 1.0
@@ -2575,3 +2589,4 @@ register_enum_source(
         validate=lambda v: AudioInputSource.device_index_validator(v),
     ),
 )
+register_enum_source("tempo_methods", EnumSource(options=lambda: tempo_methods()))

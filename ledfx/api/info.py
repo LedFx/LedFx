@@ -4,10 +4,25 @@ import os
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
+from ledfx.configuration.models import MigrationReportFile
 from ledfx.consts import PROJECT_VERSION
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _about(report: MigrationReportFile | None) -> dict[str, object] | None:
+    """What the UI needs to tell the user that an update changed the ids. The
+    ids themselves are in GET /api/migration_report."""
+    if report is None:
+        return None
+    return {
+        "file": report.file,
+        "from": report.from_version,
+        "to": report.to_version,
+        "created": report.created,
+        "acknowledged": report.acknowledged,
+    }
 
 
 class InfoEndpoint(RestEndpoint):
@@ -29,8 +44,7 @@ class InfoEndpoint(RestEndpoint):
             "is_release": os.getenv("IS_RELEASE", "false").lower(),
             "developer_mode": self._ledfx.config.dev_mode,
             "config_error": self._ledfx.config_store.error,
-            # Which ids the last update changed. None has changed any yet.
-            "migration_report": None,
+            "migration_report": _about(self._ledfx.migration_reports.newest()),
             "features": {
                 "sendspin": SENDSPIN_AVAILABLE,
             },

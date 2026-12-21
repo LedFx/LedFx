@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 from aiohttp import web
@@ -21,7 +22,8 @@ class FindLaunchpadDevicesEndpoint(RestEndpoint):
             web.Response: The response containing the information about the launchpad.
         """
         try:
-            found = find_launchpad()
+            # Off the loop: listing the MIDI ports blocks.
+            found = await asyncio.to_thread(find_launchpad)
         except Exception as msg:  # noqa: BLE001
             error_message = f"Error checking for launchpad: {msg}"
             _LOGGER.warning(error_message)

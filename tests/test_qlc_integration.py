@@ -75,6 +75,7 @@ async def test_unresolvable_host_warns_and_leaves_the_integration_disconnected(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     integration = make_qlc()
+    integration._active = True  # as activate() leaves it
     integration._status = Status.CONNECTING
     failure = OutputNotReady("not-a-host did not resolve")
 

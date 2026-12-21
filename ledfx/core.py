@@ -14,6 +14,7 @@ from audio_hotplug import create_monitor
 
 from ledfx.audio_service import AudioService
 from ledfx.configuration.fields import register_enum_source
+from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.store import ConfigStore, backup_config_file
@@ -95,6 +96,7 @@ class LedFxCore:
 
         self.config_store = ConfigStore.load(config_dir)
         self.venues = VenueManager(self)
+        self.migration_reports = MigrationReports(self)
         if not self.config.instance_id:
             self.config.instance_id = str(uuid.uuid4())
         self.settings = Settings(self)
@@ -654,6 +656,20 @@ class LedFxCore:
     def stop(self, exit_code: int) -> None:
         start_on_loop(self.loop, self.async_stop(exit_code))
 
+    async def _stop_playlist(self) -> None:
+        """Stop the running playlist. The stop goes on, whatever happens here."""
+        # async_start creates the manager; a stop can come before that.
+        playlists: PlaylistManager | None = getattr(self, "playlists", None)
+        if playlists is None:
+            return
+        try:
+            # Not the user's stop: that would give up what the silence scene
+            # is to bring back at the next start.
+            with self.events.automated():
+                await playlists.stop()
+        except Exception:
+            _LOGGER.exception("Failed to stop the playlist on shutdown")
+
     async def _close_audio(self) -> None:
         """Close the audio stream. The stop goes on, whatever happens here."""
         try:
@@ -706,6 +722,8 @@ class LedFxCore:
             try:
                 _LOGGER.info(self.EXIT_CODES.get(exit_code, "Unknown exit code."))
                 self.preview_sampler.close()
+                # Before the lights go dark: its next scene would be refused.
+                await self._stop_playlist()
                 # Fire a shutdown event
                 self.events.fire_event(LedFxShutdownEvent())
 

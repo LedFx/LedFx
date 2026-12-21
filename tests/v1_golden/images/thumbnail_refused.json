@@ -1,0 +1,177 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "icons/flag.png",
+          "file": "flag.png"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: icons/flag.png\"}, \"data\": {\"path\": \"icons/flag.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?size=32",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required query parameter \\\"path\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=gone.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Asset not found: gone.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=builtin://gone.gif",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Built-in asset not found: gone.gif\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=../config.json",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Path escapes assets directory (path traversal blocked)\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=https://images.example.com/gone.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/gone.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&size=15",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Size must be between 16 and 512 pixels\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&size=513",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Size must be between 16 and 512 pixels\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&size=big",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Size must be an integer\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&dimension=depth",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Dimension must be \\\"max\\\", \\\"width\\\", or \\\"height\\\"\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"path\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "icons/flag.png",
+        "size": 513
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Size must be between 16 and 512 pixels\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "icons/flag.png",
+        "size": null
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Size must be an integer\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "icons/flag.png",
+        "dimension": "depth"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Dimension must be \\\"max\\\", \\\"width\\\", or \\\"height\\\"\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "icons/flag.png",
+        "animated": "true"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Invalid animated value type: str. Must be boolean (true/false)\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "icons/flag.png",
+        "force_refresh": 1
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Invalid force_refresh value type: int. Must be boolean (true/false)\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  }
+]

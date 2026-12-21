@@ -104,9 +104,14 @@ async def look_up(
                 socket.SOCK_DGRAM,
             )
     except TimeoutError as error:
-        raise OutputNotReady(f"{host} did not resolve within {timeout} s") from error
+        raise OutputNotReady(
+            f"{host} did not resolve within {timeout} s",
+            told="Its address could not be found",
+        ) from error
     except OSError as error:
-        raise OutputNotReady(f"{host} did not resolve: {error}") from error
+        raise OutputNotReady(
+            f"{host} did not resolve: {error}", told="Its address could not be found"
+        ) from error
     first_address = answers[0][4][0]
     return IPv4Address(first_address)
 

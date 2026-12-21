@@ -112,6 +112,20 @@ def test_a_renewal_keeps_what_the_first_brings_back(ledfx: MagicMock) -> None:
     assert running_type(ledfx, BIRD) == "singleColor"
 
 
+def test_a_deleted_virtual_leaves_the_effect_to_bring_back(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(
+        MATRIX, "blender", cfg({"mask": BIRD, "foreground": MIRROR})
+    )
+    temporary = start_temporary(ledfx, MATRIX, "rainbow")
+
+    temporary_effects_of(ledfx).forget_virtual(MIRROR)
+    run_end_timer(ledfx, temporary)
+
+    blender = ledfx.virtuals.get_or_raise(MATRIX).active_effect
+    assert blender.type == "blender"
+    assert (blender.config.mask, blender.config.foreground) == (BIRD, "")
+
+
 def test_a_resume_before_the_end_leaves_it_to_end(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
     temporary = start_temporary(ledfx, BIRD, "rainbow")
@@ -241,6 +255,21 @@ def test_its_finished_cycle_ends_a_temporary_effect(ledfx: MagicMock) -> None:
         )
     )
 
+    assert running_type(ledfx, BIRD) == "singleColor"
+
+
+def test_a_restarted_temporary_effect_ends_with_its_own_cycle(
+    ledfx: MagicMock,
+) -> None:
+    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    before = start_temporary(ledfx, BIRD, "texter2d").effect
+    ledfx.virtuals.reset_effect(BIRD)
+    now = ledfx.virtuals.get_or_raise(BIRD).active_effect
+    cycle_of = temporary_effects_of(ledfx)._on_effect_cycle_complete
+
+    cycle_of(EffectCycleCompleteEvent(BIRD, before.id, before.instance_number))
+    assert running_type(ledfx, BIRD) == "texter2d"
+    cycle_of(EffectCycleCompleteEvent(BIRD, now.id, now.instance_number))
     assert running_type(ledfx, BIRD) == "singleColor"
 
 

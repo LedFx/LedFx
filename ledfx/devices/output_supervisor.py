@@ -31,6 +31,10 @@ otherwise go online and offline again at every reopen. An address lookup made ou
 refresh) counts only while no output is published (report_lookup):
 while one is, the frames it sends are the better evidence.
 
+While the device is offline, trouble says why, in a sentence for people,
+and since when. The sentence is the error's own (OutputError.told) or a
+general one, and never quotes an error: a library's can hold a token.
+
 Opening can fail:
 
 - OutputNotReady: the device cannot be reached yet (a timeout, a refused
@@ -97,6 +101,7 @@ from numpy.typing import NDArray
 from typing_extensions import TypeVar
 
 from ledfx.loop_thread import Generation, GenerationTicket, call_on_loop
+from ledfx.trouble import Trouble, trouble_after_failure
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -111,18 +116,30 @@ HEALTHY_AFTER_S = 5.0
 RUN_CONTINUES_S = 60.0
 
 
-class OutputNotReady(Exception):
+class OutputError(Exception):
+    """Why an output does not work. The message is for the log, and can
+    quote a library's error. told is one sentence for people: written
+    here, never holding an error's text, which can have a token in it. An
+    error without one is told in general terms (OutputSupervisor.trouble).
+    """
+
+    def __init__(self, message: str = "", *, told: str | None = None) -> None:
+        super().__init__(message)
+        self.told = told
+
+
+class OutputNotReady(OutputError):
     """The output cannot open yet: a timeout, a refused connection, an
     address that did not resolve. The supervisor tries again later."""
 
 
-class OutputUnsupported(Exception):
+class OutputUnsupported(OutputError):
     """The output can never open with this config: a missing port, a
     mode the device does not support, refused credentials, a missing
     driver. The supervisor waits for a config change."""
 
 
-class OutputLost(Exception):
+class OutputLost(OutputError):
     """Raised by Output.send: an output that had opened stopped working
     for good (a closed connection, an unplugged port). The device reports
     it with report_lost; it is never an opening failure."""
@@ -174,6 +191,9 @@ class OutputHooks(Generic[OutputT]):
 
     # The device's name, for the log.
     device_name: Callable[[], str]
+    # Where the device is, for people to read, as the API shows it, or
+    # None. Used in the reason it is offline (trouble).
+    address: Callable[[], str | None]
     # Open an output for the attempt given: resolve, connect, handshake,
     # with blocking calls in the executor. Raise OutputNotReady or
     # OutputUnsupported.
@@ -293,18 +313,23 @@ class OutputSupervisor(Generic[OutputT]):
         self._shutting_down = False
         # Actual state.
         self._opened: OpenedOutput[OutputT] | None = None
-        # Whether the device answers (see the module docstring).
-        self._online = True
+        # Why the device does not answer, and since when, or None while it
+        # is online (see the module docstring).
+        self._trouble: Trouble | None = None
+        # The config generation _trouble is about: a failure with a newer
+        # config is a new trouble.
+        self._trouble_ticket: GenerationTicket | None = None
         # The checks that found the published output's device unreachable,
-        # and have not found it reachable since.
-        self._unreachable_by: set[PeerCheck] = set()
+        # and have not found it reachable since, each with the reason to
+        # give. The latest is last.
+        self._unreachable_by: dict[PeerCheck, str] = {}
         # Whether the device is offline because an address lookup failed:
         # a lookup that succeeds then shows it online again.
         self._offline_by_lookup = False
-        # Whether an output was lost, and no frame has gone through an
-        # output since: the next output is published offline, and the
-        # first send through it that completes shows the device online.
-        self._offline_until_a_frame_goes_through = False
+        # Why an output was lost, if no frame has gone through an output
+        # since: the next output is published offline, and the first send
+        # through it that completes shows the device online.
+        self._lost_because: str | None = None
         # Frames being sent (sending()), and the event the closing step
         # waits on until they have finished, while it waits.
         self._sends_in_flight = 0
@@ -358,7 +383,16 @@ class OutputSupervisor(Generic[OutputT]):
     @property
     def online(self) -> bool:
         with self._lock:
-            return self._online
+            return self._trouble is None
+
+    @property
+    def trouble(self) -> Trouble | None:
+        """Why the device is offline, for people, and since when; None
+        exactly while it is online. A failure in a row keeps the time, and
+        gives the latest reason; one with a new config starts a new time.
+        Kept while output is not wanted, so it can be old."""
+        with self._lock:
+            return self._trouble
 
     @contextmanager
     def sending(self) -> Iterator[OutputT | None]:
@@ -423,21 +457,25 @@ class OutputSupervisor(Generic[OutputT]):
         call_on_loop(self._loop, self._forget_failures)
         self._nudge()
 
-    def report_lost(self, output: OutputT, reason: str) -> None:
+    def report_lost(
+        self, output: OutputT, reason: str, *, told: str | None = None
+    ) -> None:
         """A send on output failed for good: take it out of service, and
-        reopen with backoff. A report about an output that is no longer
-        the published one is ignored."""
+        reopen with backoff. reason is for the log, told for people (see
+        OutputError). A report about an output that is no longer the
+        published one is ignored, as is one about an output that is about
+        to close anyway: unwanted, or opened for an earlier config."""
+        lost_because = told or f"The connection to {self._shown_address()} was lost"
         with self._lock:
-            opened = self._opened
-            if opened is None or opened.output is not output:
+            if self._published_output() is not output:
                 return
             self._opened = None
             self._to_close.append(output)
             # A connectionless output that failed its sends showed the
             # device offline already: no change to announce.
-            went_offline = self._online
-            self._online = False
-            self._offline_until_a_frame_goes_through = True
+            went_offline = self._trouble is None
+            self._lost_because = lost_because
+            self._failed_because(lost_because)
             # Set before the runner can see the output gone, so it cannot
             # reopen ahead of the backoff.
             self._loss_pending = True
@@ -449,67 +487,111 @@ class OutputSupervisor(Generic[OutputT]):
         device offline. Warned about once with the output's other trouble
         (_warn_about_trouble). Safe from any thread."""
         self._warn_about_trouble(f"cannot send: {reason}", error=None)
-        self._set_reachable(PeerCheck.SENDS, reachable=False)
+        self._set_reachable(PeerCheck.SENDS, unreachable_because=self._no_answer())
 
     def report_reachable(self) -> None:
         """The open output's peer takes frames again: show the device
         online, unless the background probe finds it unreachable. Safe
         from any thread."""
-        self._set_reachable(PeerCheck.SENDS, reachable=True)
+        self._set_reachable(PeerCheck.SENDS, unreachable_because=None)
 
-    def _set_reachable(self, check: PeerCheck, reachable: bool) -> None:
-        """Record what check found, and show the device online only while
-        no check finds it unreachable. Safe from any thread."""
+    def _set_reachable(
+        self, check: PeerCheck, *, unreachable_because: str | None
+    ) -> None:
+        """Record what check found: the reason to give people, or None if
+        the device answers it. Show the device online only while no check
+        finds it unreachable. Safe from any thread."""
         with self._lock:
-            if reachable:
-                self._unreachable_by.discard(check)
-            else:
-                self._unreachable_by.add(check)
+            # Removed first, so that a new reason goes last.
+            self._unreachable_by.pop(check, None)
+            if unreachable_because is not None:
+                self._unreachable_by[check] = unreachable_because
             self._offline_by_lookup = False
             if check is PeerCheck.SENDS:
                 # The output reports for itself from here on.
-                self._offline_until_a_frame_goes_through = False
-            online = self._answers()
-            if online == self._online:
+                self._lost_because = None
+            was_online = self._trouble is None
+            self._show_published_state()
+            if was_online == (self._trouble is None):
                 return
-            self._online = online
         call_on_loop(self._loop, self._hooks.online_changed)
 
-    def _answers(self) -> bool:
-        """Whether the published output's device shows online: a frame
-        went through it if it was opened after a loss, and no check finds
-        it unreachable. The caller holds the lock."""
-        return not self._offline_until_a_frame_goes_through and not (
-            self._unreachable_by
-        )
+    def _show_published_state(self) -> None:
+        """Show the published output's device online if it answers: a frame
+        went through its output if that was opened after a loss, and no
+        check finds it unreachable. Otherwise offline, with the latest
+        reason. The caller holds the lock."""
+        if self._unreachable_by:
+            self._failed_because(list(self._unreachable_by.values())[-1])
+        elif self._lost_because is not None:
+            self._failed_because(self._lost_because)
+        else:
+            self._trouble = None
 
-    def report_lookup(self, found: bool) -> None:
+    def _failed_because(self, reason: str) -> None:
+        """Show the device offline for reason, a sentence for people. The
+        caller holds the lock."""
+        ticket = self._config_generation.current()
+        same_config = self._trouble_ticket is ticket
+        previous = self._trouble if same_config else None
+        self._trouble = trouble_after_failure(previous, reason)
+        self._trouble_ticket = ticket
+
+    def _shown_address(self) -> str:
+        """The device's address in a sentence for people. Never call it
+        with the lock held: it asks the device."""
+        return self._hooks.address() or "the device"
+
+    def _no_answer(self) -> str:
+        """The general reason a device is offline. Never call it with the
+        lock held."""
+        return f"No answer from {self._shown_address()}"
+
+    def _told(self, error: Exception) -> str:
+        """What to tell people about an open or a prepare that failed with
+        error: never its text (see OutputError). Never call it with the
+        lock held."""
+        if isinstance(error, OutputError) and error.told is not None:
+            return error.told
+        if isinstance(error, OutputUnsupported):
+            return "It can't work with these settings"
+        if isinstance(error, OutputNotReady):
+            return self._no_answer()
+        # A bug: nothing says that the device did not answer.
+        return f"LedFx could not connect to {self._shown_address()}"
+
+    def report_lookup(self, found: bool, *, told: str | None = None) -> None:
         """Whether an address lookup made outside an open (a refresh)
         found the device. While an output is published, its sends say
         whether the device answers, and the lookup changes nothing.
         Otherwise a failed lookup shows the device offline, and a lookup
         that succeeds shows online a device that wants no output, or that
-        a failed lookup showed offline."""
+        a failed lookup showed offline. told is what to tell people about
+        a failed one (see OutputError)."""
+        failed_because = told or self._no_answer()
         with self._lock:
             if self._opened is not None:
                 return
             # Offline because its open failed: only a later open changes
             # that, whatever lookups say meanwhile.
             open_failure_stands = (
-                self._wanted and not self._online and not self._offline_by_lookup
+                self._wanted
+                and self._trouble is not None
+                and not self._offline_by_lookup
             )
             if open_failure_stands:
                 return
-            if found:
-                if self._wanted and not self._offline_by_lookup:
-                    # Online, and wanted: its open will say.
-                    return
-                self._offline_by_lookup = False
-            else:
-                self._offline_by_lookup = True
-            if found == self._online:
+            if found and self._wanted and not self._offline_by_lookup:
+                # Online, and wanted: its open will say.
                 return
-            self._online = found
+            was_online = self._trouble is None
+            self._offline_by_lookup = not found
+            if found:
+                self._trouble = None
+            else:
+                self._failed_because(failed_because)
+            if was_online == found:
+                return
         call_on_loop(self._loop, self._hooks.online_changed)
 
     async def shutdown(self, timeout: float) -> None:
@@ -572,15 +654,13 @@ class OutputSupervisor(Generic[OutputT]):
             still_published = opened is not None and opened.output is output
             came_online = False
             first_frame_through = (
-                completed
-                and still_published
-                and self._offline_until_a_frame_goes_through
+                completed and still_published and self._lost_because is not None
             )
             if first_frame_through:
-                self._offline_until_a_frame_goes_through = False
+                self._lost_because = None
                 # Still offline if the background probe finds it so.
-                came_online = self._answers()
-                self._online = came_online
+                self._show_published_state()
+                came_online = self._trouble is None
         if finished is not None:
             call_on_loop(self._loop, finished.set)
         if came_online:
@@ -714,11 +794,12 @@ class OutputSupervisor(Generic[OutputT]):
         try:
             output = await self._hooks.open_output(attempt)
         except Exception as error:  # noqa: BLE001 - every failure is retried
+            reason = self._told(error)
             with self._lock:
                 self._opening = None
                 current = attempt.is_current()
                 if current:
-                    self._online = False
+                    self._failed_because(reason)
                     self._offline_by_lookup = False
             if current:
                 self._open_failed(attempt.ticket, error)
@@ -740,11 +821,11 @@ class OutputSupervisor(Generic[OutputT]):
                     self._opened = OpenedOutput(output, attempt.ticket)
                     # Each check reports afresh about the new output.
                     self._unreachable_by.clear()
-                    after_a_loss = self._offline_until_a_frame_goes_through
+                    after_a_loss = self._lost_because is not None
                     # After a loss, online once a frame goes through.
-                    was_online = self._online
-                    published_online = self._answers()
-                    self._online = published_online
+                    was_online = self._trouble is None
+                    self._show_published_state()
+                    published_online = self._trouble is None
                     self._offline_by_lookup = False
                 else:
                     # Closed in the next step, never published.
@@ -801,13 +882,15 @@ class OutputSupervisor(Generic[OutputT]):
             except OutputNotReady as reason:
                 bug = None
                 what = f"preparing it failed: {reason}"
+                told = self._told(reason)
             except Exception as error:  # noqa: BLE001 - a bug, retried
                 bug = error
                 what = "preparing it failed"
+                told = self._told(error)
             else:
                 if failures > 0:
                     # It answers again.
-                    self._set_reachable(PeerCheck.PROBE, reachable=True)
+                    self._set_reachable(PeerCheck.PROBE, unreachable_because=None)
                 if probe_period is None:
                     return
                 failures = 0
@@ -822,7 +905,7 @@ class OutputSupervisor(Generic[OutputT]):
             probe_again = False
             # Its output may still take frames, but nothing says the device
             # answers (a UDP send to a device that is off succeeds).
-            self._set_reachable(PeerCheck.PROBE, reachable=False)
+            self._set_reachable(PeerCheck.PROBE, unreachable_because=told)
             if failures == 0:
                 self._warn_about_trouble(what, error=bug)
             else:

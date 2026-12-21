@@ -45,6 +45,7 @@ class FakeDevice:
 
     def __init__(self) -> None:
         self.name = "fake"
+        self.address: str | None = "192.0.2.1"
         self.opened: list[FakeOutput] = []
         self.closed: list[FakeOutput] = []
         self.announcements = 0
@@ -82,6 +83,7 @@ class FakeDevice:
     def hooks(self) -> OutputHooks[FakeOutput]:
         return OutputHooks(
             device_name=self.device_name,
+            address=self.shown_address,
             open_output=self.open_output,
             close_output=self.close_output,
             online_changed=self.online_changed,
@@ -93,6 +95,9 @@ class FakeDevice:
 
     def device_name(self) -> str:
         return self.name
+
+    def shown_address(self) -> str | None:
+        return self.address
 
     def _enter_step(self) -> None:
         self.steps_running += 1
@@ -628,6 +633,40 @@ async def test_a_report_about_an_old_output_is_ignored() -> None:
     await settle(supervisor)
     assert supervisor.output is device.opened[1] and supervisor.online
     assert len(device.opened) == 2
+
+
+async def test_a_loss_of_an_output_already_out_of_date_is_ignored() -> None:
+    """A send still under way when the config changes can fail on the old
+    output: the new one opens at once, and the device stays online."""
+    device = FakeDevice()
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await settle(supervisor)
+    old = device.opened[0]
+    supervisor.config_changed()
+    supervisor.report_lost(old, "send failed")
+    await settle(supervisor)
+    assert old.closed and supervisor.output is device.opened[1]
+    assert supervisor.online and retries.delays == []
+
+
+async def test_a_loss_of_an_output_no_longer_wanted_is_ignored() -> None:
+    """The next want opens at once, not after a backoff."""
+    device = FakeDevice()
+    retries = RecordedRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await settle(supervisor)
+    stopped = device.opened[0]
+    supervisor.unwant()
+    supervisor.report_lost(stopped, "send failed")
+    await settle(supervisor)
+    assert stopped.closed
+    supervisor.want()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[1]
+    assert supervisor.online and retries.delays == []
 
 
 async def test_shutdown_closes_and_never_reopens() -> None:
@@ -1369,3 +1408,169 @@ async def test_a_device_without_a_probe_period_is_not_probed_after_a_loss() -> N
     await lose_and_reopen(device, supervisor)
     assert device.probe_times == [] and device.prepare_times == []
     assert other_tasks() == set()
+
+
+# What a library's error can hold, and a person must never be shown.
+SECRET_ERROR = "GET http://192.0.2.9/api/secret-token/state failed"
+
+
+def reason_of(supervisor: OutputSupervisor[FakeOutput]) -> str:
+    """Why the device is offline, checked to hold no error's text."""
+    trouble = supervisor.trouble
+    assert trouble is not None and not supervisor.online
+    assert "secret-token" not in trouble.reason and "192.0.2.9" not in trouble.reason
+    return trouble.reason
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (OutputNotReady(SECRET_ERROR), "No answer from 192.0.2.1"),
+        (OutputUnsupported(SECRET_ERROR), "It can't work with these settings"),
+        (RuntimeError(SECRET_ERROR), "LedFx could not connect to 192.0.2.1"),
+        (
+            OutputNotReady(SECRET_ERROR, told="Press the button on the bridge"),
+            "Press the button on the bridge",
+        ),
+        (
+            OutputUnsupported(SECRET_ERROR, told="No serial port is chosen"),
+            "No serial port is chosen",
+        ),
+    ],
+)
+async def test_a_failed_open_says_why(error: Exception, reason: str) -> None:
+    device = FakeDevice()
+    device.open_errors = [error]
+    supervisor = make_supervisor(device, retry_delays=(60.0,))
+    assert supervisor.trouble is None
+    supervisor.want()
+    await settle(supervisor)
+    assert reason_of(supervisor) == reason
+    supervisor.config_changed()
+    await settle(supervisor)
+    assert supervisor.online and supervisor.trouble is None
+
+
+async def test_a_device_without_an_address_has_a_reason_too() -> None:
+    device = FakeDevice()
+    device.address = None
+    device.open_errors = [OutputNotReady(SECRET_ERROR)]
+    supervisor = make_supervisor(device, retry_delays=(60.0,))
+    supervisor.want()
+    await settle(supervisor)
+    assert reason_of(supervisor) == "No answer from the device"
+
+
+async def test_a_lost_output_says_why_until_a_frame_goes_through() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    supervisor.report_lost(device.opened[0], SECRET_ERROR)
+    lost = supervisor.trouble
+    assert reason_of(supervisor) == "The connection to 192.0.2.1 was lost"
+    await wait_for_opens(device, 2)
+    await settle(supervisor)
+    # Reopened, but nothing says yet that the device answers.
+    assert supervisor.trouble == lost
+    with supervisor.sending():
+        pass
+    assert supervisor.trouble is None
+
+
+async def test_a_failed_send_and_a_failed_lookup_say_why() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.report_lookup(found=False)
+    assert reason_of(supervisor) == "No answer from 192.0.2.1"
+    supervisor.report_lookup(found=False, told="Its address could not be found")
+    assert reason_of(supervisor) == "Its address could not be found"
+    supervisor.report_lookup(found=True)
+    assert supervisor.trouble is None
+    supervisor.want()
+    await settle(supervisor)
+    supervisor.report_unreachable(SECRET_ERROR)
+    assert reason_of(supervisor) == "No answer from 192.0.2.1"
+    supervisor.report_reachable()
+    assert supervisor.trouble is None
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (OutputNotReady(SECRET_ERROR), "No answer from 192.0.2.1"),
+        (RuntimeError(SECRET_ERROR), "LedFx could not connect to 192.0.2.1"),
+    ],
+)
+async def test_a_failed_background_prepare_says_why(
+    error: Exception, reason: str
+) -> None:
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_errors = [error]
+    supervisor = make_supervisor(device, retry_delays=(60.0,))
+    supervisor.want()
+    await wait_for_prepares(device, 1)
+    await settle(supervisor)
+    assert reason_of(supervisor) == reason
+
+
+async def test_when_one_check_recovers_the_reason_of_the_other_shows() -> None:
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_errors = [OutputNotReady("401", told="It wants a new token")]
+    supervisor = make_supervisor(device, retry_delays=(60.0,))
+    supervisor.want()
+    await wait_for_prepares(device, 1)
+    await settle(supervisor)
+    probe_failed = supervisor.trouble
+    assert probe_failed is not None
+    supervisor.report_unreachable("host unreachable")
+    assert reason_of(supervisor) == "No answer from 192.0.2.1"
+    supervisor.report_reachable()
+    assert supervisor.trouble == probe_failed
+
+
+async def test_a_retry_that_fails_keeps_the_time_and_takes_the_latest_reason() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("off"), OutputNotReady("x", told="Busy")]
+    supervisor = make_supervisor(device, retry_delays=(0.01, 60.0))
+    supervisor.want()
+    await wait_for_opens(device, 1)
+    first = supervisor.trouble
+    await wait_for_opens(device, 2)
+    await settle(supervisor)
+    latest = supervisor.trouble
+    assert first is not None and latest is not None
+    assert latest.reason == "Busy" and latest.since == first.since
+
+
+async def test_a_failure_with_new_settings_starts_a_new_time() -> None:
+    """Otherwise the new address would seem to have failed since before it
+    was set."""
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("off"), OutputNotReady("off")]
+    supervisor = make_supervisor(device, retry_delays=(60.0,))
+    supervisor.want()
+    await settle(supervisor)
+    before = supervisor.trouble
+    device.address = "192.0.2.2"
+    await asyncio.sleep(0.01)
+    supervisor.config_changed()
+    await settle(supervisor)
+    after = supervisor.trouble
+    assert before is not None and after is not None
+    assert after.reason == "No answer from 192.0.2.2" and after.since > before.since
+
+
+async def test_a_device_switched_off_keeps_its_trouble() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("off")]
+    supervisor = make_supervisor(device, retry_delays=(60.0,))
+    supervisor.want()
+    await settle(supervisor)
+    trouble = supervisor.trouble
+    supervisor.unwant()
+    await settle(supervisor)
+    assert trouble is not None and supervisor.trouble == trouble
+    assert not supervisor.online

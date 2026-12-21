@@ -17,6 +17,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.api.config import ConfigEndpoint
+from ledfx.configuration import migrations
 from ledfx.effects.audio import AudioInputSource
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
 from tests.v1_golden.harness import (
@@ -188,11 +189,11 @@ def fail_the_write(ledfx: MagicMock, patch: pytest.MonkeyPatch) -> None:
 
 
 def fail_the_migration(_ledfx: MagicMock, patch: pytest.MonkeyPatch) -> None:
-    def broken(_raw: dict[str, object], *_args: object) -> dict[str, object]:
+    def broken(_raw: dict[str, object]) -> dict[str, object]:
         raise ValueError("no such version")
 
     # Wherever the import looks it up.
-    patch.setattr("ledfx.configuration.migrations.MIGRATIONS", [(9999, broken)])
+    patch.setattr(migrations, "MIGRATIONS", [migrations.Step(9999, broken)])
 
 
 def fail_a_listener(ledfx: MagicMock, _patch: pytest.MonkeyPatch) -> None:

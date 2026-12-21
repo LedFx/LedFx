@@ -55,8 +55,9 @@ class AssetsEndpoint(RestEndpoint):
             return await self.invalid_request(
                 message="Upload must be multipart/form-data"
             )
-        # Read multipart data
-        reader = await request.multipart()
+        # A picture may be larger than the server lets other requests be.
+        max_size = assets.DEFAULT_MAX_ASSET_SIZE_BYTES
+        reader = await request.clone(client_max_size=max_size).multipart()
         while True:
             part = await reader.next()
             if part is None:
@@ -69,7 +70,12 @@ class AssetsEndpoint(RestEndpoint):
                 )
 
             if part.name == "file":
-                file_data = await part.read(decode=False)
+                try:
+                    file_data = await part.read(decode=False)
+                except web.HTTPRequestEntityTooLarge:
+                    return await self.invalid_request(
+                        message=f"File too large (max {max_size // 1024**2}MB)"
+                    )
             elif part.name == "path":
                 asset_path = (await part.read(decode=True)).decode("utf-8")
 

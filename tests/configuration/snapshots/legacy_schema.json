@@ -55,6 +55,15 @@
      "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.",
      "default": "pyinfft"
     },
+    "tempo_method": {
+     "type": "string",
+     "enum": [
+      "default"
+     ],
+     "title": "Tempo Method",
+     "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
+     "default": "default"
+    },
     "onset_method": {
      "type": "string",
      "enum": [
@@ -132,6 +141,7 @@
     "onset_method",
     "onset_low_latency",
     "pitch_tolerance",
+    "tempo_method",
     "tempo_range",
     "tempo_bpm",
     "beat_oscillator_source"
@@ -10723,7 +10733,7 @@
      "topic": {
       "type": "string",
       "title": "Topic",
-      "description": "Description of this integration",
+      "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
       "default": ""
      },
      "ip_address": {

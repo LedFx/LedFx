@@ -1,0 +1,168 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/venues",
+      null
+    ],
+    "status": 200,
+    "body": "{\"venues\": []}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "name": "Main Stage"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Main Stage'\"}, \"data\": {\"venue\": {\"id\": \"main-stage\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 4, \"cols\": 4, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#ff5f00\"}, {\"color\": \"#ffbf00\"}, {\"color\": \"#dfff00\"}, {\"color\": \"#7fff00\"}, {\"color\": \"#1fff00\"}, {\"color\": \"#00ff3f\"}, {\"color\": \"#00ff9f\"}, {\"color\": \"#00feff\"}, {\"color\": \"#009fff\"}, {\"color\": \"#003fff\"}, {\"color\": \"#1f00ff\"}, {\"color\": \"#7f00ff\"}, {\"color\": \"#df00ff\"}, {\"color\": \"#ff00bf\"}, {\"color\": \"#ff005f\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "name": "Main Stage",
+        "rows": 1,
+        "cols": 2
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Main Stage'\"}, \"data\": {\"venue\": {\"id\": \"main-stage-1\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "name": 5,
+        "rows": 1,
+        "cols": 1
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"expected string or bytes-like object, got 'int'\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "rows": 1
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"name\\\" was not provided\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "name": ""
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"name\\\" was not provided\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "name": "Big",
+        "rows": 17
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"less_than_equal\", \"loc\": [\"rows\"], \"msg\": \"Input should be less than or equal to 16\", \"input\": 17}]}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "name": "Text",
+        "rows": "abc"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"int_parsing\", \"loc\": [\"rows\"], \"msg\": \"Input should be a valid integer, unable to parse string as an integer\", \"input\": \"abc\"}]}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "raw": "{"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "GET",
+      "/api/venues",
+      null
+    ],
+    "status": 200,
+    "body": "{\"venues\": [{\"id\": \"main-stage\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 4, \"cols\": 4, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#ff5f00\"}, {\"color\": \"#ffbf00\"}, {\"color\": \"#dfff00\"}, {\"color\": \"#7fff00\"}, {\"color\": \"#1fff00\"}, {\"color\": \"#00ff3f\"}, {\"color\": \"#00ff9f\"}, {\"color\": \"#00feff\"}, {\"color\": \"#009fff\"}, {\"color\": \"#003fff\"}, {\"color\": \"#1f00ff\"}, {\"color\": \"#7f00ff\"}, {\"color\": \"#df00ff\"}, {\"color\": \"#ff00bf\"}, {\"color\": \"#ff005f\"}]}}, {\"id\": \"main-stage-1\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}]}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "GET",
+      "/api/venues/main-stage-1",
+      null
+    ],
+    "status": 200,
+    "body": "{\"venue\": {\"id\": \"main-stage-1\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "GET",
+      "/api/venues/ghost",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Venue 'ghost' not found\"}}"
+  },
+  {
+    "overrides": {}
+  }
+]

@@ -7,26 +7,51 @@ at load time and in tests alike.
 
 import copy
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from ledfx.configuration.migrations.legacy import legacy_to_v1
 from ledfx.configuration.migrations.real_strobe import keep_real_strobe_trigger
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import v1_to_v2
 from ledfx.configuration.migrations.v3 import v2_to_v3
 from ledfx.configuration.migrations.v4 import v3_to_v4
 from ledfx.configuration.migrations.v5 import v4_to_v5
 
-Migration = Callable[[dict[str, object]], dict[str, object]]
+RawConfig = dict[str, object]
 
-# (target schema_version, step). Append only; never edit a released step.
-MIGRATIONS: list[tuple[int, Migration]] = [
-    (1, legacy_to_v1),
-    (2, v1_to_v2),
-    (3, v2_to_v3),
-    (4, v3_to_v4),
-    (5, v4_to_v5),
-    (6, keep_real_strobe_trigger),
+
+@dataclass(frozen=True)
+class Step:
+    """A step to schema version `to` that has nothing to report."""
+
+    to: int
+    migrate: Callable[[RawConfig], RawConfig]
+
+    def run(self, raw: RawConfig, _report: MigrationReport) -> RawConfig:
+        return self.migrate(raw)
+
+
+@dataclass(frozen=True)
+class ReportingStep:
+    """A step to schema version `to` that says what it changed."""
+
+    to: int
+    migrate: Callable[[RawConfig, MigrationReport], RawConfig]
+
+    def run(self, raw: RawConfig, report: MigrationReport) -> RawConfig:
+        return self.migrate(raw, report)
+
+
+# Append only; never edit a released step.
+MIGRATIONS: list[Step | ReportingStep] = [
+    Step(1, legacy_to_v1),
+    Step(2, v1_to_v2),
+    Step(3, v2_to_v3),
+    Step(4, v3_to_v4),
+    Step(5, v4_to_v5),
+    Step(6, keep_real_strobe_trigger),
 ]
-CURRENT_SCHEMA_VERSION = MIGRATIONS[-1][0]
+CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 
 
 def schema_version_of(raw: dict[str, object]) -> int:
@@ -48,13 +73,18 @@ def schema_version_on_disk(raw: dict[str, object]) -> int:
 
 
 def run_migrations(
-    raw: dict[str, object], from_version: int | None = None
-) -> dict[str, object]:
-    """Apply every step newer than the file's version to a deep copy of raw."""
+    raw: RawConfig,
+    from_version: int | None = None,
+    report: MigrationReport | None = None,
+) -> RawConfig:
+    """Apply every step newer than the file's version to a deep copy of raw.
+    What the steps say they changed goes into report."""
     version = schema_version_of(raw) if from_version is None else from_version
+    if report is None:
+        report = MigrationReport()
     data = copy.deepcopy(raw)
-    for target, step in MIGRATIONS:
-        if target > version:
-            data = step(data)
-            data["schema_version"] = target
+    for step in MIGRATIONS:
+        if step.to > version:
+            data = step.run(data, report)
+            data["schema_version"] = step.to
     return data

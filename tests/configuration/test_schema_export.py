@@ -451,21 +451,47 @@ def test_legacy_com_port_lists_the_live_ports(fake_ports: list[object]) -> None:
     ]
 
 
-def test_tempo_method_is_hidden_but_still_stored() -> None:
-    # The legacy /api/schema always hid it: any string there crashes aubio.
+@pytest.mark.parametrize("has_beatnn", [False, True])
+def test_the_settings_page_offers_the_tempo_methods_aubio_has(
+    monkeypatch: pytest.MonkeyPatch, has_beatnn: bool
+) -> None:
+    from ledfx.configuration.models import AudioConfig
+    from ledfx.effects import audio
+
+    def tempo(method: str, *_: int) -> object:
+        if method == "beatnn" and not has_beatnn:
+            raise RuntimeError("error creating aubio.tempo")
+        return object()
+
+    monkeypatch.setattr(audio.aubio, "tempo", tempo)
+    audio.tempo_methods.cache_clear()
+    try:
+        field = legacy_schema(AudioConfig)["properties"]["tempo_method"]
+    finally:
+        audio.tempo_methods.cache_clear()
+    assert field["enum"] == (["default", "beatnn"] if has_beatnn else ["default"])
+    assert field["default"] == "default"
+
+
+def test_the_exported_tempo_method_does_not_depend_on_aubio() -> None:
+    """Text with examples, not an enum: the OpenAPI dump must match anywhere."""
+    from ledfx.configuration.models import AudioConfig
+
+    field = export_schema(AudioConfig)["properties"]["tempo_method"]
+    assert field["type"] == "string" and "enum" not in field
+    assert field["examples"] == ["default", "beatnn"]
+
+
+@pytest.mark.parametrize("method", ["default", "beatnn", "specflux", "hfc", "gone"])
+def test_a_saved_tempo_method_keeps_loading(method: str) -> None:
+    """Any aubio method, and one this aubio-ledfx lacks: kept as it was saved
+    (AudioAnalysisSource falls back to the default when it cannot build it)."""
     from ledfx.configuration.models import AudioConfig, LedFxConfig
 
-    out = json.loads(_served())
-    fields = [n["properties"] for n in _walk(out) if "properties" in n]
-    assert any("pitch_method" in f for f in fields)  # the audio models are there
-    assert not [f for f in fields if "tempo_method" in f]  # in audio and core $defs
-    assert "Tempo Method" not in json.dumps(out)
     assert AudioConfig().tempo_method == "default"
-    stored = {"audio": {"tempo_method": "specflux"}}
-    assert LedFxConfig.model_validate(stored).audio.tempo_method == "specflux"
-    assert LedFxConfig.model_validate(stored).model_dump()["audio"]["tempo_method"] == (
-        "specflux"
-    )
+    config = LedFxConfig.model_validate({"audio": {"tempo_method": method}})
+    assert config.audio.tempo_method == method
+    assert config.model_dump()["audio"]["tempo_method"] == method
 
 
 # Kinds whose legacy entry carried permitted_keys: what the UI may edit.
@@ -497,6 +523,7 @@ NOT_READ_ONLY = {
         "venues",
         "image_cache",
         "silence_scene",
+        "migration_report",
     )
 }
 
