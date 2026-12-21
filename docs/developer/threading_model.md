@@ -298,6 +298,9 @@ virtual.
 
 - `Events.fire_event` (`ledfx/events.py`): filters on the calling thread,
   then each listener runs on the loop through `call_soon_threadsafe`.
+- `Virtual.assemble_frame` (`ledfx/virtuals.py`): the render thread takes
+  the effect that has faded out of its slot, and `call_on_loop` hands it to
+  the loop, which stops it and removes it from the effect registry.
 - `PreviewSampler` (`ledfx/preview.py`): render threads submit copies
   under a leaf lock; only the loop's `_tick` creates timers.
 - Hue (`ledfx/devices/hue.py`): `_connect_to` starts the entertainment

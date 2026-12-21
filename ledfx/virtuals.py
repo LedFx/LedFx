@@ -65,6 +65,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
+from ledfx.loop_thread import call_on_loop
 from ledfx.names import ensure_unique_name, first_free_name, keeps_its_name
 from ledfx.preview import DeviceFrames
 from ledfx.temporary_effects import (
@@ -818,9 +819,10 @@ class Virtual:
         Force all pixels in device to color
         Use for pre-clearing in calibration scenarios
         """
-        self.assembled_frame = np.full((self.effective_pixel_count, 3), color)
-        self.flush(self.assembled_frame)
-        self._fire_update_event()
+        with self.lock:  # as the render thread draws its own frames
+            self.assembled_frame = np.full((self.effective_pixel_count, 3), color)
+            self.flush(self.assembled_frame)
+            self._fire_update_event()
 
     _GRADIENT_LUT_SIZE = 1024
 
@@ -1116,7 +1118,10 @@ class Virtual:
                         self.transitions, frame, transition_frame, weight
                     )
                 if self.transition_frame_counter == self.transition_frame_total:
-                    self.clear_transition_effect()
+                    # This is the render thread: the loop stops the effect that
+                    # faded out, and takes it out of its registry.
+                    finished, self._transition_effect = self._transition_effect, None
+                    call_on_loop(self._ledfx.loop, self._discard_effect, finished)
 
             np.multiply(frame, self._config.max_brightness, frame)
             np.multiply(frame, self._ledfx.config.global_brightness, frame)
@@ -1598,59 +1603,63 @@ class Virtual:
 
     def replace_config(self, new: VirtualConfig) -> None:
         """Make new the config, as it is (no repair), and apply what changed."""
-        old = self._config
-        reactivate_effect = False
-        mapping_changed = new.mapping != old.mapping
-        if mapping_changed:
-            self.invalidate_cached_props()
-            reactivate_effect = True
-
-        if (
-            new.transition_mode != old.transition_mode
-            or new.transition_time != old.transition_time
-        ):
-            self.frame_transitions = self.transitions[new.transition_mode]
-
-        if (new.frequency_min, new.frequency_max) != (
-            old.frequency_min,
-            old.frequency_max,
-        ):
-            self.frequency_range = FrequencyRange(new.frequency_min, new.frequency_max)
-            # Clear cached effect properties so the changes take effect
-            if self._active_effect is not None and hasattr(
-                self._active_effect, "clear_melbank_freq_props"
-            ):
-                self._active_effect.clear_melbank_freq_props()
-
-        if self._active_effect is not None:
-            # if a virtual level config change impacts a 2d effect layout, then trigger an init
-            if (new.rows != old.rows or new.rotate != old.rotate) and hasattr(
-                self._active_effect, "set_init"
-            ):
-                self._active_effect.set_init()
-
-            if new.grouping != old.grouping:
-                # The effect needs to be reactivated later after the config has been applied
-                reactivate_effect = True
+        # The render thread draws each frame under this lock: it sees all of the
+        # change or none of it. A frame halfway would work out the sizes again,
+        # and keep them, from a config that is only half applied.
+        with self.lock:
+            old = self._config
+            self._config = new
+            self._sync_entry()
+            reactivate_effect = False
+            mapping_changed = new.mapping != old.mapping
+            if mapping_changed:
                 self.invalidate_cached_props()
+                reactivate_effect = True
 
-        self._config = new
-        self._sync_entry()
+            if (
+                new.transition_mode != old.transition_mode
+                or new.transition_time != old.transition_time
+            ):
+                self.frame_transitions = self.transitions[new.transition_mode]
 
-        old_complex_segments = self.complex_segments
-        self.complex_segments = new.complex_segments
+            if (new.frequency_min, new.frequency_max) != (
+                old.frequency_min,
+                old.frequency_max,
+            ):
+                self.frequency_range = FrequencyRange(
+                    new.frequency_min, new.frequency_max
+                )
+                # Clear cached effect properties so the changes take effect
+                if self._active_effect is not None and hasattr(
+                    self._active_effect, "clear_melbank_freq_props"
+                ):
+                    self._active_effect.clear_melbank_freq_props()
 
-        # Recompile remap if complex_segments changed OR if mapping changed while complex_segments is True
-        if old_complex_segments != self.complex_segments or (
-            self.complex_segments and mapping_changed
-        ):
-            self._compile_device_remap()
+            if self._active_effect is not None:
+                # if a virtual level config change impacts a 2d effect layout, then trigger an init
+                if (new.rows != old.rows or new.rotate != old.rotate) and hasattr(
+                    self._active_effect, "set_init"
+                ):
+                    self._active_effect.set_init()
 
-        self._ledfx.events.fire_event(VirtualConfigUpdateEvent(self.id, self._config))
+                if new.grouping != old.grouping:
+                    reactivate_effect = True
+                    self.invalidate_cached_props()
 
-        if reactivate_effect:
-            # The render thread clears a finished transition under this lock.
-            with self.lock:
+            old_complex_segments = self.complex_segments
+            self.complex_segments = new.complex_segments
+
+            # Recompile remap if complex_segments changed OR if mapping changed while complex_segments is True
+            if old_complex_segments != self.complex_segments or (
+                self.complex_segments and mapping_changed
+            ):
+                self._compile_device_remap()
+
+            self._ledfx.events.fire_event(
+                VirtualConfigUpdateEvent(self.id, self._config)
+            )
+
+            if reactivate_effect:
                 self._reactivate_effect()
 
     def take_transition(self, transition_mode: str, transition_time: float) -> None:
