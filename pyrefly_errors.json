@@ -12293,13 +12293,6 @@
       "severity": "error"
     },
     {
-      "column": 33,
-      "path": "ledfx/playlists.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `list[Unknown] | None` is not assignable to parameter `items` with type `list[Unknown]` in function `PlaylistManager._ensure_order`",
-      "severity": "error"
-    },
-    {
       "column": 58,
       "path": "ledfx/playlists.py",
       "name": "implicit-any-type-argument",

@@ -407,7 +407,7 @@ class SceneManager:
                     {"silence_scene": {"scene_id": None, "enabled": False}}
                 )
             )
-        await self._ledfx.playlists.stop_if_deleted()
+        await self._ledfx.playlists.follow_deletion()
 
     def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
         """Drop a deleted virtual from every scene: its own entry, and the
