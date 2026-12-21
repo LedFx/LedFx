@@ -733,8 +733,11 @@ class SilenceSceneController:
     async def _drop_journal(self) -> bool:
         """Make sure that no later start restores the journal."""
         try:
-            await asyncio.get_running_loop().run_in_executor(
-                _JOURNAL_THREAD, _invalidate, self._journal_path
+            # Shielded, as a stop cancels what waits for the disk, not the delete.
+            await asyncio.shield(
+                asyncio.get_running_loop().run_in_executor(
+                    _JOURNAL_THREAD, _invalidate, self._journal_path
+                )
             )
             return True
         except OSError as err:

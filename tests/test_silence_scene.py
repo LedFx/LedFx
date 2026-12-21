@@ -875,6 +875,35 @@ def test_a_recovery_file_that_cannot_be_deleted_does_not_count(
 
 
 @pytest.mark.asyncio
+async def test_a_stop_does_not_take_back_a_delete_that_waits_for_the_disk(
+    core_with_real_virtuals: MagicMock, tmp_path: Path
+) -> None:
+    """Else the next start would bring back a silence that is long over."""
+    ledfx = core_with_real_virtuals
+    await _plays_party_then_dance(ledfx)
+    controller = await _silence_is_due(ledfx)
+    await _finish_operation(controller)
+    assert controller.state == "silence_active"
+    disk_goes_on = threading.Event()
+    _JOURNAL_THREAD.submit(disk_goes_on.wait, 10)
+
+    controller.report_volume(ledfx.config.audio.min_volume + 0.01)
+    await _settle()
+    assert controller.state == "normal"
+    operation = controller._operation
+    assert operation is not None
+    controller.stop_monitoring()
+    operation.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await operation
+
+    disk_goes_on.set()
+    await asyncio.wrap_future(_JOURNAL_THREAD.submit(int))  # the disk is done
+    assert not (tmp_path / "silence_scene_recovery.json").exists()
+    await ledfx.playlists.stop()
+
+
+@pytest.mark.asyncio
 async def test_what_the_user_does_during_the_delete_stays(
     core_with_real_virtuals: MagicMock, tmp_path: Path, busy_disk: _BusyDisk
 ) -> None:
