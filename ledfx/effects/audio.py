@@ -6,8 +6,17 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from functools import cache, cached_property, lru_cache, partial
-from typing import Any, ClassVar, Protocol, TypeVarTuple, cast
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    ClassVar,
+    Protocol,
+    TypedDict,
+    TypeVarTuple,
+    cast,
+)
 
 import aubio
 import numpy as np
@@ -44,6 +53,9 @@ from ledfx.events import (
 from ledfx.loop_thread import Generation, GenerationTicket, call_on_loop
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
 
 # Sendspin server configurations discovered or configured
 SENDSPIN_SERVERS = {}
@@ -110,8 +122,51 @@ def _load_sounddevice():
             _LOGGER.warning("Local audio input is still unavailable: %s", err)
             return None
         sd = sounddevice
+        AudioInputSource._portaudio_devices = _list_portaudio_devices()
         _LOGGER.info("PortAudio started: local audio input is available")
     return sd
+
+
+class HostApi(TypedDict):
+    name: str
+
+
+class PortAudioDevice(TypedDict):
+    name: str
+    hostapi: int
+    max_input_channels: int
+    default_samplerate: float
+
+
+@dataclass(frozen=True)
+class PortAudioDevices:
+    """What PortAudio found when it last started: it looks only then."""
+
+    hostapis: tuple[HostApi, ...] = ()
+    devices: tuple[PortAudioDevice, ...] = ()
+    default_input: int = -1
+    default_output: int = -1
+
+
+def _list_portaudio_devices() -> PortAudioDevices:
+    if sd is None:
+        return PortAudioDevices()
+    default = sd.default.device
+    try:
+        return PortAudioDevices(
+            sd.query_hostapis(),
+            sd.query_devices(),
+            default["input"],
+            default["output"],
+        )
+    except Exception as err:  # noqa: BLE001 - this module's import runs it
+        _LOGGER.warning("PortAudio did not list its devices: %s", err)
+        return PortAudioDevices()
+
+
+# The process has one PortAudio, which the cores of in-place restarts share.
+# Held while it starts or restarts.
+_portaudio_lock = threading.Lock()
 
 
 MIN_MIDI = 21
@@ -193,27 +248,58 @@ class AudioInputSource:
     _last_active = None
     # Track device by name, not index (indices can change)
     _last_device_name = None
-    _device_list_cache = None  # Cache for device list
+    # Read from any thread, also while PortAudio restarts.
+    _portaudio_devices: ClassVar[PortAudioDevices] = _list_portaudio_devices()
     _class_lock = threading.Lock()  # Class-level lock for shared state
     # Set when a stream starts; the analysis runs without one when it is None.
     pre_emphasis: aubio.digital_filter | None
 
     @staticmethod
-    def refresh_device_list():
+    def restart_portaudio(core: "LedFxCore") -> bool:
+        """Restart PortAudio, the only way to make it look at the devices again,
+        or start it if it has not started. Returns whether it runs now.
+
+        This ends every PortAudio stream of the process, so the caller has closed
+        its own. A core that is stopping may not: the next core may have opened
+        one by now. Can take seconds: never on the loop.
+        """
+        with _portaudio_lock:
+            if core.stopping:
+                return False
+            if sd is None:
+                return _load_sounddevice() is not None
+            try:
+                sd._terminate()
+            except Exception as err:  # noqa: BLE001
+                # It did not start again the last time.
+                _LOGGER.debug("PortAudio was not running: %s", err)
+            try:
+                sd._initialize()
+                AudioInputSource._portaudio_devices = _list_portaudio_devices()
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("PortAudio did not restart: %s", err)
+                return False
+            return True
+
+    @staticmethod
+    def refresh_device_list(core: "LedFxCore") -> bool:
         """
         Force sounddevice/PortAudio to rescan audio devices.
         This is necessary because PortAudio caches the device list at initialization.
 
         If an audio stream is active, it will be gracefully stopped before refreshing.
 
-        No stream may open meanwhile: a source runs it as one of its stream
-        changes (handle_device_list_change_in_turn), and with no source the
-        audio service runs it under its source lock.
+        A source runs it as one of its stream changes
+        (handle_device_list_change_in_turn), so it opens no stream meanwhile.
+        Does nothing once core is stopping: the stream may be the next core's.
 
         Returns:
             bool: True if an audio stream was active before refresh (and should be reactivated),
                   False otherwise
         """
+        if core.stopping:
+            return False
+
         # Check if there's an active stream that needs to be stopped
         # Use class lock to safely cache and clear the stream reference
         stream_to_close = None
@@ -235,19 +321,8 @@ class AudioInputSource:
             except Exception as e:  # noqa: BLE001
                 _LOGGER.warning("Error closing stream during refresh: %s", e)
 
-        try:
-            if sd is None:
-                # Importing sounddevice starts PortAudio, if it can start now
-                _load_sounddevice()
-            else:
-                # Force PortAudio to rescan devices by terminating and reinitializing
-                sd._terminate()
-                sd._initialize()
-            # Clear the device list cache
-            AudioInputSource._device_list_cache = None
+        if AudioInputSource.restart_portaudio(core):
             _LOGGER.info("Audio device list refreshed")
-        except Exception as e:  # noqa: BLE001
-            _LOGGER.warning("Failed to refresh audio device list: %s", e)
 
         return was_active
 
@@ -329,7 +404,7 @@ class AudioInputSource:
         (handle_device_list_change_in_turn).
         """
         # Stop any active stream and refresh the device list
-        was_active = self.refresh_device_list()
+        was_active = self.refresh_device_list(self._ledfx)
 
         # The preferred name wins over the last active name, which may belong
         # to a temporary fallback used while that preference was unavailable.
@@ -467,15 +542,13 @@ class AudioInputSource:
         Returns:
             integer: the sounddevice device index to use for audio input
         """
-        if sd is None:
-            # No PortAudio: no loopback or system default to prefer, so the
-            # first valid (web audio or Sendspin) device below is the default
-            device_list = AudioInputSource.query_devices()
-            default_output_device_idx = default_input_device_idx = -1
-        else:
-            device_list = sd.query_devices()
-            default_output_device_idx = sd.default.device["output"]
-            default_input_device_idx = sd.default.device["input"]
+        portaudio = AudioInputSource._portaudio_devices
+        # PortAudio's devices come first. Without any there is no loopback or
+        # system default to prefer, so the first valid (web audio or Sendspin)
+        # device below is the default.
+        device_list = AudioInputSource.query_devices()
+        default_output_device_idx = portaudio.default_output
+        default_input_device_idx = portaudio.default_input
         if len(device_list) == 0 or default_output_device_idx == -1:
             _LOGGER.warning("No audio output devices found.")
         else:
@@ -529,9 +602,9 @@ class AudioInputSource:
 
     @staticmethod
     def query_hostapis():
-        # sounddevice is untyped: keep its results as loosely typed as before
+        # The devices of all sources share one loose type.
         # pyrefly: ignore[explicit-any]
-        portaudio_apis: Any = sd.query_hostapis() if sd is not None else ()
+        portaudio_apis: Any = AudioInputSource._portaudio_devices.hostapis
         apis = portaudio_apis + ({"name": "WEB AUDIO"},)
         if SENDSPIN_AVAILABLE:
             apis = apis + ({"name": "SENDSPIN"},)
@@ -543,9 +616,8 @@ class AudioInputSource:
         web_audio_idx = next(
             i for i, h in enumerate(hostapis) if h["name"] == "WEB AUDIO"
         )
-        # sounddevice is untyped: keep its results as loosely typed as before
         # pyrefly: ignore[explicit-any]
-        portaudio_devices: Any = sd.query_devices() if sd is not None else ()
+        portaudio_devices: Any = AudioInputSource._portaudio_devices.devices
         devices = portaudio_devices + tuple(
             {
                 "hostapi": web_audio_idx,
@@ -803,11 +875,14 @@ class AudioInputSource:
 
     def _activate_inner(self):
 
-        portaudio_was_down = sd is None
-        if self._audio is None:
-            # None while PortAudio cannot start: only web audio and Sendspin
-            # devices are listed then, so no PortAudio stream is opened.
-            self._audio = _load_sounddevice()
+        # A restart under way ends first: a stream opened during it would not
+        # outlive it, and the devices' indexes may change.
+        with _portaudio_lock:
+            portaudio_was_down = sd is None
+            if self._audio is None:
+                # None while PortAudio cannot start: only web audio and Sendspin
+                # devices are listed then, so no PortAudio stream is opened.
+                self._audio = _load_sounddevice()
         # PortAudio's devices are listed first, so if it has just started,
         # every saved index may now point at a different device.
         portaudio_started = portaudio_was_down and sd is not None
@@ -1062,13 +1137,7 @@ class AudioInputSource:
                 return False
             if reinit:
                 self.deactivate()
-                if sd is None:
-                    return False
-                try:
-                    sd._terminate()
-                    sd._initialize()
-                except Exception as reinit_err:  # noqa: BLE001
-                    _LOGGER.warning("PortAudio reinit failed: %s", reinit_err)
+                if not self.restart_portaudio(self._ledfx):
                     return False
             try:
                 open_audio_stream(dev_idx)

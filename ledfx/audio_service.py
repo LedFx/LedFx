@@ -228,7 +228,7 @@ class AudioService:
             source = self._source
             if source is None:
                 # Under the lock, a first source waits for the rescan.
-                AudioInputSource.refresh_device_list()
+                AudioInputSource.refresh_device_list(self._core)
                 self._core.events.fire_event(AudioDeviceListChangedEvent())
                 return
         source.handle_device_list_change_in_turn()

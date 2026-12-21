@@ -362,3 +362,10 @@ virtual.
   As a config change can run on another thread, its write-back to the
   shared audio config goes through `AudioService.write_back_audio_config`,
   which drops it once the loop has stored a newer config.
+- `AudioInputSource.restart_portaudio` (`ledfx/effects/audio.py`): PortAudio looks at the
+  devices only when it starts, and the process has one PortAudio. This is the
+  only place that restarts it, off the loop, under a lock that an open takes
+  first, and never for a core that is stopping: a restart ends every open
+  stream, which may be the next core's. Each start leaves its device list in
+  `AudioInputSource._portaudio_devices`, and every reader of the devices
+  reads that, on any thread, never PortAudio itself.

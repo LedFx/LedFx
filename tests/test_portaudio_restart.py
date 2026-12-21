@@ -1,0 +1,251 @@
+"""PortAudio restarts to look at the devices again, which ends its streams.
+
+The process has one PortAudio, which the cores of in-place restarts share. So
+only a core that runs may restart it, nothing opens a stream meanwhile, and
+the device list can be read all the time.
+"""
+
+import threading
+from collections.abc import Callable
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx.configuration.models import AudioConfig
+from ledfx.effects import audio as audio_module
+from ledfx.effects.audio import (
+    AudioInputSource,
+    HostApi,
+    PortAudioDevice,
+)
+from tests.test_audio_config_change_stream import a_core, an_effect_callback
+from tests.test_audio_restart import short_wait, stop_audio
+
+__all__ = ["short_wait"]  # a fixture
+
+MIC = AudioConfig(audio_device=0, audio_device_name="ALSA: mic")
+
+
+class FakeStream:
+    """A PortAudio stream: open until it is closed or PortAudio restarts."""
+
+    def __init__(self, device_name: str) -> None:
+        self.device_name = device_name
+        self.is_open = True
+        self.on_close: Callable[[], object] | None = None
+
+    def start(self) -> None:
+        """It plays from the start."""
+
+    def stop(self) -> None:
+        """Nothing to stop."""
+
+    def close(self) -> None:
+        if self.on_close is not None:
+            self.on_close()
+        self.is_open = False
+
+
+class FakePortAudio:
+    """Stands in for sounddevice. PortAudio lists the devices that were
+    plugged in when it last started."""
+
+    class PortAudioError(Exception):
+        pass
+
+    class default:
+        device = {"input": 0, "output": -1}  # noqa: RUF012
+
+    def __init__(self) -> None:
+        self.plugged_in = ["mic"]
+        self.listed = ["mic"]
+        self.streams: list[FakeStream] = []
+        self.during_a_restart: Callable[[], object] | None = None
+        self.failing_starts = 0
+        self.runs = True
+
+    def query_hostapis(self) -> tuple[HostApi, ...]:
+        return ({"name": "ALSA"},)
+
+    def query_devices(self) -> tuple[PortAudioDevice, ...]:
+        return tuple(
+            {
+                "name": name,
+                "hostapi": 0,
+                "max_input_channels": 1,
+                "default_samplerate": 48000.0,
+            }
+            for name in self.listed
+        )
+
+    def InputStream(self, *, device: int, **settings: object) -> FakeStream:
+        if not self.runs:
+            raise self.PortAudioError("PortAudio not initialized")
+        stream = FakeStream(self.listed[device])
+        self.streams.append(stream)
+        return stream
+
+    def _terminate(self) -> None:
+        if not self.runs:
+            raise self.PortAudioError("PortAudio not initialized")
+        self.runs = False
+        self.listed = []
+        if self.during_a_restart is not None:
+            self.during_a_restart()
+        for stream in self.streams:
+            stream.is_open = False
+
+    def _initialize(self) -> None:
+        if self.failing_starts:
+            self.failing_starts -= 1
+            raise self.PortAudioError("Unanticipated host error")
+        self.runs = True
+        self.listed = list(self.plugged_in)
+
+
+@pytest.fixture
+def portaudio(monkeypatch: pytest.MonkeyPatch) -> FakePortAudio:
+    fake = FakePortAudio()
+    monkeypatch.setattr(audio_module, "sd", fake)
+    monkeypatch.setattr(
+        AudioInputSource, "_portaudio_devices", audio_module._list_portaudio_devices()
+    )
+    monkeypatch.setattr(AudioInputSource, "_stream", None)
+    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
+    monkeypatch.setattr(AudioInputSource, "_last_active", None)
+    monkeypatch.setattr(AudioInputSource, "_last_device_name", None)
+    return fake
+
+
+class Hold:
+    """Holds the thread that calls it until let go."""
+
+    def __init__(self) -> None:
+        self.began = threading.Event()
+        self.let_go = threading.Event()
+
+    def __call__(self) -> None:
+        self.began.set()
+        self.let_go.wait(timeout=10)
+
+
+def on_a_thread(work: Callable[[], object]) -> threading.Thread:
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    return thread
+
+
+def listen(core: MagicMock) -> None:
+    core.audio_service.subscribe(an_effect_callback)
+
+
+def open_devices(portaudio: FakePortAudio) -> list[str]:
+    return [stream.device_name for stream in portaudio.streams if stream.is_open]
+
+
+def test_the_devices_can_be_read_while_portaudio_restarts(
+    portaudio: FakePortAudio,
+) -> None:
+    core = a_core(always_on=False, audio=MIC)
+    hold = Hold()
+    portaudio.during_a_restart = hold
+    portaudio.plugged_in = ["usb", "mic"]
+    restarting = threading.Thread(
+        target=AudioInputSource.restart_portaudio, args=(core,), daemon=True
+    )
+    restarting.start()
+    assert hold.began.wait(timeout=5)
+
+    assert AudioInputSource.input_devices() == {0: "ALSA: mic"}
+    assert AudioInputSource.default_device_index() == 0
+    hold.let_go.set()
+    restarting.join(timeout=5)
+    assert AudioInputSource.input_devices() == {0: "ALSA: usb", 1: "ALSA: mic"}
+
+
+def test_a_device_that_cannot_be_described_does_not_stop_ledfx(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx lists the devices as it imports its audio module."""
+    monkeypatch.setattr(portaudio, "query_devices", MagicMock(side_effect=ValueError))
+
+    assert audio_module._list_portaudio_devices().devices == ()
+
+
+@pytest.mark.usefixtures("short_wait")
+def test_a_refresh_that_outlives_its_core_leaves_the_next_cores_stream_alone(
+    portaudio: FakePortAudio,
+) -> None:
+    """The driver hangs as the refresh closes the stream, for longer than the
+    stop waits. Before, the refresh then restarted PortAudio, which ended the
+    next core's stream, while LedFx went on saying it was open."""
+    old_core = a_core(always_on=False, audio=MIC)
+    listen(old_core)
+    hold = Hold()
+    portaudio.streams[0].on_close = hold
+    refreshing = on_a_thread(old_core.audio_service.handle_device_list_change)
+    assert hold.began.wait(timeout=5)
+    stop_audio(old_core)
+
+    new_core = a_core(always_on=False, audio=MIC)
+    listen(new_core)
+    assert len(portaudio.streams) == 2
+    hold.let_go.set()
+    refreshing.join(timeout=5)
+
+    assert open_devices(portaudio) == ["mic"]
+    assert AudioInputSource.stream_active()
+
+
+def test_a_refresh_asked_of_a_stopped_core_leaves_the_next_cores_stream_alone(
+    portaudio: FakePortAudio,
+) -> None:
+    old_core = a_core(always_on=False, audio=MIC)
+    listen(old_core)
+    stop_audio(old_core)
+    new_core = a_core(always_on=False, audio=MIC)
+    listen(new_core)
+
+    old_core.audio_service.handle_device_list_change()
+
+    assert open_devices(portaudio) == ["mic"]
+    assert AudioInputSource.stream_active()
+
+
+def test_a_portaudio_that_did_not_come_back_is_started_again(
+    portaudio: FakePortAudio,
+) -> None:
+    """A restart ends PortAudio and starts it. If the start failed, the next
+    restart had nothing to end, gave up there, and so did all after it."""
+    core = a_core(always_on=False, audio=MIC)
+    listen(core)
+    portaudio.failing_starts = 1
+
+    core.audio_service.handle_device_list_change()
+
+    assert open_devices(portaudio) == ["mic"]
+
+
+@pytest.mark.usefixtures("short_wait")
+def test_the_next_core_opens_its_stream_after_a_restart_under_way(
+    portaudio: FakePortAudio,
+) -> None:
+    """PortAudio itself hangs as it restarts for the old core."""
+    old_core = a_core(always_on=False, audio=MIC)
+    listen(old_core)
+    hold = Hold()
+    portaudio.during_a_restart = hold
+    refreshing = on_a_thread(old_core.audio_service.handle_device_list_change)
+    assert hold.began.wait(timeout=5)
+    stop_audio(old_core)
+
+    new_core = a_core(always_on=False, audio=MIC)
+    opening = threading.Thread(target=listen, args=(new_core,), daemon=True)
+    opening.start()
+    opening.join(timeout=0.2)
+    hold.let_go.set()
+    refreshing.join(timeout=5)
+    opening.join(timeout=5)
+
+    assert open_devices(portaudio) == ["mic"]
+    assert AudioInputSource.stream_active()

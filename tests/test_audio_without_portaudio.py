@@ -24,6 +24,10 @@ class PortAudioError(Exception):
     pass
 
 
+class default:
+    device = {"input": -1, "output": -1}
+
+
 def query_hostapis():
     return ({"name": "Fake PortAudio"},)
 

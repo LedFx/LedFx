@@ -20,6 +20,7 @@ from ledfx.effects.audio import (
     SENDSPIN_SERVERS,
     STREAM_IDLE_SECONDS,
     AudioInputSource,
+    PortAudioDevices,
 )
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from tests.test_api_validation_responses import _call
@@ -65,6 +66,7 @@ def streams(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     monkeypatch.setattr("ledfx.sendspin.stream.SendspinAudioStream", opened)
     monkeypatch.setattr(audio_module, "sd", None)
     monkeypatch.setattr(audio_module, "_load_sounddevice", no_portaudio)
+    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
     monkeypatch.setattr(AudioInputSource, "_stream", None)
     monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
     monkeypatch.setattr(AudioInputSource, "_last_active", None)

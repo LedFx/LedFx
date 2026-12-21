@@ -365,3 +365,46 @@ def test_an_open_that_outlives_its_core_leaves_the_next_cores_stream_alone(
     assert AudioInputSource.stream_active()
     [old_stream] = [stream for stream in opened.made if stream is not new_stream]
     old_stream.close.assert_called_once_with()
+
+
+@needs_sendspin
+def test_nothing_opens_a_stream_once_ledfx_stops(streams: MagicMock) -> None:
+    core = make_core(always_on=False)
+    core.stopping = True
+
+    core.audio_service.subscribe(an_effect_callback)
+
+    source = core.audio_service.source
+    assert source is not None
+    assert not source.wants_stream()
+    streams.assert_not_called()
+
+
+@needs_sendspin
+@pytest.mark.usefixtures("short_wait")
+def test_an_open_that_outlives_its_core_leaves_the_next_cores_device_alone(
+    streams: MagicMock,
+) -> None:
+    """Both cores share the name of the device in use, which a hotplug
+    recovers the stream by."""
+    hang = Hang()
+    streams.side_effect = StreamsInOrder(hang, "start")
+    old_core = make_core(always_on=False)
+    render_thread = threading.Thread(
+        target=old_core.audio_service.subscribe,
+        args=(an_effect_callback,),
+        daemon=True,
+    )
+    render_thread.start()
+    assert hang.began.wait(timeout=5)
+    stop_audio(old_core)
+
+    new_core = make_core(always_on=False)
+    new_core.audio_service.apply_audio_config(
+        AudioConfig(audio_device=1, audio_device_name="SENDSPIN: kitchen")
+    )
+    new_core.audio_service.subscribe(an_effect_callback)
+    hang.let_go.set()
+    render_thread.join(timeout=5)
+
+    assert AudioInputSource.active_device_name() == "SENDSPIN: kitchen"
