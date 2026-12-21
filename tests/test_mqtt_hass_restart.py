@@ -3,7 +3,7 @@
 
 import asyncio
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -230,16 +230,42 @@ async def test_another_status_is_ignored(payload: bytes) -> None:
     assert topics_published(client) == []
 
 
+class Timers:
+    """Stands in for the loop's call_later: a test runs a timer when it
+    chooses, whatever the clock says."""
+
+    def __init__(self) -> None:
+        self.set: list[tuple[float, MagicMock, Callable[[], None]]] = []
+
+    def call_later(
+        self, delay: float, callback: Callable[..., None], *args: object
+    ) -> MagicMock:
+        handle = MagicMock()
+        self.set.append((delay, handle, lambda: callback(*args)))
+        return handle
+
+
+def timed(monkeypatch: pytest.MonkeyPatch, core: MagicMock, *delays: float) -> Timers:
+    """From now on, the core's timers are set by hand, and the answers to
+    "online" wait these delays in turn."""
+    timers = Timers()
+    monkeypatch.setattr(core, "loop", timers)
+    waits = iter(delays)
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: next(waits))
+    return timers
+
+
 async def test_the_answer_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     """Home Assistant's MQTT guide asks a device to answer its "online" after
     a random wait, so that the broker isn't flooded by every device at once."""
-    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.05)
-    _core, integration, client = connected("homeassistant")
+    core, integration, client = connected("homeassistant")
+    timers = timed(monkeypatch, core, 7.0)
     client.reset_mock()
     integration._handle_message(client, mqtt_message("homeassistant/status", b"online"))
-    await asyncio.sleep(0.01)
+    [(delay, _handle, answer)] = timers.set
+    assert delay == 7.0
     assert topics_published(client) == []
-    await asyncio.sleep(0.1)
+    answer()
     assert "homeassistant/light/first/config" in topics_published(client)
 
 
@@ -255,10 +281,20 @@ def test_the_wait_is_up_to_ten_seconds(monkeypatch: pytest.MonkeyPatch) -> None:
     assert drawn == [(0, 10)]
 
 
-async def test_two_starts_close_together_are_answered_once() -> None:
-    _core, integration, client = connected("homeassistant")
+async def test_another_start_replaces_the_answer_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two starts of Home Assistant close together get one answer, after the
+    second one's wait."""
+    core, integration, client = connected("homeassistant")
     announcement = topics_published(client)
+    timers = timed(monkeypatch, core, 7.0, 3.0)
     client.reset_mock()
     integration._handle_message(client, mqtt_message("homeassistant/status", b"online"))
-    await answer_online(integration, client)
+    integration._handle_message(client, mqtt_message("homeassistant/status", b"online"))
+    [(first_delay, first, _), (second_delay, second, answer)] = timers.set
+    assert (first_delay, second_delay) == (7.0, 3.0)
+    first.cancel.assert_called_once_with()
+    second.cancel.assert_not_called()
+    answer()
     assert topics_published(client) == announcement

@@ -443,6 +443,26 @@ async def test_stopping_cancels_an_answer_still_waiting(
     assert client.published == announcement
 
 
+async def test_connecting_again_cancels_an_answer_still_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The answer would go through the client that connect() stopped."""
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.05)
+    integration = _hass(ListenerCount())
+    await integration.connect()
+    client = _the_only_client()
+    await _paho_reports_a_connection(integration, client)
+    announcement = list(client.published)
+    await _paho_reports_a_message(
+        integration, client, "homeassistant/status", b"online"
+    )
+
+    await integration.connect()
+    await asyncio.sleep(0.1)
+
+    assert client.published == announcement
+
+
 async def test_a_new_connection_answers_for_an_answer_still_waiting(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
