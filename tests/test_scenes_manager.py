@@ -635,11 +635,20 @@ def test_the_log_names_the_scene_and_the_virtual(
     )
     with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
         scenes.activate("odd")
-    assert "Dance floor (dj bird)" in caplog.text
+    [refused] = caplog.messages
+    assert refused == (
+        "Scene Odd one (odd): virtual Dance floor (dj bird) refused its entry: "
+        "Its entry has neither settings nor a preset"
+    )
+    caplog.clear()
     ledfx.config.scenes["odd"].virtuals["dj bird"] = SceneVirtual(type="gone")
     with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
         scenes.activate("odd")
-    assert "Scene Odd one (odd): virtual Dance floor (dj bird) refused" in caplog.text
+    [refused] = caplog.messages
+    assert refused.startswith(
+        "Scene Odd one (odd): virtual Dance floor (dj bird) refused its entry: "
+    )
+    assert "gone" in refused
 
 
 def test_the_log_shows_only_the_id_of_what_is_gone(

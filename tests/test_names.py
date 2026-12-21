@@ -91,6 +91,7 @@ def test_the_first_free_name_numbers_past_the_taken_ones() -> None:
 def test_the_log_shows_a_name_with_its_id() -> None:
     assert name_and_id("Kitchen", "vrt_7k2m9x4qwe") == "Kitchen (vrt_7k2m9x4qwe)"
     assert name_and_id(None, "vrt_7k2m9x4qwe") == "vrt_7k2m9x4qwe"
+    assert name_and_id(" ", "vrt_7k2m9x4qwe") == "vrt_7k2m9x4qwe"
 
 
 @pytest.mark.parametrize(
