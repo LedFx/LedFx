@@ -261,6 +261,7 @@ ALLOWED_MIME_TYPES = {
     "image/bmp",
     "image/tiff",
     "image/x-icon",
+    "image/vnd.microsoft.icon",  # what Python calls it
 }
 
 ALLOWED_PIL_FORMATS = {

@@ -318,6 +318,18 @@ class TestContentValidation:
         assert image.format == "WEBP"
         image.close()
 
+    def test_valid_ico_content(self):
+        """Python calls an .ico image/vnd.microsoft.icon where the system's own
+        list doesn't have it as image/x-icon."""
+        data = io.BytesIO()
+        Image.new("RGB", (16, 16), color="red").save(data, "ICO")
+        is_valid, error, image = validate_asset_content(data.getvalue(), "test.ico")
+        assert is_valid is True
+        assert error is None
+        assert image is not None
+        assert image.format == "ICO"
+        image.close()
+
     def test_fake_image_rejected(self):
         """Test that fake image (wrong content) is rejected."""
         fake_data = b"This is not actually an image file"
