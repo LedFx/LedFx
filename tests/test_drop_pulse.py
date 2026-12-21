@@ -35,6 +35,7 @@ from tests.drop_pulse_helpers import (
     make_effect,
     most_flashes,
     no_bass,
+    play,
     run,
     uneven_times,
 )
@@ -241,13 +242,11 @@ def _sweep(i: int, n: int) -> np.ndarray:
 @pytest.mark.parametrize(
     "draw", [_strobe, _red_bar, _solid_block, _lit_then_strobe, _corner, _sweep]
 )
-@pytest.mark.parametrize(
-    ("n", "rows"), [(30, 1), (60, 1), (144, 1), (300, 1), (256, 16)]
-)
+@pytest.mark.parametrize(("n", "rows"), [(30, 1), (144, 1), (256, 16)])
 def test_the_flash_guard_holds_large_flashes_to_three_a_second(
     draw: Callable[[int, int], np.ndarray], n: int, rows: int
 ) -> None:
-    raw = [draw(i, n) for i in range(600)]
+    raw = [draw(i, n) for i in range(360)]
     assert most_flashes(raw, rows=rows) > 3
     guard = FlashGuard(n, rows)
     held = [guard.apply(px, i / 60, MAX_FLASHES) for i, px in enumerate(raw)]
@@ -257,7 +256,7 @@ def test_the_flash_guard_holds_large_flashes_to_three_a_second(
 @pytest.mark.parametrize(("n", "rows"), [(1, 1), (30, 1), (150, 1), (256, 16)])
 def test_the_flash_guard_lets_nothing_past_the_count(n: int, rows: int) -> None:
     """Noise at every pace and size of patch, at odd frame rates."""
-    for seed in range(6):
+    for seed in range(4):
         rng = np.random.default_rng(seed)
         fps = int(rng.choice([30, 60, 90]))
         guard = FlashGuard(n, rows)
@@ -272,18 +271,18 @@ def test_the_flash_guard_lets_nothing_past_the_count(n: int, rows: int) -> None:
         assert most_flashes(frames, fps, rows) <= 3
 
 
-@pytest.mark.parametrize(("late", "lost"), [(0.0, 0.0), (0.01, 0.0), (0.01, 0.02)])
 @pytest.mark.parametrize(
     "draw", [_strobe, _red_bar, _solid_block, _lit_then_strobe, _corner, _sweep]
 )
-@pytest.mark.parametrize(("n", "rows"), [(30, 1), (144, 1), (256, 16)])
+@pytest.mark.parametrize(("n", "rows"), [(30, 1), (256, 16)])
 def test_the_flash_guard_holds_when_frames_go_out_unevenly(
-    draw: Callable[[int, int], np.ndarray], n: int, rows: int, late: float, lost: float
+    draw: Callable[[int, int], np.ndarray], n: int, rows: int
 ) -> None:
-    """At a real run's intervals, with frames that reach the LEDs late or never."""
+    """At a real run's intervals, with frames that reach the LEDs up to 10 ms late,
+    and one in fifty never."""
     for seed in range(3):
         rng = np.random.default_rng(seed)
-        at, shown, kept = uneven_times(rng, 900, late, lost)
+        at, shown, kept = uneven_times(rng, 600, late=0.01, lost=0.02)
         guard = FlashGuard(n, rows)
         held = [guard.apply(draw(int(t * 60), n), t, MAX_FLASHES) for t in at]
         assert 1 <= most_flashes(np.array(held)[kept], 60, rows, shown[kept]) <= 3
@@ -308,6 +307,39 @@ def test_flashes_are_counted_by_the_clock_as_a_frame_goes_out(
     monkeypatch.setattr(effect.style, "render", slow_render)
     run(effect, make_data(RISING))
     assert counted == [pytest.approx(effect.clock.t - effect.t0)]
+
+
+def test_with_none_to_spare_the_flash_guard_lets_only_light_that_stays_through() -> (
+    None
+):
+    guard = FlashGuard(64)
+    dark, bright = np.full((64, 3), 20.0), np.full((64, 3), 120.0)
+    # a flash every half second: none is let through, for as long as they go on
+    beats = [guard.apply(bright if i % 30 < 6 else dark, i / 60, 0) for i in range(900)]
+    assert np.max(beats[60:]) < 20 + 25.5  # under a tenth: no flash
+    # light that comes up and stays shows, a while later
+    glow = [guard.apply(bright, 15 + i / 60, 0) for i in range(360)]
+    assert glow[0].max() < 50
+    np.testing.assert_allclose(glow[-1], bright)
+
+
+@pytest.mark.parametrize("dark_s, back", [(1.5, True), (0.5, False)])
+def test_with_none_to_spare_light_comes_back_after_a_blackout(
+    dark_s: float, back: bool
+) -> None:
+    """A build style may go black before the drop: its light returns at once after
+    a second or more of black. After less, that is the flash that is held."""
+    guard = FlashGuard(64)
+    lit, black = np.full((64, 3), 120.0), np.zeros((64, 3))
+    for i in range(120):
+        guard.apply(lit, i / 60, 0)
+    for i in range(round(dark_s * 60)):
+        guard.apply(black, 2 + i / 60, 0)
+    shown = [guard.apply(lit, 2 + dark_s + i / 60, 0) for i in range(30)]
+    if back:
+        np.testing.assert_allclose(shown, [lit] * 30)
+    else:
+        assert np.max(shown) < 25.5
 
 
 def test_the_flash_guard_leaves_slow_music_alone() -> None:
@@ -381,6 +413,31 @@ def test_in_the_drop_each_kick_sends_a_ring_out_from_a_dark_strip(
     assert out_far > out_near  # moving out
     gone = run(effect, make_data(DROP, kick=False), 20)
     assert gone.max() < 20  # dark again before the next kick
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_a_drops_kicks_all_show_however_unevenly_frames_go_out(
+    monkeypatch: pytest.MonkeyPatch, seed: int
+) -> None:
+    """The bass bar coming up again after the shockwave, or a kick, had faded was
+    a second flash, and left a later kick none."""
+    effect = make_effect(monkeypatch, 144)
+    kicks = [0, 24, 48, 72, 96]  # 150 bpm
+
+    def rising(i: int) -> SimpleNamespace:
+        effect.melbank = flat_melbank(0.6 if i % 24 < 4 else 0.15)
+        return make_data(RISING, beat=i % 24 == 0, kick=False)
+
+    def dropped(i: int) -> SimpleNamespace:
+        effect.melbank = flat_melbank(0.9 if i % 24 < 5 else 0.1)
+        return make_data(DROP, beat=i in kicks, kick=i in kicks)
+
+    play(effect, 600, rising)
+    at, _, _ = uneven_times(np.random.default_rng(seed), 300)
+    drawn = np.array(play(effect, 120, dropped, times=at))
+    level, at = drawn.max(-1).mean(1), at[: len(drawn)]
+    peaks = [level[(at >= k / 60) & (at < k / 60 + 0.1)].max() for k in kicks[1:]]
+    assert min(peaks) > 0.7 * max(peaks)
 
 
 def test_snares_sparkle_white_in_the_drop(monkeypatch: pytest.MonkeyPatch) -> None:

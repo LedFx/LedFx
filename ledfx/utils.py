@@ -18,12 +18,10 @@ import urllib.parse
 import urllib.request
 from abc import ABC
 from collections import deque
-from collections.abc import Callable, Mapping, MutableMapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
-from datetime import UTC
 from functools import lru_cache
 from importlib import metadata
-from itertools import chain
 from platform import (
     processor,
     python_build,
@@ -39,28 +37,23 @@ from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
 import aiohttp
 import numpy as np
 import psutil
-import requests
 from dotenv import load_dotenv
 from PIL import Image, ImageFile, ImageFont
 
-from ledfx.color import (
-    LEDFX_COLORS,
-    LEDFX_GRADIENTS,
-    coerce_color,
-    parse_color,
-    parse_gradient,
-    validate_gradient,
-)
-from ledfx.consts import LEDFX_ASSETS_PATH, PROJECT_VERSION
-from ledfx.events import ColorsUpdatedEvent
+from ledfx.color import LEDFX_GRADIENTS
+from ledfx.consts import LEDFX_ASSETS_PATH
+from ledfx.errors import RefusedConfig
 from ledfx.libraries.cache import ImageCache
+from ledfx.names import stored_name_and_id
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
     build_browser_request,
+    error_for_log,
     is_allowed_image_extension,
     resolve_safe_path_in_directory,
     safe_urlopen,
+    url_for_log,
     validate_image_mime_type,
     validate_local_path,
     validate_pil_image,
@@ -71,7 +64,6 @@ if TYPE_CHECKING:
     from ledfx.configuration.lenient import Quarantine
     from ledfx.configuration.models import DeviceEntry, EffectEntry, IntegrationEntry
     from ledfx.configuration.plugin import PluginConfig
-    from ledfx.core import LedFxCore
 
 # from asyncio import coroutines, ensure_future
 
@@ -247,9 +239,11 @@ class WLED:
 
         try:
             status, body = await WLED._http(method, url, timeout, form)
-        except (aiohttp.ClientError, TimeoutError) as error:
+        except (aiohttp.ClientError, TimeoutError):
+            # Without a cause: DeviceManager.add shows the text of an error
+            # that has none.
             msg = f"WLED {ip_address}: Failed to connect"
-            raise ValueError(msg) from error
+            raise ValueError(msg) from None
 
         if status >= 400:
             msg = f"WLED {ip_address}: API Error - {status}"
@@ -285,7 +279,10 @@ class WLED:
         wled_config = await self._read_json("json/info", timeout=WLED_INFO_TIMEOUT_S)
 
         if "brand" not in wled_config:
-            raise ValueError(f"WLED {self.ip_address}: Device is not WLED compatible")
+            raise RefusedConfig(
+                f"WLED {self.ip_address}: Device is not WLED compatible",
+                setting="ip_address",
+            )
 
         _LOGGER.info(
             "WLED compatible device brand:%s at %s configuration received",
@@ -515,103 +512,6 @@ def is_gap_device(device) -> bool:
     return device.id.startswith("gap-") and device.type == "dummy"
 
 
-class UserDefaultCollection(MutableMapping):
-    """
-    A collection of default values and user defined values.
-    User defined values are saved automatically in LedFx config.
-    Items can be retrieved by name as if user and default values are a single dictionary.
-    Validator is a callable that returns sanitized  value or raises ValueError if there's a problem
-    Parser is a callable that translates config values into a valid form for ledfx to use
-    """
-
-    def __init__(
-        self,
-        ledfx,
-        collection_name: str,
-        defaults: dict,
-        user: dict[str, str],
-        validator: callable = lambda x: x,
-        parser: callable = lambda x: x,
-    ):
-        """
-        collection_name: friendly description of the collection
-        defaults: dict of default values
-        user: the live config dict of user values (e.g. config.user_colors)
-        """
-        self._ledfx = ledfx
-        self._collection_name = collection_name
-        self._default_vals = defaults
-        self._user_vals = user
-        self._validator = validator
-        self._parser = parser
-
-    def get_all(self, merged=False):
-        if merged:
-            return self._default_vals | self._user_vals
-        else:
-            return self._default_vals, self._user_vals
-
-    def __getitem__(self, key):
-        val = self._default_vals.get(key) or self._user_vals.get(key)
-        if val:
-            return self._parser(val)
-        raise KeyError(f"Unknown {self._collection_name}: {key}")
-        # _LOGGER.error("Unknown %s: %s", self._collection_name, name)
-
-    def __delitem__(self, key):
-        noun = self._collection_name.lower().rstrip("s")
-        if key in self._default_vals:
-            raise ValueError(f"Cannot delete built-in {noun}: {key}")
-        del self._user_vals[key]
-        _LOGGER.info("Deleted %s: %s", noun, key)
-        self._ledfx.config_store.request_save()
-        # Fire event if colors or gradients were deleted
-        if self._collection_name in ("Colors", "Gradients"):
-            self._ledfx.events.fire_event(ColorsUpdatedEvent())
-
-    def __setitem__(self, key, value):
-        noun = self._collection_name.lower().rstrip("s")
-        if key in self._default_vals:
-            raise ValueError(f"Cannot overwrite built-in {noun}: {key}")
-        self._user_vals[key] = self._validator(value)
-        _LOGGER.info("Saved %s: %s", noun, key)
-        self._ledfx.config_store.request_save()
-        # Fire event if colors or gradients were updated
-        if self._collection_name in ("Colors", "Gradients"):
-            self._ledfx.events.fire_event(ColorsUpdatedEvent())
-
-    def __iter__(self):
-        return chain(self._default_vals, self._user_vals)
-
-    def __len__(self):
-        return len(self._default_vals) + len(self._user_vals)
-
-
-def build_user_collections(
-    ledfx: "LedFxCore",
-) -> tuple[UserDefaultCollection, UserDefaultCollection]:
-    """The colours and gradients collections over the user_colors and
-    user_gradients config sections. The one place that picks their validators:
-    colours stay lenient (v1 clients send list colours)."""
-    colors = UserDefaultCollection(
-        ledfx,
-        "Colors",
-        LEDFX_COLORS,
-        ledfx.config.user_colors,
-        coerce_color,
-        parse_color,
-    )
-    gradients = UserDefaultCollection(
-        ledfx,
-        "Gradients",
-        LEDFX_GRADIENTS,
-        ledfx.config.user_gradients,
-        validate_gradient,
-        parse_gradient,
-    )
-    return colors, gradients
-
-
 class BaseRegistry(ABC):
     """
     Base registry class used for effects and devices. This maintains a
@@ -835,15 +735,19 @@ class RegistryLoader(Generic[RegistryObject]):
 
         config = lenient_validate(model, raw, path, counted)
         if config is None:
-            _LOGGER.warning("Skipping %s '%s': its config is unusable.", type, id)
+            _LOGGER.warning(
+                "Skipping %s %s: its config is unusable.",
+                type,
+                stored_name_and_id(raw, id),
+            )
         elif repairs and entry is not None:
             if self._ledfx.config_store.quarantine_failed:
                 # The dropped values exist only in config.json; keep it as is.
                 _LOGGER.error(
-                    "Not saving the repaired %s '%s' config: its invalid values "
+                    "Not saving the repaired config of %s %s: its invalid values "
                     "could not be quarantined.",
                     type,
-                    id,
+                    stored_name_and_id(raw, id),
                 )
             else:
                 entry.config = config.as_dict()
@@ -1201,24 +1105,27 @@ def _validate_and_open_image(
 
     Args:
         resolved_path: Absolute path to the image file
-        original_path: Original path for error messages
+        original_path: Original path for log messages
         check_size: Whether to check file size limits
 
     Returns:
         PIL Image object or None if validation fails
     """
+    # A mistyped URL is looked up as a file too.
+    shown_path = url_for_log(original_path)
+
     # Check file exists
     if not os.path.exists(resolved_path):
-        _LOGGER.warning("File not found: %s", original_path)
+        _LOGGER.warning("File not found: %s", shown_path)
         return None
 
     if not os.path.isfile(resolved_path):
-        _LOGGER.warning("Path is not a file: %s", original_path)
+        _LOGGER.warning("Path is not a file: %s", shown_path)
         return None
 
     # Validate extension
     if not is_allowed_image_extension(resolved_path):
-        _LOGGER.warning("Invalid image extension: %s", original_path)
+        _LOGGER.warning("Invalid image extension: %s", shown_path)
         return None
 
     # Check file size
@@ -1234,19 +1141,19 @@ def _validate_and_open_image(
 
     # Validate MIME type
     if not validate_image_mime_type(resolved_path):
-        _LOGGER.warning("Invalid image MIME type: %s", original_path)
+        _LOGGER.warning("Invalid image MIME type: %s", shown_path)
         return None
 
     # Open the image
     try:
         gif = Image.open(resolved_path)
     except Exception as e:  # noqa: BLE001
-        _LOGGER.warning("Failed to open image: %s : %s", original_path, e)
+        _LOGGER.warning("Failed to open image: %s : %s", shown_path, error_for_log(e))
         return None
 
     # Validate PIL format and dimensions
     if not validate_pil_image(gif):
-        _LOGGER.warning("Invalid PIL format or dimensions: %s", original_path)
+        _LOGGER.warning("Invalid PIL format or dimensions: %s", shown_path)
         gif.close()
         return None
 
@@ -1335,14 +1242,14 @@ def open_gif(
                         else:
                             _LOGGER.warning(
                                 "Cached GIF failed validation, re-downloading: %s",
-                                gif_path,
+                                url_for_log(gif_path),
                             )
                             # Delete corrupt cache entry and fall through to download
                             _image_cache.delete(gif_path)
                     except Exception as e:  # noqa: BLE001
                         _LOGGER.warning(
                             "Error reading cached GIF, re-downloading: %s : %s",
-                            gif_path,
+                            url_for_log(gif_path),
                             e,
                         )
                         # Delete corrupt cache entry and fall through to download
@@ -1350,14 +1257,18 @@ def open_gif(
 
             # Validate extension
             if not is_allowed_image_extension(gif_path):
-                _LOGGER.warning("URL has invalid image extension: %s", gif_path)
+                _LOGGER.warning(
+                    "URL has invalid image extension: %s", url_for_log(gif_path)
+                )
                 return None
 
             # Validate URL safety (SSRF protection)
             is_safe, error_msg = validate_url_safety(gif_path)
             if not is_safe:
                 _LOGGER.warning(
-                    "URL blocked for security: %s - %s", gif_path, error_msg
+                    "URL blocked for security: %s - %s",
+                    url_for_log(gif_path),
+                    error_msg,
                 )
                 return None
 
@@ -1391,7 +1302,9 @@ def open_gif(
 
                 # Validate PIL format and dimensions
                 if not validate_pil_image(gif):
-                    _LOGGER.warning("Invalid PIL format or dimensions: %s", gif_path)
+                    _LOGGER.warning(
+                        "Invalid PIL format or dimensions: %s", url_for_log(gif_path)
+                    )
                     return None
 
                 # Protect against single frame image like png, jpg
@@ -1411,9 +1324,7 @@ def open_gif(
             # Allow single-letter schemes (Windows drive letters like C:)
             if parsed.scheme and len(parsed.scheme) > 1:
                 _LOGGER.warning(
-                    "Invalid URL scheme '%s' for local file: %s",
-                    parsed.scheme,
-                    gif_path,
+                    "Invalid URL scheme for local file: %s", url_for_log(gif_path)
                 )
                 return None
 
@@ -1442,7 +1353,7 @@ def open_gif(
                 if not is_valid:
                     _LOGGER.warning(
                         "Path traversal blocked or path outside config directory: %s",
-                        gif_path,
+                        url_for_log(gif_path),
                     )
                     return None
 
@@ -1453,13 +1364,17 @@ def open_gif(
                 return gif if gif else None
 
     except urllib.error.HTTPError as e:
-        _LOGGER.warning("HTTP error fetching %s: %s %s", gif_path, e.code, e.reason)
+        _LOGGER.warning(
+            "HTTP error fetching %s: %s %s", url_for_log(gif_path), e.code, e.reason
+        )
         return None
     except urllib.error.URLError as e:
-        _LOGGER.warning("URL error fetching %s: %s", gif_path, e.reason)
+        _LOGGER.warning("URL error fetching %s: %s", url_for_log(gif_path), e.reason)
         return None
     except Exception as e:  # noqa: BLE001
-        _LOGGER.warning("Failed to open gif: %s : %s", gif_path, e)
+        _LOGGER.warning(
+            "Failed to open gif: %s : %s", url_for_log(gif_path), error_for_log(e)
+        )
         return None
 
 
@@ -1522,14 +1437,14 @@ def open_image(image_path, force_refresh=False, config_dir=None):
                         else:
                             _LOGGER.warning(
                                 "Cached image failed validation, re-downloading: %s",
-                                image_path,
+                                url_for_log(image_path),
                             )
                             # Delete corrupt cache entry and fall through to download
                             _image_cache.delete(image_path)
                     except Exception as e:  # noqa: BLE001
                         _LOGGER.warning(
                             "Error reading cached image, re-downloading: %s : %s",
-                            image_path,
+                            url_for_log(image_path),
                             e,
                         )
                         # Delete corrupt cache entry and fall through to download
@@ -1537,14 +1452,18 @@ def open_image(image_path, force_refresh=False, config_dir=None):
 
             # Validate extension
             if not is_allowed_image_extension(image_path):
-                _LOGGER.warning("URL has invalid image extension: %s", image_path)
+                _LOGGER.warning(
+                    "URL has invalid image extension: %s", url_for_log(image_path)
+                )
                 return None
 
             # Validate URL safety (SSRF protection)
             is_safe, error_msg = validate_url_safety(image_path)
             if not is_safe:
                 _LOGGER.warning(
-                    "URL blocked for security: %s - %s", image_path, error_msg
+                    "URL blocked for security: %s - %s",
+                    url_for_log(image_path),
+                    error_msg,
                 )
                 return None
 
@@ -1578,7 +1497,9 @@ def open_image(image_path, force_refresh=False, config_dir=None):
 
                 # Validate PIL format and dimensions
                 if not validate_pil_image(image):
-                    _LOGGER.warning("Invalid PIL format or dimensions: %s", image_path)
+                    _LOGGER.warning(
+                        "Invalid PIL format or dimensions: %s", url_for_log(image_path)
+                    )
                     return None
 
                 # Cache the downloaded image
@@ -1596,9 +1517,7 @@ def open_image(image_path, force_refresh=False, config_dir=None):
             # Allow single-letter schemes (Windows drive letters like C:)
             if parsed.scheme and len(parsed.scheme) > 1:
                 _LOGGER.warning(
-                    "Invalid URL scheme '%s' for local file: %s",
-                    parsed.scheme,
-                    image_path,
+                    "Invalid URL scheme for local file: %s", url_for_log(image_path)
                 )
                 return None
 
@@ -1629,7 +1548,7 @@ def open_image(image_path, force_refresh=False, config_dir=None):
                 if not is_valid:
                     _LOGGER.warning(
                         "Path traversal blocked or path outside config directory: %s",
-                        image_path,
+                        url_for_log(image_path),
                     )
                     return None
 
@@ -1640,13 +1559,17 @@ def open_image(image_path, force_refresh=False, config_dir=None):
                 return image if image else None
 
     except urllib.error.HTTPError as e:
-        _LOGGER.warning("HTTP error fetching %s: %s %s", image_path, e.code, e.reason)
+        _LOGGER.warning(
+            "HTTP error fetching %s: %s %s", url_for_log(image_path), e.code, e.reason
+        )
         return None
     except urllib.error.URLError as e:
-        _LOGGER.warning("URL error fetching %s: %s", image_path, e.reason)
+        _LOGGER.warning("URL error fetching %s: %s", url_for_log(image_path), e.reason)
         return None
     except Exception as e:  # noqa: BLE001
-        _LOGGER.warning("Failed to open image: %s : %s", image_path, e)
+        _LOGGER.warning(
+            "Failed to open image: %s : %s", url_for_log(image_path), error_for_log(e)
+        )
         return None
 
 
@@ -1710,56 +1633,6 @@ def generate_default_config(ledfx_effects, effect_id):
         config["gradient"] = gradient_str
         config["gradient_name"] = gradient
     return config
-
-
-def inject_missing_default_keys(presets, defaults):
-    """Inject missing keys from defaults into presets
-    This happens when static or user presets are defined and there are
-    new keys added to the effect config schema later
-    Args:
-        presets (dict): The current presets.
-        defaults (dict): The current defaults.
-    Returns:
-        dict: The updated presets.
-    """
-    for preset in presets.values():
-        default_preset = defaults["reset"]["config"]
-        for key, value in default_preset.items():
-            if key not in preset["config"]:
-                preset["config"][key] = value
-    return presets
-
-
-def generate_defaults(ledfx_presets, ledfx_effects, effect_id):
-    """Generate default presets for an effect.
-    appends effect class defaults to presets
-    This is done at run time, as defaults may not reference all effects
-    So we have to just deal with it when used
-
-    Args:
-        ledfx_presets (dict): The current presets.
-        ledfx_effects (dict): The current effects.
-        effect_id (str): The ID of the effect.
-
-    Returns:
-        dict: The default presets for the effect.
-    """
-    if effect_id in ledfx_presets:
-        presets = ledfx_presets[effect_id]
-    else:
-        presets = {}
-
-    default = {
-        "reset": {
-            "config": generate_default_config(ledfx_effects, effect_id),
-            "name": "reset",
-        }
-    }
-
-    presets = inject_missing_default_keys(presets, default)
-
-    default.update(presets)
-    return default
 
 
 def log_packages():
@@ -1937,67 +1810,6 @@ class PerformanceAnalysis:
                 writer = csv.writer(file)
                 writer.writerows(PerformanceAnalysis._write_buffer)
                 PerformanceAnalysis._write_buffer.clear()
-
-
-class UpdateChecker:
-    _update_url = "https://api.github.com/repos/LedFx/LedFx/releases/latest"
-
-    _latest_version = None
-    _release_age = None
-    _release_url = None
-    _update_check_succeeded = None
-
-    @staticmethod
-    def get_release_information():
-        try:
-            response = requests.get(UpdateChecker._update_url, timeout=0.5)
-            response.raise_for_status()
-            data = response.json()
-            UpdateChecker._latest_version = data["tag_name"].replace("v", "")
-            UpdateChecker._release_age = (
-                datetime.datetime.now(UTC)
-                - datetime.datetime.strptime(
-                    data["published_at"], "%Y-%m-%dT%H:%M:%SZ"
-                ).replace(tzinfo=UTC)
-            ).days
-            UpdateChecker._release_url = data["html_url"]
-            UpdateChecker._update_check_succeeded = True
-        except requests.RequestException as e:
-            _LOGGER.info("Failed to check for updates: %s", e)
-            UpdateChecker._update_check_succeeded = False
-            return False
-
-        return True
-
-    @staticmethod
-    def _get_attribute_if_update_succeeded(attribute):
-        if not UpdateChecker._update_check_succeeded:
-            return None
-        return attribute
-
-    @staticmethod
-    def get_latest_version():
-        return UpdateChecker._get_attribute_if_update_succeeded(
-            UpdateChecker._latest_version
-        )
-
-    @staticmethod
-    def get_release_age():
-        return UpdateChecker._get_attribute_if_update_succeeded(
-            UpdateChecker._release_age
-        )
-
-    @staticmethod
-    def get_release_url():
-        return UpdateChecker._get_attribute_if_update_succeeded(
-            UpdateChecker._release_url
-        )
-
-    @staticmethod
-    def update_available():
-        return UpdateChecker._get_attribute_if_update_succeeded(
-            PROJECT_VERSION != UpdateChecker.get_latest_version()
-        )
 
 
 # pre stuff this to prevent per frame

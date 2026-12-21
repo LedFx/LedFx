@@ -17,6 +17,8 @@ _LOGGER = logging.getLogger(__name__)
 class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
     """OSC Server 'device' support"""
 
+    NAME = "OSC"
+
     class Config(NetworkedDevice.Config):
         port: Annotated[int, OutputSetting()] = Field(
             9000,

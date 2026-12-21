@@ -155,6 +155,30 @@ def _unbounded(node: dict[str, object]) -> str | None:
     return None
 
 
+def _made_of(node: dict[str, object]) -> Iterator[str]:
+    """The components a client must know to know the type of node: those it names
+    itself, in a union or as list items. What an object holds can wait."""
+    if isinstance(ref := node.get("$ref"), str):
+        yield ref.removeprefix("#/components/schemas/")
+    parts = [part for key in _MANY for part in as_list(node.get(key))]
+    for part in (*parts, node.get("items")):
+        if isinstance(part, dict):
+            yield from _made_of(as_dict(part))
+
+
+def _made_of_itself(name: str, components: dict[str, object]) -> bool:
+    seen: set[str] = set()
+    todo = [name]
+    while todo:
+        for part in _made_of(as_dict(components.get(todo.pop()))):
+            if part == name:
+                return True
+            if part not in seen:
+                seen.add(part)
+                todo.append(part)
+    return False
+
+
 def lint(spec: dict[str, object], allow: frozenset[str]) -> list[str]:
     """Every rule violation in spec, as 'pointer: reason' lines."""
     found: set[str] = set()
@@ -172,6 +196,13 @@ def lint(spec: dict[str, object], allow: frozenset[str]) -> list[str]:
             found.add(f"{pointer}: open object (additionalProperties is not false)")
         elif why := _unbounded(node):
             found.add(f"{pointer}: {why}")
+    components = _components(spec)
+    for name in components:
+        if _made_of_itself(name, components):
+            found.add(
+                f"/components/schemas/{_esc(name)}: made of itself, with no object "
+                "between (openapi-typescript's output doesn't compile: TS2502)"
+            )
     for pointer, operation in _operations(spec):
         for code, response in as_dict(operation.get("responses")).items():
             if code.startswith(("4", "5")):
@@ -310,6 +341,28 @@ def test_a_ref_site_closes_only_the_top_level_object() -> None:
     assert lint(spec, frozenset()) == [
         f"{inner}: open object (additionalProperties is not false)"
     ]
+
+
+def _refers_to(name: str) -> dict[str, object]:
+    return {"$ref": f"#/components/schemas/{name}"}
+
+
+def test_a_component_may_hold_itself_only_inside_an_object() -> None:
+    a_list: dict[str, object] = {"type": "array", "items": _refers_to("Other")}
+    a_map: dict[str, object] = {
+        "type": "object",
+        "additionalProperties": _refers_to("Map"),
+    }
+    spec = _toy({"type": "boolean"})
+    spec["components"] = {
+        "schemas": {
+            "List": {"anyOf": [{"type": "string"}, a_list]},
+            "Other": _refers_to("List"),
+            "Map": {"anyOf": [{"type": "string"}, a_map]},
+        }
+    }
+    broken = [line.partition(":")[0] for line in lint(spec, frozenset())]
+    assert broken == ["/components/schemas/List", "/components/schemas/Other"]
 
 
 def test_response_objects_may_stay_open() -> None:

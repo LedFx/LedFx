@@ -178,12 +178,16 @@ class RestEndpoint(BaseRegistry):
         }
         return web.json_response(data=response, status=resp_code, dumps=dumps)
 
-    async def validation_error(self, err: ValidationError) -> web.Response:
+    async def validation_error(
+        self, err: ValidationError, reason: str | None = None
+    ) -> web.Response:
         # err.json() stringifies inputs that plain JSON can't encode.
         errors = json.loads(err.json(include_url=False, include_context=False))
+        if reason is None:
+            reason = f"{len(errors)} invalid value(s)"
         response = {
             "status": "failed",
-            "payload": {"type": "error", "reason": f"{len(errors)} invalid value(s)"},
+            "payload": {"type": "error", "reason": reason},
             "errors": errors,
         }
         return web.json_response(data=response, status=400, dumps=dumps)

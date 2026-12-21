@@ -173,14 +173,15 @@ class PreviewSampler:
         if config.ui_brightness_boost != 0:
             pixels = pixels_boost(pixels, config.ui_brightness_boost, 100)
 
+        colours = pixels.astype(np.uint8, copy=False)
+        rgb = colours.tobytes()
         encoded: str | list[list[int]]
         if config.transmission_mode == Transmission.BASE64_COMPRESSED:
-            b_arr = pixels.astype(np.uint8, copy=False).tobytes()
-            encoded = pybase64.b64encode(b_arr).decode("ASCII")
+            encoded = pybase64.b64encode(rgb).decode("ASCII")
         else:
-            encoded = pixels.astype(np.uint8).T.tolist()
+            encoded = colours.T.tolist()
 
-        return VisualisationUpdateEvent(is_device, source_id, encoded, shape)
+        return VisualisationUpdateEvent(is_device, source_id, encoded, shape, rgb)
 
 
 class DeviceFrames(Protocol):

@@ -15,8 +15,10 @@ import time
 from contextlib import nullcontext
 from typing import TypedDict
 
-from ledfx.configuration.fields import EnumSource, LiveIds, PlaylistIdStr
-from ledfx.configuration.models import Playlist, replace_model
+from pydantic import ValidationError
+
+from ledfx.configuration.fields import EnumSource, LiveIds, PlaylistIdStr, SceneIdStr
+from ledfx.configuration.models import Playlist, PlaylistItem, replace_model
 from ledfx.errors import SafeMode, ensure_writable
 from ledfx.events import (
     PlaylistAdvancedEvent,
@@ -25,7 +27,8 @@ from ledfx.events import (
     PlaylistStartedEvent,
     PlaylistStoppedEvent,
 )
-from ledfx.names import NAME_IN_BODY, ensure_unique_name
+from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
+from ledfx.playlist_order import order_after_change
 from ledfx.utils import generate_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,6 +46,18 @@ class PlaylistRecoveryCheckpoint(TypedDict, total=False):
     effective_duration_ms: int | None
     remaining_ms: int | None
     remaining_for_order_pos: int
+    playlist: dict[str, object]
+
+
+class CheckpointRefused(Exception):
+    """A checkpoint this version can't play, now or later."""
+
+
+def _base_duration_ms(item: PlaylistItem, playlist: Playlist) -> int:
+    """How long item plays in playlist, before jitter."""
+    if item.duration_ms is None:
+        return playlist.default_duration_ms
+    return item.duration_ms
 
 
 class PlaylistManager:
@@ -82,6 +97,8 @@ class PlaylistManager:
         # runtime-resolved items list (for dynamic "all scenes" playlists with empty items)
         self._runtime_items: list | None = None
         self._skip_scene_on_resume = False
+        # the running playlist as it was stored when the run last followed it
+        self._playing: Playlist | None = None
 
         # load playlists from config (validate)
         # (already validated: the store quarantines invalid playlists on load)
@@ -95,6 +112,11 @@ class PlaylistManager:
     def ids(self) -> list[str]:
         """The id of every playlist, in stored order."""
         return list(self._playlists)
+
+    def log_name(self, playlist_id: str) -> str:
+        """The playlist as the log shows it; only its id when it is gone."""
+        playlist = self._core.config.playlists.get(playlist_id)
+        return name_and_id(playlist.name if playlist else None, playlist_id)
 
     def enum_source(self) -> EnumSource:
         """These playlists as the choices of a setting that names one (the
@@ -210,6 +232,8 @@ class PlaylistManager:
         return copy.deepcopy(self._playlists.get(pid))
 
     async def create_or_replace(self, playlist: dict) -> dict:
+        """Store a playlist, and save. One that is playing goes on as it is
+        now, at once (_follow_change)."""
         async with self._lock:
             # If caller omitted an id, generate one from the provided name and
             # ensure it's unique within current playlists. A name another
@@ -237,6 +261,8 @@ class PlaylistManager:
             # persist to core config
             self._core.config.playlists[pid] = playlist_model
             self._core.config_store.request_save()
+            if pid == self._active_playlist_id:
+                await self._follow_change()
         return copy.deepcopy(validated)
 
     def _check_name(self, name: str, playlist_id: str) -> None:
@@ -274,9 +300,9 @@ class PlaylistManager:
 
     def forget_scene(self, scene_id: str) -> None:
         """Drop a deleted scene's items from every playlist. A playlist this
-        leaves with none is deleted too, as no items means every scene. A
-        running one keeps the items it started with; stop_if_deleted stops
-        one deleted here. Does not save: SceneManager.destroy does."""
+        leaves with none is deleted too, as no items means every scene. Call
+        follow_deletion next, for the running one. Does not save:
+        SceneManager.destroy does."""
         for playlist_id, playlist in list(self._core.config.playlists.items()):
             remaining = [item for item in playlist.items if item.scene_id != scene_id]
             if len(remaining) == len(playlist.items):
@@ -284,8 +310,8 @@ class PlaylistManager:
             if not remaining:
                 _LOGGER.info(
                     "Playlist %s deleted: its only scene, %s, was deleted",
-                    playlist_id,
-                    scene_id,
+                    name_and_id(playlist.name, playlist_id),
+                    self._core.scenes.log_name(scene_id),
                 )
                 self._remove(playlist_id)
                 continue
@@ -294,14 +320,19 @@ class PlaylistManager:
             self._core.config.playlists[playlist_id] = changed
             self._playlists[playlist_id] = changed.model_dump()
 
-    async def stop_if_deleted(self) -> None:
-        """Stop the running playlist if it has been deleted. The stop counts
-        as LedFx's own, not the user's: while the silence scene is active, a
-        user's stop would give up what it is to bring back."""
+    async def follow_deletion(self) -> None:
+        """Play on without a scene that was deleted, or stop if the running
+        playlist was deleted with it. That counts as LedFx's own doing, not the
+        user's: while the silence scene is active, a user's stop would give up
+        what it is to bring back."""
         async with self._lock:
             running_id = self._active_playlist_id
-            if running_id is not None and running_id not in self._playlists:
-                with self._core.events.automated():
+            if running_id is None:
+                return
+            with self._core.events.automated():
+                if running_id in self._playlists:
+                    await self._follow_change()
+                else:
                     await self._stop()
 
     def _remove(self, playlist_id: str) -> None:
@@ -313,11 +344,177 @@ class PlaylistManager:
         if config.startup_playlist_id == playlist_id:
             config.startup_playlist_id = PlaylistIdStr("")
 
+    # Following a change of the running playlist
+    def _every_scene(self) -> list[PlaylistItem]:
+        """The items of a playlist that has none: the scenes there are now, each
+        for the playlist's default duration."""
+        return [
+            PlaylistItem(scene_id=SceneIdStr(scene_id))
+            for scene_id in self._core.config.scenes
+        ]
+
+    def _items_played(self) -> list[PlaylistItem]:
+        return [PlaylistItem.model_validate(item) for item in self._runtime_items or []]
+
+    def _items_to_follow(
+        self, playing: Playlist, stored: Playlist
+    ) -> list[PlaylistItem]:
+        """What the running playlist plays, now that it is stored like this."""
+        if stored.items:
+            return stored.items
+        every_scene = self._every_scene()
+        if playing.items:
+            return every_scene
+        # It played every scene before too. One made since joins at the next start.
+        return [item for item in self._items_played() if item in every_scene]
+
+    def _has_changed(
+        self, playing: Playlist, stored: Playlist, items: list[PlaylistItem]
+    ) -> bool:
+        return (
+            items != self._items_played()
+            or stored.mode != playing.mode
+            or stored.default_duration_ms != playing.default_duration_ms
+            or stored.timing != playing.timing
+        )
+
+    async def _follow_change(self) -> None:
+        """Go on with the running playlist as it is stored now, at once. Paused,
+        it stays paused and the lights stay as they are. The caller holds the
+        lock."""
+        pid, playing = self._active_playlist_id, self._playing
+        assert pid is not None and playing is not None
+        stored = self._core.config.playlists[pid]
+        items = self._items_to_follow(playing, stored)
+        if not self._has_changed(playing, stored, items):
+            return
+        if not items:
+            await self._stop()
+            return
+        await self._end_runner()
+        goes_on = self._adopt(playing, stored, items)
+        if not self._paused:
+            self._task = asyncio.create_task(self._runner(pid, goes_on=goes_on))
+
+    def _adopt(
+        self, playing: Playlist, stored: Playlist, items: list[PlaylistItem]
+    ) -> bool:
+        """Bring the order, the position and the time left in line with the
+        changed playlist. No runner may run. Returns whether the current scene
+        goes on; otherwise the one that is up has yet to begin."""
+        items_before = self._items_played()
+        position = self._active_index % len(self._order)
+        item_before = items_before[self._order[position]]
+        has_begun = (
+            self._remaining_ms is not None and self._remaining_for_order_pos == position
+        )
+        was_shuffled = (self._mode_override or playing.mode) == "shuffle"
+        # What it was started with holds, unless the same setting changes.
+        if stored.mode != playing.mode:
+            self._mode_override = None
+        if stored.timing != playing.timing:
+            self._timing_override = None
+
+        change = order_after_change(
+            [item.scene_id for item in items_before],
+            self._order,
+            position,
+            [item.scene_id for item in items],
+            was_shuffled=was_shuffled,
+            shuffled=(self._mode_override or stored.mode) == "shuffle",
+        )
+        self._playing = stored
+        self._runtime_items = [item.model_dump() for item in items]
+        self._order, self._active_index = change.order, change.position
+        self._skip_scene_on_resume = False
+        if not (change.goes_on and has_begun):
+            self._forget_time_left()
+            return False
+        self._remaining_for_order_pos = change.position
+        duration_ms = _base_duration_ms(items[change.order[change.position]], stored)
+        if duration_ms != _base_duration_ms(item_before, playing):
+            self._change_duration(duration_ms)
+            if self._remaining_ms == 0:
+                self._move_to_next()
+                self._forget_time_left()
+                return False
+        return True
+
+    def _change_duration(self, base_duration_ms: int) -> None:
+        """Give the current item another duration, counted from its start."""
+        assert self._remaining_ms is not None
+        elapsed_ms = (self._item_effective_duration_ms or 0) - self._remaining_ms
+        self._item_effective_duration_ms = self._sample_effective_duration(
+            base_duration_ms, self._get_timing_for_playlist(self._stored_playlist())
+        )
+        self._remaining_ms = max(0, self._item_effective_duration_ms - elapsed_ms)
+
+    def _forget_time_left(self) -> None:
+        """The item that is up has yet to begin."""
+        self._item_effective_duration_ms = None
+        self._remaining_ms = None
+        self._remaining_for_order_pos = None
+
+    def _stored_playlist(self) -> dict | None:
+        """The running playlist as it is stored now."""
+        return self._playlists.get(self._active_playlist_id or "")
+
+    def _move_to_next(self) -> None:
+        """Put the next item up. After the last one, a new round begins: in
+        shuffle mode, in a new order."""
+        playlist = self._stored_playlist()
+        self._active_index += 1
+        if self._active_index >= len(self._order):
+            self._ensure_order(
+                playlist,
+                self._runtime_items or [],
+                desired_mode=self._effective_mode(playlist),
+            )
+            self._active_index = 0
+
+    def _begin_item(self, pid: str, order_pos: int, scene_id: str) -> None:
+        """Activate an item's scene, and tell the clients."""
+        # Skip the scene's own final save during playback (the manager
+        # still saves each effect change)
+        try:
+            if self._skip_scene_on_resume:
+                self._skip_scene_on_resume = False
+            elif hasattr(self._core, "scenes"):
+                events = getattr(self._core, "events", None)
+                automated = getattr(events, "automated", nullcontext)
+                with automated():
+                    self._core.scenes.activate(scene_id, save_config_after=False)
+        except SafeMode:
+            _LOGGER.debug(
+                "Playlist scene %s skipped: safe mode",
+                self._core.scenes.log_name(scene_id),
+            )
+        except Exception:
+            # Log scene activation errors, but keep the playlist running
+            _LOGGER.exception(
+                "Playlist scene %s failed", self._core.scenes.log_name(scene_id)
+            )
+
+        # Emit an event that we activated a scene / advanced
+        try:
+            self._core.events.fire_event(
+                PlaylistAdvancedEvent(
+                    pid,
+                    order_pos,
+                    scene_id,
+                    effective_duration_ms=self._item_effective_duration_ms,
+                )
+            )
+        except Exception:  # noqa: BLE001, S110
+            # don't let event failures break playlist
+            pass
+
     # Runtime controls
-    async def _runner(self, pid: str):
+    async def _runner(self, pid: str, *, goes_on: bool = False):
         """Internal runner that activates scenes in order for the active playlist.
 
         Uses self._runtime_items which is always set by start() before runner is called.
+        With goes_on, the first item is one whose scene plays already.
         """
         try:
             while self._active_playlist_id == pid:
@@ -375,43 +572,16 @@ class PlaylistManager:
 
                 # Wrap activation, event emission, sleeping and advancements in a try/finally
                 try:
-                    # Activate the scene (synchronous API)
-                    # Skip the scene's own final save during playback (the manager
-                    # still saves each effect change)
-                    try:
-                        if self._skip_scene_on_resume:
-                            self._skip_scene_on_resume = False
-                        elif hasattr(self._core, "scenes"):
-                            events = getattr(self._core, "events", None)
-                            automated = getattr(events, "automated", nullcontext)
-                            with automated():
-                                self._core.scenes.activate(
-                                    scene_id, save_config_after=False
-                                )
-                    except SafeMode:
-                        _LOGGER.debug("Playlist scene %s skipped: safe mode", scene_id)
-                    except Exception:
-                        # Log scene activation errors, but keep the playlist running
-                        _LOGGER.exception("Playlist scene %s failed", scene_id)
-
-                    # Emit an event that we activated a scene / advanced
-                    try:
-                        self._core.events.fire_event(
-                            PlaylistAdvancedEvent(
-                                pid,
-                                order_pos,
-                                scene_id,
-                                effective_duration_ms=self._item_effective_duration_ms,
-                            )
-                        )
-                    except Exception:  # noqa: BLE001, S110
-                        # don't let event failures break playlist
-                        pass
+                    if not goes_on:
+                        self._begin_item(pid, order_pos, scene_id)
+                    goes_on = False
 
                     # Wait for the duration unless paused or cancelled
                     try:
                         if self._paused:
-                            await self._pause_event.wait()
+                            await self._wait_for_resume(
+                                order_pos, sleep_ms, effective_duration_ms
+                            )
                         await asyncio.sleep(sleep_ms / 1000.0)
                     except asyncio.CancelledError:
                         # compute remaining time for this item
@@ -433,16 +603,7 @@ class PlaylistManager:
 
                     # advance index if not paused
                     if not self._paused:
-                        self._active_index = self._active_index + 1
-                        # If we've completed a cycle, wrap and regenerate order if needed
-                        if self._active_index >= len(self._order):
-                            # cycle completed: regenerate order for shuffle mode
-                            self._ensure_order(
-                                playlist,
-                                self._runtime_items,
-                                desired_mode=self._effective_mode(playlist),
-                            )
-                            self._active_index = 0
+                        self._move_to_next()
                 finally:
                     # Clear per-item runtime markers after the item finishes.
                     # If we set _remaining_ms because of cancellation (pause), keep
@@ -456,6 +617,20 @@ class PlaylistManager:
             # Clear task handle when runner exits
             if self._task and self._task.done():
                 self._task = None
+
+    async def _wait_for_resume(
+        self, order_pos: int, remaining_ms: int, effective_duration_ms: int
+    ) -> None:
+        """Hold the item that a skip or a restore put up while paused. Its time
+        left stands still until the resume."""
+        self._remaining_ms = remaining_ms
+        self._remaining_for_order_pos = order_pos
+        self._item_start_ts = None
+        await self._pause_event.wait()
+        elapsed_ms = effective_duration_ms - remaining_ms
+        self._item_start_ts = time.monotonic() - elapsed_ms / 1000.0
+        self._remaining_ms = None
+        self._remaining_for_order_pos = None
 
     async def _end_runner(self) -> None:
         """Cancel the runner, if there is one, and wait until it has ended. One
@@ -493,21 +668,9 @@ class PlaylistManager:
             playlist = self._playlists[pid]
             items = playlist.get("items", [])
 
-            # Dynamic "all scenes" resolution: if items list is empty, populate
-            # with all current scene IDs. This happens at start time so the playlist
-            # always includes the latest scenes.
             if not items:
-                # Access scenes from config since the SceneManager stores them there
-                if hasattr(self._core, "config"):
-                    all_scene_ids = list(self._core.config.scenes.keys())
-                    if not all_scene_ids:
-                        # No scenes available, reject start
-                        return False
-                    # Build transient items list with all scene IDs
-                    # Duration will be resolved from playlist default_duration_ms
-                    items = [{"scene_id": sid} for sid in all_scene_ids]
-                else:
-                    # No scenes subsystem available, reject start
+                items = [item.model_dump() for item in self._every_scene()]
+                if not items:
                     return False
 
             # stop existing
@@ -519,6 +682,7 @@ class PlaylistManager:
             # Store runtime items for resume/prev/next operations
             # Must be set after stop() since stop() clears it
             self._runtime_items = items
+            self._playing = self._core.config.playlists[pid]
 
             # apply runtime mode and timing overrides if provided
             self._mode_override = mode
@@ -611,6 +775,7 @@ class PlaylistManager:
         self._mode_override = None
         self._timing_override = None
         self._runtime_items = None
+        self._playing = None
         self._skip_scene_on_resume = False
 
         try:
@@ -729,10 +894,14 @@ class PlaylistManager:
             "effective_duration_ms": self._item_effective_duration_ms,
             "remaining_ms": remaining_ms,
             "remaining_for_order_pos": order_pos,
+            "playlist": self._playing.model_dump() if self._playing else {},
         }
 
     async def restore_checkpoint(self, checkpoint: PlaylistRecoveryCheckpoint) -> bool:
-        """Restore a previously running playlist without reactivating its scene."""
+        """Restore a previously running playlist without reactivating its scene.
+        What has changed in the playlist since the checkpoint counts at once
+        (_follow_change). Raises CheckpointRefused, and disturbs nothing, when
+        the playlist or an item in it is not valid."""
         async with self._lock:
             return await self._restore_checkpoint(checkpoint)
 
@@ -743,9 +912,24 @@ class PlaylistManager:
             return False
         items = checkpoint.get("runtime_items")
         if not isinstance(items, list) or not items:
-            _LOGGER.warning("Cannot restore playlist %s without runtime items", pid)
+            _LOGGER.warning(
+                "Cannot restore playlist %s without runtime items", self.log_name(pid)
+            )
             return False
+        stored = self._core.config.playlists[pid]
+        # A checkpoint of an older version doesn't have the playlist.
+        checkpointed = checkpoint.get("playlist")
+        try:
+            playing = Playlist.model_validate(checkpointed) if checkpointed else stored
+            for item in items:
+                PlaylistItem.model_validate(item)
+        except ValidationError as err:
+            raise CheckpointRefused(f"playlist {pid} as it was: {err}") from err
         await self._stop()
+        if pid not in self._playlists:
+            # Deleted while the one before it stopped.
+            return False
+        stored = self._core.config.playlists[pid]
         self._runtime_items = items
         self._mode_override = checkpoint.get("mode_override")
         self._timing_override = checkpoint.get("timing_override")
@@ -771,8 +955,17 @@ class PlaylistManager:
             self._pause_event.clear()
         else:
             self._pause_event.set()
-        self._skip_scene_on_resume = True
-        self._task = asyncio.create_task(self._runner(pid))
+        self._playing = playing
+        items_now = self._items_to_follow(playing, stored)
+        goes_on = True
+        if self._has_changed(playing, stored, items_now):
+            if not items_now:
+                await self._stop()
+                return True
+            goes_on = self._adopt(playing, stored, items_now)
+        self._skip_scene_on_resume = goes_on
+        if goes_on or not self._paused:
+            self._task = asyncio.create_task(self._runner(pid))
         return True
 
     async def _advance_index(self, direction: int) -> bool:

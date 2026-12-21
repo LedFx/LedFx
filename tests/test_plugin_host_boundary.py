@@ -5,7 +5,7 @@ ledfx/plugin_host.py names what an effect may use of the core: EffectHost
 for ledfx/effects/**. Devices get a DeviceContext, not the core, and have
 no host to check. The allowed members
 are read from those Protocols, and the members of a lookup (``virtuals``,
-``devices``, ``colors``) from the lookup Protocol its property returns, so
+``devices``, ``palette``) from the lookup Protocol its property returns, so
 the Protocol is the one list.
 
 An AST walk over the plugin code in ledfx/effects/** counts, per file:
@@ -224,7 +224,7 @@ def scan() -> dict[str, int]:
         # manager-call: the same, called or called on
         ("self._ledfx.scenes.activate(i)", EffectHost, {"manager-call": 1}),
         ("self._ledfx.virtuals.create(id=i)", EffectHost, {"manager-call": 1}),
-        ("self._ledfx.colors.pop('a')", EffectHost, {"manager-call": 1}),
+        ("self._ledfx.palette.colors.delete('a')", EffectHost, {"manager-call": 1}),
         ("self._ledfx.devices.destroy(i)", EffectHost, {"manager-call": 1}),
         # host-write: a store to a member of the core
         ("self._ledfx.audio = source", EffectHost, {"host-write": 1}),
@@ -248,7 +248,7 @@ def scan() -> dict[str, int]:
         ("for v in self._ledfx.virtuals.values(): pass", EffectHost, {}),
         ("for i in self._ledfx.virtuals: pass", EffectHost, {}),
         ("x = self._ledfx.devices.get(i)", EffectHost, {}),
-        ("x = self._ledfx.colors.get_all(merged=False)", EffectHost, {}),
+        ("x = self._ledfx.palette.colors_to_cycle_through()", EffectHost, {}),
         ("x = self._ledfx.config_dir\nx = self._ledfx.audio_service", EffectHost, {}),
         ("self._ledfx.audio_service.subscribe(f)", EffectHost, {}),
         ("x = self._ledfx.__class__", EffectHost, {}),

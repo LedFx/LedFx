@@ -1,13 +1,210 @@
-"""System models. SystemInfo is minimal until the system family lands."""
+"""System models: LedFx as a program, its clients and its computer."""
 
-from typing import Literal
+import datetime
+import os
+from datetime import UTC
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+from ledfx.api.websocket import ClientType, WebsocketConnection
+from ledfx.client_log import MAX_LINE_LENGTH
+from ledfx.consts import PROJECT_VERSION
+from ledfx.power import MAX_STOP_DELAY_S
+from ledfx.sendspin import SENDSPIN_AVAILABLE
+from ledfx.silence_scene import SilenceSceneState
+from ledfx.updates import UpdateCheck, UpdateStatus, is_release
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+
+_CLOSED = ConfigDict(extra="forbid", frozen=True)
+
+# The tray shows "title:\ntext", and Windows takes 255 characters at most.
+MAX_NOTIFICATION_TITLE = 64
+MAX_NOTIFICATION_TEXT = 180
+
+
+class Features(BaseModel):
+    """What this LedFx can do beyond what every LedFx can."""
+
+    model_config = _CLOSED
+
+    sendspin: bool
+
+
+class SilenceSceneStatus(BaseModel):
+    """What the silence scene is doing. Its settings are in GET /config."""
+
+    model_config = _CLOSED
+
+    state: SilenceSceneState
+    audio_silent: Annotated[
+        bool | None, Field(description="null until LedFx has listened to the audio")
+    ]
+    reason: Annotated[
+        str | None, Field(description="What last changed audio_silent, such as audio")
+    ]
+    recovery_pending: Annotated[
+        bool,
+        Field(description="Whether LedFx has yet to bring back what played before"),
+    ]
 
 
 class SystemInfo(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    """LedFx itself: what it is, and how it runs."""
+
+    model_config = _CLOSED
 
     name: str
     version: str
     api_versions: list[Literal["v1", "v2"]]
+    github_sha: Annotated[
+        str | None, Field(description="The commit of this build, or null if unknown")
+    ]
+    is_release: bool
+    dev_mode: bool
+    url: Annotated[str, Field(description="Where a browser finds LedFx")]
+    hosts: Annotated[
+        list[str], Field(description="The IP addresses of LedFx's computer")
+    ]
+    config_error: Annotated[
+        str | None,
+        Field(description="Why LedFx is in safe mode, or null when it is not"),
+    ]
+    restart_required: Annotated[
+        bool, Field(description="Whether a changed setting waits for a restart")
+    ]
+    paused: Annotated[bool, Field(description="Whether every virtual is paused")]
+    features: Features
+    silence_scene: Annotated[
+        SilenceSceneStatus | None, Field(description="null while LedFx starts")
+    ]
+
+    @classmethod
+    def of(cls, ledfx: "LedFxCore") -> Self:
+        silence_scene = ledfx.silence_scene
+        return cls(
+            name="LedFx Controller",
+            version=PROJECT_VERSION,
+            api_versions=["v1", "v2"],
+            github_sha=os.getenv("GITHUB_SHA"),
+            is_release=is_release(),
+            dev_mode=ledfx.settings.stored.dev_mode,
+            url=ledfx.http.base_url,
+            hosts=ledfx.hosts,
+            config_error=ledfx.settings.safe_mode_reason,
+            restart_required=ledfx.settings.restart_required,
+            paused=ledfx.virtuals.paused,
+            features=Features(sendspin=SENDSPIN_AVAILABLE),
+            silence_scene=None
+            if silence_scene is None
+            else SilenceSceneStatus(
+                state=silence_scene.state,
+                audio_silent=silence_scene.audio_silent,
+                reason=silence_scene.last_reason,
+                recovery_pending=silence_scene.recovery_pending,
+            ),
+        )
+
+
+class SystemUpdate(BaseModel):
+    """What a client can change about the running LedFx. Nothing of it is saved."""
+
+    model_config = _CLOSED
+
+    paused: bool
+
+
+class Release(BaseModel):
+    model_config = _CLOSED
+
+    version: str
+    age_days: int
+    url: str
+
+
+class Updates(BaseModel):
+    """Whether there is a newer LedFx."""
+
+    model_config = _CLOSED
+
+    status: UpdateStatus
+    current_version: str
+    latest: Annotated[
+        Release | None,
+        Field(description="The latest release, or null when LedFx did not get one"),
+    ]
+
+    @classmethod
+    def of(cls, check: UpdateCheck) -> Self:
+        latest = check.latest
+        return cls(
+            status=check.status,
+            current_version=PROJECT_VERSION,
+            latest=None if latest is None else Release(**latest._asdict()),
+        )
+
+
+class StopRequest(BaseModel):
+    model_config = _CLOSED
+
+    delay_s: Annotated[float, Field(ge=0, le=MAX_STOP_DELAY_S)] = 0
+
+
+class Notification(BaseModel):
+    model_config = _CLOSED
+
+    title: Annotated[str, Field(min_length=1, max_length=MAX_NOTIFICATION_TITLE)]
+    text: Annotated[str, Field(max_length=MAX_NOTIFICATION_TEXT)]
+
+
+class LogLine(BaseModel):
+    model_config = _CLOSED
+
+    text: Annotated[str, Field(min_length=1, max_length=MAX_LINE_LENGTH)]
+
+
+def _as_text(said: object) -> str | None:
+    """What a client says about itself, as text that JSON can hold. The
+    websocket doesn't check it."""
+    if said is None:
+        return None
+    return str(said).encode("utf-8", "replace").decode("utf-8")
+
+
+class ConnectedClient(BaseModel):
+    """A client with an open websocket. It names itself, so its name can be null."""
+
+    model_config = _CLOSED
+
+    id: str
+    name: str | None
+    type: ClientType
+    device_id: str | None
+    ip: str | None
+    connected_at: AwareDatetime | None
+
+    @classmethod
+    def all(cls) -> list[Self]:
+        return [
+            cls(
+                id=client_id,
+                name=_as_text(client["name"]),
+                type=client["type"],
+                device_id=_as_text(client["device_id"]),
+                ip=client["ip"],
+                connected_at=None
+                if client["connected_at"] is None
+                else datetime.datetime.fromtimestamp(client["connected_at"], UTC),
+            )
+            for client_id, client in WebsocketConnection.get_all_clients_metadata().items()
+        ]
+
+
+class SerialPort(BaseModel):
+    """A serial port, by the name that com_port in a device's config takes."""
+
+    model_config = _CLOSED
+
+    id: str

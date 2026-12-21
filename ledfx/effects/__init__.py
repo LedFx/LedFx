@@ -2,7 +2,7 @@ import itertools
 import logging
 import threading
 import timeit
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 # from ledfx.effects.audio import FREQUENCY_RANGES
@@ -347,14 +347,18 @@ class Effect(BaseRegistry):
     """
 
     NAME = ""
+    CATEGORY: ClassVar[str]  # every registered effect sets it
     # over ride in effect children to hide existing keys from UI
-    HIDDEN_KEYS = None
+    HIDDEN_KEYS: ClassVar[Sequence[str] | None] = None
     # extend in effect children
     ADVANCED_KEYS: ClassVar[list[str]] = ["diag"]
     # over ride in effect children to allow edit and show others
-    PERMITTED_KEYS = None
+    PERMITTED_KEYS: ClassVar[Sequence[str] | None] = None
     USES_MELBANK_RANGE = False
+    # Whether the effect draws on the virtual's rows, so is made for a matrix
+    USES_ROWS = False
     _config = None
+    _stored_config: PluginConfig
     _active = False
     _virtual: "Virtual | None" = None
     # It only runs: the virtual's stored effect is another one, or none.
@@ -383,6 +387,12 @@ class Effect(BaseRegistry):
         )
 
     config = TypedConfig(Config)
+
+    @property
+    def stored_config(self) -> PluginConfig:
+        """config as it is stored. Whoever stores or copies the effect takes
+        this; whoever draws, compares or answers v1 takes config."""
+        return self._stored_config
 
     def __init__(self, ledfx, config):
         # Unlike id, which the registry hands out again once this effect is
@@ -445,14 +455,15 @@ class Effect(BaseRegistry):
     def update_config(self, config):
         if isinstance(config, PluginConfig):
             config = config.as_dict()  # effects are created from a validated model
+        sent = sorted(config)
         with self.lock:
             if self._config is not None:
-                config = self._config.as_dict() | config
+                config = self._stored_config.as_dict() | config
             validated_config = type(self).config_model().model_validate(config)
 
             # A failing config_updated hook restores this, derived state included.
             old_state, old_diag = dict(vars(self)), self.logsec.diag
-            self._config = validated_config
+            self._config = self._stored_config = validated_config
 
             bg_color = parse_color(self.config.background_color)
             # if bg color is black then flag we don't need to run at render time
@@ -487,7 +498,8 @@ class Effect(BaseRegistry):
                 self.logsec.diag = old_diag
                 raise
 
-            _LOGGER.debug("Effect %s config updated to %s.", self.NAME, self._config)
+            # Not the values: the address of an image can hold a login or token.
+            _LOGGER.debug("Effect %s: changed %s", self.NAME, sent)
 
             if self._virtual:
                 self._ledfx.events.fire_event(

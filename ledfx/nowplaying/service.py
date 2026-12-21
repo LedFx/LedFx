@@ -5,18 +5,25 @@ Receives normalized metadata from providers and exposes a single
 source of truth for the rest of LedFx.
 """
 
+import contextlib
 import hashlib
 import io
 import logging
 import time
-import urllib.parse
-import urllib.request
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 from PIL import Image
 from pydantic import ValidationError
 
 from ledfx.assets import (
-    save_asset,
+    STAGED_PREFIX,
+    STAGED_SUFFIX,
+    AssetRefused,
+    StagedAsset,
+    get_assets_directory,
+    resolve_safe_asset_path,
+    stage_asset,
 )
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import GlobalEffectUpdate, NowPlayingConfig
@@ -28,6 +35,8 @@ from ledfx.events import (
     NowPlayingGradientChangedEvent,
     NowPlayingMetadataChangedEvent,
     NowPlayingTrackChangedEvent,
+    Resource,
+    ResourceChangedEvent,
 )
 from ledfx.nowplaying.album_art.musicbrainz import MusicBrainzArtProvider
 from ledfx.nowplaying.album_art.resolver import AlbumArtResolver
@@ -43,32 +52,17 @@ from ledfx.nowplaying.normalise import (
 )
 from ledfx.utilities.gradient_extraction import extract_gradient_metadata
 from ledfx.utilities.security_utils import (
-    DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
     build_browser_request,
+    error_for_log,
     is_allowed_image_extension,
-    safe_urlopen,
+    safe_urlopen_within,
+    url_for_log,
     validate_pil_image,
     validate_url_safety,
 )
 
 _LOGGER = logging.getLogger(__name__)
-
-
-def _sanitize_url(url: str) -> str:
-    """Return a safe-for-logging version of *url*.
-
-    Strips query strings (which may carry access tokens) and removes
-    any userinfo/credentials from the netloc.
-    """
-    try:
-        parsed = urllib.parse.urlparse(url)
-        netloc = parsed.hostname or ""
-        if parsed.port:
-            netloc = f"{netloc}:{parsed.port}"
-        return urllib.parse.urlunparse((parsed.scheme, netloc, parsed.path, "", "", ""))
-    except Exception:  # noqa: BLE001
-        return "<url>"
 
 
 # Sources that supply their own artwork (e.g. via set_artwork_url).
@@ -98,6 +92,30 @@ _EXTENSION_MAP = {
 _NOW_PLAYING_ASSET_DIR = "now_playing"
 # Fixed base filename for the single artwork file
 _ARTWORK_FILENAME = "now_playing"
+# A cover is worth this long: the next one waits for it.
+ARTWORK_DOWNLOAD_SECONDS = 10.0
+
+
+def _remove_leftover_covers(config_dir: str | None) -> None:
+    """A LedFx killed while it prepared a cover left its private file behind."""
+    if config_dir:
+        covers = Path(get_assets_directory(config_dir), _NOW_PLAYING_ASSET_DIR)
+        for leftover in covers.glob(f"{STAGED_PREFIX}*{STAGED_SUFFIX}"):
+            with contextlib.suppress(OSError):
+                leftover.unlink()
+
+
+@dataclass
+class PreparedArtwork:
+    """A cover whose file and gradients are ready. It shows once published;
+    until then its file is private (None: the live file is this cover)."""
+
+    reference: ArtworkReference
+    staged: StagedAsset | None = None
+
+    def discard(self) -> None:
+        if self.staged:
+            self.staged.discard()
 
 
 class NowPlayingService:
@@ -112,6 +130,8 @@ class NowPlayingService:
         self._ledfx = ledfx
         self._state = NowPlayingState()
 
+        _remove_leftover_covers(getattr(ledfx, "config_dir", None))
+
         # Load persisted configuration
         self._config = ledfx.config.now_playing.model_dump()
 
@@ -125,6 +145,7 @@ class NowPlayingService:
         self._art_resolver = AlbumArtResolver(
             providers=[MusicBrainzArtProvider()],
             service=self,
+            loop=ledfx.loop,
         )
 
         _LOGGER.info("Now Playing Service initialized")
@@ -245,39 +266,16 @@ class NowPlayingService:
 
         # Download the image
         data, detected_content_type = self._download_image(url)
-        if data is None:
-            _LOGGER.warning("Failed to download artwork from %s", _sanitize_url(url))
+        if data is None or detected_content_type is None:
+            _LOGGER.warning("Failed to download artwork from %s", url_for_log(url))
             return False
 
         if content_type is None:
             content_type = detected_content_type
 
-        # Compute hash from downloaded bytes if not provided
-        if artwork_hash is None:
-            artwork_hash = hashlib.sha256(data).hexdigest()[:16]
-
-        # Save to disk and extract gradients
-        artwork_path, gradients, width, height = self._store_artwork(data, content_type)
-
-        self._state.artwork = ArtworkReference(
-            source_id=source_id,
-            url=url,
-            cache_key=artwork_path,
-            content_type=content_type,
-            hash=artwork_hash,
-            width=width,
-            height=height,
-            gradients=gradients,
+        return self.set_artwork_bytes(
+            source_id, data, content_type, artwork_hash, url=url
         )
-        self._state.updated_at = time.time()
-        self._update_current_gradient()
-        self._apply_album_art_to_virtuals()
-
-        _LOGGER.info("Artwork URL updated from %s", source_id)
-        self._fire_event(
-            NowPlayingArtworkChangedEvent(source_id, self._state.artwork.to_dict())
-        )
-        return True
 
     def set_artwork_bytes(
         self,
@@ -285,6 +283,8 @@ class NowPlayingService:
         data: bytes,
         content_type: str,
         artwork_hash: str | None = None,
+        *,
+        url: str | None = None,
     ) -> bool:
         """Set artwork from raw image bytes.
 
@@ -296,6 +296,7 @@ class NowPlayingService:
             data: Raw image bytes.
             content_type: MIME type of the image.
             artwork_hash: Hash for change detection. If None, computed from data.
+            url: Original URL when downloaded asynchronously by a provider.
 
         Returns:
             True if artwork changed, False otherwise.
@@ -303,20 +304,69 @@ class NowPlayingService:
         if source_id != self._state.active_source_id:
             return False
 
+        artwork = self.prepare_artwork(source_id, data, content_type, url, artwork_hash)
+        return artwork is not None and self.publish_artwork(artwork)
+
+    def prepare_artwork(
+        self,
+        source_id: str,
+        data: bytes,
+        content_type: str,
+        url: str | None = None,
+        artwork_hash: str | None = None,
+    ) -> PreparedArtwork | None:
+        """Do a cover's file and image work, which changes nothing yet: publish
+        or discard the result. Safe from any thread; it blocks on the disk."""
         if artwork_hash is None:
             artwork_hash = hashlib.sha256(data).hexdigest()[:16]
-
-        # Detect artwork change
+        config_dir = getattr(self._ledfx, "config_dir", None)
+        if not config_dir:
+            return None
+        relative_path = self._get_artwork_relative_path(content_type)
+        valid, artwork_path, error = resolve_safe_asset_path(
+            config_dir, relative_path, create_dirs=True
+        )
+        if not valid or not artwork_path:
+            _LOGGER.warning("Invalid artwork path: %s", error)
+            return None
         current = self._state.artwork
-        if current and current.hash == artwork_hash:
-            return False
-
-        # Save to disk and extract gradients
-        artwork_path, gradients, width, height = self._store_artwork(data, content_type)
-
-        self._state.artwork = ArtworkReference(
+        if (
+            current
+            and current.source_id == source_id
+            and current.cache_key == artwork_path
+            and current.hash == artwork_hash
+        ):
+            # The assets API can delete or replace the live file independently
+            # of our in-memory reference. Only skip staging an intact asset.
+            try:
+                with open(artwork_path, "rb") as cached:
+                    if cached.read(len(data) + 1) == data:
+                        return PreparedArtwork(replace(current, url=url))
+            except OSError:
+                pass
+            # Repair the backing file without re-extracting the palette:
+            # extraction includes timing data and would emit a spurious change.
+            repaired = self._stage_cover(config_dir, relative_path, data)
+            if repaired is None:
+                return None
+            return PreparedArtwork(replace(current, url=url), repaired)
+        staged = self._stage_cover(config_dir, relative_path, data)
+        if staged is None:
+            return None
+        width, height = None, None
+        try:
+            with Image.open(io.BytesIO(data)) as img:
+                width, height = img.size
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning("Could not read image dimensions: %s", exc)
+        gradients = None
+        try:
+            gradients = extract_gradient_metadata(staged.private_path)
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning("Gradient extraction failed: %s", exc)
+        reference = ArtworkReference(
             source_id=source_id,
-            url=None,
+            url=url,
             cache_key=artwork_path,
             content_type=content_type,
             hash=artwork_hash,
@@ -324,68 +374,55 @@ class NowPlayingService:
             height=height,
             gradients=gradients,
         )
+        return PreparedArtwork(reference, staged)
+
+    @staticmethod
+    def _stage_cover(
+        config_dir: str, relative_path: str, data: bytes
+    ) -> StagedAsset | None:
+        try:
+            return stage_asset(config_dir, relative_path, data, allow_overwrite=True)
+        except AssetRefused as refusal:
+            _LOGGER.error("Failed to save artwork via asset system: %s", refusal)
+            return None
+
+    def publish_artwork(
+        self, prepared: PreparedArtwork, *, activate: bool = False
+    ) -> bool:
+        """Commit a prepared cover and notify consumers on the owning loop."""
+        artwork = prepared.reference
+        source_id = artwork.source_id
+        try:
+            active = self._state.active_source_id
+            if source_id != active and (
+                not activate
+                or _SOURCE_PRIORITY.get(source_id, 0)
+                <= _SOURCE_PRIORITY.get(active or "", 0)
+            ):
+                return False
+            if prepared.staged:
+                prepared.staged.publish()
+            elif not self._state.artwork or self._state.artwork.hash != artwork.hash:
+                return False
+        except OSError as exc:
+            _LOGGER.warning("Failed to publish artwork: %s", exc)
+            return False
+        finally:
+            prepared.discard()
+        if artwork == self._state.artwork:
+            return False
+        if source_id != active:
+            # An early channel frame may pre-empt a platform provider only
+            # once its bytes are live. Failed writes leave its resolver alone.
+            self.set_metadata(source_id, TrackMetadata(source_id=source_id))
+        self._state.artwork = artwork
         self._state.updated_at = time.time()
         self._update_current_gradient()
         self._apply_album_art_to_virtuals()
 
         _LOGGER.info(
-            "Artwork bytes updated from %s (hash: %s)", source_id, artwork_hash
+            "Artwork bytes updated from %s (hash: %s)", source_id, artwork.hash
         )
-        self._fire_event(
-            NowPlayingArtworkChangedEvent(source_id, self._state.artwork.to_dict())
-        )
-        return True
-
-    def set_artwork_resolved(
-        self,
-        data: bytes,
-        content_type: str,
-        artwork_hash: str | None = None,
-    ) -> bool:
-        """Set artwork resolved by the internal album-art resolver.
-
-        Unlike :meth:`set_artwork_bytes`, this method is not gated on
-        ``source_id``.  It is intended solely for use by
-        :class:`~ledfx.nowplaying.album_art.resolver.AlbumArtResolver`.
-
-        If there is no active source, the call is silently ignored.
-
-        Args:
-            data: Raw image bytes.
-            content_type: MIME type of the image.
-            artwork_hash: Optional hash for change detection.
-
-        Returns:
-            True if artwork changed, False otherwise.
-        """
-        if self._state.active_source_id is None:
-            return False
-
-        if artwork_hash is None:
-            artwork_hash = hashlib.sha256(data).hexdigest()[:16]
-
-        current = self._state.artwork
-        if current and current.hash == artwork_hash:
-            return False
-
-        artwork_path, gradients, width, height = self._store_artwork(data, content_type)
-
-        source_id = self._state.active_source_id
-        self._state.artwork = ArtworkReference(
-            source_id=source_id,
-            url=None,
-            cache_key=artwork_path,
-            content_type=content_type,
-            hash=artwork_hash,
-            width=width,
-            height=height,
-            gradients=gradients,
-        )
-        self._state.updated_at = time.time()
-        self._update_current_gradient()
-        self._apply_album_art_to_virtuals()
-
-        _LOGGER.info("Resolved artwork applied (hash: %s)", artwork_hash)
         self._fire_event(
             NowPlayingArtworkChangedEvent(source_id, self._state.artwork.to_dict())
         )
@@ -407,6 +444,7 @@ class NowPlayingService:
         self._art_resolver.cancel_pending()
         self._state.artwork = None
         self._state.updated_at = time.time()
+        self._update_current_gradient()
         _LOGGER.info("Artwork cleared by %s", source_id)
         self._fire_event(NowPlayingArtworkChangedEvent(source_id, {}))
 
@@ -490,6 +528,7 @@ class NowPlayingService:
                 )
 
         validated = NowPlayingConfig.model_validate(merged).model_dump()
+        changed = validated != self._config
         self._config = validated
 
         # Apply gradient settings
@@ -506,6 +545,8 @@ class NowPlayingService:
 
         # Persist to core config
         self._persist_config()
+        if changed:
+            self._fire_event(ResourceChangedEvent(Resource.NOW_PLAYING, None))
 
         return dict(validated)
 
@@ -513,6 +554,10 @@ class NowPlayingService:
         """Persist the now_playing config section to disk."""
         self._ledfx.config.now_playing = NowPlayingConfig.model_validate(self._config)
         self._ledfx.config_store.request_save()
+
+    def album_gradient_enabled(self) -> bool:
+        """Safe mode suppresses explicit album overlays as well as automation."""
+        return not self._ledfx.virtuals.is_config_read_only()
 
     def apply_gradient_to_virtuals(self) -> int:
         """Apply the current gradient to the target virtuals' running effects.
@@ -532,16 +577,19 @@ class NowPlayingService:
 
         virtuals = self._ledfx.virtuals
 
-        ids = [
-            VirtualIdStr(vid)
-            for vid in self._gradient_virtual_ids
-            if virtuals.get(vid) is not None
-        ]
+        # Explicit picker choices override global automation. Album effects
+        # sample current_gradient directly, preserving the manual fallback.
+        targets = {
+            VirtualIdStr(v.id): v.active_effect
+            for v in virtuals.values()
+            if (not self._gradient_virtual_ids or v.id in self._gradient_virtual_ids)
+        }
         try:
             with self._ledfx.events.automated():
                 result = virtuals.apply_global_config(
                     GlobalEffectUpdate(gradient=gradient_str),
-                    ids if self._gradient_virtual_ids else None,
+                    list(targets),
+                    auto_targets=targets,
                 )
         except SafeMode:
             _LOGGER.debug("Now Playing gradient not applied: safe mode")
@@ -720,16 +768,16 @@ class NowPlayingService:
                 return updated
             except (Invalid, NotFound, Conflict) as exc:
                 _LOGGER.warning(
-                    "Now Playing %s: virtual %r refused the effect: %s",
+                    "Now Playing %s: virtual %s refused the effect: %s",
                     label,
-                    virtual_id,
+                    virtuals.log_name(virtual_id),
                     exc,
                 )
             except Exception:
                 _LOGGER.exception(
-                    "Now Playing %s: failed to set effect on virtual %r",
+                    "Now Playing %s: failed to set effect on virtual %s",
                     label,
-                    virtual_id,
+                    virtuals.log_name(virtual_id),
                 )
 
         _LOGGER.info("Applied Now Playing %s to %d virtual(s)", label, updated)
@@ -786,74 +834,29 @@ class NowPlayingService:
         extension = _EXTENSION_MAP.get(content_type, ".jpg")
         return f"{_NOW_PLAYING_ASSET_DIR}/{_ARTWORK_FILENAME}{extension}"
 
-    def _store_artwork(self, data: bytes, content_type: str) -> tuple:
-        """Save artwork bytes via the asset management system.
-
-        Uses save_asset() with allow_overwrite=True for secure, validated,
-        atomic writes. Extracts gradients directly from the saved file.
-
-        Args:
-            data: Raw image bytes.
-            content_type: MIME type of the image.
-
-        Returns:
-            Tuple of (artwork_path, gradients_dict, width, height).
-            artwork_path is ``None`` when config_dir is unavailable.
-        """
-        config_dir = getattr(self._ledfx, "config_dir", None)
-        if not config_dir:
-            return None, None, None, None
-
-        relative_path = self._get_artwork_relative_path(content_type)
-
-        # Use the asset system for validated, atomic write (overwrites in place)
-        success, absolute_path, error = save_asset(
-            config_dir, relative_path, data, allow_overwrite=True
-        )
-        if not success:
-            _LOGGER.error("Failed to save artwork via asset system: %s", error)
-            return None, None, None, None
-
-        # Extract image dimensions
-        width, height = None, None
-        try:
-            with Image.open(io.BytesIO(data)) as img:
-                width, height = img.size
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.warning("Could not read image dimensions: %s", exc)
-
-        # Extract gradients directly from the saved file
-        gradients = None
-        try:
-            gradients = extract_gradient_metadata(absolute_path)
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.warning("Gradient extraction failed: %s", exc)
-
-        return absolute_path, gradients, width, height
-
-    def _download_image(self, url: str) -> tuple:
+    def _download_image(self, url: str) -> tuple[bytes, str] | tuple[None, None]:
         """Download an image from *url* with security validation.
 
         Returns:
             Tuple of (data_bytes, content_type) or (None, None) on failure.
         """
         if not is_allowed_image_extension(url):
-            _LOGGER.warning("URL has invalid image extension: %s", _sanitize_url(url))
+            _LOGGER.warning("URL has invalid image extension: %s", url_for_log(url))
             return None, None
 
         is_safe, error_msg = validate_url_safety(url, allow_private=True)
         if not is_safe:
             _LOGGER.warning(
                 "URL blocked for security: %s - %s",
-                _sanitize_url(url),
+                url_for_log(url),
                 error_msg,
             )
             return None, None
 
         try:
             req = build_browser_request(url)
-            with safe_urlopen(
-                req, timeout=DOWNLOAD_TIMEOUT, allow_private=True
+            with safe_urlopen_within(
+                ARTWORK_DOWNLOAD_SECONDS, req, allow_private=True
             ) as resp:
                 content_length = resp.headers.get("Content-Length")
                 if content_length and int(content_length) > MAX_IMAGE_SIZE_BYTES:
@@ -861,35 +864,36 @@ class NowPlayingService:
                     return None, None
 
                 data = resp.read(MAX_IMAGE_SIZE_BYTES + 1)
-                if len(data) > MAX_IMAGE_SIZE_BYTES:
-                    _LOGGER.warning("Artwork exceeded size limit during download")
-                    return None, None
-
                 content_type = resp.headers.get("Content-Type", "image/jpeg")
-                content_type = content_type.split(";")[0].strip().lower()
 
-                # Validate the downloaded image
-                try:
-                    img = Image.open(io.BytesIO(data))
-                    if not validate_pil_image(img):
-                        _LOGGER.warning(
-                            "Downloaded image failed validation: %s",
-                            _sanitize_url(url),
-                        )
-                        return None, None
-                except Exception:  # noqa: BLE001
+            if len(data) > MAX_IMAGE_SIZE_BYTES:
+                _LOGGER.warning("Artwork exceeded size limit during download")
+                return None, None
+
+            content_type = content_type.split(";")[0].strip().lower()
+
+            # Validate the downloaded image
+            try:
+                img = Image.open(io.BytesIO(data))
+                if not validate_pil_image(img):
                     _LOGGER.warning(
-                        "Downloaded data is not a valid image: %s",
-                        _sanitize_url(url),
+                        "Downloaded image failed validation: %s",
+                        url_for_log(url),
                     )
                     return None, None
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning(
+                    "Downloaded data is not a valid image: %s",
+                    url_for_log(url),
+                )
+                return None, None
 
-                return data, content_type
+            return data, content_type
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning(
                 "Failed to download artwork from %s: %s",
-                _sanitize_url(url),
-                exc,
+                url_for_log(url),
+                error_for_log(exc),
             )
             return None, None
 

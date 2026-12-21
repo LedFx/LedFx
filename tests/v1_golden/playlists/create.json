@@ -1,0 +1,303 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "Night Show",
+        "items": [
+          {
+            "scene_id": "dusk"
+          }
+        ]
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"night-show\", \"name\": \"Night Show\", \"items\": [{\"scene_id\": \"dusk\"}], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "Night, show!",
+        "items": []
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"night-show-1\", \"name\": \"Night, show!\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "Empty id",
+        "id": "",
+        "items": []
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"empty-id\", \"name\": \"Empty id\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "Everything",
+        "items": [
+          {
+            "scene_id": "dawn",
+            "duration_ms": 500
+          }
+        ],
+        "default_duration_ms": 700,
+        "mode": "shuffle",
+        "timing": {
+          "jitter": {
+            "enabled": true,
+            "factor_min": 0.5,
+            "factor_max": 1.5
+          }
+        },
+        "tags": [
+          "a",
+          1
+        ],
+        "image": "image.png",
+        "not_a_setting": true
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"everything\", \"name\": \"Everything\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 500}], \"default_duration_ms\": 700, \"mode\": \"shuffle\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 0.5, \"factor_max\": 1.5}}, \"tags\": [\"a\", 1], \"image\": \"image.png\", \"not_a_setting\": true}}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "Ghosts",
+        "items": [
+          {
+            "scene_id": "ghost"
+          }
+        ]
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"ghosts\", \"name\": \"Ghosts\", \"items\": [{\"scene_id\": \"ghost\"}], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "id": "My Own",
+        "name": "Own",
+        "items": []
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"My Own\", \"name\": \"Own\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/playlists",
+      null
+    ],
+    "status": 200,
+    "body": "{\"playlists\": {\"day\": {\"id\": \"day\", \"name\": \"Day\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 60000}, {\"scene_id\": \"noon\"}, {\"scene_id\": \"dusk\", \"duration_ms\": 180000}], \"default_duration_ms\": 120000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"mixed\": {\"id\": \"mixed\", \"name\": \"Mixed\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 60000}, {\"scene_id\": \"noon\", \"duration_ms\": 120000}], \"default_duration_ms\": 500, \"mode\": \"shuffle\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"tags\": [\"party\"], \"image\": null}, \"all\": {\"id\": \"all\", \"name\": \"All\", \"items\": [], \"default_duration_ms\": 60000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"night-show\": {\"id\": \"night-show\", \"name\": \"Night Show\", \"items\": [{\"scene_id\": \"dusk\"}], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"night-show-1\": {\"id\": \"night-show-1\", \"name\": \"Night, show!\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"empty-id\": {\"id\": \"empty-id\", \"name\": \"Empty id\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"everything\": {\"id\": \"everything\", \"name\": \"Everything\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 500}], \"default_duration_ms\": 700, \"mode\": \"shuffle\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 0.5, \"factor_max\": 1.5}}, \"tags\": [\"a\", 1], \"image\": \"image.png\", \"not_a_setting\": true}, \"ghosts\": {\"id\": \"ghosts\", \"name\": \"Ghosts\", \"items\": [{\"scene_id\": \"ghost\"}], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"My Own\": {\"id\": \"My Own\", \"name\": \"Own\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "stored": {
+      "day": {
+        "id": "day",
+        "name": "Day",
+        "items": [
+          {
+            "scene_id": "dawn",
+            "duration_ms": 60000
+          },
+          {
+            "scene_id": "noon"
+          },
+          {
+            "scene_id": "dusk",
+            "duration_ms": 180000
+          }
+        ],
+        "default_duration_ms": 120000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      },
+      "mixed": {
+        "id": "mixed",
+        "name": "Mixed",
+        "items": [
+          {
+            "scene_id": "dawn",
+            "duration_ms": 60000
+          },
+          {
+            "scene_id": "noon",
+            "duration_ms": 120000
+          }
+        ],
+        "default_duration_ms": 500,
+        "mode": "shuffle",
+        "timing": {
+          "jitter": {
+            "enabled": true,
+            "factor_min": 2.0,
+            "factor_max": 2.0
+          }
+        },
+        "tags": [
+          "party"
+        ],
+        "image": null
+      },
+      "all": {
+        "id": "all",
+        "name": "All",
+        "items": [],
+        "default_duration_ms": 60000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      },
+      "night-show": {
+        "id": "night-show",
+        "name": "Night Show",
+        "items": [
+          {
+            "scene_id": "dusk"
+          }
+        ],
+        "default_duration_ms": 500,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      },
+      "night-show-1": {
+        "id": "night-show-1",
+        "name": "Night, show!",
+        "items": [],
+        "default_duration_ms": 500,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      },
+      "empty-id": {
+        "id": "empty-id",
+        "name": "Empty id",
+        "items": [],
+        "default_duration_ms": 500,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      },
+      "everything": {
+        "id": "everything",
+        "name": "Everything",
+        "items": [
+          {
+            "scene_id": "dawn",
+            "duration_ms": 500
+          }
+        ],
+        "default_duration_ms": 700,
+        "mode": "shuffle",
+        "timing": {
+          "jitter": {
+            "enabled": true,
+            "factor_min": 0.5,
+            "factor_max": 1.5
+          }
+        },
+        "tags": [
+          "a",
+          1
+        ],
+        "image": "image.png",
+        "not_a_setting": true
+      },
+      "ghosts": {
+        "id": "ghosts",
+        "name": "Ghosts",
+        "items": [
+          {
+            "scene_id": "ghost"
+          }
+        ],
+        "default_duration_ms": 500,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      },
+      "My Own": {
+        "id": "My Own",
+        "name": "Own",
+        "items": [],
+        "default_duration_ms": 500,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      }
+    },
+    "startup_playlist_id": "day",
+    "save_requested": true
+  }
+]

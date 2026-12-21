@@ -95,6 +95,14 @@
      "title": "Beat Oscillator Source",
      "type": "string"
     },
+    "beat_advance_ms": {
+     "default": 0,
+     "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms on a test rig without a camera. The time your audio takes to reach LedFx was not measured, so tune it by eye: raise it while beat effects light late.",
+     "maximum": 200,
+     "minimum": 0,
+     "title": "Beat Advance Ms",
+     "type": "integer"
+    },
     "sample_rate": {
      "default": 60,
      "readOnly": true,
@@ -646,6 +654,14 @@
        ],
        "title": "Beat Oscillator Source",
        "type": "string"
+      },
+      "beat_advance_ms": {
+       "default": 0,
+       "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms on a test rig without a camera. The time your audio takes to reach LedFx was not measured, so tune it by eye: raise it while beat effects light late.",
+       "maximum": 200,
+       "minimum": 0,
+       "title": "Beat Advance Ms",
+       "type": "integer"
       },
       "sample_rate": {
        "default": 60,
@@ -1992,6 +2008,7 @@
       "tempo_range": "auto",
       "tempo_bpm": 120,
       "beat_oscillator_source": "beats",
+      "beat_advance_ms": 0,
       "sample_rate": 60,
       "mic_rate": 44100,
       "fft_size": 4096,

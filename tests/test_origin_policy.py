@@ -271,11 +271,13 @@ async def test_get_from_disallowed_origin_is_served_without_cors(client):
     resp = await client.get("/api/thing", headers={"Origin": EVIL})
     assert resp.status == 200
     assert "Access-Control-Allow-Origin" not in resp.headers
+    assert "Access-Control-Expose-Headers" not in resp.headers
 
 
 async def test_get_from_allowed_origin_gets_cors(client):
     resp = await client.get("/api/thing", headers={"Origin": LOCAL})
     assert resp.headers["Access-Control-Allow-Origin"] == LOCAL
+    assert resp.headers["Access-Control-Expose-Headers"].lower() == "etag"
 
 
 async def test_missing_route_from_allowed_origin_keeps_cors(client):

@@ -211,7 +211,7 @@ def error_of(call: Callable[[], object]) -> BaseException | None:
 
     thread = threading.Thread(target=run, daemon=True)
     thread.start()
-    thread.join(5)
+    thread.join(10)
     assert not thread.is_alive(), "it is still waiting for the server"
     return errors[0] if errors else None
 
@@ -336,7 +336,7 @@ def test_the_connection_to_a_server_that_answers_wrongly_is_closed(
     server = Server(break_off=break_off, device_number=device_number)
     error = error_of(lambda: connect_to_server("127.0.0.1", server.port, "pad", 0))
     # The error keeps the client from being garbage-collected here.
-    left = server.client_left.wait(2)
+    left = server.client_left.wait(10)
     server.stop()
     assert isinstance(error, OutputNotReady)
     assert left

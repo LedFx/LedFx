@@ -4,7 +4,13 @@ ignoring case and surrounding spaces."""
 import pytest
 
 from ledfx.errors import Conflict, Invalid
-from ledfx.names import ensure_unique_name, first_free_name, is_same_name
+from ledfx.names import (
+    ensure_unique_name,
+    first_free_name,
+    is_same_name,
+    name_and_id,
+    stored_name_and_id,
+)
 
 
 @pytest.mark.parametrize(
@@ -80,3 +86,18 @@ def test_the_first_free_name_numbers_past_the_taken_ones() -> None:
     assert first_free_name("Desk", ["Kitchen"]) == "Desk"
     assert first_free_name("Desk", ["desk"]) == "Desk (2)"
     assert first_free_name("Desk", ["DESK", "desk (2)", "Desk (3)"]) == "Desk (4)"
+
+
+def test_the_log_shows_a_name_with_its_id() -> None:
+    assert name_and_id("Kitchen", "vrt_7k2m9x4qwe") == "Kitchen (vrt_7k2m9x4qwe)"
+    assert name_and_id(None, "vrt_7k2m9x4qwe") == "vrt_7k2m9x4qwe"
+
+
+@pytest.mark.parametrize(
+    ("config", "shown"),
+    [({"name": "Lamp"}, "Lamp (lamp-1)"), ({"name": 5}, "lamp-1"), ({}, "lamp-1")],
+)
+def test_the_log_shows_a_stored_config_that_is_not_valid(
+    config: dict[str, object], shown: str
+) -> None:
+    assert stored_name_and_id(config, "lamp-1") == shown

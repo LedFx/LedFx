@@ -80,7 +80,9 @@ def test_graph_not_published_after_audio_stop(graph_spy: MagicMock):
 def make_logsec(events: Events, virtual_id: str = "strip") -> LogSecHelper:
     effect = SimpleNamespace(
         name="Noise",
-        _virtual=SimpleNamespace(id=virtual_id, name=virtual_id, is_device=None),
+        _virtual=SimpleNamespace(
+            id=virtual_id, name=virtual_id, log_name=virtual_id, is_device=None
+        ),
         _ledfx=SimpleNamespace(events=events),
     )
     helper = LogSecHelper(effect)

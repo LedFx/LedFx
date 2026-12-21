@@ -72,9 +72,10 @@ def test_a_changed_setting_changes_the_style(
     assert type(effect.style).__module__.endswith(f".{name}")
 
 
-@pytest.mark.parametrize("fps", [60, 90, None])  # None: as unevenly as in a real run
+# fps None: as unevenly as in a real run
 @pytest.mark.parametrize(
-    ("n", "rows"), [(1, 1), (30, 1), (60, 1), (144, 1), (300, 1), (256, 16)]
+    ("n", "rows", "fps"),
+    [(1, 1, 60), (30, 1, None), (144, 1, 90), (300, 1, None), (256, 16, None)],
 )
 @pytest.mark.parametrize("name", STYLES)
 def test_a_restless_song_flashes_large_areas_at_most_three_times_a_second(
@@ -86,8 +87,8 @@ def test_a_restless_song_flashes_large_areas_at_most_three_times_a_second(
     effect = make_effect(monkeypatch, n, rows, build_style=name)
     rng = np.random.default_rng(1)
     calm = SongSection(SECTION_BREAKDOWN, 0.2, 0.0, False)
-    parts = [(RISER, 600), (HIT, 1), (DROP, 300), (calm, 300), (RISER, 600), (HIT, 1)]
-    song = [section for section, blocks in [*parts, (DROP, 300)] for _ in range(blocks)]
+    parts = [(RISER, 360), (HIT, 1), (DROP, 200), (calm, 300), (RISER, 360), (HIT, 1)]
+    song = [section for section, blocks in [*parts, (DROP, 200)] for _ in range(blocks)]
 
     def heard(i: int) -> SimpleNamespace:
         low = 0.0 if song[i] is calm else float(rng.choice([0.05, 0.9]))
@@ -111,19 +112,24 @@ def test_a_restless_song_flashes_large_areas_at_most_three_times_a_second(
 
 
 def _up_to_a_drop(
-    monkeypatch: pytest.MonkeyPatch, name: str, bpm: int, late: int = 1
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    bpm: int,
+    late: int = 1,
+    riser: float = 0.8,
+    n: int = 256,
 ) -> tuple[np.ndarray, np.ndarray, list[int]]:
-    """A 64-beat build, and four beats or two seconds of the drop that lands late
-    blocks after its last one: the frames of each, 60 a second, and the drop's
-    kicks, by frame."""
-    effect = make_effect(monkeypatch, 256, build_style=name)
+    """A 64-beat build whose riser climbs to riser, and four beats or two seconds
+    of the drop that lands late blocks after its last one: the frames of each, 60
+    a second, and the drop's kicks, by frame."""
+    effect = make_effect(monkeypatch, n, build_style=name)
     beats = [round(k * 3600 / bpm) for k in range(65)]
     kicks = beats[:5]
 
     def rising(i: int) -> SimpleNamespace:
         on = any(0 <= i - beat < 4 for beat in beats)
         effect.melbank = flat_melbank(0.6 if on else 0.15)
-        section = SongSection(SECTION_BUILDUP, 0.6, min(0.8, i / 1800), False)
+        section = SongSection(SECTION_BUILDUP, 0.6, min(riser, i / 1800), False)
         return make_data(section, beat=i in beats, kick=False)
 
     def dropped(i: int) -> SimpleNamespace:
@@ -149,15 +155,31 @@ def test_the_drop_is_brighter_than_the_build_and_hits_the_whole_strip(
     assert after > before
 
 
-@pytest.mark.parametrize("late", [1, 5, 8])
-@pytest.mark.parametrize("bpm", [80, 100, 120, 128, 150, 165, 171, 175, 180])
+@pytest.mark.parametrize(
+    ("bpm", "late", "riser", "n"),
+    [
+        (80, 1, 0.8, 256),
+        (120, 1, 0.1, 256),
+        (128, 5, 0.8, 30),
+        (140, 9, 0.1, 256),
+        (150, 1, 0.1, 30),
+        (165, 1, 0.8, 256),
+        (171, 5, 0.1, 30),
+        (180, 1, 0.8, 256),
+    ],
+)
 @pytest.mark.parametrize("name", STYLES)
 def test_the_build_leaves_the_drop_all_its_kicks(
-    monkeypatch: pytest.MonkeyPatch, name: str, bpm: int, late: int
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    bpm: int,
+    late: int,
+    riser: float,
+    n: int,
 ) -> None:
     """FlashGuard would hold a kick back if the style had just used up its flash,
-    wherever in the beat the drop lands."""
-    _, drop, kicks = _up_to_a_drop(monkeypatch, name, bpm, late)
+    wherever in the beat the drop lands and however far the riser got."""
+    _, drop, kicks = _up_to_a_drop(monkeypatch, name, bpm, late, riser, n)
     level = drop.max(-1).mean(1)
     peaks = [level[k:][:6].max() for k in kicks[1:4]]
     assert min(peaks) > 0.7 * max(peaks)

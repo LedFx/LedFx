@@ -82,21 +82,28 @@ async def an_error(writer: asyncio.StreamWriter) -> None:
 
 
 @pytest.mark.parametrize(
+    "answer",
+    [a_header_a_little_at_a_time, a_body_a_little_at_a_time, a_body_without_end],
+)
+async def test_an_answer_that_never_ends_is_given_up(
+    monkeypatch: pytest.MonkeyPatch, answer: Answer
+) -> None:
+    monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 0.5)
+    async with wled_that(answer) as wled, asyncio.timeout(10):
+        with pytest.raises(ValueError, match="Failed to connect"):
+            await wled.get_config()
+
+
+@pytest.mark.parametrize(
     ("answer", "reason"),
     [
-        (a_header_a_little_at_a_time, "Failed to connect"),
-        (a_body_a_little_at_a_time, "Failed to connect"),
-        (a_body_without_end, "Failed to connect"),
         (json_nested_deeply, "nested too deeply"),
         (nothing, "Failed to connect"),
         (an_error, "API Error - 501"),
     ],
 )
-async def test_a_bad_answer_is_a_value_error_and_soon(
-    monkeypatch: pytest.MonkeyPatch, answer: Answer, reason: str
-) -> None:
-    monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 0.5)
-    async with wled_that(answer) as wled, asyncio.timeout(5):
+async def test_a_bad_answer_is_a_value_error(answer: Answer, reason: str) -> None:
+    async with wled_that(answer) as wled:
         with pytest.raises(ValueError, match=reason):
             await wled.get_config()
 

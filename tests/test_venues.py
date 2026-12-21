@@ -4,6 +4,7 @@ color/gradient override activation."""
 import json
 import threading
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -16,16 +17,18 @@ from ledfx.api.venues import VenuesEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import (
     VENUE_GRID_MAX,
+    VenueColorPads,
     VenuePad,
     VirtualConfig,
     replace_model,
 )
 from ledfx.core import LedFxCore
-from ledfx.errors import SafeMode
-from ledfx.venues import VenueManager, _hsl_auto_palette
-from ledfx.virtuals import Virtual
+from ledfx.errors import InUse, Invalid, NotFound, SafeMode
+from ledfx.events import Resource, ResourceChangedEvent
+from ledfx.venues import VenueManager, rainbow_pads
+from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.virtuals_core import enter_safe_mode
+from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 
 
 def _make_ledfx() -> MagicMock:
@@ -34,6 +37,10 @@ def _make_ledfx() -> MagicMock:
     virtuals_by_id: dict[str, MagicMock] = {}
     ledfx._virtuals_by_id = virtuals_by_id
     ledfx.virtuals.get.side_effect = virtuals_by_id.get
+    ledfx.virtuals._virtuals = virtuals_by_id
+    ledfx.virtuals.ensure_known.side_effect = partial(
+        VirtualManager.ensure_known, ledfx.virtuals
+    )
     return ledfx
 
 
@@ -53,8 +60,8 @@ def mgr(ledfx: MagicMock) -> VenueManager:
     return VenueManager(ledfx)
 
 
-def test_hsl_auto_palette_length_and_shape() -> None:
-    pads = _hsl_auto_palette(6)
+def test_rainbow_pads_length_and_shape() -> None:
+    pads = rainbow_pads(2, 3).pads
     assert len(pads) == 6
     for pad in pads:
         assert pad.color is not None
@@ -83,27 +90,25 @@ def test_list_and_get_venue(mgr: VenueManager) -> None:
     listed = mgr.list_venues()
     assert venue_id in listed
 
-    fetched = mgr.get(venue_id)
-    assert fetched is not None
-    assert fetched.name == "Deck"
-    assert mgr.get("does-not-exist") is None
+    assert mgr.get_or_raise(venue_id).name == "Deck"
+    with pytest.raises(NotFound):
+        mgr.get_or_raise("does-not-exist")
 
 
 def test_update_venue_name_and_grid(mgr: VenueManager) -> None:
     venue_id, _ = mgr.create(name="Garage", rows=2, cols=2)
 
-    updated = mgr.update(venue_id, {"name": "Garage 2"})
+    updated = mgr.update(venue_id, name="Garage 2")
     assert updated.name == "Garage 2"
 
-    resized = mgr.update(venue_id, {"color_pads": {"rows": 3, "cols": 3}})
-    assert resized.color_pads.rows == 3
-    assert resized.color_pads.cols == 3
-    assert len(resized.color_pads.pads) == 9
+    resized = mgr.update(venue_id, color_pads=rainbow_pads(3, 3))
+    assert resized.color_pads == rainbow_pads(3, 3)
+    assert resized.name == "Garage 2"
 
 
 def test_update_missing_venue_raises(mgr: VenueManager) -> None:
-    with pytest.raises(KeyError):
-        mgr.update("nope", {"name": "x"})
+    with pytest.raises(NotFound):
+        mgr.update("nope", name="x")
 
 
 def test_add_virtual_success(mgr: VenueManager, ledfx: MagicMock) -> None:
@@ -116,7 +121,7 @@ def test_add_virtual_success(mgr: VenueManager, ledfx: MagicMock) -> None:
 
 def test_add_virtual_missing_virtual_raises(mgr: VenueManager) -> None:
     venue_id, _ = mgr.create(name="Studio2")
-    with pytest.raises(ValueError):
+    with pytest.raises(NotFound):
         mgr.add_virtual(venue_id, VirtualIdStr("ghost"))
 
 
@@ -126,8 +131,9 @@ def test_add_virtual_exclusive_membership(mgr: VenueManager, ledfx: MagicMock) -
     _add_virtual(ledfx, "v1")
 
     mgr.add_virtual(venue_a_id, VirtualIdStr("v1"))
-    with pytest.raises(ValueError):
+    with pytest.raises(InUse, match="'v1' is already in the venue 'A'") as caught:
         mgr.add_virtual(venue_b_id, VirtualIdStr("v1"))
+    assert (caught.value.kind, caught.value.holder_id) == ("venue", venue_a_id)
 
 
 def test_remove_virtual_clears_override(mgr: VenueManager, ledfx: MagicMock) -> None:
@@ -159,10 +165,11 @@ def test_delete_venue_clears_overrides_and_removes(
     v1 = _add_virtual(ledfx, "v1")
     mgr.add_virtual(venue_id, VirtualIdStr("v1"))
 
-    assert mgr.delete(venue_id) is True
+    mgr.delete(venue_id)
     v1.clear_color_override.assert_called_once()
-    assert mgr.get(venue_id) is None
-    assert mgr.delete(venue_id) is False
+    assert mgr.list_venues() == {}
+    with pytest.raises(NotFound):
+        mgr.delete(venue_id)
 
 
 def test_activate_override_solid_color(mgr: VenueManager, ledfx: MagicMock) -> None:
@@ -194,8 +201,9 @@ def test_activate_override_invalid_pad_index_raises(
     _add_virtual(ledfx, "v1")
     mgr.add_virtual(venue_id, VirtualIdStr("v1"))
 
-    with pytest.raises(IndexError):
+    with pytest.raises(Invalid):
         mgr.activate_override(venue_id, 99)
+    assert mgr.active_pad(venue_id) is None
 
 
 def test_a_virtual_added_while_a_pad_is_on_gets_its_color(
@@ -209,8 +217,8 @@ def test_a_virtual_added_while_a_pad_is_on_gets_its_color(
 
     # A changed pad counts from the next press: until then a virtual gets the
     # colour that the others have.
-    pads = {"rows": 1, "cols": 1, "pads": [{"color": "#0000ff"}]}
-    mgr.update(venue_id, {"color_pads": pads})
+    blue = VenueColorPads(rows=1, cols=1, pads=[VenuePad(color="#0000ff")])
+    mgr.update(venue_id, color_pads=blue)
     mgr.add_virtual(venue_id, VirtualIdStr("later"))
     later.set_color_override.assert_called_once_with("#ff0000")
 
@@ -246,7 +254,7 @@ def test_clear_override_calls_clear_on_all_virtuals(
 
 
 def test_clear_override_missing_venue_raises(mgr: VenueManager) -> None:
-    with pytest.raises(KeyError):
+    with pytest.raises(NotFound):
         mgr.clear_override("nope")
 
 
@@ -282,15 +290,13 @@ def test_oversized_grid_is_rejected_before_building_pads(
     mgr: VenueManager, axis: str
 ) -> None:
     huge = {"rows": 4, "cols": 4, axis: 100_000}
-    venue_id, _ = mgr.create(name="Small")
-    with patch("ledfx.venues._hsl_auto_palette") as palette:
-        with pytest.raises(ValidationError):
-            mgr.create(name="Huge", **huge)
-        with pytest.raises(ValidationError):
-            mgr.update(venue_id, {"color_pads": huge})
-    palette.assert_not_called()
-    venue = mgr.get(venue_id)
-    assert venue is not None and venue.color_pads.rows == 4
+    with (
+        patch("ledfx.venues.VenuePad") as pad,
+        pytest.raises(ValidationError),
+    ):
+        mgr.create(name="Huge", **huge)
+    pad.assert_not_called()
+    assert mgr.list_venues() == {}
     assert mgr.create(name="Max", rows=VENUE_GRID_MAX, cols=VENUE_GRID_MAX)
 
 
@@ -306,6 +312,8 @@ def test_core_creates_the_venue_manager(tmp_path: Path) -> None:
 
 def test_solid_override_matches_the_grouped_frame_size() -> None:
     virtual = object.__new__(Virtual)
+    virtual._ledfx = fake_ledfx()
+    virtual._color_override = None
     virtual._config = VirtualConfig(name="v", grouping=4, preview_only=True)
     virtual.lock = threading.Lock()
     virtual._active_effect = MagicMock(is_active=True, pixels=None)
@@ -349,7 +357,7 @@ def test_invalid_override_falls_back_to_white_for_gradient_effects() -> None:
     virtual = object.__new__(Virtual)
     virtual._color_override = "not-a-colour"
     virtual._active_effect = MagicMock(spec=GradientEffect)
-    with patch.object(Virtual, "id", "v"):
+    with patch.object(Virtual, "log_name", "v"):
         virtual._apply_color_override_to_effect()
     virtual._active_effect.set_gradient_override.assert_called_once_with("#ffffff")
 
@@ -366,36 +374,18 @@ def test_a_pad_that_draws_nothing_is_refused(pad: dict[str, str]) -> None:
         VenuePad.model_validate(pad)
 
 
-def test_a_venue_update_with_an_empty_gradient_pad_changes_nothing(
-    mgr: VenueManager,
-) -> None:
-    venue_id, venue = mgr.create(name="E", rows=1, cols=1)
-    with pytest.raises(ValidationError):
-        mgr.update(
-            venue_id,
-            {
-                "color_pads": {
-                    "rows": 1,
-                    "cols": 1,
-                    "pads": [{"gradient": "linear-gradient(90deg,)"}],
-                }
-            },
-        )
-    assert mgr.get(venue_id) == venue
-
-
 def test_an_empty_gradient_override_falls_back_to_white() -> None:
     # A stored override from before pads were validated must not raise in
     # the render path.
     virtual = object.__new__(Virtual)
     virtual._color_override = "linear-gradient(90deg,)"
-    with patch.object(Virtual, "id", "v"):
+    with patch.object(Virtual, "log_name", "v"):
         assert virtual._valid_color_override() == "#ffffff"
 
 
 VENUE_CHANGES: dict[str, Callable[[VenueManager], object]] = {
     "create": lambda venues: venues.create(name="New"),
-    "update": lambda venues: venues.update("stage", {"name": "Renamed"}),
+    "update": lambda venues: venues.update("stage", name="Renamed"),
     "delete": lambda venues: venues.delete("stage"),
     "add_virtual": lambda venues: venues.add_virtual("stage", VirtualIdStr("outside")),
     "remove_virtual": lambda venues: venues.remove_virtual(
@@ -431,15 +421,117 @@ async def test_a_venue_post_in_safe_mode_answers_failed(ledfx: MagicMock) -> Non
     assert "safe mode" in body["payload"]["reason"]
 
 
-def test_a_resize_that_sends_the_old_pads_resets_them(mgr: VenueManager) -> None:
-    """The UI's edit dialog sends the stored color_pads with new rows and
-    cols, so a pads list of the old length has to be accepted
-    (YeonV/LedFx-Frontend-v2#133, handleEdit in VenuesPage.tsx)."""
+def test_an_update_needs_a_pad_for_every_cell(mgr: VenueManager) -> None:
     venue_id, venue = mgr.create(name="Stage", rows=2, cols=2)
-    old_pads = venue.color_pads.model_dump()["pads"]
+    too_few = venue.color_pads.model_copy(update={"rows": 3})
+    with pytest.raises(Invalid, match="3 x 2 cells need 6 pads, not 4") as caught:
+        mgr.update(venue_id, name="Hall", color_pads=too_few)
+    assert caught.value.loc == ("body", "color_pads", "pads")
+    assert mgr.get_or_raise(venue_id) == venue
 
-    resized = mgr.update(
-        venue_id, {"color_pads": {"rows": 3, "cols": 2, "pads": old_pads}}
-    )
 
-    assert resized.color_pads.pads == _hsl_auto_palette(6)
+def test_replacing_the_virtuals_is_all_or_nothing(
+    mgr: VenueManager, ledfx: MagicMock
+) -> None:
+    left, right, free = (VirtualIdStr(v) for v in ("left", "right", "free"))
+    left_light = _add_virtual(ledfx, left)
+    _add_virtual(ledfx, right)
+    _add_virtual(ledfx, free)
+    mgr.create(name="Stage")
+    mgr.create(name="Bar")
+    mgr.update("stage", virtual_ids=[left])
+    mgr.update("bar", virtual_ids=[right])
+
+    with pytest.raises(InUse):
+        mgr.update("stage", virtual_ids=[free, right])
+    with pytest.raises(NotFound):
+        mgr.update("stage", virtual_ids=[free, VirtualIdStr("ghost")])
+    assert mgr.get_or_raise("stage").virtual_ids == [left]
+    left_light.clear_color_override.assert_not_called()
+
+    assert mgr.update("stage", virtual_ids=[free, free]).virtual_ids == [free]
+    left_light.clear_color_override.assert_called_once()
+
+
+def _venue_events(ledfx: MagicMock) -> list[tuple[str | None, str]]:
+    """The venue changes fired since the last look: (id, change)."""
+    fired = [call.args[0] for call in ledfx.events.fire_event.call_args_list]
+    ledfx.events.fire_event.reset_mock()
+    return [
+        (event.id, event.change)
+        for event in fired
+        if isinstance(event, ResourceChangedEvent) and event.resource is Resource.VENUE
+    ]
+
+
+def test_every_change_of_a_venue_fires_one_event(
+    mgr: VenueManager, ledfx: MagicMock
+) -> None:
+    light = VirtualIdStr("light")
+    _add_virtual(ledfx, light)
+    changed = [("stage", "changed")]
+
+    mgr.create(name="Stage", rows=1, cols=2)
+    assert _venue_events(ledfx) == changed
+    mgr.update("stage", name="Hall")
+    assert _venue_events(ledfx) == changed
+    mgr.update("stage", name="Hall")
+    assert _venue_events(ledfx) == []
+    mgr.add_virtual("stage", light)
+    assert _venue_events(ledfx) == changed
+    mgr.activate_override("stage", 1)
+    assert _venue_events(ledfx) == changed
+    mgr.activate_override("stage", 1)
+    assert _venue_events(ledfx) == []
+    mgr.clear_override("stage")
+    assert _venue_events(ledfx) == changed
+    mgr.clear_override("stage")
+    assert _venue_events(ledfx) == []
+    mgr.cleanup_virtual(light)
+    assert _venue_events(ledfx) == changed
+    mgr.delete("stage")
+    assert _venue_events(ledfx) == [("stage", "removed")]
+
+
+def test_the_active_pad_is_the_one_pressed_last(mgr: VenueManager) -> None:
+    mgr.create(name="Stage", rows=1, cols=2)
+    assert mgr.active_pad("stage") is None
+    mgr.activate_override("stage", 0)
+    mgr.activate_override("stage", 1)
+    assert mgr.active_pad("stage") == 1
+    # The lights keep the colour, so the pad is still on.
+    mgr.update("stage", color_pads=rainbow_pads(1, 1))
+    assert mgr.active_pad("stage") == 1
+    mgr.clear_override("stage")
+    assert mgr.active_pad("stage") is None
+
+    mgr.activate_override("stage", 0)
+    mgr.delete("stage")
+    mgr.create(name="Stage")
+    assert mgr.active_pad("stage") is None
+
+
+def test_an_id_from_a_long_name_leaves_room_for_a_number(mgr: VenueManager) -> None:
+    """v2 takes ids of at most 128 characters."""
+    ids = [mgr.create(name="a" * 200)[0] for _ in range(2)]
+    assert ids[0] != ids[1]
+    assert all(len(venue_id) <= 128 for venue_id in ids)
+
+
+def test_a_virtual_tells_when_its_override_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for core in running_core(monkeypatch):
+        bird = core.virtuals.get("dj bird")
+        core.events = MagicMock()
+        assert bird.color_override is None
+        for color in ("#ff0000", "#ff0000", None, None):
+            if color is None:
+                bird.clear_color_override()
+            else:
+                bird.set_color_override(color)
+            assert bird.color_override == color
+        fired = [call.args[0] for call in core.events.fire_event.call_args_list]
+        assert [(e.resource, e.id) for e in fired] == [
+            (Resource.VIRTUAL, "dj bird")
+        ] * 2

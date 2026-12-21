@@ -140,6 +140,8 @@ def _operation(
             no_schema: dict[str, object] = {}  # Binary: any bytes of that media type
             entry["content"] = {binary.media_type: no_schema}
         responses[str(code)] = entry
+    if spec.etag:
+        responses["304"] = {"description": HTTPStatus.NOT_MODIFIED.phrase}
     json_body = route.body_param is not None
     # 403: the origin policy answers before any route runs
     problems = {403, 500} | {error.status for error in spec.errors}
@@ -171,7 +173,10 @@ def _request_body(
         schema = _add_partial(route.patch_model, components)
     else:
         schema = schemas[(f"body:{route.operation_id}", "validation")]
-    return {"required": True, "content": {"application/json": {"schema": schema}}}
+    return {
+        "required": route.body_default is None,
+        "content": {"application/json": {"schema": schema}},
+    }
 
 
 def _add_partial(

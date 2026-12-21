@@ -154,6 +154,18 @@ def test_runtime_audio_hook_sees_the_coerced_int(
     assert results == [None, 1, 4, 4, 99, 1, 1, 1]
 
 
+@pytest.mark.parametrize("short", ["#ABC", "#abc", "#AbC"])
+def test_a_short_hex_colour_doubles_each_digit(short: str) -> None:
+    """As in CSS: #abc is #aabbcc."""
+    from ledfx.color import coerce_color, get_color_at_position, validate_color
+
+    assert coerce_color(short) == "#aabbcc"
+    assert validate_color(short) == "#aabbcc"
+    gradient = f"linear-gradient(90deg, {short} 0%, #fff 100%)"
+    assert get_color_at_position(gradient, 0.0) == "#aabbcc"
+    assert get_color_at_position(gradient, 1.0) == "#ffffff"
+
+
 def test_validate_color_takes_only_a_string() -> None:
     from ledfx.color import coerce_color, validate_color
 

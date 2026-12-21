@@ -112,7 +112,7 @@ async def test_head_on_a_get_route_answers_like_get_without_a_body(
 async def test_a_crash_is_a_500_without_the_exception_text(
     v2_client: Client, caplog: pytest.LogCaptureFixture
 ) -> None:
-    with caplog.at_level(logging.ERROR, logger="ledfx.api.v2.core.app"):
+    with caplog.at_level(logging.ERROR, logger="ledfx.api.v2.core.problem"):
         response = await v2_client.get("/api/v2/boom")
     assert response.status == 500
     text = await response.text()
@@ -126,7 +126,7 @@ async def test_a_crash_is_a_500_without_the_exception_text(
 async def test_a_validation_error_in_a_handler_is_a_logged_500(
     v2_client: Client, caplog: pytest.LogCaptureFixture
 ) -> None:
-    with caplog.at_level(logging.ERROR, logger="ledfx.api.v2.core.app"):
+    with caplog.at_level(logging.ERROR, logger="ledfx.api.v2.core.problem"):
         response = await v2_client.get("/api/v2/stored")
     assert response.status == 500
     problem = await response.json()
@@ -153,11 +153,8 @@ async def test_a_create_links_to_its_item(v2_client: Client) -> None:
 async def test_system_reports_the_api_versions(v2_client: Client) -> None:
     response = await v2_client.get("/api/v2/system")
     assert response.status == 200
-    assert await response.json() == {
-        "name": "LedFx Controller",
-        "version": PROJECT_VERSION,
-        "api_versions": ["v1", "v2"],
-    }
+    body = await response.json()
+    assert (body["version"], body["api_versions"]) == (PROJECT_VERSION, ["v1", "v2"])
 
 
 ORIGIN = "http://localhost:3000"  # a local origin the policy allows

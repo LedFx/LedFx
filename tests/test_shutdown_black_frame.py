@@ -18,7 +18,7 @@ from ledfx.devices import Device, DeviceManager
 from ledfx.effects import EffectRegistry
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, LedFxShutdownEvent
-from ledfx.utils import build_user_collections
+from ledfx.palette import Palette
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
@@ -40,7 +40,7 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     # The order LedFxCore.async_start builds them in.
     ledfx.devices = DeviceManager(ledfx, context_of_core(ledfx))
     ledfx.effects = EffectRegistry(ledfx)
-    ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
+    ledfx.palette = Palette(ledfx)
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     yield ledfx
     stop_virtuals(ledfx)
@@ -208,4 +208,18 @@ async def test_a_temporary_effect_that_fails_to_end_does_not_keep_the_lights_on(
     await run_listeners()
 
     assert frames and not frames[-1].any()
+    assert not virtual.active
+
+
+async def test_a_virtual_cannot_be_activated_once_ledfx_stops(
+    core: MagicMock,
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    virtual = red_strip(core)
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    with pytest.raises(RuntimeError, match="LedFx is stopping"):
+        virtual.activate()
+
     assert not virtual.active

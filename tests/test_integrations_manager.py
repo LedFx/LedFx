@@ -4,17 +4,20 @@ and owns the integrations' config."""
 import asyncio
 import copy
 from collections.abc import AsyncIterator
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+import ledfx.integrations as integrations_module
 from ledfx.api import RestEndpoint
 from ledfx.api.integration_qlc import QLCEndpoint
 from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.errors import NotFound, SafeMode
+from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.integrations import Integration, IntegrationManager
+from ledfx.integrations.qlc import WEBSOCKET_CLOSE_TIMEOUT
 from ledfx.integrations.spotify import Spotify
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode
@@ -62,8 +65,60 @@ async def test_close_all_connections_stops_only_the_active_ones(
 ) -> None:
     await integrations.close_all_connections()
 
-    running.deactivate.assert_awaited_once()
-    stopped.deactivate.assert_not_awaited()
+    running.deactivate_and_wait.assert_awaited_once()
+    stopped.deactivate_and_wait.assert_not_awaited()
+
+
+async def never_ends() -> None:
+    await asyncio.Event().wait()
+
+
+async def test_a_connection_slow_to_close_holds_up_no_other(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LedFx's stop cancels what is still closing: one that waited its turn
+    would stay connected after a restart."""
+    slow, other = integration(active=True), integration(active=True)
+    slow.deactivate_and_wait.side_effect = never_ends
+    manager = IntegrationManager(fake_ledfx())
+    monkeypatch.setattr(manager, "values", lambda: [slow, other])
+
+    closing = asyncio.create_task(manager.close_all_connections())
+    for _ in range(3):
+        await asyncio.sleep(0)
+    closing.cancel()
+
+    other.deactivate_and_wait.assert_awaited_once()
+
+
+async def test_a_connection_that_never_closes_is_given_up(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(integrations_module, "CLOSE_TIMEOUT", 0.01)
+    slow = integration(active=True)
+    slow.name = "desk"
+    slow.deactivate_and_wait.side_effect = never_ends
+    manager = IntegrationManager(fake_ledfx())
+    monkeypatch.setattr(manager, "values", lambda: [slow])
+
+    await asyncio.wait_for(manager.close_all_connections(), 1)
+
+    assert "desk did not close its connection" in caplog.text
+
+
+async def test_a_failing_close_stops_no_other(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    failing, other = integration(active=True), integration(active=True)
+    failing.name = "desk"
+    failing.deactivate_and_wait.side_effect = OSError("no route")
+    manager = IntegrationManager(fake_ledfx())
+    monkeypatch.setattr(manager, "values", lambda: [failing, other])
+
+    await manager.close_all_connections()
+
+    other.deactivate_and_wait.assert_awaited_once()
+    assert "desk failed to close its connection" in caplog.text
 
 
 # The v1 writes go through the IntegrationManager's commands: each is
@@ -148,6 +203,56 @@ async def test_update_keeps_the_stored_data_and_restarts_a_running_one(
         "party": {"name": "Party", "song1-0": ["song1", "Song One", 0]}
     }
     assert stored(core, "spotify").config == {"name": "Renamed"}
+
+
+@pytest.fixture
+def events(core: MagicMock) -> Events:
+    """The real event bus for core, with its integrations loaded again on it."""
+    core.events = Events(core)
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config(core.config.integrations)
+    return core.events
+
+
+@pytest.mark.parametrize("change", ["switched on", "updated", "added"])
+async def test_nothing_connects_once_ledfx_stops(
+    core: MagicMock, events: Events, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """LedFx still answers requests early in a stop. What they switch on is
+    stored for the next start; a connection opened now would outlive an in-place
+    restart."""
+    connect = AsyncMock()
+    monkeypatch.setattr(Spotify, "connect", connect)
+    integration_id = "spotify"
+    if change == "updated":
+        await core.integrations.set_active("spotify", True)
+        await asyncio.sleep(0)
+        connect.reset_mock()
+    events.fire_event(LedFxShutdownEvent())
+    if change == "added":
+        integration_id = core.integrations.add("spotify", {"name": "New"}).id
+    if change == "updated":
+        await core.integrations.update("spotify", {"name": "Renamed"})
+    else:
+        await core.integrations.set_active(integration_id, True)
+    for _ in range(3):
+        await asyncio.sleep(0)
+    connect.assert_not_awaited()
+    assert stored(core, integration_id).active
+
+
+async def test_a_replaced_or_deleted_qlc_listens_to_no_event(
+    core: MagicMock, events: Events
+) -> None:
+    await core.integrations.update("qlc", {"name": "QLC+", "port": 9998})
+    assert len(events._listeners[Event.EFFECT_SET]) == 1
+
+    await core.integrations.remove("qlc")
+    assert not events.has_listeners(Event.EFFECT_SET)
+
+
+def test_a_stop_waits_as_long_as_qlc_may_take_to_close() -> None:
+    assert integrations_module.CLOSE_TIMEOUT > WEBSOCKET_CLOSE_TIMEOUT
 
 
 async def test_remove_deletes_the_integration_and_its_entry(core: MagicMock) -> None:

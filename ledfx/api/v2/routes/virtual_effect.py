@@ -1,32 +1,26 @@
 """v2: a virtual's running effect and its effect history."""
 
-from pydantic import BaseModel
-
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.ids import VirtualIdParam
-from ledfx.api.v2.models.plugins import effect_state
+from ledfx.api.v2.models.plugins import (
+    TypeId,
+    checked_change,
+    checked_config,
+    effect_state,
+    registered_variant,
+)
 from ledfx.api.v2.models.virtuals import (
     EffectHistoryItem,
     EffectPatch,
     EffectPut,
-    TypeId,
-    checked_config,
     current_effect,
-    effect_variant,
+    shown_effect,
 )
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.errors import Conflict, ensure_writable
-from ledfx.virtuals import Virtual
+from ledfx.errors import ensure_writable
 
 router = Router(tag="virtuals")
-
-
-def _shown(virtual: Virtual) -> BaseModel:
-    state = current_effect(virtual)
-    if state is None:
-        raise Conflict(f"Virtual {virtual.id} has no active effect")
-    return state
 
 
 @router.get("/virtuals/{virtual_id}/effect")
@@ -55,7 +49,7 @@ async def set_effect(
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     ledfx.virtuals.get_or_raise(virtual_id)
-    variant = effect_variant(body.type)
+    variant = registered_variant("effect", body.type)
     config = None
     if body.config is not None:
         config = PluginConfig.model_validate(
@@ -64,7 +58,7 @@ async def set_effect(
     virtual = ledfx.virtuals.set_effect(
         virtual_id, body.type, config, fallback=body.fallback_s
     )
-    return _shown(virtual)
+    return shown_effect(virtual)
 
 
 @router.patch("/virtuals/{virtual_id}/effect")
@@ -80,15 +74,10 @@ async def update_effect(
     A restart keeps the virtual's pause state.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404, a 409 or a 422
-    type_id, config = ledfx.virtuals.running_effect(virtual_id)
-    variant = effect_variant(type_id)
-    stored = {
-        name: value
-        for name, value in config.as_dict(mode="json").items()
-        if name in variant.model_fields
-    }
-    patch = checked_config(variant, {**stored, **body.config}, body.config)
-    return _shown(
+    type_id, config = ledfx.virtuals.running_effect_as_stored(virtual_id)
+    variant = registered_variant("effect", type_id)
+    patch = checked_change(variant, config, body.config)
+    return shown_effect(
         ledfx.virtuals.patch_effect(
             virtual_id, PluginConfig.model_validate(patch), type_id=type_id
         )
@@ -106,7 +95,7 @@ async def randomize_effect(
     virtual_id: VirtualIdParam, ledfx: LedFxDep
 ) -> EffectHistoryItem:
     """Give the running effect random settings (brightness stays)."""
-    return _shown(ledfx.virtuals.randomize_effect(virtual_id))
+    return shown_effect(ledfx.virtuals.randomize_effect(virtual_id))
 
 
 @router.post("/virtuals/{virtual_id}/effect/reset")
@@ -117,7 +106,7 @@ async def reset_effect(
 
     The virtual keeps its pause state.
     """
-    return _shown(ledfx.virtuals.reset_effect(virtual_id))
+    return shown_effect(ledfx.virtuals.reset_effect(virtual_id))
 
 
 @router.get("/virtuals/{virtual_id}/effects")

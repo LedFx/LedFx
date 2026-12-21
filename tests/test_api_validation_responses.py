@@ -45,10 +45,11 @@ from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.effects import EffectRegistry
 from ledfx.integrations.spotify import Spotify
+from ledfx.palette import Palette
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
-from ledfx.utils import BaseRegistry, UserDefaultCollection
+from ledfx.utils import BaseRegistry
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
@@ -98,6 +99,7 @@ class _Virtual:
 
     def __init__(self, fail_activate: bool = False) -> None:
         self.id = "v1"
+        self.log_name = "v1"
         self._active = False
         self._fail_activate = fail_activate
         self._active_effect: object = None
@@ -287,16 +289,14 @@ async def test_a_body_that_is_not_an_object_is_rejected(body: object) -> None:
 
 
 async def test_colors_delete_still_takes_a_list() -> None:
-    ledfx = fake_ledfx()
-    user_colors = {"my_red": "#ff0000", "keep": "#00ff00"}
-    ledfx.colors = UserDefaultCollection(ledfx, "Colors", {}, user_colors)
-    ledfx.gradients = UserDefaultCollection(ledfx, "Gradients", {}, {})
+    ledfx = fake_ledfx({"user_colors": {"my_red": "#ff0000", "keep": "#00ff00"}})
+    ledfx.palette = Palette(ledfx)
     status, response = await _call(ColorEndpoint(ledfx), "DELETE", ["my_red"])
     assert status == 200 and response["status"] == "success"
-    assert user_colors == {"keep": "#00ff00"}
+    assert ledfx.config.user_colors == {"keep": "#00ff00"}
     _, response = await _call(ColorEndpoint(ledfx), "DELETE", {"keep": 1})
     assert _reason(response) == "Request body must be a JSON list of color names"
-    assert user_colors == {"keep": "#00ff00"}
+    assert ledfx.config.user_colors == {"keep": "#00ff00"}
 
 
 async def test_a_get_body_may_still_be_a_list() -> None:

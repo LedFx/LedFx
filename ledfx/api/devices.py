@@ -5,6 +5,8 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
+from ledfx.devices import OddReply
+from ledfx.errors import RefusedConfig
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,6 +77,14 @@ class DevicesEndpoint(RestEndpoint):
         except ValidationError as err:
             return await self.validation_error(err)
         except ValueError as msg:
+            # An odd reply of the device has always been told as a bad value.
+            if (
+                isinstance(msg, (OddReply, RefusedConfig))
+                and msg.bad_answer is not None
+            ):
+                return await self.validation_error(msg.bad_answer, reason=str(msg))
+            if isinstance(msg.__cause__, ValidationError):
+                return await self.validation_error(msg.__cause__)
             error_message = f"Error creating device: {msg}"
             _LOGGER.warning(error_message)
             return await self.invalid_request(error_message)

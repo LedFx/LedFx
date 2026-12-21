@@ -62,14 +62,12 @@ class DeviceLookup(Protocol):
         ...
 
 
-class ColorLookup(Protocol):
-    """The user colour collection's read-only lookup."""
+class PaletteLookup(Protocol):
+    """The Palette's read-only lookup."""
 
-    def get_all(
-        self, merged: bool = False
-    ) -> tuple[dict[str, str], dict[str, str]] | dict[str, str]:
-        """The built-in and the user colours by name: one dict when merged,
-        else the pair (built-in, user)."""
+    def colors_to_cycle_through(self) -> list[str]:
+        """The values of the user's own colours, or of the built-in ones when
+        there are none. Safe from any thread."""
         ...
 
 
@@ -154,6 +152,6 @@ class EffectHost(Protocol):
         ...
 
     @property
-    def colors(self) -> ColorLookup:
-        """The colour collection, for effects that cycle through it."""
+    def palette(self) -> PaletteLookup:
+        """The saved colours, for effects that cycle through them."""
         ...

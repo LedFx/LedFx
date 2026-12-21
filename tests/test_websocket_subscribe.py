@@ -557,6 +557,33 @@ async def test_wire_malformed_request_error_precedes_close(
     assert core.events._listeners == {}
 
 
+async def test_wire_broadcast_takes_half_an_emoji() -> None:
+    """A payload can hold a name that was cut in the middle of an emoji."""
+    core, connection = make_connection()
+    broadcasts: list[Event] = []
+    core.events.add_listener(broadcasts.append, Event.CLIENT_BROADCAST)
+    payload = {"name": "灯 \ud83d"}
+    async with wire_client(connection) as (socket, _finished):
+        assert (await socket.receive_json(timeout=2))["event_type"] == "client_id"
+        await socket.send_json({"id": 1, "type": "set_client_info", "data": {}})
+        await socket.receive_json(timeout=2)
+        await socket.send_json(
+            {
+                "id": 2,
+                "type": "broadcast",
+                "data": {
+                    "broadcast_type": "custom",
+                    "target": {"mode": "uuids", "uuids": [connection.uid]},
+                    "payload": payload,
+                },
+            }
+        )
+        reply = await socket.receive_json(timeout=2)
+        assert reply.get("event_type") == "broadcast_sent", reply
+    (broadcast,) = broadcasts
+    assert broadcast.to_dict()["payload"] == payload
+
+
 async def test_wire_close_code_tells_a_client_ledfx_is_restarting() -> None:
     """The web UI's client (Sockette) reconnects after 1012, but never after
     1000, 1001 or 1005."""

@@ -116,7 +116,7 @@ class LogSecHelper:
 
                 _LOGGER.warning(
                     "%s: %s: FPS %s Render avg:%.3f min:%.3f max:%.3f Cycle: %.3f Sleep: %.3f (ms)",
-                    virt.id,
+                    virt.log_name,
                     self.effect.name,
                     self.fps,
                     r_avg_ms,

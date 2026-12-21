@@ -1,5 +1,7 @@
-"""The MQTT scene set activates through the SceneManager, not its own copy of the logic."""
+"""What the plain MQTT integration publishes when it connects, and its scene set: that
+activates through the SceneManager, not its own copy of the logic."""
 
+import json
 import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -52,3 +54,21 @@ def test_mqtt_scene_set_with_a_name_instead_of_an_id_only_warns(
     activate.assert_not_called()
     (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert 'Scene "Plain" does not exist' in warning.getMessage()
+
+
+def test_scenes_and_virtuals_are_published_as_json() -> None:
+    config: dict[str, object] = {
+        "scenes": {"plain": {"name": "It's plain"}},
+        "virtuals": [{"id": "strip", "config": {"name": "Strip"}, "active": False}],
+    }
+    ledfx = fake_ledfx(config)
+    client = MagicMock()
+
+    MQTT(ledfx, MQTT.Config(topic="led"), False, None)._handle_connect(client)
+
+    published = dict(call.args for call in client.publish.call_args_list)
+    assert published["led/STAT"] == "online"
+    scenes = json.loads(published["led/SCENES"])
+    assert scenes["plain"]["name"] == "It's plain"
+    (virtual,) = json.loads(published["led/DEVICES"])
+    assert (virtual["id"], virtual["active"]) == ("strip", False)

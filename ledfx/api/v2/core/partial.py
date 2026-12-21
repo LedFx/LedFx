@@ -1,6 +1,5 @@
 """PATCH bodies: Partial[M] binds a Patch[M], the manager applies it."""
 
-import json
 import types
 from dataclasses import dataclass
 from typing import (
@@ -22,6 +21,7 @@ from ledfx.api.v2.core.problem import (
     validation_errors,
     validation_problem,
 )
+from ledfx.api.v2.core.stored import validate_stored
 from ledfx.configuration.fields import RUNTIME_CONTEXT
 
 M = TypeVar("M", bound=BaseModel)
@@ -108,17 +108,16 @@ class Patch(Generic[M]):
         # FromSource checks only the fields named here, like devices'
         # update_config: every key on a changed path.
         fields = frozenset(key for path in changed for key in path)
-        payload = json.dumps(merged)
         context = {**RUNTIME_CONTEXT, "fields": fields}
         try:
-            return self.model.model_validate_json(payload, strict=True, context=context)
+            return validate_stored(self.model, merged, context)
         except ValidationError as err:
             failure = self._error(err, changed)
             if failure.errors or view is None:
                 raise failure from None
         # Only unchanged stored fields failed M: they may break a bound.
         try:
-            kept = view.model_validate_json(payload, strict=True, context=context)
+            kept = validate_stored(view, merged, context)
         except ValidationError as err:
             raise self._error(err, changed) from None
         return self.model.model_construct(**dict(kept))

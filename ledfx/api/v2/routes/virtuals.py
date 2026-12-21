@@ -7,6 +7,7 @@ from ledfx.api.v2.models.ids import VirtualIdParam
 from ledfx.api.v2.models.virtuals import (
     Virtual,
     VirtualCreate,
+    VirtualSegment,
     VirtualUpdate,
     VirtualUpdateView,
 )
@@ -15,6 +16,11 @@ from ledfx.errors import ensure_writable
 from ledfx.virtuals import VirtualChanges
 
 router = Router(tag="virtuals")
+
+
+def _to_store(segments: list[VirtualSegment]) -> list[Segment]:
+    """A request's segments as the manager takes them."""
+    return [Segment(s.device_id, s.start, s.end, s.invert) for s in segments]
 
 
 @router.get("/virtuals")
@@ -29,11 +35,15 @@ async def create_virtual(body: VirtualCreate, ledfx: LedFxDep) -> Virtual:
 
     Its id is made from the name (lowercase, other characters as "-") and
     made unique with a numeric suffix; it is at most 128 characters, so a long
-    name is cut. The new virtual has no segments. A name another virtual
-    has, ignoring case and surrounding spaces, is a 409.
+    name is cut. A name another virtual has, ignoring case and surrounding
+    spaces, is a 409.
+
+    Without segments it has no pixels until a PATCH gives it some. Segments
+    are checked as a PATCH checks them. All or nothing: a 4xx means that no
+    virtual was made. The new virtual is inactive until an effect starts.
     """
     config = VirtualConfig.model_validate(body.config.model_dump())
-    return Virtual.of(ledfx.virtuals.add(config))
+    return Virtual.of(ledfx.virtuals.add(config, _to_store(body.segments)))
 
 
 @router.get("/virtuals/{virtual_id}")
@@ -64,11 +74,7 @@ async def update_virtual(
     )
     changed = {path[0] for path in body.changed}
     changes = VirtualChanges(
-        segments=(
-            [Segment(s.device_id, s.start, s.end, s.invert) for s in update.segments]
-            if "segments" in changed
-            else None
-        ),
+        segments=_to_store(update.segments) if "segments" in changed else None,
         config=(
             VirtualConfig.model_validate(update.config.model_dump())
             if "config" in changed

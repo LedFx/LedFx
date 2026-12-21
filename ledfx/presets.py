@@ -171,8 +171,8 @@ ledfx_presets: dict[str, dict[str, BuiltinPreset]] = {
     "spotlight": {
         "club-smooth": {
             "config": {
-                "center_color": "#FFFFFF",
-                "edge_color": "#4AA3FF",
+                "center_color": "#ffffff",
+                "edge_color": "#4aa3ff",
                 "fade_time": 0.45,
                 "gradient_speed": 0.18,
                 "max_active_spots": 34,
@@ -184,8 +184,8 @@ ledfx_presets: dict[str, dict[str, BuiltinPreset]] = {
         },
         "club-drop-max": {
             "config": {
-                "center_color": "#FFFFFF",
-                "edge_color": "#4AA3FF",
+                "center_color": "#ffffff",
+                "edge_color": "#4aa3ff",
                 "fade_time": 0.2,
                 "gradient_speed": 0.35,
                 "max_active_spots": 96,
@@ -197,8 +197,8 @@ ledfx_presets: dict[str, dict[str, BuiltinPreset]] = {
         },
         "small-spotlights": {
             "config": {
-                "center_color": "#FFFFFF",
-                "edge_color": "#4AA3FF",
+                "center_color": "#ffffff",
+                "edge_color": "#4aa3ff",
                 "fade_time": 0.15,
                 "gradient_speed": 0.12,
                 "max_active_spots": 128,
@@ -2213,7 +2213,7 @@ ledfx_presets: dict[str, dict[str, BuiltinPreset]] = {
                 "high_sensitivity": 0.1,
                 "lows_color": "#ffc800",
                 "lows_sensitivity": 0.1,
-                "mids_color": "yellow-acid",
+                "mids_color": "#a0ff00",
                 "mids_sensitivity": 0.05,
                 "mirror": True,
                 "raindrop_animation": "Ripple",

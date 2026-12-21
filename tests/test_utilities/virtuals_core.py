@@ -25,9 +25,10 @@ from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, VirtualRemovedEvent
+from ledfx.names import name_and_id
+from ledfx.palette import Palette
 from ledfx.preset_manager import PresetManager
 from ledfx.temporary_effects import TemporaryEffects
-from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import (
     core_device_frames,
@@ -51,6 +52,10 @@ class FakeDevice:
         self._active = False
         self.segments: list[tuple[str, int, int]] = []
         self.frames = 0
+
+    @property
+    def log_name(self) -> str:
+        return name_and_id(self.name, self.id)
 
     def is_active(self) -> bool:
         return self._active
@@ -131,7 +136,7 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
     )
     ledfx.effects = EffectRegistry(ledfx)
     give_audio_source(ledfx, MagicMock(spec=AudioAnalysisSource))
-    ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
+    ledfx.palette = Palette(ledfx)
     ledfx.presets = PresetManager(ledfx)
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     return ledfx

@@ -103,7 +103,7 @@ def test_failed_migration_enters_safe_mode(
 
     monkeypatch.setattr("ledfx.configuration.store.run_migrations", boom)
     store = ConfigStore.load(str(tmp_path))
-    assert store.error is not None and "step failed" in store.error
+    assert store.error is not None and "RuntimeError in" in store.error
     assert _backups(tmp_path, "VERSION")
     assert json.loads((tmp_path / "config.json").read_text())["devices"] == "broken"
 
@@ -174,6 +174,97 @@ def test_half_an_emoji_in_a_name_stops_no_save(tmp_path: Path) -> None:
     assert "灯" in (tmp_path / "config.json").read_text(encoding="utf-8")
     reloaded = ConfigStore.load(str(tmp_path)).data
     assert (reloaded.scenes["party"].name, reloaded.port) == (name, 9999)
+
+
+@pytest.mark.parametrize(
+    "holder",
+    [
+        {"audio": {"later": {HALF_AN_EMOJI: 1}}},
+        {
+            "devices": [
+                {
+                    "id": "d",
+                    "type": "dummy",
+                    "config": {"name": "D", "later": [{f"灯{HALF_AN_EMOJI}😀": "x"}]},
+                }
+            ]
+        },
+        {
+            "integrations": [
+                {
+                    "id": "q",
+                    "type": "mqtt",
+                    "config": {"name": "Q"},
+                    "data": [{HALF_AN_EMOJI: HALF_AN_EMOJI}],
+                }
+            ]
+        },
+        {
+            "scenes": {
+                "party": {
+                    "name": f"Party {HALF_AN_EMOJI}",
+                    "virtuals": {"v": {"config": {"later": {HALF_AN_EMOJI: 1}}}},
+                }
+            }
+        },
+    ],
+    ids=["audio", "device", "integration", "scene"],
+)
+def test_half_an_emoji_in_a_key_stops_no_save(
+    tmp_path: Path, holder: dict[str, object]
+) -> None:
+    """An unknown setting is kept as it is, whatever a client put in it."""
+    _write(tmp_path, {"schema_version": CURRENT_SCHEMA_VERSION, **holder})
+    store = ConfigStore.load(str(tmp_path))
+    before = store.data.model_dump()
+
+    store.data.port = 9999
+    assert store.save_now()
+
+    reloaded = ConfigStore.load(str(tmp_path)).data
+    assert reloaded.model_dump() == {**before, "port": 9999}
+    assert store.quarantined == 0
+
+
+@pytest.mark.parametrize(
+    ("holder", "path"),
+    [
+        ({"lifx_broadcast_address": HALF_AN_EMOJI}, "lifx_broadcast_address"),
+        (
+            {
+                "venues": {
+                    "hall": {
+                        "name": "Hall",
+                        "color_pads": {"pads": [{"color": HALF_AN_EMOJI}]},
+                    }
+                }
+            },
+            "venues.hall.color_pads.pads.0.color",
+        ),
+        (
+            {
+                "venues": {
+                    "hall": {
+                        "name": "Hall",
+                        "color_pads": {"pads": [{"gradient": HALF_AN_EMOJI}]},
+                    }
+                }
+            },
+            "venues.hall.color_pads.pads.0.gradient",
+        ),
+    ],
+    ids=["address", "colour", "gradient"],
+)
+def test_a_refused_value_with_half_an_emoji_is_quarantined(
+    tmp_path: Path, holder: dict[str, object], path: str
+) -> None:
+    """The validator's message quotes it, and pydantic can't pass that on."""
+    _write(tmp_path, {"schema_version": CURRENT_SCHEMA_VERSION, **holder})
+    store = ConfigStore.load(str(tmp_path))
+    assert store.error is None
+    [line] = (tmp_path / QUARANTINE_FILE_NAME).read_text(encoding="utf-8").splitlines()
+    record = json.loads(line)
+    assert (record["path"], record["value"]) == (path, HALF_AN_EMOJI)
 
 
 def test_unwritable_quarantine_and_backup_never_overwrites(
@@ -503,6 +594,26 @@ def test_a_config_that_2_1_9_wrote_is_migrated_whatever_its_version(
     # The file is this release's again, so the next start migrates nothing.
     ConfigStore.load(str(tmp_path))
     assert len(_backups(tmp_path, "VERSION")) == 1
+
+
+def test_a_key_of_the_config_forges_no_line_of_the_log(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An imported file can come from anyone."""
+    (tmp_path / "config.json").write_text(
+        json.dumps(
+            {
+                "schema_version": CURRENT_SCHEMA_VERSION,
+                "playlists": {"a\n[ERROR] forged": 5, "né": 5},
+            }
+        )
+    )
+
+    ConfigStore.load(str(tmp_path))
+
+    assert "Quarantined invalid config at playlists.a\\n[ERROR] forged" in caplog.text
+    assert "Quarantined invalid config at playlists.né" in caplog.text
+    assert "\n[ERROR]" not in caplog.text
 
 
 def test_legacy_spotify_triggers_load_without_quarantine(tmp_path: Path) -> None:

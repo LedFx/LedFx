@@ -52,6 +52,8 @@ class AdalightOutput:
 class AdalightDevice(SerialDevice[AdalightOutput]):
     """Adalight device support"""
 
+    NAME = "Adalight"
+
     class Config(SerialDevice.Config):
         pixel_count: int = Field(
             1,

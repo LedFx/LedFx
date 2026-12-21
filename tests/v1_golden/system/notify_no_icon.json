@@ -1,0 +1,14 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/notify",
+      {
+        "title": "Hello",
+        "text": "world"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  }
+]

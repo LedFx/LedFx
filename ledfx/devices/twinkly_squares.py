@@ -101,7 +101,7 @@ class TwinklyOutput:
         UDP socket even if the device does not answer: a reopen binds the
         same port. Blocking HTTP: run it in the executor."""
         try:
-            set_mode(self.ctrl, "movie")
+            leave_real_time(self.ctrl)
         finally:
             if self.frames_started:
                 self.ctrl.udpclient.close()
@@ -135,11 +135,19 @@ def start_real_time(destination: str) -> xled.HighControlInterface:
     return ctrl
 
 
+def leave_real_time(ctrl: xled.HighControlInterface) -> None:
+    """Back to the device's own effects. Blocking HTTP: run it in the
+    executor. Raises an OSError if the device refuses."""
+    set_mode(ctrl, "movie")
+
+
 class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
     """Twinkly Squares device support. Its layout is read from the device
     before each connect (_prepare_at), and gives the pixel count.
     Frames go over UDP: a send that fails shows the device offline, and
     the output keeps sending (ConnectionlessOutput)."""
+
+    NAME = "Twinkly Squares"
 
     class Config(NetworkedDevice.Config):
         panel_count: int = Field(
@@ -231,7 +239,9 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         if layout is None:
             raise OutputNotReady("its layout has not been read")
         try:
-            ctrl = await self._run_blocking(start_real_time, str(destination))
+            ctrl = await self._run_blocking(
+                start_real_time, str(destination), discard=leave_real_time
+            )
         except (OSError, ValueError) as error:
             raise OutputNotReady(f"could not start real-time mode: {error}") from error
         return ConnectionlessOutput(

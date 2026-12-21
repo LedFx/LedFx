@@ -75,7 +75,7 @@ By turning on Jitter, a random adjustment to the scene time can be applied accor
 
 ![shake](/_static/settings/playlists/jitter.png)
 
-To commit changes, just hit **CREATE** for a new playlist or **SAVE** if you are editing.
+To commit changes, just hit **CREATE** for a new playlist or **SAVE** if you are editing. If the playlist is playing, the changes count at once: the current scene plays on if it is still in the list, otherwise the next one starts. A playlist without scenes plays all of them.
 
 ### Playlist Widget
 
