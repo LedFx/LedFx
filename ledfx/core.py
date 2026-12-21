@@ -12,6 +12,7 @@ from typing import ClassVar
 
 from audio_hotplug import create_monitor
 
+from ledfx.api.schema import schema_models
 from ledfx.assets import Assets, AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.client_log import ClientLog
@@ -19,6 +20,7 @@ from ledfx.configuration.fields import register_enum_source
 from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
+from ledfx.configuration.schema import generate_schemas
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
@@ -620,6 +622,12 @@ class LedFxCore:
         self.silence_scene = SilenceSceneController(self)
         self.audio_service.attach_silence_observer(self.silence_scene)
         self.palette = Palette(self)
+        # Generated on the loop, the settings schemas held up the first GET
+        # /api/schema. Pydantic builds a model on first use; a build here and
+        # one on the loop at the same moment is a case it allows for.
+        schemas_generated = self.loop.run_in_executor(
+            self.thread_executor, generate_schemas, schema_models(self)
+        )
 
         # Now Playing drives virtuals through the manager, so it starts once
         # virtuals, effects and gradients exist (Sendspin may push metadata
@@ -665,6 +673,8 @@ class LedFxCore:
 
         start_on_loop(self.loop, self.integrations.activate_integrations())
 
+        # The schemas stay too.
+        await schemas_generated
         freeze_what_stays()
 
         if self.ci_testing:
