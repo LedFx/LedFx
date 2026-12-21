@@ -57,6 +57,7 @@ async def test_unknown_device_is_named_in_the_reason() -> None:
 async def test_device_post_reports_the_global_pause() -> None:
     ledfx = fake_ledfx()
     ledfx.devices.get.return_value = MagicMock(type="dummy")
+    ledfx.devices.refresh_address = AsyncMock()
     # A stand-in with the VirtualManager class's surface: only its public paused
     # property gives the answer; its private _paused reads as a Mock.
     ledfx.virtuals = MagicMock(spec=VirtualManager)
