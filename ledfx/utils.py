@@ -58,9 +58,11 @@ from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
     build_browser_request,
+    error_for_log,
     is_allowed_image_extension,
     resolve_safe_path_in_directory,
     safe_urlopen,
+    url_for_log,
     validate_image_mime_type,
     validate_local_path,
     validate_pil_image,
@@ -1201,24 +1203,27 @@ def _validate_and_open_image(
 
     Args:
         resolved_path: Absolute path to the image file
-        original_path: Original path for error messages
+        original_path: Original path for log messages
         check_size: Whether to check file size limits
 
     Returns:
         PIL Image object or None if validation fails
     """
+    # A mistyped URL is looked up as a file too.
+    shown_path = url_for_log(original_path)
+
     # Check file exists
     if not os.path.exists(resolved_path):
-        _LOGGER.warning("File not found: %s", original_path)
+        _LOGGER.warning("File not found: %s", shown_path)
         return None
 
     if not os.path.isfile(resolved_path):
-        _LOGGER.warning("Path is not a file: %s", original_path)
+        _LOGGER.warning("Path is not a file: %s", shown_path)
         return None
 
     # Validate extension
     if not is_allowed_image_extension(resolved_path):
-        _LOGGER.warning("Invalid image extension: %s", original_path)
+        _LOGGER.warning("Invalid image extension: %s", shown_path)
         return None
 
     # Check file size
@@ -1234,19 +1239,19 @@ def _validate_and_open_image(
 
     # Validate MIME type
     if not validate_image_mime_type(resolved_path):
-        _LOGGER.warning("Invalid image MIME type: %s", original_path)
+        _LOGGER.warning("Invalid image MIME type: %s", shown_path)
         return None
 
     # Open the image
     try:
         gif = Image.open(resolved_path)
     except Exception as e:  # noqa: BLE001
-        _LOGGER.warning("Failed to open image: %s : %s", original_path, e)
+        _LOGGER.warning("Failed to open image: %s : %s", shown_path, error_for_log(e))
         return None
 
     # Validate PIL format and dimensions
     if not validate_pil_image(gif):
-        _LOGGER.warning("Invalid PIL format or dimensions: %s", original_path)
+        _LOGGER.warning("Invalid PIL format or dimensions: %s", shown_path)
         gif.close()
         return None
 
@@ -1335,14 +1340,14 @@ def open_gif(
                         else:
                             _LOGGER.warning(
                                 "Cached GIF failed validation, re-downloading: %s",
-                                gif_path,
+                                url_for_log(gif_path),
                             )
                             # Delete corrupt cache entry and fall through to download
                             _image_cache.delete(gif_path)
                     except Exception as e:  # noqa: BLE001
                         _LOGGER.warning(
                             "Error reading cached GIF, re-downloading: %s : %s",
-                            gif_path,
+                            url_for_log(gif_path),
                             e,
                         )
                         # Delete corrupt cache entry and fall through to download
@@ -1350,14 +1355,18 @@ def open_gif(
 
             # Validate extension
             if not is_allowed_image_extension(gif_path):
-                _LOGGER.warning("URL has invalid image extension: %s", gif_path)
+                _LOGGER.warning(
+                    "URL has invalid image extension: %s", url_for_log(gif_path)
+                )
                 return None
 
             # Validate URL safety (SSRF protection)
             is_safe, error_msg = validate_url_safety(gif_path)
             if not is_safe:
                 _LOGGER.warning(
-                    "URL blocked for security: %s - %s", gif_path, error_msg
+                    "URL blocked for security: %s - %s",
+                    url_for_log(gif_path),
+                    error_msg,
                 )
                 return None
 
@@ -1391,7 +1400,9 @@ def open_gif(
 
                 # Validate PIL format and dimensions
                 if not validate_pil_image(gif):
-                    _LOGGER.warning("Invalid PIL format or dimensions: %s", gif_path)
+                    _LOGGER.warning(
+                        "Invalid PIL format or dimensions: %s", url_for_log(gif_path)
+                    )
                     return None
 
                 # Protect against single frame image like png, jpg
@@ -1411,9 +1422,7 @@ def open_gif(
             # Allow single-letter schemes (Windows drive letters like C:)
             if parsed.scheme and len(parsed.scheme) > 1:
                 _LOGGER.warning(
-                    "Invalid URL scheme '%s' for local file: %s",
-                    parsed.scheme,
-                    gif_path,
+                    "Invalid URL scheme for local file: %s", url_for_log(gif_path)
                 )
                 return None
 
@@ -1442,7 +1451,7 @@ def open_gif(
                 if not is_valid:
                     _LOGGER.warning(
                         "Path traversal blocked or path outside config directory: %s",
-                        gif_path,
+                        url_for_log(gif_path),
                     )
                     return None
 
@@ -1453,13 +1462,17 @@ def open_gif(
                 return gif if gif else None
 
     except urllib.error.HTTPError as e:
-        _LOGGER.warning("HTTP error fetching %s: %s %s", gif_path, e.code, e.reason)
+        _LOGGER.warning(
+            "HTTP error fetching %s: %s %s", url_for_log(gif_path), e.code, e.reason
+        )
         return None
     except urllib.error.URLError as e:
-        _LOGGER.warning("URL error fetching %s: %s", gif_path, e.reason)
+        _LOGGER.warning("URL error fetching %s: %s", url_for_log(gif_path), e.reason)
         return None
     except Exception as e:  # noqa: BLE001
-        _LOGGER.warning("Failed to open gif: %s : %s", gif_path, e)
+        _LOGGER.warning(
+            "Failed to open gif: %s : %s", url_for_log(gif_path), error_for_log(e)
+        )
         return None
 
 
@@ -1522,14 +1535,14 @@ def open_image(image_path, force_refresh=False, config_dir=None):
                         else:
                             _LOGGER.warning(
                                 "Cached image failed validation, re-downloading: %s",
-                                image_path,
+                                url_for_log(image_path),
                             )
                             # Delete corrupt cache entry and fall through to download
                             _image_cache.delete(image_path)
                     except Exception as e:  # noqa: BLE001
                         _LOGGER.warning(
                             "Error reading cached image, re-downloading: %s : %s",
-                            image_path,
+                            url_for_log(image_path),
                             e,
                         )
                         # Delete corrupt cache entry and fall through to download
@@ -1537,14 +1550,18 @@ def open_image(image_path, force_refresh=False, config_dir=None):
 
             # Validate extension
             if not is_allowed_image_extension(image_path):
-                _LOGGER.warning("URL has invalid image extension: %s", image_path)
+                _LOGGER.warning(
+                    "URL has invalid image extension: %s", url_for_log(image_path)
+                )
                 return None
 
             # Validate URL safety (SSRF protection)
             is_safe, error_msg = validate_url_safety(image_path)
             if not is_safe:
                 _LOGGER.warning(
-                    "URL blocked for security: %s - %s", image_path, error_msg
+                    "URL blocked for security: %s - %s",
+                    url_for_log(image_path),
+                    error_msg,
                 )
                 return None
 
@@ -1578,7 +1595,9 @@ def open_image(image_path, force_refresh=False, config_dir=None):
 
                 # Validate PIL format and dimensions
                 if not validate_pil_image(image):
-                    _LOGGER.warning("Invalid PIL format or dimensions: %s", image_path)
+                    _LOGGER.warning(
+                        "Invalid PIL format or dimensions: %s", url_for_log(image_path)
+                    )
                     return None
 
                 # Cache the downloaded image
@@ -1596,9 +1615,7 @@ def open_image(image_path, force_refresh=False, config_dir=None):
             # Allow single-letter schemes (Windows drive letters like C:)
             if parsed.scheme and len(parsed.scheme) > 1:
                 _LOGGER.warning(
-                    "Invalid URL scheme '%s' for local file: %s",
-                    parsed.scheme,
-                    image_path,
+                    "Invalid URL scheme for local file: %s", url_for_log(image_path)
                 )
                 return None
 
@@ -1629,7 +1646,7 @@ def open_image(image_path, force_refresh=False, config_dir=None):
                 if not is_valid:
                     _LOGGER.warning(
                         "Path traversal blocked or path outside config directory: %s",
-                        image_path,
+                        url_for_log(image_path),
                     )
                     return None
 
@@ -1640,13 +1657,17 @@ def open_image(image_path, force_refresh=False, config_dir=None):
                 return image if image else None
 
     except urllib.error.HTTPError as e:
-        _LOGGER.warning("HTTP error fetching %s: %s %s", image_path, e.code, e.reason)
+        _LOGGER.warning(
+            "HTTP error fetching %s: %s %s", url_for_log(image_path), e.code, e.reason
+        )
         return None
     except urllib.error.URLError as e:
-        _LOGGER.warning("URL error fetching %s: %s", image_path, e.reason)
+        _LOGGER.warning("URL error fetching %s: %s", url_for_log(image_path), e.reason)
         return None
     except Exception as e:  # noqa: BLE001
-        _LOGGER.warning("Failed to open image: %s : %s", image_path, e)
+        _LOGGER.warning(
+            "Failed to open image: %s : %s", url_for_log(image_path), error_for_log(e)
+        )
         return None
 
 

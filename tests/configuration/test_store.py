@@ -103,7 +103,7 @@ def test_failed_migration_enters_safe_mode(
 
     monkeypatch.setattr("ledfx.configuration.store.run_migrations", boom)
     store = ConfigStore.load(str(tmp_path))
-    assert store.error is not None and "step failed" in store.error
+    assert store.error is not None and "RuntimeError in" in store.error
     assert _backups(tmp_path, "VERSION")
     assert json.loads((tmp_path / "config.json").read_text())["devices"] == "broken"
 
@@ -503,6 +503,26 @@ def test_a_config_that_2_1_9_wrote_is_migrated_whatever_its_version(
     # The file is this release's again, so the next start migrates nothing.
     ConfigStore.load(str(tmp_path))
     assert len(_backups(tmp_path, "VERSION")) == 1
+
+
+def test_a_key_of_the_config_forges_no_line_of_the_log(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An imported file can come from anyone."""
+    (tmp_path / "config.json").write_text(
+        json.dumps(
+            {
+                "schema_version": CURRENT_SCHEMA_VERSION,
+                "playlists": {"a\n[ERROR] forged": 5, "né": 5},
+            }
+        )
+    )
+
+    ConfigStore.load(str(tmp_path))
+
+    assert "Quarantined invalid config at playlists.a\\n[ERROR] forged" in caplog.text
+    assert "Quarantined invalid config at playlists.né" in caplog.text
+    assert "\n[ERROR]" not in caplog.text
 
 
 def test_legacy_spotify_triggers_load_without_quarantine(tmp_path: Path) -> None:

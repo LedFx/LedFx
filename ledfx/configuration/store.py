@@ -20,6 +20,7 @@ from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     run_migrations,
     schema_version_on_disk,
+    where_it_failed,
 )
 from ledfx.configuration.migrations.new_ids import recovery_with_new_ids
 from ledfx.configuration.migrations.report import MigrationReport
@@ -225,10 +226,9 @@ class ConfigStore:
             backup_failed = backup is None
             try:
                 raw = run_migrations(raw, version, report)
-            except Exception as err:  # nothing may reach disk after a failed migration
-                _LOGGER.exception("Config migration failed.")
+            except Exception as err:  # noqa: BLE001 - nothing may reach disk after a failed migration
                 store._enter_safe_mode(
-                    None, f"config.json could not be migrated: {err}"
+                    None, f"config.json could not be migrated: {where_it_failed(err)}"
                 )
                 return store
             migrated = True
@@ -313,7 +313,9 @@ class ConfigStore:
         return backup_config_file(self.config_dir, reason)
 
     def quarantine(self, path: str, value: object, errors: list[str]) -> None:
-        _LOGGER.warning("Quarantined invalid config at %s: %s", path, "; ".join(errors))
+        found = f"{path}: {'; '.join(errors)}"
+        # Both name keys, which can hold a line break; repr escapes it.
+        _LOGGER.warning("Quarantined invalid config at %s", repr(found)[1:-1])
         record = {
             "time": datetime.datetime.now().astimezone().isoformat(),
             "path": path,

@@ -31,6 +31,7 @@ from ledfx.loop_thread import (
     apply_if_current,
     start_on_loop,
 )
+from ledfx.utilities.security_utils import url_for_log
 from ledfx.utils import open_gif
 
 if TYPE_CHECKING:
@@ -101,7 +102,9 @@ def _load_location_or_fallback(
         try:
             return LoadedImage(_read_into_memory(opened), is_fallback=False)
         except OSError as error:
-            _LOGGER.warning("Could not read the image %r: %s", location, error)
+            _LOGGER.warning(
+                "Could not read the image %r: %s", url_for_log(location), error
+            )
     return LoadedImage(_read_into_memory(Image.open(fallback_path)), is_fallback=True)
 
 
@@ -200,5 +203,5 @@ class ImageAsset:
         self._owner.image_loaded(loaded)
 
     def _report_failure(self, location: str, error: OSError) -> None:
-        _LOGGER.warning("Could not load the image %r: %s", location, error)
+        _LOGGER.warning("Could not load the image %r: %s", url_for_log(location), error)
         self._location_failed = True

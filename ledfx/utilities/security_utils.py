@@ -12,6 +12,7 @@ import ipaddress
 import logging
 import mimetypes
 import os
+import re
 import socket
 import urllib.parse
 import urllib.request
@@ -20,6 +21,96 @@ from functools import partial
 from PIL import Image
 
 _LOGGER = logging.getLogger(__name__)
+
+
+# The drive of a Windows path, which looks like the scheme of a URL.
+_DRIVE = re.compile(r"[A-Za-z]:[\\/]")
+
+
+def url_for_log(location: str) -> str:
+    """A URL without its login, parameters, query and fragment, which can hold
+    an access token. A path is returned as it is, but for what would be a login
+    or query if it were a URL without its scheme.
+
+    An @ after the host can end a login too, as people mistype addresses, so
+    what stands before it goes as well."""
+    text = location.strip()
+    try:
+        parsed = urllib.parse.urlsplit(text)
+        _ = parsed.port  # raises for a port that isn't one
+    except ValueError:
+        return "<url>"
+    before_at = text.rpartition("@")[0]
+    login_without_scheme = ":" in before_at and not _DRIVE.match(text)
+    if not parsed.netloc and len(parsed.scheme) < 2 and not login_without_scheme:
+        return _path_for_log(location)
+    path, _, parameters = parsed.path.partition(";")
+    if "@" in parameters + parsed.query + parsed.fragment:
+        return "<url>"  # the end of a login, or a part of a token
+    if "@" in path:
+        start = f"{parsed.scheme}://" if parsed.netloc else ""
+        return f"{start}<...>{path.rpartition('@')[2]}"
+    host = parsed.netloc.rpartition("@")[2]
+    return urllib.parse.urlunsplit((parsed.scheme, host, path, "", ""))
+
+
+def _path_for_log(path: str) -> str:
+    before_query, _, query = path.partition("?")
+    if "=" in query:
+        path = before_query
+    first, slash, rest = path.partition("/")
+    if slash and "@" in first:
+        return f"<...>{first.rpartition('@')[2]}/{rest}"
+    return path
+
+
+# From the // of a URL to the next one in its path, or to a space.
+_FROM_THE_SLASHES = re.compile(r"//+(?:(?!//)[^\s?#;])*(?:[?#;]\S*)?")
+_CLOSING = "\"'`<>()[]{},.:;!"
+
+
+def without_url_secrets(text: str) -> str:
+    """text without the login, parameters, query and fragment of each URL in it.
+    For a finished text of whatever origin: libraries log URLs, and quote them in
+    their errors.
+
+    It is a second net, and not complete. It misses a URL that is escaped or
+    percent-encoded, and a login or query with a raw space in it. A key
+    in the path stays too, as in the URLs of a Hue bridge and a Nanoleaf. So LedFx
+    never logs those, passes its own through url_for_log, and keeps urllib3, which
+    logs each path at DEBUG, at WARNING (setup_logging)."""
+    return _FROM_THE_SLASHES.sub(_without_secrets, text) if "//" in text else text
+
+
+def _without_secrets(url: re.Match[str]) -> str:
+    text = url[0]
+    shown = re.split("[?#;]", text, maxsplit=1)[0]
+    hidden = text[len(shown) :]
+    after_slashes = shown.lstrip("/")
+    slashes = shown[: len(shown) - len(after_slashes)]
+    authority, slash, path = after_slashes.partition("/")
+    host = authority.rpartition("@")[2]
+    if not slash and "@" in hidden.partition("/")[0]:
+        host = "<...>"  # the end of a login, or a part of a token
+    if ":" in authority and "@" not in authority and "@" in path:
+        # What looks like the port may be the start of a password with a / in it.
+        host, slash, path = "<...>", "", path.rpartition("@")[2]
+    # A quote or bracket can be a part of the query, so all of it goes up to the
+    # space, but for the ones that close it.
+    closing = hidden[len(hidden.rstrip(_CLOSING)) :]
+    return f"{slashes}{host}{slash}{path}{closing}"
+
+
+def error_for_log(error: Exception) -> str:
+    """An error's text, without the file it is about: that can be a mistyped URL,
+    and url_for_log names it. Only its type when the text quotes a part of a URL
+    that can't be told from other text."""
+    if isinstance(error, http.client.InvalidURL):
+        return type(error).__name__
+    if isinstance(error, OSError) and error.filename and error.strerror:
+        return error.strerror
+    return str(error)
+
 
 # =============================================================================
 # Image File Type Constants
@@ -215,7 +306,11 @@ def resolve_safe_path_in_directory(
         return True, resolved_path, None
 
     except (ValueError, OSError) as e:
-        _LOGGER.warning("Path resolution failed for '%s': %s", relative_path, e)
+        _LOGGER.warning(
+            "Path resolution failed for '%s': %s",
+            url_for_log(relative_path),
+            error_for_log(e),
+        )
         return False, None, f"Invalid path: {e}"
 
 
@@ -255,12 +350,14 @@ def validate_local_path(
 
         _LOGGER.warning(
             "Path traversal attempt blocked: %s is outside allowed directories",
-            file_path,
+            url_for_log(file_path),
         )
         return False, None
 
     except (ValueError, OSError) as e:
-        _LOGGER.warning("Invalid path rejected: %s : %s", file_path, e)
+        _LOGGER.warning(
+            "Invalid path rejected: %s : %s", url_for_log(file_path), error_for_log(e)
+        )
         return False, None
 
 
@@ -382,7 +479,8 @@ def validate_url_safety(url: str, allow_private: bool = False) -> tuple[bool, st
         return True, ""
 
     except Exception as e:  # noqa: BLE001
-        return False, f"URL validation error: {e}"
+        # Its text quotes a port that isn't one, which can be a password's start.
+        return False, f"URL validation error: {type(e).__name__}"
 
 
 def _create_validated_connection(

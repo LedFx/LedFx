@@ -8,6 +8,7 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
+from ledfx.utilities.security_utils import url_for_log
 from ledfx.utils import get_image_cache, open_image
 
 _LOGGER = logging.getLogger(__name__)
@@ -75,7 +76,7 @@ class CacheRefreshEndpoint(RestEndpoint):
             deleted = cache.delete(url)
 
             # Immediately re-download and cache (force_refresh=True bypasses cache check)
-            _LOGGER.info("Actively refreshing cached URL: %s", url)
+            _LOGGER.info("Actively refreshing cached URL: %s", url_for_log(url))
             image = await asyncio.to_thread(
                 open_image, url, force_refresh=True, config_dir=self._ledfx.config_dir
             )
