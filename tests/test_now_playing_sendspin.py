@@ -395,6 +395,67 @@ def test_streamed_album_gradient(
         assert apply.call_count == 2
 
 
+@pytest.mark.parametrize("first_url", [None, "https://example.com/a.jpg"])
+@pytest.mark.parametrize("sends_empty_url", [False, True])
+async def test_streamed_cover_stays_until_the_channel_replaces_it(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    tmp_path: Path,
+    first_url: str | None,
+    sends_empty_url: bool,
+) -> None:
+    """Tracks of one album share one frame: the server does not send it again."""
+    ledfx.config_dir = str(tmp_path)
+    service = ledfx.now_playing
+
+    async def stream_cover(color: str) -> bytes:
+        image = Image.new("RGB", (64, 64), color)
+        image.paste("white", (0, 0, 32, 64))
+        buf = io.BytesIO()
+        image.save(buf, format="PNG")
+        provider.on_artwork(0, buf.getvalue())
+        assert provider._worker
+        await provider._worker
+        return buf.getvalue()
+
+    def next_track(title: str) -> None:
+        metadata = _SessionUpdateMetadata(title=title)
+        if sends_empty_url:
+            metadata.artwork_url = None
+        provider.on_metadata(_ServerStatePayload(metadata))
+
+    with patch.object(service, "_download_image") as download:
+        provider.on_metadata(
+            _ServerStatePayload(
+                _SessionUpdateMetadata(title="A", album="X", artwork_url=first_url)
+            )
+        )
+        shared = await stream_cover("red")
+        state = service.get_current()
+        cover, gradient = state.artwork, state.current_gradient
+        assert cover and cover.cache_key and gradient
+        ledfx.events.fired.clear()
+
+        for title in ("B", "C", "D"):
+            next_track(title)
+            assert state.metadata and state.metadata.title == title
+            assert state.artwork is cover
+            assert state.current_gradient == gradient
+            assert provider._fallback is None
+        assert Path(cover.cache_key).read_bytes() == shared
+        assert not any(
+            e.event_type
+            in (Event.NOW_PLAYING_ARTWORK_CHANGED, Event.NOW_PLAYING_GRADIENT_CHANGED)
+            for e in ledfx.events.fired
+        )
+
+        replacement = await stream_cover("blue")
+        assert state.artwork is not cover
+        assert Path(cover.cache_key).read_bytes() == replacement
+        assert state.current_gradient != gradient
+        download.assert_not_called()
+
+
 @pytest.mark.parametrize("reset", ["empty", "track"])
 async def test_streamed_art_supersedes_pending_url(
     provider: SendspinNowPlayingProvider,
