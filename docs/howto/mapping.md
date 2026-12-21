@@ -60,22 +60,28 @@ In the **Pan** tab, zoom with the mouse wheel and move the grid by dragging it.
 ![The Assign Pixel dialog, set to place LEDs 0 to 19 of the ceiling strip as a snake](/_static/howto/mapping/assign.png)
 
 The first word of a **Fill Direction** (**Right**, **Down**) is the way the run goes,
-and the second is where it continues at the edge of the grid. **Linear** starts every line from the same
-side. **Snake** turns around at the end of each line, like a strip that is folded back
-and forth.
+and the second is where it continues at the edge of the grid. **Linear** starts every
+line from the same side. **Snake** turns around at the end of each line, like a strip
+that is folded back and forth.
 
 Here LEDs 0 to 19 start in row 2, column 3, with **Snake Right Down**. The run reaches
 the edge at LED 12, goes down a row and comes back:
 
 ![LEDs 0 to 12 go right along row 2, and LEDs 13 to 19 come back along row 3](/_static/howto/mapping/mapped.png)
 
-Repeat this for the other LEDs and devices.
+Repeat this for the other LEDs and devices. A run replaces the LEDs that are already on
+its cells. A **Snake** also mirrors every second line from its start to the edge of the
+grid, with all LEDs on it, even beyond the end of the run. So look over the whole grid
+before you click **Save Changes**.
 
 ## Change the map
 
 Right-click a cell that has an LED to edit it, to move it, or to clear it. A run that
 you placed together is a group, which you can move or clear as a whole. The **Move
 Pixel** and **Move Group** tabs let you drag LEDs to another place.
+
+Groups change when you open the editor again: each line of a snake is then a group of
+its own, and a run that goes up or down falls apart into single LEDs.
 
 To come back to the editor later, open the arrow menu on the virtual's card on the
 **Devices** page and select **Edit Virtual**.
