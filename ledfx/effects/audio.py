@@ -2592,17 +2592,16 @@ class AudioReactiveEffect(Effect):
 
     @cached_property
     def _melbank_min_idx(self):
+        frequencies = self.audio.melbanks.melbank_processors[
+            self._selected_melbank
+        ].melbank_frequencies
         return next(
             (
                 idx
-                for idx, freq in enumerate(
-                    self.audio.melbanks.melbank_processors[
-                        self._selected_melbank
-                    ].melbank_frequencies
-                )
+                for idx, freq in enumerate(frequencies)
                 if freq >= self._virtual.frequency_range.min
             ),
-            0,  # Default to 0 if no frequency >= min
+            len(frequencies) - 1,  # none reaches that high: the top band is nearest
         )
 
     @cached_property
