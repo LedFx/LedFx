@@ -59,6 +59,10 @@ from ledfx.virtuals import VirtualManager
 
 _LOGGER = logging.getLogger(__name__)
 
+# How long a stop waits for the integrations to close their connections, once
+# the devices are shut down. They begin before that. What takes longer is cut off.
+INTEGRATIONS_CLOSE_SECONDS = 1.0
+
 if currently_frozen():
     warnings.filterwarnings("ignore")
 
@@ -666,6 +670,12 @@ class LedFxCore:
         except Exception:
             _LOGGER.exception("Failed to stop the playlist on shutdown")
 
+    async def _close_integrations(self) -> None:
+        # async_start creates the manager; a stop can come before that.
+        integrations: IntegrationManager | None = getattr(self, "integrations", None)
+        if integrations is not None:
+            await integrations.close_all_connections()
+
     async def _close_audio(self) -> None:
         """Close the audio stream. The stop goes on, whatever happens here."""
         try:
@@ -718,6 +728,7 @@ class LedFxCore:
         self._stopping = True
 
         _LOGGER.info("Stopping LedFx.")
+        closing_integrations: asyncio.Task[None] | None = None
         try:
             try:
                 _LOGGER.info(self.EXIT_CODES.get(exit_code, "Unknown exit code."))
@@ -726,6 +737,9 @@ class LedFxCore:
                 await self._stop_playlist()
                 # Fire a shutdown event
                 self.events.fire_event(LedFxShutdownEvent())
+                # It begins after the event's listeners: from then on, none
+                # connects again.
+                closing_integrations = asyncio.create_task(self._close_integrations())
 
                 # Stop audio device monitor. On Linux it joins its thread
                 # (up to 2 s), so run it off the loop: the HTTP server is
@@ -759,6 +773,10 @@ class LedFxCore:
                 devices = getattr(self, "devices", None)
                 if devices is not None:
                     await devices.async_shutdown_devices()
+                if closing_integrations is not None:
+                    await asyncio.wait(
+                        {closing_integrations}, timeout=INTEGRATIONS_CLOSE_SECONDS
+                    )
 
             # Cancel all the remaining task and wait
             tasks = [
