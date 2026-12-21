@@ -11,16 +11,19 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    ValidationInfo,
+    field_validator,
     model_validator,
 )
 from pydantic.fields import ComputedFieldInfo, FieldInfo
-from pydantic.json_schema import JsonDict, SkipJsonSchema
+from pydantic.json_schema import JsonDict
 from typing_extensions import override
 
 from ledfx.color import validate_color, validate_color_or_gradient
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_LEGACY,
+    X_LEGACY_SOURCE,
     X_OMIT_DEFAULT,
     X_READONLY,
     X_REQUIRED,
@@ -30,6 +33,7 @@ from ledfx.configuration.fields import (
     CoercedInt,
     DeviceId,
     IPv4,
+    JsonExtra,
     OneOf,
     PlaylistId,
     PlaylistIdStr,
@@ -175,10 +179,24 @@ class AudioAnalysisConfig(LedFxModel):
             "and reports a pitch for many frames with no note in them."
         ),
     )
-    # Hidden from every schema, as the legacy /api/schema always did: the UI would
-    # offer free text. aubio raises RuntimeError for a method it does not know;
+    # The settings page offers the methods the installed aubio-ledfx has (the
+    # "tempo_methods" source in ledfx/effects/audio.py). The type stays str: a
+    # saved config may name any other aubio method, or one this aubio-ledfx does
+    # not have. aubio raises RuntimeError for a method it does not know;
     # AudioAnalysisSource logs it and falls back to aubio's default method.
-    tempo_method: SkipJsonSchema[str] = "default"
+    tempo_method: Annotated[
+        str,
+        Field(examples=["default", "beatnn"]),
+        JsonExtra({X_LEGACY_SOURCE: "tempo_methods"}),
+    ] = Field(
+        "default",
+        description=(
+            "How beats are found. default: aubio's beat tracker. beatnn: the "
+            "same tracker led by a small neural network, better on most music "
+            "but worse on some songs. It needs an aubio-ledfx that has it; "
+            "LedFx uses default otherwise."
+        ),
+    )
     onset_method: Literal[
         "energy",
         "hfc",
@@ -281,24 +299,35 @@ class MelbankConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
     name: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
-    min_frequency: CoercedInt = Field(20, ge=20, le=15000)
+    # Below the highest maximum, so that a bad max_frequency can always go back
+    # to its default.
+    min_frequency: CoercedInt = Field(20, ge=20, le=14999)
     max_frequency: CoercedInt = Field(15000, ge=20, le=15000)
+
+    @field_validator("max_frequency")
+    @classmethod
+    def _above_min_frequency(cls, value: int, info: ValidationInfo) -> int:
+        # No filterbank can be built without a range.
+        lowest = info.data.get("min_frequency")
+        if lowest is not None and value <= lowest:
+            raise ValueError(f"max_frequency must be above min_frequency ({lowest})")
+        return value
 
 
 class MelbanksConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
-    samples: CoercedInt = Field(24, ge=0, le=100)
+    samples: CoercedInt = Field(24, ge=1, le=100)
     # 1 is infinite power (melbank.py), below 0 the response inverts.
     peak_isolation: CoercedFloat = Field(0.4, ge=0.0, le=0.99)
     coeffs_type: Literal[
         "matt_mel", "triangle", "bark", "mel", "htk", "scott", "scott_mel"
     ] = "matt_mel"
     # A tuple, so the frozen, shared model can't be changed in place either.
-    max_frequencies: tuple[Annotated[int, Field(ge=0, le=15000), coerce(int)], ...] = (
-        350,
-        2000,
-        15000,
+    # Three at least: audio.py reads the bass from the first melbank and the
+    # highs from the third. Each starts at 20 Hz (MelbankConfig).
+    max_frequencies: tuple[Annotated[int, Field(ge=21, le=15000), coerce(int)], ...] = (
+        Field((350, 2000, 15000), min_length=3)
     )
     min_frequency: CoercedInt = Field(20, ge=0, le=15000)
     normalization: MelbankNormalization = Field(
@@ -707,7 +736,7 @@ class LedFxConfig(LedFxModel):
 
     host: str = Field("0.0.0.0", json_schema_extra={X_RESTART: True})
     port: int = Field(8888, json_schema_extra={X_RESTART: True})
-    port_s: int = Field(8443, json_schema_extra={X_RESTART: True})
+    port_s: int = Field(8443, title="HTTPS Port", json_schema_extra={X_RESTART: True})
     dev_mode: bool = Field(False, json_schema_extra={X_RESTART: True})
     devices: list[DeviceEntry] = Field(
         list[DeviceEntry](), json_schema_extra=_legacy_type("array", [])
@@ -729,6 +758,20 @@ class LedFxConfig(LedFxModel):
         list[MelbankCollectionEntry](),
         json_schema_extra={X_RESTART: True, **_legacy_type("array", [])},
     )
+
+    @field_validator("melbank_collection")
+    @classmethod
+    def _none_or_enough_melbanks(
+        cls, value: list[MelbankCollectionEntry]
+    ) -> list[MelbankCollectionEntry]:
+        # The same three as in MelbanksConfig.max_frequencies.
+        if 0 < len(value) < 3:
+            raise ValueError(
+                "melbank_collection needs 3 or more melbanks, for the bass, the mids"
+                " and the highs, or none, to build them from melbanks.max_frequencies"
+            )
+        return value
+
     melbanks: MelbanksConfig = Field(
         MelbanksConfig(), json_schema_extra=_legacy_type("dict", {})
     )

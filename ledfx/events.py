@@ -6,6 +6,8 @@ import time
 from collections.abc import Callable, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
+from enum import StrEnum
+from typing import Literal
 
 import numpy as np
 
@@ -64,6 +66,7 @@ class Event:
     AUDIO_SOURCE_ERROR = "audio_source_error"
     SILENCE_SCENE_ENTERED = "silence_scene_entered"
     SILENCE_SCENE_EXITED = "silence_scene_exited"
+    RESOURCE_CHANGED = "resource_changed"
 
     def __init__(self, type: str):
         """
@@ -262,8 +265,8 @@ class DevicesUpdatedEvent(Event):
 
 
 class DeviceGeometryChangedEvent(Event):
-    """Event emitted after a device's config changes, and when a matrix
-    device measures its rows. The VirtualManager fits the virtuals on the
+    """Event emitted after a device is added or its config changes, and when a
+    matrix device measures its rows. The VirtualManager fits the virtuals on the
     device to it.
 
     It carries no pixel count: the listener reads the device's count when
@@ -677,6 +680,48 @@ class NowPlayingClearedEvent(Event):
     def __init__(self, source_id: str):
         super().__init__(Event.NOW_PLAYING_CLEARED)
         self.source_id = source_id
+
+
+class Resource(StrEnum):
+    """What can change, as API v2 names it."""
+
+    VIRTUAL = "virtual"
+    DEVICE = "device"
+    SCENE = "scene"
+    PRESET = "preset"
+    PLAYLIST = "playlist"
+    PLAYLIST_PLAYER = "playlist_player"
+    COLOR = "color"
+    GRADIENT = "gradient"
+    INTEGRATION = "integration"
+    CONFIG = "config"
+    AUDIO_DEVICE = "audio_device"
+    SYSTEM = "system"
+    NOW_PLAYING = "now_playing"
+    CLIENT = "client"
+    ASSET = "asset"
+
+
+ResourceChange = Literal["changed", "removed"]
+
+
+class ResourceChangedEvent(Event):
+    """Event emitted after a resource changed, where no other event says so.
+
+    A manager fires it once the change is applied. It carries no values: who
+    hears it reads the resource again. id is None for a resource that exists
+    once, or when a whole collection may have changed. Creating one is a
+    change too. A preset change has the effect type as its id: the presets
+    of a type are read together.
+    """
+
+    def __init__(
+        self, resource: Resource, id: str | None, change: ResourceChange = "changed"
+    ) -> None:
+        super().__init__(Event.RESOURCE_CHANGED)
+        self.resource = resource
+        self.id = id
+        self.change: ResourceChange = change
 
 
 class LedFxShutdownEvent(Event):

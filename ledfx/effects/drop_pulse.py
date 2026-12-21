@@ -17,8 +17,8 @@ section tracker (AudioAnalysisSource.sections).
   a low-end jump), as bright as the music's energy, and snares and hi-hats
   (or onsets, where LedFx reads no drums) sparkle in white.
 
-Large areas flash at most three times in any second (FlashGuard), whatever the
-music does, unless fast_flashes is turned on.
+FlashGuard aims to keep large areas to three flashes in any second, whatever the
+music does, unless fast_flashes is turned on. It is no guarantee.
 
 Without a section tracker in the installed aubio-ledfx, the effect still
 breathes and pulses on the beat.
@@ -138,7 +138,7 @@ class DropPulse(AudioReactiveEffect):
         )
         fast_flashes: bool = Field(
             False,
-            description="WARNING: lets large areas flash more than three times a second, which can trigger seizures in people with photosensitive epilepsy",
+            description="WARNING: turns off the limit that aims for at most three large flashes a second. Fast flashing can trigger seizures in people with photosensitive epilepsy. The limit lowers that risk, but is no guarantee",
         )
 
     config = TypedConfig(Config)
@@ -384,4 +384,5 @@ class DropPulse(AudioReactiveEffect):
         kicked = self.strong_kick and now - self.last_kick < FLASH_KEEP_S
         kicked = kicked and self.drop_look
         most = MAX_FLASHES if hit or kicked else MAX_FLASHES - 1
-        self.pixels = self.guard.apply(out, now, most)
+        # by the clock as the frame goes out, not as its drawing began
+        self.pixels = self.guard.apply(out, time.monotonic() - self.t0, most)

@@ -3790,6 +3790,22 @@
         "min_frequency": 20,
         "max_frequency": 1000
       }
+    },
+    {
+      "id": "m2",
+      "config": {
+        "name": "m2",
+        "min_frequency": 20,
+        "max_frequency": 5000
+      }
+    },
+    {
+      "id": "m3",
+      "config": {
+        "name": "m3",
+        "min_frequency": 20,
+        "max_frequency": 12000
+      }
     }
   ],
   "debug_asyncio": false,

@@ -1,4 +1,4 @@
-"""v1 goldens for the preset writes.
+"""v1 goldens for the presets of an effect type, and for saving a new one.
 
 Recorded before the preset handlers moved onto the PresetManager; every
 later change must keep these bytes, except where a commit re-records a
@@ -17,7 +17,7 @@ from ledfx.api.preset_delete import PresetDeleteEndpoint
 from ledfx.api.presets import PresetsEndpoint
 from ledfx.api.virtual_presets import VirtualPresetsEndpoint
 from ledfx.configuration.models import Preset
-from tests.test_utilities.virtuals_core import running_core
+from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 from tests.v1_golden.harness import (
     Raw,
     Step,
@@ -60,6 +60,27 @@ def delete(path: str, preset_id: object, category: object = "user_presets") -> S
 
 
 SCENARIOS: dict[str, list[Step]] = {
+    # Built-in presets and the user's, with the settings that a preset leaves
+    # out filled in. "reset", the effect's defaults, is every type's first.
+    "read": [
+        ("GET", RAINBOW, None),
+        ("GET", SINGLE_COLOR, None),
+        ("GET", "/api/effects/rain/presets", None),
+        ("GET", "/api/effects/spotlight/presets", None),
+        # Types with no built-in preset but "reset".
+        ("GET", "/api/effects/metro/presets", None),
+        ("GET", "/api/effects/random_flash/presets", None),
+        ("GET", "/api/effects/nosuchtype/presets", None),
+        # The same answer the second time.
+        ("GET", SINGLE_COLOR, None),
+    ],
+    "safe_mode": [
+        ("POST", BIRD_PRESETS, {"name": "My Rainbow"}),
+        rename("slow", "Very Slow"),
+        delete(RAINBOW, "slow"),
+        ("DELETE", f"{RAINBOW}/slow", None),
+        ("GET", RAINBOW, None),
+    ],
     # POST saves the running effect's settings as a user preset.
     "create": [
         ("POST", BIRD_PRESETS, {"name": "My Rainbow"}),
@@ -131,7 +152,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
-async def test_v1_preset_writes_are_unchanged(name: str, ledfx: MagicMock) -> None:
+async def test_v1_presets_are_unchanged(name: str, ledfx: MagicMock) -> None:
     ledfx.config.user_presets["rainbow"] = {
         "slow": Preset(name="Slow", config={"speed": 0.5}),
         "fast": Preset(name="Fast", config={"speed": 4.0}),
@@ -139,6 +160,10 @@ async def test_v1_preset_writes_are_unchanged(name: str, ledfx: MagicMock) -> No
     ledfx.config.user_presets["singleColor"] = {
         "red": Preset(name="Red", config={"color": "#ff0000"}),
     }
+    if name == "safe_mode":
+        # Start from a running effect, then lock the config.
+        ledfx.virtuals.set_effect("dj bird", "rainbow", None)
+        enter_safe_mode(ledfx)
     records = await replay(build_app(ledfx, ENDPOINTS), SCENARIOS[name])
     check("presets", name, records)
 

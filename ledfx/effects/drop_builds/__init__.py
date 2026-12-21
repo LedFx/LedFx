@@ -4,7 +4,8 @@ A style is a module in this package with a class named Style, a BuildStyle. The
 module's name is its value in Drop Pulse's build_style setting; it is found by
 being here, so adding one changes no other file. Drop Pulse keeps what styles
 share: when a drop starts and ends, what the drop looks like, and FlashGuard,
-which holds large areas to three flashes in any second whatever a style draws.
+which aims to hold large areas to three flashes in any second whatever a style
+draws.
 
 A style should leave the drop room to be the brightest moment of the song:
 tests/test_drop_builds.py runs every style through a build and a drop."""

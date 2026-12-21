@@ -107,6 +107,33 @@ async def test_multicast_on_the_default_interface_is_refused(
         transport.close()
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="only Linux does this")
+def test_a_group_that_another_program_joined_is_not_heard() -> None:
+    """On Linux a socket hears what others on its port joined, on any interface:
+    LedFx heard real lights announce themselves over mDNS."""
+    with (
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other_program,
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ledfx,
+    ):
+        for sock in (other_program, ledfx):
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.settimeout(1)
+        other_program.bind(("", 0))
+        ledfx.bind(other_program.getsockname())
+        loopback = socket.inet_aton("127.0.0.1")
+        group = "239.255.0.1"
+        other_program.setsockopt(
+            socket.IPPROTO_IP,
+            socket.IP_ADD_MEMBERSHIP,
+            socket.inet_aton(group) + loopback,
+        )
+        other_program.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, loopback)
+        other_program.sendto(b"a light", (group, other_program.getsockname()[1]))
+        assert other_program.recv(100) == b"a light"
+        with pytest.raises(TimeoutError):
+            ledfx.recv(100)
+
+
 def test_the_live_ledfx_is_refused_too(refused_traffic: RefusedTraffic) -> None:
     with refused_traffic.expected(f"{NOT_THIS_MACHINE} port 6742"):
         reply = requests.post(

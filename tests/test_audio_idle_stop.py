@@ -16,7 +16,7 @@ import pytest
 
 from ledfx.configuration.models import AudioConfig, LedFxConfig
 from ledfx.effects.audio import AudioInputSource, SilenceObserver
-from ledfx.events import Events, LedFxShutdownEvent
+from ledfx.events import Events
 from tests.test_utilities.fake_loop import FakeLoop
 
 
@@ -184,22 +184,20 @@ def test_an_unsubscribe_from_a_render_thread_arms_the_stop_on_the_loop(
     assert len(core.loop.armed_timers) == 1
 
 
-def test_shutdown_stops_an_idle_stream_without_waiting_out_the_window(
+async def test_shutdown_stops_an_idle_stream_without_waiting_out_the_window(
     source: AudioInputSource, core: FakeCore, stream: MagicMock
 ) -> None:
     source.unsubscribe(an_effect_callback)
     core.loop.run_ready()
     core.stopping = True
 
-    core.events.fire_event(LedFxShutdownEvent())
-    core.loop.run_ready()
+    await source.close_for_shutdown()
 
     assert core.loop.armed_timers == []
-    assert core.loop.run_executor_jobs() == 1
     stream.close.assert_called_once_with()
 
 
-def test_no_thread_is_left_to_hold_the_exit(
+async def test_no_thread_is_left_to_hold_the_exit(
     source: AudioInputSource, core: FakeCore
 ) -> None:
     threads_before = set(threading.enumerate())
@@ -207,25 +205,25 @@ def test_no_thread_is_left_to_hold_the_exit(
     source.unsubscribe(an_effect_callback)
     core.loop.run_ready()
     core.stopping = True
-    core.events.fire_event(LedFxShutdownEvent())
-    core.loop.run_ready()
+    await source.close_for_shutdown()
 
     assert new_non_daemon_threads(threads_before) == []
 
 
-def test_an_effect_that_leaves_during_shutdown_stops_the_stream_at_once(
+async def test_shutdown_closes_the_stream_an_effect_still_listens_to(
     source: AudioInputSource, core: FakeCore, stream: MagicMock
 ) -> None:
+    """The effect lets go of the stream later, and asks nothing of the
+    executor, which may have shut down."""
     core.stopping = True
-    core.events.fire_event(LedFxShutdownEvent())
-    core.loop.run_ready()
-    assert stream_is_open(stream)  # an effect still listens
 
+    await source.close_for_shutdown()
+    stream.close.assert_called_once_with()
     source.unsubscribe(an_effect_callback)
     core.loop.run_ready()
 
     assert core.loop.armed_timers == []
-    assert core.loop.run_executor_jobs() == 1
+    assert core.loop.executor_jobs == []
     stream.close.assert_called_once_with()
 
 
