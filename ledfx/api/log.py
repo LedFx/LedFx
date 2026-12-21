@@ -1,18 +1,19 @@
 import asyncio
-import json
 import logging
 import threading
 import time
-from concurrent import futures
 from json import JSONDecodeError
+from typing import TYPE_CHECKING
 
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.api.websocket_stop import call_on_stop, close_socket
 
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+
 _LOGGER = logging.getLogger(__name__)
-LOG_HISTORY_MAXLEN = 30
 
 # constants for POST log support
 # Configurable TTL for rate limiter entries (seconds) tracking IP sources
@@ -26,7 +27,7 @@ class LogEndpoint(RestEndpoint):
 
     def __init__(self, ledfx):
         super().__init__(ledfx)
-        self.logwebsocket = LogWebsocket(ledfx, ledfx.log_queue.queue)
+        self.logwebsocket = LogWebsocket(ledfx)
 
         # In-memory rate limit: {ip: last_post_time}
         self._rate_limit = {}
@@ -87,109 +88,50 @@ class LogEndpoint(RestEndpoint):
 
 
 class LogWebsocket:
-    def __init__(self, ledfx, queue):
+    """Sends the log to each client, on a websocket and with tasks of its own."""
+
+    def __init__(self, ledfx: "LedFxCore") -> None:
         self._ledfx = ledfx
-        self._sender_queue = queue
-        self._socket = None
-        self._receiver_task = None
-        self._sender_task = None
-        self._log_history = []
 
-    def close(self):
-        """Closes the websocket connection"""
-        if self._receiver_task:
-            self._receiver_task.cancel()
-        if self._sender_task:
-            self._sender_task.cancel()
-
-    def log_append(self, msg):
-        self._log_history.append(msg)
-        self._log_history = self._log_history[-LOG_HISTORY_MAXLEN:]
-
-    async def send(self, msg):
-        await self._socket.send_json(msg.__dict__, dumps=json.dumps)
-
-    async def _sender(self):
-        """Async write loop to pull from the queue and send"""
-
-        _LOGGER.info("Starting log sender")
-        try:
-            # send log history on socket open
-            for msg in self._log_history:
-                await self.send(msg)
-
-            # keep sending and adding to history while socket open
-            while not self._socket.closed:
-                msg = await self._sender_queue.get()
-                self.log_append(msg)
-                await self.send(msg)
-
-        except TypeError:
-            if self._socket.closed:
-                _LOGGER.info("Logging connection closed by client.")
-            else:
-                _LOGGER.exception("Unexpected TypeError")
-
-        except (asyncio.CancelledError, futures.CancelledError):
-            _LOGGER.info("Logging connection cancelled")
-        # Hopefully get rid of the aiohttp connection reset errors
-        except ConnectionResetError:
-            _LOGGER.info("Logging connection reset")
-
-        except Exception:
-            _LOGGER.exception("Unexpected Exception")
-
-        _LOGGER.info("Stopping log sender")
-
-    async def handle(self, request: web.Request):
-        """Handle the websocket connection"""
-        # Stop the existing connection and sender, if any. That connection's own
-        # handler closes its socket; waiting for that here would let a client
-        # that stopped reading keep every later one out.
-        self.close()
-
+    async def handle(self, request: web.Request) -> web.WebSocketResponse:
+        """Serve one client until it leaves or LedFx stops."""
         socket = web.WebSocketResponse()
         await socket.prepare(request)
-        self._socket = socket
         _LOGGER.info("Logging websocket opened")
 
-        self._receiver_task = asyncio.current_task(loop=self._ledfx.loop)
-        sender_task = self._ledfx.loop.create_task(self._sender())
-        self._sender_task = sender_task
+        receiver = asyncio.current_task()
+        assert receiver is not None
+        sender = asyncio.create_task(self._send_records(socket))
 
-        remove_listeners = call_on_stop(self._ledfx, self.close)
+        def stop_serving() -> None:
+            receiver.cancel()
 
+        remove_listener = call_on_stop(self._ledfx, stop_serving)
         try:
-            while await socket.receive_json():
-                # ignore any incoming messages
+            async for _ignored in socket:
                 pass
-
-        except TypeError:
-            if socket.closed:
-                _LOGGER.info("Logging connection closed by client.")
-            else:
-                _LOGGER.exception("Unexpected TypeError")
-
-        except (asyncio.CancelledError, futures.CancelledError):
+        except asyncio.CancelledError:
             _LOGGER.info("Logging connection cancelled")
-        # Hopefully get rid of the aiohttp connection reset errors
-        except ConnectionResetError:
-            _LOGGER.info("Logging connection reset")
-
-        except Exception:
-            _LOGGER.exception("Unexpected Exception")
-
         finally:
-            remove_listeners()
-
-            # Close the connection
+            remove_listener()
+            # Cancelled first: it may be waiting for room to send, and the
+            # close frame can't pass it. gather, as it raises CancelledError
+            # if it never started: the stop can begin while this websocket is
+            # opening.
+            sender.cancel()
             await close_socket(self._ledfx, request, socket)
-            # It may be waiting for the next log record. gather, as it raises
-            # CancelledError if it never started: the stop can begin while
-            # this websocket is opening.
-            sender_task.cancel()
-            await asyncio.gather(sender_task, return_exceptions=True)
-
+            await asyncio.gather(sender, return_exceptions=True)
             _LOGGER.info("Logging websocket closed")
 
         return socket
+
+    async def _send_records(self, socket: web.WebSocketResponse) -> None:
+        with self._ledfx.log_queue.reader() as records:
+            try:
+                while True:
+                    record = await records.get()
+                    await socket.send_json(record.__dict__)
+            except ConnectionResetError:
+                _LOGGER.info("Logging connection reset")
+            except Exception:
+                _LOGGER.exception("Unexpected Exception")
