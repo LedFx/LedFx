@@ -9,6 +9,7 @@ from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.preview import CoreDeviceFrames
+from ledfx.settings import Settings
 
 
 def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
@@ -52,6 +53,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # The real audio service, with no source until a test gives it one
     # (give_audio_source) or something subscribes.
     ledfx.audio_service = AudioService(ledfx)
+    ledfx.settings = Settings(ledfx)
     return ledfx
 
 

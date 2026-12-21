@@ -7,7 +7,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ledfx.api.config import ConfigEndpoint
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import AudioConfig, LedFxConfig
 from ledfx.core import LedFxCore
@@ -144,11 +143,10 @@ def test_config_update_audio_reconciles_always_on(_mock_devices):
             "sendspin_always_on": True,
         }
     )
-    endpoint = ConfigEndpoint(ledfx)
 
     with patch.object(
         AudioService, "reconcile_sendspin_always_on"
     ) as reconcile_sendspin_always_on:
-        endpoint.apply_patch({"audio": {"audio_device": 0}})
+        ledfx.settings.update({"audio": {"audio_device": 0}})
 
     reconcile_sendspin_always_on.assert_called_once_with()
