@@ -944,7 +944,7 @@ class SendspinAudioStream:
 
         # Clear Now Playing state when stream is fully closed
         if self._now_playing_provider is not None:
-            self._now_playing_provider.clear()
+            self._now_playing_provider.stop()
 
         _LOGGER.info("Sendspin stream closed (id=%s)", id(self))
 

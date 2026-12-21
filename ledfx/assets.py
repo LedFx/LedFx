@@ -25,6 +25,7 @@ import tempfile
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import ParamSpec, TypeVar
 
@@ -54,6 +55,10 @@ DEFAULT_MAX_ASSET_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
 # Asset metadata cache filename (hidden file in assets directory)
 # Stores extracted image metadata (gradients, etc.) to avoid re-processing
 ASSET_METADATA_CACHE_FILE = ".asset_metadata_cache.json"
+
+# The private file an asset is written to before it gets its name
+STAGED_PREFIX = ".asset_"
+STAGED_SUFFIX = ".tmp"
 
 # Files to ignore when listing assets
 IGNORED_FILES = {
@@ -368,16 +373,120 @@ def validate_asset_size(
     return True, None
 
 
-def invalidate_asset_thumbnails(relative_path: str) -> None:
-    """Drop thumbnails only after a new file becomes visible at this path."""
+class AssetRefused(Exception):
+    """An asset that can't be saved; the message says why."""
+
+
+@dataclass(frozen=True)
+class StagedAsset:
+    """A checked asset in a private file beside its place, so publishing it is
+    a rename on one file system. Neither the assets API nor a listing shows
+    the private file."""
+
+    private_path: str
+    path: str
+    relative_path: str
+
+    def publish(self) -> None:
+        """Put the asset in its place, over any that is there. Raises OSError."""
+        with asset_files_lock:
+            os.replace(self.private_path, self.path)
+        _invalidate_thumbnails(self.relative_path)
+
+    def discard(self) -> None:
+        """Delete the private file, unless the asset was published."""
+        try:
+            os.remove(self.private_path)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            _LOGGER.warning("Failed to clean up %s: %s", self.private_path, exc)
+
+
+def _invalidate_thumbnails(relative_path: str) -> None:
+    """Drop the cached thumbnails of the asset that was at this path before."""
     try:
         cache = get_image_cache()
         if cache:
             cache.delete_all_for_url(f"asset://{relative_path}")
-    except Exception as exc:  # noqa: BLE001 - a cache failure cannot undo publication
+    except Exception as exc:  # noqa: BLE001 - the asset is in its place already
         _LOGGER.warning(
             "Failed to clear cached thumbnails for %s: %s", relative_path, exc
         )
+
+
+def stage_asset(
+    config_dir: str,
+    relative_path: str,
+    data: bytes,
+    max_size: int = DEFAULT_MAX_ASSET_SIZE_BYTES,
+    allow_overwrite: bool = False,
+) -> StagedAsset:
+    """Check an asset as save_asset does and write it to its private file, for
+    the caller to publish or discard. Raises AssetRefused. Blocks on the disk."""
+    # Ensure assets directory exists
+    try:
+        ensure_assets_directory(config_dir)
+    except OSError as e:
+        raise AssetRefused(f"Assets directory error: {e}") from e
+
+    # 1. Validate and resolve safe path
+    with asset_files_lock:  # it makes the folder, and a delete removes empty ones
+        is_valid, absolute_path, error = resolve_safe_asset_path(
+            config_dir, relative_path, create_dirs=True
+        )
+    if not is_valid or absolute_path is None:
+        _LOGGER.warning("Path validation failed: %s", error)
+        raise AssetRefused(error)
+
+    # 2. Validate file extension
+    is_valid, error = validate_asset_extension(absolute_path)
+    if not is_valid:
+        _LOGGER.warning("Extension validation failed: %s", error)
+        raise AssetRefused(error)
+
+    # 3. Check for overwrite if not allowed
+    if not allow_overwrite and os.path.exists(absolute_path):
+        raise AssetRefused(
+            f"File already exists: {relative_path} (overwrite not allowed)"
+        )
+
+    # 4. Validate file size
+    is_valid, error = validate_asset_size(data, max_size)
+    if not is_valid:
+        _LOGGER.warning("Size validation failed: %s", error)
+        raise AssetRefused(error)
+
+    # 5. Validate content is a real image
+    is_valid, error, image = validate_asset_content(data, absolute_path)
+    if not is_valid:
+        _LOGGER.warning("Content validation failed: %s", error)
+        raise AssetRefused(error)
+
+    # Image validated, can close it now
+    if image:
+        image.close()
+
+    # 6. Write the private file
+    parent_dir = os.path.dirname(absolute_path)
+    private_path = None
+    try:
+        # A delete may have emptied and removed the folder since step 1.
+        with asset_files_lock:
+            os.makedirs(parent_dir, exist_ok=True)
+            fd, private_path = tempfile.mkstemp(
+                dir=parent_dir, prefix=STAGED_PREFIX, suffix=STAGED_SUFFIX
+            )
+        with os.fdopen(fd, "wb") as private_file:
+            private_file.write(data)
+            private_file.flush()
+            os.fsync(private_file.fileno())
+    except OSError as e:
+        _LOGGER.warning("Failed to save asset %s: %s", relative_path, e)
+        if private_path is not None:
+            StagedAsset(private_path, absolute_path, relative_path).discard()
+        raise AssetRefused(f"Write failed: {e}") from e
+    return StagedAsset(private_path, absolute_path, relative_path)
 
 
 def save_asset(
@@ -386,8 +495,6 @@ def save_asset(
     data: bytes,
     max_size: int = DEFAULT_MAX_ASSET_SIZE_BYTES,
     allow_overwrite: bool = False,
-    *,
-    staged: bool = False,
 ) -> tuple[bool, str | None, str | None]:
     """
     Securely save an asset file with full validation and atomic write.
@@ -407,7 +514,6 @@ def save_asset(
         data: Binary file data to save
         max_size: Maximum allowed file size in bytes
         allow_overwrite: If False, reject if file already exists (default)
-        staged: Defer thumbnail invalidation until the caller publishes the file.
 
     Returns:
         tuple: (success, absolute_path, error_message)
@@ -421,101 +527,21 @@ def save_asset(
         stale thumbnails on subsequent requests. Cache clearing failures do not
         affect the save operation.
     """
-    # Ensure assets directory exists
     try:
-        ensure_assets_directory(config_dir)
+        staged = stage_asset(config_dir, relative_path, data, max_size, allow_overwrite)
+    except AssetRefused as refusal:
+        return False, None, str(refusal)
+
+    try:
+        staged.publish()
     except OSError as e:
-        return False, None, f"Assets directory error: {e}"
-
-    # 1. Validate and resolve safe path
-    with asset_files_lock:  # it makes the folder, and a delete removes empty ones
-        is_valid, absolute_path, error = resolve_safe_asset_path(
-            config_dir, relative_path, create_dirs=True
-        )
-    if not is_valid or absolute_path is None:
-        _LOGGER.warning("Path validation failed: %s", error)
-        return False, None, error
-
-    # 2. Validate file extension
-    is_valid, error = validate_asset_extension(absolute_path)
-    if not is_valid:
-        _LOGGER.warning("Extension validation failed: %s", error)
-        return False, None, error
-
-    # 3. Check for overwrite if not allowed
-    if not allow_overwrite and os.path.exists(absolute_path):
-        return (
-            False,
-            None,
-            f"File already exists: {relative_path} (overwrite not allowed)",
-        )
-
-    # 4. Validate file size
-    is_valid, error = validate_asset_size(data, max_size)
-    if not is_valid:
-        _LOGGER.warning("Size validation failed: %s", error)
-        return False, None, error
-
-    # 5. Validate content is a real image
-    is_valid, error, image = validate_asset_content(data, absolute_path)
-    if not is_valid:
-        _LOGGER.warning("Content validation failed: %s", error)
-        return False, None, error
-
-    # Image validated, can close it now
-    if image:
-        image.close()
-
-    # 6. Perform atomic write via temporary file
-    parent_dir = os.path.dirname(absolute_path)
-    temp_fd = None
-    temp_path = None
-
-    try:
-        # Create temporary file in same directory (ensures same filesystem).
-        # A delete may have emptied and removed the folder since step 1.
-        with asset_files_lock:
-            os.makedirs(parent_dir, exist_ok=True)
-            temp_fd, temp_path = tempfile.mkstemp(
-                suffix=".tmp", dir=parent_dir, prefix=".asset_"
-            )
-
-        # Write data to temp file
-        os.write(temp_fd, data)
-        os.fsync(temp_fd)
-        os.close(temp_fd)
-        temp_fd = None  # Mark as closed
-
-        # Atomically replace target file with temp file
-        with asset_files_lock:
-            os.replace(temp_path, absolute_path)
-        temp_path = None  # Mark as moved
-        fsync_directory(parent_dir)  # persist the rename itself
-
-        _LOGGER.info("Saved asset: %s (%s bytes)", relative_path, len(data))
-
-        if not staged:
-            invalidate_asset_thumbnails(relative_path)
-
-        return True, absolute_path, None
-
-    except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Failed to save asset %s: %s", relative_path, e)
+        staged.discard()
         return False, None, f"Write failed: {e}"
 
-    finally:
-        # Clean up on any failure
-        if temp_fd is not None:
-            try:
-                os.close(temp_fd)
-            except Exception:  # noqa: BLE001, S110
-                pass
-
-        if temp_path and os.path.exists(temp_path):
-            try:
-                os.remove(temp_path)
-            except Exception as e:  # noqa: BLE001
-                _LOGGER.warning("Failed to clean up temp file %s: %s", temp_path, e)
+    fsync_directory(os.path.dirname(staged.path))  # persist the rename itself
+    _LOGGER.info("Saved asset: %s (%s bytes)", relative_path, len(data))
+    return True, staged.path, None
 
 
 def delete_asset(config_dir: str, relative_path: str) -> tuple[bool, str | None]:
@@ -662,7 +688,9 @@ def _list_assets_from_directory(
                     continue
 
                 # Skip temporary files
-                if filename.endswith(".tmp") or filename.startswith(".asset_"):
+                if filename.endswith(STAGED_SUFFIX) or filename.startswith(
+                    STAGED_PREFIX
+                ):
                     continue
 
                 # Get absolute path

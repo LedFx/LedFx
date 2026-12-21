@@ -48,6 +48,7 @@ class _DummyLedFx:
 
     def __init__(self, config_dir=None):
         fake = fake_ledfx()
+        self.loop = fake.loop
         self.config = fake.config
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service
@@ -386,24 +387,28 @@ class TestNowPlayingServiceSetArtworkBytes:
     def test_a_start_removes_what_a_killed_ledfx_left(
         self, service: NowPlayingService, ledfx: _DummyLedFx
     ) -> None:
-        assert ledfx.config_dir is not None
-        config_dir = Path(ledfx.config_dir)
-        (config_dir / "config.json").write_text("{}")
-        before = set(config_dir.iterdir())
-        prepared = service.prepare_artwork("sendspin", _make_test_png(), "image/png")
-        assert prepared is not None and prepared.staging  # nothing discards it
-        (leftover,) = set(config_dir.iterdir()) - before - {config_dir / "assets"}
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))
+        assert service.set_artwork_bytes("sendspin", _make_test_png(), "image/png")
+        artwork = service.get_current().artwork
+        assert artwork is not None and artwork.cache_key
+        cover = Path(artwork.cache_key)
+        prepared = service.prepare_artwork("sendspin", _make_test_jpeg(), "image/jpeg")
+        assert prepared is not None and prepared.staged  # nothing discards it
+        assert Path(prepared.staged.private_path) in cover.parent.iterdir()
 
         NowPlayingService(ledfx)
 
-        assert not leftover.exists()
-        assert before <= set(config_dir.iterdir())
+        assert list(cover.parent.iterdir()) == [cover]
 
-    @pytest.mark.parametrize("fail_copy", [False, True])
-    def test_assets_on_separate_mount(self, service, fail_copy):
+    @pytest.mark.parametrize("fail_rename", [False, True])
+    def test_assets_on_separate_mount(
+        self, service: NowPlayingService, fail_rename: bool
+    ) -> None:
+        """Publishing is a rename within the assets, wherever they are mounted."""
         service.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))
         data = _make_test_png()
         prepared = service.prepare_artwork("sendspin", data, "image/png")
+        assert prepared is not None and prepared.reference.cache_key
         destination = Path(prepared.reference.cache_key)
         destination.write_bytes(b"old")
         replace = os.replace
@@ -412,15 +417,15 @@ class TestNowPlayingServiceSetArtworkBytes:
             if Path(source).parent != destination.parent:
                 raise OSError(errno.EXDEV, "cross-device link")
             assert destination.read_bytes() == b"old"
-            if fail_copy:
+            if fail_rename:
                 raise OSError(errno.ENOSPC, "disk full")
             replace(source, target)
 
         with patch("os.replace", cross_mount):
-            assert service.publish_artwork(prepared) is not fail_copy
-        assert destination.read_bytes() == (b"old" if fail_copy else data)
+            assert service.publish_artwork(prepared) is not fail_rename
+        assert destination.read_bytes() == (b"old" if fail_rename else data)
         assert list(destination.parent.iterdir()) == [destination]
-        assert (service.get_current().artwork is None) == fail_copy
+        assert (service.get_current().artwork is None) == fail_rename
 
     def test_only_published_art_is_visible_and_invalidates_thumbnails(
         self, service, ledfx
@@ -446,7 +451,7 @@ class TestNowPlayingServiceSetArtworkBytes:
             "sendspin", data, "image/png", url="https://example.com/a.png"
         )
         ledfx.events.fired.clear()
-        with patch.object(service, "_store_artwork") as store:
+        with patch("ledfx.nowplaying.service.stage_asset") as store:
             assert service.set_artwork_bytes(
                 "sendspin", data, "image/png", url="https://example.com/b.png"
             )

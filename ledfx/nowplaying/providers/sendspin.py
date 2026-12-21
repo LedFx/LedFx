@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from functools import partial
 from time import monotonic
-from typing import TYPE_CHECKING, Protocol, TypeVar
+from typing import TYPE_CHECKING, Protocol, TypedDict, TypeVar
 
 from PIL import Image
 
@@ -138,8 +138,43 @@ class _ServerState(Protocol):
     def metadata(self) -> object: ...
 
 
+class _SentMetadata(TypedDict, total=False):
+    """What one message says about the track. A field it leaves out keeps its
+    value; None clears it."""
+
+    title: str | None
+    artist: str | None
+    album: str | None
+    artwork_url: str | None
+
+
+def _sent_metadata(server_state_payload: _ServerState) -> _SentMetadata | None:
+    """None when the message isn't about the track. Safe from any thread."""
+    from aiosendspin.models.metadata import SessionUpdateMetadata
+    from aiosendspin.models.types import UndefinedField
+
+    metadata = server_state_payload.metadata
+    if not isinstance(metadata, SessionUpdateMetadata):
+        return None
+    sent: _SentMetadata = {}
+    if not isinstance(metadata.title, UndefinedField):
+        sent["title"] = metadata.title
+    if not isinstance(metadata.artist, UndefinedField):
+        sent["artist"] = metadata.artist
+    if not isinstance(metadata.album, UndefinedField):
+        sent["album"] = metadata.album
+    if not isinstance(metadata.artwork_url, UndefinedField):
+        sent["artwork_url"] = metadata.artwork_url
+    return sent
+
+
 class SendspinNowPlayingProvider:
     """Bridges Sendspin metadata callbacks to the NowPlayingService.
+
+    on_metadata, on_artwork, clear and stop are called from the stream's
+    thread, or from whichever thread closes the stream. They only hand over:
+    everything else here, and every change they lead to, runs on the core's
+    event loop, in the order it was reported.
 
     Created and owned by SendspinAudioStream. Receives ServerStatePayload
     objects from the aiosendspin metadata listener and normalizes them into
@@ -163,6 +198,7 @@ class SendspinNowPlayingProvider:
         self._pending: bytes | None = None
         self._ingress_lock = threading.Lock()
         self._epoch = 0
+        self._stopped = False
         self._incoming: _ArtworkBatch | None = None
         self._ready: tuple[bytes, str, str] | None = None
         self._retries: dict[str, tuple[float, float]] = {}
@@ -184,48 +220,30 @@ class SendspinNowPlayingProvider:
         # including disconnect, in FIFO order on the core's event loop.
         loop = getattr(self._ledfx, "loop", None)
         if isinstance(loop, asyncio.AbstractEventLoop):
-            if not loop.is_closed():
-                loop.call_soon_threadsafe(callback)
+            call_on_loop(loop, callback)
         else:
             callback()
 
     def on_metadata(self, server_state_payload: _ServerState) -> None:
+        """Handle a server/state update from aiosendspin."""
+        sent = _sent_metadata(server_state_payload)
         # A later frame must not run ahead of this metadata update.
         with self._ingress_lock:
+            if self._stopped:
+                return
             if self._incoming:
                 self._incoming.sealed = True
-        self._dispatch(lambda: self._on_metadata(server_state_payload))
+            epoch = self._epoch
+        if sent is not None:
+            self._dispatch(lambda: self._apply_metadata(sent, epoch))
 
-    def _on_metadata(self, server_state_payload: _ServerState) -> None:
-        """Handle a server/state metadata update from aiosendspin.
-
-        Sendspin sends incremental updates. UndefinedField means "not sent"
-        (keep previous), None means "explicitly cleared", and a value means
-        "updated to this".
-
-        Args:
-            server_state_payload: _ServerState from the metadata callback.
-        """
-        from aiosendspin.models.metadata import SessionUpdateMetadata
-        from aiosendspin.models.types import UndefinedField
-
-        metadata = server_state_payload.metadata
-        if metadata is None:
-            return
-
-        if not isinstance(metadata, SessionUpdateMetadata):
-            _LOGGER.debug("Ignoring non-metadata server state update")
-            return
-
-        # Omitted fields retain their previous value; explicit None clears it.
-        if not isinstance(metadata.title, UndefinedField):
-            self._title = metadata.title
-        if not isinstance(metadata.artist, UndefinedField):
-            self._artist = metadata.artist
-        if not isinstance(metadata.album, UndefinedField):
-            self._album = metadata.album
-        if not isinstance(metadata.artwork_url, UndefinedField):
-            self._artwork_url = metadata.artwork_url
+    def _apply_metadata(self, sent: _SentMetadata, epoch: int) -> None:
+        if epoch != self._epoch:
+            return  # the stream disconnected or stopped since
+        self._title = sent.get("title", self._title)
+        self._artist = sent.get("artist", self._artist)
+        self._album = sent.get("album", self._album)
+        self._artwork_url = sent.get("artwork_url", self._artwork_url)
 
         # Build TrackMetadata from accumulated state
         track_metadata = TrackMetadata(
@@ -245,8 +263,8 @@ class SendspinNowPlayingProvider:
             previous = TrackMetadata(source_id=SOURCE_ID)
         if previous.track_identity() != track_metadata.track_identity():
             self._hint = self._hint.next_track()
-        url_sent = not isinstance(metadata.artwork_url, UndefinedField)
-        title_sent = not isinstance(metadata.title, UndefinedField)
+        url_sent = "artwork_url" in sent
+        title_sent = "title" in sent
         self._stream_art = self._stream_art.advance(
             previous, track_metadata, url_sent, title_sent
         )
@@ -339,6 +357,8 @@ class SendspinNowPlayingProvider:
         # Bound retained bytes before crossing from the audio thread. Preserve
         # an intervening clear even if a subsequent frame is malformed.
         with self._ingress_lock:
+            if self._stopped:
+                return
             if self._incoming is not None:
                 if not self._incoming.sealed:
                     self._incoming.payload = payload
@@ -490,8 +510,19 @@ class SendspinNowPlayingProvider:
                 self._record_failure(url)
 
     def clear(self) -> None:
-        """Clear Now Playing state and reset accumulated state."""
+        """The server disconnected: clear Now Playing and what was sent so far."""
+        self._end_connection(stopped=False)
+
+    def stop(self) -> None:
+        """The stream closed: clear, and drop all that its thread still
+        reports, even a late clear. The next stream may be playing by then."""
+        self._end_connection(stopped=True)
+
+    def _end_connection(self, *, stopped: bool) -> None:
         with self._ingress_lock:
+            if self._stopped:
+                return
+            self._stopped = stopped
             self._epoch += 1
             if self._incoming:
                 self._incoming.payload = b""
