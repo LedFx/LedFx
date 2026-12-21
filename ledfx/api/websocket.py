@@ -110,6 +110,7 @@ class BroadcastData(BaseModel):
 NON_SUBSCRIBABLE_EVENTS = {
     "device_update": "visualisation_update",
     "virtual_update": "visualisation_update",
+    "resource_changed": "/api/v2/websocket",
 }
 
 # TODO: Have a more well defined registration and a more componetized solution.
