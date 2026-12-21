@@ -91,6 +91,18 @@ Scenes:
 | `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why |
 | `POST /scenes/{scene_id}/deactivate` | Clear the effects of the virtuals that the scene sets |
 
+Colours and gradients:
+
+| Method and path | What it does |
+|---|---|
+| `GET`, `POST /colors` | List the colours, built-in ones first, or save one (`{"name": "Dusk", "value": "#4b0082"}`) |
+| `GET`, `PATCH`, `DELETE /colors/{color_id}` | Read a colour, change its name or value, or delete it |
+| `GET`, `POST /gradients`, and `GET`, `PATCH`, `DELETE /gradients/{gradient_id}` | The same for gradients |
+
+An entry is `{"id", "name", "value", "builtin"}`. A built-in one can't be changed
+or deleted (409), and neither can one be deleted that a light, a scene or a
+preset uses. The answer says what uses it.
+
 A setting of an effect that holds a colour or a gradient takes a value (`#ff8800`,
 `linear-gradient(90deg, …)`) or the id of a saved or built-in one
 (`"gradient": "grd_7k2m9q4xwz"`). With an id the light follows the entry: when
@@ -538,10 +550,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/colors` | `GET /colors`, `GET /gradients` |
-| `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
-| `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
 | `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PATCH /integrations/{integration_id}/mappings/{mapping_id}` |
 | `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
@@ -615,6 +623,10 @@ than one call. The options of a call can differ.
 | `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
 | `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
 | `PUT /api/venues/{venue_id}/pause` | `PATCH /venues/{venue_id}` |
+| `GET /api/colors` | `GET /colors`, `GET /gradients` |
+| `POST /api/colors` | `POST /colors`, `PATCH /colors/{color_id}`, `POST /gradients`, `PATCH /gradients/{gradient_id}` |
+| `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
+| `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `POST /api/config` | `POST /config/import` |
