@@ -444,6 +444,20 @@ async def test_ledfx_stops_and_its_clients_are_told_to_come_back(
     assert core.events._listeners == {}
 
 
+async def test_after_a_restart_in_place_clients_come_back(closed: list[int]) -> None:
+    before, after = make_core(), make_core()
+    async with serve_live(before, ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("listen", 1)
+        stop(before)
+        await client.socket.receive(timeout=5)
+    async with serve_live(after, ROUTERS) as server:
+        client = await server.connect()
+        assert (await client.ask("listen", 1))["type"] == "ok"
+        await client.expect_nothing_more()
+        assert closed == [1]  # the old one's
+
+
 async def test_a_stalled_client_does_not_hold_up_the_stop() -> None:
     core = make_core()
     async with serve_live(core, ROUTERS) as server:
