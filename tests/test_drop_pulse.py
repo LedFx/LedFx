@@ -35,6 +35,7 @@ from tests.drop_pulse_helpers import (
     make_effect,
     most_flashes,
     no_bass,
+    play,
     run,
     uneven_times,
 )
@@ -308,6 +309,20 @@ def test_flashes_are_counted_by_the_clock_as_a_frame_goes_out(
     assert counted == [pytest.approx(effect.clock.t - effect.t0)]
 
 
+def test_with_none_to_spare_the_flash_guard_lets_only_light_that_stays_through() -> (
+    None
+):
+    guard = FlashGuard(64)
+    dark, bright = np.full((64, 3), 20.0), np.full((64, 3), 120.0)
+    # a flash every half second: none is let through, for as long as they go on
+    beats = [guard.apply(bright if i % 30 < 6 else dark, i / 60, 0) for i in range(900)]
+    assert np.max(beats[60:]) < 20 + 25.5  # under a tenth: no flash
+    # light that comes up and stays shows, a while later
+    glow = [guard.apply(bright, 15 + i / 60, 0) for i in range(360)]
+    assert glow[0].max() < 50
+    np.testing.assert_allclose(glow[-1], bright)
+
+
 def test_the_flash_guard_leaves_slow_music_alone() -> None:
     guard = FlashGuard(64)
     for i in range(300):  # a flash every half second, fading
@@ -379,6 +394,31 @@ def test_in_the_drop_each_kick_sends_a_ring_out_from_a_dark_strip(
     assert out_far > out_near  # moving out
     gone = run(effect, make_data(DROP, kick=False), 20)
     assert gone.max() < 20  # dark again before the next kick
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_a_drops_kicks_all_show_however_unevenly_frames_go_out(
+    monkeypatch: pytest.MonkeyPatch, seed: int
+) -> None:
+    """The bass bar coming up again after the shockwave, or a kick, had faded was
+    a second flash, and left a later kick none."""
+    effect = make_effect(monkeypatch, 144)
+    kicks = [0, 24, 48, 72, 96]  # 150 bpm
+
+    def rising(i: int) -> SimpleNamespace:
+        effect.melbank = flat_melbank(0.6 if i % 24 < 4 else 0.15)
+        return make_data(RISING, beat=i % 24 == 0, kick=False)
+
+    def dropped(i: int) -> SimpleNamespace:
+        effect.melbank = flat_melbank(0.9 if i % 24 < 5 else 0.1)
+        return make_data(DROP, beat=i in kicks, kick=i in kicks)
+
+    play(effect, 600, rising)
+    at, _, _ = uneven_times(np.random.default_rng(seed), 300)
+    drawn = np.array(play(effect, 120, dropped, times=at))
+    level, at = drawn.max(-1).mean(1), at[: len(drawn)]
+    peaks = [level[(at >= k / 60) & (at < k / 60 + 0.1)].max() for k in kicks[1:]]
+    assert min(peaks) > 0.7 * max(peaks)
 
 
 def test_snares_sparkle_white_in_the_drop(monkeypatch: pytest.MonkeyPatch) -> None:
