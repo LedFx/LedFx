@@ -18,6 +18,7 @@ from tests.test_utilities.virtuals_core import enter_safe_mode
 
 DESK = "/api/v2/integrations/desk"
 URL = f"{DESK}/listeners"
+NAN = float("nan")
 CONFIG: dict[str, object] = {
     "scenes": {"party": {"name": "Party", "virtuals": {}}},
     "integrations": [
@@ -28,7 +29,7 @@ CONFIG: dict[str, object] = {
             "data": [
                 ["effect_set", {"effect_name": "Rainbow"}, True, {"1": 255}],
                 # As v1 stores what its caller sends.
-                ["effect_cleared", None, False, {"2": "on", "x": 300}],
+                ["effect_cleared", None, False, {"2": "on", "x": 300, "4": NAN}],
             ],
         },
         {"id": "music", "type": "spotify", "config": {"name": "Music"}},
@@ -128,6 +129,7 @@ async def test_the_list(v2_client: Client) -> None:
         "values": [
             {"widget_id": "2", "value": "on", "action": None},
             {"widget_id": "x", "value": 300, "action": None},
+            {"widget_id": "4", "value": "nan", "action": None},
         ],
         "active": False,
     }
@@ -253,6 +255,8 @@ async def test_without_a_filter_it_is_another_listener(v2_client: Client) -> Non
             ["filters", 0, "value"],
         ),
         ({"values": [{"widget_id": "x", "value": 1}]}, ["values", 0, "widget_id"]),
+        # It is widget 1, whose action would go unchecked.
+        ({"values": [{"widget_id": "01", "value": 1}]}, ["values", 0, "widget_id"]),
         ({"values": [{"widget_id": "3", "value": 256}]}, ["values", 0, "value"]),
         ({"values": [{"widget_id": "3", "value": 1}] * 2}, ["body", "values"]),
         ({"values": [{"widget_id": "3"}]}, ["values", 0]),
@@ -294,7 +298,7 @@ async def test_values_that_v2_would_not_take_block_no_switch(
     assert resp.status == 200, await resp.text()
     data = stored(v2_client)
     assert isinstance(data, list)
-    assert data[1] == ["effect_cleared", None, True, {"2": "on", "x": 300}]
+    assert data[1] == ["effect_cleared", None, True, {"2": "on", "x": 300, "4": NAN}]
 
 
 @pytest.mark.parametrize(

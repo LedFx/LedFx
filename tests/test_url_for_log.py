@@ -39,6 +39,8 @@ SECRET = "5ec2e7"
         (f"{SECRET}@broker", "broker"),
         (f"mqtt://me:{SECRET}@{SECRET}@broker", "broker"),
         (f"broker?token={SECRET}", "broker"),
+        (f"mqtt://me:{SECRET}@[2001:db8::1]:1883", "2001:db8::1"),
+        ("[::1]", "::1"),
         # The host can't be told from the login.
         (f"mqtt://{SECRET}/{SECRET}@broker", None),
         (f"{SECRET}#{SECRET}@broker", None),
@@ -51,6 +53,8 @@ SECRET = "5ec2e7"
         (f"mqtt://me:{SECRET}/x", None),
         ("mqtt:broker", None),
         (f"mqtt://[{SECRET}", None),
+        (f"me:[{SECRET}]", None),
+        (f"[::1]{SECRET}", None),
         ("", None),
     ],
 )

@@ -27717,7 +27717,7 @@
           },
           "widget_id": {
             "description": "The id of a widget (GET \u2026/widgets)",
-            "pattern": "^[0-9]{1,10}$",
+            "pattern": "^(0|[1-9][0-9]{0,9})$",
             "title": "Widget Id",
             "type": "string"
           }

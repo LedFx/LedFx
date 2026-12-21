@@ -63,14 +63,10 @@ class Trigger(BaseModel):
 
     @classmethod
     def of(cls, trigger: SongTrigger) -> Self:
-        position = trigger.song_position
-        is_number = isinstance(position, (int, float)) and not isinstance(
-            position, bool
-        )
         return cls(
             id=trigger.id,
             scene_id=trigger.scene_id,
             song_id=str(trigger.song_id),
             song_name=str(trigger.song_name),
-            position_ms=position if is_number else None,
+            position_ms=trigger.position_ms,
         )

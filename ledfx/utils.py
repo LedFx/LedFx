@@ -408,6 +408,14 @@ def get_icon_path(icon_filename) -> str:
     return icon_location
 
 
+def finite_number(value: object) -> int | float | None:
+    """value when it is a number that JSON can hold, or None: for what v1 stored
+    without a check, which may also be NaN."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    return value if abs(value) <= sys.float_info.max else None
+
+
 # The longest id made from a name: the v2 id parameters accept no more.
 MAX_ID_LENGTH = 128
 
