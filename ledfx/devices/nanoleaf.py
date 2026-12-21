@@ -435,6 +435,10 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 # flushed as the device stops must darken the panel. The
                 # report about an output no longer published is ignored.
                 self._supervisor.report_lost(output, f"WriteTCP failure: {error!r}")
+            except Exception:
+                _LOGGER.exception("Device %s: sending a TCP frame failed", self.name)
+                self._supervisor.report_lost(output, "WriteTCP failure")
+                return
             else:
                 if not 200 <= status < 300:
                     self._supervisor.report_lost(

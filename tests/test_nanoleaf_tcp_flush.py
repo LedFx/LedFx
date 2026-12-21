@@ -190,6 +190,20 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
     assert any(isinstance(event, DevicesUpdatedEvent) for event in fired_events)
 
 
+async def test_an_unexpected_failure_to_send_reopens_the_output(
+    device: NanoleafDevice, panel: FakeNanoleaf, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The task that sends the frames ends with it: nothing would be sent
+    any more, with the device still shown online."""
+    with patch(
+        "ledfx.devices.nanoleaf.put_tcp_frame", side_effect=RuntimeError("a bug")
+    ):
+        flush_on_a_render_thread(device, 9).join(2)
+        await wait_until_offline(device)
+    assert device.is_active()
+    assert "a bug" in caplog.text
+
+
 async def test_a_frame_waiting_when_the_device_stops_is_not_sent(
     device: NanoleafDevice, panel: FakeNanoleaf
 ) -> None:
