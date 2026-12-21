@@ -2052,6 +2052,14 @@
             "title": "Diag",
             "type": "boolean"
           },
+          "drop_hit_s": {
+            "default": 0.3,
+            "description": "How long the drop's white shockwave lasts, in seconds",
+            "maximum": 1.5,
+            "minimum": 0.1,
+            "title": "Drop Hit S",
+            "type": "number"
+          },
           "flip": {
             "default": false,
             "description": "Flip the effect",
@@ -2086,8 +2094,8 @@
             "type": "number"
           },
           "surge": {
-            "default": 2.0,
-            "description": "How far the low end has to jump over its recent level to start a drop",
+            "default": 3.0,
+            "description": "How far the bass has to jump over its level of the last second or two to start a drop",
             "maximum": 6.0,
             "minimum": 1.2,
             "title": "Surge",
