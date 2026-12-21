@@ -8,7 +8,11 @@ from types import SimpleNamespace
 import pytest
 
 from ledfx.events import PlaylistStoppedEvent
-from ledfx.playlists import PlaylistManager, PlaylistRecoveryCheckpoint
+from ledfx.playlists import (
+    CheckpointRefused,
+    PlaylistManager,
+    PlaylistRecoveryCheckpoint,
+)
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 pytestmark = pytest.mark.asyncio
@@ -325,9 +329,27 @@ async def test_a_checkpoint_that_is_refused_disturbs_nothing(
     """One of a version with other rules, say."""
     await player.play("s2")
     checkpoint = player.manager.recovery_checkpoint()
-    assert not await player.manager.restore_checkpoint({**checkpoint, **refused})
+    with pytest.raises(CheckpointRefused):
+        await player.manager.restore_checkpoint({**checkpoint, **refused})
     assert (await player.playing(), player.events()) == ("s2", [])
     assert len(asyncio.all_tasks()) == 2  # this test and the runner
+
+
+async def test_a_playlist_deleted_during_its_restore_stays_off(player: Player) -> None:
+    await player.change("s1")
+    await player.play("s1")
+    checkpoint = player.manager.recovery_checkpoint()
+
+    async def delete_its_only_scene() -> None:
+        player.manager.forget_scene("s1")
+
+    # The restore first stops what plays; the deletion comes in between.
+    restored, _ = await asyncio.gather(
+        player.manager.restore_checkpoint(checkpoint), delete_its_only_scene()
+    )
+    assert not restored
+    assert await player.playing() is None
+    assert len(asyncio.all_tasks()) == 1  # this test
 
 
 @pytest.mark.parametrize("paused", [False, True])

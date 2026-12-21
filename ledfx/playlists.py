@@ -49,6 +49,10 @@ class PlaylistRecoveryCheckpoint(TypedDict, total=False):
     playlist: dict[str, object]
 
 
+class CheckpointRefused(Exception):
+    """A checkpoint this version can't play, now or later."""
+
+
 def _base_duration_ms(item: PlaylistItem, playlist: Playlist) -> int:
     """How long item plays in playlist, before jitter."""
     if item.duration_ms is None:
@@ -886,7 +890,8 @@ class PlaylistManager:
     async def restore_checkpoint(self, checkpoint: PlaylistRecoveryCheckpoint) -> bool:
         """Restore a previously running playlist without reactivating its scene.
         What has changed in the playlist since the checkpoint counts at once
-        (_follow_change)."""
+        (_follow_change). Raises CheckpointRefused, and disturbs nothing, when
+        the playlist or an item in it is not valid."""
         async with self._lock:
             return await self._restore_checkpoint(checkpoint)
 
@@ -907,8 +912,7 @@ class PlaylistManager:
             for item in items:
                 PlaylistItem.model_validate(item)
         except ValidationError as err:
-            _LOGGER.warning("Cannot restore playlist %s as it was: %s", pid, err)
-            return False
+            raise CheckpointRefused(f"playlist {pid} as it was: {err}") from err
         await self._stop()
         if pid not in self._playlists:
             # Deleted while the one before it stopped.

@@ -21,7 +21,7 @@ from ledfx.events import (
     SilenceSceneExitedEvent,
 )
 from ledfx.fsutil import fsync_directory, write_atomically
-from ledfx.playlists import PlaylistRecoveryCheckpoint
+from ledfx.playlists import CheckpointRefused, PlaylistRecoveryCheckpoint
 from ledfx.temporary_effects import PreviousEffect
 
 if TYPE_CHECKING:
@@ -438,6 +438,10 @@ class SilenceSceneController:
                             "Could not fully restore the pre-silence playlist state"
                         )
                         complete = False
+            except CheckpointRefused as err:
+                # Refused again at every retry, so the snapshot counts as
+                # restored. Kept, it would block the silence scene for good.
+                _LOGGER.warning("The pre-silence playlist stays off: %s", err)
             except Exception:
                 _LOGGER.exception("Could not restore the pre-silence playlist")
                 complete = False
