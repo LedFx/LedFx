@@ -21321,11 +21321,17 @@
               }
             ],
             "title": "Config"
+          },
+          "dmx_paused": {
+            "description": "Only for a DMX input: whether its lights go on with their effects",
+            "title": "Dmx Paused",
+            "type": "boolean"
           }
         },
         "required": [
           "config",
-          "active"
+          "active",
+          "dmx_paused"
         ],
         "title": "IntegrationUpdate",
         "type": "object"
@@ -21357,6 +21363,11 @@
               }
             ],
             "title": "Config"
+          },
+          "dmx_paused": {
+            "description": "Only for a DMX input: whether its lights go on with their effects",
+            "title": "Dmx Paused",
+            "type": "boolean"
           }
         },
         "title": "IntegrationUpdate",
@@ -21371,6 +21382,18 @@
           },
           "config": {
             "$ref": "#/components/schemas/IntegrationConfigView_dmx_input"
+          },
+          "dmx_paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.",
+            "title": "Dmx Paused"
           },
           "id": {
             "title": "Id",
@@ -21423,6 +21446,7 @@
           "status",
           "trouble",
           "secrets_set",
+          "dmx_paused",
           "type",
           "config"
         ],
@@ -21438,6 +21462,18 @@
           },
           "config": {
             "$ref": "#/components/schemas/IntegrationConfigView_mqtt"
+          },
+          "dmx_paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.",
+            "title": "Dmx Paused"
           },
           "id": {
             "title": "Id",
@@ -21490,6 +21526,7 @@
           "status",
           "trouble",
           "secrets_set",
+          "dmx_paused",
           "type",
           "config"
         ],
@@ -21505,6 +21542,18 @@
           },
           "config": {
             "$ref": "#/components/schemas/IntegrationConfigView_mqtt_hass"
+          },
+          "dmx_paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.",
+            "title": "Dmx Paused"
           },
           "id": {
             "title": "Id",
@@ -21557,6 +21606,7 @@
           "status",
           "trouble",
           "secrets_set",
+          "dmx_paused",
           "type",
           "config"
         ],
@@ -21572,6 +21622,18 @@
           },
           "config": {
             "$ref": "#/components/schemas/IntegrationConfigView_qlc"
+          },
+          "dmx_paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.",
+            "title": "Dmx Paused"
           },
           "id": {
             "title": "Id",
@@ -21624,6 +21686,7 @@
           "status",
           "trouble",
           "secrets_set",
+          "dmx_paused",
           "type",
           "config"
         ],
@@ -21639,6 +21702,18 @@
           },
           "config": {
             "$ref": "#/components/schemas/IntegrationConfigView_spotify"
+          },
+          "dmx_paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.",
+            "title": "Dmx Paused"
           },
           "id": {
             "title": "Id",
@@ -21691,6 +21766,7 @@
           "status",
           "trouble",
           "secrets_set",
+          "dmx_paused",
           "type",
           "config"
         ],
@@ -26152,6 +26228,16 @@
           "color_pads": {
             "$ref": "#/components/schemas/VenueColorPads"
           },
+          "dmx_mapped": {
+            "description": "Whether a DMX input controls the venue or one of its virtuals",
+            "title": "Dmx Mapped",
+            "type": "boolean"
+          },
+          "dmx_paused": {
+            "description": "Whether the DMX input is kept off the venue's virtuals",
+            "title": "Dmx Paused",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -26173,7 +26259,9 @@
           "name",
           "virtual_ids",
           "color_pads",
-          "active_pad"
+          "active_pad",
+          "dmx_mapped",
+          "dmx_paused"
         ],
         "title": "Venue",
         "type": "object"
@@ -26390,6 +26478,10 @@
           "color_pads": {
             "$ref": "#/components/schemas/VenueColorPadsPut"
           },
+          "dmx_paused": {
+            "title": "Dmx Paused",
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 128,
             "minLength": 1,
@@ -26412,7 +26504,8 @@
         "required": [
           "name",
           "virtual_ids",
-          "color_pads"
+          "color_pads",
+          "dmx_paused"
         ],
         "title": "VenueUpdate",
         "type": "object"
@@ -26423,6 +26516,10 @@
         "properties": {
           "color_pads": {
             "$ref": "#/components/schemas/VenueColorPadsPutPartial"
+          },
+          "dmx_paused": {
+            "title": "Dmx Paused",
+            "type": "boolean"
           },
           "name": {
             "maxLength": 128,
@@ -26471,6 +26568,16 @@
           },
           "config": {
             "$ref": "#/components/schemas/VirtualConfigView"
+          },
+          "dmx_mapped": {
+            "description": "Whether a DMX input controls this virtual, itself or by its venue",
+            "title": "Dmx Mapped",
+            "type": "boolean"
+          },
+          "dmx_paused": {
+            "description": "Whether the DMX input is kept off this virtual. A pause of its venue or of the DMX input does not show here.",
+            "title": "Dmx Paused",
+            "type": "boolean"
           },
           "effect": {
             "anyOf": [
@@ -26819,7 +26926,9 @@
           "streaming",
           "last_effect",
           "effect",
-          "color_override"
+          "color_override",
+          "dmx_mapped",
+          "dmx_paused"
         ],
         "title": "Virtual",
         "type": "object"
@@ -27576,6 +27685,10 @@
           "config": {
             "$ref": "#/components/schemas/VirtualConfig"
           },
+          "dmx_paused": {
+            "title": "Dmx Paused",
+            "type": "boolean"
+          },
           "segments": {
             "items": {
               "$ref": "#/components/schemas/VirtualSegment",
@@ -27589,7 +27702,8 @@
         "required": [
           "config",
           "segments",
-          "active"
+          "active",
+          "dmx_paused"
         ],
         "title": "VirtualUpdate",
         "type": "object"
@@ -27604,6 +27718,10 @@
           },
           "config": {
             "$ref": "#/components/schemas/VirtualConfigPartial"
+          },
+          "dmx_paused": {
+            "title": "Dmx Paused",
+            "type": "boolean"
           },
           "segments": {
             "items": {
@@ -30430,7 +30548,7 @@
         ]
       },
       "patch": {
-        "description": "Only what is sent changes, all or nothing. The settings are checked against\nthe integration's type; one the change leaves alone is kept even if it lies\noutside the bounds v2 accepts in a request. A secret that is not sent keeps\nits value; null clears it. A change of settings closes the connection of one\nthat is on, and opens it again with the new ones. The answer does not wait\nfor the connection: its status is then connecting.",
+        "description": "Only what is sent changes, all or nothing. The settings are checked against\nthe integration's type; one the change leaves alone is kept even if it lies\noutside the bounds v2 accepts in a request. A secret that is not sent keeps\nits value; null clears it. A change of settings closes the connection of one\nthat is on, and opens it again with the new ones. The answer does not wait\nfor the connection: its status is then connecting.\n\ndmx_paused lets go of the lights of a DMX input, which goes on listening. For\nan integration of another type it is a 422.",
         "operationId": "update_integration",
         "parameters": [
           {
@@ -30579,7 +30697,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Change some of an integration's settings, or switch it on or off.",
+        "summary": "Change some of an integration's settings, switch it on or off, or pause DMX.",
         "tags": [
           "integrations"
         ]
@@ -34872,7 +34990,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A virtual in another venue is a\n409 that names that venue. While a pad is on, a virtual that joins gets\nits colour at once, and one that leaves loses it. A pads list that does\nnot have one pad for each cell is a 422, so new rows or cols need new pads\nwith them. Changed pads count from the next press.",
+        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A virtual in another venue is a\n409 that names that venue. While a pad is on, a virtual that joins gets\nits colour at once, and one that leaves loses it. A pads list that does\nnot have one pad for each cell is a 422, so new rows or cols need new pads\nwith them. Changed pads count from the next press.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
         "operationId": "update_venue",
         "parameters": [
           {
@@ -34988,7 +35106,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Change a venue's name, virtuals or pads.",
+        "summary": "Change a venue's name, virtuals or pads, or pause DMX for it.",
         "tags": [
           "venues"
         ]
@@ -36077,7 +36195,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; a config object merges into the current one,\nand segments replace the list. All or nothing: a 4xx means nothing\nchanged. Values are never adjusted: a segment must name a known device\nand pixels inside it (start not after end), frequency_min must be below\nfrequency_max, and rotate needs more than one row; anything else is 422.\nThose bounds apply to what the change sets: a stored setting it leaves\nalone is kept even if it lies outside them. A new name another virtual\nhas, ignoring case and surrounding spaces, is a 409.",
+        "description": "Only the fields sent change; a config object merges into the current one,\nand segments replace the list. All or nothing: a 4xx means nothing\nchanged. Values are never adjusted: a segment must name a known device\nand pixels inside it (start not after end), frequency_min must be below\nfrequency_max, and rotate needs more than one row; anything else is 422.\nThose bounds apply to what the change sets: a stored setting it leaves\nalone is kept even if it lies outside them. A new name another virtual\nhas, ignoring case and surrounding spaces, is a 409.\n\ndmx_paused keeps the DMX input off the virtual, which goes on with its\neffect.",
         "operationId": "update_virtual",
         "parameters": [
           {
@@ -36194,7 +36312,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Change a virtual's settings, segments or active state.",
+        "summary": "Change a virtual's settings, segments or active state, or pause DMX for it.",
         "tags": [
           "virtuals"
         ]

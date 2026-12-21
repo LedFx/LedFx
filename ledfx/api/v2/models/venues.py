@@ -125,6 +125,7 @@ class VenueUpdate(BaseModel):
     name: VenueName
     virtual_ids: Annotated[list[VirtualIdParam], Field(max_length=MAX_TARGETS)]
     color_pads: VenueColorPadsPut
+    dmx_paused: bool
 
 
 class VenueUpdateView(BaseModel):
@@ -136,6 +137,7 @@ class VenueUpdateView(BaseModel):
     name: str
     virtual_ids: list[str]
     color_pads: VenueColorPads
+    dmx_paused: bool
 
     @classmethod
     def of(cls, venue: StoredVenue) -> Self:
@@ -143,6 +145,7 @@ class VenueUpdateView(BaseModel):
             name=venue.name,
             virtual_ids=list(venue.virtual_ids),
             color_pads=VenueColorPads.of(venue.color_pads),
+            dmx_paused=venue.paused,
         )
 
 
@@ -159,15 +162,30 @@ class Venue(BaseModel):
         description="The index of the pad that is on: the one pressed last, "
         "until the override is cleared. Null when none is."
     )
+    dmx_mapped: bool = Field(
+        description="Whether a DMX input controls the venue or one of its virtuals"
+    )
+    dmx_paused: bool = Field(
+        description="Whether the DMX input is kept off the venue's virtuals"
+    )
 
     @classmethod
-    def of(cls, venue_id: str, venue: StoredVenue, active_pad: int | None) -> Self:
+    def of(
+        cls,
+        venue_id: str,
+        venue: StoredVenue,
+        *,
+        active_pad: int | None,
+        dmx_mapped: bool,
+    ) -> Self:
         return cls.model_construct(
             id=venue_id,
             name=venue.name,
             virtual_ids=list(venue.virtual_ids),
             color_pads=VenueColorPads.of(venue.color_pads),
             active_pad=active_pad,
+            dmx_mapped=dmx_mapped,
+            dmx_paused=venue.paused,
         )
 
 

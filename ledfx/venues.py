@@ -42,6 +42,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.errors import InUse, Invalid, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
+from ledfx.integrations.dmx_input import telling_what_dmx_maps
 from ledfx.names import name_and_id
 from ledfx.utils import generate_id
 
@@ -187,7 +188,8 @@ class VenueManager:
         updated = replace_model(venue, **changes)
         if updated == venue:
             return venue
-        self._venues[venue_id] = updated
+        with telling_what_dmx_maps(self._ledfx):
+            self._venues[venue_id] = updated
         self._clear_colors(leaving)
         if updated.paused and not venue.paused:
             self._active_pads.pop(venue_id, None)
@@ -216,7 +218,8 @@ class VenueManager:
         """Delete a venue; its virtuals lose its colour."""
         ensure_writable(self._ledfx)
         venue = self.get_or_raise(venue_id)
-        del self._venues[venue_id]
+        with telling_what_dmx_maps(self._ledfx):
+            del self._venues[venue_id]
         self._active_pads.pop(venue_id, None)
         self._clear_colors(venue.virtual_ids)
         self._ledfx.config_store.request_save()

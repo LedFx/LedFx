@@ -206,6 +206,7 @@ class VirtualUpdate(BaseModel):
     config: VirtualConfig
     segments: VirtualSegments
     active: bool
+    dmx_paused: bool
 
     @classmethod
     def of(cls, virtual: "VirtualObject") -> Self:
@@ -214,6 +215,7 @@ class VirtualUpdate(BaseModel):
             config=VirtualConfig.model_construct(**virtual.config.model_dump()),
             segments=_segments(virtual),
             active=virtual.active,
+            dmx_paused=virtual.is_dmx_paused(),
         )
 
 
@@ -272,9 +274,16 @@ class Virtual(BaseModel):
         description="The colour or gradient of the venue's pad that recolours "
         "this virtual, or null"
     )
+    dmx_mapped: bool = Field(
+        description="Whether a DMX input controls this virtual, itself or by its venue"
+    )
+    dmx_paused: bool = Field(
+        description="Whether the DMX input is kept off this virtual. A pause of its "
+        "venue or of the DMX input does not show here."
+    )
 
     @classmethod
-    def of(cls, virtual: "VirtualObject") -> Self:
+    def of(cls, virtual: "VirtualObject", *, dmx_mapped: bool) -> Self:
         entry = virtual.entry
         return cls.model_construct(
             id=virtual.id,
@@ -290,6 +299,8 @@ class Virtual(BaseModel):
             last_effect=entry.last_effect if entry is not None else None,
             effect=current_effect(virtual),
             color_override=virtual.color_override,
+            dmx_mapped=dmx_mapped,
+            dmx_paused=virtual.is_dmx_paused(),
         )
 
 

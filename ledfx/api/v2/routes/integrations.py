@@ -17,7 +17,8 @@ from ledfx.api.v2.models.plugins import (
     plugin_checks_config,
     registered_variant,
 )
-from ledfx.errors import ensure_writable
+from ledfx.errors import Invalid, ensure_writable
+from ledfx.integrations.dmx_input import DMXInput
 
 router = Router(tag="integrations")
 
@@ -72,7 +73,7 @@ async def update_integration(
     body: Partial[IntegrationUpdate],
     ledfx: LedFxDep,
 ) -> Integration:
-    """Change some of an integration's settings, or switch it on or off.
+    """Change some of an integration's settings, switch it on or off, or pause DMX.
 
     Only what is sent changes, all or nothing. The settings are checked against
     the integration's type; one the change leaves alone is kept even if it lies
@@ -80,11 +81,24 @@ async def update_integration(
     its value; null clears it. A change of settings closes the connection of one
     that is on, and opens it again with the new ones. The answer does not wait
     for the connection: its status is then connecting.
+
+    dmx_paused lets go of the lights of a DMX input, which goes on listening. For
+    an integration of another type it is a 422.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     integration = ledfx.integrations.get_or_raise(integration_id)
-    update = body.apply(IntegrationUpdate(config={}, active=integration.active))
+    is_dmx_input = isinstance(integration, DMXInput)
+    update = body.apply(
+        IntegrationUpdate(
+            config={},
+            active=integration.active,
+            dmx_paused=is_dmx_input and integration.paused,
+        )
+    )
     active = update.active if ("active",) in body.changed else None
+    sets_the_pause = ("dmx_paused",) in body.changed
+    if sets_the_pause and not is_dmx_input:
+        raise Invalid("Only a DMX input can be paused", loc=("body", "dmx_paused"))
     if update.config:
         variant = registered_variant("integration", integration.type)
         changes = checked_change(variant, integration.config, update.config)
@@ -96,6 +110,10 @@ async def update_integration(
             )
     elif active is not None:
         await ledfx.integrations.set_active(integration_id, active)
+    if sets_the_pause:
+        # New settings made another object of it.
+        dmx_input = ledfx.integrations.get_of_type(integration_id, DMXInput)
+        dmx_input.set_paused(update.dmx_paused)
     return shown_integration(integration)
 
 

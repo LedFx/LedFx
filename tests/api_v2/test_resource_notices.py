@@ -130,7 +130,7 @@ async def test_a_virtual_is_named_if_a_device_that_is_back_changes_it(
     """Its segment on the lamp was kept while the lamp was missing."""
     room = load_room(ledfx)
     heard = listen(ledfx, Resource.VIRTUAL)
-    before = Virtual.of(room)
+    before = Virtual.of(room, dmx_mapped=False)
     await add_lamp(ledfx, pixel_count)
-    assert (Virtual.of(room) != before) == changes
+    assert (Virtual.of(room, dmx_mapped=False) != before) == changes
     assert ((room.id, "changed") in heard) == changes
