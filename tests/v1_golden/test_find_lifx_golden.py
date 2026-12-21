@@ -12,19 +12,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from ledfx.api import find_lifx
+from ledfx import lifx_discovery
 from ledfx.api.find_lifx import FindLifxEndpoint
-from ledfx.devices import DeviceManager
-from ledfx.virtuals import Virtual
-from tests.test_utilities.device_context import context_of_core
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.device_core import core_with_devices
 from tests.test_utilities.fake_lifx_network import FakeLifxNetwork, Light, MatrixLight
-from tests.test_utilities.virtuals_core import (
-    deliver_events,
-    install_virtuals,
-    no_render,
-    stop_virtuals,
-)
 from tests.v1_golden.harness import Step, build_app, check, golden_names, replay
 
 FIND = "/api/find_lifx?discovery_timeout=0.1"
@@ -62,7 +53,7 @@ def network(monkeypatch: pytest.MonkeyPatch) -> FakeLifxNetwork:
         ],
         by_mdns=[MatrixLight("d073d5000004", "127.0.0.6", " "), lamp],
     )
-    network.install(monkeypatch, find_lifx)
+    network.install(monkeypatch, lifx_discovery)
     return network
 
 
@@ -70,21 +61,14 @@ def network(monkeypatch: pytest.MonkeyPatch) -> FakeLifxNetwork:
 async def core(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     """A fake core on the running loop with the real device and virtual
     managers, which already has a bulb, at an address it no longer uses."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
     # A bulb that is added is asked what it is: none answers.
     monkeypatch.setattr("ledfx.devices.lifx.find_by_ip", AsyncMock(return_value=None))
-    fake = fake_ledfx()
-    deliver_events(fake)
-    fake.thread_executor = None  # the loop's own
-    install_virtuals(fake)
-    fake.devices = DeviceManager(fake, context_of_core(fake))
-    await fake.devices.add_new_device(
-        "lifx",
-        {"name": "Hall lamp", "ip_address": "127.0.0.9", "serial": KNOWN_SERIAL},
-    )
-    yield fake
-    stop_virtuals(fake)
-    await fake.devices.async_shutdown_devices()
+    async with core_with_devices(monkeypatch) as fake:
+        await fake.devices.add_new_device(
+            "lifx",
+            {"name": "Hall lamp", "ip_address": "127.0.0.9", "serial": KNOWN_SERIAL},
+        )
+        yield fake
 
 
 def stored(core: MagicMock) -> object:
