@@ -203,6 +203,7 @@ def lifx_with_serial(devices: "DeviceManager", serial: str) -> "Device | None":
 class LIFXConfigToAdd(TypedDict):
     """All that adding a LIFX device takes: LedFx asks it for the rest."""
 
+    # Its label, numbered if that is in use: "Lamp (2)".
     name: str
     ip_address: Host
 
@@ -234,12 +235,17 @@ async def find_lifx_devices(ledfx: "LedFxCore", found: list[FoundLIFX]) -> None:
         existing = lifx_with_serial(ledfx.devices, seen.serial)
         if existing is None:
             existing = ledfx.devices.registered_device_at(seen.ip, address)
+        name_to_add = seen.label
+        if existing is None:
+            name_to_add = ledfx.devices.first_free_name(
+                seen.label, also_taken=[other.config["name"] for other in found]
+            )
         found.append(
             FoundLIFX(
                 type="lifx",
                 name=seen.label,
                 address=seen.ip,
-                config={"name": seen.label, "ip_address": seen.ip},
+                config={"name": name_to_add, "ip_address": seen.ip},
                 device_id=None if existing is None else DeviceIdStr(existing.id),
             )
         )

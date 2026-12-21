@@ -4,6 +4,7 @@ from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.jobs import JobsDep
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.jobs import Job
+from ledfx.lifx_discovery import FoundLIFX, find_lifx_devices
 from ledfx.mdns_manager import FoundWLED
 
 router = Router(tag="discovery")
@@ -25,4 +26,23 @@ async def discover_wleds(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     found: list[FoundWLED] = []
     return jobs.running("discover-wled") or jobs.start(
         "discover-wled", ledfx.zeroconf.find_wleds(found), result=found
+    )
+
+
+@router.post("/discovery/lifx", status=202)
+async def discover_lifx(ledfx: LedFxDep, jobs: JobsDep) -> Job:
+    """Search the network for LIFX devices.
+
+    Answers at once with a job, which runs for as long as the setting
+    lifx_discovery_timeout says; read it with GET /jobs/{job_id}. It searches
+    by broadcast (to the setting lifx_broadcast_address) and by mDNS. Its
+    result grows as devices answer. The search adds no device: to add one,
+    create a device with its type and config. device_id names the device that
+    LedFx already had for it when it was found, also when that one still has
+    an old address, or is null. While a search runs, another request gets the
+    same job.
+    """
+    found: list[FoundLIFX] = []
+    return jobs.running("discover-lifx") or jobs.start(
+        "discover-lifx", find_lifx_devices(ledfx, found), result=found
     )

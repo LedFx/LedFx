@@ -10,11 +10,22 @@ import pytest
 
 from ledfx import lifx_discovery
 from ledfx.errors import Unavailable
-from ledfx.lifx_discovery import FoundLIFX, LifxSearch, SeenLifx, find_lifx_devices
+from ledfx.lifx_discovery import (
+    FoundLIFX,
+    LifxSearch,
+    Scan,
+    SeenLifx,
+    find_lifx_devices,
+)
 from tests import conftest
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import core_with_devices
-from tests.test_utilities.fake_lifx_network import FakeLifxNetwork, Light, MatrixLight
+from tests.test_utilities.fake_lifx_network import (
+    FakeBulb,
+    FakeLifxNetwork,
+    Light,
+    MatrixLight,
+)
 
 # Every address is loopback: no test here may reach a device.
 LAMP = Light("d073d5000001", "127.0.0.2", "Lamp")
@@ -52,7 +63,8 @@ async def test_both_methods_run_at_once() -> None:
 async def test_a_scan_that_takes_too_long_is_stopped() -> None:
     mdns_cancelled = asyncio.Event()
 
-    async def mdns(*_: object) -> None:
+    async def mdns(found: list[str], *_: object) -> None:
+        found.append("m")  # not reported: what it was doing with it is cut off
         try:
             await asyncio.Event().wait()
         finally:
@@ -141,7 +153,7 @@ async def test_a_device_that_cannot_be_added_does_not_cost_the_others(
 async def test_it_reports_each_device_and_adds_none(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    network = FakeLifxNetwork(by_broadcast=[LAMP], by_mdns=[TILE, LAMP])
+    network = FakeLifxNetwork(by_broadcast=[LAMP], by_mdns=[TILE, TILE, LAMP])
     network.install(monkeypatch, lifx_discovery)
     found: list[FoundLIFX] = []
     await find_lifx_devices(core, found)
@@ -188,6 +200,42 @@ async def test_it_names_the_device_ledfx_has_for_it(
         "Lamp": "hall",
         "Tile": None,
     }
+
+
+async def test_each_found_device_can_be_added_by_the_name_it_comes_with(
+    core: MagicMock, add_bulb: AddBulb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bulbs keep the label they were sold with, and LedFx takes a name once."""
+    bulbs: list[FakeBulb] = [
+        Light(f"d073d500001{n}", f"127.0.0.1{n}", "Lamp") for n in range(3)
+    ]
+    add_bulb("Lamp", {"ip_address": bulbs[0].ip})
+    FakeLifxNetwork(by_broadcast=bulbs).install(monkeypatch, lifx_discovery)
+    found: list[FoundLIFX] = []
+    await find_lifx_devices(core, found)
+    assert [bulb.name for bulb in found] == ["Lamp"] * 3
+    assert {bulb.address: bulb.config["name"] for bulb in found} == {
+        "127.0.0.10": "Lamp",  # the one LedFx has
+        "127.0.0.11": "Lamp (2)",
+        "127.0.0.12": "Lamp (3)",
+    }
+
+
+async def test_a_search_takes_as_long_as_the_settings_say(core: MagicMock) -> None:
+    core.config.lifx_discovery_timeout = 7
+    with patch.object(LifxSearch, "run", AsyncMock(return_value=[Scan("udp")])) as run:
+        await find_lifx_devices(core, [])
+    run.assert_awaited_once_with(("mdns", "udp"), 7, "127.0.0.255")
+
+
+async def test_a_fault_of_ledfx_is_not_blamed_on_the_network(core: MagicMock) -> None:
+    broken = AsyncMock(side_effect=RuntimeError("a bug"))
+    with (
+        patch.object(LifxSearch, "_scan_mdns", broken),
+        patch.object(LifxSearch, "_scan_udp", broken),
+        pytest.raises(RuntimeError, match="a bug"),
+    ):
+        await find_lifx_devices(core, [])
 
 
 async def test_a_search_works_while_one_method_does(

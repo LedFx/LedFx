@@ -165,6 +165,7 @@ Discovery and jobs:
 | Method and path | What it does |
 |---|---|
 | `POST /discovery/wled` | Start a search for WLEDs; answers 202 with a job |
+| `POST /discovery/lifx` | The same for LIFX devices |
 | `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far |
 
 LedFx itself:
@@ -312,6 +313,9 @@ Behaviour worth knowing:
   with the `type` and `config` to create the device with. `device_id` is the
   device LedFx already had there when the search found it, or null; it does not
   change afterwards.
+- Devices can report the same name, and LedFx takes a name once. So the `name`
+  in a `config` is numbered when it is in use, by another one in the `result`
+  too: `Lamp (2)`.
 - A WLED's `config` has its host name, so that a new IP address does not lose
   it. Where LedFx cannot resolve that name, as names ending in `.local` in a
   container, `config` has the WLED's IP address, and LedFx loses the WLED when
@@ -321,6 +325,10 @@ Behaviour worth knowing:
   answered or run out of time (14 seconds in all at most). Its `result` grows
   meanwhile, so a client can show what is there before the search ends. While
   one runs, another `POST` returns the same job.
+- A search for LIFX devices runs for as long as the `lifx_discovery_timeout`
+  setting says (30 seconds by default). It searches by broadcast and by mDNS,
+  and fails only if neither can search the network. `device_id` goes by the
+  serial number, so it is also there for a device whose address has changed.
 - A job's `status` is `running`, `succeeded`, `failed` (its `problem` says
   why) or `cancelled`. The last 100 jobs that finished can be read; older ones
   are a 404, as is every job after a restart.
@@ -674,8 +682,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
-| `POST /api/find_lifx` | `POST /discovery/lifx` |
 | `GET /api/find_openrgb` | `POST /discovery/openrgb` |
 | `POST /api/find_openrgb` | `POST /discovery/openrgb` |
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
@@ -774,6 +780,8 @@ than one call. The options of a call can differ.
 | `POST /api/cache/images/refresh` | `POST /image-cache/refresh` |
 | `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
+| `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
+| `POST /api/find_lifx` | `POST /devices` |
 | `GET /api/info` | `GET /system` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |

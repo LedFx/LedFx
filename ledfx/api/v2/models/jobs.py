@@ -1,14 +1,20 @@
 """A job: work that goes on after the request that started it."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
+
+from pydantic import Field
 
 from ledfx.api.v2.core.problem import Problem
 from ledfx.configuration.fields import JobId
+from ledfx.lifx_discovery import FoundLIFX
 from ledfx.mdns_manager import FoundWLED
 
-JobKind = Literal["discover-wled"]
+JobKind = Literal["discover-wled", "discover-lifx"]
 JobStatus = Literal["running", "succeeded", "failed", "cancelled"]
+
+FoundDevice = Annotated[FoundWLED | FoundLIFX, Field(discriminator="type")]
 
 
 # A dataclass, not a model: a running job's result is the list its work appends
@@ -22,5 +28,5 @@ class Job:
     id: JobId
     kind: JobKind
     status: JobStatus
-    result: list[FoundWLED] | None
+    result: Sequence[FoundDevice] | None
     problem: Problem | None

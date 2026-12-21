@@ -333,6 +333,7 @@ NOT_CALLED = frozenset(
         "POST /config/reset",  # the same
         "POST /devices/{device_id}/activate",  # the device says when it is online
         "POST /devices/{device_id}/ping",  # it only measures
+        "POST /discovery/lifx",  # it only searches
         "POST /discovery/wled",  # what it adds comes from DeviceManager.add()
         "DELETE /image-cache",  # the cache has no notice
         "POST /image-cache/refresh",  # the same

@@ -1,5 +1,4 @@
-"""POST /discovery/wled over the real search, on a network of fake mDNS
-answers."""
+"""The discovery routes over the real searches, on networks of fake answers."""
 
 import asyncio
 from ipaddress import IPv4Address
@@ -9,12 +8,13 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient
 
-from ledfx import mdns_manager
+from ledfx import lifx_discovery, mdns_manager
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.utils import WLED
 from tests.api_v2.virtuals_client import core_of
 from tests.test_api_validation_responses import _devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_lifx_network import FakeLifxNetwork, Light
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
 from tests.test_utilities.virtuals_core import enter_safe_mode, install_virtuals
 
@@ -42,8 +42,8 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     return core
 
 
-async def start(client: Client) -> dict[str, object]:
-    response = await client.post(DISCOVER)
+async def start(client: Client, search: str = DISCOVER) -> dict[str, object]:
+    response = await client.post(search)
     assert response.status == 202, await response.text()
     job: dict[str, object] = await response.json()
     return job
@@ -117,3 +117,29 @@ async def test_searching_works_in_safe_mode(
     enter_safe_mode(core_of(v2_client))
     job = await when_ended(v2_client, await start(v2_client))
     assert job["status"] == "succeeded"
+
+
+async def test_it_lists_the_lifx_devices_it_finds_and_adds_none(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core_of(v2_client).config.lifx_discovery_timeout = 1
+    lamp = Light("d073d5000001", "127.0.0.2", "Lamp")
+    FakeLifxNetwork(by_broadcast=[lamp]).install(monkeypatch, lifx_discovery)
+    started = await start(v2_client, "/api/v2/discovery/lifx")
+    assert (started["kind"], started["status"]) == ("discover-lifx", "running")
+    joined = await start(v2_client, "/api/v2/discovery/lifx")
+    assert joined["id"] == started["id"]
+    job = await when_ended(v2_client, started)
+    assert (job["status"], job["result"]) == (
+        "succeeded",
+        [
+            {
+                "type": "lifx",
+                "name": "Lamp",
+                "address": "127.0.0.2",
+                "config": {"name": "Lamp", "ip_address": "127.0.0.2"},
+                "device_id": None,
+            }
+        ],
+    )
+    assert core_of(v2_client).config.devices == []

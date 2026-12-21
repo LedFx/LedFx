@@ -1,7 +1,7 @@
 """The jobs that v2 routes started: running, or finished lately."""
 
 import asyncio
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Sequence
 from functools import partial
 from typing import Annotated
 from uuid import uuid4
@@ -10,10 +10,9 @@ from aiohttp import web
 
 from ledfx.api.v2.core.binding import Depends
 from ledfx.api.v2.core.problem import logged_problem
-from ledfx.api.v2.models.jobs import Job, JobKind
+from ledfx.api.v2.models.jobs import FoundDevice, Job, JobKind
 from ledfx.configuration.fields import JobId
 from ledfx.errors import NotFound
-from ledfx.mdns_manager import FoundWLED
 
 # How many finished jobs can still be read. The oldest is forgotten first.
 FINISHED_JOBS_KEPT = 100
@@ -33,7 +32,7 @@ class Jobs:
         self,
         kind: JobKind,
         work: Coroutine[object, object, None],
-        result: list[FoundWLED] | None = None,
+        result: Sequence[FoundDevice] | None = None,
     ) -> Job:
         """Run work as a job. result is the list that work appends to."""
         job = Job(JobId(str(uuid4())), kind, "running", result, problem=None)
