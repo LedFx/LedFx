@@ -202,7 +202,7 @@ SCENARIOS: dict[str, list[Step]] = {
         STATE,
         do("stop"),
     ],
-    # The next scene starts, and the time left runs down though it is paused.
+    # The next scene starts, and its time left stands still until the resume.
     "player_next_while_paused": [
         do("start", id="day"),
         do("pause"),

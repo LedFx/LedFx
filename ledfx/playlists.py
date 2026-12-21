@@ -411,7 +411,9 @@ class PlaylistManager:
                     # Wait for the duration unless paused or cancelled
                     try:
                         if self._paused:
-                            await self._pause_event.wait()
+                            await self._wait_for_resume(
+                                order_pos, sleep_ms, effective_duration_ms
+                            )
                         await asyncio.sleep(sleep_ms / 1000.0)
                     except asyncio.CancelledError:
                         # compute remaining time for this item
@@ -456,6 +458,20 @@ class PlaylistManager:
             # Clear task handle when runner exits
             if self._task and self._task.done():
                 self._task = None
+
+    async def _wait_for_resume(
+        self, order_pos: int, remaining_ms: int, effective_duration_ms: int
+    ) -> None:
+        """Hold the item that a skip or a restore put up while paused. Its time
+        left stands still until the resume."""
+        self._remaining_ms = remaining_ms
+        self._remaining_for_order_pos = order_pos
+        self._item_start_ts = None
+        await self._pause_event.wait()
+        elapsed_ms = effective_duration_ms - remaining_ms
+        self._item_start_ts = time.monotonic() - elapsed_ms / 1000.0
+        self._remaining_ms = None
+        self._remaining_for_order_pos = None
 
     async def _end_runner(self) -> None:
         """Cancel the runner, if there is one, and wait until it has ended. One

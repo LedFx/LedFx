@@ -42,7 +42,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 1, \"paused\": true, \"order\": [0, 1, 2], \"scenes\": [\"dawn\", \"noon\", \"dusk\"], \"scene_id\": \"noon\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"mode\": \"sequence\", \"effective_duration_ms\": 120000, \"remaining_ms\": 119750}}}"
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 1, \"paused\": true, \"order\": [0, 1, 2], \"scenes\": [\"dawn\", \"noon\", \"dusk\"], \"scene_id\": \"noon\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"mode\": \"sequence\", \"effective_duration_ms\": 120000, \"remaining_ms\": 120000}}}"
   },
   {
     "request": [
@@ -53,7 +53,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 1, \"paused\": true, \"order\": [0, 1, 2], \"scenes\": [\"dawn\", \"noon\", \"dusk\"], \"scene_id\": \"noon\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"mode\": \"sequence\", \"effective_duration_ms\": 120000, \"remaining_ms\": 119500}}}"
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 1, \"paused\": true, \"order\": [0, 1, 2], \"scenes\": [\"dawn\", \"noon\", \"dusk\"], \"scene_id\": \"noon\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"mode\": \"sequence\", \"effective_duration_ms\": 120000, \"remaining_ms\": 120000}}}"
   },
   {
     "request": [
@@ -75,7 +75,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 1, \"paused\": false, \"order\": [0, 1, 2], \"scenes\": [\"dawn\", \"noon\", \"dusk\"], \"scene_id\": \"noon\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"mode\": \"sequence\", \"effective_duration_ms\": 120000, \"remaining_ms\": 119000}}}"
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 1, \"paused\": false, \"order\": [0, 1, 2], \"scenes\": [\"dawn\", \"noon\", \"dusk\"], \"scene_id\": \"noon\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"mode\": \"sequence\", \"effective_duration_ms\": 120000, \"remaining_ms\": 119750}}}"
   },
   {
     "stored": {
