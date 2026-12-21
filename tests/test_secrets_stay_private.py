@@ -301,6 +301,18 @@ def test_a_setting_marked_secret_is_not_in_the_text_of_its_config() -> None:
     assert "password=''" in repr(model.model_validate(SETTINGS["mqtt"]))
 
 
+def test_a_misspelt_secret_is_not_in_the_text_of_its_config() -> None:
+    """The config keeps a setting it doesn't know: it may be a secret."""
+    load_plugin_registries()
+    mqtt = Integration.registry()["mqtt"].config_model()
+    config = mqtt.model_validate({**SETTINGS["mqtt"], "passwrod": MARK})
+    assert "passwrod='**********'" in repr(config)
+    assert MARK not in f"{config} {config!r}"
+
+    without_secrets = SingleColorEffect.config_model()
+    assert "colour='red'" in repr(without_secrets.model_validate({"colour": "red"}))
+
+
 @pytest.mark.parametrize("entry", [DeviceEntry, IntegrationEntry])
 def test_the_text_of_a_stored_entry_leaves_its_settings_out(
     entry: type[DeviceEntry | IntegrationEntry],

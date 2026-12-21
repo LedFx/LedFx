@@ -42,10 +42,13 @@ class PluginConfig(LedFxModel):
 
     @override
     def __repr_args__(self) -> Iterable[tuple[str | None, object]]:
-        """str() and repr() hide the settings marked Secret, for the log."""
-        secrets = secret_fields(type(self))
+        """str() and repr() hide the settings marked Secret, for the log. Beside
+        one, they hide each unknown setting too: it may be a misspelt secret."""
+        hidden = secret_fields(type(self))
+        if hidden:
+            hidden |= (self.model_extra or {}).keys()
         for name, value in super().__repr_args__():
-            yield name, HIDDEN if name in secrets and value else value
+            yield name, HIDDEN if name in hidden and value else value
 
     def as_dict(self, mode: Literal["python", "json"] = "python") -> dict[str, object]:
         """Plain dict shaped like the old voluptuous output (fields
