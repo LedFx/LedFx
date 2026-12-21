@@ -296,14 +296,13 @@ Gap devices are identified by **both** of the following criteria:
 
 ### Why This Matters
 
-LedFx internally filters gap devices from runtime operations. If you
-name your own devices with the `gap-` prefix and set them as dummy type,
-they will be treated as gap placeholders and excluded from:
+If you name your own devices with the `gap-` prefix and set them as dummy
+type, LedFx treats them as gap placeholders:
 
--   Pixel count calculations
--   Device flushing operations
--   Segment activation
--   Effect rendering
+-   Nothing is sent to them, and they never turn on.
+-   Their pixels still count in the virtual's `pixel_count`, and effects draw
+    them. That keeps the empty space in the layout: a shape crosses the gap
+    instead of jumping over it.
 
 ### Best Practice
 
