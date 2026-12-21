@@ -8718,6 +8718,12 @@
             "title": "Gradient Source",
             "type": "string"
           },
+          "invert": {
+            "default": false,
+            "description": "Swap the two beats of the animation, to run opposite to a Bar that starts at the same time",
+            "title": "Invert",
+            "type": "boolean"
+          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",

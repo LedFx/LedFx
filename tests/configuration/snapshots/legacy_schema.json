@@ -2256,6 +2256,12 @@
       "title": "Skip Every",
       "description": "If skipping beats, skip every",
       "default": 1
+     },
+     "invert": {
+      "type": "boolean",
+      "title": "Invert",
+      "description": "Swap the two beats of the animation, to run opposite to a Bar that starts at the same time",
+      "default": false
      }
     }
    },

@@ -31,6 +31,7 @@ Effects
 .. toctree::
    :maxdepth: 2
 
+   simple/bar
    simple/filter
    simple/spotlight
    simple/twinklefox

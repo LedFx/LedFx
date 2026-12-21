@@ -386,6 +386,12 @@
     ],
     "title": "Skip Every",
     "type": "integer"
+   },
+   "invert": {
+    "default": false,
+    "description": "Swap the two beats of the animation, to run opposite to a Bar that starts at the same time",
+    "title": "Invert",
+    "type": "boolean"
    }
   },
   "type": "object"
