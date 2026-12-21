@@ -206,7 +206,9 @@ class TestScenesEndpointGet(AioHTTPTestCase):
         }
 
         with patch.object(PresetManager, "matching") as mock_find:
-            mock_find.return_value = ListedPreset("cool-preset", "Cool", True, {})
+            mock_find.return_value = ListedPreset(
+                "bars", "cool-preset", "Cool", True, {}
+            )
 
             resp = await self.client.get("/api/scenes")
 
@@ -297,7 +299,9 @@ class TestSceneEndpointGet(AioHTTPTestCase):
             }
         )
         with patch.object(PresetManager, "matching") as mock_find:
-            mock_find.return_value = ListedPreset("rainbow-preset", "Mine", False, {})
+            mock_find.return_value = ListedPreset(
+                "scroll", "rainbow-preset", "Mine", False, {}
+            )
 
             resp = await self.client.get("/api/scenes/my-scene")
 

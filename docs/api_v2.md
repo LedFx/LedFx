@@ -53,6 +53,18 @@ Devices:
 | `POST /devices/{device_id}/activate` | Open the connection to a device, without waiting for it |
 | `POST /devices/{device_id}/ping` | Ping a device four times |
 
+Presets:
+
+| Method and path | What it does |
+|---|---|
+| `GET /effects/{effect_type}/presets`, `GET …/presets/{preset_id}` | List the presets of an effect type, or read one: the built-in ones (`"builtin": true`), then the user's |
+| `POST /effects/{effect_type}/presets` | Create a preset (`{"name": "Slow", "config": {"speed": 0.5}}`) |
+| `PATCH …/presets/{preset_id}` | Rename a preset of the user's (`{"name": "Calm"}`) |
+| `DELETE …/presets/{preset_id}` | Delete a preset of the user's |
+| `GET /virtuals/{virtual_id}/presets` | List the presets of the effect a virtual runs, each with `active` |
+| `POST /virtuals/{virtual_id}/apply-preset` | Start an effect with a preset's settings (`{"type": "rainbow", "preset_id": "cascade"}`) |
+| `POST /virtuals/{virtual_id}/save-preset` | Save the running effect's settings under a name (`{"name": "Slow"}`), or update the user's preset of that name |
+
 System:
 
 | Method and path | What it does |
@@ -198,6 +210,15 @@ Behaviour worth knowing:
 - `apply-config` counts each running effect once: `updated`, `skipped` (it has
   none of the settings) or `failed` (it refused them). `flip` and `mirror` are
   plain booleans.
+- A preset shows every setting of its effect, those it does not store with their
+  defaults. Every effect type has a built-in preset `reset`, its defaults, so
+  `apply-preset` takes the type too. A built-in preset cannot be renamed or
+  deleted: that is a 409.
+- A preset is `active` when the running effect has all its settings, so several
+  can be, or none. `diag`, `advanced` and `gradient_name` do not count: only the
+  UI uses them.
+- Applying a preset with a stored setting that its effect type no longer takes
+  is a 409 naming the setting, and nothing starts.
 - `PUT …/effect` without a `config` restores the settings the virtual last used
   for the type; if one of them no longer passes the type's checks, that is a 409
   naming the field, and nothing starts.
@@ -244,13 +265,6 @@ than one call. The options of a call can differ.
 |---|---|
 | `GET /api/virtuals` | `GET /virtuals`, `GET /system`. Not there yet: Whether LedFx is paused |
 | `PUT /api/virtuals` | `PATCH /system` |
-| `GET /api/effects/{effect_id}/presets` | `GET /effects/{effect_type}/presets` |
-| `PUT /api/effects/{effect_id}/presets` | `PATCH /effects/{effect_type}/presets/{preset_id}` |
-| `DELETE /api/effects/{effect_id}/presets` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
-| `DELETE /api/effects/{effect_id}/presets/{preset_id}` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
-| `GET /api/virtuals/{virtual_id}/presets` | `GET /virtuals/{virtual_id}/presets` |
-| `PUT /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/apply-preset` |
-| `POST /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/save-preset` |
 | `GET /api/scenes` | `GET /scenes` |
 | `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate` |
 | `POST /api/scenes` | `POST /scenes`, `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/snapshot` |
@@ -348,6 +362,13 @@ than one call. The options of a call can differ.
 | `POST /api/devices/{device_id}` | `POST /devices/{device_id}/activate` |
 | `DELETE /api/devices/{device_id}` | `DELETE /devices/{device_id}` |
 | `GET /api/ping/{device_id}` | `POST /devices/{device_id}/ping` |
+| `GET /api/effects/{effect_id}/presets` | `GET /effects/{effect_type}/presets` |
+| `PUT /api/effects/{effect_id}/presets` | `PATCH /effects/{effect_type}/presets/{preset_id}` |
+| `DELETE /api/effects/{effect_id}/presets` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
+| `DELETE /api/effects/{effect_id}/presets/{preset_id}` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
+| `GET /api/virtuals/{virtual_id}/presets` | `GET /virtuals/{virtual_id}/presets` |
+| `PUT /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/apply-preset` |
+| `POST /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/save-preset` |
 | `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |

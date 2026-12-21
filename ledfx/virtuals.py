@@ -137,7 +137,7 @@ def restarts_effect(effect: Effect, patch: PluginConfig) -> bool:
     )
 
 
-def _stale_stored(err: ValidationError) -> Conflict:
+def stale_stored(err: ValidationError) -> Conflict:
     """A stored effect config that no longer validates: the stored field is the
     problem, not the request."""
     loc = ("config", *err.errors()[0]["loc"])
@@ -3019,7 +3019,7 @@ class VirtualManager:
                         ledfx=self._ledfx, type=last_effect, config=effect_config
                     )
                 except ValidationError as err:
-                    raise _stale_stored(err) from err
+                    raise stale_stored(err) from err
         # Activating takes the virtual's pixels; pausing takes none.
         pixels_to_take = virtual.segments if active else []
         try:
@@ -3171,7 +3171,7 @@ class VirtualManager:
                 type_id, virtual.get_effects_config(type_id)
             )
         except ValidationError as err:
-            raise _stale_stored(err) from err
+            raise stale_stored(err) from err
 
     def _check_effect_config(self, type_id: str, config: PluginConfig) -> None:
         """Invalid when the type's model refuses config, before anything is

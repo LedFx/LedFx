@@ -35,6 +35,7 @@ from ledfx.api.v2.models.plugins import (
 from ledfx.color import validate_color
 from ledfx.configuration.models import VirtualConfig as StoredVirtualConfig
 from ledfx.effects import DummyEffect
+from ledfx.errors import Conflict
 
 if TYPE_CHECKING:
     from ledfx.virtuals import Virtual as VirtualObject
@@ -235,6 +236,15 @@ def current_effect(virtual: "VirtualObject") -> BaseModel | None:
         if isinstance(state, UnknownPlugin):
             return state
     return None
+
+
+def shown_effect(virtual: "VirtualObject") -> BaseModel:
+    """current_effect for a virtual that just got one: Conflict when it has
+    none."""
+    state = current_effect(virtual)
+    if state is None:
+        raise Conflict(f"Virtual {virtual.id} has no active effect")
+    return state
 
 
 class Virtual(BaseModel):

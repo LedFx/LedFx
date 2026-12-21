@@ -41,6 +41,8 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "kind": "effect",
     "type": "rainbow",
     "job_id": "00000000-0000-4000-8000-000000000001",
+    "effect_type": "rainbow",
+    "preset_id": "reset",
 }
 
 # The only calls a GET may make on the fake core (the last name of each
