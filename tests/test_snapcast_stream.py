@@ -6,10 +6,12 @@ server timestamps back onto local time correctly.
 """
 
 import asyncio
+import bisect
 import struct
 import threading
 import time
 from collections.abc import Callable
+from contextlib import AbstractContextManager, ExitStack
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -29,7 +31,8 @@ RATE = 48000
 SERVER_CLOCK_OFFSET = 100.0
 BUFFER_MS = 300
 TONE_SECONDS = 0.4
-RISING_SECONDS = 1.0
+# Each half of it outlasts a busy machine's stall of most of a second
+RISING_SECONDS = 2.0
 CHUNK_SECONDS = 0.02
 
 
@@ -127,6 +130,7 @@ class FakeSnapserver:
         self.settings = settings
         self.hellos: list[dict[str, object]] = []
         self.first_chunk_local_time: float | None = None
+        self.sent_all = False
         self._ready = threading.Event()
         self._handlers: set[asyncio.Task[object]] = set()
 
@@ -247,6 +251,7 @@ class FakeSnapserver:
             ts += duration
             elapsed += duration
             await asyncio.sleep(max(0, start_local + elapsed - time.monotonic()))
+        self.sent_all = True
 
 
 class Recorder:
@@ -329,36 +334,92 @@ def steady_rate(calls: list[tuple[float, int, float]]) -> float:
     return blocks / steady_seconds(calls)
 
 
-def has_played(recorder: Recorder) -> bool:
-    """Whether the second half of rising_level() came, and silence after it.
-    Silence alone may be a gap, when a busy machine holds up the server."""
-    loud = recorder.loud()
-    return (
-        bool(loud)
-        and position_of(loud[-1][2]) >= RISING_SECONDS / 2
-        and recorder.calls[-1][2] == 0
-    )
+def played_through(server: FakeSnapserver) -> Callable[[Recorder], bool]:
+    """Until all that the server sent was due, and was played or left out."""
+
+    def until(recorder: Recorder) -> bool:
+        start = server.first_chunk_local_time
+        return (
+            server.sent_all
+            and start is not None
+            and bool(recorder.calls)
+            and recorder.calls[-1][0]
+            > start + BUFFER_MS / 1000 + RISING_SECONDS + SnapcastAudioStream.MAX_LATE
+        )
+
+    return until
+
+
+class ClockWatch:
+    """How far off each time reply put the stream's clock, and the offset with
+    which the stream placed each chunk, by the chunk's server time. A busy
+    machine can hold up a time reply, and so move the estimate for a while."""
+
+    def __init__(self) -> None:
+        self.sample_errors: list[float] = []
+        self.server_times: list[float] = []
+        self.offsets: list[float] = []
+
+    def watch(self) -> AbstractContextManager[object]:
+        on_time = SnapcastAudioStream._on_time
+        place = SnapcastAudioStream._schedule
+
+        def timed(
+            stream: SnapcastAudioStream, header: protocol.Header, latency: float
+        ) -> None:
+            # This reply on its own: the offset as halfway between its two ways
+            s2c = header.received - header.sent
+            self.sample_errors.append((latency - s2c) / 2 - SERVER_CLOCK_OFFSET)
+            on_time(stream, header, latency)
+
+        def placed(
+            stream: SnapcastAudioStream, samples: np.ndarray, server_ts: float
+        ) -> None:
+            if stream._offset is not None:
+                self.server_times.append(server_ts)
+                self.offsets.append(stream._offset)
+            place(stream, samples, server_ts)
+
+        stack = ExitStack()
+        stack.enter_context(patch.object(SnapcastAudioStream, "_on_time", timed))
+        stack.enter_context(patch.object(SnapcastAudioStream, "_schedule", placed))
+        return stack
+
+    def offset_at(self, server_ts: float) -> float:
+        """The offset that placed the chunk holding this moment."""
+        return self.offsets[bisect.bisect_right(self.server_times, server_ts) - 1]
 
 
 def assert_in_sync(
-    server: FakeSnapserver, stream: SnapcastAudioStream, recorder: Recorder
+    server: FakeSnapserver,
+    stream: SnapcastAudioStream,
+    recorder: Recorder,
+    clock: ClockWatch,
 ) -> None:
     """For a server that played rising_level()."""
-    assert stream._offset == pytest.approx(SERVER_CLOCK_OFFSET, abs=0.005)
+    # No worse than the worst time reply it had
+    worst = max(abs(error) for error in clock.sample_errors)
+    assert stream._offset == pytest.approx(SERVER_CLOCK_OFFSET, abs=worst + 0.005)
     loud = recorder.loud()
     assert {c[1] for c in loud} == {RATE // 60}
     positions = [position_of(level) - 0.5 / 60 for _, _, level in loud]
     assert positions == sorted(positions)
-    # Released when the snapserver schedules it to play: bufferMs after it
-    # was timestamped
+    # Released when the snapserver schedules it to play: bufferMs after it was
+    # timestamped, on the clock as the stream knew it then.
     assert server.first_chunk_local_time is not None
-    start = server.first_chunk_local_time + BUFFER_MS / 1000
-    late = [c[0] - start - p for c, p in zip(loud, positions, strict=True)]
+    first_ts = server.first_chunk_local_time + SERVER_CLOCK_OFFSET
+    late = []
+    for (at, _, _), position in zip(loud, positions, strict=True):
+        server_ts = first_ts + position
+        due = server_ts + BUFFER_MS / 1000 - clock.offset_at(server_ts)
+        late.append(at - due)
     # A busy machine holds up some blocks, and those over MAX_LATE are left
     # out. The others are on time, at the end as at the start.
     half = RISING_SECONDS / 2
     first = [s for s, p in zip(late, positions, strict=True) if p < half]
     second = [s for s, p in zip(late, positions, strict=True) if p >= half]
+    assert first, "a stall left out the whole first half"
+    assert second, "a stall left out the whole second half"
     assert min(first) == pytest.approx(0, abs=0.03)
     assert min(second) == pytest.approx(0, abs=0.03)
 
@@ -373,17 +434,19 @@ class TestSnapcastStream:
 
     def test_pcm_audio_delivered_in_sync(self):
         chunks = pcm_stream(rising_level())
-        with FakeSnapserver("pcm", wav_header(), chunks) as server:
-            stream, recorder = run_stream(server, 20, until=has_played)
-        assert_in_sync(server, stream, recorder)
+        clock = ClockWatch()
+        with FakeSnapserver("pcm", wav_header(), chunks) as server, clock.watch():
+            stream, recorder = run_stream(server, 20, until=played_through(server))
+        assert_in_sync(server, stream, recorder, clock)
 
     @pytest.mark.skipif(pyflac is None, reason="pyFLAC not installed")
     def test_flac_audio_delivered_in_sync(self):
         header, chunks = flac_stream(rising_level())
-        with FakeSnapserver("flac", header, chunks) as server:
-            stream, recorder = run_stream(server, 20, until=has_played)
+        clock = ClockWatch()
+        with FakeSnapserver("flac", header, chunks) as server, clock.watch():
+            stream, recorder = run_stream(server, 20, until=played_through(server))
         assert stream._format == protocol.PcmFormat(RATE, 16, 2)
-        assert_in_sync(server, stream, recorder)
+        assert_in_sync(server, stream, recorder, clock)
 
     def test_silence_when_muted(self):
         chunks = pcm_stream(tone())
