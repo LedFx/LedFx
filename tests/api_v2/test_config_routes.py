@@ -151,10 +151,15 @@ async def test_new_melbank_settings_bring_the_stored_melbanks_into_use(
         ({"audio": None}, ["audio"]),
         ({"audio": {"sample_rate": 30}}, ["audio", "sample_rate"]),
         ({"audio": {"min_volume": "0.4"}}, ["audio", "min_volume"]),
+        ({"audio": {"tempo_method": "x" * 65}}, ["audio", "tempo_method"]),
         # No device has it. LedFx would run on the default one instead.
         ({"audio": {"audio_device": 77}}, ["audio", "audio_device"]),
         (
             {"melbanks": {"max_frequencies": [500.5, 4000, 9000]}},
+            ["melbanks", "max_frequencies", 0],
+        ),
+        (
+            {"melbanks": {"max_frequencies": [20, 4000, 9000]}},
             ["melbanks", "max_frequencies", 0],
         ),
         # LedFx can't start its audio with these.
@@ -193,7 +198,7 @@ async def test_patch_refuses_a_bad_change_whole(
     resp = await v2_client.patch(CONFIG, json={"scan_on_startup": True, **changes})
 
     body = await expect_problem(resp, 422, "validation")
-    assert body["errors"][0]["loc"] == ["body", *loc]
+    assert [error["loc"] for error in body["errors"]] == [["body", *loc]]
     assert core_of(v2_client).config.model_dump() == before
 
 

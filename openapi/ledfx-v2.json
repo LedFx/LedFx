@@ -388,6 +388,8 @@
               "default",
               "beatnn"
             ],
+            "maxLength": 64,
+            "minLength": 1,
             "title": "Tempo Method",
             "type": "string"
           },
@@ -518,6 +520,8 @@
               "default",
               "beatnn"
             ],
+            "maxLength": 64,
+            "minLength": 1,
             "title": "Tempo Method",
             "type": "string"
           },

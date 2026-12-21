@@ -122,6 +122,7 @@ else:
         AudioConfig,
         "AudioSettingsUpdate",
         PERMITTED_KEYS["audio"],
+        limits={"tempo_method": (MinLen(1), MaxLen(64))},
         instead={"audio_device": _AudioDevice},
     )
     MelbanksSettingsUpdate = _update(
@@ -129,8 +130,10 @@ else:
         "MelbanksSettingsUpdate",
         PERMITTED_KEYS["melbanks"],
         instead={
+            # A list: of a tuple with one bad item, pydantic also says that it
+            # is too short.
             "max_frequencies": Annotated[
-                tuple[MelbankEnd, ...], MinLen(MIN_MELBANKS), MaxLen(MAX_MELBANKS)
+                list[MelbankEnd], MinLen(MIN_MELBANKS), MaxLen(MAX_MELBANKS)
             ]
         },
     )
