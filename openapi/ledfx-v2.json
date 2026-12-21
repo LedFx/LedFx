@@ -133,6 +133,131 @@
         "title": "ApplyConfigCounts",
         "type": "object"
       },
+      "Artwork": {
+        "description": "The cover of the track.",
+        "properties": {
+          "content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
+          },
+          "gradients": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtworkGradients"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Changes when the picture does",
+            "title": "Hash"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "src": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LedFx's copy of the picture, as an effect's image_source takes it",
+            "title": "Src"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "src",
+          "content_type",
+          "width",
+          "height",
+          "hash",
+          "gradients"
+        ],
+        "title": "Artwork",
+        "type": "object"
+      },
+      "ArtworkGradients": {
+        "description": "The gradients made from a cover, one for each variant.",
+        "properties": {
+          "led_max": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Led Max"
+          },
+          "led_punchy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Led Punchy"
+          },
+          "led_safe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Led Safe"
+          }
+        },
+        "title": "ArtworkGradients",
+        "type": "object"
+      },
       "AudioSettings": {
         "properties": {
           "audio_device": {
@@ -19999,6 +20124,462 @@
         "title": "Notification",
         "type": "object"
       },
+      "NowPlaying": {
+        "description": "What plays now, and what LedFx does with it.",
+        "properties": {
+          "artwork": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Artwork"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "config": {
+            "$ref": "#/components/schemas/NowPlayingSettings"
+          },
+          "gradient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The cover's gradient of the variant in use",
+            "title": "Gradient"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who says so, such as sendspin, mpris or smtc; null when nothing plays",
+            "title": "Source"
+          },
+          "track": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Track"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the source last sent something, in seconds since 1970",
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "source",
+          "track",
+          "artwork",
+          "gradient",
+          "updated_at",
+          "config"
+        ],
+        "title": "NowPlaying",
+        "type": "object"
+      },
+      "NowPlayingAlbumArtSettings": {
+        "description": "Show the cover when it changes.",
+        "properties": {
+          "duration": {
+            "description": "In seconds; 0 leaves the cover on",
+            "title": "Duration",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "virtual_ids": {
+            "description": "The virtuals to show it on; an empty list means none",
+            "items": {
+              "type": "string"
+            },
+            "title": "Virtual Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "duration",
+          "virtual_ids"
+        ],
+        "title": "NowPlayingAlbumArtSettings",
+        "type": "object"
+      },
+      "NowPlayingAlbumArtUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "duration": {
+            "maximum": 60,
+            "minimum": 0,
+            "title": "Duration",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "virtual_ids": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            },
+            "maxItems": 1024,
+            "title": "Virtual Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "duration",
+          "virtual_ids"
+        ],
+        "title": "NowPlayingAlbumArtUpdate",
+        "type": "object"
+      },
+      "NowPlayingAlbumArtUpdatePartial": {
+        "additionalProperties": false,
+        "properties": {
+          "duration": {
+            "maximum": 60,
+            "minimum": 0,
+            "title": "Duration",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "virtual_ids": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            },
+            "maxItems": 1024,
+            "title": "Virtual Ids",
+            "type": "array"
+          }
+        },
+        "title": "NowPlayingAlbumArtUpdate",
+        "type": "object"
+      },
+      "NowPlayingGradientSettings": {
+        "description": "Colour the running effects with a gradient made from the cover.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "variant": {
+            "enum": [
+              "led_safe",
+              "led_punchy",
+              "led_max"
+            ],
+            "title": "Variant",
+            "type": "string"
+          },
+          "virtual_ids": {
+            "description": "The virtuals to colour; an empty list means every virtual",
+            "items": {
+              "type": "string"
+            },
+            "title": "Virtual Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "variant",
+          "virtual_ids"
+        ],
+        "title": "NowPlayingGradientSettings",
+        "type": "object"
+      },
+      "NowPlayingGradientUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "variant": {
+            "enum": [
+              "led_safe",
+              "led_punchy",
+              "led_max"
+            ],
+            "title": "Variant",
+            "type": "string"
+          },
+          "virtual_ids": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            },
+            "maxItems": 1024,
+            "title": "Virtual Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "variant",
+          "virtual_ids"
+        ],
+        "title": "NowPlayingGradientUpdate",
+        "type": "object"
+      },
+      "NowPlayingGradientUpdatePartial": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "variant": {
+            "enum": [
+              "led_safe",
+              "led_punchy",
+              "led_max"
+            ],
+            "title": "Variant",
+            "type": "string"
+          },
+          "virtual_ids": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            },
+            "maxItems": 1024,
+            "title": "Virtual Ids",
+            "type": "array"
+          }
+        },
+        "title": "NowPlayingGradientUpdate",
+        "type": "object"
+      },
+      "NowPlayingSettings": {
+        "description": "What LedFx does with the track and its cover.",
+        "properties": {
+          "album_art": {
+            "$ref": "#/components/schemas/NowPlayingAlbumArtSettings"
+          },
+          "gradient": {
+            "$ref": "#/components/schemas/NowPlayingGradientSettings"
+          },
+          "track_text": {
+            "$ref": "#/components/schemas/NowPlayingTrackTextSettings"
+          }
+        },
+        "required": [
+          "gradient",
+          "track_text",
+          "album_art"
+        ],
+        "title": "NowPlayingSettings",
+        "type": "object"
+      },
+      "NowPlayingSettingsUpdate": {
+        "additionalProperties": false,
+        "description": "Any of these settings.",
+        "properties": {
+          "album_art": {
+            "$ref": "#/components/schemas/NowPlayingAlbumArtUpdate"
+          },
+          "gradient": {
+            "$ref": "#/components/schemas/NowPlayingGradientUpdate"
+          },
+          "track_text": {
+            "$ref": "#/components/schemas/NowPlayingTrackTextUpdate"
+          }
+        },
+        "required": [
+          "gradient",
+          "track_text",
+          "album_art"
+        ],
+        "title": "NowPlayingSettingsUpdate",
+        "type": "object"
+      },
+      "NowPlayingSettingsUpdatePartial": {
+        "additionalProperties": false,
+        "description": "Any of these settings.",
+        "properties": {
+          "album_art": {
+            "$ref": "#/components/schemas/NowPlayingAlbumArtUpdatePartial"
+          },
+          "gradient": {
+            "$ref": "#/components/schemas/NowPlayingGradientUpdatePartial"
+          },
+          "track_text": {
+            "$ref": "#/components/schemas/NowPlayingTrackTextUpdatePartial"
+          }
+        },
+        "title": "NowPlayingSettingsUpdate",
+        "type": "object"
+      },
+      "NowPlayingTrackTextSettings": {
+        "description": "Show the artist, album and title when another track starts.",
+        "properties": {
+          "duration": {
+            "description": "In seconds; 0 leaves the text on",
+            "title": "Duration",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "preset": {
+            "description": "The preset of the texter2d effect to show it with, or an empty string for the effect's own defaults",
+            "title": "Preset",
+            "type": "string"
+          },
+          "virtual_ids": {
+            "description": "The virtuals to show it on; an empty list means none",
+            "items": {
+              "type": "string"
+            },
+            "title": "Virtual Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "duration",
+          "virtual_ids",
+          "preset"
+        ],
+        "title": "NowPlayingTrackTextSettings",
+        "type": "object"
+      },
+      "NowPlayingTrackTextUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "duration": {
+            "maximum": 60,
+            "minimum": 0,
+            "title": "Duration",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "preset": {
+            "maxLength": 256,
+            "title": "Preset",
+            "type": "string"
+          },
+          "virtual_ids": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            },
+            "maxItems": 1024,
+            "title": "Virtual Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "duration",
+          "virtual_ids",
+          "preset"
+        ],
+        "title": "NowPlayingTrackTextUpdate",
+        "type": "object"
+      },
+      "NowPlayingTrackTextUpdatePartial": {
+        "additionalProperties": false,
+        "properties": {
+          "duration": {
+            "maximum": 60,
+            "minimum": 0,
+            "title": "Duration",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "preset": {
+            "maxLength": 256,
+            "title": "Preset",
+            "type": "string"
+          },
+          "virtual_ids": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            },
+            "maxItems": 1024,
+            "title": "Virtual Ids",
+            "type": "array"
+          }
+        },
+        "title": "NowPlayingTrackTextUpdate",
+        "type": "object"
+      },
+      "NowPlayingUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /now-playing: any of these settings.",
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/NowPlayingSettingsUpdate"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "title": "NowPlayingUpdate",
+        "type": "object"
+      },
+      "NowPlayingUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /now-playing: any of these settings.",
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/NowPlayingSettingsUpdatePartial"
+          }
+        },
+        "title": "NowPlayingUpdate",
+        "type": "object"
+      },
       "ObjectSchema": {
         "properties": {
           "$defs": {
@@ -22589,6 +23170,63 @@
           }
         },
         "title": "SystemUpdate",
+        "type": "object"
+      },
+      "Track": {
+        "description": "The track that plays, as its source names it.",
+        "properties": {
+          "album": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Album"
+          },
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artist"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "track_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          }
+        },
+        "required": [
+          "title",
+          "artist",
+          "album",
+          "track_id"
+        ],
+        "title": "Track",
         "type": "object"
       },
       "UnknownPlugin": {
@@ -26283,6 +26921,148 @@
         "summary": "Show a notification on LedFx's computer.",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v2/now-playing": {
+      "get": {
+        "description": "A player on this computer, or the Sendspin server LedFx takes its audio\nfrom, says what plays. track and artwork are null when none does.",
+        "operationId": "get_now_playing",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NowPlaying"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get the track that plays, its cover, and the settings.",
+        "tags": [
+          "now-playing"
+        ]
+      },
+      "patch": {
+        "description": "Only the settings sent change, and a list replaces the stored one. All or\nnothing: a 4xx means nothing changed. A virtual or a preset that does not\nexist is a 422; a virtual_ids list may keep the ids it has of virtuals\nthat are gone.",
+        "operationId": "update_now_playing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NowPlayingUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NowPlaying"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change what LedFx does with the track and its cover.",
+        "tags": [
+          "now-playing"
         ]
       }
     },
@@ -33230,6 +34010,9 @@
     },
     {
       "name": "meta"
+    },
+    {
+      "name": "now-playing"
     },
     {
       "name": "presets"

@@ -1,0 +1,217 @@
+"""v2 models of what plays now, and of what LedFx does with it."""
+
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ledfx.api.v2.models.ids import VirtualIdParam
+from ledfx.configuration.fields import VirtualIdStr
+from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
+from ledfx.nowplaying.service import NowPlayingService
+
+_CLOSED = ConfigDict(extra="forbid", frozen=True)
+
+Seconds = Annotated[int, Field(ge=0, le=60)]
+TargetIds = Annotated[list[VirtualIdParam], Field(max_length=1024)]
+PresetName = Annotated[str, Field(max_length=256)]
+
+
+# ---- the settings, as they are stored ----
+
+
+class NowPlayingGradientSettings(BaseModel):
+    """Colour the running effects with a gradient made from the cover."""
+
+    model_config = _CLOSED
+
+    enabled: bool
+    variant: Literal["led_safe", "led_punchy", "led_max"]
+    virtual_ids: list[VirtualIdStr] = Field(
+        description="The virtuals to colour; an empty list means every virtual"
+    )
+
+
+class NowPlayingTrackTextSettings(BaseModel):
+    """Show the artist, album and title when another track starts."""
+
+    model_config = _CLOSED
+
+    enabled: bool
+    duration: int = Field(description="In seconds; 0 leaves the text on")
+    virtual_ids: list[VirtualIdStr] = Field(
+        description="The virtuals to show it on; an empty list means none"
+    )
+    preset: str = Field(
+        description="The preset of the texter2d effect to show it with, or an empty "
+        "string for the effect's own defaults"
+    )
+
+
+class NowPlayingAlbumArtSettings(BaseModel):
+    """Show the cover when it changes."""
+
+    model_config = _CLOSED
+
+    enabled: bool
+    duration: int = Field(description="In seconds; 0 leaves the cover on")
+    virtual_ids: list[VirtualIdStr] = Field(
+        description="The virtuals to show it on; an empty list means none"
+    )
+
+
+class NowPlayingSettings(BaseModel):
+    """What LedFx does with the track and its cover."""
+
+    model_config = _CLOSED
+
+    gradient: NowPlayingGradientSettings
+    track_text: NowPlayingTrackTextSettings
+    album_art: NowPlayingAlbumArtSettings
+
+
+# ---- the same, with the bounds of a request ----
+
+
+class NowPlayingGradientUpdate(NowPlayingGradientSettings):
+    virtual_ids: TargetIds
+
+
+class NowPlayingTrackTextUpdate(NowPlayingTrackTextSettings):
+    duration: Seconds
+    virtual_ids: TargetIds
+    preset: PresetName
+
+
+class NowPlayingAlbumArtUpdate(NowPlayingAlbumArtSettings):
+    duration: Seconds
+    virtual_ids: TargetIds
+
+
+class NowPlayingSettingsUpdate(BaseModel):
+    """Any of these settings."""
+
+    model_config = _CLOSED
+
+    gradient: NowPlayingGradientUpdate
+    track_text: NowPlayingTrackTextUpdate
+    album_art: NowPlayingAlbumArtUpdate
+
+
+class NowPlayingUpdateView(BaseModel):
+    """NowPlayingUpdate without the bounds: what a PATCH is applied to, and
+    checked against for the settings it does not change."""
+
+    model_config = _CLOSED
+
+    config: NowPlayingSettings
+
+    @classmethod
+    def of(cls, service: NowPlayingService) -> Self:
+        return cls(config=NowPlayingSettings.model_validate(service.config))
+
+
+class NowPlayingUpdate(BaseModel):
+    """PATCH /now-playing: any of these settings."""
+
+    model_config = _CLOSED
+
+    config: NowPlayingSettingsUpdate
+
+
+# ---- what plays ----
+
+
+class Track(BaseModel):
+    """The track that plays, as its source names it."""
+
+    model_config = _CLOSED
+
+    title: str | None
+    artist: str | None
+    album: str | None
+    track_id: str | None
+
+    @classmethod
+    def of(cls, metadata: TrackMetadata) -> Self:
+        return cls(
+            title=metadata.title,
+            artist=metadata.artist,
+            album=metadata.album,
+            track_id=metadata.track_id,
+        )
+
+
+class ArtworkGradients(BaseModel):
+    """The gradients made from a cover, one for each variant."""
+
+    model_config = _CLOSED
+
+    led_safe: str | None = None
+    led_punchy: str | None = None
+    led_max: str | None = None
+
+
+class Artwork(BaseModel):
+    """The cover of the track."""
+
+    model_config = _CLOSED
+
+    src: str | None = Field(
+        description="LedFx's copy of the picture, as an effect's image_source takes it"
+    )
+    content_type: str | None
+    width: int | None
+    height: int | None
+    hash: str | None = Field(description="Changes when the picture does")
+    gradients: ArtworkGradients | None
+
+    @classmethod
+    def of(cls, artwork: ArtworkReference) -> Self:
+        gradients = None
+        if artwork.gradients:
+            gradients = ArtworkGradients(
+                **{
+                    variant: made["gradient"]
+                    for variant, made in artwork.gradients.items()
+                    if variant in ArtworkGradients.model_fields and "gradient" in made
+                }
+            )
+        return cls(
+            src=artwork.cache_key,
+            content_type=artwork.content_type,
+            width=artwork.width,
+            height=artwork.height,
+            hash=artwork.hash,
+            gradients=gradients,
+        )
+
+
+class NowPlaying(BaseModel):
+    """What plays now, and what LedFx does with it."""
+
+    model_config = _CLOSED
+
+    source: str | None = Field(
+        description="Who says so, such as sendspin, mpris or smtc; null when nothing plays"
+    )
+    track: Track | None
+    artwork: Artwork | None
+    gradient: str | None = Field(
+        description="The cover's gradient of the variant in use"
+    )
+    updated_at: float | None = Field(
+        description="When the source last sent something, in seconds since 1970"
+    )
+    config: NowPlayingSettings
+
+    @classmethod
+    def of(cls, service: NowPlayingService) -> Self:
+        state: NowPlayingState = service.get_current()
+        return cls(
+            source=state.active_source_id,
+            track=Track.of(state.metadata) if state.metadata else None,
+            artwork=Artwork.of(state.artwork) if state.artwork else None,
+            gradient=state.current_gradient,
+            updated_at=state.updated_at,
+            config=NowPlayingSettings.model_validate(service.config),
+        )

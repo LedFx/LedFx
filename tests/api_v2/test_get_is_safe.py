@@ -28,6 +28,7 @@ from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.core.router import RouteSpec, discover_routers
 from ledfx.configuration.models import DeviceEntry, Scene, SendspinServerConfig
 from ledfx.devices import DeviceManager
+from ledfx.nowplaying.service import NowPlayingService
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
@@ -134,6 +135,7 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     core.scenes = SceneManager(core)
     monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
     core.config.sendspin_servers["kitchen"] = SendspinServerConfig()
+    core.now_playing = NowPlayingService(core)
 
     async def nothing() -> None:
         """Work that is done at once."""
@@ -215,6 +217,7 @@ def test_layer_get_routes_are_discovered() -> None:
         "/scenes/{scene_id}",
         "/sendspin-servers",
         "/sendspin-servers/{server_id}",
+        "/now-playing",
     } <= {spec.path for spec in GET_ROUTES}
 
 
