@@ -760,6 +760,20 @@ async def test_a_broadcast_address_is_sent_to_as_a_broadcast() -> None:
     await settle(d)
 
 
+async def test_the_limited_broadcast_address_is_sent_to_as_a_broadcast() -> None:
+    senders = CapturedE131Senders()
+    d = device()
+    d.update_config({"transmission": "unicast", "ip_address": "255.255.255.255"})
+    with patch("ledfx.devices.e131.E131Sender", senders):
+        d.activate()
+        await settle(d)
+    assert senders.destinations == [
+        E131Destinations.broadcast(IPv4Address("255.255.255.255"))
+    ]
+    d.deactivate()
+    await settle(d)
+
+
 async def test_switching_transmission_reopens_the_output() -> None:
     senders = CapturedE131Senders()
     d = device()

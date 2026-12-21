@@ -142,10 +142,15 @@ def get_local_ip():
             return "127.0.0.1"
 
 
+# The broadcast address of whichever network a packet leaves on.
+LIMITED_BROADCAST = "255.255.255.255"
+
+
 def check_if_ip_is_broadcast(thisip: str) -> bool:
     """
     Check if provided IP is the broadcast address of
-    one of the network interfaces
+    one of the network interfaces, or 255.255.255.255,
+    which is every network's
 
     Each interface's broadcast address is worked out from its address and
     netmask, so the answer is the same on every OS: psutil reports none on
@@ -155,6 +160,8 @@ def check_if_ip_is_broadcast(thisip: str) -> bool:
         True if IP is a broadcast address, False otherwise.
 
     """
+    if thisip == LIMITED_BROADCAST:
+        return True
     try:
         interfaces = psutil.net_if_addrs()
     except (OSError, RuntimeError) as e:  # psutil raises RuntimeError on Windows
