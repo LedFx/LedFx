@@ -26,6 +26,9 @@ from ledfx.events import (
     PlaylistResumedEvent,
     PlaylistStartedEvent,
     PlaylistStoppedEvent,
+    Resource,
+    ResourceChange,
+    ResourceChangedEvent,
 )
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 from ledfx.playlist_order import order_after_change
@@ -261,6 +264,7 @@ class PlaylistManager:
             # persist to core config
             self._core.config.playlists[pid] = playlist_model
             self._core.config_store.request_save()
+            self._say_changed(pid)
             if pid == self._active_playlist_id:
                 await self._follow_change()
         return copy.deepcopy(validated)
@@ -319,6 +323,7 @@ class PlaylistManager:
             changed = replace_model(playlist, items=remaining)
             self._core.config.playlists[playlist_id] = changed
             self._playlists[playlist_id] = changed.model_dump()
+            self._say_changed(playlist_id)
 
     async def follow_deletion(self) -> None:
         """Play on without a scene that was deleted, or stop if the running
@@ -343,6 +348,21 @@ class PlaylistManager:
         config.playlists.pop(playlist_id, None)
         if config.startup_playlist_id == playlist_id:
             config.startup_playlist_id = PlaylistIdStr("")
+            self._core.events.fire_event(ResourceChangedEvent(Resource.CONFIG, None))
+        self._say_changed(playlist_id, "removed")
+
+    def _say_changed(
+        self, playlist_id: str, change: ResourceChange = "changed"
+    ) -> None:
+        self._core.events.fire_event(
+            ResourceChangedEvent(Resource.PLAYLIST, playlist_id, change)
+        )
+
+    def _say_player_changed(self) -> None:
+        """What plays, or how, changed without one of the playlist events."""
+        self._core.events.fire_event(
+            ResourceChangedEvent(Resource.PLAYLIST_PLAYER, None)
+        )
 
     # Following a change of the running playlist
     def _every_scene(self) -> list[PlaylistItem]:
@@ -393,6 +413,7 @@ class PlaylistManager:
             return
         await self._end_runner()
         goes_on = self._adopt(playing, stored, items)
+        self._say_player_changed()
         if not self._paused:
             self._task = asyncio.create_task(self._runner(pid, goes_on=goes_on))
 
@@ -964,6 +985,7 @@ class PlaylistManager:
                 return True
             goes_on = self._adopt(playing, stored, items_now)
         self._skip_scene_on_resume = goes_on
+        self._say_player_changed()
         if goes_on or not self._paused:
             self._task = asyncio.create_task(self._runner(pid))
         return True

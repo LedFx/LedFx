@@ -32,6 +32,9 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 SOURCE_ID = "sendspin"
+# How long the server may take to stream a cover before LedFx gets it from the
+# URL in the metadata.
+STREAMED_COVER_HEAD_START_SECONDS = 0.5
 
 _T = TypeVar("_T")
 
@@ -319,7 +322,7 @@ class SendspinNowPlayingProvider:
 
     async def _fetch_fallback(self, service: "NowPlayingService", url: str) -> None:
         """Give the binary channel first chance; never block audio on HTTP."""
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(STREAMED_COVER_HEAD_START_SECONDS)
         # Cancelling a waiter cannot stop urllib in a thread. Keep that task
         # alive and wait for its slot before starting the latest request. The
         # download's time limit bounds this wait too.

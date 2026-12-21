@@ -402,6 +402,7 @@ class NowPlayingService:
                 return False
             if prepared.staged:
                 prepared.staged.publish()
+                self._ledfx.assets.say_changed(prepared.staged.relative_path)
             elif not self._state.artwork or self._state.artwork.hash != artwork.hash:
                 return False
         except OSError as exc:

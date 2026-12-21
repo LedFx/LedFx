@@ -89,6 +89,20 @@
       "/api/assets",
       {
         "form": {
+          "path": "flag.png",
+          "file": "large.png"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"File too large (max 10MB)\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
           "path": "../flag.png",
           "file": "flag.png"
         }

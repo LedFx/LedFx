@@ -318,6 +318,8 @@ def test_solid_override_matches_the_grouped_frame_size() -> None:
     virtual.lock = threading.Lock()
     virtual._active_effect = MagicMock(is_active=True, pixels=None)
     virtual._paused = False
+    virtual._dmx_wash = None
+    virtual._followed_color = None
     virtual._last_render_error = 0.0
     virtual._fire_update_event = MagicMock()
 
@@ -411,6 +413,21 @@ def test_safe_mode_refuses_every_venue_change(
 
     assert ledfx.config.model_dump()["venues"] == before
     member.clear_color_override.assert_not_called()
+
+
+@pytest.mark.parametrize("change", VENUE_CHANGES)
+def test_every_venue_change_is_saved(
+    mgr: VenueManager, ledfx: MagicMock, change: str
+) -> None:
+    _add_virtual(ledfx, "member")
+    _add_virtual(ledfx, "outside")
+    mgr.create(name="Stage")
+    mgr.add_virtual("stage", VirtualIdStr("member"))
+    ledfx.config_store.request_save.reset_mock()
+
+    VENUE_CHANGES[change](mgr)
+
+    ledfx.config_store.request_save.assert_called_once_with()
 
 
 async def test_a_venue_post_in_safe_mode_answers_failed(ledfx: MagicMock) -> None:
@@ -535,3 +552,45 @@ def test_a_virtual_tells_when_its_override_changes(
         assert [(e.resource, e.id) for e in fired] == [
             (Resource.VIRTUAL, "dj bird")
         ] * 2
+
+
+def test_set_paused_clears_override_and_persists(
+    mgr: VenueManager, ledfx: MagicMock
+) -> None:
+    venue_id, _ = mgr.create(name="J", rows=1, cols=1)
+    v1 = _add_virtual(ledfx, "v1")
+    mgr.add_virtual(venue_id, VirtualIdStr("v1"))
+    mgr.activate_override(venue_id, 0)
+
+    updated = mgr.set_paused(venue_id, True)
+    assert updated.paused is True
+    v1.clear_color_override.assert_called_once()
+    assert mgr.is_paused(venue_id) is True
+
+
+def test_set_paused_false_does_not_clear_override(
+    mgr: VenueManager, ledfx: MagicMock
+) -> None:
+    venue_id, _ = mgr.create(name="K", rows=1, cols=1)
+    v1 = _add_virtual(ledfx, "v1")
+    mgr.add_virtual(venue_id, VirtualIdStr("v1"))
+    mgr.activate_override(venue_id, 0)
+    v1.clear_color_override.reset_mock()
+
+    updated = mgr.set_paused(venue_id, False)
+    assert updated.paused is False
+    v1.clear_color_override.assert_not_called()
+    assert mgr.is_paused(venue_id) is False
+
+
+def test_set_paused_missing_venue_raises(mgr: VenueManager) -> None:
+    with pytest.raises(NotFound):
+        mgr.set_paused("nope", True)
+
+
+def test_is_paused_defaults_false_for_new_venue_and_missing_venue(
+    mgr: VenueManager,
+) -> None:
+    venue_id, _ = mgr.create(name="L")
+    assert mgr.is_paused(venue_id) is False
+    assert mgr.is_paused("nope") is False

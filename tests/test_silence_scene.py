@@ -22,9 +22,11 @@ from ledfx.configuration.models import (
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.core import LedFxCore
 from ledfx.events import (
+    AudioSourceErrorEvent,
     EffectSetEvent,
     Event,
     Events,
+    ResourceChangedEvent,
     SceneActivatedEvent,
     SilenceSceneEnteredEvent,
     SilenceSceneExitedEvent,
@@ -32,8 +34,10 @@ from ledfx.events import (
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from ledfx.silence_scene import (
+    ShownSilence,
     SilenceRecoverySnapshot,
     SilenceSceneController,
+    SilenceSceneState,
     StartupRecoveryOutcome,
 )
 from ledfx.temporary_effects import PreviousEffect
@@ -299,6 +303,104 @@ def test_audio_monitor_listens_while_monitoring(
     controller.stop_monitoring()
 
     assert audio.subscribers == []
+
+
+def _times_told(core: SimpleNamespace) -> int:
+    """How often the pages were told that the system changed, since the last
+    call."""
+    told = [e for e in core.events.fired if isinstance(e, ResourceChangedEvent)]
+    core.events.fired.clear()
+    assert {(event.resource, event.id) for event in told} <= {("system", None)}
+    return len(told)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("scene_enabled", "while_silent"), [(True, "silence_pending"), (False, "normal")]
+)
+async def test_silence_is_shown_and_told_once_it_holds(
+    controller_core: tuple[SimpleNamespace, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    scene_enabled: bool,
+    while_silent: SilenceSceneState,
+) -> None:
+    """Sound at once, but silence not between two beats of a drum."""
+    monkeypatch.setattr("ledfx.silence_scene.HOLDS_AFTER_SECONDS", 0.1)
+    core, _journal_path = controller_core
+    core.config.silence_scene.enabled = scene_enabled
+    controller = SilenceSceneController(cast(LedFxCore, core))
+    controller.start_monitoring()
+    quiet = core.config.audio.min_volume
+    loud = quiet + 0.01
+
+    controller.report_volume(quiet)
+    await asyncio.sleep(0)
+    assert controller.shown == ShownSilence("normal", None, None, False)
+    assert _times_told(core) == 0
+    await asyncio.sleep(0.2)
+    assert controller.shown == ShownSilence(while_silent, True, "audio", False)
+    assert _times_told(core) == 1
+
+    for volume in (loud, quiet) * 5:
+        controller.report_volume(volume)
+        await asyncio.sleep(0)
+        assert controller.shown == ShownSilence("normal", False, "audio", False)
+    assert _times_told(core) == 1
+
+    await asyncio.sleep(0.2)
+    assert controller.shown == ShownSilence(while_silent, True, "audio", False)
+    assert _times_told(core) == 1
+
+    controller.report_source_silence("sendspin_source_unavailable")
+    await asyncio.sleep(0.2)
+    assert controller.shown.reason == "sendspin_source_unavailable"
+    assert _times_told(core) == 1
+    controller.stop_monitoring()
+
+
+@pytest.mark.asyncio
+async def test_the_silence_scene_is_told_as_it_starts_and_ends(
+    controller_core: tuple[SimpleNamespace, Path],
+) -> None:
+    core, _journal_path = controller_core
+    controller = SilenceSceneController(cast(LedFxCore, core))
+    controller.start_monitoring()
+    controller.report_volume(core.config.audio.min_volume)
+    await asyncio.sleep(0)
+    assert _times_told(core) == 0
+
+    await _elapse_timeout(controller)
+    assert controller.state == "silence_active"
+    assert _times_told(core) == 2  # activating, silence_active
+
+    controller.report_volume(core.config.audio.min_volume + 0.01)
+    await asyncio.sleep(0)
+    assert controller._operation is not None
+    await controller._operation
+    assert controller.state == "normal"
+    assert _times_told(core) == 2  # restoring, normal
+    controller.stop_monitoring()
+
+
+@pytest.mark.parametrize("kind", ["sendspin", "snapcast"])
+@pytest.mark.parametrize("problem", ["not_found", "unavailable"])
+async def test_a_missing_network_audio_server_counts_as_silence(
+    controller_core: tuple[SimpleNamespace, Path], kind: str, problem: str
+) -> None:
+    """It sends no volume to tell the silence by."""
+    core, _journal_path = controller_core
+    core.events = Events(core)
+    controller = SilenceSceneController(cast(LedFxCore, core))
+    controller.start_monitoring()
+
+    core.events.fire_event(
+        AudioSourceErrorEvent(f"{kind}_device_{problem}", "gone", "server")
+    )
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+
+    assert controller.status()["timeout_pending"] is True
+    controller.stop_monitoring()
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,110 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/integrations/spotify/spotify",
+      {
+        "scene_id": "party",
+        "song_id": "song2",
+        "song_name": "Song Two",
+        "song_position": 1000
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/spotify/spotify",
+      {
+        "scene_id": "party",
+        "song_id": "song1",
+        "song_name": "Song Two",
+        "song_position": 0
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song Two\", 0], \"song2-1000\": [\"song2\", \"Song Two\", 1000]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations/spotify/spotify",
+      {
+        "scene_id": "party",
+        "song_id": "song1",
+        "song_name": "Song Two",
+        "song_position": 0
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song2-1000\": [\"song2\", \"Song Two\", 1000], \"song1-0\": [\"song1\", \"Song Two\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}]}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/integrations/spotify/spotify",
+      {
+        "trigger_id": "nosuchtrigger"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/integrations/spotify/spotify",
+      {
+        "scene_id": "chill",
+        "song_id": "song2",
+        "song_name": "Song Two",
+        "song_position": 1.5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/integrations/spotify/spotify",
+      {
+        "scene_id": "party",
+        "song_id": "song2",
+        "song_name": "Song Two",
+        "song_position": "1.5"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song2-1000\": [\"song2\", \"Song Two\", 1000], \"song1-0\": [\"song1\", \"Song Two\", 0], \"song2-1.5\": [\"song2\", \"Song Two\", \"1.5\"]}, \"chill\": {}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}]}"
+  }
+]

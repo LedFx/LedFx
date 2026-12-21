@@ -40,6 +40,7 @@ PERMITTED_KEYS = {
         "dev_mode",
         "scan_on_startup",
         "create_segments",
+        "openrgb_create_segments",
         "visualisation_fps",
         "visualisation_maxlen",
         "transmission_mode",
@@ -56,5 +57,6 @@ PERMITTED_KEYS = {
         "allowed_origins",
         "allowed_hosts",
         "allow_null_origin",
+        "snapcast_always_on",
     ),
 }

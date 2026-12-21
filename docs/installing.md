@@ -169,6 +169,9 @@ Install Script](https://install.ledfx.app):
 $ curl -sSL https://install.ledfx.app/ | bash
 ```
 
+To drive an LED strip wired to the Pi itself, see
+[Raspberry Pi SPI Device](/devices/spi_ws281x.md).
+
 ## Docker
 
 LedFx can be run in a Docker container with some limitations – graphical entity-based features such as **Clone** will not work.

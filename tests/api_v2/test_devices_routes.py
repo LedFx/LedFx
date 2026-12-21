@@ -946,9 +946,9 @@ async def test_the_manager_adds_nothing_in_safe_mode(v2_ledfx: MagicMock) -> Non
 
 
 def test_every_type_has_an_address_or_none() -> None:
-    """A type with a host, a port or universes must not show null."""
+    """A type with a host, a port, a bus or universes must not show null."""
     for type_id, device_class in Device.registry().items():
         fields = device_class.config_model().model_fields
-        placed = {"ip_address", "com_port"} & set(fields)
+        placed = {"ip_address", "com_port", "spi_bus"} & set(fields)
         shows = device_class.address is not Device.address
         assert shows == bool(placed), type_id

@@ -520,6 +520,7 @@ NOT_READ_ONLY = {
         "user_gradients",
         "wled_preferences",
         "sendspin_servers",
+        "snapcast_servers",
         "now_playing",
         "venues",
         "image_cache",

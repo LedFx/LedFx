@@ -10,7 +10,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -25,7 +25,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -56,7 +56,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'mirror' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\", \"mirror\"], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'mirror' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\", \"mirror\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {
@@ -79,7 +79,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\", \"mirror\"], \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\", \"mirror\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{}]}}}}"
   },
   {
     "overrides": {
@@ -97,7 +97,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'matrix' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\", \"mirror\", \"matrix\"], \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'matrix' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\", \"mirror\", \"matrix\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{}]}}}}"
   },
   {
     "overrides": {
@@ -134,7 +134,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Removed virtual 'mirror' from venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\", \"matrix\"], \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Removed virtual 'mirror' from venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\", \"matrix\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{}]}}}}"
   },
   {
     "overrides": {
@@ -164,7 +164,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'mirror' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\", \"matrix\", \"mirror\"], \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'mirror' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\", \"matrix\", \"mirror\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{}]}}}}"
   },
   {
     "overrides": {}

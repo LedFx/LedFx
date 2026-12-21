@@ -2,7 +2,7 @@
 
 The core owns one AudioService, and the service owns the one audio source.
 It creates the source when something first subscribes (an audio effect,
-the silence scene) or when Sendspin's always-on wants the stream open, and
+the silence scene) or when Sendspin's or Snapcast's always-on wants it, and
 keeps it for the life of LedFx. Nothing else creates a source.
 
 Effects subscribe through the service and read the audio state through
@@ -25,16 +25,32 @@ from typing import TYPE_CHECKING, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
+from ledfx.audio_inputs import (
+    AudioInput,
+    InputState,
+    InputStatus,
+    KnownInput,
+    input_id,
+    split_name,
+)
 from ledfx.effects.audio import (
     SENDSPIN_ONLY,
     AudioAnalysisSource,
     AudioInputSource,
+    NetworkSourceKind,
     SilenceObserver,
+    is_snapcast_device,
+    network_device_name,
 )
 from ledfx.errors import Invalid, ensure_writable
-from ledfx.events import AudioDeviceListChangedEvent
+from ledfx.events import (
+    AudioDeviceListChangedEvent,
+    Resource,
+    ResourceChangedEvent,
+)
 from ledfx.loop_thread import assert_loop_thread, off_the_loop
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
+from ledfx.sound_watch import SoundWatch
 
 if TYPE_CHECKING:
     from ledfx.configuration.models import AudioConfig, LedFxConfig, MelbanksConfig
@@ -77,6 +93,7 @@ class AudioService:
     def __init__(self, core: LedFxCore) -> None:
         self._core = core
         self._silence_observer: SilenceObserver | None = None
+        self._sound = SoundWatch(self._say_running_or_silent)
         self._source: AudioAnalysisSource | None = None
         # Effects subscribe from the loop and from render threads, so two
         # first subscribers must not both create a source. Creating one opens
@@ -96,8 +113,11 @@ class AudioService:
         self._silence_observer = observer
 
     def report_volume(self, volume: float | None) -> None:
-        """Pass a sample's filtered volume to the silence observer, if one
-        is attached. Called by the audio callback; safe from any thread."""
+        """Note whether a sample has sound, and pass its filtered volume to
+        the silence observer, if one is attached. Called by the audio callback;
+        safe from any thread."""
+        if volume is not None and volume > self._core.config.audio.min_volume:
+            self._sound.heard(self._core.loop)
         observer = self._silence_observer
         if observer is not None:
             observer.report_volume(volume)
@@ -156,8 +176,8 @@ class AudioService:
 
     def apply_audio_config(self, audio: AudioConfig) -> None:
         """The API stored a new audio config: the source, if there is one,
-        takes it, and Sendspin's always-on is checked again, as the device
-        may now be a Sendspin server. Loop only.
+        takes it, and Sendspin's and Snapcast's always-on are checked again, as
+        the device may now be one of their servers. Loop only.
 
         It stores the config the API accepted again, under the audio config
         lock: a write-back from an older stream change may have landed over
@@ -167,6 +187,7 @@ class AudioService:
         if source is not None:
             source.update_config_in_turn(handed)
         self.reconcile_sendspin_always_on()
+        self.reconcile_snapcast_always_on()
 
     def apply_melbanks_config(self, melbanks: MelbanksConfig) -> None:
         """The API stored new melbank settings: the source's melbanks are
@@ -191,12 +212,28 @@ class AudioService:
             if source is not None:
                 source.release_unused_stream()
             return
-        if not self._sendspin_device_chosen(config.audio):
+        if self._sendspin_device_chosen(config.audio):
+            self._start_for_always_on("Sendspin")
+
+    def reconcile_snapcast_always_on(self) -> None:
+        """The same for Snapcast's always-on, while a Snapcast server is the
+        chosen device. Loop only."""
+        config = self._core.config
+        if SENDSPIN_ONLY or not is_snapcast_device(config.audio.audio_device_name):
             return
+        if config.snapcast_always_on:
+            self._start_for_always_on("Snapcast")
+        elif self._source is not None:
+            self._source.release_unused_stream()
+
+    def _start_for_always_on(self, kind: NetworkSourceKind) -> None:
+        """Start the source, or hand it the config again, and open its stream."""
+        audio = self._core.config.audio
         _LOGGER.info(
-            "Sendspin always-on: starting audio (device %s, name=%r)",
-            config.audio.audio_device,
-            config.audio.audio_device_name,
+            "%s always-on: starting audio (device %s, name=%r)",
+            kind,
+            audio.audio_device,
+            audio.audio_device_name,
         )
         source = self._source
         try:
@@ -205,7 +242,7 @@ class AudioService:
             else:
                 source.update_config_in_turn(self._hand_over_audio_config())
         except Exception as exc:  # noqa: BLE001 - startup goes on without it
-            _LOGGER.warning("Sendspin always-on could not start audio: %s", exc)
+            _LOGGER.warning("%s always-on could not start audio: %s", kind, exc)
 
     @staticmethod
     def _sendspin_device_chosen(audio: AudioConfig) -> bool:
@@ -273,6 +310,7 @@ class AudioService:
                 update={
                     "audio_device": device_index,
                     "audio_device_name": self.device_name(device_index),
+                    "audio_device_id": self.device_id(device_index),
                 }
             )
             handed = self._store_audio_config(selected)
@@ -282,6 +320,7 @@ class AudioService:
             # Nothing has listened since start-up, so nothing would open the
             # stream until an audio effect starts.
             self.reconcile_sendspin_always_on()
+            self.reconcile_snapcast_always_on()
         self._core.config_store.request_save()
 
     @staticmethod
@@ -343,33 +382,131 @@ class AudioService:
         The stream opens again only if something still wants it: an effect
         listening, or Sendspin's always-on.
         """
-        source = self.source
-        if source is None or not self._uses_sendspin_server(server_id):
-            return
-        _LOGGER.info("Sendspin server '%s' changed; reopening its stream.", server_id)
-        source.reopen_stream()
+        self._restart_server_stream("Sendspin", server_id)
+
+    def restart_snapcast_stream(self, server_id: str) -> None:
+        """restart_sendspin_stream, for a Snapcast server."""
+        self._restart_server_stream("Snapcast", server_id)
 
     def close_sendspin_stream(self, server_id: str) -> None:
         """Close the stream if it uses this Sendspin server, which has been
         removed. Loop only."""
+        self._close_server_stream("Sendspin", server_id)
+
+    def close_snapcast_stream(self, server_id: str) -> None:
+        """close_sendspin_stream, for a Snapcast server."""
+        self._close_server_stream("Snapcast", server_id)
+
+    def _restart_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
+        # The source checks whether the stream is on this server, in turn with
+        # an open under way: until that ends, nobody knows which one it is on.
         source = self.source
-        if source is None or not self._uses_sendspin_server(server_id):
-            return
-        _LOGGER.info("Sendspin server '%s' removed; closing its stream.", server_id)
-        source.close_stream(self._sendspin_device_name(server_id))
+        if source is not None:
+            source.reopen_stream_on(network_device_name(kind, server_id))
 
-    def _uses_sendspin_server(self, server_id: str) -> bool:
-        return self.active_device_name == self._sendspin_device_name(server_id)
-
-    @staticmethod
-    def _sendspin_device_name(server_id: str) -> str:
-        return f"SENDSPIN: {server_id}"
+    def _close_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
+        source = self.source
+        if source is not None:
+            source.close_stream(network_device_name(kind, server_id))
 
     @staticmethod
     def device_name(index: int) -> str:
         """The name stored with a device index: the name of the input device
         with that index now, or "" when there is none."""
         return AudioInputSource.input_devices().get(index, "")
+
+    @staticmethod
+    def device_id(index: int) -> str | None:
+        """The id stored with a device index: the id of the input device with
+        that index now, or None when there is none."""
+        return AudioInputSource.input_id(index)
+
+    @staticmethod
+    def input_by_id(id: str, *, loc: tuple[str | int, ...] = ()) -> AudioInput:
+        """The input with this id. Raises Invalid, at loc, when it isn't
+        there now."""
+        for audio_input in AudioInputSource.inputs():
+            if audio_input.id == id:
+                return audio_input
+        raise Invalid(f"No audio input has the id '{id}'", loc=loc)
+
+    def chosen_input_id(self) -> str | None:
+        """The id of the chosen input, whether or not it is there now, or
+        None when none is chosen."""
+        chosen = self._chosen_input()
+        return None if chosen is None else chosen.id
+
+    def _chosen_input(self) -> KnownInput | None:
+        """The chosen input. A config from before the ids has only a name, or
+        only an index."""
+        audio = self._core.config.audio
+        if not audio.audio_device_name:
+            # With only Sendspin, only a name selects a server.
+            if SENDSPIN_ONLY:
+                return None
+            for audio_input in AudioInputSource.inputs():
+                if audio_input.index == audio.audio_device:
+                    return audio_input
+            return None
+        found = AudioInputSource.find_stored_input(
+            audio.audio_device_name, audio.audio_device_id, audio.audio_device
+        )
+        if found is not None:
+            return found
+        host_api, name = split_name(audio.audio_device_name)
+        return KnownInput(
+            id=audio.audio_device_id or input_id(audio.audio_device_name),
+            host_api=host_api,
+            name=name,
+        )
+
+    def input_status(self) -> InputStatus:
+        """The audio inputs, which is chosen, which is open, and whether LedFx
+        hears something. Only looks: opens nothing. Loop only."""
+        inputs = AudioInputSource.inputs()
+        chosen = self._chosen_input()
+        active = AudioInputSource.active_input()
+        is_missing = chosen is not None and chosen.id not in {i.id for i in inputs}
+        return InputStatus(
+            inputs=inputs,
+            missing=chosen if is_missing else None,
+            chosen_id=None if chosen is None else chosen.id,
+            active_id=None if active is None else active.id,
+            state=self._input_state(),
+            reason=self._input_reason(chosen, active, is_missing),
+        )
+
+    def _input_state(self) -> InputState:
+        if self.stream_active:
+            return "running" if self._sound.hears_sound() else "silent"
+        if self.input_problem() is not None:
+            return "failed"
+        return "idle"
+
+    def _say_running_or_silent(self) -> None:
+        """Tell the clients that the open input changed between the two. The
+        source tells that it closes."""
+        if self.stream_active and not self._core.stopping:
+            self._core.events.fire_event(
+                ResourceChangedEvent(Resource.AUDIO_DEVICE, None)
+            )
+
+    def _input_reason(
+        self, chosen: KnownInput | None, active: AudioInput | None, is_missing: bool
+    ) -> str | None:
+        """What is wrong with the chosen input, for people, or None."""
+        if not self.stream_active:
+            return self.input_problem()
+        if chosen is None or (active is not None and active.id == chosen.id):
+            return None
+        if is_missing:
+            if active is None:
+                return f"{chosen.name} isn't available."
+            return f"{chosen.name} isn't available, so LedFx listens to {active.name}."
+        # It didn't open, or it came back and LedFx hasn't tried it yet.
+        if active is None:
+            return f"{chosen.name} is available, but LedFx doesn't listen to it."
+        return f"{chosen.name} is available, but LedFx listens to {active.name}."
 
     async def close(self) -> None:
         """Close the stream for good: LedFx is stopping. Loop only: the stop
@@ -391,6 +528,14 @@ class AudioService:
         if source is None:
             return None
         return source.measured_volume()
+
+    def input_problem(self) -> str | None:
+        """Why no input could be opened when one was last needed, in a sentence
+        for people, or None. Safe from any thread."""
+        source = self._source
+        if source is None:
+            return None
+        return source.input_problem()
 
     @property
     def min_volume(self) -> float:

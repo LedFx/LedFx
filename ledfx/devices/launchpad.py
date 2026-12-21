@@ -43,11 +43,18 @@ class LaunchpadModel:
 launchpads = [
     LaunchpadModel("Launchpad Mk2", "mk2", 0, launchpad.LaunchpadMk2()),
     LaunchpadModel("Launchpad Mini Mk3", "minimk3", 1, launchpad.LaunchpadMiniMk3()),
+    # Its ports on a Linux that numbers them: "Launchpad Mini MK3 MIDI 2".
+    LaunchpadModel(
+        "Launchpad Mini Mk3", "launchpad mini mk3", 1, launchpad.LaunchpadMiniMk3()
+    ),
     LaunchpadModel("Launchpad Pro Mk3", "promk3", 0, launchpad.LaunchpadProMk3()),
     LaunchpadModel("Launchpad Pro", "pad pro", 0, launchpad.LaunchpadPro()),
     LaunchpadModel("Launchpad X", "launchpad X", 1, launchpad.LaunchpadLPX()),
     LaunchpadModel("Launchpad X", "LPX", 1, launchpad.LaunchpadLPX()),
     LaunchpadModel("Launchpad S", "Launchpad S", 0, launchpad.LaunchpadS()),
+    # The red and green Minis, Mk1 and Mk2, take the messages of a Launchpad S.
+    # Keep this below the Mini Mk3, which has the same words in its port names.
+    LaunchpadModel("Launchpad Mini", "Launchpad Mini", 0, launchpad.LaunchpadS()),
 ]
 
 

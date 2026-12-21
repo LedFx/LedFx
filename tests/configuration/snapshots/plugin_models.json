@@ -10435,6 +10435,12 @@
     "title": "Port",
     "type": "integer",
     "x-ledfx-required": true
+   },
+   "create_segments": {
+    "default": false,
+    "description": "Create a virtual for each OpenRGB zone when the device is added",
+    "title": "Create Segments",
+    "type": "boolean"
    }
   },
   "required": [
@@ -10598,6 +10604,86 @@
    "white_mode": {
     "default": "None",
     "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
+    "enum": [
+     "None",
+     "Zero",
+     "Brighter",
+     "Accurate"
+    ],
+    "title": "White Mode",
+    "type": "string"
+   }
+  },
+  "required": [
+   "name"
+  ],
+  "type": "object"
+ },
+ "ledfx.devices.spi_ws281x:spi_ws281x": {
+  "additionalProperties": true,
+  "properties": {
+   "name": {
+    "description": "Friendly name for the device",
+    "title": "Name",
+    "type": "string",
+    "x-ledfx-required": true
+   },
+   "icon_name": {
+    "default": "mdi:led-strip",
+    "description": "https://material-ui.com/components/material-icons/",
+    "title": "Icon Name",
+    "type": "string"
+   },
+   "center_offset": {
+    "default": 0,
+    "description": "Number of pixels from the perceived center of the device",
+    "title": "Center Offset",
+    "type": "integer"
+   },
+   "refresh_rate": {
+    "default": "<fps>",
+    "description": "Target rate that pixels are sent to the device",
+    "examples": "<fps>",
+    "title": "Refresh Rate",
+    "type": "integer",
+    "x-ledfx-legacy-source": "fps"
+   },
+   "pixel_count": {
+    "default": 1,
+    "description": "Number of individual pixels",
+    "minimum": 1,
+    "title": "Pixel Count",
+    "type": "integer",
+    "x-ledfx-required": true
+   },
+   "spi_bus": {
+    "default": 0,
+    "description": "SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup",
+    "enum": [
+     0,
+     1
+    ],
+    "title": "Spi Bus",
+    "type": "integer",
+    "x-ledfx-required": true
+   },
+   "color_order": {
+    "default": "GRB",
+    "description": "Order the strip takes its colors in, GRB for most strips. White always comes last",
+    "enum": [
+     "RGB",
+     "RBG",
+     "GRB",
+     "GBR",
+     "BRG",
+     "BGR"
+    ],
+    "title": "Color Order",
+    "type": "string"
+   },
+   "white_mode": {
+    "default": "None",
+    "description": "None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them",
     "enum": [
      "None",
      "Zero",
@@ -10868,6 +10954,64 @@
   ],
   "type": "object"
  },
+ "ledfx.integrations.dmx_input:dmx_input": {
+  "additionalProperties": true,
+  "properties": {
+   "name": {
+    "default": "DMX Input",
+    "description": "Name of this integration instance",
+    "title": "Name",
+    "type": "string",
+    "x-ledfx-required": true
+   },
+   "description": {
+    "default": "Art-Net DMX input bridge",
+    "description": "Description of this integration",
+    "title": "Description",
+    "type": "string",
+    "x-ledfx-required": true
+   },
+   "bind_address": {
+    "default": "0.0.0.0",
+    "description": "Local address to listen on. Use 0.0.0.0 to accept Art-Net from any machine on the network (e.g. SoundSwitch on a separate PC). Use 127.0.0.1 to accept only from the same machine.",
+    "title": "Bind Address",
+    "type": "string",
+    "x-ledfx-required": true
+   },
+   "port": {
+    "default": 6454,
+    "description": "Art-Net UDP port",
+    "maximum": 65535,
+    "minimum": 1,
+    "title": "Port",
+    "type": "integer",
+    "x-ledfx-required": true
+   },
+   "update_fps": {
+    "default": 60,
+    "description": "How often incoming DMX is applied to LedFx",
+    "maximum": 120,
+    "minimum": 1,
+    "title": "Update Fps",
+    "type": "integer"
+   },
+   "stale_timeout": {
+    "default": 5.0,
+    "description": "Seconds without DMX before owned overrides are released (0 disables)",
+    "maximum": 60.0,
+    "minimum": 0.0,
+    "title": "Stale Timeout",
+    "type": "number"
+   },
+   "hold_last_look": {
+    "default": false,
+    "description": "Keep the last look when the DMX stream stops instead of releasing it",
+    "title": "Hold Last Look",
+    "type": "boolean"
+   }
+  },
+  "type": "object"
+ },
  "ledfx.integrations.mqtt:mqtt": {
   "additionalProperties": true,
   "properties": {
@@ -10880,7 +11024,7 @@
    },
    "topic": {
     "default": "",
-    "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+    "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
     "title": "Topic",
     "type": "string",
     "x-ledfx-required": true

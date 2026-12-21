@@ -146,3 +146,22 @@ def test_clearing_shows_the_other_effects_own_colours_again(
     virtual.clear_color_override()
 
     np.testing.assert_array_equal(shown(virtual, RED, CYAN), [RED, CYAN])
+
+
+def test_a_live_dmx_colour_shows_from_the_next_frame(ledfx: MagicMock) -> None:
+    virtual = virtual_running(ledfx, OTHER_EFFECT)
+    virtual.follow_color("#ff8000")
+    np.testing.assert_allclose(
+        shown(virtual, CYAN, HALF_RED), [[255, 128, 0], [127.5, 64, 0]]
+    )
+    virtual.follow_color("#0000ff")
+    np.testing.assert_allclose(shown(virtual, CYAN), [[0, 0, 255]])
+
+
+def test_a_dmx_wash_covers_the_effect_and_the_override(ledfx: MagicMock) -> None:
+    virtual = virtual_running(ledfx, OTHER_EFFECT)
+    virtual.set_color_override("#ff8000")
+    virtual.set_dmx_wash((0, 0, 200), 0.5)
+    np.testing.assert_array_equal(shown(virtual, RED, BLACK), [[0, 0, 100]] * 2)
+    virtual.clear_dmx_wash()
+    np.testing.assert_allclose(shown(virtual, RED), [[255, 128, 0]])

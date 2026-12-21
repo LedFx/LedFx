@@ -13,6 +13,7 @@ from ledfx.configuration.models import (
     AudioConfig,
     LedFxConfig,
 )
+from ledfx.configuration.schema import V2_ONLY_SETTINGS
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
 from ledfx.errors import Invalid
 from ledfx.power import RESTART_EXIT_CODE
@@ -56,7 +57,10 @@ class ConfigEndpoint(RestEndpoint):
         config = self._ledfx.config
         dumped = json_dump(config)
         # GET has always shown the resolved audio device (the old schema resolved it).
-        dumped["audio"] = resolve_audio_config(AudioConfig, json_dump(config.audio))
+        audio = resolve_audio_config(AudioConfig, json_dump(config.audio))
+        dumped["audio"] = {
+            name: value for name, value in audio.items() if name not in V2_ONLY_SETTINGS
+        }
         response = {
             key: (self._runtime_value(key) if key in RUNTIME_KEYS else dumped[key])
             for key in keys

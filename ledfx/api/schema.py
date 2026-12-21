@@ -27,11 +27,13 @@ LEGACY_CORE_ORDER = (
     "melbank_collection", "melbanks", "ledfx_presets", "user_presets", "scenes",
     "playlists", "integrations", "transmission_mode", "visualisation_fps",
     "visualisation_maxlen", "global_transitions", "user_colors", "user_gradients",
-    "scan_on_startup", "create_segments", "flush_on_deactivate", "wled_preferences",
+    "scan_on_startup", "create_segments", "openrgb_create_segments",
+    "flush_on_deactivate", "wled_preferences",
     "configuration_version", "global_brightness", "ui_brightness_boost",
     "startup_scene_id", "startup_playlist_id", "lifx_broadcast_address",
     "lifx_discovery_timeout", "instance_id", "sendspin_servers",
     "sendspin_always_on", "now_playing",
+    "snapcast_servers", "snapcast_always_on",
 )  # fmt: skip
 LEGACY_CORE_EXTRAS: dict[str, dict[str, object]] = {
     "hosts": {"type": "array", "title": "Hosts", "default": []},

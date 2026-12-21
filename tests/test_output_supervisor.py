@@ -563,6 +563,75 @@ async def test_unsupported_waits_for_a_config_change() -> None:
     assert supervisor.output is device.opened[0]
 
 
+class SelfChangingDevice(FakeDevice):
+    """Finds a new setting while its first output opens, and stores it, as
+    a Hue bridge does with its zone: that open is out of date. Nothing it
+    does lets the loop run other work, as when each call in the executor
+    has finished by the time it is awaited."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.close_yields = False
+        self.supervisor: OutputSupervisor[FakeOutput] | None = None
+
+    @override
+    async def open_output(self, attempt: OpenAttempt) -> FakeOutput:
+        if not self.open_times:
+            assert self.supervisor is not None
+            self.supervisor.config_changed()
+        return await super().open_output(attempt)
+
+    @override
+    def interrupt_open(self) -> None:
+        super().interrupt_open()
+        self.history.append("interrupt")
+
+
+async def test_a_refusal_after_the_device_stored_a_setting_stands() -> None:
+    device = SelfChangingDevice()
+    device.open_errors = [
+        OutputNotReady("out of date"),
+        OutputUnsupported("refused the credentials"),
+    ]
+    supervisor = make_supervisor(device)
+    device.supervisor = supervisor
+    supervisor.want()
+    await settle(supervisor)
+    # The one that went out of date, and the one that was refused.
+    assert len(device.open_times) == 2
+    assert device.opened == [] and not supervisor.online
+
+    supervisor.config_changed()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[0]
+
+
+async def test_a_failure_after_the_device_stored_a_setting_backs_off() -> None:
+    device = SelfChangingDevice()
+    device.open_errors = [OutputNotReady("out of date"), OutputNotReady("no answer")]
+    retries = HeldRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    device.supervisor = supervisor
+    supervisor.want()
+    await settle(supervisor)
+    assert len(device.open_times) == 2
+    assert retries.delays == [FAST_RETRIES[0]]
+
+    retries.release()
+    await settle(supervisor)
+    assert supervisor.output is device.opened[0]
+
+
+async def test_an_open_is_not_interrupted_for_the_one_before_it() -> None:
+    device = SelfChangingDevice()
+    supervisor = make_supervisor(device)
+    device.supervisor = supervisor
+    supervisor.want()
+    await settle(supervisor)
+    assert device.history == ["open 1", "close 1", "interrupt", "open 2"]
+    assert supervisor.output is device.opened[1]
+
+
 async def test_unwant_stops_retrying_and_want_starts_afresh() -> None:
     device = FakeDevice()
     device.open_errors = [OutputNotReady("refused")]

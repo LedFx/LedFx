@@ -13,6 +13,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     ClassVar,
+    Literal,
     Protocol,
     TypedDict,
     TypeVarTuple,
@@ -40,6 +41,13 @@ except Exception as err:  # noqa: BLE001
 
 import ledfx.api.websocket
 from ledfx.api.websocket import WEB_AUDIO_CLIENTS, WebAudioStream
+from ledfx.audio_inputs import (
+    AudioInput,
+    find_input,
+    find_same_card,
+    list_inputs,
+    split_name,
+)
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     EnumSource,
@@ -54,6 +62,8 @@ from ledfx.events import (
     AudioDeviceChangeEvent,
     AudioDeviceListChangedEvent,
     AudioSourceErrorEvent,
+    Resource,
+    ResourceChangedEvent,
 )
 from ledfx.loop_thread import (
     Generation,
@@ -63,12 +73,25 @@ from ledfx.loop_thread import (
 )
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
+from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
+from ledfx.snapcast.stream import SnapcastAudioStream
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 # Sendspin server configurations discovered or configured
 SENDSPIN_SERVERS = {}
+# Snapcast server configurations
+SNAPCAST_SERVERS = {}
+
+# Network audio sources: display name -> host API.  Their devices are named
+# "<host API>: <server id>", and are never silently replaced by a local audio
+# device when unavailable, since they may only be temporarily unreachable.
+NetworkSourceKind = Literal["Sendspin", "Snapcast"]
+NETWORK_AUDIO_SOURCES: Mapping[NetworkSourceKind, str] = {
+    "Sendspin": "SENDSPIN",
+    "Snapcast": SNAPCAST_HOSTAPI,
+}
 
 # How long the audio stream stays open after its last subscriber leaves, so
 # changing an audio effect does not close and reopen the device.
@@ -87,6 +110,29 @@ OVERFLOW_WARNING_SECONDS = 60.0
 VOLUME_VALID_SECONDS = 1.0
 
 _LOGGER = logging.getLogger(__name__)
+
+# The inputs LedFx lists itself, beside PortAudio's.
+_OWN_HOST_APIS = {"WEB AUDIO", *NETWORK_AUDIO_SOURCES.values()}
+
+
+def network_audio_source(device_name: str) -> tuple[NetworkSourceKind, str] | None:
+    """Return (display name, server id) if device_name is a network audio
+    source such as "SENDSPIN: living-room", else None."""
+    for kind, host_api in NETWORK_AUDIO_SOURCES.items():
+        prefix = f"{host_api}:"
+        if device_name.startswith(prefix):
+            return kind, device_name[len(prefix) :].strip()
+    return None
+
+
+def network_device_name(kind: NetworkSourceKind, server_id: str) -> str:
+    """The name of a network audio server's device."""
+    return f"{NETWORK_AUDIO_SOURCES[kind]}: {server_id}"
+
+
+def is_snapcast_device(device_name: str) -> bool:
+    source = network_audio_source(device_name)
+    return source is not None and source[0] == "Snapcast"
 
 
 # The shelf's corners in pre_emphasis_filter.
@@ -117,7 +163,7 @@ def pre_emphasis_filter(coeffs_type: str) -> aubio.digital_filter:
 if _sounddevice_error is not None:
     _LOGGER.warning(
         "Local audio input is unavailable: PortAudio did not start (%s). "
-        "Web audio and Sendspin sources still work.",
+        "Web audio, Sendspin and Snapcast sources still work.",
         _sounddevice_error,
     )
 
@@ -220,6 +266,15 @@ class SilenceObserver(Protocol):
         ...
 
 
+def _cannot_open(full_name: str) -> str:
+    """The problem of an input that is listed but does not open."""
+    _host_api, name = split_name(full_name)
+    return (
+        f"LedFx could not open {name or 'any audio input'}. "
+        "Another program may be using it, or it is unplugged."
+    )
+
+
 class InputOverflows:
     """Counts the times the input lost audio because LedFx read it too late.
 
@@ -264,6 +319,8 @@ class AudioInputSource:
     _last_active = None
     # Track device by name, not index (indices can change)
     _last_device_name = None
+    # Why the source hears nothing, for people, or None.
+    _problem: str | None = None
     # Read from any thread, also while PortAudio restarts.
     _portaudio_devices: ClassVar[PortAudioDevices] = _list_portaudio_devices()
     _class_lock = threading.Lock()  # Class-level lock for shared state
@@ -379,6 +436,7 @@ class AudioInputSource:
         changes = {"audio_device": current_idx}
         if not self._config.audio_device_name:
             changes["audio_device_name"] = current_name
+            changes["audio_device_id"] = self.input_id(current_idx)
 
         if any(getattr(self._config, key) != value for key, value in changes.items()):
             self._set_config(**changes)
@@ -407,6 +465,7 @@ class AudioInputSource:
         it in turn with the other stream changes
         (handle_device_list_change_in_turn).
         """
+        chosen_before = self._find_chosen(self._config.audio_device_name)
         # Stop any active stream and refresh the device list
         was_active = self.refresh_device_list(self._ledfx)
 
@@ -428,30 +487,37 @@ class AudioInputSource:
             preferred_name,
             last_device_idx,
         )
-        found_idx = self.get_device_index_by_name(preferred_name)
+        same_card = None
+        if chosen_before is not None:
+            same_card = find_same_card(self.inputs(), chosen_before)
+        if same_card is None:
+            found_idx = self._index_of_chosen(preferred_name)
+        else:
+            found_idx = same_card.index
+            self._set_config(audio_device_id=same_card.id)
 
         if found_idx == -1:
-            # For Sendspin virtual devices, never silently switch to a real
+            # For network audio sources, never silently switch to a real
             # audio device — they may simply be temporarily unreachable rather
             # than permanently removed.  Notify the frontend instead.
-            if preferred_name.startswith("SENDSPIN:"):
+            network_source = network_audio_source(preferred_name)
+            if network_source:
+                kind, server_id = network_source
                 _LOGGER.warning(
-                    "Sendspin audio device '%s' not found after device list "
+                    "%s audio device '%s' not found after device list "
                     "change. Not falling back to default audio device.",
+                    kind,
                     preferred_name,
                 )
 
-                self._ledfx.events.fire_event(
-                    AudioSourceErrorEvent(
-                        error_type="sendspin_device_not_found",
-                        message=(
-                            f"Sendspin audio source "
-                            f"'{preferred_name[len('SENDSPIN:') :].strip()}' "
-                            "is no longer available. Check your Sendspin server "
-                            "or select a different audio source."
-                        ),
-                        device_name=preferred_name,
-                    )
+                self._report_problem(
+                    f"{kind.lower()}_device_not_found",
+                    (
+                        f"{kind} audio source '{server_id}' "
+                        f"is no longer available. Check your {kind} server "
+                        "or select a different audio source."
+                    ),
+                    preferred_name,
                 )
                 return False
 
@@ -470,6 +536,7 @@ class AudioInputSource:
                 _LOGGER.warning("No fallback device available")
                 self._update_device_config(None)
         else:
+            self._problem = None
             current_config_idx = self._config.audio_device
             if found_idx != current_config_idx:
                 _LOGGER.info(
@@ -612,6 +679,7 @@ class AudioInputSource:
         apis = portaudio_apis + ({"name": "WEB AUDIO"},)
         if SENDSPIN_AVAILABLE:
             apis = apis + ({"name": "SENDSPIN"},)
+        apis = apis + ({"name": SNAPCAST_HOSTAPI},)
         return apis
 
     @staticmethod
@@ -645,6 +713,18 @@ class AudioInputSource:
                 for name, config in SENDSPIN_SERVERS.items()
             )
             devices = devices + sendspin_devices
+        snapcast_idx = next(
+            i for i, h in enumerate(hostapis) if h["name"] == SNAPCAST_HOSTAPI
+        )
+        devices = devices + tuple(
+            {
+                "hostapi": snapcast_idx,
+                "name": name,
+                "max_input_channels": 1,
+                "snapcast_config": config,
+            }
+            for name, config in (() if SENDSPIN_ONLY else SNAPCAST_SERVERS.items())
+        )
         return devices
 
     @staticmethod
@@ -656,7 +736,12 @@ class AudioInputSource:
             for idx, device in enumerate(devices)
             if (
                 device["max_input_channels"] > 0
-                and "asio" not in device["name"].lower()
+                # Names from outside PortAudio are people's own: a server can
+                # be called "casio".
+                and (
+                    hostapis[device["hostapi"]]["name"] in _OWN_HOST_APIS
+                    or "asio" not in device["name"].lower()
+                )
             )
         }
 
@@ -664,6 +749,70 @@ class AudioInputSource:
     def get_index_name(index):
         devices = AudioInputSource.input_devices()
         return devices.get(index, "")
+
+    @staticmethod
+    def inputs() -> tuple[AudioInput, ...]:
+        """The input devices with their ids. Safe from any thread."""
+        return list_inputs(AudioInputSource.input_devices())
+
+    @staticmethod
+    def input_id(index: int) -> str | None:
+        """The id of the input with this index now, or None."""
+        for audio_input in AudioInputSource.inputs():
+            if audio_input.index == index:
+                return audio_input.id
+        return None
+
+    @staticmethod
+    def find_stored_input(
+        full_name: str, id: str | None, index: int | None
+    ) -> AudioInput | None:
+        """The input stored with this name, id and index, if it is there
+        (find_input), or else one whose name contains the stored one: a host
+        API can cut names short."""
+        if not full_name:
+            return None
+        inputs = AudioInputSource.inputs()
+        found = find_input(inputs, full_name, id, index)
+        if found is not None:
+            return found
+        partial_index = AudioInputSource.get_device_index_by_name(full_name)
+        for audio_input in inputs:
+            if audio_input.index == partial_index:
+                return audio_input
+        return None
+
+    def _note_problem(self, message: str) -> None:
+        """Keep why no input could be opened. A core that is stopping has no
+        problem with that."""
+        if not self._ledfx.stopping:
+            self._problem = message
+
+    def _report_problem(self, error_type: str, message: str, device_name: str) -> None:
+        """Keep why the chosen input can't be opened, and tell the clients."""
+        self._note_problem(message)
+        self._ledfx.events.fire_event(
+            AudioSourceErrorEvent(
+                error_type=error_type, message=message, device_name=device_name
+            )
+        )
+
+    def input_problem(self) -> str | None:
+        """Why no input could be opened when one was last needed, in a sentence
+        for people, or None. Safe from any thread."""
+        return self._problem
+
+    def _find_chosen(self, full_name: str) -> AudioInput | None:
+        """The input with this name, if it is there now. The stored id tells
+        inputs with the same name apart."""
+        return self.find_stored_input(
+            full_name, self._config.audio_device_id, self._config.audio_device
+        )
+
+    def _index_of_chosen(self, full_name: str) -> int:
+        """The index the input with this name has now, or -1."""
+        found = self._find_chosen(full_name)
+        return -1 if found is None else found.index
 
     def __init__(self, ledfx, config, silence_observer: SilenceObserver):
         self._ledfx = ledfx
@@ -706,10 +855,9 @@ class AudioInputSource:
         Called at startup/config-update to handle index drift across restarts.
 
         Resolution order:
-        1. Name match at saved index (fast path, no drift)
-        2. Name match at different index (drift detected, update index)
-        3. No name stored (legacy config) — use index as-is
-        4. Name not found — fall through to existing index/default logic
+        1. No name stored (legacy config) — use index as-is
+        2. The stored input (find_stored_input) — update the index if it moved
+        3. Not found — fall through to existing index/default logic
         """
         saved_name = self._config.audio_device_name
         saved_idx = self._config.audio_device
@@ -718,19 +866,20 @@ class AudioInputSource:
             # No name stored (legacy config or first run) — use index as-is
             return
 
-        devices = self.input_devices()
+        found_idx = self._index_of_chosen(saved_name)
+        if found_idx != -1:
+            self._problem = None
+        if found_idx != -1 and not self._config.audio_device_id:
+            # A config from before the ids. It is saved with the next change.
+            self._set_config(audio_device_id=self.input_id(found_idx))
 
-        # Fast path: saved index exists and name matches
-        if saved_idx in devices and devices[saved_idx] == saved_name:
+        if found_idx == saved_idx:
             _LOGGER.debug(
                 "Audio device '%s' confirmed at index %s",
                 saved_name,
                 saved_idx,
             )
             return
-
-        # Name-based search (index has drifted)
-        found_idx = self.get_device_index_by_name(saved_name)
 
         if found_idx != -1:
             _LOGGER.info(
@@ -746,28 +895,29 @@ class AudioInputSource:
 
         # Device not found by name at all. Keep the preference and use a
         # temporary runtime index until it becomes available again.
-        # For Sendspin virtual devices: do NOT fall back to a real audio device.
+        # For network audio sources: do NOT fall back to a real audio device.
         # Silently switching to a microphone/loopback when the user intended
-        # Sendspin is confusing and hard to diagnose.  Report the error and
-        # leave the config unchanged so the user can fix it.
-        if saved_name.startswith("SENDSPIN:"):
+        # a network source is confusing and hard to diagnose.  Report the
+        # error and leave the config unchanged so the user can fix it.
+        network_source = network_audio_source(saved_name)
+        if network_source:
+            kind, server_id = network_source
             _LOGGER.warning(
-                "Sendspin audio device '%s' not found in current device list "
-                "(server may be removed or SENDSPIN_SERVERS not yet loaded). "
+                "%s audio device '%s' not found in current device list "
+                "(server may be removed or not yet loaded). "
                 "Not falling back to default audio device.",
+                kind,
                 saved_name,
             )
 
-            self._ledfx.events.fire_event(
-                AudioSourceErrorEvent(
-                    error_type="sendspin_device_not_found",
-                    message=(
-                        f"Sendspin audio source '{saved_name[len('SENDSPIN:') :].strip()}' "
-                        "not found. Check your Sendspin server configuration or "
-                        "select a different audio source."
-                    ),
-                    device_name=saved_name,
-                )
+            self._report_problem(
+                f"{kind.lower()}_device_not_found",
+                (
+                    f"{kind} audio source '{server_id}' "
+                    f"not found. Check your {kind} server configuration "
+                    "or select a different audio source."
+                ),
+                saved_name,
             )
             return
 
@@ -806,6 +956,7 @@ class AudioInputSource:
                 config["audio_device_name"] = self.input_devices().get(
                     config["audio_device"], ""
                 )
+                config["audio_device_id"] = self.input_id(config["audio_device"])
         new_config = AudioConfig.model_validate(config, context=RUNTIME_CONTEXT)
 
         device_changing = False
@@ -879,7 +1030,11 @@ class AudioInputSource:
 
     def activate(self):
         """Open the stream. A stream change (_change_stream): one at a time."""
-        self._activate_inner()
+        try:
+            self._activate_inner()
+        except Exception:
+            self._note_problem(_cannot_open(self._config.audio_device_name))
+            raise
 
     def _activate_inner(self):
 
@@ -900,7 +1055,10 @@ class AudioInputSource:
         input_devices = self.query_devices()
 
         hostapis = self.query_hostapis()
-        valid_device_indexes = self.valid_device_indexes()
+        # An input added since the list above was read isn't in it yet.
+        valid_device_indexes = tuple(
+            index for index in self.valid_device_indexes() if index < len(input_devices)
+        )
         if not valid_device_indexes:
             # There are no valid audio input devices, so we can't activate the audio source.
             # We should never get here, as we check for devices on start-up.
@@ -909,6 +1067,7 @@ class AudioInputSource:
                 "Audio input device not found. Unable to activate audio source. Deactivating."
             )
             self.deactivate()
+            self._note_problem("LedFx found no audio input.")
             return
         _LOGGER.debug("********************************************")
         _LOGGER.debug("Valid audio input devices:")
@@ -936,41 +1095,58 @@ class AudioInputSource:
         configured_name = self._config.audio_device_name
         if SENDSPIN_ONLY and not configured_name.startswith("SENDSPIN:"):
             _LOGGER.warning("Select a Sendspin input to replace %r", configured_name)
+            self._note_problem(
+                "LedFx uses only Sendspin inputs here. Choose one of them."
+            )
             return
-        if configured_name.startswith("SENDSPIN:"):
-            sendspin_idx = self.get_device_index_by_name(configured_name)
-            device_idx = sendspin_idx if sendspin_idx != -1 else None
+        network_source = network_audio_source(configured_name)
+        if network_source:
+            # Its place in input_devices, which the stream opens from: the API
+            # can change the servers, and so the indexes, meanwhile.
+            device_idx = next(
+                (
+                    idx
+                    for idx, device in enumerate(input_devices)
+                    if f"{hostapis[device['hostapi']]['name']}: {device['name']}"
+                    == configured_name
+                ),
+                None,
+            )
         elif configured_name and (
             portaudio_started or configured_name.startswith("WEB AUDIO:")
         ):
             # Web audio devices follow PortAudio's in the list, and any saved
             # index moves when PortAudio starts after LedFx: go by the name,
             # keeping the saved index when the name is not listed.
-            named_idx = self.get_device_index_by_name(configured_name)
+            named_idx = self._index_of_chosen(configured_name)
             if named_idx != -1:
                 device_idx = named_idx
 
-        if device_idx not in valid_device_indexes:
-            # For Sendspin virtual devices, never fall back to a real audio
+        if network_source:
+            is_there = device_idx is not None
+        else:
+            is_there = device_idx in valid_device_indexes
+        if not is_there:
+            # For network audio sources, never fall back to a real audio
             # device — notify the frontend so the user can take action.
-            if configured_name.startswith("SENDSPIN:"):
+            if network_source:
+                kind, server_id = network_source
                 _LOGGER.warning(
-                    "Sendspin audio device '%s' (index %s) is not available. "
+                    "%s audio device '%s' (index %s) is not available. "
                     "Not falling back to default audio device.",
+                    kind,
                     configured_name,
                     device_idx,
                 )
 
-                self._ledfx.events.fire_event(
-                    AudioSourceErrorEvent(
-                        error_type="sendspin_device_unavailable",
-                        message=(
-                            f"Sendspin audio source '{configured_name[len('SENDSPIN:') :].strip()}' "
-                            "is not available. Check your Sendspin server configuration "
-                            "or select a different audio source."
-                        ),
-                        device_name=configured_name,
-                    )
+                self._report_problem(
+                    f"{kind.lower()}_device_unavailable",
+                    (
+                        f"{kind} audio source '{server_id}' "
+                        f"is not available. Check your {kind} server configuration "
+                        "or select a different audio source."
+                    ),
+                    configured_name,
                 )
                 return
 
@@ -1096,6 +1272,16 @@ class AudioInputSource:
                     ledfx=self._ledfx,
                     silence_observer=self._silence_observer,
                 )
+            elif hostapis[device["hostapi"]]["name"] == SNAPCAST_HOSTAPI:
+                stream = SnapcastAudioStream(
+                    device["snapcast_config"],
+                    self._audio_sample_callback,
+                    instance_id=self._ledfx.config.instance_id,
+                    ledfx=self._ledfx,
+                    name=device["name"],
+                )
+                # A missing server counts as silence until told otherwise.
+                self._silence_observer.report_source_unknown("snapcast_opened")
             elif self._audio is None:
                 raise OSError("PortAudio is not running")
             else:
@@ -1137,6 +1323,8 @@ class AudioInputSource:
             if not wanted:
                 stream.stop()
                 stream.close()
+                return
+            self._problem = None
 
         def try_open_device(dev_idx, reinit=False):
             """
@@ -1190,6 +1378,7 @@ class AudioInputSource:
             "All audio devices failed - please retry or select a different device."
         )
         self.deactivate()
+        self._note_problem(_cannot_open(configured_name))
 
     @staticmethod
     def deactivate() -> None:
@@ -1221,13 +1410,18 @@ class AudioInputSource:
 
     def _should_always_keep_active(self):
         """Check if the current audio source should stay active regardless of subscribers."""
+        configured_name = (
+            self._config.audio_device_name if hasattr(self, "_config") else ""
+        )
+        if is_snapcast_device(configured_name):
+            return self._ledfx.config.snapcast_always_on and not SENDSPIN_ONLY
+        return self._should_keep_sendspin_active(configured_name)
+
+    def _should_keep_sendspin_active(self, configured_name: str) -> bool:
         sendspin_always_on = self._ledfx.config.sendspin_always_on
         if not sendspin_always_on:
             return False
 
-        configured_name = (
-            self._config.audio_device_name if hasattr(self, "_config") else ""
-        )
         if configured_name or SENDSPIN_ONLY:
             return configured_name.startswith("SENDSPIN:")
 
@@ -1290,6 +1484,11 @@ class AudioInputSource:
         The stream reads its settings when it opens."""
         self._change_stream(self._reopen)
 
+    def reopen_stream_on(self, device_name: str) -> None:
+        """reopen_stream, if the stream is on this device by then: its settings
+        changed."""
+        self._change_stream(self._reopen_if_on, device_name)
+
     def close_stream(self, device_name: str) -> None:
         """Close the stream if it is on this device, as a stream change."""
         self._change_stream(self._close_if_on, device_name)
@@ -1328,7 +1527,7 @@ class AudioInputSource:
                     return
                 change = self._stream_changes.popleft()
             try:
-                change()
+                self._make_and_tell(change)
             except Exception:
                 _LOGGER.exception("Audio stream change %s failed", change.func.__name__)
             except BaseException:
@@ -1337,6 +1536,23 @@ class AudioInputSource:
                 with self._stream_lock:
                     self._changing_stream = False
                 raise
+
+    def _make_and_tell(self, change: Callable[[], None]) -> None:
+        """Make a stream change, and tell the clients if they would see it, also
+        when it fails."""
+        before = self._input_state()
+        try:
+            change()
+        finally:
+            if self._input_state() != before and not self._ledfx.stopping:
+                self._ledfx.events.fire_event(
+                    ResourceChangedEvent(Resource.AUDIO_DEVICE, None)
+                )
+
+    def _input_state(self) -> tuple[bool, str | None, str | None]:
+        """What clients see of the stream: whether it is open, on which input,
+        and what is wrong."""
+        return self.stream_active(), self.active_device_name(), self._problem
 
     def _open_if_wanted(self) -> None:
         """A stream change: open the stream if it is closed and something
@@ -1351,7 +1567,14 @@ class AudioInputSource:
         """A stream change: close the stream, unless a change made since has
         opened one on another device."""
         if AudioInputSource._last_device_name == device_name:
+            _LOGGER.info("%s was removed; closing its stream.", device_name)
             self.deactivate()
+
+    def _reopen_if_on(self, device_name: str) -> None:
+        """A stream change: _reopen, unless the stream is on another device."""
+        if AudioInputSource._last_device_name == device_name:
+            _LOGGER.info("%s changed; reopening its stream.", device_name)
+            self._reopen()
 
     def _reopen(self) -> None:
         """A stream change: close the stream, then open it if wanted."""
@@ -1463,13 +1686,13 @@ class AudioInputSource:
         """Stop the stream if nothing but the analysis listens and Sendspin's
         always-on does not keep it open. Blocks while the stream closes."""
         if self._should_always_keep_active():
-            _LOGGER.debug("Sendspin always-on active, skipping deactivate")
+            _LOGGER.debug("Network audio always-on active, skipping deactivate")
             return
         if self._is_idle():
             self.deactivate()
 
     @staticmethod
-    def get_device_index_by_name(device_name: str):
+    def get_device_index_by_name(device_name: str) -> int:
         """
         Find device index by name string.
         Tries exact match first, then falls back to partial match since
@@ -1485,7 +1708,7 @@ class AudioInputSource:
             if device_name == value:
                 return key
 
-        if SENDSPIN_ONLY:
+        if SENDSPIN_ONLY or network_audio_source(device_name) is not None:
             # Server IDs are exact; a similarly named server is a different input.
             return -1
 
@@ -1645,6 +1868,19 @@ class AudioInputSource:
         """The name of the device the open stream uses, or None."""
         with AudioInputSource._class_lock:
             return AudioInputSource._last_device_name
+
+    @staticmethod
+    def active_input() -> AudioInput | None:
+        """The input that is open, or None when none is, or when it has left
+        the list. Safe from any thread."""
+        with AudioInputSource._class_lock:
+            if not AudioInputSource._audio_stream_active:
+                return None
+            full_name = AudioInputSource._last_device_name
+            index = AudioInputSource._last_active
+        if full_name is None:
+            return None
+        return AudioInputSource.find_stored_input(full_name, "", index)
 
     def measured_volume(self) -> float | None:
         """The filtered volume LedFx hears now, or None while it hears

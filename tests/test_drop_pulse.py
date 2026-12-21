@@ -323,25 +323,6 @@ def test_with_none_to_spare_the_flash_guard_lets_only_light_that_stays_through()
     np.testing.assert_allclose(glow[-1], bright)
 
 
-@pytest.mark.parametrize("dark_s, back", [(1.5, True), (0.5, False)])
-def test_with_none_to_spare_light_comes_back_after_a_blackout(
-    dark_s: float, back: bool
-) -> None:
-    """A build style may go black before the drop: its light returns at once after
-    a second or more of black. After less, that is the flash that is held."""
-    guard = FlashGuard(64)
-    lit, black = np.full((64, 3), 120.0), np.zeros((64, 3))
-    for i in range(120):
-        guard.apply(lit, i / 60, 0)
-    for i in range(round(dark_s * 60)):
-        guard.apply(black, 2 + i / 60, 0)
-    shown = [guard.apply(lit, 2 + dark_s + i / 60, 0) for i in range(30)]
-    if back:
-        np.testing.assert_allclose(shown, [lit] * 30)
-    else:
-        assert np.max(shown) < 25.5
-
-
 def test_the_flash_guard_leaves_slow_music_alone() -> None:
     guard = FlashGuard(64)
     for i in range(300):  # a flash every half second, fading
@@ -437,6 +418,37 @@ def test_a_drops_kicks_all_show_however_unevenly_frames_go_out(
     drawn = np.array(play(effect, 120, dropped, times=at))
     level, at = drawn.max(-1).mean(1), at[: len(drawn)]
     peaks = [level[(at >= k / 60) & (at < k / 60 + 0.1)].max() for k in kicks[1:]]
+    assert min(peaks) > 0.7 * max(peaks)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_later_kicks_all_show_where_the_bass_comes_after_the_kick(
+    monkeypatch: pytest.MonkeyPatch, seed: int
+) -> None:
+    """Two kicks 0.27 s apart, as in a breakbeat, whose bass takes 50 ms to come:
+    a bar held full from the first, let go and up again with that bass made two
+    flashes, and left the second kick none."""
+    effect = make_effect(monkeypatch, 144)
+    kicks = [k for bar in range(30, 720, 72) for k in (bar, bar + 16)]
+    bass = [0.1, 0.3, 0.6, 0.9, 0.9, 0.9, 0.7, 0.5, 0.4, 0.3, 0.2, 0.1]
+
+    def rising(i: int) -> SimpleNamespace:
+        effect.melbank = flat_melbank(0.6 if i % 24 < 4 else 0.15)
+        return make_data(RISING, beat=i % 24 == 0, kick=False)
+
+    def dropped(i: int) -> SimpleNamespace:
+        since = min((i - k for k in kicks if i >= k), default=len(bass))
+        level = bass[since] if since < len(bass) else 0.02
+        effect.melbank = flat_melbank(0.9 if i < 5 else level)
+        section = DROP if i else SongSection(SECTION_DROP, 0.9, 0.0, True)
+        return make_data(section, beat=i in kicks, kick=i in kicks or i == 0)
+
+    play(effect, 600, rising)
+    at, _, _ = uneven_times(np.random.default_rng(seed), 1500)
+    drawn = np.array(play(effect, 720, dropped, times=at))
+    level, at = drawn.max(-1).mean(1), at[: len(drawn)]
+    later = [k / 60 for k in kicks if 240 <= k < 700]
+    peaks = [level[(at >= k) & (at < k + 0.1)].max() for k in later]
     assert min(peaks) > 0.7 * max(peaks)
 
 

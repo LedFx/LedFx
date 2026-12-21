@@ -75,7 +75,7 @@
     ],
     "status": 200,
     "content_type": "image/webp",
-    "picture": "WEBP 23x32, frames: 36"
+    "picture": "WEBP 23x32, frames: 36 of 100 ms, loop: 0"
   },
   {
     "request": [
@@ -95,7 +95,7 @@
     ],
     "status": 200,
     "content_type": "image/webp",
-    "picture": "WEBP 23x32, frames: 36"
+    "picture": "WEBP 23x32, frames: 36 of 100 ms, loop: 0"
   },
   {
     "request": [
@@ -166,5 +166,38 @@
     "status": 200,
     "content_type": "image/png",
     "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=skull.gif&size=16&animated=TRUE",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/webp",
+    "picture": "WEBP 11x16, frames: 36 of 100 ms, loop: 0"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=skull.gif&size=16&animated=yes",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 11x16, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "skull.gif",
+        "size": 32
+      }
+    ],
+    "status": 200,
+    "content_type": "image/webp",
+    "picture": "WEBP 23x32, frames: 36 of 100 ms, loop: 0"
   }
 ]
