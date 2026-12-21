@@ -179,6 +179,21 @@ async def _never_answer(_: web.Request) -> web.Response:
 NEEDS_NEWER = "LedFx needs QLC+ 5.2 or newer, and 127.0.0.1 did not answer as that does"
 
 
+async def check_it_says_why_it_does_not_connect(
+    answer_console: ConsoleAnswer, reason: str
+) -> None:
+    async with StandInQlc(answer_console=answer_console) as qlc:
+        integration = qlc_integration(qlc.port)
+        await integration.activate()
+        await until(lambda: integration.trouble is not None)
+        assert integration.trouble is not None
+        assert integration.trouble.reason == reason
+        assert integration.status == Status.CONNECTING
+        assert await integration.get_widgets() == []
+        await integration.deactivate()
+        assert qlc.sockets == []
+
+
 @pytest.mark.parametrize(
     ("answer_console", "reason"),
     [
@@ -194,23 +209,22 @@ NEEDS_NEWER = "LedFx needs QLC+ 5.2 or newer, and 127.0.0.1 did not answer as th
         pytest.param(
             _server_error, "127.0.0.1 did not answer as QLC+ does", id="error"
         ),
-        pytest.param(_never_answer, "No answer from 127.0.0.1", id="timeout"),
     ],
 )
 async def test_without_a_console_it_does_not_connect_and_says_why(
     answer_console: ConsoleAnswer, reason: str
 ) -> None:
-    async with StandInQlc(answer_console=answer_console) as qlc:
-        integration = qlc_integration(qlc.port)
-        with patch("ledfx.integrations.qlc.CONSOLE_TIMEOUT", 0.2):
-            await integration.activate()
-            await until(lambda: integration.trouble is not None)
-            assert integration.trouble is not None
-            assert integration.trouble.reason == reason
-            assert integration.status == Status.CONNECTING
-            assert await integration.get_widgets() == []
-        await integration.deactivate()
-        assert qlc.sockets == []
+    await check_it_says_why_it_does_not_connect(answer_console, reason)
+
+
+async def test_when_qlc_never_answers_it_says_so_after_the_time_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Only here: a busy machine needs longer than this for an answer.
+    monkeypatch.setattr("ledfx.integrations.qlc.CONSOLE_TIMEOUT", 0.2)
+    await check_it_says_why_it_does_not_connect(
+        _never_answer, "No answer from 127.0.0.1"
+    )
 
 
 async def test_it_connects_once_qlc_was_updated() -> None:
