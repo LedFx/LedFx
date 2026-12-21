@@ -1,6 +1,7 @@
 """/api/v2/devices over the real DeviceManager and VirtualManager, on a fake
 network (tests/test_utilities/devices_core.py)."""
 
+import json
 from collections.abc import AsyncIterator
 from typing import NotRequired, TypedDict
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -13,6 +14,7 @@ from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.hue import HueDevice
 from ledfx.errors import SafeMode
+from ledfx.utils import WLED
 from tests.api_v2.virtuals_client import (
     Client,
     core_of,
@@ -44,6 +46,7 @@ EDGE = "vrt_edge000000"
 NO_DEVICE = "dev_gh0st00000"
 
 SECRET = "do-not-show"
+ODD_REPLY = "The device did not answer as expected ({})"
 
 CONFIG: dict[str, object] = {
     "devices": [
@@ -237,6 +240,12 @@ async def test_the_address_is_for_people(
     v2_client: Client, device_id: str, address: str | None
 ) -> None:
     assert (await get(v2_client, device_id))["address"] == address
+
+
+async def test_a_stored_name_that_is_no_text_is_not_shown(v2_client: Client) -> None:
+    entry = core_of(v2_client).config_store.device_entry(GONE)
+    entry.config["name"] = {"auth_token": SECRET}
+    assert (await get(v2_client, GONE))["name"] == GONE
 
 
 async def test_a_device_that_did_not_load_shows_no_settings(v2_client: Client) -> None:
@@ -447,6 +456,11 @@ async def test_a_device_that_does_not_answer_is_a_503(v2_client: Client) -> None
     assert problem["detail"] == "WLED 127.0.0.4: Failed to connect"
 
 
+def _caused_by(cause: Exception, error: Exception) -> Exception:
+    error.__cause__ = cause
+    return error
+
+
 @pytest.mark.parametrize(
     ("raised", "detail"),
     [
@@ -454,6 +468,11 @@ async def test_a_device_that_does_not_answer_is_a_503(v2_client: Client) -> None
         # A library's error can quote the URL, and with it a token.
         (
             ConnectionError(f"/api/{SECRET}"),
+            "The device did not answer as expected (ConnectionError)",
+        ),
+        # As LedFx's own error does, if it passes that text on.
+        (
+            _caused_by(ConnectionError(), ValueError(f"no reply from /api/{SECRET}")),
             "The device did not answer as expected (ConnectionError)",
         ),
     ],
@@ -510,6 +529,61 @@ async def test_a_nanoleaf_is_paired_when_it_is_added(v2_client: Client) -> None:
         assert device["pixel_count"] == panel.led_count
         resp = await v2_client.delete(f"{D}/{device['id']}")
         assert resp.status == 204
+
+
+async def test_a_nanoleaf_that_refuses_its_token(v2_client: Client) -> None:
+    async with running_nanoleaf() as panel:
+        config = {
+            "name": "Wall",
+            "ip_address": "127.0.0.1",
+            "port": panel.port,
+            "auth_token": SECRET,
+        }
+        resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "config", "auth_token"]
+    assert SECRET not in json.dumps(problem)
+
+
+@pytest.mark.parametrize("info", [{}, {"model": "NL29", "panelLayout": 5}])
+async def test_an_odd_reply_of_a_nanoleaf_is_a_503(
+    v2_client: Client, info: dict[str, object]
+) -> None:
+    async with running_nanoleaf(info) as panel:
+        config = {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port}
+        resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
+    problem = await expect_problem(resp, 503, "unavailable")
+    assert problem["detail"] == ODD_REPLY.format("ValidationError")
+
+
+WLED_INFO = {
+    "brand": "WLED",
+    "name": "WLED",
+    "mac": "aabbccddeeff",
+    "vid": 2304090,
+    "leds": {"count": 30, "rgbw": False},
+}
+
+
+@pytest.mark.parametrize(
+    ("reply", "error"),
+    [
+        ({**WLED_INFO, "leds": None}, "TypeError"),
+        ({"brand": "WLED", "name": "WLED"}, "KeyError"),
+        ({**WLED_INFO, "mac": None}, "TypeError"),
+        ({**WLED_INFO, "vid": "new"}, "TypeError"),
+        (json.JSONDecodeError("Expecting value", "", 0), "JSONDecodeError"),
+    ],
+)
+async def test_an_odd_reply_of_a_wled_is_a_503(
+    v2_client: Client, reply: dict[str, object] | Exception, error: str
+) -> None:
+    with patch.object(WLED, "get_config", AsyncMock(side_effect=[reply])):
+        resp = await v2_client.post(
+            D, json={"type": "wled", "config": {"ip_address": "wled.test"}}
+        )
+    problem = await expect_problem(resp, 503, "unavailable")
+    assert problem["detail"] == ODD_REPLY.format(error)
 
 
 async def test_a_hue_bridge_waits_for_its_link_button(v2_client: Client) -> None:

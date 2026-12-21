@@ -99,8 +99,9 @@ class DeviceNotLoaded(BaseModel):
 
     @classmethod
     def of(cls, entry: DeviceEntry) -> Self:
-        name = str(entry.config.get("name", entry.id))
-        return cls(id=entry.id, name=name, type=entry.type)
+        name = entry.config.get("name")
+        shown_name = name if isinstance(name, str) else entry.id
+        return cls(id=entry.id, name=shown_name, type=entry.type)
 
 
 @cache

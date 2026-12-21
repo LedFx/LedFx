@@ -25,6 +25,7 @@ from tests.test_utilities.devices_core import (
     STRIP_ADDRESS,
     devices_core,
 )
+from tests.test_utilities.fake_nanoleaf import TOKEN, running_nanoleaf
 from tests.test_utilities.virtuals_core import enter_safe_mode
 from tests.v1_golden.harness import (
     Raw,
@@ -236,6 +237,50 @@ async def test_v1_devices_family_is_unchanged(name: str, ledfx: MagicMock) -> No
         }
     )
     check("devices", name, records)
+
+
+@pytest.mark.parametrize(
+    ("auth_token", "info", "error"),
+    [
+        (
+            "refused",
+            {},
+            {
+                "type": "dict_type",
+                "loc": [],
+                "msg": "Input should be a valid dictionary",
+                "input": None,
+            },
+        ),
+        (
+            TOKEN,
+            {"name": "Wall"},
+            {
+                "type": "missing",
+                "loc": ["model"],
+                "msg": "Field required",
+                "input": {"name": "Wall"},
+            },
+        ),
+    ],
+)
+async def test_an_odd_reply_of_a_nanoleaf_is_told_as_a_bad_value(
+    ledfx: MagicMock, auth_token: str, info: dict[str, object], error: object
+) -> None:
+    async with running_nanoleaf(info) as panel:
+        config = {
+            "name": "Wall",
+            "ip_address": "127.0.0.1",
+            "port": panel.port,
+            "auth_token": auth_token,
+        }
+        [record] = await replay(
+            build_app(ledfx, ENDPOINTS),
+            [("POST", D, {"type": "nanoleaf", "config": config})],
+        )
+    assert isinstance(record, dict)
+    assert record["status"] == 400
+    assert json.loads(str(record["body"]))["errors"] == [error]
 
 
 async def post_with_a_failing(

@@ -2435,7 +2435,6 @@
         "additionalProperties": false,
         "properties": {
           "baudrate": {
-            "default": 500000,
             "description": "baudrate",
             "maximum": 10000000,
             "minimum": 115200,
@@ -2443,7 +2442,6 @@
             "type": "integer"
           },
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -2451,7 +2449,6 @@
             "type": "integer"
           },
           "color_order": {
-            "default": "RGB",
             "description": "Color order",
             "enum": [
               "RGB",
@@ -2465,7 +2462,6 @@
             "type": "string"
           },
           "com_port": {
-            "default": "",
             "description": "COM port for Adalight compatible device",
             "maxLength": 8192,
             "title": "Com Port",
@@ -2473,7 +2469,6 @@
             "x-ledfx-enum-source": "com_ports"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -2487,7 +2482,6 @@
             "type": "string"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of individual pixels",
             "maximum": 1000000,
             "minimum": 1,
@@ -2495,7 +2489,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -2558,7 +2551,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -2566,7 +2558,6 @@
             "type": "integer"
           },
           "dmx_start_address": {
-            "default": 1,
             "description": "The start address within the universe",
             "maximum": 512,
             "minimum": 1,
@@ -2574,13 +2565,11 @@
             "type": "integer"
           },
           "even_packet_size": {
-            "default": true,
             "description": "Whether to use even packet size",
             "title": "Even Packet Size",
             "type": "boolean"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -2600,7 +2589,6 @@
             "type": "string"
           },
           "packet_size": {
-            "default": 510,
             "description": "Size of each DMX universe",
             "maximum": 512,
             "minimum": 1,
@@ -2608,7 +2596,6 @@
             "type": "integer"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of individual pixels",
             "maximum": 1000000,
             "minimum": 1,
@@ -2616,7 +2603,6 @@
             "type": "integer"
           },
           "pixels_per_device": {
-            "default": 0,
             "description": "Number of pixels to consume per device. Pre and post ambles are repeated per device. By default (0) all pixels will be used by one instance",
             "maximum": 1000000,
             "minimum": 0,
@@ -2624,7 +2610,6 @@
             "type": "integer"
           },
           "port": {
-            "default": 6454,
             "description": "port",
             "maximum": 65535,
             "minimum": 1,
@@ -2632,21 +2617,18 @@
             "type": "integer"
           },
           "post_amble": {
-            "default": "",
             "description": "Channel bytes to insert after the RGB data",
             "maxLength": 8192,
             "title": "Post Amble",
             "type": "string"
           },
           "pre_amble": {
-            "default": "",
             "description": "Channel bytes to insert before the RGB data",
             "maxLength": 8192,
             "title": "Pre Amble",
             "type": "string"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -2702,7 +2684,6 @@
             "type": "integer"
           },
           "rgb_order": {
-            "default": "RGB",
             "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
             "enum": [
               "RGB",
@@ -2716,7 +2697,6 @@
             "type": "string"
           },
           "universe": {
-            "default": 0,
             "description": "DMX universe for the device",
             "maximum": 63999,
             "minimum": 0,
@@ -2724,7 +2704,6 @@
             "type": "integer"
           },
           "white_mode": {
-            "default": "None",
             "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
             "enum": [
               "None",
@@ -2743,7 +2722,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -2751,7 +2729,6 @@
             "type": "integer"
           },
           "destination_id": {
-            "default": 1,
             "description": "DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
             "maximum": 255,
             "minimum": 1,
@@ -2759,7 +2736,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -2779,7 +2755,6 @@
             "type": "string"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of individual pixels",
             "maximum": 1000000,
             "minimum": 1,
@@ -2787,7 +2762,6 @@
             "type": "integer"
           },
           "port": {
-            "default": 4048,
             "description": "Port for the UDP device",
             "maximum": 65535,
             "minimum": 1,
@@ -2795,7 +2769,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -2858,7 +2831,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -2866,7 +2838,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -2880,7 +2851,6 @@
             "type": "string"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of individual pixels",
             "maximum": 1000000,
             "minimum": 1,
@@ -2888,7 +2858,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -2951,7 +2920,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -2959,7 +2927,6 @@
             "type": "integer"
           },
           "channel_offset": {
-            "default": 0,
             "description": "Channel offset within the DMX universe",
             "maximum": 3000000,
             "minimum": 0,
@@ -2967,7 +2934,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -2983,7 +2949,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "description": "Hostname or IP address of the device (unicast only)",
             "title": "Ip Address"
           },
@@ -2995,7 +2960,6 @@
             "type": "string"
           },
           "packet_priority": {
-            "default": 100,
             "description": "Priority given to the sACN packets for this device",
             "maximum": 200,
             "minimum": 0,
@@ -3003,7 +2967,6 @@
             "type": "integer"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of individual pixels",
             "maximum": 1000000,
             "minimum": 1,
@@ -3011,7 +2974,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -3067,7 +3029,6 @@
             "type": "integer"
           },
           "transmission": {
-            "default": "unicast",
             "description": "Unicast sends to ip_address; multicast sends each universe to its sACN multicast group",
             "enum": [
               "unicast",
@@ -3077,7 +3038,6 @@
             "type": "string"
           },
           "universe": {
-            "default": 1,
             "description": "DMX universe for the device",
             "maximum": 63999,
             "minimum": 1,
@@ -3085,7 +3045,6 @@
             "type": "integer"
           },
           "universe_size": {
-            "default": 510,
             "description": "Size of each DMX universe",
             "maximum": 512,
             "minimum": 1,
@@ -3100,7 +3059,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -3108,14 +3066,12 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ignore_status": {
-            "default": false,
             "description": "Bypass check for device status check response on port 4003",
             "title": "Ignore Status",
             "type": "boolean"
@@ -3134,7 +3090,6 @@
             "type": "string"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of segments (seen in app)",
             "maximum": 1000000,
             "minimum": 1,
@@ -3142,7 +3097,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 30,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -3198,7 +3152,6 @@
             "type": "integer"
           },
           "stretch_to_fit": {
-            "default": false,
             "description": "Some archane setting to make the pixel pattern stretch to fit the device",
             "title": "Stretch To Fit",
             "type": "boolean"
@@ -3211,7 +3164,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -3228,7 +3180,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Clientkey"
           },
           "group_name": {
@@ -3238,7 +3189,6 @@
             "type": "string"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -3258,7 +3208,6 @@
             "type": "string"
           },
           "pixel_order": {
-            "default": "position",
             "description": "Order of the zone's lights as pixels. 'position' sorts them left to right by the positions set in the Hue app (ties are broken by depth, then height). 'channel' follows the order the lights were added to the Entertainment area",
             "enum": [
               "channel",
@@ -3268,7 +3217,6 @@
             "type": "string"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -3324,7 +3272,6 @@
             "type": "integer"
           },
           "udp_port": {
-            "default": 2100,
             "description": "port",
             "maximum": 65535,
             "minimum": 1,
@@ -3341,7 +3288,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Username"
           }
         },
@@ -3352,13 +3298,11 @@
         "additionalProperties": false,
         "properties": {
           "alpha_options": {
-            "default": false,
             "description": "Dark and dangerous features of the damned",
             "title": "Alpha Options",
             "type": "boolean"
           },
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -3366,19 +3310,16 @@
             "type": "integer"
           },
           "create_segments": {
-            "default": false,
             "description": "Auto-Generate a virtual for each segments",
             "title": "Create Segments",
             "type": "boolean"
           },
           "diag": {
-            "default": false,
             "description": "enable timing diagnostics in logger",
             "title": "Diag",
             "type": "boolean"
           },
           "icon_name": {
-            "default": "launchpad",
             "description": "Icon for the device*",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -3392,7 +3333,6 @@
             "type": "string"
           },
           "pixel_count": {
-            "default": 81,
             "description": "Number of individual pixels",
             "maximum": 1000000,
             "minimum": 1,
@@ -3400,7 +3340,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -3456,7 +3395,6 @@
             "type": "integer"
           },
           "rows": {
-            "default": 9,
             "description": "Number of individual rows",
             "maximum": 4096,
             "minimum": 1,
@@ -3471,7 +3409,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -3479,7 +3416,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -3501,7 +3437,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "description": "lifx-async device class (detected)",
             "readOnly": true,
             "title": "Lifx Class"
@@ -3516,7 +3451,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "description": "Light, strip, matrix or mirror (detected)",
             "readOnly": true,
             "title": "Lifx Type"
@@ -3532,7 +3466,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "description": "Matrix height (detected)",
             "readOnly": true,
             "title": "Matrix Height"
@@ -3548,7 +3481,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "description": "Matrix width (detected)",
             "readOnly": true,
             "title": "Matrix Width"
@@ -3561,7 +3493,6 @@
             "type": "string"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of pixels (auto-detected on connect)",
             "maximum": 1000000,
             "minimum": 1,
@@ -3569,7 +3500,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 30,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -3634,7 +3564,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "description": "Device serial (detected)",
             "readOnly": true,
             "title": "Serial"
@@ -3656,12 +3585,10 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "description": "Auth token",
             "title": "Auth Token"
           },
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -3669,7 +3596,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -3689,7 +3615,6 @@
             "type": "string"
           },
           "port": {
-            "default": 16021,
             "description": "port",
             "maximum": 65535,
             "minimum": 1,
@@ -3697,7 +3622,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -3753,7 +3677,6 @@
             "type": "integer"
           },
           "sync_mode": {
-            "default": "UDP",
             "description": "Streaming protocol to Nanoleaf device",
             "enum": [
               "TCP",
@@ -3763,7 +3686,6 @@
             "type": "string"
           },
           "udp_port": {
-            "default": 60222,
             "description": "port",
             "maximum": 65535,
             "minimum": 1,
@@ -3778,7 +3700,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -3786,7 +3707,6 @@
             "type": "integer"
           },
           "channel": {
-            "default": 0,
             "description": "Channel to send pixel data",
             "maximum": 255,
             "minimum": 0,
@@ -3794,7 +3714,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -3814,7 +3733,6 @@
             "type": "string"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of individual pixels",
             "maximum": 1000000,
             "minimum": 1,
@@ -3822,7 +3740,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -3885,7 +3802,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -3893,7 +3809,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -3913,7 +3828,6 @@
             "type": "string"
           },
           "openrgb_id": {
-            "default": 0,
             "description": "ID of OpenRGB device (within OpenRGB).",
             "maximum": 65535,
             "minimum": 0,
@@ -3921,7 +3835,6 @@
             "type": "integer"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of individual pixels",
             "maximum": 1000000,
             "minimum": 1,
@@ -3929,7 +3842,6 @@
             "type": "integer"
           },
           "port": {
-            "default": 6742,
             "description": "Port for the UDP device",
             "maximum": 65535,
             "minimum": 1,
@@ -3937,7 +3849,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -4000,7 +3911,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -4008,7 +3918,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -4028,14 +3937,12 @@
             "type": "string"
           },
           "path": {
-            "default": "/0/dmx/{address}",
             "description": "The OSC Path to send to - Placeholders: {address} -> this will start at the starting_addr and count up",
             "maxLength": 8192,
             "title": "Path",
             "type": "string"
           },
           "pixel_count": {
-            "default": 1,
             "description": "The amount of channels OR if address_type == Three_addresses then this is the amount of RGB subsequent addresses (set to 3 if your addresses are defined like R,G,B,R,G,B)",
             "maximum": 1000000,
             "minimum": 1,
@@ -4043,7 +3950,6 @@
             "type": "integer"
           },
           "port": {
-            "default": 9000,
             "description": "Port of the OSC server",
             "maximum": 65535,
             "minimum": 1,
@@ -4051,7 +3957,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -4107,7 +4012,6 @@
             "type": "integer"
           },
           "send_type": {
-            "default": "One_Argument",
             "description": "One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]",
             "enum": [
               "One_Argument",
@@ -4119,7 +4023,6 @@
             "type": "string"
           },
           "starting_addr": {
-            "default": 0,
             "description": "Starting address/id of the OSC device",
             "maximum": 1000000,
             "minimum": 0,
@@ -4134,7 +4037,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -4142,7 +4044,6 @@
             "type": "integer"
           },
           "color_order": {
-            "default": "RGB",
             "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
             "enum": [
               "RGB",
@@ -4156,7 +4057,6 @@
             "type": "string"
           },
           "gpio_pin": {
-            "default": 10,
             "description": "Raspberry Pi GPIO pin your LEDs are connected to",
             "enum": [
               10,
@@ -4169,7 +4069,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -4183,7 +4082,6 @@
             "type": "string"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of individual pixels",
             "maximum": 1000000,
             "minimum": 1,
@@ -4191,7 +4089,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -4247,7 +4144,6 @@
             "type": "integer"
           },
           "white_mode": {
-            "default": "None",
             "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
             "enum": [
               "None",
@@ -4266,7 +4162,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -4274,7 +4169,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -4294,7 +4188,6 @@
             "type": "string"
           },
           "panel_count": {
-            "default": 1,
             "description": "Number of 8x8 Twinkly Squares panels",
             "maximum": 4096,
             "minimum": 1,
@@ -4302,7 +4195,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -4365,7 +4257,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -4373,7 +4264,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -4386,7 +4276,6 @@
             "type": "string"
           },
           "minimise_traffic": {
-            "default": true,
             "description": "Won't send updates if nothing has changed on the LED device",
             "title": "Minimise Traffic",
             "type": "boolean"
@@ -4399,7 +4288,6 @@
             "type": "string"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of individual pixels",
             "maximum": 1000000,
             "minimum": 1,
@@ -4407,7 +4295,6 @@
             "type": "integer"
           },
           "port": {
-            "default": 21324,
             "description": "Port for the UDP device",
             "maximum": 65535,
             "minimum": 1,
@@ -4415,7 +4302,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -4471,7 +4357,6 @@
             "type": "integer"
           },
           "timeout": {
-            "default": 1,
             "description": "Seconds to wait after the last received packet to yield device control",
             "maximum": 255,
             "minimum": 1,
@@ -4479,7 +4364,6 @@
             "type": "integer"
           },
           "udp_packet_type": {
-            "default": "DRGB",
             "description": "RGB packet encoding",
             "enum": [
               "DRGB",
@@ -4500,7 +4384,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -4508,13 +4391,11 @@
             "type": "integer"
           },
           "create_segments": {
-            "default": false,
             "description": "Import WLED segments into LedFx",
             "title": "Create Segments",
             "type": "boolean"
           },
           "icon_name": {
-            "default": "wled",
             "description": "Icon for the device*",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -4534,7 +4415,6 @@
             "type": "string"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,
@@ -4590,7 +4470,6 @@
             "type": "integer"
           },
           "sync_mode": {
-            "default": "DDP",
             "description": "Streaming protocol to WLED device. Recommended: DDP for 0.13 or later. Use UDP for older versions.",
             "enum": [
               "DDP",
@@ -4601,7 +4480,6 @@
             "type": "string"
           },
           "timeout": {
-            "default": 1,
             "description": "Time between LedFx effect off and WLED effect activate",
             "maximum": 255,
             "minimum": 0,
@@ -4616,7 +4494,6 @@
         "additionalProperties": false,
         "properties": {
           "center_offset": {
-            "default": 0,
             "description": "Number of pixels from the perceived center of the device",
             "maximum": 1000000,
             "minimum": -1000000,
@@ -4624,7 +4501,6 @@
             "type": "integer"
           },
           "icon_name": {
-            "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
@@ -4644,7 +4520,6 @@
             "type": "string"
           },
           "pixel_count": {
-            "default": 1,
             "description": "Number of individual pixels",
             "maximum": 1000000,
             "minimum": 1,
@@ -4652,7 +4527,6 @@
             "type": "integer"
           },
           "refresh_rate": {
-            "default": 62,
             "description": "Target rate that pixels are sent to the device",
             "examples": [
               10,

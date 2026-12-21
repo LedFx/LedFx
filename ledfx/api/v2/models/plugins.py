@@ -46,7 +46,12 @@ from pydantic import (
 )
 from pydantic.fields import FieldInfo
 from pydantic.json_schema import SkipJsonSchema
-from pydantic_core import CoreSchema, PydanticCustomError, core_schema
+from pydantic_core import (
+    CoreSchema,
+    PydanticCustomError,
+    PydanticUndefined,
+    core_schema,
+)
 
 from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.core.problem import validation_errors, validation_problem
@@ -339,9 +344,11 @@ def partial_variant(variant: type[BaseModel]) -> type[BaseModel]:
     fields: dict[str, tuple[object, object]] = {}
     for name, info in variant.model_fields.items():
         optional = copy.copy(info)
-        if optional.is_required():
-            # Not a default: the schema would show it, as a null.
-            optional.default_factory = lambda: None
+        # A default_factory, which the schema leaves out: what is not sent
+        # keeps its value, and a TypeScript client made from the spec would
+        # have to send every setting that shows a default.
+        optional.default = PydanticUndefined
+        optional.default_factory = lambda: None
         fields[name] = (info.annotation, optional)
     return _model(f"{variant.__name__}_Partial", fields)
 

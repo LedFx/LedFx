@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -1166,6 +1167,11 @@ def _no_answer(error: BaseException) -> str:
     return f"The device did not answer as expected ({type(error).__name__})"
 
 
+class OddReply(ValueError):
+    """The device answered something else than it should. Its cause is the
+    ValidationError of the answer, which is not one of the user's settings."""
+
+
 class NotPaired(Exception):
     """The device lets LedFx in only once someone has pressed its button. Its
     text is what v1 answers; what_to_do is for that person."""
@@ -1442,6 +1448,13 @@ class DeviceManager(RegistryLoader[Device]):
             raise NotReady(_no_answer(err)) from err
         except NotPaired as err:
             raise NeedsPairing(err.what_to_do) from err
+        except json.JSONDecodeError as err:
+            raise NotReady(_no_answer(err)) from err
+        except (KeyError, TypeError) as err:
+            # A WLED's info without what an add reads from it. The traceback
+            # tells it from a mistake in LedFx.
+            _LOGGER.warning("Could not add the %s device", device_type, exc_info=err)
+            raise NotReady(_no_answer(err)) from err
         except ValueError as err:
             if err.__cause__ is not None:
                 raise NotReady(_no_answer(err.__cause__)) from err

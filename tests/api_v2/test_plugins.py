@@ -19,6 +19,7 @@ from ledfx.api.v2.models.plugins import (
     config_partial_union,
     config_union,
     effect_state,
+    partial_variant,
     plugin_variant,
     state_models,
     state_union,
@@ -155,6 +156,13 @@ def test_the_partial_union_accepts_any_subset() -> None:
     adapter: TypeAdapter[object] = TypeAdapter(config_partial_union("effect"))
     adapter.validate_json("{}", strict=True)
     adapter.validate_json('{"speed": 2.0}', strict=True)
+
+
+def test_a_partial_copy_shows_no_defaults() -> None:
+    """A TypeScript client made from the spec has to send what has a default."""
+    for variant in variants("device").values():
+        schema = partial_variant(variant).model_json_schema()
+        assert not [k for k, v in schema["properties"].items() if "default" in v]
 
 
 def test_the_partial_union_reuses_variants_with_nothing_required() -> None:
