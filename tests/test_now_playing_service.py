@@ -7,6 +7,7 @@ import ipaddress
 import os
 import time
 from pathlib import Path
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -14,13 +15,22 @@ import pytest
 from PIL import Image
 from pydantic import ValidationError
 
+from ledfx.assets import Assets
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import GlobalEffectUpdate, Preset
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.core import LedFxCore
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.gradient import GradientEffect
-from ledfx.events import EffectSetEvent, EffectUpdatedEvent, Event, Events
+from ledfx.events import (
+    EffectSetEvent,
+    EffectUpdatedEvent,
+    Event,
+    Events,
+    Resource,
+    ResourceChangedEvent,
+)
 from ledfx.nowplaying.models import (
     ArtworkReference,
     NowPlayingState,
@@ -54,6 +64,7 @@ class _DummyLedFx:
         self.audio_service = fake.audio_service
         self.events = _DummyEvents()
         self.config_dir = config_dir
+        self.assets = Assets(cast(LedFxCore, self))
 
 
 def _make_test_png(width=4, height=4):
@@ -341,8 +352,12 @@ class TestNowPlayingServiceSetArtworkBytes:
         )
         assert path.read_bytes() == data
         assert service.get_current().artwork.url == url
-        if url == "a":
-            assert not ledfx.events.fired
+        if url == "a":  # the same cover: only its image file changed
+            [event] = ledfx.events.fired
+            assert (event.resource, event.id) == (
+                Resource.ASSET,
+                "now_playing/now_playing.png",
+            )
 
     def test_a_cover_server_that_drips_does_not_hold_the_next_cover(
         self,
@@ -443,6 +458,24 @@ class TestNowPlayingServiceSetArtworkBytes:
             cache.return_value.delete_all_for_url.assert_called_once_with(
                 "asset://now_playing/now_playing.png"
             )
+
+    def test_a_cover_is_a_changed_image_once_it_is_published(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        def images_told() -> list[str | None]:
+            return [
+                event.id
+                for event in ledfx.events.fired
+                if isinstance(event, ResourceChangedEvent)
+                and event.resource is Resource.ASSET
+            ]
+
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="A"))
+        prepared = service.prepare_artwork("sendspin", _make_test_png(), "image/png")
+        assert prepared is not None
+        assert images_told() == []
+        assert service.publish_artwork(prepared)
+        assert images_told() == ["now_playing/now_playing.png"]
 
     def test_same_bytes_changed_url(self, service, ledfx):
         service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="A"))
@@ -759,6 +792,7 @@ def ledfx_with_virtuals(tmp_path, monkeypatch):
         core.events.fired = list[object]()
         core.events.fire_event.side_effect = core.events.fired.append
         core.config_dir = str(tmp_path)
+        core.assets = Assets(core)
         monkeypatch.setattr(AudioInputSource, "_audio_stream_active", True)
         yield core
 

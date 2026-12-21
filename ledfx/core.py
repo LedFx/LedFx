@@ -11,7 +11,7 @@ from typing import ClassVar
 
 from audio_hotplug import create_monitor
 
-from ledfx.assets import AssetWork
+from ledfx.assets import Assets, AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.client_log import ClientLog
 from ledfx.configuration.fields import register_enum_source
@@ -509,6 +509,7 @@ class LedFxCore:
         self.presets = PresetManager(self)
         self.scenes = SceneManager(self)
         self.playlists = PlaylistManager(self)
+        self.assets = Assets(self)
         # A setting that names a device, scene or playlist names one of these.
         register_enum_source("devices", self.devices.enum_source())
         register_enum_source("scenes", self.scenes.enum_source())
