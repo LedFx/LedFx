@@ -49,7 +49,11 @@ async def qlc_core(
     core.integrations.create_from_config(core.config.integrations)
     qlc = core.integrations.get("qlc")
     assert isinstance(qlc, QLC)
-    qlc._client = MagicMock(send=AsyncMock(), query=AsyncMock(return_value=""))
+    qlc._client = MagicMock(
+        send=AsyncMock(),
+        query=AsyncMock(return_value=""),
+        get_vc_json=AsyncMock(return_value=None),
+    )
     return core, qlc
 
 
