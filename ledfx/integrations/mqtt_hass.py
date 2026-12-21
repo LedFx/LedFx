@@ -1,5 +1,7 @@
+import asyncio
 import json
 import logging
+import random
 import socket
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -32,6 +34,15 @@ if TYPE_CHECKING:
     from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
+
+# Home Assistant's MQTT guide asks a device to answer its "online" after a
+# random wait, so that the broker isn't flooded by every device at once.
+ANSWER_DELAY_MAX_SECONDS = 10
+
+
+def answer_delay() -> float:
+    """Seconds to wait before answering Home Assistant's "online"."""
+    return random.uniform(0, ANSWER_DELAY_MAX_SECONDS)
 
 
 command_template = """{
@@ -129,6 +140,10 @@ class MQTT_HASS(Integration):
         # while LedFx wasn't connected: deleting the integration takes them
         # away.
         self._virtuals_with_states: set[str] = set()
+        # The topics subscribed to on this connection to the broker.
+        self._subscribed: set[str] = set()
+        # The answer to Home Assistant's "online" while it waits. Loop only.
+        self._waiting_answer: asyncio.TimerHandle | None = None
 
     def _publish_state(
         self, client: mqtt.Client, topic: str, state: str | float
@@ -137,6 +152,15 @@ class MQTT_HASS(Integration):
         to an entity's state some time after it has read its announcement.
         LedFx publishes the current one whenever it connects."""
         client.publish(f"{self.config.topic}/{topic}", state, retain=True)
+
+    def _subscribe(self, client: mqtt.Client, topic: str) -> None:
+        """Subscribe once a connection: the broker sends a topic's retained
+        message with each subscription, and a command kept there would be
+        carried out again."""
+        if topic in self._subscribed:
+            return
+        self._subscribed.add(topic)
+        client.subscribe(topic)
 
     def _forget_state(self, client: mqtt.Client, topic: str) -> None:
         """Take away the state that the broker keeps."""
@@ -231,6 +255,11 @@ class MQTT_HASS(Integration):
         # paho reconnects on its own and reports each connection: replace
         # the listeners rather than add another set.
         self._remove_listeners()
+        # A connection announces everything: an answer still waiting would
+        # repeat it.
+        self._cancel_answer()
+        # The broker forgets the subscriptions of a client that disconnects.
+        self._subscribed.clear()
         total_pixels = 0
         for device in self._ledfx.devices.values():
             total_pixels += device.pixel_count
@@ -320,7 +349,7 @@ class MQTT_HASS(Integration):
         )
 
         for status_topic in self._home_assistant_status_topics():
-            client.subscribe(status_topic)
+            self._subscribe(client, status_topic)
         self._announce(client)
 
     def _home_assistant_status_topics(self) -> set[str]:
@@ -346,7 +375,7 @@ class MQTT_HASS(Integration):
         hass_device = self._hass_device()
 
         # SENSOR
-        client.subscribe(f"{self.config.topic}/sensor/ledfxpixelsensor/set")
+        self._subscribe(client, f"{self.config.topic}/sensor/ledfxpixelsensor/set")
         client.publish(
             f"{self.config.topic}/sensor/ledfxpixelsensor/config",
             json.dumps(
@@ -364,11 +393,11 @@ class MQTT_HASS(Integration):
         )
 
         # SCENE SELECTOR
-        client.subscribe(f"{self.config.topic}/select/ledfxsceneselect/set")
+        self._subscribe(client, f"{self.config.topic}/select/ledfxsceneselect/set")
         self._publish_scene_selector(client)
 
         # AUDIO SELECTOR
-        client.subscribe(f"{self.config.topic}/select/ledfxaudio/set")
+        self._subscribe(client, f"{self.config.topic}/select/ledfxaudio/set")
         client.publish(
             f"{self.config.topic}/select/ledfxaudio/config",
             json.dumps(
@@ -387,7 +416,7 @@ class MQTT_HASS(Integration):
         )
 
         # TRANSITION TYPE
-        client.subscribe(f"{self.config.topic}/select/ledfxtransitiontype/set")
+        self._subscribe(client, f"{self.config.topic}/select/ledfxtransitiontype/set")
         client.publish(
             f"{self.config.topic}/select/ledfxtransitiontype/config",
             json.dumps(
@@ -415,7 +444,7 @@ class MQTT_HASS(Integration):
         )
 
         # TRANSITION TIME
-        client.subscribe(f"{self.config.topic}/number/ledfxtransitiontime/set")
+        self._subscribe(client, f"{self.config.topic}/number/ledfxtransitiontime/set")
         client.publish(
             f"{self.config.topic}/number/ledfxtransitiontime/config",
             json.dumps(
@@ -437,7 +466,7 @@ class MQTT_HASS(Integration):
         )
 
         # SWITCH
-        client.subscribe(f"{self.config.topic}/switch/ledfxplay/set")
+        self._subscribe(client, f"{self.config.topic}/switch/ledfxplay/set")
         client.publish(
             f"{self.config.topic}/switch/ledfxplay/config",
             json.dumps(
@@ -458,7 +487,7 @@ class MQTT_HASS(Integration):
         for virtual in self._ledfx.virtuals.values():
             if self._has_light(virtual):
                 self._announce_light(client, virtual, effect_types, hass_device)
-                client.subscribe(f"{self.config.topic}/light/{virtual.id}/set")
+                self._subscribe(client, f"{self.config.topic}/light/{virtual.id}/set")
         self._publish_states(client)
 
     @staticmethod
@@ -589,7 +618,7 @@ class MQTT_HASS(Integration):
             # It starts knowing none of LedFx's entities: the broker keeps no
             # announcement for it.
             if msg.payload == b"online":
-                self._announce(client)
+                self._answer_after_a_wait(client)
             return
         segs = msg.topic.split("/")
         try:
@@ -806,18 +835,37 @@ class MQTT_HASS(Integration):
         # paho sends the queued messages before its disconnect.
         await self._mqtt.stop()
 
+    def _answer_after_a_wait(self, client: mqtt.Client) -> None:
+        """Loop only: announce everything to Home Assistant after a random
+        wait. Another "online" meanwhile replaces the answer waiting."""
+        self._cancel_answer()
+        self._waiting_answer = self._ledfx.loop.call_later(
+            answer_delay(), self._answer, client
+        )
+
+    def _answer(self, client: mqtt.Client) -> None:
+        self._waiting_answer = None
+        self._announce(client)
+
+    def _cancel_answer(self) -> None:
+        if self._waiting_answer is not None:
+            self._waiting_answer.cancel()
+            self._waiting_answer = None
+
     def _remove_listeners(self) -> None:
         for remove_listener in self._listeners:
             remove_listener()
         self._listeners = []
 
     async def disconnect(self, msg: str | None = None) -> None:
+        self._cancel_answer()
         self._remove_listeners()
         no_newer_activation = await self._mqtt.stop()
         if no_newer_activation:
             await super().disconnect(msg)
 
     async def connect(self):
+        self._cancel_answer()
         self._remove_listeners()  # connecting again replaces the client
         await self._mqtt.connect(
             self.config.ip_address,
