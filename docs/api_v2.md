@@ -394,7 +394,12 @@ Behaviour worth knowing:
   ports). It lists the others in `secrets_to_enter`, for the user to enter again.
   An `ip_address` with a login in it is left out the same way: the file has its
   host alone, or `""` when LedFx can't tell the host from the login. So is one
-  with a path, a query or a fragment, which can hold a token.
+  with a path, a query, a fragment or a scheme other than `mqtt`, `mqtts`,
+  `ws`, `wss` or `tcp`, which can hold a token. An import to another address
+  names `ip_address` when the login of the stored one does not come back.
+  A Sendspin server's `server_url` keeps its path without the login, query and
+  fragment, marked in the server; `secrets_to_enter` gives such a server
+  `"section": "sendspin_servers"` and `"type": "sendspin"`.
   Of a device or integration whose type is not installed, the export leaves out
   the whole `config`, as LedFx can't tell what is secret in it.
 - An import never lets anyone new reach LedFx. It keeps LedFx's own `host`,
