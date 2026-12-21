@@ -40,6 +40,19 @@ async def test_put_unknown_key_is_rejected_with_legacy_snackbar() -> None:
     ledfx.config_store.request_save.assert_not_called()
 
 
+async def test_put_sets_the_tempo_method() -> None:
+    endpoint, ledfx = _endpoint()
+    ledfx.audio_service.apply_audio_config = MagicMock()
+    response = await endpoint.put(
+        _request("PUT", {"audio": {"tempo_method": "beatnn"}})
+    )
+    assert json.loads(response.text or "")["status"] == "success"
+    assert ledfx.config.audio.tempo_method == "beatnn"
+    # the audio service gets it, and builds its tracker with it
+    applied = ledfx.audio_service.apply_audio_config.call_args.args[0]
+    assert applied.tempo_method == "beatnn"
+
+
 async def test_put_readonly_key_is_rejected() -> None:
     endpoint, _ = _endpoint()
     response = await endpoint.put(_request("PUT", {"instance_id": "x"}))
