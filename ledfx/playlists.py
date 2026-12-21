@@ -49,6 +49,10 @@ class PlaylistManager:
     def __init__(self, core):
         # core is expected to hold `config` (dict) and `config_dir`
         self._core = core
+        # Commands take turns: each public one that changes a playlist or what
+        # runs holds this from start to end, as they await the old runner's end
+        # halfway. Not reentrant: inside it, call _stop, not stop. The runner
+        # must never take it, since a command waits for the runner.
         self._lock = asyncio.Lock()
 
         # runtime state
@@ -248,17 +252,18 @@ class PlaylistManager:
     async def delete(self, pid: str) -> bool:
         """Delete a playlist, and save. It stops first if it is running, and
         is no longer the startup playlist. False when there is none."""
-        # If the playlist to delete is currently active, stop it first so the
-        # runner doesn't keep referencing a playlist that will be removed.
-        try:
-            if pid and pid == self._active_playlist_id:
-                # stop will clear runtime state
-                await self.stop()
-        except Exception:  # noqa: BLE001, S110
-            # ignore stop failures and proceed with deletion attempt
-            pass
-
         async with self._lock:
+            # If the playlist to delete is currently active, stop it first so
+            # the runner doesn't keep referencing a playlist that will be
+            # removed.
+            try:
+                if pid and pid == self._active_playlist_id:
+                    # _stop will clear runtime state
+                    await self._stop()
+            except Exception:  # noqa: BLE001, S110
+                # ignore stop failures and proceed with deletion attempt
+                pass
+
             if pid in self._playlists:
                 self._remove(pid)
                 self._core.config_store.request_save()
@@ -291,10 +296,11 @@ class PlaylistManager:
         """Stop the running playlist if it has been deleted. The stop counts
         as LedFx's own, not the user's: while the silence scene is active, a
         user's stop would give up what it is to bring back."""
-        running_id = self._active_playlist_id
-        if running_id is not None and running_id not in self._playlists:
-            with self._core.events.automated():
-                await self.stop()
+        async with self._lock:
+            running_id = self._active_playlist_id
+            if running_id is not None and running_id not in self._playlists:
+                with self._core.events.automated():
+                    await self._stop()
 
     def _remove(self, playlist_id: str) -> None:
         """Drop a playlist, and the startup setting if it names it. Does not
@@ -463,99 +469,104 @@ class PlaylistManager:
         Raises SafeMode in read-only mode: every step would be skipped, so the
         playlist would only look like it runs.
         """
-        ensure_writable(self._core)
-        if pid not in self._playlists:
-            return False
-
-        playlist = self._playlists[pid]
-        items = playlist.get("items", [])
-
-        # Dynamic "all scenes" resolution: if items list is empty, populate
-        # with all current scene IDs. This happens at start time so the playlist
-        # always includes the latest scenes.
-        if not items:
-            # Access scenes from config since the SceneManager stores them there
-            if hasattr(self._core, "config"):
-                all_scene_ids = list(self._core.config.scenes.keys())
-                if not all_scene_ids:
-                    # No scenes available, reject start
-                    return False
-                # Build transient items list with all scene IDs
-                # Duration will be resolved from playlist default_duration_ms
-                items = [{"scene_id": sid} for sid in all_scene_ids]
-            else:
-                # No scenes subsystem available, reject start
+        async with self._lock:
+            ensure_writable(self._core)
+            if pid not in self._playlists:
                 return False
 
-        # stop existing
-        await self.stop()
-        if pid not in self._playlists:
-            # Deleted while the one before it stopped.
-            return False
+            playlist = self._playlists[pid]
+            items = playlist.get("items", [])
 
-        # Store runtime items for resume/prev/next operations
-        # Must be set after stop() since stop() clears it
-        self._runtime_items = items
+            # Dynamic "all scenes" resolution: if items list is empty, populate
+            # with all current scene IDs. This happens at start time so the playlist
+            # always includes the latest scenes.
+            if not items:
+                # Access scenes from config since the SceneManager stores them there
+                if hasattr(self._core, "config"):
+                    all_scene_ids = list(self._core.config.scenes.keys())
+                    if not all_scene_ids:
+                        # No scenes available, reject start
+                        return False
+                    # Build transient items list with all scene IDs
+                    # Duration will be resolved from playlist default_duration_ms
+                    items = [{"scene_id": sid} for sid in all_scene_ids]
+                else:
+                    # No scenes subsystem available, reject start
+                    return False
 
-        # apply runtime mode and timing overrides if provided
-        self._mode_override = mode
-        # set timing override (None means use configured timing)
-        self._timing_override = timing
+            # stop existing
+            await self._stop()
+            if pid not in self._playlists:
+                # Deleted while the one before it stopped.
+                return False
 
-        self._active_playlist_id = pid
-        self._active_index = 0
+            # Store runtime items for resume/prev/next operations
+            # Must be set after stop() since stop() clears it
+            self._runtime_items = items
 
-        # initialize concrete order per playlist mode (respect runtime override)
-        # Determine the intended mode for this start call. If the caller
-        # provided an explicit runtime override, use that. Otherwise use
-        # the playlist's configured mode. Passing this as desired_mode
-        # guarantees we generate an order matching the intended mode and
-        # won't reuse a stale order from a previous session.
-        intended_mode = (
-            self._mode_override
-            if self._mode_override is not None
-            else playlist.get("mode", "sequence")
-        )
-        self._ensure_order(playlist, items, desired_mode=intended_mode)
+            # apply runtime mode and timing overrides if provided
+            self._mode_override = mode
+            # set timing override (None means use configured timing)
+            self._timing_override = timing
 
-        self._paused = False
-        self._pause_event.set()
+            self._active_playlist_id = pid
+            self._active_index = 0
 
-        # start runner
-        self._task = asyncio.create_task(self._runner(pid))
-        try:
-            # fire playlist started event (include scene_id if available)
-            scene_id = None
+            # initialize concrete order per playlist mode (respect runtime override)
+            # Determine the intended mode for this start call. If the caller
+            # provided an explicit runtime override, use that. Otherwise use
+            # the playlist's configured mode. Passing this as desired_mode
+            # guarantees we generate an order matching the intended mode and
+            # won't reuse a stale order from a previous session.
+            intended_mode = (
+                self._mode_override
+                if self._mode_override is not None
+                else playlist.get("mode", "sequence")
+            )
+            self._ensure_order(playlist, items, desired_mode=intended_mode)
+
+            self._paused = False
+            self._pause_event.set()
+
+            # start runner
+            self._task = asyncio.create_task(self._runner(pid))
             try:
-                if self._order:
-                    # derive actual item index from concrete order
-                    order_pos = self._active_index % len(self._order)
-                    item_idx = self._order[order_pos]
-                    scene_id = items[item_idx].get("scene_id")
-            except Exception:  # noqa: BLE001
+                # fire playlist started event (include scene_id if available)
                 scene_id = None
-            try:
-                self._core.events.fire_event(
-                    PlaylistStartedEvent(
-                        pid,
-                        self._active_index,
-                        scene_id,
-                        effective_duration_ms=self._item_effective_duration_ms,
-                        remaining_ms=(
-                            self._remaining_ms
-                            if self._remaining_for_order_pos == self._active_index
-                            else None
-                        ),
+                try:
+                    if self._order:
+                        # derive actual item index from concrete order
+                        order_pos = self._active_index % len(self._order)
+                        item_idx = self._order[order_pos]
+                        scene_id = items[item_idx].get("scene_id")
+                except Exception:  # noqa: BLE001
+                    scene_id = None
+                try:
+                    self._core.events.fire_event(
+                        PlaylistStartedEvent(
+                            pid,
+                            self._active_index,
+                            scene_id,
+                            effective_duration_ms=self._item_effective_duration_ms,
+                            remaining_ms=(
+                                self._remaining_ms
+                                if self._remaining_for_order_pos == self._active_index
+                                else None
+                            ),
+                        )
                     )
-                )
+                except Exception:  # noqa: BLE001, S110
+                    pass
             except Exception:  # noqa: BLE001, S110
                 pass
-        except Exception:  # noqa: BLE001, S110
-            pass
-        return True
+            return True
 
     async def stop(self) -> None:
         """Stop any running playlist."""
+        async with self._lock:
+            await self._stop()
+
+    async def _stop(self) -> None:
         pid = self._active_playlist_id
         # compute scene_id before clearing active playlist
         scene_id = None
@@ -608,6 +619,10 @@ class PlaylistManager:
 
     async def pause(self) -> bool:
         """Pause playlist progression (takes effect between items)."""
+        async with self._lock:
+            return await self._pause()
+
+    async def _pause(self) -> bool:
         if not self._active_playlist_id:
             return False
         self._paused = True
@@ -655,6 +670,10 @@ class PlaylistManager:
 
     async def resume(self) -> bool:
         """Resume a paused playlist."""
+        async with self._lock:
+            return self._resume()
+
+    def _resume(self) -> bool:
         if not self._active_playlist_id:
             return False
         self._paused = False
@@ -711,6 +730,10 @@ class PlaylistManager:
 
     async def restore_checkpoint(self, checkpoint: PlaylistRecoveryCheckpoint) -> bool:
         """Restore a previously running playlist without reactivating its scene."""
+        async with self._lock:
+            return await self._restore_checkpoint(checkpoint)
+
+    async def _restore_checkpoint(self, checkpoint: PlaylistRecoveryCheckpoint) -> bool:
         pid = checkpoint.get("playlist_id")
         if not pid or pid not in self._playlists:
             _LOGGER.warning("Cannot restore missing playlist %s", pid)
@@ -719,7 +742,7 @@ class PlaylistManager:
         if not isinstance(items, list) or not items:
             _LOGGER.warning("Cannot restore playlist %s without runtime items", pid)
             return False
-        await self.stop()
+        await self._stop()
         self._runtime_items = items
         self._mode_override = checkpoint.get("mode_override")
         self._timing_override = checkpoint.get("timing_override")
@@ -793,11 +816,13 @@ class PlaylistManager:
 
     async def prev(self) -> bool:
         """Go to previous item immediately."""
-        return await self._advance_index(-1)
+        async with self._lock:
+            return await self._advance_index(-1)
 
     async def next(self) -> bool:
         """Skip to the next item immediately."""
-        return await self._advance_index(+1)
+        async with self._lock:
+            return await self._advance_index(+1)
 
     async def get_state(self) -> dict:
         """Return the current runtime state of playlists.
