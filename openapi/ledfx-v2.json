@@ -807,7 +807,15 @@
       },
       "Calibration": {
         "additionalProperties": false,
+        "description": "PUT /virtuals/{virtual_id}/calibration: turn calibration mode on, for\nduration_s seconds, or off.",
         "properties": {
+          "duration_s": {
+            "default": 60,
+            "maximum": 3600,
+            "minimum": 1,
+            "title": "Duration S",
+            "type": "number"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -37343,6 +37351,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/calibration": {
       "put": {
+        "description": "It ends by itself after duration_s seconds. Send the request again before\nthen to keep it on; a highlight stays.",
         "operationId": "set_calibration",
         "parameters": [
           {

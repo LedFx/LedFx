@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import threading
 import time
@@ -316,6 +317,8 @@ class Virtual:
         # by the size it had when they were set (VirtualManager.fit_to_device).
         self.spans_own_device = False
         self._calibration = False
+        # Ends calibration that runs for a limited time.
+        self._calibration_end: asyncio.TimerHandle | None = None
         self._hl_state = False
         self._hl_device = None
         self._hl_start = 0
@@ -1070,11 +1073,23 @@ class Virtual:
                 VirtualUpdateEvent(self.id, physical, rows=self.rows)
             )
 
-    def set_calibration(self, calibration):
+    def set_calibration(
+        self, calibration: bool, *, duration_s: float | None = None
+    ) -> None:
+        """Turn calibration mode on or off; on, it ends after duration_s
+        seconds (None: it does not). On again, it runs that long from now, and
+        a highlight stays. Loop only."""
         assert_loop_thread(self._ledfx.loop)
+        if self._calibration_end is not None:
+            self._calibration_end.cancel()
+            self._calibration_end = None
         self._calibration = calibration
         if not calibration:
             self._hl_state = False
+        elif duration_s is not None:
+            self._calibration_end = self._ledfx.loop.call_later(
+                duration_s, self.set_calibration, False
+            )
 
     @property
     def calibrating(self) -> bool:
@@ -3898,10 +3913,17 @@ class VirtualManager:
             if own_virtual is not None:
                 own_virtual.force_frame(rgb)
 
-    def set_calibration(self, virtual_id: VirtualIdStr, enabled: bool) -> None:
-        """Calibration mode, where highlights are allowed (runtime only)."""
+    def set_calibration(
+        self,
+        virtual_id: VirtualIdStr,
+        enabled: bool,
+        *,
+        duration_s: float | None = None,
+    ) -> None:
+        """Calibration mode, where highlights are allowed (runtime only). It
+        ends after duration_s seconds, or lasts (None, as v1 has it)."""
         assert_loop_thread(self._ledfx.loop)
-        self.get_or_raise(virtual_id).set_calibration(enabled)
+        self.get_or_raise(virtual_id).set_calibration(enabled, duration_s=duration_s)
 
     def set_highlight(self, virtual_id: VirtualIdStr, h: Highlight | None) -> None:
         """Light a device's pixel range on a calibrating virtual (None: off).
