@@ -575,7 +575,7 @@ def test_a_v4_config_migrates_to_v5() -> None:
         "virtuals": [_part_virtual("mirror-back", "Mirror-Back", ["mirror"])],
     }
     out = run_migrations(raw)
-    assert out["schema_version"] == CURRENT_SCHEMA_VERSION == 5
+    assert out["schema_version"] == CURRENT_SCHEMA_VERSION
     assert _parts(out) == {"mirror-back": {"device_id": "mirror", "part": "back"}}
 
 
@@ -589,7 +589,7 @@ def _strobe_config(**config: object) -> dict[str, object]:
 def _saved_before_triggers() -> dict[str, object]:
     old = _strobe_config()
     return {
-        "schema_version": 2,
+        "schema_version": 5,
         "virtuals": [
             {
                 "id": "v",
@@ -666,7 +666,7 @@ def test_real_strobe_trigger_step_leaves_other_effects_and_entries_alone() -> No
 @pytest.mark.parametrize("stored", ["tempo beat", "kick", "volume beat"])
 def test_real_strobe_trigger_step_keeps_a_stored_trigger(stored: str) -> None:
     raw: dict[str, object] = {
-        "schema_version": 2,
+        "schema_version": 5,
         "virtuals": [
             {
                 "id": "v",

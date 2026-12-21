@@ -62,7 +62,7 @@ def test_new_effects_fire_on_tempo_beats_and_onsets() -> None:
 
 
 def _saved_strobe(tmp_path: Path, config: dict[str, object]) -> Strobe:
-    """The Real Strobe a virtual saved with config by a schema 2 build runs
+    """The Real Strobe a virtual saved with config by a schema 5 build runs
     after this build loads config.json."""
     virtual: dict[str, object] = {
         "id": "v",
@@ -70,7 +70,7 @@ def _saved_strobe(tmp_path: Path, config: dict[str, object]) -> Strobe:
         "effect": {"type": "real_strobe", "config": config},
     }
     (tmp_path / "config.json").write_text(
-        json.dumps({"schema_version": 2, "virtuals": [virtual]})
+        json.dumps({"schema_version": 5, "virtuals": [virtual]})
     )
     entry = ConfigStore.load(str(tmp_path)).data.virtuals[0].effect
     assert entry is not None and entry.type == "real_strobe"
