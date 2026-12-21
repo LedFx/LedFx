@@ -512,69 +512,6 @@
       "severity": "error"
     },
     {
-      "column": 31,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `queue`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`log_append` is missing an annotation for parameter `msg`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send` is missing an annotation for parameter `msg`",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/api/log.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `send_json`",
-      "severity": "error"
-    },
-    {
-      "column": 23,
-      "path": "ledfx/api/log.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `closed`",
-      "severity": "error"
-    },
-    {
-      "column": 16,
-      "path": "ledfx/api/log.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `closed`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/api/notification.py",
       "name": "implicit-any-parameter",
@@ -9479,13 +9416,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/effects/temporal.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/temporal.py",
       "name": "implicit-any-parameter",
@@ -9497,13 +9427,6 @@
       "path": "ledfx/effects/temporal.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `TemporalEffect.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/temporal.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `join`",
       "severity": "error"
     },
     {
@@ -10921,13 +10844,6 @@
       "severity": "error"
     },
     {
-      "column": 34,
-      "path": "ledfx/http_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`handle_start_error` is missing an annotation for parameter `error`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/integrations/__init__.py",
       "name": "implicit-any-parameter",
@@ -11058,13 +10974,6 @@
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 22,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
       "severity": "error"
     },
     {
@@ -12171,13 +12080,6 @@
       "path": "ledfx/nowplaying/providers/smtc.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 35,
-      "path": "ledfx/nowplaying/providers/smtc.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_on_session_changed` is missing an annotation for parameter `manager`",
       "severity": "error"
     },
     {
@@ -13480,20 +13382,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`_wled_request` is missing an annotation for parameter `endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 59,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_wled_request` is missing an annotation for parameter `timeout`",
-      "severity": "error"
-    },
-    {
-      "column": 74,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_wled_request` is missing an annotation for parameter `kwargs`",
       "severity": "error"
     },
     {

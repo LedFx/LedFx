@@ -13,7 +13,12 @@ import pytest
 import pytest_asyncio
 
 from ledfx.configuration.fields import SceneIdStr, VirtualIdStr
-from ledfx.configuration.models import LedFxConfig, Scene, SilenceSceneConfig
+from ledfx.configuration.models import (
+    GlobalEffectUpdate,
+    LedFxConfig,
+    Scene,
+    SilenceSceneConfig,
+)
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.core import LedFxCore
 from ledfx.events import (
@@ -31,6 +36,7 @@ from ledfx.silence_scene import (
     SilenceSceneController,
     StartupRecoveryOutcome,
 )
+from ledfx.temporary_effects import PreviousEffect
 from tests.test_scenes_api_integration import V1_DELETE_ROUTES, delete_scene_through_v1
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import cfg, deliver_events, running_core
@@ -124,16 +130,9 @@ class _VirtualManager:
     def set_runtime_active(self, virtual_id: str, active: bool) -> None:
         self._virtuals[virtual_id].active = active
 
-    def set_effect(
-        self,
-        virtual_id: str,
-        type_id: str,
-        config: PluginConfig,
-        *,
-        store: bool = True,
-    ) -> None:
+    def bring_back_effect(self, virtual_id: str, previous: PreviousEffect) -> None:
         self._virtuals[virtual_id].active_effect = SimpleNamespace(
-            type=type_id, config=config
+            type=previous.type, config=previous.config
         )
 
 
@@ -511,6 +510,67 @@ async def test_startup_recovery_ignores_deleted_virtuals(
     assert await controller.recover_startup() is StartupRecoveryOutcome.RECOVERED
     assert controller.state == "normal"
     assert not journal_path.exists()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stored", [True, False], ids=["the light's own", "a cover"])
+async def test_a_gradient_after_the_silence_is_stored_as_before_it(
+    core_with_real_virtuals: MagicMock, stored: bool
+) -> None:
+    ledfx = core_with_real_virtuals
+    deliver_events(ledfx)
+    ledfx.playlists = _Playlists()
+    ledfx.scenes = SceneManager(ledfx)
+    matrix = VirtualIdStr("matrix")
+    entry = ledfx.virtuals.set_effect(matrix, "gradient", cfg({})).entry
+    before = entry.effect.config["gradient"]
+    if not stored:
+        ledfx.virtuals.set_effect(matrix, "gradient", cfg({}), store=False)
+    await asyncio.sleep(0)  # the events of all this are delivered
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await asyncio.sleep(0)
+    await _elapse_timeout(controller)
+    assert controller.state == "silence_active"
+    controller.report_volume(ledfx.config.audio.min_volume + 0.01)
+    await asyncio.sleep(0)
+    if controller._operation is not None:
+        await controller._operation
+    assert controller.state == "normal"
+
+    picked = "linear-gradient(90deg, rgb(0, 255, 0) 0%, rgb(255, 255, 0) 100%)"
+    ledfx.virtuals.apply_global_config(GlobalEffectUpdate(gradient=picked))
+
+    assert entry.effect.config["gradient"] == (picked if stored else before)
+    controller.stop_monitoring()
+
+
+@pytest.mark.asyncio
+async def test_recovery_from_an_older_journal_stores_later_changes(
+    core_with_real_virtuals: MagicMock, tmp_path: Path
+) -> None:
+    ledfx = core_with_real_virtuals
+    ledfx.stopping = False
+    matrix = ledfx.virtuals.set_effect(VirtualIdStr("matrix"), "gradient", cfg({}))
+    snapshot: SilenceRecoverySnapshot = {
+        "version": 1,
+        "phase": "active",
+        "silence_scene_id": "quiet",
+        "virtuals": {
+            "matrix": {"active": True, "effect_type": "gradient", "effect_config": {}}
+        },
+        "playlist": {"active": False},
+    }
+    (tmp_path / "silence_scene_recovery.json").write_text(
+        json.dumps(snapshot), encoding="utf-8"
+    )
+
+    outcome = await SilenceSceneController(ledfx).recover_startup()
+
+    assert outcome is StartupRecoveryOutcome.RECOVERED
+    ledfx.virtuals.apply_global_config(GlobalEffectUpdate(brightness=0.25))
+    assert matrix.entry.effect.config["brightness"] == 0.25
 
 
 @pytest.mark.asyncio

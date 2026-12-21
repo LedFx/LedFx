@@ -48,6 +48,10 @@ class LogSecHelper:
         self.lasttime = int(self.current_time)
 
     def handle_info_response(self, data: WledInfo) -> None:
+        """Keep and log a WLED's answer, unless the effect has stopped since."""
+        virtual = self.effect._virtual if self.effect else None
+        if virtual is None:
+            return
         self.phy.fps = data.get("leds", {}).get("fps")
         self.phy.ver = data.get("ver")
         self.phy.n = data.get("leds", {}).get("count")
@@ -57,7 +61,7 @@ class LogSecHelper:
 
         _LOGGER.info(
             "%s:%s wled info: %s",
-            self.effect._virtual.name,
+            virtual.name,
             self.effect.name,
             self.phy,
         )

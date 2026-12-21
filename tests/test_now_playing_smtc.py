@@ -1,10 +1,14 @@
 """Unit tests for the SMTC (Windows System Media Transport Controls) Now Playing provider."""
 
+import asyncio
+import logging
 import sys
+from collections.abc import Callable
 from types import ModuleType
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from typing_extensions import override
 
 from ledfx.nowplaying.providers.smtc import (
     SOURCE_ID,
@@ -414,3 +418,190 @@ class TestStateMethods:
         """clear() does not raise if now_playing is absent."""
         del provider._ledfx.now_playing
         provider.clear()  # should not raise
+
+
+# ------------------------------------------------------------------
+# Events from WinRT's threads
+# ------------------------------------------------------------------
+
+
+class _EventManager(_FakeManager):
+    """A manager whose session change event the test fires."""
+
+    def __init__(self, session: _FakeSession | None = None) -> None:
+        super().__init__(session)
+        self.session_changed: Callable[[_FakeManager, object], None] | None = None
+
+    @override
+    def add_current_session_changed(
+        self, cb: Callable[[_FakeManager, object], None]
+    ) -> _FakeToken:
+        self.session_changed = cb
+        return _FakeToken()
+
+    async def change_session(self, session: _FakeSession) -> None:
+        """Fire the event on a thread of its own, as WinRT does. What it hands
+        to the loop is queued, not run, when this returns."""
+        self._session = session
+        assert self.session_changed is not None
+        await asyncio.to_thread(self.session_changed, self, None)
+
+
+class _WaitingSession(_FakeSession):
+    """A session whose properties arrive when the test lets them."""
+
+    def __init__(self, props: _FakeProps) -> None:
+        super().__init__(props)
+        self.asked = asyncio.Event()
+        self.may_answer = asyncio.Event()
+
+    @override
+    async def try_get_media_properties_async(self) -> _FakeProps | None:
+        self.asked.set()
+        await self.may_answer.wait()
+        return self._props
+
+
+async def _let_tasks_run() -> None:
+    for _ in range(5):
+        await asyncio.sleep(0)
+
+
+async def _started(
+    provider: SMTCNowPlayingProvider,
+    monkeypatch: pytest.MonkeyPatch,
+    session: _FakeSession | None = None,
+) -> _EventManager:
+    manager = _EventManager(session)
+    _inject_winrt_modules(monkeypatch, manager)
+    monkeypatch.setattr(sys, "platform", "win32")
+    provider.start()
+    await _let_tasks_run()
+    return manager
+
+
+class TestEventsFromOtherThreads:
+    async def test_a_session_change_that_fails_is_logged(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        manager = await _started(provider, monkeypatch)
+        broken = MagicMock(side_effect=RuntimeError("no such session"))
+        session = _FakeSession(_FakeProps("Song"))
+        monkeypatch.setattr(session, "add_media_properties_changed", broken)
+
+        with caplog.at_level(logging.ERROR):
+            await manager.change_session(session)
+            await _let_tasks_run()
+
+        assert "no such session" in caplog.text
+
+    async def test_a_start_that_fails_is_logged(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        session = _FakeSession(_FakeProps("Song"))
+        broken = MagicMock(side_effect=RuntimeError("no such session"))
+        monkeypatch.setattr(session, "add_media_properties_changed", broken)
+
+        with caplog.at_level(logging.ERROR):
+            await _started(provider, monkeypatch, session)
+
+        assert "no such session" in caplog.text
+
+    async def test_a_track_change_that_fails_is_logged(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        ledfx: _DummyLedFx,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        session = _FakeSession(_FakeProps("Song"))
+        listen = MagicMock(return_value=_FakeToken())
+        monkeypatch.setattr(session, "add_media_properties_changed", listen)
+        await _started(provider, monkeypatch, session)
+        broken = MagicMock(side_effect=RuntimeError("no such light"))
+        monkeypatch.setattr(ledfx.now_playing, "set_metadata", broken)
+        track_changed = listen.call_args.args[0]
+
+        with caplog.at_level(logging.ERROR):
+            await asyncio.to_thread(track_changed, session, None)
+            await _let_tasks_run()
+
+        assert "no such light" in caplog.text
+
+    async def test_a_session_change_queued_before_stop_attaches_nothing(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        ledfx: _DummyLedFx,
+    ) -> None:
+        manager = await _started(provider, monkeypatch)
+        session = _FakeSession(_FakeProps("Song"))
+        subscribe = MagicMock(return_value=_FakeToken())
+        monkeypatch.setattr(session, "add_media_properties_changed", subscribe)
+
+        def change_then_stop() -> None:
+            assert manager.session_changed is not None
+            manager._session = session
+            manager.session_changed(manager, None)
+            provider.stop()
+
+        change_then_stop()
+        await _let_tasks_run()
+
+        subscribe.assert_not_called()
+        assert ledfx.now_playing.get_current().metadata is None
+
+    async def test_properties_that_arrive_after_stop_are_dropped(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        ledfx: _DummyLedFx,
+    ) -> None:
+        manager = await _started(provider, monkeypatch)
+        session = _WaitingSession(_FakeProps("Song"))
+        await manager.change_session(session)
+        await asyncio.wait_for(session.asked.wait(), 5)
+
+        provider.stop()
+        session.may_answer.set()
+        await _let_tasks_run()
+
+        assert ledfx.now_playing.get_current().metadata is None
+
+    async def test_properties_of_an_earlier_session_are_dropped(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        ledfx: _DummyLedFx,
+    ) -> None:
+        manager = await _started(provider, monkeypatch)
+        slow = _WaitingSession(_FakeProps("Old"))
+        await manager.change_session(slow)
+        await asyncio.wait_for(slow.asked.wait(), 5)
+        await manager.change_session(_FakeSession(_FakeProps("New")))
+        await _let_tasks_run()
+
+        slow.may_answer.set()
+        await _let_tasks_run()
+
+        metadata = ledfx.now_playing.get_current().metadata
+        assert metadata is not None and metadata.title == "New"
+
+    async def test_an_event_after_the_loop_closed_does_not_raise(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """WinRT's thread must not get LedFx's shutdown as an error."""
+        manager = await _started(provider, monkeypatch)
+        closed = asyncio.new_event_loop()
+        closed.close()
+        provider._loop = closed
+
+        await manager.change_session(_FakeSession(_FakeProps("Song")))

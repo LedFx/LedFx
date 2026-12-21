@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from ledfx.configuration.fields import VirtualIdStr
@@ -35,6 +35,7 @@ class PreviousEffect:
 
     type: str
     config: PluginConfig
+    runs_unstored: bool
 
 
 def effect_to_bring_back(virtual: Virtual) -> PreviousEffect | None:
@@ -44,7 +45,9 @@ def effect_to_bring_back(virtual: Virtual) -> PreviousEffect | None:
     effect = virtual.active_effect
     if not isinstance(effect, Effect):
         return None
-    return PreviousEffect(type=effect.type, config=effect.config)
+    return PreviousEffect(
+        type=effect.type, config=effect.config, runs_unstored=effect.runs_unstored
+    )
 
 
 @dataclass
@@ -141,6 +144,15 @@ class TemporaryEffects:
         )
         self._running[VirtualIdStr(virtual.id)] = temporary
 
+    def restarted(self, virtual: Virtual, effect: Effect) -> None:
+        """effect has just replaced virtual's temporary effect: the same one
+        with other settings. It ends when the first would have, and brings
+        back the same. Does nothing when none runs. Loop only."""
+        assert_loop_thread(self._loop)
+        running = self._running_on(virtual)
+        if running is not None:
+            running.effect = effect
+
     def drop(self, virtual: Virtual) -> None:
         """Forget virtual's temporary effect, bringing nothing back: a
         normal effect replaced it, it was cleared, or the virtual is being
@@ -170,8 +182,8 @@ class TemporaryEffects:
                 type(previous.config), previous.config.as_dict(), virtual_id
             )
             if changes:
-                temporary.previous = PreviousEffect(
-                    type=previous.type, config=previous.config.with_values(**changes)
+                temporary.previous = replace(
+                    previous, config=previous.config.with_values(**changes)
                 )
 
     def set_resume_active(self, virtual: Virtual, active: bool) -> None:

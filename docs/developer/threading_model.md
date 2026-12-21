@@ -67,6 +67,8 @@ can use it:
   waits; this keeps it until it finishes, and logs an exception it raises
   (a cancellation is not logged). Use it instead of
   `loop.create_task(coro)` whenever the caller drops the task.
+- `log_failure_of(task)`: logs what a task raises as soon as it ends. For
+  a task its owner keeps to cancel it but never awaits.
 - `wait_despite_cancel(work)`: waits until a call in the executor, or a
   task that awaits one, has finished, even when the waiter is cancelled
   meanwhile; the waiter then ends cancelled. For work that must not run
@@ -144,8 +146,9 @@ on the loop. The device never opens or closes it itself.
   that is unwanted or out of date, and opens a missing one, retrying a
   failure with backoff.
 - **The supervisor's lock is a leaf lock.** Whether output is wanted,
-  the published output and whether the device is online sit behind the
-  supervisor's own `threading.Lock`. It is never held while the
+  the published output and why the device is offline, if it is
+  (`ledfx.trouble.Trouble`), sit behind the supervisor's own
+  `threading.Lock`. It is never held while the
   supervisor calls the device, so reading the state never waits for a
   frame being sent or a config change.
 - **Sends are counted, not locked against.** `Device.flush` sends
@@ -219,6 +222,14 @@ on the loop. The device never opens or closes it itself.
 
 ### Shutdown order
 
+`LedFxCore.async_stop` stops the running playlist and then sends
+`LedFxShutdownEvent`. `VirtualManager._on_shutdown` ends the temporary
+effects, sends every virtual a last black frame and retires it
+(`Virtual.retire`). The loop runs on for seconds after that, so a request, a
+message or a timer can still ask for an effect: a retired virtual refuses it
+with a RuntimeError, and starts no render thread. The process would wait for
+such a thread for ever.
+
 `LedFxCore.async_stop` shuts the devices down after the HTTP server
 stops and before it cancels the remaining tasks and stops the executor.
 `DeviceManager.async_shutdown_devices` shuts every device down at
@@ -270,6 +281,11 @@ virtual.
 - **No blocking I/O on the loop or under the render locks.** Files, DNS,
   sockets and HTTP go to the executor; a render thread holding
   `Virtual.lock` must not wait on the network or the disk.
+- **A thread that another one joins waits on a `threading.Event`**, which
+  the stop sets, not in a long `time.sleep`: whoever stops it, often the
+  loop or a render thread, would wait out the sleep. `TemporalEffect`
+  (`ledfx/effects/temporal.py`) sleeps only the last 20 ms of its pause,
+  to keep its pace on Windows.
 - **Timers that change state use `loop.call_later`**, armed on the loop,
   not `threading.Timer`: the callback then runs on the loop, and
   cancelling it is a plain `TimerHandle.cancel` there.
@@ -285,6 +301,9 @@ virtual.
 
 - `Events.fire_event` (`ledfx/events.py`): filters on the calling thread,
   then each listener runs on the loop through `call_soon_threadsafe`.
+- `Virtual.assemble_frame` (`ledfx/virtuals.py`): the render thread takes
+  the effect that has faded out of its slot, and `call_on_loop` hands it to
+  the loop, which stops it and removes it from the effect registry.
 - `PreviewSampler` (`ledfx/preview.py`): render threads submit copies
   under a leaf lock; only the loop's `_tick` creates timers.
 - Hue (`ledfx/devices/hue.py`): `_connect_to` starts the entertainment
@@ -313,6 +332,11 @@ virtual.
   awaits, then awaits its `deactivate_and_wait` and its `on_delete`:
   nothing can switch it back on while it stops, and one added meanwhile
   under the freed id keeps its own entry.
+- `PlaylistManager` (`ledfx/playlists.py`): start, stop, pause, skip and
+  the other commands await the old runner's end halfway, and another
+  command could run there. Each holds the manager's `asyncio.Lock` from
+  start to end, so they take turns. The runner never takes it, as the
+  command holding it may be waiting for the runner.
 - `SilenceSceneController.report_volume` and the other `report_*` methods
   (`ledfx/silence_scene.py`): the audio thread records a classification
   change and hands it to the loop's `_handle_activity`.

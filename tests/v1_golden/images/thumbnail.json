@@ -1,0 +1,170 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "icons/flag.png",
+          "file": "flag.png"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: icons/flag.png\"}, \"data\": {\"path\": \"icons/flag.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "skull.gif",
+          "file": "skull.gif"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: skull.gif\"}, \"data\": {\"path\": \"skull.gif\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 128x64, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&size=32&dimension=height",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 64x32, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&size=32&dimension=width",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=skull.gif&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/webp",
+    "picture": "WEBP 23x32, frames: 36"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=skull.gif&size=32&animated=false",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 23x32, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=builtin://skull.gif&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/webp",
+    "picture": "WEBP 23x32, frames: 36"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=https://images.example.com/flag.png&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&size=32&force_refresh=true",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "icons/flag.png",
+        "size": 32
+      }
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "skull.gif",
+        "size": 32,
+        "animated": false
+      }
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 23x32, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "icons/flag.png",
+        "size": "32"
+      }
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  }
+]

@@ -1,0 +1,113 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "icons/flag.png",
+          "file": "flag.png"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: icons/flag.png\"}, \"data\": {\"path\": \"icons/flag.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=icons/flag.png&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "url": "asset://icons/flag.png"
+      }
+    ],
+    "status": 200,
+    "body": "{\"refreshed\": false}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "url": "asset://icons/flag.png",
+        "all_variants": true
+      }
+    ],
+    "status": 200,
+    "body": "{\"cleared_count\": 1}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "url": "asset://icons/flag.png",
+        "all_variants": true
+      }
+    ],
+    "status": 200,
+    "body": "{\"cleared_count\": 0}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "url": "https://images.example.com/gone.png"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to refresh URL: https://images.example.com/gone.png. Image could not be downloaded.\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Missing 'url' in request body\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "url": "https://images.example.com/flag.png",
+        "all_variants": "true"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Invalid 'all_variants' parameter. Must be a boolean (true or false).\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/cache/images",
+      null
+    ],
+    "status": 200,
+    "body": "{\"total_size\": 0, \"total_count\": 0, \"max_size\": 524288000, \"max_count\": 500, \"entries\": [], \"cache_policy\": {\"expiration\": \"none\", \"refresh\": \"explicit only\", \"eviction\": \"LRU when limits exceeded\"}}"
+  }
+]

@@ -17,6 +17,7 @@ except ImportError:  # pragma: no cover - exercised on non-linux/no-dbus-fast en
     MessageBus = None
     Message = None
 
+from ledfx.loop_thread import log_failure_of
 from ledfx.nowplaying.models import TrackMetadata
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,6 +63,7 @@ class MPRISNowPlayingProvider:
 
         self._loop = asyncio.get_running_loop()
         self._init_task = asyncio.ensure_future(self._initialize())
+        log_failure_of(self._init_task)
 
     def stop(self):
         """Stop provider and disconnect from D-Bus if connected."""
@@ -187,6 +189,7 @@ class MPRISNowPlayingProvider:
             return
 
         self._select_task = asyncio.ensure_future(self._select_best_player())
+        log_failure_of(self._select_task)
 
     async def _install_properties_subscription(self):
         """Subscribe to MPRIS PropertiesChanged events."""
@@ -252,6 +255,7 @@ class MPRISNowPlayingProvider:
             return
 
         self._push_task = asyncio.ensure_future(self._push_metadata())
+        log_failure_of(self._push_task)
 
     async def _select_best_player(self):
         """Discover MPRIS players and select the highest-priority one."""

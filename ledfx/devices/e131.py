@@ -182,6 +182,16 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             return names - {"ip_address"}
         return names
 
+    @property
+    @override
+    def address(self) -> str | None:
+        if self.config.transmission == "unicast":
+            return self.config.ip_address
+        universes = channel_layout(self.config).universes
+        if len(universes) == 1:
+            return f"universe {universes[0]}"
+        return f"universes {universes[0]}-{universes[-1]}"
+
     @override
     def _address(self) -> Host | None:
         """The unicast address; multicast needs none."""

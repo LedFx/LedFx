@@ -8,6 +8,7 @@ from ledfx.ids import (
     ID_BITS,
     IdKind,
     IdSource,
+    RandomIdSource,
     id_from_number,
     id_pattern,
     ids_from,
@@ -35,6 +36,7 @@ def test_the_prefixes_never_change() -> None:
         "USER_PRESET": "pst",
         "PLAYLIST": "pls",
         "INTEGRATION": "int",
+        "VENUE": "ven",
     }
 
 
@@ -88,6 +90,17 @@ def test_a_taken_id_is_drawn_again() -> None:
         first = new_id(IdKind.SCENE, taken=())
         second = new_id(IdKind.SCENE, taken={first})
     assert (first, second) == ("scn_0000000007", "scn_0000000008")
+
+
+def test_every_bit_of_a_random_number_can_be_set_or_not() -> None:
+    """Not a constant, and not random in only some of its bits."""
+    numbers = [RandomIdSource().next_number() for _ in range(200)]
+    ever_set = 0
+    always_set = 2**ID_BITS - 1
+    for number in numbers:
+        ever_set |= number
+        always_set &= number
+    assert (ever_set, always_set) == (2**ID_BITS - 1, 0)
 
 
 def test_the_source_is_put_back_after_an_error() -> None:

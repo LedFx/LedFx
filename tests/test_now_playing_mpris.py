@@ -1,5 +1,7 @@
 """Unit tests for the Linux MPRIS Now Playing provider."""
 
+import asyncio
+import logging
 import sys
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -186,3 +188,50 @@ class TestMPRISArtworkRouting:
         assert np.artwork_url_calls == []
         assert np.artwork_bytes_calls == []
         assert np.clear_artwork_calls == []
+
+
+class TestMPRISFailures:
+    """Nothing awaits the provider's tasks, so each must log its own failure."""
+
+    async def test_a_start_that_fails_is_logged(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        provider = _provider()
+        broken = AsyncMock(side_effect=RuntimeError("start broke"))
+        monkeypatch.setattr(provider, "_initialize", broken)
+        monkeypatch.setattr(sys, "platform", "linux")
+
+        with caplog.at_level(logging.ERROR):
+            provider.start()
+            await asyncio.sleep(0.01)
+
+        assert "start broke" in caplog.text
+
+    async def test_a_failed_choice_of_player_is_logged(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        provider = _provider()
+        provider._loop = asyncio.get_running_loop()
+        broken = AsyncMock(side_effect=RuntimeError("choice broke"))
+        monkeypatch.setattr(provider, "_list_mpris_players", broken)
+
+        with caplog.at_level(logging.ERROR):
+            provider._schedule_select_best_player()
+            await asyncio.sleep(0.01)
+
+        assert "choice broke" in caplog.text
+
+    async def test_failed_metadata_is_logged(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        provider = _provider()
+        provider._loop = asyncio.get_running_loop()
+        provider._active_player_name = "org.mpris.MediaPlayer2.spotify"
+        broken = AsyncMock(side_effect=RuntimeError("metadata broke"))
+        monkeypatch.setattr(provider, "_call_method", broken)
+
+        with caplog.at_level(logging.ERROR):
+            provider._schedule_push_metadata()
+            await asyncio.sleep(0.01)
+
+        assert "metadata broke" in caplog.text

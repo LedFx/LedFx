@@ -1,0 +1,270 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "name": "Stage",
+        "rows": 1,
+        "cols": 2
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "name": "Hall"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Hall\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "name": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "color_pads": {
+          "pads": [
+            {
+              "color": "red"
+            },
+            {
+              "gradient": "linear-gradient(90deg, #00ff00 0%, #ff00ff 100%)"
+            }
+          ]
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"red\"}, {\"gradient\": \"linear-gradient(90deg, #00ff00 0%, #ff00ff 100%)\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "color_pads": {
+          "rows": 2,
+          "cols": 2,
+          "pads": [
+            {}
+          ]
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 2, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#7fff00\"}, {\"color\": \"#00feff\"}, {\"color\": \"#7f00ff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "color_pads": {
+          "rows": 1,
+          "cols": 1,
+          "pads": [
+            {}
+          ]
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "color_pads": {
+          "rows": 1
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "color_pads": {
+          "rows": 0
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"greater_than_equal\", \"loc\": [\"rows\"], \"msg\": \"Input should be greater than or equal to 1\", \"input\": 0}]}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "color_pads": {
+          "pads": [
+            {
+              "color": "nosuch"
+            }
+          ]
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"color_pads\", \"pads\", 0, \"color\"], \"msg\": \"Value error, Invalid gradient: nosuch\", \"input\": \"nosuch\"}]}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "color_pads": {
+          "pads": 5
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"object of type 'int' has no len()\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "color_pads": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"\\\"color_pads\\\" must be an object\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "action": "nosuch",
+        "name": "Yard"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Yard\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "raw": "{"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/ghost",
+      {
+        "name": "Hall"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"\\\"Venue 'ghost' not found\\\"\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/venues/stage",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Deleted venue 'stage'\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/venues/stage",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Venue 'stage' not found\"}}"
+  },
+  {
+    "overrides": {}
+  }
+]

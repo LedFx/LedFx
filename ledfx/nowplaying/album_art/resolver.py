@@ -144,4 +144,6 @@ class AlbumArtResolver:
                 metadata.title,
             )
         finally:
-            self._resolve_task = None
+            # A cancelled lookup ends after the next one has started.
+            if self._resolve_task is asyncio.current_task():
+                self._resolve_task = None

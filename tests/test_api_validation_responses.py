@@ -354,7 +354,7 @@ async def test_http_exceptions_are_not_turned_into_202() -> None:
 
 
 async def test_a_refused_log_websocket_does_not_break_the_next_one() -> None:
-    socket = LogWebsocket(MagicMock(), MagicMock())
+    socket = LogWebsocket(MagicMock())
     for _ in range(2):
         with pytest.raises(web.HTTPBadRequest):
             await socket.handle(make_mocked_request("GET", "/api/log"))

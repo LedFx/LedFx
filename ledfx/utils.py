@@ -1,9 +1,9 @@
-import asyncio
 import csv
 import datetime
 import importlib
 import io
 import ipaddress
+import json
 import logging
 import math
 import os
@@ -18,7 +18,7 @@ import urllib.parse
 import urllib.request
 from abc import ABC
 from collections import deque
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable, Mapping, MutableMapping
 from contextlib import suppress
 from datetime import UTC
 from functools import lru_cache
@@ -36,6 +36,7 @@ from platform import (
 # from asyncio import coroutines, ensure_future
 from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
 
+import aiohttp
 import numpy as np
 import psutil
 import requests
@@ -199,6 +200,10 @@ def subnet_broadcast(address: str, netmask: str | None) -> str | None:
 # Seconds to wait for a WLED's JSON API: an ESP8266 on a busy network can
 # take over a second to answer.
 WLED_INFO_TIMEOUT_S = 3.0
+# The limits on a whole answer: whatever answers there can send without end, a
+# little at a time. aiohttp may allow up to a second more.
+WLED_ANSWER_LIMIT_S = 5.0
+WLED_ANSWER_LIMIT_BYTES = 1024 * 1024
 
 
 class WLED:
@@ -210,22 +215,60 @@ class WLED:
         self.ip_address = ip_address
 
     @staticmethod
-    async def _wled_request(method, ip_address, endpoint, timeout=0.5, **kwargs):
+    async def _http(
+        method: str, url: str, timeout: float, form: Mapping[str, int] | None = None
+    ) -> tuple[int, bytes]:
+        """The status and body that url answers. timeout is for each wait, and
+        WLED_ANSWER_LIMIT_S for all of it."""
+        limits = aiohttp.ClientTimeout(
+            total=WLED_ANSWER_LIMIT_S, sock_connect=timeout, sock_read=timeout
+        )
+        async with (
+            aiohttp.ClientSession(timeout=limits) as session,
+            session.request(method, url, data=form) as response,
+        ):
+            body = bytearray()
+            async for chunk in response.content.iter_any():
+                body += chunk
+                if len(body) > WLED_ANSWER_LIMIT_BYTES:
+                    raise aiohttp.ClientPayloadError("the answer is too long")
+            return response.status, bytes(body)
+
+    @staticmethod
+    async def _wled_request(
+        method: str,
+        ip_address: str,
+        endpoint: str,
+        timeout: float = 0.5,
+        form: Mapping[str, int] | None = None,
+    ) -> bytes:
+        """What the WLED answers. Raises ValueError if it does not, or refuses."""
         url = f"http://{ip_address}/{endpoint}"
 
         try:
-            # requests blocks: run it in the executor, not on the loop.
-            response = await asyncio.to_thread(method, url, timeout=timeout, **kwargs)
-
-        except requests.exceptions.RequestException:
+            status, body = await WLED._http(method, url, timeout, form)
+        except (aiohttp.ClientError, TimeoutError) as error:
             msg = f"WLED {ip_address}: Failed to connect"
+            raise ValueError(msg) from error
+
+        if status >= 400:
+            msg = f"WLED {ip_address}: API Error - {status}"
             raise ValueError(msg)
 
-        if not response.ok:
-            msg = f"WLED {ip_address}: API Error - {response.status_code}"
-            raise ValueError(msg)
+        return body
 
-        return response
+    async def _read_json(self, endpoint: str, timeout: float = 0.5):
+        """The JSON that the WLED has at endpoint. Raises ValueError if it does
+        not answer, or with something else."""
+        body = await WLED._wled_request("GET", self.ip_address, endpoint, timeout)
+        # WLED cuts a name at 32 bytes, also within a character: that must not
+        # cost the whole answer.
+        text = body.decode("utf-8-sig", errors="replace")
+        try:
+            return json.loads(text)
+        except RecursionError as error:
+            msg = f"WLED {self.ip_address}: its JSON is nested too deeply"
+            raise ValueError(msg) from error
 
     async def get_config(self):
         """
@@ -239,11 +282,7 @@ class WLED:
         """
         _LOGGER.info("WLED %s: Attempting to contact device...", self.ip_address)
         # Read here, so a test can shorten it.
-        response = await WLED._wled_request(
-            requests.get, self.ip_address, "json/info", timeout=WLED_INFO_TIMEOUT_S
-        )
-
-        wled_config = response.json()
+        wled_config = await self._read_json("json/info", timeout=WLED_INFO_TIMEOUT_S)
 
         if "brand" not in wled_config:
             raise ValueError(f"WLED {self.ip_address}: Device is not WLED compatible")
@@ -263,9 +302,7 @@ class WLED:
             nodes: dict, with all wled nodes info
         """
         _LOGGER.info("WLED %s: Attempting to get nodes...", self.ip_address)
-        response = await WLED._wled_request(requests.get, self.ip_address, "json/nodes")
-
-        wled_nodes = response.json()
+        wled_nodes = await self._read_json("json/nodes")
 
         _LOGGER.debug("WLED %s: Received config %s", self.ip_address, wled_nodes)
 
@@ -278,9 +315,7 @@ class WLED:
         Returns:
             state, dict. Full device state
         """
-        response = await WLED._wled_request(requests.get, self.ip_address, "json/state")
-
-        return response.json()
+        return await self._read_json("json/state")
 
     async def get_power_state(self):
         """
@@ -313,9 +348,7 @@ class WLED:
             state (bool): on/off
         """
         power = {"on": bool(state)}
-        await WLED._wled_request(
-            requests.post, self.ip_address, "/json/state", data=power
-        )
+        await WLED._wled_request("POST", self.ip_address, "/json/state", form=power)
 
         _LOGGER.info("WLED %s: Turned %s.", self.ip_address, "on" if state else "off")
 
@@ -331,9 +364,7 @@ class WLED:
         brightness = max(0, max(int(brightness), 255))
         bri = {"bri": brightness}
 
-        await WLED._wled_request(
-            requests.post, self.ip_address, "/json/state", data=bri
-        )
+        await WLED._wled_request("POST", self.ip_address, "/json/state", form=bri)
 
         _LOGGER.info("WLED %s: Set brightness to %s.", self.ip_address, brightness)
 
@@ -343,11 +374,11 @@ class WLED:
         """
         reboot = {"rb": True}
         await WLED._wled_request(
-            requests.post,
+            "POST",
             self.ip_address,
             "/json/state",
             timeout=3,
-            data=reboot,
+            form=reboot,
         )
 
 

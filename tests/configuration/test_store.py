@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import (
     DeviceEntry,
     EffectEntry,
@@ -96,7 +97,7 @@ def test_failed_migration_enters_safe_mode(
     _write(tmp_path, {"configuration_version": "1.0.0", "devices": "broken"})
 
     def boom(
-        raw: dict[str, object], from_version: int | None = None
+        raw: dict[str, object], from_version: int, report: MigrationReport
     ) -> dict[str, object]:
         raise RuntimeError("step failed")
 
