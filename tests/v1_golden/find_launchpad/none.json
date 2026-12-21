@@ -1,0 +1,11 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/find_launchpad",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"No launchpad found\"}}"
+  }
+]
