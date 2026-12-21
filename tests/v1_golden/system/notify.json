@@ -1,0 +1,73 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/notify",
+      {
+        "title": "Hello",
+        "text": "world"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/notify",
+      {
+        "title": 1,
+        "text": [
+          "a"
+        ]
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/notify",
+      {
+        "text": "world"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"title\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/notify",
+      {
+        "title": "Hello"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required attribute \\\"text\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/notify",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "stops": [],
+    "notified": [
+      [
+        "Hello:\nworld"
+      ],
+      [
+        "1:\n['a']"
+      ]
+    ],
+    "synced": []
+  }
+]
