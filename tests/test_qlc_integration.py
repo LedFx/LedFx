@@ -11,8 +11,10 @@ from aiohttp.test_utils import unused_port
 from pydantic import JsonValue
 
 from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.errors import Conflict, NotReady
 from ledfx.integrations import Status
 from ledfx.integrations.qlc import QLC, QLCWebsocketClient
+from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.recorded_troubles import RecordedTroubles
 from tests.test_utilities.stand_in_qlc import ConsoleAnswer, StandInQlc
@@ -180,7 +182,7 @@ NEEDS_NEWER = "LedFx needs QLC+ 5.2 or newer, and 127.0.0.1 did not answer as th
 
 
 async def check_it_says_why_it_does_not_connect(
-    answer_console: ConsoleAnswer, reason: str
+    answer_console: ConsoleAnswer, code: TroubleCode, reason: str
 ) -> None:
     async with StandInQlc(answer_console=answer_console) as qlc:
         integration = qlc_integration(qlc.port)
@@ -188,6 +190,7 @@ async def check_it_says_why_it_does_not_connect(
         await until(lambda: integration.trouble is not None)
         assert integration.trouble is not None
         assert integration.trouble.reason == reason
+        assert integration.trouble.code == code
         assert integration.status == Status.CONNECTING
         assert await integration.get_widgets() == []
         await integration.deactivate()
@@ -195,26 +198,30 @@ async def check_it_says_why_it_does_not_connect(
 
 
 @pytest.mark.parametrize(
-    ("answer_console", "reason"),
+    ("answer_console", "code", "reason"),
     [
         # QLC+ 4, 5.0 and 5.1
-        pytest.param(_not_found, NEEDS_NEWER, id="404"),
-        pytest.param(_html_page, NEEDS_NEWER, id="html-200"),
-        pytest.param(_other_json, NEEDS_NEWER, id="other-json"),
+        pytest.param(_not_found, TroubleCode.TOO_OLD, NEEDS_NEWER, id="404"),
+        pytest.param(_html_page, TroubleCode.TOO_OLD, NEEDS_NEWER, id="html-200"),
+        pytest.param(_other_json, TroubleCode.TOO_OLD, NEEDS_NEWER, id="other-json"),
         pytest.param(
             _wants_a_login,
+            TroubleCode.WRONG_LOGIN,
             "QLC+ at 127.0.0.1 asks for a login, and LedFx can't give one",
             id="login",
         ),
         pytest.param(
-            _server_error, "127.0.0.1 did not answer as QLC+ does", id="error"
+            _server_error,
+            TroubleCode.NOT_THIS_SERVICE,
+            "127.0.0.1 did not answer as QLC+ does",
+            id="error",
         ),
     ],
 )
 async def test_without_a_console_it_does_not_connect_and_says_why(
-    answer_console: ConsoleAnswer, reason: str
+    answer_console: ConsoleAnswer, code: TroubleCode, reason: str
 ) -> None:
-    await check_it_says_why_it_does_not_connect(answer_console, reason)
+    await check_it_says_why_it_does_not_connect(answer_console, code, reason)
 
 
 async def test_when_qlc_never_answers_it_says_so_after_the_time_limit(
@@ -223,7 +230,7 @@ async def test_when_qlc_never_answers_it_says_so_after_the_time_limit(
     # Only here: a busy machine needs longer than this for an answer.
     monkeypatch.setattr("ledfx.integrations.qlc.CONSOLE_TIMEOUT", 0.2)
     await check_it_says_why_it_does_not_connect(
-        _never_answer, "No answer from 127.0.0.1"
+        _never_answer, TroubleCode.NO_ANSWER, "No answer from 127.0.0.1"
     )
 
 
@@ -308,6 +315,55 @@ async def test_a_widget_it_can_not_read_is_left_out(
 
     assert await integration.get_widgets() == [("116", "Button", "8 Off")]
     assert caplog.text.count("left out a widget it can't read") == 2
+
+
+async def test_what_each_widget_can_be_told_to_do() -> None:
+    integration = make_qlc()
+    pages = [
+        vc_widget(1, 1, "Button", "Toggle", actionType=0),
+        vc_widget(2, 1, "Button", "Flash", actionType=1),
+        vc_widget(3, 1, "Button", "Blackout", actionType=2),
+        vc_widget(4, 1, "Button", "Stop all", actionType=3),
+        vc_widget(5, 2, "Slider", "Dim"),
+        vc_widget(6, 9, "Audio triggers", "Beat"),
+    ]
+    integration._client = MagicMock(read_console=AsyncMock(return_value=pages))
+
+    widgets = await integration.console_widgets()
+
+    assert {widget.caption: widget.actions for widget in widgets} == {
+        "Toggle": ("press",),
+        "Flash": ("press", "release"),
+        "Blackout": ("press",),
+        "Stop all": ("press",),
+        "Dim": (),
+        "Beat": ("on", "off"),
+    }
+
+
+async def test_why_there_are_no_widgets() -> None:
+    integration = make_qlc()
+    with pytest.raises(Conflict, match="is not connected to QLC"):
+        await integration.console_widgets()
+
+    client = MagicMock(read_console=AsyncMock(side_effect=TimeoutError))
+    integration._client = client
+    with pytest.raises(NotReady, match="did not send its widgets"):
+        await integration.console_widgets()
+
+    client.is_connected.return_value = False
+    with pytest.raises(Conflict, match="is not connected to QLC"):
+        await integration.console_widgets()
+
+
+async def test_v1_lists_the_widgets_also_while_the_connection_is_down() -> None:
+    integration = make_qlc()
+    pages = [vc_widget(116, 1, "Button", "8 Off")]
+    client = MagicMock(read_console=AsyncMock(return_value=pages))
+    client.is_connected.return_value = False
+    integration._client = client
+
+    assert await integration.get_widgets() == [("116", "Button", "8 Off")]
 
 
 async def test_delete_during_host_resolution_does_not_connect() -> None:

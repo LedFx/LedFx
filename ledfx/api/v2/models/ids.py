@@ -4,10 +4,10 @@ The constraints live here, not on the shared aliases, so stored configs and
 v1 never see them. Ids have no pattern: ``dj bird``,
 ``Rainbow-lr`` and ``Küche`` are all valid.
 
-VirtualIdParam and DeviceIdParam say which item a request acts on. Whether
-there is one is for its manager to answer (a 404, say), so unlike a stored
-setting's VirtualId or DeviceId they take an id that names nothing. Their
-JSON Schema still names the source of the choices.
+VirtualIdParam, DeviceIdParam and SceneIdParam say which item a request acts on.
+Whether there is one is for its manager to answer (a 404, say), so unlike a
+stored setting's VirtualId, DeviceId or SceneId they take an id that names
+nothing. Their JSON Schema still names the source of the choices.
 """
 
 from typing import Annotated
@@ -30,6 +30,10 @@ DeviceIdParam = Annotated[DeviceIdStr, JsonExtra({X_ENUM_SOURCE: "devices"}), _I
 SceneIdParam = Annotated[SceneIdStr, JsonExtra({X_ENUM_SOURCE: "scenes"}), _ID]
 PresetIdParam = Annotated[str, _ID]
 VenueIdParam = Annotated[str, _ID]
+IntegrationIdParam = Annotated[str, _ID]
+# <song id>-<position>, with room for the longest song id v2 takes.
+TriggerIdParam = Annotated[str, StringConstraints(min_length=1, max_length=300)]
+ListenerIdParam = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
 JobIdParam = Annotated[
     JobId,
     StringConstraints(

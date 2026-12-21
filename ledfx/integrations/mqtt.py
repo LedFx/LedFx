@@ -23,6 +23,7 @@ from ledfx.loop_thread import (
     call_on_loop,
     start_on_loop,
 )
+from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
 
 _LOGGER = logging.getLogger(__name__)
@@ -83,7 +84,7 @@ class MqttClient:
         on_connected: Callable[[mqtt.Client], None],
         on_message: Callable[[mqtt.Client, mqtt.MQTTMessage], None],
         show_connected: Callable[[bool], None],
-        failed: Callable[[str], None],
+        failed: Callable[[TroubleCode, str], None],
     ) -> None:
         self._loop = loop
         self._on_connected = on_connected
@@ -234,11 +235,13 @@ class MqttClient:
         if reason_code.is_failure:
             _LOGGER.warning("The MQTT broker refused the connection: %s", reason_code)
             if reason_code.getName() in WRONG_LOGIN:
+                code = TroubleCode.WRONG_LOGIN
                 refusal = "did not accept the user name or password"
             else:
+                code = TroubleCode.REFUSED
                 refusal = "refused the connection"
             self._tell_failed(
-                started, f"The MQTT broker at {started.shown_host} {refusal}"
+                started, code, f"The MQTT broker at {started.shown_host} {refusal}"
             )
             return
         self.has_connected = True
@@ -254,7 +257,9 @@ class MqttClient:
         had_answer, started.has_answer = started.has_answer, False
         if not had_answer:
             self._tell_failed(
-                started, f"{started.shown_host} did not answer as an MQTT broker does"
+                started,
+                TroubleCode.NOT_THIS_SERVICE,
+                f"{started.shown_host} did not answer as an MQTT broker does",
             )
         if started.hands_over_to_integration:
             self._show_connected(False)
@@ -262,11 +267,15 @@ class MqttClient:
     def _not_reached(self, client: mqtt.Client) -> None:
         started = self._started_as_current(client)
         if started is not None:
-            self._tell_failed(started, f"No answer from {started.shown_host}")
+            self._tell_failed(
+                started, TroubleCode.NO_ANSWER, f"No answer from {started.shown_host}"
+            )
 
-    def _tell_failed(self, started: StartedClient, reason: str) -> None:
+    def _tell_failed(
+        self, started: StartedClient, code: TroubleCode, reason: str
+    ) -> None:
         if started.hands_over_to_integration:
-            self._failed(reason)
+            self._failed(code, reason)
 
     def _received(self, client: mqtt.Client, message: mqtt.MQTTMessage) -> None:
         started = self._started_as_current(client)

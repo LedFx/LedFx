@@ -10,7 +10,7 @@ until its id is added to PATH_PARAM_FIXTURES and the resource is seeded.
 import re
 import urllib.request
 from collections.abc import Awaitable, Callable
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import quote
 from uuid import UUID
 
@@ -28,12 +28,15 @@ from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.core.router import RouteSpec, discover_routers
 from ledfx.configuration.models import (
     DeviceEntry,
+    IntegrationEntry,
     Scene,
     SendspinServerConfig,
     SnapcastServerConfig,
     Venue,
 )
 from ledfx.devices import DeviceManager
+from ledfx.integrations import IntegrationManager
+from ledfx.integrations.qlc import QLC
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.scenes import SceneManager
 from ledfx.venues import VenueManager
@@ -55,6 +58,14 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "scene_id": "party",
     "server_id": "kitchen",
     "venue_id": "stage",
+    "integration_id": "broker",
+}
+# Routes that only one type of integration has, and the id of one.
+_INTEGRATION_WITH: dict[str, str] = {
+    "/integrations/{integration_id}/triggers": "music",
+    "/integrations/{integration_id}/listeners": "desk",
+    "/integrations/{integration_id}/event-types": "desk",
+    "/integrations/{integration_id}/widgets": "desk",
 }
 
 # The only calls a GET may make on the fake core (the last name of each
@@ -103,10 +114,11 @@ def _fill_path(path: str) -> str:
         f"GET {path}: no fixture id for {missing}; add it to "
         "PATH_PARAM_FIXTURES and seed the resource in _seed()"
     )
+    ids = dict(PATH_PARAM_FIXTURES)
+    if path in _INTEGRATION_WITH:
+        ids["integration_id"] = _INTEGRATION_WITH[path]
     return re.sub(
-        r"\{([^}:]+)(?::[^}]*)?\}",
-        lambda m: quote(PATH_PARAM_FIXTURES[m.group(1)], safe=""),
-        path,
+        r"\{([^}:]+)(?::[^}]*)?\}", lambda m: quote(ids[m.group(1)], safe=""), path
     )
 
 
@@ -128,6 +140,18 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     ]
     core.devices = DeviceManager(core, context_of_core(core))
     core.devices.create_from_config(core.config.devices)
+    core.config.integrations = [
+        IntegrationEntry(id="broker", type="mqtt", config={"name": "Broker"}),
+        IntegrationEntry(id="gone", type="gone", config={"name": "Gone"}),
+        IntegrationEntry(id="music", type="spotify", config={"name": "Music"}),
+        IntegrationEntry(id="desk", type="qlc", config={"name": "Desk"}),
+    ]
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config(core.config.integrations)
+    # A connection to QLC+, which has no widgets.
+    desk = core.integrations.get("desk")
+    assert isinstance(desk, QLC)
+    desk._client = MagicMock(read_console=AsyncMock(return_value=[]))
     add_virtual(
         core,
         "dj bird",
@@ -235,6 +259,9 @@ def test_layer_get_routes_are_discovered() -> None:
         "/now-playing",
         "/venues",
         "/venues/{venue_id}",
+        "/integrations",
+        "/integrations/{integration_id}",
+        *_INTEGRATION_WITH,
     } <= {spec.path for spec in GET_ROUTES}
 
 

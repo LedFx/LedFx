@@ -75,6 +75,15 @@ def _without_login_and_query(location: str) -> str:
 _HOST_NAME = re.compile(r"[\w.-]+")
 
 
+def is_host(address: str) -> bool:
+    """Whether address is a host name or an IP address, and nothing else."""
+    try:
+        ipaddress.ip_address(address)
+    except ValueError:
+        return _HOST_NAME.fullmatch(address) is not None
+    return True
+
+
 def host_for_people(address: str) -> str | None:
     """The host in an address that someone typed for a service, which may be a
     whole URL with a login. None when what looks like the host may be a part of

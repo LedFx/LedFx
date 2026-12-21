@@ -165,11 +165,26 @@ A snapserver sends flac unless it is set to another codec. When
 `features.snapcast_flac` in `GET /system` is false, LedFx can't decode flac, and
 the server's stream must use pcm.
 
+Integrations:
+
+| Method and path | What it does |
+|---|---|
+| `GET /integrations`, `GET /integrations/{integration_id}` | List integrations, or read one: settings, whether it is on, how its connection is, and what is wrong with it |
+| `POST /integrations` | Add an integration, switched off unless you send `active: true` (`{"type": "mqtt", "config": {"name": "Broker", "topic": "ledfx"}, "active": true}`). The answer does not wait for its connection |
+| `PATCH /integrations/{integration_id}` | Change only what you send: `config` settings, `active` |
+| `DELETE /integrations/{integration_id}` | Delete an integration |
+| `GET`, `POST /integrations/{integration_id}/triggers` | Spotify: list the song triggers, or let a moment of a song activate a scene (`{"scene_id": "party", "song_id": "…", "song_name": "…", "position_ms": 43764}`) |
+| `PATCH`, `DELETE …/triggers/{trigger_id}` | Spotify: change a trigger's `scene_id` or `song_name`, or delete it |
+| `GET`, `POST /integrations/{integration_id}/listeners` | QLC+: list the event listeners, or send values to QLC+ at each event (`{"event_type": "scene_activated", "filters": [{"name": "scene_id", "value": "party"}], "values": [{"widget_id": "3", "action": "press"}, {"widget_id": "4", "value": 128}]}`) |
+| `PATCH`, `DELETE …/listeners/{listener_id}` | QLC+: change a listener's `values` or `active`, or delete it |
+| `GET …/event-types`, `GET …/widgets` | QLC+: what a listener can listen to, and the widgets it can send to |
+
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
 type is installed again. A stored device that LedFx could not load shows as
 `{"id": "…", "name": "…", "type": "…", "available": false}`, after the others in
 the list; it can be deleted, and any other use of it is a 409.
+The same goes for a stored integration.
 
 In safe mode every change that would be saved answers
 409 (`urn:ledfx:problem:safe-mode`); reads keep working, and so do the runtime
@@ -239,9 +254,40 @@ Behaviour worth knowing:
   `frequency_min` must be below `frequency_max`, and `rotate` needs more than
   one row. Anything else is a 422 at the offending field and nothing changes.
 - No answer has the value of a secret setting (a Nanoleaf's `auth_token`, a Hue
-  bridge's `username` and `clientkey`). A device's `secrets_set` names those that
-  have a value. A `PATCH` without the setting keeps its value; `null` or `""`
-  clears it.
+  bridge's `username` and `clientkey`, an MQTT `password`). `secrets_set` on a
+  device or an integration names those that have a value. A `PATCH` without the
+  setting keeps its value; `null` or `""` clears it.
+- An integration's `ip_address` is a host name or an IP address, and nothing
+  else: one with a port, a scheme or a login is a 422. v1 stores such an address;
+  v2 shows its host, or `""` when LedFx can't tell the host from a login. It
+  stays until it is changed, so send only the settings that you change.
+- An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
+  until it is changed.
+- An integration that is switched on and can't connect has a `trouble`: a `reason`
+  in one sentence for people, `since`, the time it stopped working, and a `code`
+  for your program, such as `wrong_login` or `no_answer`. The spec lists the
+  codes. Treat one that you don't know as `other`. While it keeps failing,
+  `since` stays, and `reason` and `code` are the latest ones.
+- `active: true` on an integration that is on already keeps its connection. To try
+  again after it gave up (`status` is `disconnected`), switch it off and on.
+- LedFx only keeps Spotify's song triggers. The client that follows Spotify's
+  player activates the scene.
+- A moment of a song has one trigger, and an event with its filter one listener;
+  a second one is a 409. The id is made from them, so neither can be changed by a
+  `PATCH`: delete it, and create another.
+- A listener sends a `value` from 0 to 255 to a QLC+ slider, and an `action` to any
+  other widget. `GET …/widgets` lists the `actions` of each: `press` for a button,
+  and `release` too for one that flashes; `on` and `off` for audio triggers. A
+  press switches a toggle button on, and the next one switches it off again. The
+  same goes for a blackout button, and QLC+ doesn't tell whether a blackout is on.
+- An action that the widget doesn't have is a 422, but only while LedFx is
+  connected to QLC+: otherwise it can't tell.
+- LedFx stores the number that QLC+ gets, and not which kind of widget it goes to.
+  So an answer has both: the `value`, and the `action` it is to a button (255 is
+  `press`, 0 is `release`, any other is null). Audio triggers that were sent `on`
+  show `press` too. Both can be sent back as they are.
+- `GET …/widgets` asks QLC+ each time: a 409 when the integration is not
+  connected, and a 503 when QLC+ does not answer.
 - A device's `online` is false when LedFx last failed to reach it. LedFx only
   tries while something uses the device, so `true` on an unused one means that
   nothing is known to be wrong. `POST …/ping` asks the device itself.
@@ -437,18 +483,6 @@ than one call. The options of a call can differ.
 | `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `GET /api/integrations` | `GET /integrations` |
-| `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
-| `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
-| `DELETE /api/integrations` | `DELETE /integrations/{integration_id}` |
-| `GET /api/integrations/spotify/{integration_id}` | `GET /integrations/{integration_id}/triggers` |
-| `PUT /api/integrations/spotify/{integration_id}` | `PATCH /integrations/{integration_id}/triggers/{trigger_id}` |
-| `POST /api/integrations/spotify/{integration_id}` | `POST /integrations/{integration_id}/triggers` |
-| `DELETE /api/integrations/spotify/{integration_id}` | `DELETE /integrations/{integration_id}/triggers/{trigger_id}` |
-| `GET /api/integrations/qlc/{integration_id}` | `GET /integrations/{integration_id}/listeners`, `GET /integrations/{integration_id}/widgets`, `GET /integrations/{integration_id}/event-types` |
-| `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
-| `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
-| `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
 | `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
 | `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PATCH /integrations/{integration_id}/mappings/{mapping_id}` |
 | `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
@@ -529,6 +563,18 @@ than one call. The options of a call can differ.
 | `PUT /api/audio/devices` | `PATCH /config` |
 | `GET /api/schemas` | `GET /schemas` |
 | `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
+| `GET /api/integrations` | `GET /integrations` |
+| `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
+| `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
+| `DELETE /api/integrations` | `DELETE /integrations/{integration_id}` |
+| `GET /api/integrations/spotify/{integration_id}` | `GET /integrations/{integration_id}/triggers` |
+| `PUT /api/integrations/spotify/{integration_id}` | `PATCH /integrations/{integration_id}/triggers/{trigger_id}` |
+| `POST /api/integrations/spotify/{integration_id}` | `POST /integrations/{integration_id}/triggers` |
+| `DELETE /api/integrations/spotify/{integration_id}` | `DELETE /integrations/{integration_id}/triggers/{trigger_id}` |
+| `GET /api/integrations/qlc/{integration_id}` | `GET /integrations/{integration_id}/listeners`, `GET /integrations/{integration_id}/widgets`, `GET /integrations/{integration_id}/event-types` |
+| `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
+| `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
+| `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
 | `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/info` | `GET /system` |
