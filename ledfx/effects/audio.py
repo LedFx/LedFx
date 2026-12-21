@@ -745,7 +745,9 @@ class AudioInputSource:
             old_config = None
 
         if AudioInputSource._audio_stream_active and (
-            device_changing or pipeline_changing
+            device_changing
+            or pipeline_changing
+            or self._names_another_device(old_config, new_config)
         ):
             self.deactivate()
 
@@ -783,6 +785,17 @@ class AudioInputSource:
 
         # Shared, not copied: AudioConfig is frozen.
         self._ledfx.audio_service.write_back_audio_config(self._config)
+
+    @staticmethod
+    def _names_another_device(old: AudioConfig | None, new: AudioConfig) -> bool:
+        """Whether new names a device that old did not and the open stream is
+        not on. The index can be the same: when a Sendspin server is removed,
+        the next one takes its index."""
+        return (
+            old is not None
+            and new.audio_device_name not in ("", old.audio_device_name)
+            and new.audio_device_name != AudioInputSource.active_device_name()
+        )
 
     def activate(self):
         """Open the stream. A stream change (_change_stream): one at a time."""
