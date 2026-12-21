@@ -16,6 +16,7 @@ class ChangedIds(BaseModel):
     scenes: dict[str, str]
     playlists: dict[str, str]
     integrations: dict[str, str]
+    venues: dict[str, str]
     user_presets: dict[str, dict[str, str]] = Field(description="By effect type.")
 
 

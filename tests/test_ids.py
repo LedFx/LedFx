@@ -36,6 +36,7 @@ def test_the_prefixes_never_change() -> None:
         "USER_PRESET": "pst",
         "PLAYLIST": "pls",
         "INTEGRATION": "int",
+        "VENUE": "ven",
     }
 
 

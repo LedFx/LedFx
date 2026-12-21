@@ -230,6 +230,7 @@ class _AllNewIds:
         self.integrations = _NewIds(IdKind.INTEGRATION, _ids_of(raw, "integrations"))
         self.scenes = _NewIds(IdKind.SCENE, list(_by_key(raw, "scenes")))
         self.playlists = _NewIds(IdKind.PLAYLIST, list(_by_key(raw, "playlists")))
+        self.venues = _NewIds(IdKind.VENUE, list(_by_key(raw, "venues")))
         self.user_presets = {
             effect_type: _NewIds(
                 IdKind.USER_PRESET,
@@ -255,6 +256,7 @@ class _AllNewIds:
             "scenes": self.scenes.changed(),
             "playlists": self.playlists.changed(),
             "integrations": self.integrations.changed(),
+            "venues": self.venues.changed(),
             "user_presets": {
                 effect_type: changed
                 for effect_type, changed in presets.items()
@@ -279,6 +281,7 @@ def _store_ids(raw: RawEntry, new_ids: _AllNewIds) -> None:
             entry["id"] = new_id
     _store_keys(raw, "scenes", new_ids.scenes)
     _store_keys(raw, "playlists", new_ids.playlists)
+    _store_keys(raw, "venues", new_ids.venues)
     for playlist_id, playlist in _by_key(raw, "playlists").items():
         playlist["id"] = playlist_id
     user_presets = _section(raw, "user_presets")

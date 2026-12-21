@@ -100,6 +100,7 @@ def test_each_kind_gets_ids_of_its_own_form() -> None:
             "scenes": {"party": {"name": "Party"}},
             "playlists": {"mix": {"id": "mix", "name": "Mix", "items": []}},
             "user_presets": {"energy": {"mine": {"name": "Mine", "config": {}}}},
+            "venues": {"stage": {"name": "Stage"}},
         }
     )
     config = migrated.config
@@ -113,6 +114,8 @@ def test_each_kind_gets_ids_of_its_own_form() -> None:
     assert config.playlists[playlist_id].id == playlist_id
     (preset_id,) = config.user_presets["energy"]
     assert is_id(IdKind.USER_PRESET, preset_id)
+    (venue_id,) = config.venues
+    assert is_id(IdKind.VENUE, venue_id)
     assert migrated.report.ids == {
         "devices": {"strip": config.devices[0].id},
         "virtuals": {"strip": config.virtuals[0].id},
@@ -120,6 +123,7 @@ def test_each_kind_gets_ids_of_its_own_form() -> None:
         "scenes": {"party": scene_id},
         "playlists": {"mix": playlist_id},
         "user_presets": {"energy": {"mine": preset_id}},
+        "venues": {"stage": venue_id},
     }
     assert migrated.quarantined == []
 
@@ -161,6 +165,7 @@ def test_an_id_is_computed_from_the_old_one() -> None:
         IdKind.USER_PRESET: "pst_1d02tyvgph",
         IdKind.PLAYLIST: "pls_nnwxzhpm58",
         IdKind.INTEGRATION: "int_ypspra490s",
+        IdKind.VENUE: "ven_5ctkat48hw",
     }
     preset_of_energy = computed_id(IdKind.USER_PRESET, "kitchen", set(), "energy")
     assert preset_of_energy == "pst_03x2kdfa6s"
@@ -497,6 +502,64 @@ def test_settings_that_name_nothing_are_cleared() -> None:
         "now_playing.track_text.virtual_ids[0]",
         "now_playing.track_text.preset",
     ]
+
+
+# ---- venues ----
+
+PADS: Raw = {"rows": 1, "cols": 1, "pads": [{"color": "#ff0000", "gradient": None}]}
+
+
+def venue_with(*virtual_ids: object) -> Raw:
+    return {
+        "virtuals": [virtual("desk", "Desk")],
+        "venues": {
+            "stage": {
+                "name": "Stage",
+                "virtual_ids": list(virtual_ids),
+                "color_pads": PADS,
+            }
+        },
+    }
+
+
+def test_a_venue_keeps_everything_but_the_ids() -> None:
+    migrated = Migrated(venue_with("desk"))
+    (desk_id,) = migrated.virtual_ids()
+    venue_id = migrated.report.ids["venues"]["stage"]
+    assert migrated.raw["venues"] == {
+        venue_id: {"name": "Stage", "virtual_ids": [desk_id], "color_pads": PADS}
+    }
+    assert migrated.removed_paths() == []
+
+
+def test_a_venue_whose_only_virtual_is_gone_stays_empty() -> None:
+    migrated = Migrated(venue_with("gone"))
+    venue_id = migrated.report.ids["venues"]["stage"]
+    assert migrated.raw["venues"] == {
+        venue_id: {"name": "Stage", "virtual_ids": [], "color_pads": PADS}
+    }
+    assert migrated.removed_paths() == ["venues.stage.virtual_ids[0]"]
+
+
+def test_a_member_of_a_venue_that_is_no_text_is_set_aside() -> None:
+    """The step leaves it. Loading then puts the whole list in the quarantine
+    file, so nothing is lost without a word."""
+    migrated = Migrated(venue_with("desk", 5))
+    venue_id = migrated.report.ids["venues"]["stage"]
+    assert migrated.removed_paths() == []
+    (desk_id,) = migrated.virtual_ids()
+    assert migrated.raw["venues"] == {
+        venue_id: {"name": "Stage", "virtual_ids": [desk_id, 5], "color_pads": PADS}
+    }
+    assert migrated.quarantined == [f"venues.{venue_id}.virtual_ids"]
+
+
+def test_two_venues_with_one_name_keep_it() -> None:
+    """LedFx lets venues share a name."""
+    twins: Raw = {"stage": {"name": "Stage"}, "stage-1": {"name": "Stage"}}
+    migrated = Migrated({"venues": twins})
+    assert [venue.name for venue in migrated.config.venues.values()] == ["Stage"] * 2
+    assert migrated.report.renamed == []
 
 
 # ---- presets ----

@@ -53,6 +53,7 @@ async def test_the_report_is_served(v2_client: Client, v2_ledfx: MagicMock) -> N
             "virtuals": {"desk": "vrt_desk000000"},
             "scenes": {},
             "playlists": {},
+            "venues": {},
             "integrations": {},
             "user_presets": {"rainbow": {"calm": "pre_ca1m000000"}},
         },

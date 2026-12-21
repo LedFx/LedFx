@@ -37,6 +37,7 @@ IDS_IN_PLAIN_TEXT = {
     "scenes.<keys>": IdKind.SCENE,
     "scenes.*.virtuals.*.preset": IdKind.USER_PRESET,
     "playlists.<keys>": IdKind.PLAYLIST,
+    "venues.<keys>": IdKind.VENUE,
     "playlists.*.id": IdKind.PLAYLIST,
     "user_presets.*.<keys>": IdKind.USER_PRESET,
     "now_playing.track_text.preset": IdKind.USER_PRESET,
