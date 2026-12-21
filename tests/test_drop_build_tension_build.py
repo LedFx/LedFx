@@ -15,11 +15,13 @@ from tests.drop_pulse_helpers import (
     flat_melbank,
     make_data,
     make_effect,
+    play,
     run,
 )
 
 BUILDUP = SongSection(SECTION_BUILDUP, 0.6, 0.0, False)
 LOST = SongSection(SECTION_OTHER, 0.4, 0.0, False)
+HIT = SongSection(DROP.section, 0.8, 0.0, True)
 
 
 def _tension(monkeypatch: pytest.MonkeyPatch, level: float = 0.2) -> SimpleNamespace:
@@ -67,10 +69,10 @@ def test_each_bloom_is_its_part_of_the_melbank(monkeypatch: pytest.MonkeyPatch) 
 
 
 def _wall(pixels: np.ndarray) -> int:
-    """How many LEDs in from the end have its hue."""
+    """How far in from the end, in LEDs, its hue reaches: a line may cross it."""
     hues = pixels / np.maximum(pixels.max(-1, keepdims=True), 1e-6)
     same = np.abs(hues - hues[0]).max(-1) < 0.05
-    return int(np.argmin(same[: len(same) // 2 + 1]))
+    return int(np.flatnonzero(same[: len(same) // 2 + 1]).max()) + 1
 
 
 def test_the_walls_close_in_from_the_ends(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -122,10 +124,35 @@ def test_quiet_music_that_is_no_build_stays_lit(
     assert effect.style.gap_s == 0.0 and _lit(px, 20).any()
 
 
+def test_the_lines_leave_the_drops_kicks_their_flashes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A line that ran faster would count as a flash by itself, and FlashGuard
+    would hold back a kick after the drop."""
+    effect = _tension(monkeypatch)
+    beat_blocks = 21  # 171 bpm
+
+    def rising(i: int) -> SimpleNamespace:
+        effect.melbank = flat_melbank(0.6 if i % beat_blocks < 4 else 0.15)
+        section = SongSection(SECTION_BUILDUP, 0.6, min(0.8, i / 1800), False)
+        return make_data(section, beat=i % beat_blocks == 0, kick=False)
+
+    def dropped(i: int) -> SimpleNamespace:
+        effect.melbank = flat_melbank(0.9 if i % beat_blocks < 5 else 0.1)
+        on = i % beat_blocks == 0
+        return make_data(DROP if i else HIT, beat=on, kick=on)
+
+    play(effect, 1800 // beat_blocks * beat_blocks + 1, rising)  # half a minute
+    assert effect.style.build == 1.0
+    level = np.array(play(effect, 4 * beat_blocks, dropped)).max(-1).mean(1)
+    kicks = [level[k * beat_blocks :][:6].max() for k in range(1, 4)]
+    assert min(kicks) > 0.7 * max(kicks)
+
+
 def test_the_next_build_starts_afresh_after_a_drop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     effect = _built(monkeypatch)
-    run(effect, make_data(SongSection(DROP.section, 0.8, 0.0, True)))
+    run(effect, make_data(HIT))
     run(effect, make_data(DROP), 120)
     assert effect.drop_look and effect.style.build == 0.0

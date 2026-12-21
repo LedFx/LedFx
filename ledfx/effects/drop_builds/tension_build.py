@@ -38,6 +38,8 @@ HALF_TIME_S = 0.52  # beats closer than this pulse the walls every other one, so
 # that they stay clear of FlashGuard's limit
 LINE_WIDTH = 0.035  # a line's half width, of half the strip
 LINE_S = 0.33  # no lines closer than this: each LED brightens as one passes
+LINE_SPEED = 0.8  # of half the strip a second: a faster one would light enough LEDs
+# at once for FlashGuard to count it as a flash, and the drop's kicks need those
 HALVES_FROM = 0.3  # how far into a build lines run on the half beats too
 GAP_FROM = 0.5  # a gap counts only this far into a build
 GAP_SHARE = 0.45  # the music under this share of its level lately is a gap
@@ -151,7 +153,11 @@ class Style(BuildStyle):
         wall = np.clip((self.idx - front) / 0.06, 0.0, 1.0)[:, None]
         out = out * (1 - wall) + _hsv(hue, 0.7 + 0.3 * build, level) * wall
         halves = build >= HALVES_FROM and block.beat_period / 2 >= LINE_S
-        at = 1.0 - (phase * (2 if halves else 1)) % 1.0 * (1.0 - front)
+        steps = 2 if halves else 1
+        run = (phase * steps) % 1.0
+        reach = min(1.0 - front, LINE_SPEED * block.beat_period / steps)
+        at = 1.0 - run * reach
         line = np.clip(1 - np.abs(self.idx - at) / LINE_WIDTH, 0.0, 1.0)[:, None]
+        line = line * min(1.0, 4 * (1 - run))  # it fades out at the end of its run
         line = line * min(1.0, build / 0.15)  # none in a build that has hardly begun
         return np.maximum(out, line * _hsv(hue, 0.45, 0.4 + 0.4 * build))
