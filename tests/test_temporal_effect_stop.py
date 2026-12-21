@@ -4,6 +4,7 @@ out that thread's sleep: the render thread or the loop is what would wait."""
 import threading
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from unittest.mock import MagicMock
 
 import pytest
@@ -56,13 +57,22 @@ def no_thread_left() -> Iterator[None]:
     assert effect_threads() == []
 
 
+@contextmanager
+def running(effect: CountingEffect, virtual: MagicMock) -> Iterator[None]:
+    """Stops the effect's thread when a check fails too: it would keep pytest
+    from exiting."""
+    effect.activate(virtual)
+    try:
+        yield
+    finally:
+        effect._deactivate()
+
+
 def test_a_stop_does_not_wait_for_the_next_loop(virtual: MagicMock) -> None:
     effect = CountingEffect(seconds_between_loops=8)
-    effect.activate(virtual)
-    assert effect.looped.acquire(timeout=5)
-
-    asked_at = time.perf_counter()
-    effect._deactivate()
+    with running(effect, virtual):
+        assert effect.looped.acquire(timeout=5)
+        asked_at = time.perf_counter()
 
     assert time.perf_counter() - asked_at < 4
     assert effect_threads() == []
@@ -70,17 +80,14 @@ def test_a_stop_does_not_wait_for_the_next_loop(virtual: MagicMock) -> None:
 
 def test_an_effect_started_again_draws_on_one_thread(virtual: MagicMock) -> None:
     effect = CountingEffect(seconds_between_loops=0.01)
-    effect.activate(virtual)
-    effect._deactivate()
+    with running(effect, virtual):
+        pass
     loops_before = len(effect.loop_times)
 
-    effect.activate(virtual)
-    try:
+    with running(effect, virtual):
         assert len(effect_threads()) == 1
         for _ in range(loops_before + 2):
             assert effect.looped.acquire(timeout=5)
-    finally:
-        effect._deactivate()
 
 
 @pytest.mark.parametrize("seconds_between_loops", [0.01, 0.1])
@@ -88,10 +95,9 @@ def test_loops_are_no_closer_than_the_speed_asks(
     virtual: MagicMock, seconds_between_loops: float
 ) -> None:
     effect = CountingEffect(seconds_between_loops)
-    effect.activate(virtual)
-    for _ in range(4):
-        assert effect.looped.acquire(timeout=5)
-    effect._deactivate()
+    with running(effect, virtual):
+        for _ in range(4):
+            assert effect.looped.acquire(timeout=5)
 
     first, *_, last = effect.loop_times[:4]
     # Each sleep may end a hair early by this clock.
