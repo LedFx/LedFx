@@ -43,6 +43,7 @@ class MockLedFx:
         self.config_dir = "/tmp/test"
         self.virtuals = {}
         self.effects = MagicMock()
+        self.effects.types.return_value = ["bars", "scroll", "energy"]
         self.events = MagicMock()
         self.integrations = MagicMock()
         self.playlists = PlaylistManager(self)

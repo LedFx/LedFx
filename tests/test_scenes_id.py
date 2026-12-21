@@ -25,6 +25,9 @@ class _DummyEffectClass:
 
 
 class _DummyEffectRegistry:
+    def types(self):
+        return ["bars"]
+
     def get_class(self, _effect_id):
         return _DummyEffectClass
 
