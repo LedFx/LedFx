@@ -208,7 +208,8 @@ Settings schemas, for making forms:
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
   shows them. It is the schema v1 has at `/api/schemas`; what
   `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
-  same too.
+  same too. `writeOnly` marks a secret, such as a password: `secrets_set` on the
+  device or integration says whether it has a value.
 - Beside it is what a form needs to know about the settings: `hidden` names those
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
@@ -391,6 +392,9 @@ Behaviour worth knowing:
   belong to: `"secrets_left_out": ["password"]`. An import puts such a secret back
   when LedFx still has it for the same id, type and address (`ip_address` and
   ports). It lists the others in `secrets_to_enter`, for the user to enter again.
+  An `ip_address` with a login in it is left out the same way: the file has its
+  host alone, or `""` when LedFx can't tell the host from the login. So is one
+  with a path, a query or a fragment, which can hold a token.
   Of a device or integration whose type is not installed, the export leaves out
   the whole `config`, as LedFx can't tell what is secret in it.
 - An import never lets anyone new reach LedFx. It keeps LedFx's own `host`,

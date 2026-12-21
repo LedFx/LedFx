@@ -4624,7 +4624,8 @@
                 "type": "null"
               }
             ],
-            "title": "Clientkey"
+            "title": "Clientkey",
+            "writeOnly": true
           },
           "group_name": {
             "description": "Entertainment zone group name",
@@ -4732,7 +4733,8 @@
                 "type": "null"
               }
             ],
-            "title": "Username"
+            "title": "Username",
+            "writeOnly": true
           }
         },
         "title": "DeviceConfig_hue_Partial",
@@ -5030,7 +5032,8 @@
               }
             ],
             "description": "Auth token",
-            "title": "Auth Token"
+            "title": "Auth Token",
+            "writeOnly": true
           },
           "center_offset": {
             "description": "Number of pixels from the perceived center of the device",
@@ -21345,7 +21348,8 @@
             ],
             "default": "",
             "description": "MQTT password",
-            "title": "Password"
+            "title": "Password",
+            "writeOnly": true
           },
           "port": {
             "default": 1883,
@@ -21403,7 +21407,8 @@
               }
             ],
             "description": "MQTT password",
-            "title": "Password"
+            "title": "Password",
+            "writeOnly": true
           },
           "port": {
             "description": "MQTT port",
@@ -21466,7 +21471,8 @@
             ],
             "default": "",
             "description": "MQTT password",
-            "title": "Password"
+            "title": "Password",
+            "writeOnly": true
           },
           "port": {
             "default": 1883,
@@ -25281,6 +25287,11 @@
             "title": "Type",
             "type": "string"
           },
+          "writeOnly": {
+            "description": "A secret, such as a password: v2 takes it, and never shows it.",
+            "title": "Writeonly",
+            "type": "boolean"
+          },
           "x-ledfx-enum-source": {
             "description": "The value is the id of one of these: audio_devices, com_ports, devices, playlists, scenes or virtuals.",
             "title": "X-Ledfx-Enum-Source",
@@ -28563,7 +28574,7 @@
     },
     "/api/v2/config/export": {
       "get": {
-        "description": "Passwords, tokens and keys are left out: each device and integration that\nhas one names it in secrets_left_out. include_secrets=true puts them in;\nkeep such a file to yourself.\n\nLedFx refuses when config.json did not load: it runs on the default\nsettings then, and the file would hold those.",
+        "description": "Passwords, tokens and keys are left out: each device and integration that\nhas one names it in secrets_left_out. An ip_address with a login in it\nbecomes its host. include_secrets=true puts them in; keep such a file to\nyourself.\n\nLedFx refuses when config.json did not load: it runs on the default\nsettings then, and the file would hold those.",
         "operationId": "export_config",
         "parameters": [
           {

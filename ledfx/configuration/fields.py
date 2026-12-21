@@ -29,6 +29,7 @@ X_REQUIRED = "x-ledfx-required"  # legacy: key listed as required although defau
 X_OMIT_DEFAULT = "x-ledfx-omit-default"  # legacy: optional key without a default
 X_LEGACY = "x-ledfx-legacy"  # legacy: overrides for the legacy property
 X_READONLY = "readOnly"  # JSON Schema 2020-12: shown in the UI, not editable
+X_WRITEONLY = "writeOnly"  # JSON Schema 2020-12: a secret; v2 takes it, never shows it
 X_RESTART = "x-ledfx-restart"  # changing this core field requires a restart
 X_LEGACY_SOURCE = "x-ledfx-legacy-source"  # legacy: list this EnumSource's options
 BACKEND_ONLY_KEYS = (X_REQUIRED, X_OMIT_DEFAULT, X_LEGACY, X_RESTART, X_LEGACY_SOURCE)
@@ -68,7 +69,12 @@ def output_setting_fields(model: type[BaseModel]) -> set[str]:
 class Secret:
     """Annotated metadata: a setting that lets its holder in somewhere (a
     password, a token), as in ``password: Annotated[str, Secret()]``. The v2
-    API never shows it. It adds nothing to the JSON Schema."""
+    API never shows it, and its JSON Schema says writeOnly."""
+
+    def __get_pydantic_json_schema__(
+        self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return {**handler(schema), X_WRITEONLY: True}
 
 
 def secret_fields(model: type[BaseModel]) -> set[str]:

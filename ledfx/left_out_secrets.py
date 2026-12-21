@@ -9,6 +9,9 @@ marks each device and integration it took some from:
 put_back_secrets reads the marks of a config about to be imported. A secret
 LedFx still has comes back; the others are named, for the user to enter again.
 The mark is in the entry, not in a list by id, as a migration can change ids.
+
+An address that someone typed with a login, such as mqtt://me:secret@broker,
+is a secret too. The export has its host alone, and marks it.
 """
 
 import copy
@@ -21,6 +24,7 @@ from ledfx.configuration.models import DeviceEntry, IntegrationEntry, LedFxConfi
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device
 from ledfx.integrations import Integration
+from ledfx.utilities.security_utils import address_without_login
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,21 +48,23 @@ class SecretsToEnter(NamedTuple):
 
 
 def leave_out_secrets(config: dict[str, object]) -> None:
-    """Remove every secret from config, in place, and mark where. Nothing says
-    which settings of an unregistered type are secret, so all of its go."""
+    """Remove every secret from config, in place, and mark where. An address
+    with a login becomes its host. Nothing says which settings of an unregistered
+    type are secret, so all of its go."""
     for section in _SECTIONS:
         for entry in _entries(config, section):
             settings = _settings(entry)
             model = _config_model(section, entry)
             secrets = settings.keys() if model is None else secret_fields(model)
-            left_out = [name for name in sorted(secrets) if _is_set(settings, name)]
-            if left_out:
+            left_out = [name for name in secrets if _is_set(settings, name)]
+            hosts = _hosts_of_logins({} if model is None else settings)
+            if left_out or hosts:
                 entry["config"] = {
-                    name: value
+                    name: hosts.get(name, value)
                     for name, value in settings.items()
                     if model is not None and name not in left_out
                 }
-                entry[MARK] = left_out
+                entry[MARK] = sorted([*left_out, *hosts])
 
 
 def put_back_secrets(
@@ -102,6 +108,16 @@ def put_back_secrets(
 _SECTIONS: tuple[Section, ...] = ("devices", "integrations")
 
 
+def _hosts_of_logins(settings: Mapping[str, object]) -> dict[str, str]:
+    """The host of each address in settings that may have a login in it."""
+    hosts = {
+        name: address_without_login(address)
+        for name in ADDRESS_SETTINGS
+        if isinstance(address := settings.get(name), str)
+    }
+    return {name: host for name, host in hosts.items() if host != settings[name]}
+
+
 def _put_back(
     entry: RawEntry,
     model: type[PluginConfig] | None,
@@ -115,6 +131,13 @@ def _put_back(
         # The file has nothing to mix the stored settings with.
         entry["config"] = copy.deepcopy(stored.config)
         return
+    # The stored address, where the file has the host that the export made of it.
+    hosts = _hosts_of_logins(stored.config)
+    settings = settings | {
+        name: stored.config[name]
+        for name in left_out
+        if name in hosts and settings.get(name) == hosts[name]
+    }
     if model is None or not _same_destination(model, settings, stored.config):
         return
     secrets = secret_fields(model)

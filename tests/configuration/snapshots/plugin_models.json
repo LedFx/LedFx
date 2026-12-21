@@ -10713,6 +10713,7 @@
     "default": null,
     "description": "Auth token",
     "title": "Auth Token",
+    "writeOnly": true,
     "x-ledfx-omit-default": true
    },
    "sync_mode": {
@@ -11470,7 +11471,8 @@
     "default": "",
     "description": "MQTT password",
     "title": "Password",
-    "type": "string"
+    "type": "string",
+    "writeOnly": true
    }
   },
   "type": "object"
@@ -11518,7 +11520,8 @@
     "default": "",
     "description": "MQTT password",
     "title": "Password",
-    "type": "string"
+    "type": "string",
+    "writeOnly": true
    },
    "description": {
     "default": "MQTT Integration with auto-discovery",

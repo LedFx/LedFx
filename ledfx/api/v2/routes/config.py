@@ -79,8 +79,9 @@ async def export_config(ledfx: LedFxDep, include_secrets: bool = False) -> Confi
     """Export the whole config, to keep or to import again.
 
     Passwords, tokens and keys are left out: each device and integration that
-    has one names it in secrets_left_out. include_secrets=true puts them in;
-    keep such a file to yourself.
+    has one names it in secrets_left_out. An ip_address with a login in it
+    becomes its host. include_secrets=true puts them in; keep such a file to
+    yourself.
 
     LedFx refuses when config.json did not load: it runs on the default
     settings then, and the file would hold those.
