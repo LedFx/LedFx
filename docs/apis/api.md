@@ -309,6 +309,9 @@ written through /api/config; the other collections (devices, virtuals, scenes,
 playlists, integrations, …) have their own endpoints. Effects keep `permitted_keys`, `hidden_keys` and
 `advanced_keys` as metadata on their entry.
 
+A field with `writeOnly: true` is a secret, such as a password or a token: show
+it as one. v1 does return its value; v2 never does.
+
 ## /api/schemas/\<kind\>
 
 **GET /api/schemas/\<kind\>**

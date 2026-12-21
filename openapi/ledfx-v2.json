@@ -4624,7 +4624,8 @@
                 "type": "null"
               }
             ],
-            "title": "Clientkey"
+            "title": "Clientkey",
+            "writeOnly": true
           },
           "group_name": {
             "description": "Entertainment zone group name",
@@ -4732,7 +4733,8 @@
                 "type": "null"
               }
             ],
-            "title": "Username"
+            "title": "Username",
+            "writeOnly": true
           }
         },
         "title": "DeviceConfig_hue_Partial",
@@ -5030,7 +5032,8 @@
               }
             ],
             "description": "Auth token",
-            "title": "Auth Token"
+            "title": "Auth Token",
+            "writeOnly": true
           },
           "center_offset": {
             "description": "Number of pixels from the perceived center of the device",
@@ -20975,7 +20978,8 @@
             ],
             "default": "",
             "description": "MQTT password",
-            "title": "Password"
+            "title": "Password",
+            "writeOnly": true
           },
           "port": {
             "default": 1883,
@@ -21033,7 +21037,8 @@
               }
             ],
             "description": "MQTT password",
-            "title": "Password"
+            "title": "Password",
+            "writeOnly": true
           },
           "port": {
             "description": "MQTT port",
@@ -21096,7 +21101,8 @@
             ],
             "default": "",
             "description": "MQTT password",
-            "title": "Password"
+            "title": "Password",
+            "writeOnly": true
           },
           "port": {
             "default": 1883,
@@ -24834,6 +24840,11 @@
             ],
             "title": "Type",
             "type": "string"
+          },
+          "writeOnly": {
+            "description": "A secret, such as a password: v2 takes it, and never shows it.",
+            "title": "Writeonly",
+            "type": "boolean"
           },
           "x-ledfx-enum-source": {
             "description": "The value is the id of one of these: audio_devices, com_ports, devices, playlists, scenes or virtuals.",

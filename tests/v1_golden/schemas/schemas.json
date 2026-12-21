@@ -85,7 +85,7 @@
           },
           {
             "nanoleaf": {
-              "schema": "ab5043f981239f5e3ccfa61fae77325ec96eda0164e39bf1ffb8d4b9507771ec",
+              "schema": "db0ae7235d13f730b2d99ad57a4cbb43d30977feec930a7f42003df995d6690a",
               "id": "nanoleaf"
             }
           },
@@ -158,7 +158,7 @@
           },
           {
             "mqtt": {
-              "schema": "0ca9c2bd3404a235fc327ef6a8d8e9809091407e0dfdad80258732adb208bd62",
+              "schema": "e752731014d45c870f8e2be1646a3f9ca19930791b0955857bcc496c867d6a4c",
               "id": "mqtt",
               "name": "MQTT",
               "description": "MQTT Integration",
@@ -167,7 +167,7 @@
           },
           {
             "mqtt_hass": {
-              "schema": "fb49c768b6ffdd66627127bb2f8e4de61c41081c4d18134826a71fecb16b1d17",
+              "schema": "3c97149918c3a1946be258beaae7f49f5aa700895abe2c22d59bd17cfe08f462",
               "id": "mqtt_hass",
               "name": "Home Assistant MQTT",
               "description": "MQTT Integration for Home Assistant",

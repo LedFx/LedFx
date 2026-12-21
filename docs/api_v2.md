@@ -208,7 +208,8 @@ Settings schemas, for making forms:
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
   shows them. It is the schema v1 has at `/api/schemas`; what
   `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
-  same too.
+  same too. `writeOnly` marks a secret, such as a password: `secrets_set` on the
+  device or integration says whether it has a value.
 - Beside it is what a form needs to know about the settings: `hidden` names those
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the

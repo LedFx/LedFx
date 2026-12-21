@@ -58,6 +58,13 @@ SchemaNode = TypedDict(
         "maximum": int | float,
         "minItems": int,
         "readOnly": bool,
+        "writeOnly": Annotated[
+            bool,
+            Field(
+                description="A secret, such as a password: v2 takes it, and never "
+                "shows it."
+            ),
+        ],
         "x-ledfx-enum-source": Annotated[
             str,
             Field(
