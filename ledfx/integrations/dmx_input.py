@@ -21,25 +21,40 @@ internals is required. SoundSwitch is configured to mirror its USB universe to
 Art-Net on the loopback interface.
 
 Mappings are persisted in the integration ``data`` blob (mirroring the QLC+
-integration pattern) as a list of dicts. See ``MAPPING_SCHEMA`` for the shape.
+integration pattern) as a list of dicts, exactly as the editor sent them. See
+``MappingSettings`` for what LedFx reads of them.
+
+Anyone who can reach the port can send Art-Net: it knows no login. So what is
+kept (MAX_UNMAPPED_UNIVERSES) and what is answered (MAX_REPLIES_PER_SECOND) has
+a limit, and a second sender can't take over a universe that is in use.
 """
 
 import asyncio
+import errno
 import logging
-import os
 import random
 import socket
 import struct
 import time
-from collections.abc import Callable, Iterator
-from typing import TYPE_CHECKING, TypedDict
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
-from pydantic import Field
+from pydantic import (
+    BaseModel,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, CoercedFloat, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.errors import LedFxError
 from ledfx.integrations import Integration
+from ledfx.utils import get_local_ip
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -54,63 +69,127 @@ OPCODE_ARTPOLLREPLY = 0x2100  # other nodes announcing themselves; just noise
 ARTNET_MIN_PROTO = 14
 ARTNET_PORT = 6454
 
-# TEMP DEBUG ONLY — set LEDFX_DMX_TRACE=1 to log every UDP datagram this
-# listener receives (source, opcode, raw bytes) plus per-universe DMX values
-# at ~2Hz, for tracing a SoundSwitch → LedFx Art-Net handshake. Not meant to
-# be committed/merged; strip before opening/updating the PR.
-_TRACE = os.environ.get("LEDFX_DMX_TRACE") == "1"
-_trace_last_log: dict[int, float] = {}
-_trace_last_nomatch_log: dict[int, float] = {}
+DMX_CHANNELS = 512  # in one universe
+
+# A controller polls every few seconds. More answers would let a stranger, with
+# a forged sender address, have LedFx flood someone else.
+MAX_REPLIES_PER_SECOND = 10
+
+# Universes that no mapping uses are kept too, for the live view in which one
+# looks for a channel. Only so many: a stranger can send all 32768.
+MAX_UNMAPPED_UNIVERSES = 64
+
+# Seconds a sender may be silent before another one can have its universe.
+# Art-Net repeats DMX that does not change at least every 4 seconds.
+SOURCE_TIMEOUT = 4.0
+
+# A DMX channel, from 1. 0 is no channel: its value is always 0.
+Channel = Annotated[int, Field(ge=0, le=DMX_CHANNELS)]
+DmxValue = Annotated[int, Field(ge=0, le=255)]
 
 
-class DMXMapping(TypedDict, total=False):
-    """A channel mapping as stored in the integration data (unvalidated: the
-    frontend may keep extra keys, e.g. ``_type_field_cache``)."""
-
-    name: str
-    type: str
-    active: bool
-    universe: int
-    channels: list[int] | dict[str, int]
-    virtual_id: str
-    venue_id: str
-    pad_index: int
-    on_threshold: int
-    off_threshold: int
-    strobe_probability: float
-    _type_field_cache: dict[str, object]
+class _MappingBase(BaseModel):
+    name: str | None = None
+    active: bool = True
+    universe: int = Field(0, ge=0, le=0x7FFF)
+    venue_id: str | None = None
 
 
-class _MappingState(TypedDict, total=False):
-    """Per-mapping runtime state, keyed by mapping index."""
+class TriggerSettings(_MappingBase):
+    """A channel that presses a venue's colour pad."""
 
-    _active_type: str | None
-    triggered: bool
-    last_color: tuple[int, int, int] | None
-    wash_on: bool
-    strobe_pulse_on: bool
-    strobe_pulse_render: bool
+    type: Literal["trigger"]
+    channels: list[Channel] = Field([1], min_length=1)
+    pad_index: int | None = None
+    on_threshold: DmxValue = 128
+    off_threshold: DmxValue = 96
 
-
-def _best_local_ip(bind_address: str) -> str:
-    """Return the best routable local IP to advertise in ArtPollReply.
-
-    When bound to 0.0.0.0 we probe the routing table via a throw-away UDP
-    socket so we report the IP that remote hosts can actually reach us on.
-    """
-    if bind_address and bind_address != "0.0.0.0":
-        return bind_address
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
-    except OSError:
-        return "0.0.0.0"
+    @model_validator(mode="after")
+    def _off_is_below_on(self) -> Self:
+        # Else a value between the two presses and releases with every frame.
+        if self.off_threshold >= self.on_threshold:
+            raise ValueError("off_threshold must be below on_threshold")
+        return self
 
 
-def _build_artpollreply(local_ip: str, port: int = ARTNET_PORT) -> bytes:
+class ColorSettings(_MappingBase):
+    """Three channels (R, G, B) that recolour a virtual or a venue."""
+
+    type: Literal["color"]
+    channels: list[Channel] = Field([1, 2, 3], min_length=3)
+    virtual_id: str | None = None
+
+
+class FixtureChannels(BaseModel):
+    dimmer: Channel = 1
+    r: Channel = 2
+    g: Channel = 3
+    b: Channel = 4
+
+
+class FixtureSettings(_MappingBase):
+    """A virtual, or a venue, as a wash light."""
+
+    type: Literal["fixture"]
+    channels: FixtureChannels = FixtureChannels()
+    virtual_id: str | None = None
+    strobe_probability: float = Field(1.0, ge=0.0, le=1.0)
+
+    @field_validator("channels", mode="before")
+    @classmethod
+    def _from_a_list(cls, channels: object) -> object:
+        """Four channels may also come as a list."""
+        if isinstance(channels, list):
+            return dict(zip(FixtureChannels.model_fields, channels, strict=False))
+        return channels
+
+
+MappingSettings = TriggerSettings | ColorSettings | FixtureSettings
+_SETTINGS: TypeAdapter[MappingSettings] = TypeAdapter(
+    Annotated[MappingSettings, Field(discriminator="type")]
+)
+
+
+def mapping_settings(stored: Mapping[str, object]) -> MappingSettings:
+    """What LedFx reads of a mapping; it may have more keys (the editor keeps
+    ``_type_field_cache`` there). Raises ValidationError."""
+    return _SETTINGS.validate_python(stored)
+
+
+@dataclass(eq=False)
+class _Mapping:
+    """A mapping, and what it does to the lights now."""
+
+    stored: dict[str, object]  # as the editor sent it
+    settings: MappingSettings | None  # None: LedFx can't use it
+    failing: bool = False
+    # trigger
+    triggered: bool = False
+    # color: the colour that each virtual got from it, by virtual id
+    colored: dict[str, str] = field(default_factory=dict)
+    # fixture
+    washed: set[str] = field(default_factory=set)
+    strobe_pulse_on: bool = False
+    strobe_pulse_render: bool = True
+
+    @property
+    def name(self) -> object:
+        return self.stored.get("name") or self.stored.get("type")
+
+
+@dataclass
+class _Stream:
+    """The DMX of one universe."""
+
+    source: str
+    dmx: bytes
+    heard_at: float
+    # Whether the mappings have seen it, see DMXInput._process.
+    is_new: bool = True
+    told_of_second_source: bool = False
+
+
+def build_artpollreply(local_ip: str, port: int = ARTNET_PORT) -> bytes:
     """Build a 239-byte ArtPollReply advertising one DMX output port.
 
     SoundSwitch (and other Art-Net controllers) broadcast ArtPoll to discover
@@ -169,7 +248,7 @@ def _build_artpollreply(local_ip: str, port: int = ARTNET_PORT) -> bytes:
         pkt[207:211] = bytes(4)
     # BindIndex – 1
     pkt[211] = 1
-    # Status2 – 0x08 = DHCP capable (harmless flag)
+    # Status2 – 0x08 = takes 15-bit Port-Addresses
     pkt[212] = 0x08
     return bytes(pkt)
 
@@ -179,6 +258,7 @@ def parse_artdmx(data: bytes) -> tuple[int, bytes] | None:
 
     Returns ``(universe, dmx_bytes)`` or ``None`` if the packet is not a valid
     ArtDMX frame. The DMX length field is honored (not assumed to be 512).
+    A packet can be 64 KB: one that claims more than a universe is refused.
     """
     if len(data) < 18:
         return None
@@ -196,6 +276,8 @@ def parse_artdmx(data: bytes) -> tuple[int, bytes] | None:
     universe = (data[14] | (data[15] << 8)) & 0x7FFF
     # Length is big-endian at bytes 16-17
     length = (data[16] << 8) | data[17]
+    if length > DMX_CHANNELS:
+        return None
     dmx = data[18 : 18 + length]
     return universe, bytes(dmx)
 
@@ -210,13 +292,16 @@ class _ArtNetProtocol(asyncio.DatagramProtocol):
 
     def __init__(
         self,
-        on_dmx: Callable[[int, bytes], None],
+        on_dmx: Callable[[str, int, bytes], None],
         local_ip: str,
         port: int = ARTNET_PORT,
     ) -> None:
         self._on_dmx = on_dmx
-        self._reply = _build_artpollreply(local_ip, port)
+        self._reply = build_artpollreply(local_ip, port)
         self._transport: asyncio.DatagramTransport | None = None
+        self._replies_since = 0.0
+        self._replies = 0
+        self.closed = asyncio.Event()  # the port is free again
 
     @override
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
@@ -224,59 +309,45 @@ class _ArtNetProtocol(asyncio.DatagramProtocol):
         self._transport = transport
 
     @override
+    def connection_lost(self, exc: Exception | None) -> None:
+        self._transport = None
+        self.closed.set()
+
+    @override
     def datagram_received(self, data: bytes, addr: tuple[str | object, ...]) -> None:
         if len(data) < 10 or data[:8] != ARTNET_ID:
-            if _TRACE:
-                _LOGGER.info(
-                    "DMX Input TRACE: non-Art-Net UDP from %s (%d bytes): %s",
-                    addr[0],
-                    len(data),
-                    data[:16].hex(),
-                )
             return
         opcode = data[8] | (data[9] << 8)
-        if _TRACE and opcode not in (
-            OPCODE_ARTPOLL,
-            OPCODE_ARTDMX,
-            OPCODE_ARTPOLLREPLY,
-        ):
-            _LOGGER.info(
-                "DMX Input TRACE: unhandled Art-Net opcode 0x%04x from %s",
-                opcode,
-                addr[0],
-            )
         if opcode == OPCODE_ARTPOLL:
             # Reply directly to the controller that asked
-            if self._transport is not None:
+            if self._transport is not None and self._may_reply():
                 self._transport.sendto(self._reply, (addr[0], ARTNET_PORT))
-                _LOGGER.info("DMX Input: ArtPoll from %s → replied", addr[0])
+                _LOGGER.debug("DMX Input: ArtPoll from %s, replied", addr[0])
         elif opcode == OPCODE_ARTDMX:
             parsed = parse_artdmx(data)
-            if parsed is None:
-                if _TRACE:
-                    _LOGGER.info(
-                        "DMX Input TRACE: malformed ArtDMX from %s (%d bytes)",
-                        addr[0],
-                        len(data),
-                    )
-                return
-            universe, dmx = parsed
-            if _TRACE:
-                now = time.monotonic()
-                if now - _trace_last_log.get(universe, 0) > 0.5:
-                    _trace_last_log[universe] = now
-                    _LOGGER.info(
-                        "DMX Input TRACE: ArtDMX from %s universe=%d len=%d first10=%s",
-                        addr[0],
-                        universe,
-                        len(dmx),
-                        list(dmx[:10]),
-                    )
-            self._on_dmx(universe, dmx)
+            if parsed is not None:
+                universe, dmx = parsed
+                self._on_dmx(str(addr[0]), universe, dmx)
+
+    def _may_reply(self) -> bool:
+        now = time.monotonic()
+        if now - self._replies_since >= 1.0:
+            self._replies_since = now
+            self._replies = 0
+        self._replies += 1
+        return self._replies <= MAX_REPLIES_PER_SECOND
 
     @override
     def error_received(self, exc: Exception) -> None:
         _LOGGER.debug("Art-Net socket error: %s", exc)
+
+
+def _why_not_listening(error: OSError, bind: str, port: int) -> str:
+    if error.errno == errno.EADDRINUSE:
+        return f"Port {port} is in use by another program"
+    if error.errno == errno.EADDRNOTAVAIL or isinstance(error, socket.gaierror):
+        return f"{bind} is not an address of this computer"
+    return f"LedFx could not listen on port {port}"
 
 
 def _channel(dmx: bytes, ch: int) -> int:
@@ -329,8 +400,10 @@ class DMXInput(Integration):
             ge=1,
             le=120,
         )
+        # Art-Net repeats DMX that does not change only every 4 seconds; QLC+
+        # does so every 2.
         stale_timeout: CoercedFloat = Field(
-            2.0,
+            5.0,
             description="Seconds without DMX before owned overrides are "
             "released (0 disables)",
             ge=0.0,
@@ -348,48 +421,72 @@ class DMXInput(Integration):
         self, ledfx: "LedFxCore", config: Config, active: bool, data: object
     ) -> None:
         super().__init__(ledfx, config, active, data)
-
         self._ledfx = ledfx
-        self._config = config
-        # data is the list of channel mappings
-        self._data: list[DMXMapping] = data if isinstance(data, list) else []
+        self._mappings: list[_Mapping] = []
+        if isinstance(data, list):
+            self._mappings += [
+                self._from_config(m) for m in data if isinstance(m, dict)
+            ]
 
+        # One opens or closes the port at a time.
+        self._port_lock = asyncio.Lock()
         self._transport: asyncio.DatagramTransport | None = None
-        self._protocol: asyncio.DatagramProtocol | None = None
+        self._protocol: _ArtNetProtocol | None = None
         self._update_task: asyncio.Task[None] | None = None
 
-        # Latest DMX state per universe and when it last arrived
-        self._latest_dmx: dict[int, bytes] = {}
-        self._last_packet_time: dict[int, float] = {}
-        self._seen_universe: set[int] = set()
-
-        # Per-mapping runtime state, keyed by mapping index
-        self._mapping_state: dict[int, _MappingState] = {}
-
-        # Ownership: which mapping index currently owns each venue override
-        self._venue_override_owner: dict[str, int] = {}
-        # Virtuals we currently hold in wash / color-passthrough mode
-        self._owned_washes: set[str] = set()
-        self._owned_color: set[str] = set()
+        self._streams: dict[int, _Stream] = {}  # by universe
+        # The mapping that pressed the pad that is on, by venue id
+        self._pad_owner: dict[str, _Mapping] = {}
 
     # ------------------------------------------------------------------
-    # Mapping management (persisted in self._data)
+    # Mapping management
     # ------------------------------------------------------------------
 
-    def get_mappings(self) -> list[DMXMapping]:
-        return self._data
+    @property
+    @override
+    def data(self) -> list[dict[str, object]]:
+        return self.get_mappings()
 
-    def add_mapping(self, mapping: DMXMapping) -> None:
-        self._data.append(mapping)
+    @property
+    @override
+    def stored_data(self) -> list[dict[str, object]]:
+        return self.get_mappings()
+
+    def get_mappings(self) -> list[dict[str, object]]:
+        """The mappings as the editor sent them."""
+        return [mapping.stored for mapping in self._mappings]
+
+    def _from_config(self, stored: dict[str, object]) -> _Mapping:
+        """A mapping from config.json: one that LedFx can't use stays, so it
+        can be repaired in the editor."""
+        try:
+            return _Mapping(stored, mapping_settings(stored))
+        except ValidationError as e:
+            _LOGGER.warning(
+                "DMX Input: mapping '%s' does nothing, it is not valid: %s",
+                stored.get("name"),
+                e.errors(include_url=False, include_input=False),
+            )
+            return _Mapping(stored, None)
+
+    def add_mapping(self, stored: dict[str, object]) -> None:
+        """Raises ValidationError when LedFx can't use it."""
+        self._mappings.append(_Mapping(stored, mapping_settings(stored)))
+
+    def replace_mapping(self, index: int, stored: dict[str, object]) -> None:
+        """Put another mapping in the place of one, which lets go of its
+        lights. Raises ValidationError when LedFx can't use the new one."""
+        replacement = _Mapping(stored, mapping_settings(stored))
+        self._release_mapping(self._mappings[index])
+        self._mappings[index] = replacement
 
     def delete_mapping(self, index: int) -> None:
-        if 0 <= index < len(self._data):
-            del self._data[index]
-            self._mapping_state.pop(index, None)
+        """Remove a mapping, which lets go of its lights."""
+        self._release_mapping(self._mappings.pop(index))
 
     def get_live_dmx(self) -> dict[str, list[int]]:
         """Return the latest DMX values per universe (for monitor / learn UI)."""
-        return {str(universe): list(dmx) for universe, dmx in self._latest_dmx.items()}
+        return {str(u): list(stream.dmx) for u, stream in self._streams.items()}
 
     # ------------------------------------------------------------------
     # Connection lifecycle
@@ -399,231 +496,185 @@ class DMXInput(Integration):
     async def connect(self, msg: str | None = None) -> None:
         bind = self.config.bind_address
         port = self.config.port
-        local_ip = _best_local_ip(bind)
-        try:
-            (
-                self._transport,
-                self._protocol,
-            ) = await self._ledfx.loop.create_datagram_endpoint(
-                lambda: _ArtNetProtocol(self._on_dmx, local_ip, port),
-                local_addr=(bind, port),
-                allow_broadcast=True,
+        local_ip = get_local_ip() if bind == "0.0.0.0" else bind
+        async with self._port_lock:
+            if not self._active or self._transport is not None:
+                return  # switched off meanwhile, or on twice
+            try:
+                (
+                    self._transport,
+                    self._protocol,
+                ) = await self._ledfx.loop.create_datagram_endpoint(
+                    lambda: _ArtNetProtocol(self._on_dmx, local_ip, port),
+                    local_addr=(bind, port),
+                    allow_broadcast=True,
+                )
+            except OSError as e:
+                reason = _why_not_listening(e, bind, port)
+                _LOGGER.warning("%s: %s (%s)", self.name, reason, e)
+                self._give_up(reason)
+                return
+            self._update_task = self._ledfx.loop.create_task(self._update_loop())
+            await super().connect(
+                f"{self.name} listens for Art-Net on {bind}:{port}, "
+                f"and answers ArtPoll as {local_ip}"
             )
-        except OSError as e:
-            _LOGGER.error(
-                "DMX Input: failed to bind Art-Net listener on %s:%s (%s). "
-                "Is another Art-Net node or LedFx Art-Net output using the port?",
-                bind,
-                port,
-                e,
-            )
-            await super().disconnect()
-            return
 
-        self._update_task = self._ledfx.loop.create_task(self._update_loop())
-        await super().connect(
-            f"DMX Input listening for Art-Net on {local_ip}:{port} "
-            f"(bind {bind}) — ArtPoll discovery enabled"
-        )
+    @override
+    async def deactivate(self) -> None:
+        # Waits: the integration that takes this one's place after a change of
+        # its settings needs the port.
+        await self.deactivate_and_wait()
 
     @override
     async def disconnect(self, msg: str | None = None) -> None:
-        if self._update_task is not None:
-            self._update_task.cancel()
-            self._update_task = None
-        if self._transport is not None:
-            self._transport.close()
-            self._transport = None
-            self._protocol = None
-        # Release everything this integration owns
-        self._release_all()
-        await super().disconnect("DMX Input stopped")
-
-    @override
-    def on_shutdown(self) -> None:
-        self._release_all()
+        async with self._port_lock:
+            if self._update_task is not None:
+                self._update_task.cancel()
+                self._update_task = None
+            if self._transport is not None and self._protocol is not None:
+                self._transport.abort()
+                await self._protocol.closed.wait()
+                self._transport = None
+                self._protocol = None
+            self._release_all()
+            self._streams.clear()
+            await super().disconnect(f"{self.name} stopped")
 
     # ------------------------------------------------------------------
     # Art-Net intake (runs on the loop thread, kept tiny)
     # ------------------------------------------------------------------
 
-    def _on_dmx(self, universe: int, dmx: bytes) -> None:
-        self._latest_dmx[universe] = dmx
-        self._last_packet_time[universe] = time.monotonic()
+    def _on_dmx(self, source: str, universe: int, dmx: bytes) -> None:
+        now = time.monotonic()
+        stream = self._streams.get(universe)
+        if stream is None:
+            self._make_room()
+            self._streams[universe] = _Stream(source, dmx, now)
+            return
+        if source != stream.source:
+            if now - stream.heard_at < SOURCE_TIMEOUT:
+                if not stream.told_of_second_source:
+                    stream.told_of_second_source = True
+                    _LOGGER.warning(
+                        "%s: %s sends DMX for universe %s, which %s sends "
+                        "already. LedFx follows the first one",
+                        self.name,
+                        source,
+                        universe,
+                        stream.source,
+                    )
+                return
+            stream.source = source
+        stream.dmx = dmx
+        stream.heard_at = now
+
+    def _make_room(self) -> None:
+        """Before a universe is added: forget the one that was silent longest
+        when there are too many that no mapping uses."""
+        mapped = {m.settings.universe for m in self._mappings if m.settings}
+        unmapped = self._streams.keys() - mapped
+        if len(unmapped) >= MAX_UNMAPPED_UNIVERSES:
+            del self._streams[min(unmapped, key=lambda u: self._streams[u].heard_at)]
 
     # ------------------------------------------------------------------
     # Coalesced processing loop
     # ------------------------------------------------------------------
 
     async def _update_loop(self) -> None:
-        try:
-            while True:
-                interval = 1.0 / max(1, self.config.update_fps)
-                await asyncio.sleep(interval)
-                try:
-                    self._process()
-                except Exception as e:  # noqa: BLE001 - never let the loop die
-                    _LOGGER.warning("DMX Input processing error: %s", e)
-        except asyncio.CancelledError:
-            pass
+        while True:
+            await asyncio.sleep(1.0 / self.config.update_fps)
+            self._process()
 
     def _process(self) -> None:
-        now = time.monotonic()
-        stale_timeout = self.config.stale_timeout
-        hold = self.config.hold_last_look
+        """Apply the latest DMX with every mapping."""
+        for mapping in self._mappings:
+            try:
+                self._apply(mapping)
+                mapping.failing = False
+            except Exception:  # one mapping must not stop the rest
+                if not mapping.failing:  # not again with every frame
+                    _LOGGER.exception("DMX Input: mapping '%s' failed", mapping.name)
+                mapping.failing = True
+        for stream in self._streams.values():
+            stream.is_new = False
 
-        for idx, mapping in enumerate(self._data):
-            if not mapping.get("active", True):
-                continue
+    def _apply(self, mapping: _Mapping) -> None:
+        settings = mapping.settings
+        if settings is None:
+            return
+        if not settings.active:
+            self._release_mapping(mapping)
+            return
+        stream = self._streams.get(settings.universe)
+        if stream is None:
+            return
+        if stream.is_new:
+            # A channel that is high already when LedFx starts to listen is
+            # not a press of the button.
+            if isinstance(settings, TriggerSettings):
+                value = _channel(stream.dmx, settings.channels[0])
+                mapping.triggered = value >= settings.on_threshold
+            return
 
-            universe = int(mapping.get("universe", 0))
-            dmx = self._latest_dmx.get(universe)
-            if dmx is None:
-                if (
-                    _TRACE
-                    and self._latest_dmx
-                    and now - _trace_last_nomatch_log.get(idx, 0) > 2.0
-                ):
-                    _trace_last_nomatch_log[idx] = now
-                    _LOGGER.info(
-                        "DMX Input TRACE: mapping '%s' wants universe %d "
-                        "but only received universe(s) %s so far — check "
-                        "SoundSwitch's universe setting matches the "
-                        "mapping.",
-                        mapping.get("name", idx),
-                        universe,
-                        sorted(self._latest_dmx.keys()),
-                    )
-                continue
+        # Stale-stream handling: release owned looks if the source stopped.
+        silent = time.monotonic() - stream.heard_at
+        if 0 < self.config.stale_timeout < silent and not self.config.hold_last_look:
+            self._release_mapping(mapping)
+            return
 
-            # On the first packet for a universe, prime baselines so a channel
-            # that is already high at startup does not spuriously fire.
-            if universe not in self._seen_universe:
-                self._seen_universe.add(universe)
-                self._prime_mapping(idx, mapping, dmx)
-                continue
-
-            # Stale-stream handling: release owned looks if the source stopped.
-            age = now - self._last_packet_time.get(universe, 0)
-            if stale_timeout > 0 and not hold and age > stale_timeout:
-                self._release_mapping(idx, mapping)
-                continue
-
-            mtype = mapping.get("type")
-
-            # If this mapping's type was edited in place at runtime (same
-            # index, e.g. "fixture" -> "color" via the UI), release whatever
-            # the *previous* type owned (wash takeover, color override,
-            # triggered venue pad) before dispatching to the new type's
-            # handler. Without this, e.g. a virtual's DMX wash takeover
-            # (which wins render priority over a color override) would stay
-            # engaged forever with its last stale value, since nothing else
-            # ever calls clear_dmx_wash() for it once the mapping stops
-            # being processed as "fixture" — the LED appears permanently
-            # frozen on the last wash frame even though a new color override
-            # is being applied underneath it.
-            prev_state = self._mapping_state.get(idx)
-            prev_type = prev_state.get("_active_type") if prev_state else None
-            if prev_type is not None and prev_type != mtype:
-                self._release_mapping(idx, mapping, mtype=prev_type)
-            # Record unconditionally (creating the state dict on the very
-            # first cycle if needed) so a type change is detected even if
-            # this is the mapping's first-ever processed cycle immediately
-            # followed by a type edit before the next cycle.
-            self._mapping_state.setdefault(idx, {})["_active_type"] = mtype
-
-            if mtype == "trigger":
-                self._process_trigger(idx, mapping, dmx)
-            elif mtype == "color":
-                self._process_color(idx, mapping, dmx)
-            elif mtype == "fixture":
-                self._process_fixture(idx, mapping, dmx)
+        match settings:
+            case TriggerSettings():
+                self._apply_trigger(mapping, settings, stream.dmx)
+            case ColorSettings():
+                self._apply_color(mapping, settings, stream.dmx)
+            case FixtureSettings():
+                self._apply_fixture(mapping, settings, stream.dmx)
 
     # ------------------------------------------------------------------
     # Per-type handlers
     # ------------------------------------------------------------------
 
-    def _prime_mapping(self, idx: int, mapping: DMXMapping, dmx: bytes) -> None:
-        """Record an initial 'off' baseline so startup does not auto-fire."""
-        state = self._mapping_state.setdefault(
-            idx, {"triggered": False, "last_color": None, "wash_on": False}
-        )
-        # Seed the active type so the first real _process() cycle after
-        # priming has a baseline to detect an in-place type change against.
-        state.setdefault("_active_type", mapping.get("type"))
-
-    def _process_trigger(self, idx: int, mapping: DMXMapping, dmx: bytes) -> None:
-        # Use setdefault on the specific key, not just the container: if this
-        # index previously held state for a *different* mapping type (e.g.
-        # the mapping's type was edited in place from "color"/"fixture" to
-        # "trigger" without restarting), the dict already exists but lacks
-        # this handler's key — a plain setdefault(idx, {...}) would silently
-        # leave it missing and this handler would KeyError forever.
-        state = self._mapping_state.setdefault(idx, {})
-        state.setdefault("triggered", False)
-        chans = mapping.get("channels", [1])
-        if isinstance(chans, dict):  # a fixture's {dimmer,r,g,b}: not a trigger
+    def _apply_trigger(
+        self, mapping: _Mapping, settings: TriggerSettings, dmx: bytes
+    ) -> None:
+        if settings.venue_id is None or settings.pad_index is None:
             return
-        ch = int(chans[0])
-        value = _channel(dmx, ch)
-        on_t = int(mapping.get("on_threshold", 128))
-        off_t = int(mapping.get("off_threshold", 96))
-        venue_id = mapping.get("venue_id")
-        pad_index = mapping.get("pad_index")
-        if venue_id is None or pad_index is None:
-            return
-
-        mgr = self._ledfx.venues
-        if state["triggered"]:
-            if value <= off_t:
-                state["triggered"] = False
-                # Only clear if we still own this venue's override
-                if self._venue_override_owner.get(venue_id) == idx:
-                    try:
-                        mgr.clear_override(venue_id)
-                    except Exception as e:  # noqa: BLE001 - one target must not stop the rest
-                        _LOGGER.warning("DMX Input clear_override: %s", e)
-                    self._venue_override_owner.pop(venue_id, None)
-        else:
-            if value >= on_t:
-                state["triggered"] = True
-                try:
-                    mgr.activate_override(venue_id, int(pad_index))
-                    self._venue_override_owner[venue_id] = idx
-                    _LOGGER.info(
-                        "DMX Input: trigger '%s' activated override pad %s on venue '%s'",
-                        mapping.get("name", idx),
-                        pad_index,
-                        venue_id,
-                    )
-                except Exception as e:  # noqa: BLE001 - one target must not stop the rest
-                    _LOGGER.warning("DMX Input activate_override: %s", e)
-
-    def _process_color(self, idx: int, mapping: DMXMapping, dmx: bytes) -> None:
-        # See _process_trigger for why we setdefault the key, not just the
-        # container dict — guards against a mapping's type having been
-        # changed in place at runtime.
-        state = self._mapping_state.setdefault(idx, {})
-        state.setdefault("last_color", None)
-        chans = mapping.get("channels", [1, 2, 3])
-        if isinstance(chans, dict):  # a fixture's {dimmer,r,g,b}: not RGB
-            return
-        r = _channel(dmx, int(chans[0]))
-        g = _channel(dmx, int(chans[1]))
-        b = _channel(dmx, int(chans[2]))
-        rgb = (r, g, b)
-        if rgb == state["last_color"]:
-            return
-        state["last_color"] = rgb
-        hex_color = f"#{r:02x}{g:02x}{b:02x}"
-        for v in self._targets(mapping):
+        value = _channel(dmx, settings.channels[0])
+        if mapping.triggered:
+            if value <= settings.off_threshold:
+                self._release_pad(mapping, settings)
+        elif value >= settings.on_threshold:
+            mapping.triggered = True
             try:
-                v.set_color_override(hex_color)
-                self._owned_color.add(v.id)
-            except Exception as e:  # noqa: BLE001 - one target must not stop the rest
-                _LOGGER.warning("DMX Input set_color_override: %s", e)
+                self._ledfx.venues.activate_override(
+                    settings.venue_id, settings.pad_index
+                )
+            except LedFxError as e:  # no such venue or pad
+                _LOGGER.warning("DMX Input: '%s' pressed no pad: %s", mapping.name, e)
+                return
+            self._pad_owner[settings.venue_id] = mapping
 
-    def _process_fixture(self, idx: int, mapping: DMXMapping, dmx: bytes) -> None:
+    def _apply_color(
+        self, mapping: _Mapping, settings: ColorSettings, dmx: bytes
+    ) -> None:
+        r, g, b = (_channel(dmx, channel) for channel in settings.channels[:3])
+        color = f"#{r:02x}{g:02x}{b:02x}"
+        targets = {v.id: v for v in self._targets(settings)}
+        for virtual_id in mapping.colored.keys() - targets.keys():
+            self._release_color(mapping, virtual_id)
+        for virtual_id, virtual in targets.items():
+            # A pad that someone presses by hand shows until the DMX changes.
+            if (
+                mapping.colored.get(virtual_id) != color
+                or virtual.color_override is None
+            ):
+                virtual.follow_color(color)
+                mapping.colored[virtual_id] = color
+
+    def _apply_fixture(
+        self, mapping: _Mapping, settings: FixtureSettings, dmx: bytes
+    ) -> None:
         """Drive a virtual as a continuous DMX wash fixture.
 
         As soon as this mapping's universe is receiving data, the target
@@ -636,172 +687,110 @@ class DMXInput(Integration):
         deactivated/removed, handled by ``_release_mapping``. This avoids a
         bright "flash" of the underlying effect whenever the operator dims a
         fixture down to (near) zero.
-
-        Optional ``strobe_probability`` (0.0-1.0, default 1.0): real DMX
-        fixtures each strobe on their own independent onboard oscillator, so
-        multiple real fixtures visibly drift out of sync with each other even
-        when fed identical DMX — whereas LedFx mirrors the incoming dimmer
-        frame-perfectly, looking artificially "locked". Setting this below
-        1.0 draws one Bernoulli trial per detected strobe *pulse* (edge-
-        detected: dimmer rising from 0), forcing that pulse to render black
-        instead of firing with probability ``1 - strobe_probability``. The
-        default of 1.0 renders every pulse (today's exact behaviour, no
-        regression for anyone who leaves the setting untouched).
         """
-        state = self._mapping_state.setdefault(idx, {})
-        # See _process_trigger for why we setdefault the key, not just the
-        # container dict — guards against a mapping's type having been
-        # changed in place at runtime.
-        state.setdefault("wash_on", False)
-        state.setdefault("strobe_pulse_on", False)
-        state.setdefault("strobe_pulse_render", True)
-        chans = mapping.get("channels", {})
-        # channels may be a dict {dimmer,r,g,b} or a 4-list in that order
-        # (a legacy "mode" key, if still present in old saved mappings, is
-        # ignored — the fixture wash is no longer gated by a threshold).
-        if isinstance(chans, dict):
-            dim_ch = int(chans.get("dimmer", 1))
-            r_ch = int(chans.get("r", 2))
-            g_ch = int(chans.get("g", 3))
-            b_ch = int(chans.get("b", 4))
-        else:
-            dim_ch, r_ch, g_ch, b_ch = (list(chans) + [1, 2, 3, 4])[:4]
-
-        targets = list(self._targets(mapping))
-        dimmer = _channel(dmx, dim_ch) / 255.0
+        channels = settings.channels
+        dimmer = _channel(dmx, channels.dimmer) / 255.0
         rgb = (
-            _channel(dmx, r_ch),
-            _channel(dmx, g_ch),
-            _channel(dmx, b_ch),
+            _channel(dmx, channels.r),
+            _channel(dmx, channels.g),
+            _channel(dmx, channels.b),
         )
+        if not self._strobe_pulse_shows(mapping, settings, dimmer > 0.0):
+            dimmer = 0.0
 
-        strobe_probability = float(mapping.get("strobe_probability", 1.0))
-        strobe_probability = max(0.0, min(1.0, strobe_probability))
-        if strobe_probability < 1.0:
-            pulse_on = dimmer > 0.0
-            if pulse_on and not state["strobe_pulse_on"]:
-                # Rising edge of a new strobe pulse — roll once and hold the
-                # decision until the pulse's falling edge, so a single
-                # intended flash isn't chopped into flicker by re-rolling
-                # every frame.
-                state["strobe_pulse_render"] = random.random() < strobe_probability
-            state["strobe_pulse_on"] = pulse_on
-            if pulse_on and not state["strobe_pulse_render"]:
-                dimmer = 0.0
+        targets = {v.id: v for v in self._targets(settings)}
+        for virtual_id in mapping.washed - targets.keys():
+            self._release_wash(mapping, virtual_id)
+        for virtual_id, virtual in targets.items():
+            virtual.set_dmx_wash(rgb, dimmer)
+            mapping.washed.add(virtual_id)
 
-        if not state["wash_on"]:
-            state["wash_on"] = True
-            _LOGGER.info(
-                "DMX Input: fixture '%s' wash ENGAGED on %d virtual(s)",
-                mapping.get("name", idx),
-                len(targets),
-            )
+    def _strobe_pulse_shows(
+        self, mapping: _Mapping, settings: FixtureSettings, pulse_on: bool
+    ) -> bool:
+        """Whether the strobe pulse that is on now is one to show.
 
-        for v in targets:
-            try:
-                v.set_dmx_wash(rgb, dimmer)
-                self._owned_washes.add(v.id)
-            except Exception as e:  # noqa: BLE001 - one target must not stop the rest
-                _LOGGER.warning("DMX Input set_dmx_wash: %s", e)
+        Real DMX fixtures each strobe on their own independent onboard
+        oscillator, so multiple real fixtures visibly drift out of sync with
+        each other even when fed identical DMX — whereas LedFx mirrors the
+        incoming dimmer frame-perfectly, looking artificially "locked".
+        ``strobe_probability`` below 1.0 draws once per pulse (the dimmer
+        rising from 0) and keeps a pulse black with probability
+        ``1 - strobe_probability``.
+        """
+        if settings.strobe_probability >= 1.0:
+            return True
+        if pulse_on and not mapping.strobe_pulse_on:
+            # Held until the pulse's falling edge, so a single intended flash
+            # isn't chopped into flicker by re-rolling every frame.
+            mapping.strobe_pulse_render = random.random() < settings.strobe_probability
+        mapping.strobe_pulse_on = pulse_on
+        return mapping.strobe_pulse_render or not pulse_on
 
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
 
-    def _targets(self, mapping: DMXMapping) -> Iterator["Virtual"]:
+    def _targets(
+        self, settings: ColorSettings | FixtureSettings
+    ) -> Iterator["Virtual"]:
         """Yield target virtuals for a color/fixture mapping.
 
         A mapping targets either a single ``virtual_id`` or every virtual in a
         ``venue_id``.
         """
-        vid = mapping.get("virtual_id")
-        if vid:
-            v = self._ledfx.virtuals.get(vid)
-            if v is not None:
-                yield v
-            return
-        venue_id = mapping.get("venue_id")
-        if venue_id:
-            cfg = self._ledfx.venues.get(venue_id)
-            if not cfg:
+        if settings.virtual_id:
+            virtual_ids = [settings.virtual_id]
+        elif settings.venue_id:
+            venue = self._ledfx.venues.list_venues().get(settings.venue_id)
+            if venue is None:
                 return
-            for v_id in cfg.virtual_ids:
-                v = self._ledfx.virtuals.get(v_id)
-                if v is not None:
-                    yield v
-
-    def _release_mapping(
-        self, idx: int, mapping: DMXMapping, mtype: str | None = None
-    ) -> None:
-        """Release whatever a single mapping currently owns.
-
-        Args:
-            mtype: release ownership for this type instead of the mapping's
-                current ``type``. Used when a mapping's type was edited in
-                place at runtime — we must release what the *previous* type
-                owned (e.g. a fixture wash takeover), not what the new type
-                would own, since the new type hasn't engaged anything yet.
-        """
-        state = self._mapping_state.get(idx)
-        if not state:
+            virtual_ids = list(venue.virtual_ids)
+        else:
             return
-        if mtype is None:
-            mtype = mapping.get("type")
-        if mtype == "trigger" and state.get("triggered"):
-            state["triggered"] = False
-            venue_id = mapping.get("venue_id")
-            if venue_id and self._venue_override_owner.get(venue_id) == idx:
-                try:
-                    self._ledfx.venues.clear_override(venue_id)
-                except Exception:  # noqa: BLE001, S110 - best-effort release
-                    pass
-                self._venue_override_owner.pop(venue_id, None)
-        elif mtype == "color" and state.get("last_color") is not None:
-            state["last_color"] = None
-            for v in self._targets(mapping):
-                try:
-                    v.clear_color_override()
-                except Exception:  # noqa: BLE001, S110 - best-effort release
-                    pass
-                self._owned_color.discard(v.id)
-        elif mtype == "fixture" and state.get("wash_on"):
-            state["wash_on"] = False
-            _LOGGER.info(
-                "DMX Input: fixture '%s' wash RELEASED (stale/deactivated)",
-                mapping.get("name", idx),
-            )
-            for v in self._targets(mapping):
-                try:
-                    v.clear_dmx_wash()
-                except Exception:  # noqa: BLE001, S110 - best-effort release
-                    pass
-                self._owned_washes.discard(v.id)
+        for virtual_id in virtual_ids:
+            virtual = self._ledfx.virtuals.get(virtual_id)
+            if virtual is not None:
+                yield virtual
+
+    def _release_mapping(self, mapping: _Mapping) -> None:
+        """Let go of the lights that a mapping holds. Someone else's colour on
+        them stays."""
+        if isinstance(mapping.settings, TriggerSettings) and mapping.triggered:
+            self._release_pad(mapping, mapping.settings)
+        for virtual_id in list(mapping.colored):
+            self._release_color(mapping, virtual_id)
+        for virtual_id in list(mapping.washed):
+            self._release_wash(mapping, virtual_id)
+
+    def _release_pad(self, mapping: _Mapping, settings: TriggerSettings) -> None:
+        mapping.triggered = False
+        venue_id = settings.venue_id
+        if venue_id is None or self._pad_owner.get(venue_id) is not mapping:
+            return
+        del self._pad_owner[venue_id]
+        # Else someone pressed another pad by hand, or cleared this one.
+        if self._ledfx.venues.active_pad(venue_id) == settings.pad_index:
+            self._ledfx.venues.clear_override(venue_id)
+
+    def _release_color(self, mapping: _Mapping, virtual_id: str) -> None:
+        color = mapping.colored.pop(virtual_id)
+        virtual = self._ledfx.virtuals.get(virtual_id)
+        if virtual is None or virtual.color_override != color:
+            return
+        pad_shown = self._ledfx.venues.shown_on(virtual_id)
+        if pad_shown is None:
+            virtual.clear_color_override()
+        else:
+            virtual.set_color_override(pad_shown)
+
+    def _release_wash(self, mapping: _Mapping, virtual_id: str) -> None:
+        mapping.washed.discard(virtual_id)
+        virtual = self._ledfx.virtuals.get(virtual_id)
+        if virtual is not None:
+            virtual.clear_dmx_wash()
 
     def _release_all(self) -> None:
         """Release every override / takeover this integration owns."""
-        for venue_id in list(self._venue_override_owner.keys()):
-            try:
-                self._ledfx.venues.clear_override(venue_id)
-            except Exception:  # noqa: BLE001, S110 - best-effort release
-                pass
-        self._venue_override_owner.clear()
-
-        for vid in list(self._owned_color):
-            v = self._ledfx.virtuals.get(vid)
-            if v is not None:
-                try:
-                    v.clear_color_override()
-                except Exception:  # noqa: BLE001, S110 - best-effort release
-                    pass
-        self._owned_color.clear()
-
-        for vid in list(self._owned_washes):
-            v = self._ledfx.virtuals.get(vid)
-            if v is not None:
-                try:
-                    v.clear_dmx_wash()
-                except Exception:  # noqa: BLE001, S110 - best-effort release
-                    pass
-        self._owned_washes.clear()
-
-        self._mapping_state.clear()
+        for mapping in self._mappings:
+            self._release_mapping(mapping)

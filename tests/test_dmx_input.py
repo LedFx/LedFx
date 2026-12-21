@@ -7,6 +7,8 @@ import pytest
 
 from ledfx.integrations.dmx_input import DMXInput, _channel, parse_artdmx
 
+DESK = "10.0.0.2"  # the address of the one that sends DMX
+
 
 def _build_artdmx(universe: int, dmx: bytes, sequence: int = 1) -> bytes:
     """Build a spec-compliant ArtDMX packet for testing."""
@@ -97,7 +99,7 @@ def _make_dmx_input(
         "hold_last_look": False,
     }
     integration = DMXInput(ledfx, DMXInput.Config(**config), False, [])
-    mapping = {
+    mapping: dict[str, object] = {
         "name": "fixture-under-test",
         "type": "fixture",
         "universe": 0,
@@ -122,28 +124,28 @@ def test_fixture_wash_has_no_threshold_gate(monkeypatch: pytest.MonkeyPatch) -> 
     )
 
     # First packet only primes the baseline; no wash yet.
-    integration._on_dmx(0, bytes([0, 0, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([0, 0, 0, 0]))
     integration._process()
     assert virtual.set_dmx_wash.call_count == 0
 
     # Second packet: dimmer=255, red. Wash must engage immediately (no
     # threshold to cross).
     fake_time[0] += 0.05
-    integration._on_dmx(0, bytes([255, 255, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))
     integration._process()
     virtual.set_dmx_wash.assert_called_with((255, 0, 0), 1.0)
 
     # Third packet: dimmer=1 (a low-but-nonzero value some consoles send for
     # "off") should NOT be gated to zero/off — no threshold logic at all.
     fake_time[0] += 0.05
-    integration._on_dmx(0, bytes([1, 255, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([1, 255, 0, 0]))
     integration._process()
     virtual.set_dmx_wash.assert_called_with((255, 0, 0), 1 / 255.0)
 
     # Fourth packet: dimmer=0 must render solid black via the dimmer math,
     # while the wash stays *engaged* (no revert/flash back to the effect).
     fake_time[0] += 0.05
-    integration._on_dmx(0, bytes([0, 255, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([0, 255, 0, 0]))
     integration._process()
     virtual.set_dmx_wash.assert_called_with((255, 0, 0), 0.0)
     virtual.clear_dmx_wash.assert_not_called()
@@ -163,11 +165,11 @@ def test_fixture_wash_releases_only_on_stale_stream(
         "ledfx.integrations.dmx_input.time.monotonic", lambda: fake_time[0]
     )
 
-    integration._on_dmx(0, bytes([0, 0, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([0, 0, 0, 0]))
     integration._process()  # primes
 
     fake_time[0] += 0.05
-    integration._on_dmx(0, bytes([0, 255, 0, 0]))  # dimmer=0, engages
+    integration._on_dmx(DESK, 0, bytes([0, 255, 0, 0]))  # dimmer=0, engages
     integration._process()
     assert virtual.set_dmx_wash.called
     virtual.clear_dmx_wash.assert_not_called()
@@ -179,67 +181,34 @@ def test_fixture_wash_releases_only_on_stale_stream(
     virtual.clear_dmx_wash.assert_called_once()
 
 
-def test_mapping_type_changed_in_place_does_not_crash(
+COLOR_MAPPING: dict[str, object] = {
+    "name": "color-under-test",
+    "type": "color",
+    "universe": 0,
+    "virtual_id": "virtual-1",
+    "channels": [2, 3, 4],
+}
+
+
+def test_mapping_type_changed_color_to_fixture_engages_the_wash(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Regression test: editing a mapping's ``type`` in place (same list
-    index) at runtime — e.g. via the mapping editor UI, without restarting
-    the backend — must not leave stale per-index runtime state that crashes
-    the new type's handler.
-
-    Root cause this guards against: each ``_process_*`` handler used to do
-    ``self._mapping_state.setdefault(idx, {<its own default key>: ...})``.
-    ``setdefault`` only inserts when the *index* is entirely absent from the
-    dict — if a different handler already created an entry at that index
-    (from the mapping's previous type), the new handler's key was never
-    added, and later direct indexing like ``state["wash_on"]`` raised a
-    ``KeyError`` on every processing cycle, silently swallowed by
-    ``_update_loop``'s catch-all and logged as a warning — so the new
-    mapping type appeared to simply do nothing.
-
-    ``_prime_mapping`` seeds all three handlers' keys unconditionally, so
-    this bug only manifests once a mapping's universe has already been
-    "seen" (SoundSwitch has already been streaming for a while) *before*
-    the type edit happens — priming is per-universe, not per-mapping, so an
-    existing (previously-seen) universe never re-primes an edited mapping.
-    That's the realistic, common case: you edit a mapping's type while DMX
-    is already live, not at the very first packet after a cold start.
-    """
+    """Editing a mapping's ``type`` while DMX is live — e.g. via the mapping
+    editor UI, without restarting the backend — must not leave state of the
+    old type behind that stops the new one."""
     virtual = MagicMock()
     integration = _make_dmx_input(monkeypatch, virtual)
+    fixture_mapping = integration.get_mappings()[0]
+    integration.replace_mapping(0, COLOR_MAPPING)
 
-    fake_time = [1000.0]
-    monkeypatch.setattr(
-        "ledfx.integrations.dmx_input.time.monotonic", lambda: fake_time[0]
-    )
-
-    # Simulate the DMX stream having already been live for a while: universe
-    # 0 is already "seen", so priming will never run again for it.
-    integration._seen_universe.add(0)
-    integration._last_packet_time[0] = fake_time[0]
-
-    # Configure the mapping as "color" and process one packet — since the
-    # universe is already seen, _process_color creates _mapping_state[0]
-    # itself, containing *only* the color handler's key.
-    integration._data[0]["type"] = "color"
-    integration._data[0]["channels"] = [2, 3, 4]
-    integration._on_dmx(0, bytes([0, 10, 20, 30]))
+    integration._on_dmx(DESK, 0, bytes([0, 10, 20, 30]))
+    integration._process()  # primes
     integration._process()
-    assert virtual.set_color_override.called
-    assert integration._mapping_state[0] == {
-        "last_color": (10, 20, 30),
-        "_active_type": "color",
-    }
+    virtual.follow_color.assert_called_with("#0a141e")
 
-    # Now edit the *same* mapping index's type to "fixture" at runtime,
-    # without restarting/re-priming — this is exactly what the frontend's
-    # mapping editor does when you change a mapping's type via PUT.
-    integration._data[0]["type"] = "fixture"
-    integration._data[0]["channels"] = {"dimmer": 1, "r": 2, "g": 3, "b": 4}
-
-    fake_time[0] += 0.05
-    integration._on_dmx(0, bytes([255, 255, 0, 0]))
-    integration._process()  # must not raise / silently no-op
+    integration.replace_mapping(0, fixture_mapping)
+    integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))
+    integration._process()
 
     virtual.set_dmx_wash.assert_called_with((255, 0, 0), 1.0)
 
@@ -252,12 +221,7 @@ def test_mapping_type_changed_fixture_to_color_releases_wash(
     live, must release the old wash takeover — not just start applying the
     new color override underneath it.
 
-    Root cause this guards against: ``_release_mapping`` was only ever
-    called by ``_process`` on the stale-stream/deactivation path, using
-    ``mapping.get("type")`` — i.e. the mapping's *current* type. Editing a
-    mapping's type in place never went through that path at all, so nothing
-    ever called ``clear_dmx_wash()`` for the virtual's stale fixture-wash
-    takeover. Since ``Virtual.thread_function``'s render loop gives DMX wash
+    Since ``Virtual.thread_function``'s render loop gives DMX wash
     render priority over a color override (wash is checked first), the
     virtual would keep painting the wash's last (now frozen/stale) RGB
     value forever, even though a brand new color override was also being
@@ -276,11 +240,11 @@ def test_mapping_type_changed_fixture_to_color_releases_wash(
 
     # Engage the fixture wash first (mapping starts as "fixture", per
     # _make_dmx_input's default config).
-    integration._on_dmx(0, bytes([0, 0, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([0, 0, 0, 0]))
     integration._process()  # primes
 
     fake_time[0] += 0.05
-    integration._on_dmx(0, bytes([255, 255, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))
     integration._process()
     virtual.set_dmx_wash.assert_called_with((255, 0, 0), 1.0)
     virtual.clear_dmx_wash.assert_not_called()
@@ -288,17 +252,16 @@ def test_mapping_type_changed_fixture_to_color_releases_wash(
     # Now edit the *same* mapping index's type to "color" at runtime — e.g.
     # via the mapping editor UI — without going through any stale/removal
     # path.
-    integration._data[0]["type"] = "color"
-    integration._data[0]["channels"] = [2, 3, 4]
+    integration.replace_mapping(0, COLOR_MAPPING)
 
     fake_time[0] += 0.05
-    integration._on_dmx(0, bytes([0, 10, 20, 30]))
+    integration._on_dmx(DESK, 0, bytes([0, 10, 20, 30]))
     integration._process()
 
     # The stale wash takeover must be released so the new color override
     # actually becomes visible instead of being silently masked by it.
     virtual.clear_dmx_wash.assert_called_once()
-    virtual.set_color_override.assert_called_with("#0a141e")
+    virtual.follow_color.assert_called_with("#0a141e")
 
 
 def test_fixture_wash_default_strobe_probability_renders_every_pulse(
@@ -318,17 +281,17 @@ def test_fixture_wash_default_strobe_probability_renders_every_pulse(
     # the strobe_probability==1.0 fast-path skips rolling entirely.
     monkeypatch.setattr("ledfx.integrations.dmx_input.random.random", lambda: 0.999)
 
-    integration._on_dmx(0, bytes([0, 0, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([0, 0, 0, 0]))
     integration._process()  # primes
 
     for _ in range(5):
         fake_time[0] += 0.02
-        integration._on_dmx(0, bytes([255, 255, 0, 0]))  # pulse on
+        integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))  # pulse on
         integration._process()
         virtual.set_dmx_wash.assert_called_with((255, 0, 0), 1.0)
 
         fake_time[0] += 0.02
-        integration._on_dmx(0, bytes([0, 255, 0, 0]))  # pulse off
+        integration._on_dmx(DESK, 0, bytes([0, 255, 0, 0]))  # pulse off
         integration._process()
         virtual.set_dmx_wash.assert_called_with((255, 0, 0), 0.0)
 
@@ -343,14 +306,16 @@ def test_fixture_wash_strobe_probability_suppresses_failed_pulses(
     frame within the same pulse."""
     virtual = MagicMock()
     integration = _make_dmx_input(monkeypatch, virtual)
-    integration._data[0]["strobe_probability"] = 0.5
+    integration.replace_mapping(
+        0, {**integration.get_mappings()[0], "strobe_probability": 0.5}
+    )
 
     fake_time = [1000.0]
     monkeypatch.setattr(
         "ledfx.integrations.dmx_input.time.monotonic", lambda: fake_time[0]
     )
 
-    integration._on_dmx(0, bytes([0, 0, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([0, 0, 0, 0]))
     integration._process()  # primes
 
     # First pulse: rig the trial to "fail" (0.9 >= 0.5).
@@ -360,7 +325,7 @@ def test_fixture_wash_strobe_probability_suppresses_failed_pulses(
     )
 
     fake_time[0] += 0.02
-    integration._on_dmx(0, bytes([255, 255, 0, 0]))  # rising edge, rolls 0.9
+    integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))  # rising edge, rolls 0.9
     integration._process()
     virtual.set_dmx_wash.assert_called_with((255, 0, 0), 0.0)
 
@@ -368,19 +333,19 @@ def test_fixture_wash_strobe_probability_suppresses_failed_pulses(
     # suppressed without re-rolling, even though the next roll (0.1) would
     # have succeeded.
     fake_time[0] += 0.02
-    integration._on_dmx(0, bytes([200, 255, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([200, 255, 0, 0]))
     integration._process()
     virtual.set_dmx_wash.assert_called_with((255, 0, 0), 0.0)
 
     # Falling edge — pulse ends.
     fake_time[0] += 0.02
-    integration._on_dmx(0, bytes([0, 255, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([0, 255, 0, 0]))
     integration._process()
     virtual.set_dmx_wash.assert_called_with((255, 0, 0), 0.0)
 
     # Second pulse: rolls 0.1 (succeeds, 0.1 < 0.5) — must render normally.
     fake_time[0] += 0.02
-    integration._on_dmx(0, bytes([255, 255, 0, 0]))  # rising edge, rolls 0.1
+    integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))  # rising edge, rolls 0.1
     integration._process()
     virtual.set_dmx_wash.assert_called_with((255, 0, 0), 1.0)
 
@@ -391,30 +356,30 @@ def test_mapping_type_cache_field_round_trips_untouched(
     """An arbitrary ``_type_field_cache`` key (used by the frontend mapping
     editor to remember each type's last-entered field values across type
     switches, per-mapping) must survive add_mapping/get_mappings untouched,
-    and must never be interpreted by any of the ``_process_*`` handlers —
+    and must never be interpreted by any of the handlers —
     it is pure frontend-managed UI state that happens to round-trip through
-    the backend's unvalidated mapping dicts."""
+    the backend's stored mapping dicts."""
     virtual = MagicMock()
     integration = _make_dmx_input(monkeypatch, virtual)
-    integration._data[0]["_type_field_cache"] = {
+    cache = {
         "color": {"channels": [5, 6, 7]},
         "trigger": {"on_threshold": 200, "off_threshold": 150},
     }
+    integration.replace_mapping(
+        0, {**integration.get_mappings()[0], "_type_field_cache": cache}
+    )
 
     fake_time = [1000.0]
     monkeypatch.setattr(
         "ledfx.integrations.dmx_input.time.monotonic", lambda: fake_time[0]
     )
 
-    integration._on_dmx(0, bytes([0, 0, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([0, 0, 0, 0]))
     integration._process()  # primes
     fake_time[0] += 0.02
-    integration._on_dmx(0, bytes([255, 255, 0, 0]))
+    integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))
     integration._process()  # normal fixture-wash processing, unaffected
 
     mappings = integration.get_mappings()
-    assert mappings[0]["_type_field_cache"] == {
-        "color": {"channels": [5, 6, 7]},
-        "trigger": {"on_threshold": 200, "off_threshold": 150},
-    }
+    assert mappings[0]["_type_field_cache"] == cache
     virtual.set_dmx_wash.assert_called_with((255, 0, 0), 1.0)

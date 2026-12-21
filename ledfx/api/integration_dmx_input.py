@@ -1,13 +1,23 @@
-import copy
 import logging
 from json import JSONDecodeError
 
 from aiohttp import web
+from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
-from ledfx.integrations.dmx_input import DMXInput, DMXMapping
+from ledfx.errors import ensure_writable
+from ledfx.integrations.dmx_input import DMXInput
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _what_is_invalid(err: ValidationError) -> str:
+    """One line for people: "trigger.channels.0: Input should be ..."."""
+    problems = []
+    for error in err.errors(include_url=False):
+        where = ".".join(str(part) for part in error["loc"])
+        problems.append(f"{where}: {error['msg']}")
+    return "Invalid mapping. " + "; ".join(problems)
 
 
 class DMXInputEndpoint(RestEndpoint):
@@ -22,16 +32,7 @@ class DMXInputEndpoint(RestEndpoint):
 
     def _get_integration(self, integration_id: str) -> DMXInput | None:
         integration = self._ledfx.integrations.get(integration_id)
-        if (integration is None) or (integration.type != "dmx_input"):
-            return None
-        return integration
-
-    def _persist(self, integration: DMXInput) -> None:
-        for entry in self._ledfx.config.integrations:
-            if entry.id == integration.id:
-                entry.data = copy.deepcopy(integration.data)
-                break
-        self._ledfx.config_store.request_save()
+        return integration if isinstance(integration, DMXInput) else None
 
     async def get(self, integration_id: str) -> web.Response:
         integration = self._get_integration(integration_id)
@@ -68,26 +69,32 @@ class DMXInputEndpoint(RestEndpoint):
             return await self.json_decode_error()
 
         # Mappings are stored as sent (the editor keeps its own extra keys).
-        mapping: DMXMapping | None = data.get("mapping")
-        if mapping is None or not isinstance(mapping, dict):
+        mapping = data.get("mapping")
+        if not isinstance(mapping, dict):
             return await self.invalid_request(
                 'Required attribute "mapping" (object) was not provided'
             )
 
         index = data.get("index")
-        mappings = integration.get_mappings()
-        if index is None:
-            integration.add_mapping(mapping)
-        else:
+        if index is not None:
             try:
                 index = int(index)
             except (TypeError, ValueError):
                 return await self.invalid_request('"index" must be an integer')
-            if index < 0 or index >= len(mappings):
+            if index < 0 or index >= len(integration.get_mappings()):
                 return await self.invalid_request(f"Mapping index {index} out of range")
-            mappings[index] = mapping
 
-        self._persist(integration)
+        # Refused in safe mode before the mapping changes.
+        ensure_writable(self._ledfx)
+        try:
+            if index is None:
+                integration.add_mapping(mapping)
+            else:
+                integration.replace_mapping(index, mapping)
+        except ValidationError as err:
+            return await self.invalid_request(_what_is_invalid(err))
+
+        self._ledfx.integrations.store_data(integration_id)
         return await self.request_success(type="success", message="DMX mapping saved")
 
     async def delete(self, integration_id: str, request: web.Request) -> web.Response:
@@ -114,6 +121,7 @@ class DMXInputEndpoint(RestEndpoint):
         if index < 0 or index >= len(integration.get_mappings()):
             return await self.invalid_request(f"Mapping index {index} out of range")
 
+        ensure_writable(self._ledfx)
         integration.delete_mapping(index)
-        self._persist(integration)
+        self._ledfx.integrations.store_data(integration_id)
         return await self.request_success(type="success", message="DMX mapping deleted")
