@@ -21,9 +21,9 @@ from ledfx.configuration.migrations import (
     run_migrations,
     schema_version_on_disk,
 )
+from ledfx.configuration.migrations.new_ids import recovery_with_new_ids
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
-from ledfx.configuration.migrations.v6 import recovery_with_new_ids
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION, SILENCE_RECOVERY_FILE_NAME
 from ledfx.fsutil import fsync_directory, write_atomically

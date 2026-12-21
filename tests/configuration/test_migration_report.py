@@ -14,8 +14,12 @@ from ledfx.api.info import InfoEndpoint
 from ledfx.api.migration_report import MigrationReportEndpoint
 from ledfx.api.migration_report_ack import MigrationReportAckEndpoint
 from ledfx.configuration import migrations
-from ledfx.configuration.migrations import MIGRATIONS, ReportingStep
-from ledfx.configuration.migrations.v6 import v5_to_v6
+from ledfx.configuration.migrations import (
+    CURRENT_SCHEMA_VERSION,
+    MIGRATIONS,
+    ReportingStep,
+)
+from ledfx.configuration.migrations.new_ids import give_new_ids
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.configuration.store import ConfigStore
 from ledfx.ids import IdKind, is_id
@@ -36,7 +40,7 @@ SNAPSHOT: dict[str, object] = {
 
 
 # The step that gives new ids, which MIGRATIONS doesn't have yet.
-NEW_IDS = ReportingStep(6, v5_to_v6)
+NEW_IDS = ReportingStep(CURRENT_SCHEMA_VERSION + 1, give_new_ids)
 
 
 @pytest.fixture(autouse=True)
@@ -209,7 +213,7 @@ def test_a_step_that_fails_leaves_the_config_for_the_next_release(
     write_config(tmp_path, OLD)
     with monkeypatch.context() as broken:
         broken.setattr(
-            "ledfx.configuration.migrations.v6._replace_gaps",
+            "ledfx.configuration.migrations.new_ids._replace_gaps",
             MagicMock(side_effect=RuntimeError("a bug")),
         )
         store = ConfigStore.load(str(tmp_path))

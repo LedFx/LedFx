@@ -1,4 +1,4 @@
-"""schema_version 5 -> 6: every stored thing gets an id that never changes.
+"""The step to new ids: every stored thing gets an id that never changes.
 
 Until now an id was made from the name a thing had when it was created
 ("my-scene"), and a device's own virtual was found by having the device's id
@@ -28,13 +28,13 @@ import copy
 import hashlib
 from collections.abc import Iterator
 
+from ledfx.configuration.migrations.new_ids_builtin_presets import is_builtin_preset
 from ledfx.configuration.migrations.report import (
     ChangedIds,
     MigrationReport,
     ReportedKind,
     id_in_path,
 )
-from ledfx.configuration.migrations.v6_builtin_presets import is_builtin_preset
 from ledfx.ids import ID_BITS, IdKind, id_from_number, is_id
 
 GAP = "gap"
@@ -789,7 +789,7 @@ def _replace_changed(holder: RawEntry, setting: str, changed: dict[str, str]) ->
 # ---- the step ----
 
 
-def v5_to_v6(raw: RawEntry, report: MigrationReport) -> RawEntry:
+def give_new_ids(raw: RawEntry, report: MigrationReport) -> RawEntry:
     migrated = copy.deepcopy(raw)
     removed_virtuals = _replace_gaps(migrated, report)
     new_ids = _AllNewIds(migrated)
