@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import threading
-from typing import TYPE_CHECKING, Protocol
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, NamedTuple, Protocol
 
 import numpy as np
 import pybase64
@@ -22,7 +25,39 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-_Key = tuple[bool, str]
+_Source = tuple[bool, str]  # is it a device, and its id
+_Frame = tuple[NDArray[np.generic], int]  # pixels and rows, as submitted
+
+
+@dataclass(frozen=True)
+class PreviewStream:
+    """The frames of a virtual, or those a device sent, at one size and rate."""
+
+    is_device: bool
+    source_id: str
+    max_pixels: int | None  # None for as many as the light has
+    fps: int
+
+
+@dataclass(frozen=True)
+class _EventStream:
+    """The ``visualisation_update`` events of one source, at the size and rate
+    of the visualisation_* settings."""
+
+    is_device: bool
+    source_id: str
+
+
+_Stream = PreviewStream | _EventStream
+
+
+class PreviewFrame(NamedTuple):
+    """The colours as the light gets them, row by row, a byte each for red,
+    green and blue."""
+
+    rows: int
+    columns: int
+    rgb: bytes
 
 
 class _PreviewHost(Protocol):
@@ -40,37 +75,79 @@ class _PreviewHost(Protocol):
 
 
 class PreviewSampler:
-    """Turn producer frames into ``visualisation_update`` events at the preview rate.
+    """Turn producer frames into previews: ``visualisation_update`` events, and
+    the frames of each PreviewStream that is watched.
 
     Producers ask ``wants_virtual`` or ``wants_device`` before copying a
     frame and hand the copy to ``submit`` from any thread. Only the newest
-    frame per source is kept. The loop encodes due frames on one tick at
-    ``visualisation_fps``, reading the preview config live. Timer handles are
+    frame per stream is kept. The loop encodes due frames on one tick, each
+    stream at its own rate, reading the preview config live. Timer handles are
     created only on the loop.
     """
 
     def __init__(self, ledfx: _PreviewHost) -> None:
         self._ledfx = ledfx
         self._lock = threading.Lock()
-        self._pending: dict[_Key, tuple[NDArray[np.generic], int]] = {}
-        self._due: dict[_Key, float] = {}
-        self._scheduled = False
+        self._pending: dict[_Stream, _Frame] = {}
+        self._due: dict[_Stream, float] = {}
+        # Who gets the frames of each watched stream, by its source.
+        self._watched: dict[
+            _Source, dict[PreviewStream, list[Callable[[PreviewFrame], None]]]
+        ] = {}
+        # When the next tick runs: 0 when it is asked for, None without one.
+        self._next_tick: float | None = None
+        self._timer: asyncio.TimerHandle | None = None  # loop only
         self._closed = False
         # Loop-only: (last report time, failures since) per exception class.
         self._errors: dict[str, tuple[float, int]] = {}
 
+    def watch(
+        self, stream: PreviewStream, on_frame: Callable[[PreviewFrame], None]
+    ) -> Callable[[], None]:
+        """Call on_frame, on the loop, with the frames of stream until the
+        returned function is called. A light that is deleted and made again
+        is still watched."""
+        source = (stream.is_device, stream.source_id)
+
+        def deliver(frame: PreviewFrame) -> None:  # one of its own for each watch()
+            on_frame(frame)
+
+        with self._lock:
+            self._watched.setdefault(source, {}).setdefault(stream, []).append(deliver)
+
+        def stop() -> None:
+            with self._lock:
+                streams = self._watched.get(source, {})
+                watchers = streams.get(stream, [])
+                if deliver not in watchers:
+                    return
+                watchers.remove(deliver)
+                if not watchers:
+                    del streams[stream]
+                    self._pending.pop(stream, None)
+                    self._due.pop(stream, None)
+                if not streams:
+                    del self._watched[source]
+
+        return stop
+
     def wants_virtual(self, virtual_id: str) -> bool:
-        """Whether a preview subscriber could want this virtual's frames."""
-        return self._wants(is_device=False, source_id=virtual_id)
+        """Whether a preview could want this virtual's frames."""
+        return self._wants((False, virtual_id))
 
     def wants_device(self, device_id: str) -> bool:
-        """Whether a preview subscriber could want the frames this device
-        sends."""
-        return self._wants(is_device=True, source_id=device_id)
+        """Whether a preview could want the frames this device sends."""
+        return self._wants((True, device_id))
 
-    def _wants(self, is_device: bool, source_id: str) -> bool:
+    def _wants(self, source: _Source) -> bool:
+        return not self._closed and (
+            source in self._watched or self._wants_events(source)
+        )
+
+    def _wants_events(self, source: _Source) -> bool:
         """Whether a ``visualisation_update`` subscriber could match this source."""
-        return not self._closed and self._ledfx.events.may_have_listeners(
+        is_device, source_id = source
+        return self._ledfx.events.may_have_listeners(
             Event.VISUALISATION_UPDATE, {"is_device": is_device, "vis_id": source_id}
         )
 
@@ -78,14 +155,24 @@ class PreviewSampler:
         self, is_device: bool, source_id: str, pixels: NDArray[np.generic], rows: int
     ) -> None:
         """Keep ``pixels`` (a private copy the caller gives up) as the newest frame."""
-        if not self._wants(is_device, source_id):
-            return
+        source = (is_device, source_id)
+        frame = (pixels, rows)
+        wants_events = self._wants_events(source)
         with self._lock:
             if self._closed:
                 return
-            self._pending[(is_device, source_id)] = (pixels, rows)
-            wake = not self._scheduled
-            self._scheduled = True
+            streams: list[_Stream] = [*self._watched.get(source, ())]
+            if wants_events:
+                streams.append(_EventStream(is_device, source_id))
+            wake = False
+            for stream in streams:
+                self._pending[stream] = frame
+                if (
+                    self._next_tick is None
+                    or self._due.get(stream, 0) < self._next_tick
+                ):
+                    self._next_tick = 0
+                    wake = True
         if wake:
             call_on_loop(self._ledfx.loop, self._tick)
 
@@ -98,10 +185,12 @@ class PreviewSampler:
         self.submit(True, device_id, pixels, rows)
 
     def forget(self, is_device: bool, source_id: str) -> None:
-        """Drop a deleted source's pending frame and schedule."""
+        """Drop a deleted source's pending frames and schedule."""
+        source = (is_device, source_id)
         with self._lock:
-            self._pending.pop((is_device, source_id), None)
-            self._due.pop((is_device, source_id), None)
+            for stream in (*self._watched.get(source, ()), _EventStream(*source)):
+                self._pending.pop(stream, None)
+                self._due.pop(stream, None)
 
     def close(self) -> None:
         with self._lock:
@@ -110,35 +199,72 @@ class PreviewSampler:
             self._due.clear()
 
     def _tick(self) -> None:
-        # shortcut: a new source submitted while a timer is armed waits for that timer (at most one interval); wake per key if first-frame latency matters.
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
         now = self._ledfx.loop.time()
-        interval = 1 / self._ledfx.config.visualisation_fps
-        ready: list[tuple[_Key, NDArray[np.generic], int]] = []
+        ready: list[tuple[_Stream, _Frame]] = []
         with self._lock:
-            for key in list(self._pending):
-                due = self._due.get(key, now)
+            for stream in list(self._pending):
+                due = self._due.get(stream, now)
                 if due <= now:
-                    ready.append((key, *self._pending.pop(key)))
+                    ready.append((stream, self._pending.pop(stream)))
                     # Advance the schedule, not the arrival time, so a 62 Hz
                     # source keeps 60 Hz, and skip slots missed while idle.
-                    self._due[key] = now + interval - (now - due) % interval
-            for key, due in list(self._due.items()):
-                if due <= now and key not in self._pending:
-                    del self._due[key]
-            next_due = min((self._due[key] for key in self._pending), default=None)
-            self._scheduled = next_due is not None
+                    interval = self._interval(stream)
+                    self._due[stream] = now + interval - (now - due) % interval
+            for stream, due in list(self._due.items()):
+                if due <= now and stream not in self._pending:
+                    del self._due[stream]
+            self._next_tick = min(
+                (self._due[stream] for stream in self._pending), default=None
+            )
+            next_tick = self._next_tick
         # Arm before encoding so a failing frame cannot stall later previews.
-        if next_due is not None:
-            self._ledfx.loop.call_at(next_due, self._tick)
-        for (is_device, source_id), pixels, rows in ready:
-            if not self._wants(is_device, source_id):
-                continue
+        if next_tick is not None:
+            self._timer = self._ledfx.loop.call_at(next_tick, self._tick)
+        self._send(ready, now)
+
+    def _interval(self, stream: _Stream) -> float:
+        if isinstance(stream, PreviewStream):
+            return 1 / stream.fps
+        return 1 / self._ledfx.config.visualisation_fps
+
+    def _send(self, ready: list[tuple[_Stream, _Frame]], now: float) -> None:
+        """Encode the due frames and hand them on. Streams that differ only in
+        rate share the bytes of a frame."""
+        encoded: dict[tuple[_Source, int | None], tuple[_Frame, PreviewFrame]] = {}
+        for stream, frame in ready:
+            source = (stream.is_device, stream.source_id)
             try:
-                event = self._encode(is_device, source_id, pixels, rows)
+                if isinstance(stream, _EventStream):
+                    if self._closed or not self._wants_events(source):
+                        continue
+                    self._ledfx.events.fire_event(self._encode(*source, *frame))
+                    continue
+                with self._lock:
+                    watchers = [*self._watched.get(source, {}).get(stream, ())]
+                if self._closed or not watchers:
+                    continue
+                key = (source, stream.max_pixels)
+                if key not in encoded or encoded[key][0] is not frame:
+                    encoded[key] = (frame, _frame_to_fit(*frame, stream.max_pixels))
+                for deliver in watchers:
+                    self._deliver(deliver, encoded[key][1], stream.source_id, now)
             except Exception as error:  # noqa: BLE001 - one bad source must not starve the rest
-                self._report_error(source_id, error, now)
-                continue
-            self._ledfx.events.fire_event(event)
+                self._report_error(stream.source_id, error, now)
+
+    def _deliver(
+        self,
+        deliver: Callable[[PreviewFrame], None],
+        frame: PreviewFrame,
+        source_id: str,
+        now: float,
+    ) -> None:
+        try:
+            deliver(frame)
+        except Exception as error:  # noqa: BLE001 - the others still get it
+            self._report_error(source_id, error, now)
 
     def _report_error(self, source_id: str, exc: Exception, now: float) -> None:
         """Log at most once per second per exception class, like Events listeners."""
@@ -183,6 +309,32 @@ class PreviewSampler:
             encoded = colours.T.tolist()
 
         return VisualisationUpdateEvent(is_device, source_id, encoded, shape, rgb)
+
+
+def _frame_to_fit(
+    pixels: NDArray[np.generic], rows: int, max_pixels: int | None
+) -> PreviewFrame:
+    """The frame with at most max_pixels pixels, in its own proportions. Never
+    enlarged. Pixels after the last full row are left out."""
+    rows = max(1, min(rows, len(pixels)))
+    columns = len(pixels) // rows
+    pixels = pixels[: rows * columns]
+    if max_pixels is not None and rows * columns > max_pixels:
+        shape = _shape_to_fit(rows, columns, max_pixels)
+        pixels = resize_pixels(pixels, (rows, columns), shape)
+        rows, columns = shape
+    return PreviewFrame(rows, columns, pixels.astype(np.uint8, copy=False).tobytes())
+
+
+def _shape_to_fit(rows: int, columns: int, max_pixels: int) -> tuple[int, int]:
+    """rows and columns scaled down alike, each at least 1."""
+    scale = math.sqrt(max_pixels / (rows * columns))
+    new_rows, new_columns = int(rows * scale), int(columns * scale)
+    if new_rows < 1:  # a strip, or nearly one
+        return 1, max(1, min(new_columns, max_pixels))
+    if new_columns < 1:
+        return min(new_rows, max_pixels), 1
+    return new_rows, new_columns
 
 
 class DeviceFrames(Protocol):
