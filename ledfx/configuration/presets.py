@@ -84,8 +84,13 @@ def find_matching_preset(
 
     Returns:
         tuple: (preset_id, category) if a match is found, otherwise (None, None).
-            category will be either 'ledfx_presets' or 'user_presets'.
+            category will be either 'ledfx_presets' or 'user_presets'. A type
+            that isn't registered matches none: a stored scene can name an
+            effect that is gone.
     """
+    if effect_type not in ledfx_effects.types():
+        return None, None
+
     # Check ledfx_presets first
     ledfx_defaults = generate_defaults(ledfx_presets, ledfx_effects, effect_type)
     for preset_id, preset_data in ledfx_defaults.items():
