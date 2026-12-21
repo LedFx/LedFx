@@ -82,14 +82,13 @@ def put_back_secrets(
             left_out = _take_mark(entry)
             if not left_out:
                 continue
-            _put_back(
-                entry,
-                _config_model(section, entry),
-                _stored(stored, section, entry),
-                left_out,
-            )
+            stored_entry = _stored(stored, section, entry)
+            _put_back(entry, _config_model(section, entry), stored_entry, left_out)
             settings = _settings(entry)
-            missing = tuple(name for name in left_out if not _is_set(settings, name))
+            lost = _logins_lost(stored_entry, settings)
+            missing = tuple(
+                name for name in left_out if not _is_set(settings, name) or name in lost
+            )
             if missing:
                 to_enter.append(
                     SecretsToEnter(
@@ -106,6 +105,20 @@ def put_back_secrets(
 
 
 _SECTIONS: tuple[Section, ...] = ("devices", "integrations")
+
+
+def _logins_lost(
+    stored: DeviceEntry | IntegrationEntry | None, settings: Mapping[str, object]
+) -> set[str]:
+    """The addresses that had a login in stored, and have another value in
+    settings: a changed destination, to which the login does not go."""
+    if stored is None:
+        return set()
+    return {
+        name
+        for name in _hosts_of_logins(stored.config)
+        if settings.get(name) != stored.config[name]
+    }
 
 
 def _hosts_of_logins(settings: Mapping[str, object]) -> dict[str, str]:

@@ -223,6 +223,26 @@ async def test_an_address_is_a_host_alone(v2_client: Client, refused: str) -> No
     assert "ip_address" not in stored(v2_client, "broker").config
 
 
+@pytest.mark.parametrize(
+    ("address", "shown"),
+    [
+        ("mqtt://broker.local:1883", "mqtt://broker.local:1883"),
+        ("broker.local:1883", "broker.local:1883"),
+        ("2001:0DB8::1", "2001:0DB8::1"),
+        ("[::1]", "[::1]"),
+        ("hunter2://broker.local", "broker.local"),
+        ("broker.local?token=hunter2", "broker.local"),
+    ],
+)
+async def test_an_address_without_a_login_is_shown_as_it_is(
+    v2_client: Client, address: str, shown: str
+) -> None:
+    """v1 stores one; only what can hold a login or a token goes."""
+    config = {"name": "Typed", "topic": "ledfx", "ip_address": address}
+    added = core_of(v2_client).integrations.add("mqtt", config)
+    assert (await get(v2_client, added.id))["config"]["ip_address"] == shown
+
+
 @pytest.mark.parametrize("host", ["küche_1.local", "192.0.2.7", "::1", "fe80::1%eth0"])
 async def test_an_address_can_be_any_host(v2_client: Client, host: str) -> None:
     changed = await patch(v2_client, "broker", {"config": {"ip_address": host}})

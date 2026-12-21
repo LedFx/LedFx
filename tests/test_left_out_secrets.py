@@ -365,6 +365,9 @@ def test_the_export_has_the_host_alone_of_an_address_with_a_login() -> None:
         # v1 takes these too.
         "broker.local:1883",
         "mqtt://broker.local/",
+        "MQTTS://broker.local:8883",
+        "wss://broker.local",
+        "tcp://broker.local:1883",
         "[::1]",
         "[2001:db8::1]:1883",
         "",
@@ -384,6 +387,8 @@ def test_the_export_keeps_an_address_without_a_login(address: str | None) -> Non
         ("broker.local/hunter2", "broker.local"),
         ("broker.local#hunter2", "broker.local"),
         ("[fe80::1%eth0]?token=hunter2", "fe80::1%eth0"),
+        ("hunter2://broker.local", "broker.local"),
+        ("http://broker.local", "broker.local"),
         ("fe80::1%eth0?token=hunter2", ""),
     ],
 )
@@ -429,6 +434,10 @@ def test_a_stored_login_never_goes_to_another_destination(
     file = exported(stored)
     the_config_of(file).update(elsewhere)
 
-    config, _ = imported(file, stored)
+    config, to_enter = imported(file, stored)
 
     assert "hunter2" not in str(config)
+    # So that someone enters it again.
+    assert to_enter == [
+        SecretsToEnter("integrations", "my-mqtt", "mqtt", ("ip_address",))
+    ]

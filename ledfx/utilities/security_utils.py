@@ -128,7 +128,7 @@ def host_for_people(address: str) -> str | None:
 
 def address_without_login(address: str) -> str:
     """address as it is when no login or token can be in it: a host, with a
-    scheme or a port maybe. Else the host in it: "" when host_for_people can't
+    port or the scheme of a service maybe. Else the host in it: "" when host_for_people can't
     tell it from a login."""
     if is_host(address.strip()):
         return address
@@ -138,7 +138,13 @@ def address_without_login(address: str) -> str:
     text = address.strip()
     parsed = urllib.parse.urlsplit(text if "://" in text else f"//{text}")
     has_more = "@" in text or parsed.path not in ("", "/") or parsed.query
-    return host if has_more or parsed.fragment else address
+    # A token can be written as a scheme too.
+    odd_scheme = "://" in text and parsed.scheme.lower() not in _SCHEMES
+    return host if has_more or parsed.fragment or odd_scheme else address
+
+
+# The schemes of the services that LedFx connects to by an address.
+_SCHEMES = frozenset({"mqtt", "mqtts", "ws", "wss", "tcp"})
 
 
 def _path_for_log(path: str) -> str:
