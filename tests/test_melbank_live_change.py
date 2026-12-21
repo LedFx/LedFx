@@ -160,3 +160,23 @@ def test_a_new_frequency_range_counts_from_the_next_block(
 
     assert during_the_block == [old_bands]
     assert bands_read(source, effect) != old_bands
+
+
+def test_a_range_that_changes_while_the_bands_are_cleared_counts(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next block clears them once more."""
+    source = playing_source(core)
+    effect = listening_effect(core, source)
+    clears: list[str] = []
+
+    def clear_as_the_range_changes() -> None:
+        clears.append("clear")
+        if len(clears) == 1:
+            effect.frequency_range_changed()
+
+    monkeypatch.setattr(effect, "clear_melbank_freq_props", clear_as_the_range_changes)
+    for _block in range(3):
+        play_a_block(source)
+
+    assert len(clears) == 2
