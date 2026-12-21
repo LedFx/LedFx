@@ -1735,6 +1735,23 @@ async def test_a_reopen_that_changes_the_reason_is_announced() -> None:
     assert device.announcements == before + 1
 
 
+async def test_an_open_that_fails_again_for_the_same_reason_is_not_announced() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("off", told="It is starting")] * 3
+    retries = HeldRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    before = device.announcements
+    supervisor.want()
+    await settle(supervisor)
+    assert reason_of(supervisor) == "It is starting"
+    assert device.announcements == before + 1
+    for _ in range(2):
+        retries.release()
+        await settle(supervisor)
+    assert len(device.open_errors) == 0
+    assert device.announcements == before + 1
+
+
 async def test_the_first_frame_after_a_loss_keeps_a_reason_found_meanwhile() -> None:
     # The probe of the reopened output finds the device offline before a
     # frame goes through: that frame changes nothing to announce.
