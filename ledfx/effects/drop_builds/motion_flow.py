@@ -100,7 +100,7 @@ class Style(BuildStyle):
         inside = np.clip((1 - u) / 0.15, 0, 1)
         waves = WAVES + (WAVES_WOUND - WAVES) * r
         # a sharp front runs in, with a long tail behind it: few LEDs brighten at
-        # once, so the waves are never a flash (a smooth wave brightens half of them)
+        # once, so the waves should not count as a flash (a smooth one lifts half of them)
         phase = (waves * u + flow) % 1.0
         tail = ((1 - phase) / (1 - FRONT)) ** TAIL
         crest = np.where(phase < FRONT, phase / FRONT, np.minimum(tail, 1))
