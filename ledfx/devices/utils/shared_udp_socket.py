@@ -1,3 +1,4 @@
+import asyncio
 import socket
 import threading
 from typing import ClassVar, final
@@ -25,6 +26,9 @@ class SharedUdpSocket:
         self.port = port
         # How many leases hold it.
         self.users = 0
+        # Held by the user that asks and waits for its answer, which would
+        # else be read by another. Loop only.
+        self.turn = asyncio.Lock()
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             # Replies are filtered by sender on receipt, so any interface
@@ -74,6 +78,11 @@ class UdpPortLease:
                 return
             self._released = True
         self.shared.drop_user()
+
+    @property
+    def turn(self) -> asyncio.Lock:
+        """Held while asking and waiting for the answer. Loop only."""
+        return self.shared.turn
 
     def sendto(self, data: bytes, address: tuple[str, int]) -> None:
         self.shared.socket.sendto(data, address)

@@ -3,15 +3,19 @@ took it over) takes frames and shows none of them. SessionWatch notices, and
 the output is opened again."""
 
 import asyncio
+import threading
 from collections.abc import AsyncIterator, Callable, Iterator
-from contextlib import asynccontextmanager
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import AsyncExitStack, asynccontextmanager
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 import xled
+from typing_extensions import override
 
 from ledfx.devices import Device
+from ledfx.devices.govee import Govee
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.output_supervisor import OutputT
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
@@ -23,7 +27,7 @@ from tests.test_govee_lifecycle import (
     govee,
     govee_sockets,
 )
-from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_context import device_context, device_context_parts
 from tests.test_utilities.device_output import settle, use_fast_retries
 from tests.test_utilities.fake_nanoleaf import (
     EXTERNAL_CONTROL,
@@ -331,6 +335,51 @@ async def test_a_govee_that_was_away_streams_again() -> None:
             shared.reply_from = "127.0.0.1"
             await wait_until(lambda: shared.commands().count(STREAMING_ON) == 2)
         await device.async_shutdown()
+
+
+class HangingReplySocket(FakeGoveeSocket):
+    """Once it hangs, an enquiry waits for its answer until released."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.hangs = False
+        self.somebody_waits = threading.Event()
+        self.released = threading.Event()
+
+    @override
+    def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]:
+        if self.hangs:
+            self.somebody_waits.set()
+            self.released.wait(5)
+        return super().recvfrom(buffer_size)
+
+
+async def test_many_silent_govees_leave_the_threads_to_the_rest_of_ledfx() -> None:
+    shared = HangingReplySocket()
+    config = Govee.Config.model_validate(
+        {"name": "lamp", "ip_address": "127.0.0.1", "pixel_count": 1}
+    )
+    with (
+        ThreadPoolExecutor(max_workers=2) as threads,
+        govee_sockets(FakeSockets(shared)),
+    ):
+        context = device_context_parts(executor=threads).context
+        lamps = [Govee(context, config) for _ in range(4)]
+        async with AsyncExitStack() as frames:
+            for lamp in lamps:
+                lamp.activate()
+                await settle(lamp)
+                await frames.enter_async_context(streaming(lamp))
+            shared.hangs = True
+            await wait_until(shared.somebody_waits.is_set)
+            # Time for every lamp to be asked.
+            await asyncio.sleep(MANY_CHECKS_S)
+            other_work = asyncio.get_running_loop().run_in_executor(threads, int)
+            done, _ = await asyncio.wait({other_work}, timeout=1)
+            shared.released.set()
+            assert done
+        for lamp in lamps:
+            await lamp.async_shutdown()
 
 
 async def test_a_govee_that_is_not_asked_for_its_status_is_not_watched() -> None:

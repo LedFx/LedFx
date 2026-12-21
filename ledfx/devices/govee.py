@@ -2,7 +2,6 @@ import asyncio
 import json
 import logging
 import socket
-import threading
 import time
 from ipaddress import IPv4Address
 from typing import Annotated, Final, Literal, Protocol
@@ -39,9 +38,6 @@ STATUS_TIMEOUT_S = 1.0
 # error; a wrong order or no pause can make a device that was asleep
 # flicker.
 ACTIVATION_DELAY_S = 0.1
-# One status enquiry at a time: every Govee device answers on the shared
-# reply port, so two checks at once could each read the other's reply.
-_STATUS_ENQUIRY_LOCK = threading.Lock()
 # The razer command's payloads: BB 00 01 B1 01 0A and BB 00 01 B1 00 0B.
 STREAMING_ON: Final = "uwABsQEK"
 STREAMING_OFF: Final = "uwABsQAL"
@@ -81,6 +77,13 @@ class GoveeMessage(TypedDict):
 class GoveeSocket(Protocol):
     """A UDP socket a Govee output sends through, and lets go of on close."""
 
+    @property
+    def turn(self) -> asyncio.Lock:
+        """Held while asking the device for its status: every Govee device
+        answers on the shared reply port, so two checks at once could each
+        read the other's reply. Loop only."""
+        ...
+
     def sendto(self, data: bytes, address: tuple[str, int]) -> None: ...
 
     def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]: ...
@@ -96,6 +99,7 @@ class PrivateUdpSocket:
 
     def __init__(self) -> None:
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.turn = asyncio.Lock()
 
     def sendto(self, data: bytes, address: tuple[str, int]) -> None:
         self.socket.sendto(data, address)
@@ -155,29 +159,26 @@ class GoveeOutput:
         """Ask the device for its status: its reply, or None if it did not
         answer in time. A reply from another address (another device, or
         a late answer to an earlier enquiry) is skipped. Raises OSError if
-        the enquiry cannot be sent. Blocking: run it in the executor."""
-        # The reply is used only to tell whether the device answers.
+        the enquiry cannot be sent. Blocking: run it in the executor, with
+        udp.turn held."""
         # example: {"msg":{"cmd":"devStatus","data":{"onOff":1,"brightness":100,
         # "color":{"r":255,"g":255,"b":255},"colorTemInKelvin":0}}}
-        with _STATUS_ENQUIRY_LOCK:
-            self.send_status_enquiry()
-            deadline = time.monotonic() + STATUS_TIMEOUT_S
-            while True:
-                time_left = deadline - time.monotonic()
-                if time_left <= 0:
-                    _LOGGER.debug("No response received within the timeout period.")
-                    return None
-                self.udp.settimeout(time_left)
-                try:
-                    reply, (sender, port) = self.udp.recvfrom(1024)
-                except TimeoutError:
-                    _LOGGER.debug("No response received within the timeout period.")
-                    return None
-                if sender == self.destination:
-                    return reply.decode("utf-8")
-                _LOGGER.info(
-                    "Discarding packet from unknown %s on port %s", sender, port
-                )
+        self.send_status_enquiry()
+        deadline = time.monotonic() + STATUS_TIMEOUT_S
+        while True:
+            time_left = deadline - time.monotonic()
+            if time_left <= 0:
+                _LOGGER.debug("No response received within the timeout period.")
+                return None
+            self.udp.settimeout(time_left)
+            try:
+                reply, (sender, port) = self.udp.recvfrom(1024)
+            except TimeoutError:
+                _LOGGER.debug("No response received within the timeout period.")
+                return None
+            if sender == self.destination:
+                return reply.decode("utf-8")
+            _LOGGER.info("Discarding packet from unknown %s on port %s", sender, port)
 
     def ask_whether_it_answers(self) -> SessionAnswer:
         """Whether the device answers. It does not tell whether it still
@@ -277,7 +278,8 @@ class Govee(NetworkedDevice[GoveeOutput]):
                 _LOGGER.info("Fetching govee %s device info...", self.name)
                 # TODO(track A): a blocking receive, in the executor until
                 # Govee's I/O moves to asyncio.
-                reply = await self._run_blocking(output.status_reply)
+                async with udp.turn:
+                    reply = await self._run_blocking(output.status_reply)
                 if reply is None:
                     raise OutputNotReady("did not answer the status enquiry")
                 _LOGGER.info("%s status: %s", self.name, reply)
@@ -306,7 +308,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
             self._watch = SessionWatch(
                 self._context.loop,
                 self.name,
-                ask=lambda: self._run_blocking(output.ask_whether_it_answers),
+                ask=lambda: self._ask_whether_it_answers(output),
                 frames_sent=lambda: output.frames_sent,
                 report_forgotten=lambda: self._supervisor.report_lost(
                     output,
@@ -315,6 +317,12 @@ class Govee(NetworkedDevice[GoveeOutput]):
                 ),
             )
         return output
+
+    async def _ask_whether_it_answers(self, output: GoveeOutput) -> SessionAnswer:
+        """Ask in turn. The turn is waited for on the loop, not in one of the
+        few threads: a silent device takes STATUS_TIMEOUT_S."""
+        async with output.udp.turn:
+            return await self._run_blocking(output.ask_whether_it_answers)
 
     @override
     async def _disconnect(self, output: GoveeOutput) -> None:

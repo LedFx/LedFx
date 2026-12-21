@@ -33,6 +33,7 @@ class FakeGoveeSocket:
         self.reply_from = reply_from
         self.sent: list[tuple[str, str, tuple[str, int]]] = []
         self.releases = 0
+        self.turn = asyncio.Lock()
         # Raised by every send from now on, if set.
         self.send_error: OSError | None = None
 
