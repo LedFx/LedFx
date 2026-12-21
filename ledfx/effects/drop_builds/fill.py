@@ -27,9 +27,10 @@ class Style(BuildStyle):
         out = np.tile(colour * level, (len(self.idx), 1))
         if block.build > 0:
             # the build: light fills in from both ends (at most 60 % of the
-            # strip) and brightens towards the drop, staying dimmer than it
+            # strip) and brightens towards the drop, staying dimmer than it. The
+            # shimmer and the colours together must not swing enough to be a flash
             fill = np.clip((self.idx - (1 - 0.6 * block.build)) / 0.1, 0, 1)
-            shimmer = 0.85 + 0.15 * np.cos(self.idx * 18 - now * 6)
+            shimmer = 0.85 + 0.08 * np.cos(self.idx * 18 - now * 6)
             bright = fill * shimmer * (0.06 + 0.34 * block.build)
             light = colour * 0.5 + WHITE * 0.5
             out = np.maximum(out, bright[:, None] * light)
