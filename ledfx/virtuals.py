@@ -66,7 +66,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
-from ledfx.loop_thread import call_on_loop
+from ledfx.loop_thread import assert_loop_thread, call_on_loop
 from ledfx.names import ensure_unique_name, first_free_name, keeps_its_name
 from ledfx.preview import DeviceFrames
 from ledfx.temporary_effects import (
@@ -3464,8 +3464,10 @@ class VirtualManager:
         Returns the counts: skipped effects have none of the settings, failed
         ones refused them.
         A gradient also sets the colours sampled from it, except those given.
-        Raises NotFound for an unknown id.
+        Raises NotFound for an unknown id. Loop only: auto_targets is checked
+        and written in one step, which nothing else may interleave with.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self.ensure_known(virtual_ids)
         given = {
@@ -3891,19 +3893,21 @@ def _apply_to_running_effects(
                 if not eff.runs_unstored:
                     virtual.update_effect_config(eff)
             else:
-                # Match set_effect's lock order. Neither a replacement nor a
-                # picker edit may inherit a pending automatic gradient write.
-                with virtual.lock, eff.lock:
-                    if (
-                        auto_targets.get(virtual.id) is not eff
-                        or virtual.active_effect is not eff
-                        or getattr(eff.config, "gradient_source", "auto") != "auto"
-                    ):
-                        skipped += 1
-                        continue
-                    eff.update_config(effect_config_update)
-                    if not eff.runs_unstored:
-                        virtual.update_effect_config(eff)
+                # Neither a replacement nor a picker edit may inherit a
+                # pending automatic gradient write. Every change of a
+                # virtual's effect or of its settings runs on the loop, as
+                # this does (apply_global_config), so nothing changes between
+                # the check and the write: no lock is needed for them.
+                if (
+                    auto_targets.get(virtual.id) is not eff
+                    or virtual.active_effect is not eff
+                    or getattr(eff.config, "gradient_source", "auto") != "auto"
+                ):
+                    skipped += 1
+                    continue
+                eff.update_config(effect_config_update)
+                if not eff.runs_unstored:
+                    virtual.update_effect_config(eff)
             updated += 1
         except (ValueError, RuntimeError) as exc:
             _LOGGER.warning(
