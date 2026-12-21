@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from functools import cache
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 from pydantic.json_schema import JsonSchemaValue
 
 from ledfx.configuration.fields import (
@@ -91,16 +91,25 @@ def _generated_schema(model: type[BaseModel]) -> JsonSchemaValue:
     """model.model_json_schema(), generated once: pydantic leaves thousands of
     objects in reference cycles each time, and collecting them stops every
     light. A choice that changes while LedFx runs is only named in it
-    (X_ENUM_SOURCE, X_LEGACY_SOURCE). Callers must not change the result."""
-    return model.model_json_schema()
+    (X_ENUM_SOURCE, X_LEGACY_SOURCE). Callers must not change the result.
+
+    Through a TypeAdapter, which leaves the model as it is: model_json_schema
+    builds a model that is built on first use (defer_build), and while the
+    loop builds the same model, the two builds can delete each other's. The
+    schema then comes from the base class, with settings missing."""
+    return TypeAdapter(model).json_schema()
 
 
 def generate_schemas(models: Iterable[type[BaseModel]]) -> None:
     """Generate each model's schema now, so that a request finds it ready. For
     a thread at the start: on the loop, the first GET /api/schema held LedFx
-    up for about 0.15 s."""
+    up for about 0.15 s. A model whose schema fails is logged and left to
+    the request, which reports it as before."""
     for model in models:
-        _generated_schema(model)
+        try:
+            _generated_schema(model)
+        except Exception:  # one broken form must not stop LedFx
+            _LOGGER.exception("Could not generate the schema of %s", model.__qualname__)
 
 
 @cache
