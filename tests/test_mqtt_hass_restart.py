@@ -2,6 +2,7 @@
 "online" on its status topic, and LedFx announces its entities again."""
 
 import asyncio
+import copy
 import json
 from collections.abc import Callable, Iterator
 from unittest.mock import MagicMock, patch
@@ -36,9 +37,12 @@ def no_audio_devices(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         yield
 
 
-def connected(prefix: str) -> tuple[MagicMock, MQTT_HASS, MagicMock]:
+def connected(
+    prefix: str, data: dict[str, object] | None = None
+) -> tuple[MagicMock, MQTT_HASS, MagicMock]:
     """A core with one virtual, "First", and an integration with this
-    discovery prefix, connected through the client returned last."""
+    discovery prefix and stored data, connected through the client returned
+    last."""
     core = fake_ledfx()
     deliver_events(core)
     install_virtuals(core)
@@ -47,7 +51,8 @@ def connected(prefix: str) -> tuple[MagicMock, MQTT_HASS, MagicMock]:
     add_virtual(core, "first", "First", [["strip", 0, 9, False]])
     config = MQTT_HASS.config_model().model_validate({"name": "HA", "topic": prefix})
     assert isinstance(config, PluginConfig)
-    integration = MQTT_HASS(core, config, False, None)
+    integration = MQTT_HASS(core, config, False, data)
+    integration._id = "int_0000000001"
     client = MagicMock()
     integration._handle_connect(client)
     return core, integration, client
@@ -219,6 +224,90 @@ async def test_a_deleted_virtual_takes_its_light_along() -> None:
         ("homeassistant/light/first/state", "", True),
         ("homeassistant/light/first/meta", "", True),
     ]
+
+
+OLD_LIGHTS: dict[str, object] = {"pending_retractions": ["desk", "dj bird"]}
+REMOVED_OLD_LIGHTS = [
+    ("homeassistant/light/desk/config", "", False),
+    ("homeassistant/light/desk/state", "", True),
+    ("homeassistant/light/desk/meta", "", True),
+    ("homeassistant/light/dj bird/config", "", False),
+    ("homeassistant/light/dj bird/state", "", True),
+    ("homeassistant/light/dj bird/meta", "", True),
+]
+
+
+def without_announcements(client: MagicMock) -> list[tuple[str, str, bool]]:
+    """What was published empty: the things that are removed."""
+    return [
+        (call.args[0], call.args[1], call.kwargs.get("retain", False))
+        for call in client.publish.call_args_list
+        if call.args[1] == ""
+    ]
+
+
+async def test_lights_of_old_ids_go_before_the_new_ones_come() -> None:
+    """So that Home Assistant can give the new light the old entity id. It
+    removes only what it has seen announced, so each is announced first."""
+    _core, _integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    assert without_announcements(client) == REMOVED_OLD_LIGHTS
+    topics = topics_published(client)
+    announced = json.loads(client.publish.call_args_list[0].args[1])
+    assert topics[:2] == ["homeassistant/light/desk/config"] * 2
+    assert announced["unique_id"] == "desk"
+    last_removal = topics.index("homeassistant/light/dj bird/meta")
+    assert topics.index("homeassistant/light/first/config") > last_removal
+
+
+async def test_old_ids_are_kept_until_home_assistant_has_started() -> None:
+    """It may have been off when LedFx connected: then nobody removed them."""
+    core, integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    assert integration.stored_data == OLD_LIGHTS
+    core.integrations.store_data.assert_not_called()
+
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert without_announcements(client) == REMOVED_OLD_LIGHTS
+    assert integration.stored_data == {}
+    core.integrations.store_data.assert_called_once_with("int_0000000001")
+
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert without_announcements(client) == []
+    core.integrations.store_data.assert_called_once()
+
+
+async def test_without_old_ids_nothing_is_stored() -> None:
+    core, integration, client = connected("homeassistant")
+    await answer_online(integration, client)
+    core.integrations.store_data.assert_not_called()
+
+
+async def test_old_ids_are_kept_when_ledfx_stops_during_the_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The next start of LedFx removes the lights."""
+    core, integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.001)
+    client.reset_mock()
+    integration._handle_message(client, mqtt_message("homeassistant/status", b"online"))
+    await integration.disconnect()
+    await asyncio.sleep(0.01)
+    assert topics_published(client) == []
+    assert integration.stored_data == OLD_LIGHTS
+    core.integrations.store_data.assert_not_called()
+
+
+async def test_old_ids_are_kept_when_the_broker_goes_during_the_wait() -> None:
+    """paho drops what is published without a connection. The next one
+    announces everything, and removes the lights."""
+    core, integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    client.is_connected.return_value = False
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert topics_published(client) == []
+    assert integration.stored_data == OLD_LIGHTS
+    core.integrations.store_data.assert_not_called()
 
 
 @pytest.mark.parametrize("payload", [b"offline", b"", b"\xff"])

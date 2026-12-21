@@ -11061,13 +11061,6 @@
       "severity": "error"
     },
     {
-      "column": 22,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
       "column": 38,
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
