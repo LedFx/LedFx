@@ -25,7 +25,14 @@ from typing import TYPE_CHECKING, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from ledfx.audio_inputs import AudioInput, input_id
+from ledfx.audio_inputs import (
+    AudioInput,
+    InputState,
+    InputStatus,
+    KnownInput,
+    input_id,
+    split_name,
+)
 from ledfx.effects.audio import (
     SENDSPIN_ONLY,
     AudioAnalysisSource,
@@ -390,20 +397,76 @@ class AudioService:
 
     def chosen_input_id(self) -> str | None:
         """The id of the chosen input, whether or not it is there now, or
-        None when none is chosen. A config from before the ids has only a
-        name, or only an index."""
+        None when none is chosen."""
+        chosen = self._chosen_input()
+        return None if chosen is None else chosen.id
+
+    def _chosen_input(self) -> KnownInput | None:
+        """The chosen input. A config from before the ids has only a name, or
+        only an index."""
         audio = self._core.config.audio
         if not audio.audio_device_name:
             # With only Sendspin, only a name selects a server.
-            if SENDSPIN_ONLY or audio.audio_device is None:
+            if SENDSPIN_ONLY:
                 return None
-            return self.device_id(audio.audio_device)
+            for audio_input in AudioInputSource.inputs():
+                if audio_input.index == audio.audio_device:
+                    return audio_input
+            return None
         found = AudioInputSource.find_stored_input(
             audio.audio_device_name, audio.audio_device_id, audio.audio_device
         )
         if found is not None:
-            return found.id
-        return audio.audio_device_id or input_id(audio.audio_device_name)
+            return found
+        host_api, name = split_name(audio.audio_device_name)
+        return KnownInput(
+            id=audio.audio_device_id or input_id(audio.audio_device_name),
+            host_api=host_api,
+            name=name,
+        )
+
+    def input_status(self) -> InputStatus:
+        """The audio inputs, which is chosen, which is open, and whether LedFx
+        hears something. Only looks: opens nothing. Loop only."""
+        inputs = AudioInputSource.inputs()
+        chosen = self._chosen_input()
+        active = AudioInputSource.active_input()
+        is_missing = chosen is not None and chosen.id not in {i.id for i in inputs}
+        return InputStatus(
+            inputs=inputs,
+            missing=chosen if is_missing else None,
+            chosen_id=None if chosen is None else chosen.id,
+            active_id=None if active is None else active.id,
+            state=self._input_state(),
+            reason=self._input_reason(chosen, active, is_missing),
+        )
+
+    def _input_state(self) -> InputState:
+        if self.stream_active:
+            volume = self.measured_volume()
+            if volume is not None and volume > self.min_volume:
+                return "running"
+            return "silent"
+        if self.input_problem() is not None:
+            return "failed"
+        return "idle"
+
+    def _input_reason(
+        self, chosen: KnownInput | None, active: AudioInput | None, is_missing: bool
+    ) -> str | None:
+        """What is wrong with the chosen input, for people, or None."""
+        if not self.stream_active:
+            return self.input_problem()
+        if chosen is None or (active is not None and active.id == chosen.id):
+            return None
+        if is_missing:
+            if active is None:
+                return f"{chosen.name} isn't available."
+            return f"{chosen.name} isn't available, so LedFx listens to {active.name}."
+        # It didn't open, or it came back and LedFx hasn't tried it yet.
+        if active is None:
+            return f"{chosen.name} is available, but LedFx doesn't listen to it."
+        return f"{chosen.name} is available, but LedFx listens to {active.name}."
 
     async def close(self) -> None:
         """Close the stream for good: LedFx is stopping. Loop only: the stop
