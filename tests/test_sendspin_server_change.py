@@ -220,6 +220,7 @@ async def test_removing_the_old_server_leaves_the_newly_chosen_one_open(
     _, response = await _call(
         SendspinServerEndpoint(core), "DELETE", {}, server_id="living-room"
     )
+    assert executor.is_alive()  # the close still blocks: all three wait
     slow.let_go.set()
     executor.join(timeout=5)
 

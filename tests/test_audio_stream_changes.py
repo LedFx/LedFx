@@ -644,6 +644,69 @@ def test_a_refused_config_change_still_queued_is_not_written_back(
     assert stored_delay(core) == 20
 
 
+# The microphone moves from index 0 to 3 in the device list.
+MOVED = {1: "ALSA: loopback", 2: "SENDSPIN: kitchen", 3: "ALSA: mic"}
+KITCHEN_MOVED = {0: "ALSA: mic", 1: "ALSA: loopback", 3: "SENDSPIN: kitchen"}
+
+
+def the_list_becomes(devices: dict[int, str]) -> None:
+    """Change what the opens fixture's input_devices returns."""
+    listed = AudioInputSource.input_devices
+    assert isinstance(listed, MagicMock)
+    listed.return_value = devices
+
+
+# The source finds its device by name and writes the index it has now to the
+# shared config, but only from the very config object the service handed it.
+# So each way to hand one over is checked: a copy on the way drops the index.
+
+
+@pytest.mark.usefixtures("opens")
+def test_a_first_source_corrects_a_stale_index_in_the_shared_config() -> None:
+    core = a_core(always_on=False, audio=MICROPHONE)
+    the_list_becomes(MOVED)
+
+    core.audio_service.start_source()
+
+    assert core.config.audio.audio_device == 3
+
+
+@pytest.mark.usefixtures("opens")
+def test_an_applied_config_corrects_a_stale_index_in_the_shared_config() -> None:
+    core = a_core(always_on=False, audio=MICROPHONE)
+    core.audio_service.start_source()
+    the_list_becomes(MOVED)
+
+    core.audio_service.apply_audio_config(MICROPHONE)
+
+    assert core.config.audio.audio_device == 3
+
+
+@pytest.mark.usefixtures("opens")
+def test_always_on_corrects_a_stale_index_in_the_shared_config() -> None:
+    core = a_core(always_on=True, audio=SENDSPIN)
+    core.audio_service.start_source()
+    the_list_becomes(KITCHEN_MOVED)
+
+    core.audio_service.reconcile_sendspin_always_on()
+
+    assert core.config.audio.audio_device == 3
+
+
+def test_a_choice_whose_device_moves_while_queued_ends_on_its_new_index(
+    opens: SlowOpens, tmp_path: Path
+) -> None:
+    core = a_core_with_a_stored_config(tmp_path)
+    changing = a_config_change_under_way(core, opens)
+    core.audio_service.select_device(1)
+    the_list_becomes({0: "ALSA: mic", 3: "ALSA: loopback"})
+    opens.let_go.set()
+    changing.join(timeout=5)
+
+    assert core.config.audio.audio_device_name == "ALSA: loopback"
+    assert core.config.audio.audio_device == 3
+
+
 def test_an_effect_that_leaves_while_its_queued_open_runs_lets_the_stream_stop(
     opens: SlowOpens, monkeypatch: pytest.MonkeyPatch
 ) -> None:

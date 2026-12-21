@@ -1218,7 +1218,10 @@ class AudioInputSource:
     def _make_stream_changes(self) -> None:
         """Make the stream changes asked for, in order, until none is left.
         Outside the lock: a Sendspin stream's close can take seconds. A
-        change that fails is logged and the next one runs."""
+        change that fails is logged and the next one runs. After a
+        KeyboardInterrupt or SystemExit in a change, the ones left wait for
+        the next change asked for: LedFx is exiting, and its shutdown asks
+        for one."""
         while True:
             with self._stream_lock:
                 # Let go of the turn under the same lock as the check, so a
