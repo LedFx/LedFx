@@ -1,0 +1,11 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/discover?timeout=0.1",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Sendspin is not available. Requires Python 3.12+ and aiosendspin package.\"}}"
+  }
+]

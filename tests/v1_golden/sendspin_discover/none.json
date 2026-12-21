@@ -1,0 +1,11 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/discover?timeout=0.1",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"Discovery complete. No Sendspin servers found on the local network.\"}, \"data\": {\"servers\": []}}"
+  }
+]

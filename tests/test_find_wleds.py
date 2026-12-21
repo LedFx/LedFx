@@ -6,7 +6,7 @@ import threading
 from collections.abc import AsyncIterator
 from concurrent.futures import Executor, ThreadPoolExecutor
 from dataclasses import replace
-from ipaddress import IPv4Address
+from ipaddress import IPv4Address, IPv6Address
 from unittest.mock import MagicMock
 
 import pytest
@@ -200,6 +200,18 @@ async def test_two_wleds_that_give_the_same_address_are_both_listed(
     FakeMdns(KITCHEN, porch).install(monkeypatch, mdns_manager)
     found = sorted(wled.config["ip_address"] for wled in await search(core))
     assert found == ["wled-kitchen.local", "wled-porch.local"]
+
+
+async def test_a_wled_is_listed_by_its_ipv4_address(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx sends to no other."""
+    both = replace(
+        KITCHEN, address=IPv6Address("2001:db8::7"), second_address=KITCHEN.address
+    )
+    FakeMdns(both).install(monkeypatch, mdns_manager)
+    (found,) = await search(core)
+    assert found.address == str(KITCHEN.address)
 
 
 async def test_only_a_wled_that_appears_is_reported(
