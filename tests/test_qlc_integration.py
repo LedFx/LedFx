@@ -89,6 +89,24 @@ async def test_unresolvable_host_warns_and_leaves_the_integration_disconnected(
     ] == ["WARNING"]
 
 
+async def test_switched_off_before_it_began_to_connect_it_stays_off() -> None:
+    """activate() only schedules connect(), and deactivate() runs at once."""
+    integration = make_qlc()
+    address = IPv4Address("127.0.0.1")
+    with (
+        patch("ledfx.integrations.qlc.look_up", AsyncMock(return_value=address)),
+        patch("ledfx.integrations.qlc.QLCWebsocketClient") as client_cls,
+    ):
+        client_cls.return_value.connect = AsyncMock(return_value=True)
+        await integration.activate()
+        await integration.deactivate()
+        for _ in range(10):
+            await asyncio.sleep(0)
+
+    client_cls.assert_not_called()
+    assert integration.status == Status.DISCONNECTED
+
+
 async def test_disconnect_during_a_widget_query_stops_the_query() -> None:
     integration = make_qlc()
     client = MagicMock(disconnect=AsyncMock())
