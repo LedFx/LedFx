@@ -13469,20 +13469,6 @@
       "severity": "error"
     },
     {
-      "column": 59,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_wled_request` is missing an annotation for parameter `timeout`",
-      "severity": "error"
-    },
-    {
-      "column": 74,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_wled_request` is missing an annotation for parameter `kwargs`",
-      "severity": "error"
-    },
-    {
       "column": 37,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",

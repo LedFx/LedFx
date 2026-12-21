@@ -42,6 +42,7 @@ from tests.test_utilities.device_output import (
     use_fast_retries,
 )
 from tests.test_utilities.fake_wled import WLEDInfo, fake_wled, wled_info
+from tests.test_utilities.fake_wled_http import http_answered_by
 
 MODES = ["UDP", "DDP", "E131"]
 
@@ -985,11 +986,42 @@ class SlowJSONAPI:
         return json_reply(info)
 
 
+async def test_a_wled_given_a_name_cut_off_within_a_character_stays_online(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probes = 0
+
+    def get(url: str, *, timeout: float) -> requests.Response:
+        nonlocal probes
+        probes += 1
+        reply = requests.Response()
+        reply.status_code = 200
+        info = json.dumps({**wled_info(3), "brand": "WLED", "name": "CUT"}).encode()
+        reply.raw = io.BytesIO(info.replace(b"CUT", b"K\xc3"))
+        return reply
+
+    monkeypatch.setattr("ledfx.utils.WLED._http", http_answered_by(get))
+    monkeypatch.setattr("ledfx.devices.wled.WLED_PROBE_PERIOD_S", 0.02)
+    device = wled("DDP")
+    with (
+        udp_receiver() as receiver,
+        patch("ledfx.devices.wled.WLED", WLED),
+    ):
+        device.sync_modes.ddp.port = receiver.getsockname()[1]
+        device.activate()
+        async with asyncio.timeout(2):
+            while probes < 3:
+                await asyncio.sleep(0.01)
+        assert device.online
+        assert device.pixel_count == 3
+    await device.async_shutdown()
+
+
 async def test_a_wled_that_answers_slowly_is_probed_and_stays_online(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     json_api = SlowJSONAPI(led_count=3)
-    monkeypatch.setattr("ledfx.utils.requests.get", json_api.get)
+    monkeypatch.setattr("ledfx.utils.WLED._http", http_answered_by(json_api.get))
     device = wled("DDP")
     # The real JSON API helper, in place of the module's fake, over the
     # slow requests.get. Patched for the test alone: the fake is put back
