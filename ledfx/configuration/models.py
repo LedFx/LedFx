@@ -707,7 +707,7 @@ class LedFxConfig(LedFxModel):
 
     host: str = Field("0.0.0.0", json_schema_extra={X_RESTART: True})
     port: int = Field(8888, json_schema_extra={X_RESTART: True})
-    port_s: int = Field(8443, json_schema_extra={X_RESTART: True})
+    port_s: int = Field(8443, title="HTTPS Port", json_schema_extra={X_RESTART: True})
     dev_mode: bool = Field(False, json_schema_extra={X_RESTART: True})
     devices: list[DeviceEntry] = Field(
         list[DeviceEntry](), json_schema_extra=_legacy_type("array", [])

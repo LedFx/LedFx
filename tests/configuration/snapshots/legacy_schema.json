@@ -158,7 +158,7 @@
     },
     "port_s": {
      "type": "integer",
-     "title": "Port S",
+     "title": "HTTPS Port",
      "default": 8443
     },
     "dev_mode": {
