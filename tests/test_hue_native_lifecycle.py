@@ -1400,6 +1400,17 @@ def test_position_order_sorts_by_height_last() -> None:
     ) == (1, 0)
 
 
+def test_position_order_sorts_by_depth_before_height() -> None:
+    """Two lights at the same x: y decides, though z would order them the
+    other way."""
+    assert channel_order(
+        pixel_order="position",
+        channel_ids=[0, 1],
+        pixel_count=2,
+        pixel_lights={"0": [0.0, 1.0, -1.0], "1": [0.0, -1.0, 1.0]},
+    ) == (1, 0)
+
+
 @pytest.mark.parametrize(
     "pixel_lights",
     [
