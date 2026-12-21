@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from ledfx.configuration.models import SendspinServerConfig
-from ledfx.errors import Conflict, Invalid, NotFound
+from ledfx.errors import InUse, Invalid, NotFound
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.sendspin.config import DEFAULT_CLIENT_NAME, validate_sendspin_server_url
 from ledfx.utils import generate_id
@@ -42,12 +42,13 @@ class SendspinServers:
         self, name: str, server_url: str, client_name: str = DEFAULT_CLIENT_NAME
     ) -> str:
         """Add a server and return its id, which it gets from name. Raises
-        Invalid for a url that can't be a server's, Conflict when a server
+        Invalid for a url that can't be a server's, InUse when a server
         has that id, and ValidationError for a value of another type."""
         settings = {"server_url": _checked_url(server_url), "client_name": client_name}
         server_id = server_id_of(name)
         if server_id in self.all():
-            raise Conflict(f"Sendspin server '{server_id}' already exists")
+            msg = f"Sendspin server '{server_id}' already exists"
+            raise InUse(msg, "sendspin_server", server_id)
         self.all()[server_id] = SendspinServerConfig.model_validate(settings)
         self._save_and_load()
         self._tell(server_id, "changed")

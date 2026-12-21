@@ -15,7 +15,9 @@ from ledfx.api import RestEndpoint
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.errors import (
+    AddressInUse,
     Conflict,
+    InUse,
     Invalid,
     LedFxError,
     NotFound,
@@ -81,6 +83,8 @@ def _pickled(error: LedFxError) -> LedFxError:
         Unavailable("mDNS", "Network is unreachable"),
         SafeMode("bad json"),
         NameInUse("preset", "calm", "Calm", loc=NAME_IN_BODY),
+        AddressInUse("Both use 192.0.2.7", "device", "strip"),
+        InUse("Taken", "venue", "stage", loc=NAME_IN_BODY),
     ],
 )
 @pytest.mark.parametrize("clone", [copy.copy, _pickled])

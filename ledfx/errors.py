@@ -51,6 +51,26 @@ class Conflict(LedFxError):
     title: ClassVar[str] = "Conflict"
 
 
+class InUse(Conflict):
+    """Only one can have what was asked for, and the {kind} holder_id has it.
+    The detail names it for people."""
+
+    def __init__(
+        self,
+        detail: str,
+        kind: str,
+        holder_id: str,
+        *,
+        loc: tuple[str | int, ...] = (),
+    ) -> None:
+        super().__init__(detail, loc=loc)
+        self.kind = kind
+        self.holder_id = holder_id
+
+    def __reduce__(self):
+        return type(self), (self.detail, self.kind, self.holder_id), self.__dict__
+
+
 class Invalid(LedFxError):
     status: ClassVar[int] = 422
     problem: ClassVar[str] = "validation"
@@ -112,7 +132,7 @@ class RefusedConfig(Invalid, ValueError):
         self.bad_answer = bad_answer
 
 
-class AddressInUse(Conflict, ValueError):
+class AddressInUse(InUse, ValueError):
     """Another device already gets data where this one would."""
 
 

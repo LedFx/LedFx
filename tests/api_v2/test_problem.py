@@ -11,6 +11,7 @@ from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.core.problem import (
     MAX_PROBLEM_ERRORS,
     PROBLEM_PREFIX,
+    InUseBy,
     Problem,
     ProblemDetailError,
     ProblemError,
@@ -23,6 +24,7 @@ from ledfx.api.v2.core.problem import (
 )
 from ledfx.errors import (
     Conflict,
+    InUse,
     Invalid,
     LedFxError,
     NotFound,
@@ -89,6 +91,14 @@ def test_invalid_with_a_loc_names_it_in_errors() -> None:
     assert problem.errors == [
         ProblemDetailError(loc=["body", "name"], msg="Too long", type="validation")
     ]
+
+
+def test_what_is_in_use_names_its_holder() -> None:
+    error = InUse("Taken", "venue", "stage")
+    problem = problem_for(error, "req-1")
+    assert (problem.status, problem.detail) == (409, "Taken")
+    assert problem.in_use_by == InUseBy(kind="venue", id="stage")
+    assert problem_for(Conflict("Busy"), "req-1").in_use_by is None
 
 
 def test_validation_problem_is_422_with_pydantic_errors_and_no_input() -> None:

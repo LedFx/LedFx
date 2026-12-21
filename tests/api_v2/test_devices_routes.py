@@ -425,26 +425,34 @@ async def test_add_refuses_a_bad_body(
 
 
 @pytest.mark.parametrize(
-    ("type_id", "config", "holder"),
+    ("type_id", "config", "holder", "holder_id"),
     [
-        ("ddp", {"name": "New", "ip_address": STRIP_ADDRESS}, "Strip"),
+        ("ddp", {"name": "New", "ip_address": STRIP_ADDRESS}, "Strip", STRIP),
         (
             "e131",
             {"name": "New", "transmission": "multicast", "universe": 3},
             "Tree",
+            TREE,
         ),
-        ("dummy", {"name": "strip"}, "Strip"),
+        ("dummy", {"name": "strip"}, "Strip", STRIP),
         # A virtual's name.
-        ("dummy", {"name": "Shelf"}, "Shelf"),
+        ("dummy", {"name": "Shelf"}, "Shelf", SHELF),
     ],
 )
 async def test_what_another_has_is_a_conflict_that_names_it(
-    v2_client: Client, type_id: str, config: dict[str, object], holder: str
+    v2_client: Client,
+    type_id: str,
+    config: dict[str, object],
+    holder: str,
+    holder_id: str,
 ) -> None:
     core = core_of(v2_client)
     before = core.config.model_dump()
     resp = await v2_client.post(D, json={"type": type_id, "config": config})
-    assert holder in (await expect_problem(resp, 409, "conflict"))["detail"]
+    problem = await expect_problem(resp, 409, "conflict")
+    assert holder in problem["detail"]
+    kind = "virtual" if holder_id == SHELF else "device"
+    assert problem["in_use_by"] == {"kind": kind, "id": holder_id}
     assert core.config.model_dump() == before
 
 
@@ -669,14 +677,23 @@ async def test_a_refused_patch_changes_nothing(
 
 
 @pytest.mark.parametrize(
-    ("device_id", "config", "holder"),
-    [(DESK, {"name": "strip"}, "Strip"), (ARCH, {"universe": 1}, "Tree")],
+    ("device_id", "config", "holder", "holder_id"),
+    [
+        (DESK, {"name": "strip"}, "Strip", STRIP),
+        (ARCH, {"universe": 1}, "Tree", TREE),
+    ],
 )
 async def test_a_patch_to_what_another_has_is_a_conflict(
-    v2_client: Client, device_id: str, config: dict[str, object], holder: str
+    v2_client: Client,
+    device_id: str,
+    config: dict[str, object],
+    holder: str,
+    holder_id: str,
 ) -> None:
     resp = await v2_client.patch(f"{D}/{device_id}", json={"config": config})
-    assert holder in (await expect_problem(resp, 409, "conflict"))["detail"]
+    problem = await expect_problem(resp, 409, "conflict")
+    assert holder in problem["detail"]
+    assert problem["in_use_by"] == {"kind": "device", "id": holder_id}
 
 
 async def test_a_stored_setting_beyond_the_bounds_is_kept(v2_client: Client) -> None:

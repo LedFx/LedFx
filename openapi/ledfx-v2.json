@@ -19452,6 +19452,26 @@
         "title": "Highlight",
         "type": "object"
       },
+      "InUseBy": {
+        "description": "What has the thing that only one can have.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What it is, such as \"device\" or \"virtual\"",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "InUseBy",
+        "type": "object"
+      },
       "IntegrationSchema": {
         "properties": {
           "beta": {
@@ -21356,6 +21376,18 @@
             ],
             "default": null,
             "title": "Errors"
+          },
+          "in_use_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InUseBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "In a 409 for something that is in use, such as a name or an address: what uses it"
           },
           "instance": {
             "title": "Instance",

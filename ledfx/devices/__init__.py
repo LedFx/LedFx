@@ -1946,7 +1946,7 @@ class DeviceManager(RegistryLoader[Device]):
                     f"existing device {existing_device.name}"
                 )
                 _LOGGER.info(msg)
-                raise AddressInUse(msg)
+                raise AddressInUse(msg, "device", existing_device.id)
 
     def _log_shared_multicast_universes(self) -> None:
         """Warn about multicast devices that send to the same universes. Only
@@ -1989,7 +1989,7 @@ class DeviceManager(RegistryLoader[Device]):
         # No test explicitly approved coexistence - reject by default
         msg = f"Ignoring {new_config.get('ip_address', 'unknown')}: Shares IP with existing device {pre_device.name} and no coexistence rule matched"
         _LOGGER.info(msg)
-        raise AddressInUse(msg)
+        raise AddressInUse(msg, "device", pre_device.id)
 
     def is_wled_duplicate(self, new_type, new_config, pre_device):
         """
@@ -1999,7 +1999,7 @@ class DeviceManager(RegistryLoader[Device]):
         if new_type == "wled" and pre_device.type == "wled":
             msg = f"Ignoring {new_config['ip_address']}: WLED device already exists as {pre_device.name}"
             _LOGGER.info(msg)
-            raise AddressInUse(msg)
+            raise AddressInUse(msg, "device", pre_device.id)
         return False
 
     def is_universe_separated(self, new_type, new_config, pre_device):
@@ -2014,7 +2014,7 @@ class DeviceManager(RegistryLoader[Device]):
                 target = new_config.get("ip_address") or "multicast"
                 msg = f"Ignoring {target}: Shares IP and port {new_config.get('port', DEFAULT_PORT)} and starting universe with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -2026,7 +2026,7 @@ class DeviceManager(RegistryLoader[Device]):
             if new_config["openrgb_id"] == pre_device.config.openrgb_id:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and OpenRGB ID with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -2042,7 +2042,7 @@ class DeviceManager(RegistryLoader[Device]):
             ):
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP, Port, Path and starting address with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -2058,7 +2058,7 @@ class DeviceManager(RegistryLoader[Device]):
             ):
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP, port {new_config['port']} and destination_id with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -2070,7 +2070,7 @@ class DeviceManager(RegistryLoader[Device]):
             if new_config["group_name"] == pre_device.config.group_name:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and group_name with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -2094,6 +2094,6 @@ class DeviceManager(RegistryLoader[Device]):
             if new_port == pre_port:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and port with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
