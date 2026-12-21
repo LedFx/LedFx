@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from ledfx.events import PlaylistStoppedEvent
-from ledfx.playlists import PlaylistManager
+from ledfx.playlists import PlaylistManager, PlaylistRecoveryCheckpoint
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 pytestmark = pytest.mark.asyncio
@@ -292,6 +292,42 @@ async def test_a_restore_follows_what_changed_meanwhile(
     state = await player.state()
     assert (state["scenes"], state["scene_id"]) == (["s4", "s2", "s1"], "s2")
     assert (player.activated(), await player.seconds_left()) == ([], 40)
+
+
+async def test_a_restore_follows_settings_that_changed_meanwhile(
+    player: Player,
+) -> None:
+    await player.change(items=[{"scene_id": "s1"}, {"scene_id": "s2"}])
+    await player.change(default_duration_ms=MINUTE)
+    await player.play("s2", mode="sequence", timing=JITTER)
+    assert await player.seconds_left() == 100
+    checkpoint = player.manager.recovery_checkpoint()
+    await player.manager.pause()
+    timing = {"jitter": {"enabled": True, "factor_min": 1, "factor_max": 1}}
+    await player.change(mode="shuffle", timing=timing, default_duration_ms=3 * MINUTE)
+    assert await player.manager.restore_checkpoint(checkpoint)
+    await asyncio.sleep(0)
+    state = await player.state()
+    assert (state["mode"], state["index"], state["scene_id"]) == ("shuffle", 0, "s2")
+    assert await player.seconds_left() == 160
+
+
+@pytest.mark.parametrize(
+    "refused",
+    [
+        {"playlist": {"id": "a"}},
+        {"runtime_items": [{"scene_id": "s1", "duration_ms": 1}]},
+    ],
+)
+async def test_a_checkpoint_that_is_refused_disturbs_nothing(
+    player: Player, refused: PlaylistRecoveryCheckpoint
+) -> None:
+    """One of a version with other rules, say."""
+    await player.play("s2")
+    checkpoint = player.manager.recovery_checkpoint()
+    assert not await player.manager.restore_checkpoint({**checkpoint, **refused})
+    assert (await player.playing(), player.events()) == ("s2", [])
+    assert len(asyncio.all_tasks()) == 2  # this test and the runner
 
 
 @pytest.mark.parametrize("paused", [False, True])

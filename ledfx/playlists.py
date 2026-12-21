@@ -15,6 +15,8 @@ import time
 from contextlib import nullcontext
 from typing import TypedDict
 
+from pydantic import ValidationError
+
 from ledfx.configuration.fields import EnumSource, LiveIds, PlaylistIdStr, SceneIdStr
 from ledfx.configuration.models import Playlist, PlaylistItem, replace_model
 from ledfx.errors import SafeMode, ensure_writable
@@ -897,7 +899,21 @@ class PlaylistManager:
         if not isinstance(items, list) or not items:
             _LOGGER.warning("Cannot restore playlist %s without runtime items", pid)
             return False
+        stored = self._core.config.playlists[pid]
+        # A checkpoint of an older version doesn't have the playlist.
+        checkpointed = checkpoint.get("playlist")
+        try:
+            playing = Playlist.model_validate(checkpointed) if checkpointed else stored
+            for item in items:
+                PlaylistItem.model_validate(item)
+        except ValidationError as err:
+            _LOGGER.warning("Cannot restore playlist %s as it was: %s", pid, err)
+            return False
         await self._stop()
+        if pid not in self._playlists:
+            # Deleted while the one before it stopped.
+            return False
+        stored = self._core.config.playlists[pid]
         self._runtime_items = items
         self._mode_override = checkpoint.get("mode_override")
         self._timing_override = checkpoint.get("timing_override")
@@ -923,10 +939,6 @@ class PlaylistManager:
             self._pause_event.clear()
         else:
             self._pause_event.set()
-        stored = self._core.config.playlists[pid]
-        # A checkpoint of an older version doesn't have the playlist.
-        checkpointed = checkpoint.get("playlist")
-        playing = Playlist.model_validate(checkpointed) if checkpointed else stored
         self._playing = playing
         items_now = self._items_to_follow(playing, stored)
         goes_on = True
