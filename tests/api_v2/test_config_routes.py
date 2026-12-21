@@ -11,10 +11,14 @@ from ledfx.api.v2.models.config import ConfigUpdate
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.configuration.store import ConfigStore
-from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from tests.api_v2.conftest import ServeCore
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
-from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
+from tests.test_utilities.fake_ledfx import (
+    fake_ledfx,
+    give_audio_source,
+    give_real_store,
+)
 from tests.test_utilities.virtuals_core import enter_safe_mode
 
 CONFIG = "/api/v2/config"
@@ -108,6 +112,29 @@ async def test_patch_says_when_a_restart_is_needed_and_does_not_restart(
     assert await patch({"port": 7777}) is True
     assert await patch({"port": 8888}) is False  # what LedFx runs with
     core_of(v2_client).loop.call_soon_threadsafe.assert_not_called()
+
+
+async def test_new_melbank_settings_bring_the_stored_melbanks_into_use(
+    v2_client: Client,
+) -> None:
+    """They rebuild the melbanks, from the stored melbank_collection."""
+    give_audio_source(core_of(v2_client), MagicMock(spec=AudioAnalysisSource))
+
+    async def patch(changes: dict[str, object]) -> bool:
+        resp = await v2_client.patch(CONFIG, json=changes)
+        assert resp.status == 200, await resp.text()
+        return (await resp.json())["restart_required"]
+
+    config = {"min_frequency": 20, "max_frequency": 15000}
+    three = [{"id": name, "config": config} for name in ("bass", "mids", "highs")]
+    assert await patch({"melbank_collection": three}) is True
+    assert await patch({"port": 9999, "melbanks": {"samples": 30}}) is True  # the port
+    assert await patch({"port": 8888}) is False
+    assert await patch({"melbank_collection": []}) is True  # the three still run
+    assert (
+        await patch({"melbank_collection": three[::-1], "melbanks": {"samples": 24}})
+        is False
+    )
 
 
 @pytest.mark.parametrize(

@@ -189,6 +189,9 @@ class Settings:
             raise
         for name in changed & RESTART_FIELDS:
             self._runs_with.setdefault(name, previous[name])
+        if melbanks:
+            # The melbanks were built again, from the stored melbank_collection.
+            self._runs_with.pop("melbank_collection", None)
         # After the event: a listener that fails undoes the update.
         self._ledfx.config_store.request_save()
         return changed
