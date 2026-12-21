@@ -267,9 +267,8 @@ SCENARIOS: dict[str, list[Step]] = {
         ("PUT", P, Raw("{not json")),
         ("PUT", P, []),
     ],
-    # A playlist that is playing keeps the items it started with. The new timing
-    # and default duration count from the next item, the new mode from the next
-    # round; the state shows the new timing and mode at once.
+    # A change to a playlist that is playing counts at once. Its scene is gone
+    # from the list, so the next one starts.
     "replace_while_playing": [
         do("start", id="day"),
         (
@@ -332,6 +331,11 @@ def backwards(population: Sequence[int], k: int) -> list[int]:
     return list(reversed(population))
 
 
+def first_place(first: int, _last: int) -> int:
+    """Stands in for random.randint."""
+    return first
+
+
 @pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     clock = Clock()
@@ -339,6 +343,10 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     monkeypatch.setattr(
         "ledfx.playlists.random",
         SimpleNamespace(sample=backwards, uniform=random.uniform),
+    )
+    monkeypatch.setattr(
+        "ledfx.playlist_order.random",
+        SimpleNamespace(sample=backwards, randint=first_place),
     )
     return clock
 

@@ -47,7 +47,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 0, \"paused\": false, \"order\": [0, 1, 2], \"scenes\": [\"dawn\", \"noon\", \"dusk\"], \"scene_id\": \"dawn\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"mode\": \"shuffle\", \"effective_duration_ms\": 60000, \"remaining_ms\": 59500}}}"
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 0, \"paused\": false, \"order\": [0], \"scenes\": [\"dusk\"], \"scene_id\": \"dusk\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"mode\": \"shuffle\", \"effective_duration_ms\": 600000, \"remaining_ms\": 599750}}}"
   },
   {
     "request": [
@@ -69,7 +69,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 1, \"paused\": false, \"order\": [0, 1, 2], \"scenes\": [\"dawn\", \"noon\", \"dusk\"], \"scene_id\": \"noon\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"mode\": \"shuffle\", \"effective_duration_ms\": 480000, \"remaining_ms\": 479750}}}"
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 0, \"paused\": false, \"order\": [0], \"scenes\": [\"dusk\"], \"scene_id\": \"dusk\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"mode\": \"shuffle\", \"effective_duration_ms\": 600000, \"remaining_ms\": 599250}}}"
   },
   {
     "request": [
@@ -102,7 +102,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 0, \"paused\": false, \"order\": [2, 1, 0], \"scenes\": [\"dusk\", \"noon\", \"dawn\"], \"scene_id\": \"dusk\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"mode\": \"shuffle\", \"effective_duration_ms\": 360000, \"remaining_ms\": 359750}}}"
+    "body": "{\"status\": \"success\", \"data\": {\"state\": {\"active_playlist\": \"day\", \"index\": 0, \"paused\": false, \"order\": [0], \"scenes\": [\"dusk\"], \"scene_id\": \"dusk\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"mode\": \"shuffle\", \"effective_duration_ms\": 600000, \"remaining_ms\": 598500}}}"
   },
   {
     "request": [
