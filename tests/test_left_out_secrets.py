@@ -378,10 +378,18 @@ def test_the_export_keeps_an_address_without_a_login(address: str | None) -> Non
 
 
 @pytest.mark.parametrize(
-    "address",
-    ["broker.local?token=hunter2", "broker.local/hunter2", "broker.local#hunter2"],
+    ("address", "host"),
+    [
+        ("broker.local?token=hunter2", "broker.local"),
+        ("broker.local/hunter2", "broker.local"),
+        ("broker.local#hunter2", "broker.local"),
+        ("[fe80::1%eth0]?token=hunter2", "fe80::1%eth0"),
+        ("fe80::1%eth0?token=hunter2", ""),
+    ],
 )
-def test_the_export_has_the_host_alone_of_an_address_with_more(address: str) -> None:
+def test_the_export_has_the_host_alone_of_an_address_with_more(
+    address: str, host: str
+) -> None:
     """A token can be anywhere after the host."""
     file = exported(a_config(entry("mqtt", name="M", ip_address=address)))
 
@@ -389,7 +397,7 @@ def test_the_export_has_the_host_alone_of_an_address_with_more(address: str) -> 
         {
             "id": "my-mqtt",
             "type": "mqtt",
-            "config": {"name": "M", "ip_address": "broker.local"},
+            "config": {"name": "M", "ip_address": host},
             "secrets_left_out": ["ip_address"],
         }
     ]

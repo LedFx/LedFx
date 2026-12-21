@@ -77,13 +77,24 @@ _HOST_NAME = re.compile(r"[\w.-]+")
 _IN_BRACKETS = re.compile(r"\[([^\]]+)\](?::[0-9]+)?")
 
 
+def _ip_address(text: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """text as an IP address, or None. Python takes any text as the scope of an
+    IPv6 address, as in "fe80::1%eth0?token=x": it must be the name of a network
+    interface."""
+    try:
+        address = ipaddress.ip_address(text)
+    except ValueError:
+        return None
+    scope = getattr(address, "scope_id", None)
+    if scope is not None and not _HOST_NAME.fullmatch(scope):
+        return None
+    return address
+
+
 def is_host(address: str) -> bool:
     """Whether address is a host name or an IP address, and nothing else."""
-    try:
-        ipaddress.ip_address(address)
+    if _ip_address(address) is not None:
         return True
-    except ValueError:
-        pass
     try:
         address.encode("idna")  # raises for a part that is empty or too long
     except UnicodeError:
@@ -96,10 +107,8 @@ def host_for_people(address: str) -> str | None:
     whole URL with a login. None when what looks like the host may be a part of
     the login, as in "me:secret"."""
     text = address.strip()
-    try:
-        return str(ipaddress.ip_address(text))
-    except ValueError:
-        pass
+    if (ip_address := _ip_address(text)) is not None:
+        return str(ip_address)
     try:
         parsed = urllib.parse.urlsplit(text if "://" in text else f"//{text}")
     except ValueError:
@@ -109,10 +118,8 @@ def host_for_people(address: str) -> str | None:
     after_login = parsed.netloc.rpartition("@")[2]
     in_brackets = _IN_BRACKETS.fullmatch(after_login)
     if in_brackets:
-        try:
-            return str(ipaddress.ip_address(in_brackets[1]))
-        except ValueError:
-            return None
+        ip_address = _ip_address(in_brackets[1])
+        return None if ip_address is None else str(ip_address)
     host, _, port = after_login.partition(":")
     if port and not re.fullmatch("[0-9]+", port):
         return None
