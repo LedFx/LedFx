@@ -1195,12 +1195,30 @@ def image_from_url(
     for an address or a file that LedFx doesn't take, and NotReady when the
     server doesn't give it.
     """
-    shown = url_for_log(url)
     if _image_cache and not force_refresh:
         cached = _cached_image(_image_cache, url)
         if cached is not None:
             return cached
 
+    image, _stored = _download(url, timeout)
+    return image
+
+
+def download_into_cache(url: str, *, timeout: float) -> ImageFile.ImageFile:
+    """The picture at an http(s) URL, downloaded again in place of the cached
+    one. Raises as image_from_url() does, and NotReady when the cache can't
+    store it, so that the old one stays."""
+    image, stored = _download(url, timeout)
+    if not stored:
+        image.close()
+        raise NotReady(f"LedFx could not store {url_for_log(url)}")
+    return image
+
+
+def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
+    """The picture at an http(s) URL, downloaded and checked, and whether the
+    cache stored it."""
+    shown = url_for_log(url)
     if not is_allowed_image_extension(url):
         _LOGGER.warning("URL has invalid image extension: %s", shown)
         raise Invalid(f"LedFx doesn't take pictures of this type: {shown}")
@@ -1249,16 +1267,14 @@ def image_from_url(
         _LOGGER.warning("Invalid PIL format or dimensions: %s", shown)
         raise Invalid(f"LedFx doesn't take this picture's format or size: {shown}")
 
-    if _image_cache:
-        content_type = headers.get("Content-Type", "image/jpeg")
-        _image_cache.put(
-            url,
-            data,
-            content_type.split(";")[0].strip().lower(),
-            headers.get("ETag"),
-            headers.get("Last-Modified"),
-        )
-    return _with_frame_count(image)
+    stored = _image_cache is not None and _image_cache.put(
+        url,
+        data,
+        headers.get("Content-Type", "image/jpeg").split(";")[0].strip().lower(),
+        headers.get("ETag"),
+        headers.get("Last-Modified"),
+    )
+    return _with_frame_count(image), stored
 
 
 def _cached_image(cache: ImageCache, url: str) -> ImageFile.ImageFile | None:

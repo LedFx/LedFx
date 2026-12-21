@@ -261,6 +261,124 @@
         "title": "ArtworkGradients",
         "type": "object"
       },
+      "Asset": {
+        "description": "A picture of the user's or a built-in one. One that LedFx can't read has no\nwidth, height and format.",
+        "properties": {
+          "animated": {
+            "title": "Animated",
+            "type": "boolean"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Such as `PNG` or `GIF`.",
+            "title": "Format"
+          },
+          "frame_count": {
+            "title": "Frame Count",
+            "type": "integer"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "modified_at": {
+            "format": "date-time",
+            "title": "Modified At",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "user",
+              "builtin"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "src": {
+            "description": "What the other routes and effect settings take.",
+            "title": "Src",
+            "type": "string"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "src",
+          "source",
+          "path",
+          "size_bytes",
+          "modified_at",
+          "width",
+          "height",
+          "format",
+          "frame_count",
+          "animated"
+        ],
+        "title": "Asset",
+        "type": "object"
+      },
+      "AssetUpload": {
+        "additionalProperties": false,
+        "description": "POST /assets: a form with a picture.",
+        "properties": {
+          "file": {
+            "description": "The picture, up to 10 MB.",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "Replace the picture that has this path.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Where it is in the user's assets, for example `icons/led.png`.",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "file"
+        ],
+        "title": "AssetUpload",
+        "type": "object"
+      },
       "AudioDevice": {
         "description": "An audio input. host_api is the system's audio interface that lists it,\nsuch as \"ALSA\" or \"Windows WASAPI\", and null for the other kinds: a browser\nthat sends its audio (web), a Sendspin server and a Snapcast server.",
         "properties": {
@@ -804,6 +922,93 @@
           }
         },
         "title": "AudioSettingsUpdate",
+        "type": "object"
+      },
+      "CachedPicture": {
+        "description": "A picture from the web, as LedFx keeps it.",
+        "properties": {
+          "animated": {
+            "title": "Animated",
+            "type": "boolean"
+          },
+          "cached_at": {
+            "format": "date-time",
+            "title": "Cached At",
+            "type": "string"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "frame_count": {
+            "title": "Frame Count",
+            "type": "integer"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "title": "Last Used At",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "use_count": {
+            "title": "Use Count",
+            "type": "integer"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "url",
+          "cached_at",
+          "last_used_at",
+          "use_count",
+          "size_bytes",
+          "content_type",
+          "width",
+          "height",
+          "format",
+          "frame_count",
+          "animated"
+        ],
+        "title": "CachedPicture",
         "type": "object"
       },
       "Calibration": {
@@ -21137,6 +21342,46 @@
         "title": "Highlight",
         "type": "object"
       },
+      "ImageCacheState": {
+        "description": "What LedFx keeps of pictures: those from the web, and thumbnails. Over a\nlimit, those that were not used for longest go.",
+        "properties": {
+          "count": {
+            "description": "Of the pictures and all thumbnails.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "max_count": {
+            "title": "Max Count",
+            "type": "integer"
+          },
+          "max_size_bytes": {
+            "title": "Max Size Bytes",
+            "type": "integer"
+          },
+          "pictures": {
+            "description": "Those from the web, the most used first.",
+            "items": {
+              "$ref": "#/components/schemas/CachedPicture"
+            },
+            "title": "Pictures",
+            "type": "array"
+          },
+          "size_bytes": {
+            "description": "Of the pictures and all thumbnails.",
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size_bytes",
+          "max_size_bytes",
+          "count",
+          "max_count",
+          "pictures"
+        ],
+        "title": "ImageCacheState",
+        "type": "object"
+      },
       "InUseBy": {
         "description": "What has the thing that only one can have.",
         "properties": {
@@ -23669,6 +23914,70 @@
         "title": "Oneshot",
         "type": "object"
       },
+      "PictureColors": {
+        "description": "Gradients made of a picture's colours, as CSS linear-gradients, which is\nwhat gradient settings take.",
+        "properties": {
+          "background_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour that most of the picture has, as `#rrggbb`.",
+            "title": "Background Color"
+          },
+          "led_max": {
+            "description": "The strongest and brightest colours.",
+            "title": "Led Max",
+            "type": "string"
+          },
+          "led_punchy": {
+            "description": "Stronger colours.",
+            "title": "Led Punchy",
+            "type": "string"
+          },
+          "led_safe": {
+            "description": "The colours as they are in the picture.",
+            "title": "Led Safe",
+            "type": "string"
+          }
+        },
+        "required": [
+          "led_safe",
+          "led_punchy",
+          "led_max",
+          "background_color"
+        ],
+        "title": "PictureColors",
+        "type": "object"
+      },
+      "PictureFrames": {
+        "description": "The first frames of a picture.",
+        "properties": {
+          "frame_count": {
+            "description": "How many the picture has in all.",
+            "title": "Frame Count",
+            "type": "integer"
+          },
+          "frames": {
+            "description": "Each a JPEG, in base64.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Frames",
+            "type": "array"
+          }
+        },
+        "required": [
+          "frame_count",
+          "frames"
+        ],
+        "title": "PictureFrames",
+        "type": "object"
+      },
       "Ping": {
         "description": "How a device answered a few pings. The times are null when it answered\nnone.",
         "properties": {
@@ -24426,6 +24735,24 @@
           "type"
         ],
         "title": "ProblemDetailError",
+        "type": "object"
+      },
+      "RefreshPicture": {
+        "additionalProperties": false,
+        "description": "POST /image-cache/refresh: the picture to download again.",
+        "properties": {
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "pattern": "^https?://",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "RefreshPicture",
         "type": "object"
       },
       "Release": {
@@ -28631,6 +28958,278 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v2/assets": {
+      "delete": {
+        "description": "LedFx doesn't check whether something uses it: effects that show the picture\nlose it, and so do presets and scenes with such an effect. A folder that this\nleaves empty goes too. The built-in pictures can't be deleted.",
+        "operationId": "delete_asset",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Delete a picture of the user's.",
+        "tags": [
+          "images"
+        ]
+      },
+      "get": {
+        "description": "With source only those. A picture's colours are not in the list: read them\nwith /images/gradients.",
+        "operationId": "list_assets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "user",
+                    "builtin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Asset"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the pictures LedFx has: the user's, then the built-in ones.",
+        "tags": [
+          "images"
+        ]
+      },
+      "post": {
+        "description": "It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in\nthe path are made. 409 when there is a picture with this path: send\n`overwrite=true` to replace it. Effects that use it show the new one when they\nstart again.",
+        "operationId": "upload_asset",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Store a picture in the user's assets.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
     "/api/v2/asyncapi.json": {
       "get": {
         "description": "The ETag is the sha256 of the body. Send it back in If-None-Match to get\na 304 while the API is unchanged.",
@@ -31986,6 +32585,646 @@
         "summary": "Change the name or the value of a saved gradient.",
         "tags": [
           "palette"
+        ]
+      }
+    },
+    "/api/v2/image-cache": {
+      "delete": {
+        "description": "204 whether or not it was cached. LedFx downloads a picture again when\nsomething needs it.",
+        "operationId": "clear_image_cache",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "url",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "minLength": 1,
+                  "pattern": "^https?://",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Empty the cache, or with url drop that picture and its thumbnails.",
+        "tags": [
+          "images"
+        ]
+      },
+      "get": {
+        "operationId": "get_image_cache",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageCacheState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get what LedFx keeps of pictures from the web, and of thumbnails.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/image-cache/refresh": {
+      "post": {
+        "description": "Its thumbnails are made again when they are asked for. 503 when the download\nfails; the picture that LedFx had stays then.",
+        "operationId": "refresh_cached_image",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshPicture"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CachedPicture"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Download a picture again, because it has changed on the web.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/images/content": {
+      "get": {
+        "description": "503 when it is on the web and isn't there within 10 seconds.",
+        "operationId": "get_image",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "src",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {}
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get a picture as it is stored.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/images/frames": {
+      "get": {
+        "description": "Frames that are larger than size_px are made smaller. 503 when it takes longer\nthan 10 seconds: ask for fewer or smaller ones.",
+        "operationId": "list_image_frames",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "src",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size_px",
+            "required": false,
+            "schema": {
+              "default": 128,
+              "maximum": 512,
+              "minimum": 16,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_frames",
+            "required": false,
+            "schema": {
+              "default": 1000,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureFrames"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List the frames of an animated picture, from the first.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/images/gradients": {
+      "get": {
+        "operationId": "get_image_gradients",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "src",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureColors"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get gradients made of a picture's colours.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/images/thumbnail": {
+      "get": {
+        "description": "size_px is its width, its height, or the longer of the two (`max`). It is a\nPNG, or a WebP when the picture is animated; with animated=false a PNG of the\nfirst frame.",
+        "operationId": "get_image_thumbnail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "src",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size_px",
+            "required": false,
+            "schema": {
+              "default": 128,
+              "maximum": 512,
+              "minimum": 16,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dimension",
+            "required": false,
+            "schema": {
+              "default": "max",
+              "enum": [
+                "max",
+                "width",
+                "height"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "animated",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {}
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get a small copy of a picture.",
+        "tags": [
+          "images"
         ]
       }
     },
@@ -42719,6 +43958,9 @@
     },
     {
       "name": "discovery"
+    },
+    {
+      "name": "images"
     },
     {
       "name": "integrations"

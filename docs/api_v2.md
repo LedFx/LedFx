@@ -128,6 +128,27 @@ LedFx's own settings:
 | `POST /config/import` | Replace the whole config with an exported file, and restart LedFx |
 | `POST /config/reset` | Back to the defaults, without devices, virtuals or scenes, and restart LedFx |
 
+Pictures:
+
+| Method and path | What it does |
+|---|---|
+| `GET /assets` | List the user's pictures and the built-in ones, or with `?source=user` or `?source=builtin` only those |
+| `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. 409 when the path is taken; the part `overwrite=true` replaces that picture |
+| `DELETE /assets?path=` | Delete a picture of the user's. Effects that use it lose it |
+| `GET /images/content?src=` | The picture as it is stored |
+| `GET /images/thumbnail?src=` | A small copy, `size_px` (128) at its longer side; `dimension` and `animated` change that |
+| `GET /images/frames?src=` | The frames of an animated picture as JPEGs in base64, at most `max_frames`, made smaller than `size_px` (128) |
+| `GET /images/gradients?src=` | Gradients made of the picture's colours |
+| `GET /image-cache` | What LedFx keeps of pictures from the web, and of thumbnails |
+| `DELETE /image-cache` | Empty the cache, or with `?url=` drop one picture and its thumbnails |
+| `POST /image-cache/refresh` | Download a picture again (`{"url": "https://…"}`) |
+
+A `src` is a path in the user's assets (`icons/led.png`), a built-in picture
+(`builtin://skull.gif`) or an http(s) URL. Listed pictures have one, and the
+effect settings for pictures take the same. LedFx downloads a URL once and keeps
+the picture. It answers 503 when that, or making what was asked for, takes longer
+than 10 seconds.
+
 Discovery and jobs:
 
 | Method and path | What it does |
@@ -562,16 +583,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/assets` | `GET /assets` |
-| `POST /api/assets` | `POST /assets` |
-| `DELETE /api/assets` | `DELETE /assets` |
-| `GET /api/assets_fixed` | `GET /assets` |
-| `GET /api/assets/download` | `GET /images/content` |
-| `GET /api/assets/thumbnail` | `GET /images/thumbnail` |
-| `POST /api/get_gif_frames` | `GET /images/frames` |
-| `GET /api/cache/images` | `GET /image-cache` |
-| `DELETE /api/cache/images` | `DELETE /image-cache` |
-| `POST /api/cache/images/refresh` | `POST /image-cache/refresh` |
 | `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
 | `POST /api/find_lifx` | `POST /discovery/lifx` |
 | `GET /api/find_openrgb` | `POST /discovery/openrgb` |
@@ -660,6 +671,16 @@ than one call. The options of a call can differ.
 | `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PUT /integrations/{integration_id}/mappings/{mapping_id}` |
 | `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
 | `PUT /api/integrations/dmx_input/{integration_id}/pause` | `PATCH /integrations/{integration_id}` |
+| `GET /api/assets` | `GET /assets` |
+| `POST /api/assets` | `POST /assets` |
+| `DELETE /api/assets` | `DELETE /assets` |
+| `GET /api/assets_fixed` | `GET /assets` |
+| `GET /api/assets/download` | `GET /images/content` |
+| `GET /api/assets/thumbnail` | `GET /images/thumbnail` |
+| `POST /api/get_gif_frames` | `GET /images/frames` |
+| `GET /api/cache/images` | `GET /image-cache` |
+| `DELETE /api/cache/images` | `DELETE /image-cache` |
+| `POST /api/cache/images/refresh` | `POST /image-cache/refresh` |
 | `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/info` | `GET /system` |
