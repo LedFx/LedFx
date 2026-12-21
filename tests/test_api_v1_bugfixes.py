@@ -40,6 +40,7 @@ from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
 from ledfx.presets import ledfx_presets
 from ledfx.scenes import SceneManager
+from ledfx.updates import UpdateCheck
 from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_api_validation_responses import _call, _reason, _request
@@ -579,8 +580,8 @@ _URL = "https://example.com/a.gif"
             f"Failed to refresh URL: {_URL}. Image could not be downloaded.",
         ),
         (
-            "ledfx.api.check_for_updates.UpdateChecker.get_release_information",
-            False,
+            "ledfx.api.check_for_updates.check_for_update",
+            UpdateCheck("check_failed", None),
             CheckLedFxUpdatesEndPoint,
             "GET",
             None,
@@ -595,9 +596,7 @@ async def test_blocking_calls_run_off_the_loop(
     method: str,
     body: dict[str, object] | None,
     reason: str,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("IS_RELEASE", "true")
     blocking, threads = _record_thread(result)
     with (
         patch(target, blocking),
