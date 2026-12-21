@@ -4,13 +4,22 @@ what the worker then opened is closed, not left on."""
 import asyncio
 import threading
 from collections.abc import Callable
+from typing import TypeVar
 from unittest.mock import MagicMock, patch
 
+import numpy as np
+import xled
+
 from ledfx.devices import Device
+from ledfx.devices.launchpad import LaunchpadDevice, LaunchpadModel
+from ledfx.devices.launchpad_lib import LaunchpadBase
 from ledfx.devices.openrgb import OpenRGB, OpenRGBOutput
 from ledfx.devices.output_supervisor import OutputT
+from ledfx.devices.twinkly_squares import TwinklySquaresDevice
 from ledfx.devices.zengee import ZenggeDevice, ZenggeOutput
 from tests.test_utilities.device_context import device_context
+
+ConnectedT = TypeVar("ConnectedT")
 
 
 class HeldConnect:
@@ -20,8 +29,8 @@ class HeldConnect:
         self.entered = threading.Event()
         self.release = threading.Event()
 
-    def returning(self, output: OutputT) -> Callable[..., OutputT]:
-        def connect(*_: object) -> OutputT:
+    def returning(self, output: ConnectedT) -> Callable[..., ConnectedT]:
+        def connect(*_: object) -> ConnectedT:
             self.entered.set()
             assert self.release.wait(3), "the test did not release the connect"
             return output
@@ -63,3 +72,35 @@ async def test_an_openrgb_server_connected_too_late_is_disconnected() -> None:
     ):
         await cancel_while_opening(device, connect)
     client.disconnect.assert_called_once_with()
+
+
+async def test_a_launchpad_opened_too_late_is_closed() -> None:
+    config = {"name": "pad", "pixel_count": 81, "rows": 9}
+    device = LaunchpadDevice(
+        device_context(), LaunchpadDevice.Config.model_validate(config)
+    )
+    connect, pad = HeldConnect(), MagicMock(spec=LaunchpadBase)
+    model = LaunchpadModel("Launchpad X", "LPX", 1, pad)
+    with patch("ledfx.devices.launchpad.open_launchpad", connect.returning(model)):
+        await cancel_while_opening(device, connect)
+    pad.Close.assert_called_once_with()
+
+
+async def test_a_twinkly_switched_too_late_leaves_real_time_mode() -> None:
+    config = {"name": "squares", "ip_address": "127.0.0.1"}
+    device = TwinklySquaresDevice(
+        device_context(), TwinklySquaresDevice.Config.model_validate(config)
+    )
+    connect, controller = HeldConnect(), MagicMock(spec=xled.HighControlInterface)
+    corners = np.array([[-1, 0], [1, 0], [-1, 1], [1, 1]], dtype=np.float32)
+    with (
+        patch(
+            "ledfx.devices.twinkly_squares.read_led_coordinates", return_value=corners
+        ),
+        patch(
+            "ledfx.devices.twinkly_squares.start_real_time",
+            connect.returning(controller),
+        ),
+    ):
+        await cancel_while_opening(device, connect)
+    controller.set_mode.assert_called_once_with("movie")
