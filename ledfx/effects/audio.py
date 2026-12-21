@@ -305,26 +305,8 @@ class AudioInputSource:
         if core.stopping:
             return False
 
-        # Check if there's an active stream that needs to be stopped
-        # Use class lock to safely cache and clear the stream reference
-        stream_to_close = None
-        with AudioInputSource._class_lock:
-            was_active = AudioInputSource._audio_stream_active
-
-            if was_active:
-                _LOGGER.info("Stopping audio stream before device list refresh...")
-                # Cache and clear inside lock (atomic operation)
-                stream_to_close = AudioInputSource._stream
-                AudioInputSource._stream = None
-                AudioInputSource._audio_stream_active = False
-
-        # Close outside lock to avoid deadlock with audio callbacks
-        if stream_to_close:
-            try:
-                stream_to_close.stop()
-                stream_to_close.close()
-            except Exception as e:  # noqa: BLE001
-                _LOGGER.warning("Error closing stream during refresh: %s", e)
+        was_active = AudioInputSource._audio_stream_active
+        AudioInputSource.deactivate()
 
         if AudioInputSource.restart_portaudio(core):
             _LOGGER.info("Audio device list refreshed")
@@ -1188,7 +1170,10 @@ class AudioInputSource:
         )
         self.deactivate()
 
-    def deactivate(self):
+    @staticmethod
+    def deactivate() -> None:
+        """Close the stream, if one is open. A driver that fails to is logged:
+        its device may be gone."""
         # Stop the stream outside the lock to avoid deadlock with audio callback
         # The audio callback thread may be waiting to complete, and if it needs
         # any locks, holding the lock while calling stop() creates a circular wait
@@ -1200,9 +1185,17 @@ class AudioInputSource:
             AudioInputSource._audio_stream_active = False
 
         # Stop/close outside the lock
-        if stream_to_close:
+        if stream_to_close is None:
+            return
+        try:
             stream_to_close.stop()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("The audio stream did not stop: %s", err)
+        try:
             stream_to_close.close()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("The audio stream did not close: %s", err)
+        else:
             _LOGGER.info("Audio source closed.")
 
     def _should_always_keep_active(self):
