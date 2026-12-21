@@ -77,9 +77,11 @@ class _Connection(NetworkClient):
     def read(self) -> None:
         try:
             super().read()
-        except OSError:
-            raise
         except Exception as error:
+            # The library leaves it open for some errors.
+            self.stop_connection()
+            if isinstance(error, OSError):
+                raise
             # When an answer breaks off, the library releases its lock twice,
             # a RuntimeError. What it can't parse raises all sorts of errors.
             raise OpenRGBDisconnected(
@@ -110,6 +112,9 @@ class EndingOpenRGBClient(OpenRGBClient):
         self.name = name
         self.comms = _Connection(self._callback, address, port, name, protocol_version)
         self.update()
+        if None in self.devices:
+            self.disconnect()
+            raise OpenRGBDisconnected("the server left out one of its devices")
 
     @override
     def _callback(self, device: int, type: int, data: object) -> None:
