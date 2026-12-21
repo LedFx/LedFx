@@ -624,6 +624,7 @@ class DMXInput(Integration):
 
     @override
     def on_removed(self) -> None:
+        assert_loop_thread(self._ledfx.loop)
         # At once: while it stops, a virtual can leave a venue that it maps.
         with telling_what_dmx_maps(self._ledfx, deleted=self):
             pass  # it is gone already
