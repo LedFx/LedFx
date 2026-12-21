@@ -22,6 +22,7 @@ from ledfx.effects.audio import (
     SENDSPIN_SERVERS,
     SNAPCAST_SERVERS,
     AudioInputSource,
+    PortAudioDevice,
     PortAudioDevices,
 )
 from ledfx.events import (
@@ -324,10 +325,22 @@ def test_a_server_that_comes_back_ends_the_silence_it_left(
     observer.report_source_unknown.assert_called_once_with("snapcast_opened")
 
 
-def test_a_server_named_like_an_asio_driver_is_listed(streams: MagicMock) -> None:
+def test_a_server_named_like_an_asio_driver_is_listed(
+    streams: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    driver = PortAudioDevice(
+        name="ASIO4ALL v2", hostapi=0, max_input_channels=2, default_samplerate=48000
+    )
+    monkeypatch.setattr(
+        AudioInputSource,
+        "_portaudio_devices",
+        PortAudioDevices(hostapis=({"name": "ASIO"},), devices=(driver,)),
+    )
     core = make_core(always_on=False)
     core.snapcast_servers.add("Casio", {"host": "192.0.2.40"})
-    assert "SNAPCAST: casio" in AudioInputSource.input_devices().values()
+    names = AudioInputSource.input_devices().values()
+    assert "SNAPCAST: casio" in names
+    assert "ASIO: ASIO4ALL v2" not in names
 
 
 async def test_saving_the_same_settings_leaves_the_stream_alone(
