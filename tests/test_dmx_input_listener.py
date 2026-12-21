@@ -163,3 +163,19 @@ def test_the_first_sender_keeps_its_universe_until_it_is_silent(
     now[0] += 4
     integration._on_dmx("10.0.0.3", 0, bytes([2]))
     assert integration.get_live_dmx() == {"0": [2]}
+
+
+def test_a_second_sender_does_not_fill_the_log(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """One that walks through the universes, for 11 seconds."""
+    now = [1000.0]
+    monkeypatch.setattr("ledfx.integrations.dmx_input.time.monotonic", lambda: now[0])
+    integration = DMXInput(fake_ledfx(), DMXInput.Config(), False, [])
+    for _ in range(110):
+        for universe in range(100):
+            integration._on_dmx("10.0.0.2", universe, bytes([1]))
+            integration._on_dmx("10.0.0.3", universe, bytes([2]))
+        now[0] += 0.1
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 3

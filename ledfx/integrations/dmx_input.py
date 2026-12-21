@@ -32,6 +32,7 @@ a limit, and a second sender can't take over a universe that is in use.
 import asyncio
 import errno
 import logging
+import math
 import random
 import socket
 import struct
@@ -82,6 +83,10 @@ MAX_UNMAPPED_UNIVERSES = 64
 # Seconds a sender may be silent before another one can have its universe.
 # Art-Net repeats DMX that does not change at least every 4 seconds.
 SOURCE_TIMEOUT = 4.0
+
+# Seconds from one warning about a second sender to the next, for all universes
+# together: a stranger can send every one of them.
+SECOND_SENDER_WARNING_EVERY = 5.0
 
 # A DMX channel, from 1. 0 is no channel: its value is always 0.
 Channel = Annotated[int, Field(ge=0, le=DMX_CHANNELS)]
@@ -435,6 +440,7 @@ class DMXInput(Integration):
         self._update_task: asyncio.Task[None] | None = None
 
         self._streams: dict[int, _Stream] = {}  # by universe
+        self._warned_of_second_sender_at = -math.inf
         # The mapping that pressed the pad that is on, by venue id
         self._pad_owner: dict[str, _Mapping] = {}
 
@@ -554,8 +560,13 @@ class DMXInput(Integration):
             return
         if source != stream.source:
             if now - stream.heard_at < SOURCE_TIMEOUT:
-                if not stream.told_of_second_source:
+                last_warning = self._warned_of_second_sender_at
+                if (
+                    not stream.told_of_second_source
+                    and now - last_warning >= SECOND_SENDER_WARNING_EVERY
+                ):
                     stream.told_of_second_source = True
+                    self._warned_of_second_sender_at = now
                     _LOGGER.warning(
                         "%s: %s sends DMX for universe %s, which %s sends "
                         "already. LedFx follows the first one",
