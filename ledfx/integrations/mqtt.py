@@ -305,7 +305,10 @@ class MQTT(Integration):
         )
         topic: str = Field(
             "",
-            description="Description of this integration",
+            description="First part of the topics LedFx uses. With 'ledfx', it starts "
+            "the scene whose id is sent to ledfx/SCENE, and publishes to "
+            "ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start "
+            "with a slash: /SCENE",
             json_schema_extra={X_REQUIRED: True},
         )
         ip_address: str = Field(
