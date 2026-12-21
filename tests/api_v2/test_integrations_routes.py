@@ -175,6 +175,56 @@ async def test_a_secret_is_kept_until_it_is_sent(
     assert stored(v2_client, "broker").config["password"] == ""
 
 
+@pytest.mark.parametrize(
+    ("address", "shown"),
+    [(f"mqtt://me:{SECRET}@broker", "broker"), (f"me:{SECRET}", "")],
+)
+async def test_an_address_with_a_login_shows_its_host_alone(
+    v2_client: Client, address: str, shown: str
+) -> None:
+    """v1 stores one, and a change to something else keeps it."""
+    config = {"name": "Typed", "topic": "ledfx", "ip_address": address}
+    added = core_of(v2_client).integrations.add("mqtt", config)
+    integration = await get(v2_client, added.id)
+    assert integration["config"]["ip_address"] == shown
+    changed = await patch(v2_client, added.id, {"config": {"port": 1884}})
+    assert changed["config"]["ip_address"] == shown
+    assert stored(v2_client, added.id).config["ip_address"] == address
+
+
+@pytest.mark.parametrize(
+    "refused",
+    [
+        f"mqtt://me:{SECRET}@broker",
+        f"me:{SECRET}",
+        "broker:1883",
+        "mqtt://broker",
+        "[::1]",
+        " broker ",
+        "",
+    ],
+)
+async def test_an_address_is_a_host_alone(v2_client: Client, refused: str) -> None:
+    address = {"ip_address": refused}
+    new = {"type": "qlc", "config": {"name": "New", **address}}
+    for resp in (
+        await v2_client.post(URL, json=new),
+        await v2_client.patch(f"{URL}/broker", json={"config": address}),
+    ):
+        problem = await expect_problem(resp, 422, "validation")
+        assert [error["loc"] for error in problem["errors"]] == [
+            ["body", "config", "ip_address"]
+        ]
+        assert SECRET not in await resp.text()
+    assert "ip_address" not in stored(v2_client, "broker").config
+
+
+@pytest.mark.parametrize("host", ["küche_1.local", "192.0.2.7", "::1"])
+async def test_an_address_can_be_any_host(v2_client: Client, host: str) -> None:
+    changed = await patch(v2_client, "broker", {"config": {"ip_address": host}})
+    assert changed["config"]["ip_address"] == host
+
+
 # Adding
 
 

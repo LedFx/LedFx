@@ -257,6 +257,10 @@ Behaviour worth knowing:
   bridge's `username` and `clientkey`, an MQTT `password`). `secrets_set` on a
   device or an integration names those that have a value. A `PATCH` without the
   setting keeps its value; `null` or `""` clears it.
+- An integration's `ip_address` is a host name or an IP address, and nothing
+  else: one with a port, a scheme or a login is a 422. v1 stores such an address;
+  v2 shows its host, or `""` when LedFx can't tell the host from a login. It
+  stays until it is changed, so send only the settings that you change.
 - An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
   until it is changed.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`

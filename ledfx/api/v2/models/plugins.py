@@ -66,6 +66,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.errors import Invalid
+from ledfx.utilities.security_utils import host_for_people, is_host
 from ledfx.utils import BaseRegistry
 
 PluginKind = Literal["effect", "device", "integration"]
@@ -85,6 +86,18 @@ MAX_PIXEL = 1_000_000
 MAX_ROWS = 4096
 NAME_LIMITS = (MinLen(1), MaxLen(128))
 TypeId = Annotated[str, Field(min_length=1, max_length=128)]
+_NOT_A_HOST = "not_a_host"
+
+
+def _host_alone(address: str) -> str:
+    """A login in the address would be a secret; a port or a scheme there never
+    works."""
+    if not is_host(address):
+        raise PydanticCustomError(
+            _NOT_A_HOST, "must be a host name or an IP address, and nothing else"
+        )
+    return address
+
 
 _PORT = (Ge(1), Le(65535))
 # The bounds v2 adds to the devices' settings, by name. They are at least as
@@ -111,7 +124,7 @@ _DEVICE_LIMITS: Mapping[str, Sequence[object]] = {
 }
 _INTEGRATION_LIMITS: Mapping[str, Sequence[object]] = {
     "name": NAME_LIMITS,
-    "ip_address": (MaxLen(253),),
+    "ip_address": (MaxLen(253), AfterValidator(_host_alone)),
     "port": _PORT,
     # The first part of every MQTT topic. A stored one may be empty (it is by
     # default in v1), and is kept until it is changed.
@@ -451,9 +464,12 @@ def shown_config(
     """The settings of a plugin of a registered type as v2 shows them. Built
     without validation, so an odd stored value is shown as it is rather than
     failing the request; keys its schema does not have are left out, and so are
-    secrets."""
+    secrets. An integration's address is its host alone, as v1 stores one with a
+    login in it: empty when the two can't be told apart."""
     view = _views(kind)[type_id]
     declared = {k: v for k, v in config.items() if k in view.model_fields}
+    if kind == "integration" and "ip_address" in declared:
+        declared["ip_address"] = host_for_people(str(declared["ip_address"])) or ""
     return view.model_construct(_fields_set=None, **declared)
 
 
@@ -482,6 +498,7 @@ _BOUNDS = frozenset(
         "string_too_long",
         "string_pattern_mismatch",
         "finite_number",
+        _NOT_A_HOST,
     }
 )
 
