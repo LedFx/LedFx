@@ -509,6 +509,25 @@ def test_a_picture_is_not_replaced_while_it_is_read(pictures: Path) -> None:
     assert (pictures / "still.png").read_bytes() == new
 
 
+@pytest.mark.parametrize("step", ["fsync", "replace"])
+def test_an_asset_that_cannot_be_saved_leaves_no_private_file(
+    pictures: Path, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    def no_space(*_args: object) -> None:
+        raise OSError("No space left on device")
+
+    before = sorted(pictures.iterdir())
+    monkeypatch.setattr(ledfx.assets.os, step, no_space)
+
+    saved, path, error = ledfx.assets.save_asset(
+        str(pictures.parent), "new.png", png("blue")
+    )
+
+    assert (saved, path) == (False, None)
+    assert "No space left" in str(error)
+    assert sorted(pictures.iterdir()) == before
+
+
 async def test_the_thumbnail_of_a_file_that_is_no_picture_names_the_file(
     client: Client, pictures: Path
 ) -> None:
