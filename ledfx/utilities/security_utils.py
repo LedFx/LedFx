@@ -147,6 +147,21 @@ def address_without_login(address: str) -> str:
 _SCHEMES = frozenset({"mqtt", "mqtts", "ws", "wss", "tcp"})
 
 
+def url_without_login(url: str) -> str:
+    """A URL without its login, query and fragment, which can hold a token:
+    for one that LedFx connects to. "" when it is no URL with a host."""
+    text = url.strip()
+    try:
+        parsed = urllib.parse.urlsplit(text)
+        _ = parsed.port  # raises for a port that isn't one
+    except ValueError:
+        return ""
+    if not parsed.netloc or "@" in parsed.path + parsed.query + parsed.fragment:
+        return ""  # a login with a raw / ? or # in it
+    host = parsed.netloc.rpartition("@")[2]
+    return urllib.parse.urlunsplit((parsed.scheme, host, parsed.path, "", ""))
+
+
 def _path_for_log(path: str) -> str:
     before_query, _, query = path.partition("?")
     if "=" in query:

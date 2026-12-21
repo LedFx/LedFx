@@ -397,6 +397,9 @@ Behaviour worth knowing:
   with a path, a query, a fragment or a scheme other than `mqtt`, `mqtts`,
   `ws`, `wss` or `tcp`, which can hold a token. An import to another address
   names `ip_address` when the login of the stored one does not come back.
+  A Sendspin server's `server_url` keeps its path without the login, query and
+  fragment, marked in the server; `secrets_to_enter` gives such a server
+  `"section": "sendspin_servers"` and `"type": "sendspin"`.
   Of a device or integration whose type is not installed, the export leaves out
   the whole `config`, as LedFx can't tell what is secret in it.
 - An import never lets anyone new reach LedFx. It keeps LedFx's own `host`,

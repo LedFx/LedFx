@@ -279,7 +279,8 @@ class ConfigFile(BaseModel):
 
 
 class LeftOutSecrets(BaseModel):
-    """A device or integration that needs its secrets entered again."""
+    """A device, integration or Sendspin server that needs its secrets entered
+    again. A Sendspin server's type is "sendspin"."""
 
     model_config = _CLOSED
 

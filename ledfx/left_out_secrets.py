@@ -11,7 +11,11 @@ LedFx still has comes back; the others are named, for the user to enter again.
 The mark is in the entry, not in a list by id, as a migration can change ids.
 
 An address that someone typed with a login, such as mqtt://me:secret@broker,
-is a secret too. The export has its host alone, and marks it.
+is a secret too. The export has its host alone, and marks it. So does the URL
+of a Sendspin server, which keeps its path:
+
+    "sendspin_servers": {"kitchen": {"server_url": "ws://music.local/sendspin",
+                                     "secrets_left_out": ["server_url"], ...}}
 """
 
 import copy
@@ -24,11 +28,12 @@ from ledfx.configuration.models import DeviceEntry, IntegrationEntry, LedFxConfi
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device
 from ledfx.integrations import Integration
-from ledfx.utilities.security_utils import address_without_login
+from ledfx.utilities.security_utils import address_without_login, url_without_login
 
 _LOGGER = logging.getLogger(__name__)
 
-Section = Literal["devices", "integrations"]
+Section = Literal["devices", "integrations", "sendspin_servers"]
+PluginSection = Literal["devices", "integrations"]
 RawEntry = dict[str, object]
 
 MARK = "secrets_left_out"
@@ -38,8 +43,8 @@ PORT_SETTINGS = frozenset({"port", "udp_port"})
 
 
 class SecretsToEnter(NamedTuple):
-    """The settings of an imported device or integration that the file left
-    out and LedFx could not put back."""
+    """The settings of an imported device, integration or Sendspin server that
+    the file left out and LedFx could not put back."""
 
     section: Section
     id: str
@@ -65,6 +70,11 @@ def leave_out_secrets(config: dict[str, object]) -> None:
                     if model is not None and name not in left_out
                 }
                 entry[MARK] = sorted([*left_out, *hosts])
+    for server in _servers(config).values():
+        url = server.get("server_url")
+        if isinstance(url, str) and url_without_login(url) != url:
+            server["server_url"] = url_without_login(url)
+            server[MARK] = ["server_url"]
 
 
 def put_back_secrets(
@@ -101,10 +111,41 @@ def put_back_secrets(
                     entry["id"],
                     section,
                 )
+    for server_id, server in _servers(config).items():
+        if not _take_mark(server):
+            continue
+        stored_server = stored.sendspin_servers.get(server_id)
+        if stored_server is not None and server.get("server_url") == url_without_login(
+            stored_server.server_url
+        ):
+            server["server_url"] = stored_server.server_url
+        else:
+            to_enter.append(
+                SecretsToEnter(
+                    "sendspin_servers", server_id, "sendspin", ("server_url",)
+                )
+            )
+            _LOGGER.warning(
+                "The imported config has no login in the server_url of Sendspin "
+                "server %r: enter it again.",
+                server_id,
+            )
     return to_enter
 
 
-_SECTIONS: tuple[Section, ...] = ("devices", "integrations")
+_SECTIONS: tuple[PluginSection, ...] = ("devices", "integrations")
+
+
+def _servers(config: Mapping[str, object]) -> dict[str, RawEntry]:
+    """The Sendspin servers of config, those that are a dict."""
+    servers = config.get("sendspin_servers")
+    if not isinstance(servers, dict):
+        return {}
+    return {
+        server_id: server
+        for server_id, server in servers.items()
+        if isinstance(server, dict)
+    }
 
 
 def _logins_lost(
@@ -183,7 +224,7 @@ def destination_settings(model: type[PluginConfig]) -> set[str]:
     return names & (ADDRESS_SETTINGS | PORT_SETTINGS)
 
 
-def _entries(config: Mapping[str, object], section: Section) -> list[RawEntry]:
+def _entries(config: Mapping[str, object], section: PluginSection) -> list[RawEntry]:
     """The entries of a section that have an id, a type and settings. The
     others are for the config's validation to refuse."""
     stored = config.get(section)
@@ -205,7 +246,7 @@ def _settings(entry: RawEntry) -> dict[str, object]:
     return config if isinstance(config, dict) else {}
 
 
-def _config_model(section: Section, entry: RawEntry) -> type[PluginConfig] | None:
+def _config_model(section: PluginSection, entry: RawEntry) -> type[PluginConfig] | None:
     """The settings model of the entry's type, or None when the type is not
     registered (its module is gone)."""
     registry = (Device if section == "devices" else Integration).registry()
@@ -214,7 +255,7 @@ def _config_model(section: Section, entry: RawEntry) -> type[PluginConfig] | Non
 
 
 def _stored(
-    config: LedFxConfig, section: Section, entry: RawEntry
+    config: LedFxConfig, section: PluginSection, entry: RawEntry
 ) -> DeviceEntry | IntegrationEntry | None:
     """The stored entry with the id and type of entry."""
     entries = config.devices if section == "devices" else config.integrations

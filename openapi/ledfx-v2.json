@@ -22296,7 +22296,7 @@
         "type": "object"
       },
       "LeftOutSecrets": {
-        "description": "A device or integration that needs its secrets entered again.",
+        "description": "A device, integration or Sendspin server that needs its secrets entered\nagain. A Sendspin server's type is \"sendspin\".",
         "properties": {
           "id": {
             "title": "Id",
@@ -22305,7 +22305,8 @@
           "section": {
             "enum": [
               "devices",
-              "integrations"
+              "integrations",
+              "sendspin_servers"
             ],
             "title": "Section",
             "type": "string"
