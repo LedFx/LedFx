@@ -16,6 +16,7 @@ from typing import (
 
 import paho.mqtt.client as mqtt
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.api.jsonutil import dumps
 from ledfx.color import coerce_color, parse_color
@@ -36,6 +37,7 @@ from ledfx.events import (
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import MqttClient
 from ledfx.presets import ledfx_presets
+from ledfx.utilities.security_utils import host_for_people
 
 if TYPE_CHECKING:
     from ledfx.virtuals import Virtual
@@ -145,6 +147,7 @@ class MQTT_HASS(Integration):
             self._handle_connect,
             self._handle_message,
             self._show_connected,
+            self._failed,
         )
         # The old ids of the virtuals that got new ones when LedFx was updated
         # (migrations.new_ids), until their lights are out of Home Assistant.
@@ -158,6 +161,11 @@ class MQTT_HASS(Integration):
         self._subscribed: set[str] = set()
         # The answer to Home Assistant's "online" while it waits. Loop only.
         self._waiting_answer: asyncio.TimerHandle | None = None
+
+    @property
+    @override
+    def address(self) -> str | None:
+        return host_for_people(self.config.ip_address)
 
     def _publish_state(
         self, client: mqtt.Client, topic: str, state: str | float

@@ -310,6 +310,7 @@ class Heard:
         self.connected: list[mqtt.Client] = []
         self.messages: list[mqtt.MQTTMessage] = []
         self.shown: list[bool] = []
+        self.failures: list[str] = []
 
     def connection(self, client: mqtt.Client) -> None:
         self.connected.append(client)
@@ -322,7 +323,11 @@ def _owner() -> tuple[MqttClient, Heard]:
     """An MqttClient, and what its integration heard from it."""
     heard = Heard()
     owner = MqttClient(
-        asyncio.get_running_loop(), heard.connection, heard.message, heard.shown.append
+        asyncio.get_running_loop(),
+        heard.connection,
+        heard.message,
+        heard.shown.append,
+        heard.failures.append,
     )
     return owner, heard
 
@@ -825,9 +830,10 @@ async def test_a_client_only_published_through_shows_nothing() -> None:
     owner.on_connect(client, None, NEW_SESSION, ACCEPTED, None)
     assert await connecting is client
     owner.on_disconnect(client, None, NOT_FROM_THE_BROKER, LOST, None)
+    owner.on_connect_fail(client, None)
     await asyncio.sleep(0)
 
-    assert heard.shown == []
+    assert (heard.shown, heard.failures) == ([], [])
     await owner.stop()
 
 
