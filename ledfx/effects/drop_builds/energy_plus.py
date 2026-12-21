@@ -55,6 +55,7 @@ STEADY = (0.4, 0.7)
 STEADY_S = 1.5  # how slowly they then follow the music
 STEADY_WHITE = 0.08  # and how far a beat still takes them towards white
 NARROW = 0.5  # how much less far the bars reach: over a build, and again over STEADY
+STEADY_REACH = 0.16  # and however loud the music, no further than this once steady
 CALM_LEVEL = 0.75  # how bright the bars are in a calm part,
 TOP_LEVEL = 0.8  # and at the top of a build
 GLOW = 0.08  # how bright the strip around them glows at the top,
@@ -153,6 +154,8 @@ class Style(BuildStyle):
         steady = float(np.clip((r - STEADY[0]) / (STEADY[1] - STEADY[0]), 0, 1))
         reach = self.reach + steady * (self.slow - self.reach)
         reach *= (1 - NARROW * r) * (1 - NARROW * steady)
+        capped = STEADY_REACH * np.tanh(reach / STEADY_REACH)
+        reach += steady * (capped - reach)
         within = np.clip((reach[:, None] - idx) / BAR_EDGE, 0.0, 1.0)
         bars = np.zeros((len(idx), 3))
         for band in np.argsort(-reach, kind="stable"):  # the shortest on top

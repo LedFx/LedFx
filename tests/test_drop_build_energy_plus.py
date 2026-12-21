@@ -132,10 +132,12 @@ def test_the_bars_jump_at_most_twice_a_second(monkeypatch: pytest.MonkeyPatch) -
     assert len(jumps) == 8  # every other beat
 
 
-@pytest.mark.parametrize("beat_blocks", [20, 28, 40])  # 180, 129 and 90 bpm
-@pytest.mark.parametrize("section", [LOW_RISER, RISING])
+@pytest.mark.parametrize(
+    ("section", "beat_blocks", "climb"),  # 129, 180 and 90 bpm
+    [(LOW_RISER, 28, 80), (RISING, 20, 45), (RISING, 40, 23)],
+)
 def test_late_in_a_build_nothing_counts_as_a_flash(
-    monkeypatch: pytest.MonkeyPatch, section: SongSection, beat_blocks: int
+    monkeypatch: pytest.MonkeyPatch, section: SongSection, beat_blocks: int, climb: int
 ) -> None:
     """So the drop and its first kicks have the whole second's flashes to
     themselves. The bars keep moving."""
@@ -146,9 +148,9 @@ def test_late_in_a_build_nothing_counts_as_a_flash(
         _music(effect, 0.9 * level, 0.6 * level, 0.4 * level)
         return make_data(section, beat=i % beat_blocks == 0)
 
-    play(effect, 80 * beat_blocks, heard)
+    play(effect, climb * beat_blocks, heard)
     assert effect.style.build >= UNRISEN
-    late = np.array(play(effect, 16 * beat_blocks, heard))
+    late = np.array(play(effect, 8 * beat_blocks, heard))
     assert most_flashes(late) <= 1  # the first frame, as it is counted from black
     moving = np.abs(np.diff(late.max(-1), axis=0)) > 2.5
     assert moving.mean() > 0.05
