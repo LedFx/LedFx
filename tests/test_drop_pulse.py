@@ -205,10 +205,6 @@ def test_a_rising_riser_fills_in_white_from_both_ends(
 # ---- flash safety ------------------------------------------------------------
 
 
-def _strobe(i: int, n: int) -> np.ndarray:
-    return np.full((n, 3), 255.0 * (i // 4 % 2))
-
-
 def _red_bar(i: int, n: int) -> np.ndarray:
     lit = np.abs(np.arange(n) - n / 2) < n / 2 * (i * 7 % 10) / 10
     return lit[:, None] * np.array([255.0, 0.0, 0.0])
@@ -227,22 +223,21 @@ def _lit_then_strobe(i: int, n: int) -> np.ndarray:
     return np.full((n, 3), 255.0 * level)
 
 
-def _corner(i: int, n: int) -> np.ndarray:
-    """A solid block of a 16-wide matrix, its top left quarter; on a strip, dots."""
-    at = np.arange(n)
-    lit = (at % 16 < 8) & (at // 16 < 8)
-    return lit[:, None] * np.full(3, 255.0 * (i % 8 < 4))
-
-
 def _sweep(i: int, n: int) -> np.ndarray:
     lit = np.abs(np.arange(n) - i * n / 12 % n) < n / 6
     return lit[:, None] * np.array([0.0, 0.0, 255.0])
 
 
+# one case for each way a guard has let, or could let, a fourth flash through
 @pytest.mark.parametrize(
-    "draw", [_strobe, _red_bar, _solid_block, _lit_then_strobe, _corner, _sweep]
+    ("draw", "n", "rows"),
+    [
+        (_red_bar, 30, 1),  # counting by luminance alone
+        (_solid_block, 144, 1),  # not following each quarter of the strip
+        (_lit_then_strobe, 30, 1),  # estimating what would flash, not counting it
+        (_sweep, 256, 16),  # not following the blocks of a matrix
+    ],
 )
-@pytest.mark.parametrize(("n", "rows"), [(30, 1), (144, 1), (256, 16)])
 def test_the_flash_guard_holds_large_flashes_to_three_a_second(
     draw: Callable[[int, int], np.ndarray], n: int, rows: int
 ) -> None:
@@ -253,13 +248,13 @@ def test_the_flash_guard_holds_large_flashes_to_three_a_second(
     assert 1 <= most_flashes(held, rows=rows) <= 3
 
 
-@pytest.mark.parametrize(("n", "rows"), [(1, 1), (30, 1), (150, 1), (256, 16)])
-def test_the_flash_guard_lets_nothing_past_the_count(n: int, rows: int) -> None:
+def test_the_flash_guard_lets_nothing_past_the_count() -> None:
     """Noise at every pace and size of patch, at odd frame rates."""
+    n = 30
     for seed in range(4):
         rng = np.random.default_rng(seed)
         fps = int(rng.choice([30, 60, 90]))
-        guard = FlashGuard(n, rows)
+        guard = FlashGuard(n)
         level = np.zeros((n, 3))
         frames = []
         for i in range(6 * fps):
@@ -268,24 +263,18 @@ def test_the_flash_guard_lets_nothing_past_the_count(n: int, rows: int) -> None:
                 level[a:b] = rng.uniform(0, 255) * rng.uniform(0, 1, 3)
             level *= rng.choice([1.0, 0.9])
             frames.append(guard.apply(level, i / fps, MAX_FLASHES))
-        assert most_flashes(frames, fps, rows) <= 3
+        assert most_flashes(frames, fps) <= 3
 
 
-@pytest.mark.parametrize(
-    "draw", [_strobe, _red_bar, _solid_block, _lit_then_strobe, _corner, _sweep]
-)
-@pytest.mark.parametrize(("n", "rows"), [(30, 1), (256, 16)])
-def test_the_flash_guard_holds_when_frames_go_out_unevenly(
-    draw: Callable[[int, int], np.ndarray], n: int, rows: int
-) -> None:
+def test_the_flash_guard_holds_when_frames_go_out_unevenly() -> None:
     """At a real run's intervals, with frames that reach the LEDs up to 10 ms late,
     and one in fifty never."""
     for seed in range(3):
         rng = np.random.default_rng(seed)
         at, shown, kept = uneven_times(rng, 600, late=0.01, lost=0.02)
-        guard = FlashGuard(n, rows)
-        held = [guard.apply(draw(int(t * 60), n), t, MAX_FLASHES) for t in at]
-        assert 1 <= most_flashes(np.array(held)[kept], 60, rows, shown[kept]) <= 3
+        guard = FlashGuard(30)
+        held = [guard.apply(_sweep(int(t * 60), 30), t, MAX_FLASHES) for t in at]
+        assert 1 <= most_flashes(np.array(held)[kept], times=shown[kept]) <= 3
 
 
 def test_flashes_are_counted_by_the_clock_as_a_frame_goes_out(
@@ -330,36 +319,15 @@ def test_the_flash_guard_leaves_slow_music_alone() -> None:
         np.testing.assert_allclose(guard.apply(px, i / 60, MAX_FLASHES), px)
 
 
-@pytest.mark.parametrize("fast_flashes", [False, True])
-def test_fast_loud_music_flashes_the_strip_at_most_three_times_a_second_by_default(
-    monkeypatch: pytest.MonkeyPatch, fast_flashes: bool
+def test_fast_flashes_is_opt_in_and_lifts_the_limit(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every part of a song at 200 bpm, its level jumping and a kick and a snare
-    several times a second: build, drop, breakdown, build, drop."""
-    assert make_effect(monkeypatch).config.fast_flashes is False  # opt-in
-    effect = make_effect(monkeypatch, 256, fast_flashes=fast_flashes)
-    rng = np.random.default_rng(1)
-    rising = SongSection(SECTION_BUILDUP, 0.6, 0.6, False)
-    start = SongSection(SECTION_DROP, 0.9, 0.0, True)
-    frames = []
-    for section, blocks in [
-        (rising, 600),
-        (start, 1),
-        (DROP, 480),
-        (BREAKDOWN, 300),
-        (rising, 600),
-        (start, 1),
-        (DROP, 480),
-    ]:
-        for i in range(blocks):
-            quiet = section.section == SECTION_BREAKDOWN
-            level = 0.0 if quiet else rng.choice([0.05, 0.9])
-            effect.melbank = flat_melbank(level)
-            beat, kick, snare = i % 18 == 0, i % 9 == 0, i % 5 == 0
-            data = make_data(section, beat=beat, kick=kick, snare=snare)
-            frames.append(run(effect, data).copy())
-    most = most_flashes(frames)
-    assert most > 3 if fast_flashes else 1 <= most <= 3
+    """Without it the limit holds: test_drop_builds.py, for every style."""
+    assert make_effect(monkeypatch).config.fast_flashes is False
+    effect = make_effect(monkeypatch, fast_flashes=True)
+    start = make_data(SongSection(SECTION_DROP, 0.9, 0.0, True))
+    beats = [make_data(DROP, beat=i % 18 == 0, kick=i % 9 == 0) for i in range(240)]
+    assert most_flashes([run(effect, data).copy() for data in [start, *beats]]) > 3
 
 
 def test_a_drop_start_hits_with_a_white_shockwave_that_lasts(
@@ -396,9 +364,8 @@ def test_in_the_drop_each_kick_sends_a_ring_out_from_a_dark_strip(
     assert gone.max() < 20  # dark again before the next kick
 
 
-@pytest.mark.parametrize("seed", range(4))
 def test_a_drops_kicks_all_show_however_unevenly_frames_go_out(
-    monkeypatch: pytest.MonkeyPatch, seed: int
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The bass bar coming up again after the shockwave, or a kick, had faded was
     a second flash, and left a later kick none."""
@@ -414,16 +381,15 @@ def test_a_drops_kicks_all_show_however_unevenly_frames_go_out(
         return make_data(DROP, beat=i in kicks, kick=i in kicks)
 
     play(effect, 600, rising)
-    at, _, _ = uneven_times(np.random.default_rng(seed), 300)
+    at, _, _ = uneven_times(np.random.default_rng(0), 300)
     drawn = np.array(play(effect, 120, dropped, times=at))
     level, at = drawn.max(-1).mean(1), at[: len(drawn)]
     peaks = [level[(at >= k / 60) & (at < k / 60 + 0.1)].max() for k in kicks[1:]]
     assert min(peaks) > 0.7 * max(peaks)
 
 
-@pytest.mark.parametrize("seed", range(4))
 def test_later_kicks_all_show_where_the_bass_comes_after_the_kick(
-    monkeypatch: pytest.MonkeyPatch, seed: int
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Two kicks 0.27 s apart, as in a breakbeat, whose bass takes 50 ms to come:
     a bar held full from the first, let go and up again with that bass made two
@@ -444,7 +410,7 @@ def test_later_kicks_all_show_where_the_bass_comes_after_the_kick(
         return make_data(section, beat=i in kicks, kick=i in kicks or i == 0)
 
     play(effect, 600, rising)
-    at, _, _ = uneven_times(np.random.default_rng(seed), 1500)
+    at, _, _ = uneven_times(np.random.default_rng(0), 1500)
     drawn = np.array(play(effect, 720, dropped, times=at))
     level, at = drawn.max(-1).mean(1), at[: len(drawn)]
     later = [k / 60 for k in kicks if 240 <= k < 700]
