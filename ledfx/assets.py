@@ -64,8 +64,10 @@ IGNORED_FILES = {
 
 # This work runs in executor threads (asyncio.to_thread), several at a time.
 #
-# Held while a folder is made for a new file, or removed because it is empty.
-_folder_lock = threading.Lock()
+# Held while a user's asset is read into memory, written or removed, or a folder
+# made or removed: Windows refuses to replace or remove a file that is open. Hold
+# it for that alone, not while a picture is decoded.
+asset_files_lock = threading.Lock()
 # Held while a metadata cache file is read and written back. A listing holds it
 # while it extracts gradients, which can take seconds, so a second listing
 # finds them done. Never take it on the event loop.
@@ -84,6 +86,13 @@ def _with_metadata_cache(work: Callable[_P, _R]) -> Callable[_P, _R]:
             return work(*args, **kwargs)
 
     return with_lock
+
+
+def read_picture(path: str) -> io.BytesIO:
+    """The picture's file, read into memory: decoding it can take seconds, and
+    an upload or a delete doesn't have to wait for that."""
+    with asset_files_lock, open(path, "rb") as f:
+        return io.BytesIO(f.read())
 
 
 def get_assets_directory(config_dir: str) -> str:
@@ -411,7 +420,7 @@ def save_asset(
     try:
         # Create temporary file in same directory (ensures same filesystem).
         # A delete may have emptied and removed the folder since step 1.
-        with _folder_lock:
+        with asset_files_lock:
             os.makedirs(parent_dir, exist_ok=True)
             temp_fd, temp_path = tempfile.mkstemp(
                 suffix=".tmp", dir=parent_dir, prefix=".asset_"
@@ -424,7 +433,8 @@ def save_asset(
         temp_fd = None  # Mark as closed
 
         # Atomically replace target file with temp file
-        os.replace(temp_path, absolute_path)
+        with asset_files_lock:
+            os.replace(temp_path, absolute_path)
         temp_path = None  # Mark as moved
         fsync_directory(parent_dir)  # persist the rename itself
 
@@ -504,7 +514,8 @@ def delete_asset(config_dir: str, relative_path: str) -> tuple[bool, str | None]
 
     # Delete the file
     try:
-        os.remove(absolute_path)
+        with asset_files_lock:
+            os.remove(absolute_path)
         _LOGGER.info("Deleted asset: %s", relative_path)
 
         _forget_asset_metadata(config_dir, relative_path)
@@ -546,7 +557,7 @@ def _cleanup_empty_directories(config_dir: str, dir_path: str) -> None:
     current = dir_path
     while current and current != assets_root:
         try:
-            with _folder_lock:
+            with asset_files_lock:
                 # Only remove if directory is empty
                 if not os.path.isdir(current) or os.listdir(current):
                     # Not empty or not a directory, stop
@@ -643,9 +654,10 @@ def _list_assets_from_directory(
                     ).isoformat()
 
                     # Get image dimensions and animation metadata
-                    width, height, img_format, n_frames, is_animated = (
-                        get_image_metadata(abs_path)
-                    )
+                    with asset_files_lock:  # it reads little more than the header
+                        width, height, img_format, n_frames, is_animated = (
+                            get_image_metadata(abs_path)
+                        )
 
                     # Extract gradient metadata with caching for performance
                     # Check if we have cached metadata and if file hasn't been modified
@@ -666,7 +678,9 @@ def _list_assets_from_directory(
                     else:
                         # Extract gradients for new or modified files
                         try:
-                            gradient_data = extract_gradient_metadata(abs_path)
+                            gradient_data = extract_gradient_metadata(
+                                read_picture(abs_path)
+                            )
                             # Update cache
                             metadata_cache[rel_path] = {
                                 "gradients": gradient_data,

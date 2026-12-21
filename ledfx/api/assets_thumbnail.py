@@ -125,25 +125,26 @@ def _make_and_cache_thumbnail(
     """Make a thumbnail and store it, with replace in place of a cached one.
     A failure to store it is logged: the thumbnail is still sent."""
     made_from = _file_version(path)
-    thumbnail = _make_thumbnail(path, options)
+    thumbnail = _make_thumbnail(assets.read_picture(path), options)
     if cache is None:
         return thumbnail
 
-    if replace:
-        cache.delete(cache_url, options._asdict())
-    try:
-        cache.put(
-            cache_url,
-            thumbnail.data,
-            thumbnail.content_type,
-            params=options._asdict(),
-        )
-    except Exception as e:  # noqa: BLE001
-        _LOGGER.warning("Failed to cache thumbnail: %s", e)
-    if _file_version(path) != made_from:
-        # An upload replaced the picture meanwhile. It drops the picture's
-        # thumbnails, but maybe before this old one was stored.
-        cache.delete(cache_url, options._asdict())
+    # An upload replaces the picture under this lock, and then drops its cached
+    # thumbnails. So either this one is not stored, or it is dropped.
+    with assets.asset_files_lock:
+        if _file_version(path) != made_from:
+            return thumbnail
+        if replace:
+            cache.delete(cache_url, options._asdict())
+        try:
+            cache.put(
+                cache_url,
+                thumbnail.data,
+                thumbnail.content_type,
+                params=options._asdict(),
+            )
+        except Exception as e:  # noqa: BLE001
+            _LOGGER.warning("Failed to cache thumbnail: %s", e)
     return thumbnail
 
 
@@ -156,10 +157,10 @@ def _file_version(path: str) -> tuple[int, int, int] | None:
     return stat.st_mtime_ns, stat.st_size, stat.st_ino
 
 
-def _make_thumbnail(path: str, options: ThumbnailOptions) -> Thumbnail:
+def _make_thumbnail(picture: io.BytesIO, options: ThumbnailOptions) -> Thumbnail:
     """An animated WebP of an animated picture, unless animated is False, and
     a PNG of the (first) frame otherwise. Raises AnimationTooLarge."""
-    with Image.open(path) as img:
+    with Image.open(picture) as img:
         n_frames = getattr(img, "n_frames", 1)
         if getattr(img, "is_animated", False) and n_frames > 1:
             if options.animated:

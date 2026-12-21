@@ -3,6 +3,7 @@ off the event loop: a folder of new pictures takes seconds, and the API,
 scenes and MQTT would stand still for them."""
 
 import asyncio
+import contextlib
 import io
 import tempfile
 import threading
@@ -10,13 +11,14 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import psutil
 import pytest
 from aiohttp import FormData, web
 from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image
 
 import ledfx.assets
-from ledfx.api import RestEndpoint
+from ledfx.api import RestEndpoint, assets_thumbnail
 from ledfx.api.assets import AssetsEndpoint
 from ledfx.api.assets_download import AssetsDownloadEndpoint
 from ledfx.api.assets_fixed import AssetsFixedEndpoint
@@ -157,24 +159,23 @@ async def test_an_upload_during_a_thumbnail_is_what_the_next_one_shows(
     client: Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The upload drops the picture's cached thumbnails. One still being made
-    of the old picture is not cached after it."""
-    store = ImageCache.put
+    of the old picture is not cached, not even for a moment."""
+    make = assets_thumbnail._make_thumbnail
 
-    def store_after_an_upload(
-        cache: ImageCache,
-        url: str,
-        data: bytes,
-        content_type: str,
-        params: dict[str, int | str | bool],
-    ) -> None:
-        monkeypatch.setattr(ImageCache, "put", store)
+    def upload_meanwhile(
+        picture: io.BytesIO, options: assets_thumbnail.ThumbnailOptions
+    ) -> assets_thumbnail.Thumbnail:
         ledfx.assets.save_asset(
             str(tmp_path), "still.png", png("blue"), allow_overwrite=True
         )
-        cache.put(url, data, content_type, params=params)
+        return make(picture, options)
 
-    monkeypatch.setattr(ImageCache, "put", store_after_an_upload)
-    await client.get("/api/assets/thumbnail?path=still.png&size=16")
+    stored = MagicMock()
+    with monkeypatch.context() as during_an_upload:
+        during_an_upload.setattr(assets_thumbnail, "_make_thumbnail", upload_meanwhile)
+        during_an_upload.setattr(ImageCache, "put", stored)
+        await client.get("/api/assets/thumbnail?path=still.png&size=16")
+    stored.assert_not_called()
 
     thumbnail = await client.get("/api/assets/thumbnail?path=still.png&size=16")
 
@@ -187,21 +188,55 @@ async def test_two_lists_at_once_extract_each_picture_once(
 ) -> None:
     """Extracting a picture's gradients is what takes the time. The second
     list waits for the first one's metadata cache."""
-    extracted: list[str] = []
-    extract = ledfx.assets.extract_gradient_metadata
+    extract = MagicMock(wraps=ledfx.assets.extract_gradient_metadata)
+    monkeypatch.setattr("ledfx.assets.extract_gradient_metadata", extract)
+    load = ledfx.assets._load_asset_metadata_cache
+    both_loaded = threading.Barrier(2)
 
-    def note_and_extract(path: str) -> dict[str, object]:
-        extracted.append(Path(path).name)
-        return extract(path)
+    def load_and_wait_for_the_other(assets_dir: str) -> dict:
+        cache = load(assets_dir)
+        # Two lists that don't take turns both go on with the empty cache.
+        with contextlib.suppress(threading.BrokenBarrierError):
+            both_loaded.wait(timeout=0.3)
+        return cache
 
-    monkeypatch.setattr("ledfx.assets.extract_gradient_metadata", note_and_extract)
+    monkeypatch.setattr(
+        "ledfx.assets._load_asset_metadata_cache", load_and_wait_for_the_other
+    )
 
     first, second = await asyncio.gather(
         client.get("/api/assets"), client.get("/api/assets")
     )
 
     assert await first.json() == await second.json()
-    assert sorted(extracted) == ["moving.gif", "still.png"]
+    assert extract.call_count == 2, "each of the two pictures once"
+
+
+@pytest.mark.parametrize("path", ["thumbnail?path=still.png&size=16", ""])
+async def test_a_picture_is_not_held_open_while_it_is_worked_on(
+    client: Client, pictures: Path, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    """Windows refuses to replace or delete a file that is open, so an upload
+    would fail while a thumbnail or a gradient is made of the old picture."""
+    open_pictures: list[str] = []
+
+    def note_open_pictures(*args: object, **kwargs: object) -> None:
+        open_pictures.extend(
+            opened.path
+            for opened in psutil.Process().open_files()
+            if opened.path.startswith(str(pictures))
+        )
+        raise ValueError("no need to go on")
+
+    monkeypatch.setattr(assets_thumbnail, "_shrink", note_open_pictures)
+    monkeypatch.setattr(
+        "ledfx.utilities.gradient_extraction._extract_gradient_metadata_from_image",
+        note_open_pictures,
+    )
+
+    await client.get(f"/api/assets/{path}" if path else "/api/assets")
+
+    assert open_pictures == []
 
 
 async def test_an_upload_keeps_its_folder_while_the_last_picture_there_goes(
