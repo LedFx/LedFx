@@ -244,11 +244,7 @@ class AudioService:
         """
         assert_loop_thread(self._core.loop)
         ensure_writable(self._core)
-        if (
-            isinstance(index, bool)
-            or index not in AudioInputSource.valid_device_indexes()
-        ):
-            raise Invalid(f"Invalid device index [{index}]")
+        self.ensure_input_device(index)
         device_index = int(index)  # JSON may name device 2 as 2.0
         # Under the source lock, a source being started finishes first (it
         # stores the config it started from), and one started after this
@@ -266,6 +262,15 @@ class AudioService:
         if source is not None:
             source.update_config_in_turn(handed)
         self._core.config_store.request_save()
+
+    @staticmethod
+    def ensure_input_device(index: int, *, loc: tuple[str | int, ...] = ()) -> None:
+        """Raise Invalid, at loc, when no input device has this index now."""
+        if (
+            isinstance(index, bool)
+            or index not in AudioInputSource.valid_device_indexes()
+        ):
+            raise Invalid(f"Invalid device index [{index}]", loc=loc)
 
     def _store_audio_config(self, audio: AudioConfig) -> Mapping[str, object]:
         """Make audio the shared audio config, and return it to hand to the
