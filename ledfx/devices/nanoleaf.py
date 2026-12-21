@@ -36,6 +36,13 @@ REQUEST_TIMEOUT_S = 5.0
 # The shorter timeout of the requests made to start or feed the stream (a
 # frame, the switch to streaming) and of the LED count lookup.
 SHORT_REQUEST_TIMEOUT_S = 2.0
+# The HTTP statuses of a refused frame that the next frame will get too: a
+# bad request, a revoked token, an unknown URL. So does any redirect, as
+# none is followed.
+LASTING_REFUSALS = {400, 401, 403, 404}
+# Refused frames in a row, with any other status, that mean the panel is
+# lost: a busy panel refuses one now and then.
+MOST_REFUSED_IN_A_ROW = 3
 # Panel IDs one UDP datagram holds, by streaming protocol version.
 MOST_PANELS = {1: 255, 2: 8188}
 
@@ -414,6 +421,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
     async def _send_tcp_frames(self, output: NanoleafTcpOutput) -> None:
         """Send output's newest frame, one PUT at a time, until it closes
         and no frame waits."""
+        refused_in_a_row = 0
         while True:
             tcp_frame = output.take_waiting_frame()
             if tcp_frame is None:
@@ -435,14 +443,22 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 # flushed as the device stops must darken the panel. The
                 # report about an output no longer published is ignored.
                 self._supervisor.report_lost(output, f"WriteTCP failure: {error!r}")
+            except Exception:
+                _LOGGER.exception("Device %s: sending a TCP frame failed", self.name)
+                self._supervisor.report_lost(output, "WriteTCP failure")
+                return
             else:
-                if status == 400:
+                if 200 <= status < 300:
+                    refused_in_a_row = 0
+                    continue
+                refused_in_a_row += 1
+                if (
+                    status in LASTING_REFUSALS
+                    or 300 <= status < 400
+                    or refused_in_a_row >= MOST_REFUSED_IN_A_ROW
+                ):
                     self._supervisor.report_lost(
-                        output, "Nanoleaf answered Bad Request"
-                    )
-                elif 300 <= status < 400:  # not followed (put_tcp_frame)
-                    self._supervisor.report_lost(
-                        output, f"Nanoleaf answered with a redirect: HTTP {status}"
+                        output, f"Nanoleaf refused a frame: HTTP {status}"
                     )
 
     @override

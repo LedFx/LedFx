@@ -22,6 +22,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import numpy as np
 import pytest
 import requests
+from lifx.animation import AnimatorStats
 from lifx.exceptions import LifxError, LifxTimeoutError
 from lifx_emulator import EmulatedLifxServer
 from lifx_emulator.devices import EmulatedLifxDevice
@@ -194,6 +195,7 @@ def _mirror_output() -> tuple[LifxAnimatorOutput, MagicMock]:
     """A Mirror's output, with a mocked Animator."""
     animator = MagicMock()
     animator.pixel_count = BUFFER_SIZE
+    animator.send_frame.return_value = AnimatorStats(packets_sent=1, total_time_ms=0.1)
     output = LifxAnimatorOutput(
         MagicMock(), animator, DEVICE_NAME, mirror_positions(MIRROR_LAYOUT)
     )
@@ -278,6 +280,7 @@ def mirror_device() -> LifxDevice:
 
 async def test_connecting_a_mirror_streams_each_zone_to_its_buffer_position():
     animator = MagicMock(canvas_width=4, canvas_height=13, pixel_count=BUFFER_SIZE)
+    animator.send_frame.return_value = AnimatorStats(packets_sent=1, total_time_ms=0.1)
     with a_mirror_and_an_animator(AsyncMock(return_value=animator)):
         device = mirror_device()
         await device.async_initialize()
