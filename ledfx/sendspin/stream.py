@@ -34,6 +34,7 @@ except (ImportError, OSError):
 from aiosendspin.client import SendspinClient
 from aiosendspin.client.models import AudioFormat
 from aiosendspin.models import AudioCodec, PlayerCommand, Roles
+from aiosendspin.models.artwork import ArtworkChannel, ClientHelloArtworkSupport
 from aiosendspin.models.core import (
     DeviceInfo,
     ServerCommandPayload,
@@ -42,7 +43,7 @@ from aiosendspin.models.core import (
 )
 from aiosendspin.models.metadata import SessionUpdateMetadata
 from aiosendspin.models.player import ClientHelloPlayerSupport, SupportedAudioFormat
-from aiosendspin.models.types import UndefinedField
+from aiosendspin.models.types import ArtworkSource, PictureFormat, UndefinedField
 from aiosendspin.noise import (
     ClientPairingStore,
     FileClientPairingStore,
@@ -648,7 +649,8 @@ class SendspinAudioStream:
                 player.channels,
             )
         else:
-            _LOGGER.info("Sendspin stream started (no player info)")
+            # Artwork starts independently, even while the player is idle.
+            return
 
         # Reset pyFLAC decoder on new stream (format may have changed).
         self._finish_flac_decoder("stream start")
@@ -673,6 +675,8 @@ class SendspinAudioStream:
         Also disarms the watchdog so an idle always-on connection does not
         repeatedly reconnect just because no audio is playing.
         """
+        if roles is not None and "player" not in roles:
+            return
         _LOGGER.info("Sendspin stream ended (id=%s)", id(self))
         self._expecting_audio = False
         self._last_audio_chunk_time = None
@@ -695,6 +699,8 @@ class SendspinAudioStream:
         Without this the decoder can accumulate stale internal state across
         seeks/discontinuities, eventually causing decode failures.
         """
+        if roles is not None and "player" not in roles:
+            return
         self._finish_flac_decoder("stream clear")
         buf_len = self._clear_playback_buffer()
         _LOGGER.info(
@@ -1204,7 +1210,17 @@ class SendspinAudioStream:
             client = SendspinClient(
                 identity=identity,
                 client_name=client_name,
-                roles=[Roles.PLAYER, Roles.METADATA],
+                roles=[Roles.PLAYER, Roles.METADATA, Roles.ARTWORK],
+                artwork_support=ClientHelloArtworkSupport(
+                    channels=[
+                        ArtworkChannel(
+                            source=ArtworkSource.ALBUM,
+                            format=PictureFormat.JPEG,
+                            media_width=512,
+                            media_height=512,
+                        )
+                    ]
+                ),
                 pairing_store=pairing_store,
                 device_info=DeviceInfo(
                     product_name=PRODUCT_NAME,
@@ -1257,6 +1273,7 @@ class SendspinAudioStream:
             client.add_server_command_listener(_server_command_handler)
             if self._now_playing_provider is not None:
                 client.add_metadata_listener(self._now_playing_provider.on_metadata)
+                client.add_artwork_listener(self._now_playing_provider.on_artwork)
 
             # Connect to server
             await client.connect(server_url)
@@ -1264,8 +1281,11 @@ class SendspinAudioStream:
             self._sendspin_disconnected = False
             self._report_sendspin_state("sendspin_connected")
 
+            server_info = client.server_info
             _LOGGER.info(
-                "Connected to Sendspin server",
+                "Connected to Sendspin server %s as '%s'",
+                server_info.name if server_info else server_url,
+                client_name,
             )
 
             # Start the playback scheduler that drains the buffer at the
@@ -1329,3 +1349,5 @@ class SendspinAudioStream:
                         exc_info=True,
                     )
             self._client = None
+            if self._now_playing_provider is not None:
+                self._now_playing_provider.clear()

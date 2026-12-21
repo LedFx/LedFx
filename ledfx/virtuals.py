@@ -1,7 +1,7 @@
 import logging
 import threading
 import time
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from functools import cached_property
@@ -66,7 +66,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
-from ledfx.loop_thread import call_on_loop
+from ledfx.loop_thread import assert_loop_thread, call_on_loop
 from ledfx.names import ensure_unique_name, first_free_name, keeps_its_name
 from ledfx.preview import DeviceFrames
 from ledfx.temporary_effects import (
@@ -3433,6 +3433,10 @@ class VirtualManager:
 
     # ---- bulk actions and tools --------------------------------------------
 
+    def is_config_read_only(self) -> bool:
+        """Return whether safe mode prevents virtual configuration changes."""
+        return self._ledfx.config_store.read_only
+
     def clear_all_effects(
         self, virtual_ids: Sequence[VirtualIdStr] | None = None
     ) -> None:
@@ -3452,14 +3456,18 @@ class VirtualManager:
         self,
         update: GlobalEffectUpdate,
         virtual_ids: Sequence[VirtualIdStr] | None = None,
+        *,
+        auto_targets: Mapping[str, object] | None = None,
     ) -> ApplyConfigResult:
         """Write the given settings into every running effect that has them.
 
         Returns the counts: skipped effects have none of the settings, failed
         ones refused them.
         A gradient also sets the colours sampled from it, except those given.
-        Raises NotFound for an unknown id.
+        Raises NotFound for an unknown id. Loop only: auto_targets is checked
+        and written in one step, which nothing else may interleave with.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self.ensure_known(virtual_ids)
         given = {
@@ -3483,7 +3491,7 @@ class VirtualManager:
             except ValueError as err:
                 raise Invalid(str(err), loc=("body", "gradient")) from err
         result = _apply_to_running_effects(
-            self.values(), changes, target_ids=virtual_ids
+            self.values(), changes, target_ids=virtual_ids, auto_targets=auto_targets
         )
         if result.updated > 0:
             self._ledfx.config_store.request_save()
@@ -3827,6 +3835,7 @@ def _apply_to_running_effects(
     virtuals,
     config_updates: dict,
     target_ids: Collection[str] | None = None,
+    auto_targets: Mapping[str, object] | None = None,
 ) -> ApplyConfigResult:
     """Apply *config_updates* to every active effect on the given virtuals.
 
@@ -3881,9 +3890,26 @@ def _apply_to_running_effects(
             continue
 
         try:
-            eff.update_config(effect_config_update)
-            if not eff.runs_unstored:
-                virtual.update_effect_config(eff)
+            if auto_targets is None:
+                eff.update_config(effect_config_update)
+                if not eff.runs_unstored:
+                    virtual.update_effect_config(eff)
+            else:
+                # Neither a replacement nor a picker edit may inherit a
+                # pending automatic gradient write. Every change of a
+                # virtual's effect or of its settings runs on the loop, as
+                # this does (apply_global_config), so nothing changes between
+                # the check and the write: no lock is needed for them.
+                if (
+                    auto_targets.get(virtual.id) is not eff
+                    or virtual.active_effect is not eff
+                    or getattr(eff.config, "gradient_source", "auto") != "auto"
+                ):
+                    skipped += 1
+                    continue
+                eff.update_config(effect_config_update)
+                if not eff.runs_unstored:
+                    virtual.update_effect_config(eff)
             updated += 1
         except (ValueError, RuntimeError) as exc:
             _LOGGER.warning(

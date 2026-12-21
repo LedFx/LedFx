@@ -25,7 +25,8 @@ Otherwise, SMTC for windows ( and future providers ) will be the active now-play
 
 Other platform implementations for Linux and Mac will be implemented in due course.
 
-Sendspin will provide album art references for the playing track.
+LedFx requests album covers directly from Sendspin's artwork channel. If a
+cover does not arrive, LedFx can also fetch the artwork URL in the metadata.
 
 Providers such as SMTC can provide poorly matched video thumbnails, therefore for the platform providers, the track metadata is normalised to remove common cruft ( such as HD Official Video ) and submitted to [MusicBrainz](https://musicbrainz.org/) / [Cover Art Archive](https://coverartarchive.org/) to resolve the album artwork.
 
@@ -60,6 +61,12 @@ When enabled, LedFx extracts a color palette from the current track's album artw
 | **Virtuals** | Which virtuals to update. Leave empty to apply to all virtuals. This is a drop-down multi-picker, all available virtuals will be listed, and the user can toggle each on / off as part of the selected set|
 
 The gradient is re-applied each time album artwork changes. If no artwork is available for a track, the gradient is left unchanged.
+
+Effects with a gradient have a **Gradient Source** setting, saved per effect
+on each virtual. `auto` (the default) follows the global settings above.
+`manual` ignores album artwork. `album` follows the current artwork even
+when global updates are off, and uses the saved manual gradient when no
+artwork is available.
 
 ---
 

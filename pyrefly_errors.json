@@ -11579,27 +11579,6 @@
       "severity": "error"
     },
     {
-      "column": 65,
-      "path": "ledfx/nowplaying/service.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `tuple`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "ledfx/nowplaying/service.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `image_source` with type `Image | str` in function `ledfx.utilities.gradient_extraction.extract_gradient_metadata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/nowplaying/service.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `tuple`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/playlists.py",
       "name": "implicit-any-parameter",
@@ -12591,34 +12570,6 @@
       "path": "ledfx/utilities/gradient_extraction.py",
       "name": "implicit-any-type-argument",
       "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `args`",
-      "severity": "error"
-    },
-    {
-      "column": 62,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `kwargs`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `args`",
-      "severity": "error"
-    },
-    {
-      "column": 62,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `kwargs`",
       "severity": "error"
     },
     {
