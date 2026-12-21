@@ -1504,6 +1504,17 @@ the mapping at that place: `{"mapping": {...}, "index": 2}`
 
 Deletes the mapping at `{"index": 2}`
 
+## /api/integrations/dmx_input/\<integration_id\>/pause
+
+**PUT**
+
+`{"paused": true}` mutes every mapping: the lights go back to their effects at
+once, and LedFx keeps listening. `false` ends it. To mute the DMX input for one
+venue or one virtual, use `PUT /api/venues/<venue_id>/pause` or
+`PUT /api/virtuals/<virtual_id>/dmx_pause` with the same body. All three are
+kept when LedFx restarts. `GET /api/virtuals` says `dmx_mapped` and
+`dmx_paused` for each virtual.
+
 ## /api/integrations/spotify/\<integration_id\>
 
 Endpoint for querying and managing a Spotify integration.
