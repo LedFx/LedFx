@@ -24,7 +24,7 @@ from openrgb.utils import (
 )
 
 from ledfx import openrgb_client
-from ledfx.api.find_openrgb import _list_devices
+from ledfx.api.find_openrgb import _describe_devices
 from ledfx.devices.openrgb import connect_to_server
 from ledfx.devices.output_supervisor import OutputNotReady
 
@@ -242,14 +242,14 @@ def test_the_librarys_init_is_the_one_that_was_copied() -> None:
 @pytest.mark.parametrize("server", [0], indirect=True)
 def test_the_librarys_own_shorter_timeouts_still_apply(server: Server) -> None:
     """It waits a second to hear which protocol the server speaks."""
-    error = error_of(lambda: _list_devices("127.0.0.1", server.port))
+    error = error_of(lambda: _describe_devices("127.0.0.1", server.port))
     assert isinstance(error, OSError)
 
 
 @pytest.mark.parametrize("server", [3], indirect=True)
 def test_a_server_that_answers_lists_its_devices(server: Server) -> None:
-    listed: list[dict[str, object]] = []
-    error = error_of(lambda: listed.extend(_list_devices("127.0.0.1", server.port)))
+    listed: list[dict[str, str | int]] = []
+    error = error_of(lambda: listed.extend(_describe_devices("127.0.0.1", server.port)))
     assert error is None
     assert listed == [
         {"name": "Keyboard", "type": DeviceType.KEYBOARD, "id": 0, "leds": 3}
@@ -277,7 +277,7 @@ def short_wait(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.usefixtures("short_wait")
 @pytest.mark.parametrize("server_that", BREAK_OFFS, indirect=True)
 def test_find_openrgb_gives_up(server_that: int) -> None:
-    error = error_of(lambda: _list_devices("127.0.0.1", server_that))
+    error = error_of(lambda: _describe_devices("127.0.0.1", server_that))
     assert isinstance(error, OSError)
 
 
@@ -301,7 +301,7 @@ def test_a_closed_connection_is_noticed_at_once(
 ) -> None:
     """Long before the time is up."""
     server = Server(break_off=break_off, when_asked=when_asked)
-    error = error_of(lambda: _list_devices("127.0.0.1", server.port))
+    error = error_of(lambda: _describe_devices("127.0.0.1", server.port))
     server.stop()
     assert isinstance(error, OSError)
 
@@ -317,7 +317,7 @@ def test_memory_is_taken_for_what_arrives_not_for_what_is_announced(
 ) -> None:
     tracemalloc.start()
     try:
-        error = error_of(lambda: _list_devices("127.0.0.1", server_that))
+        error = error_of(lambda: _describe_devices("127.0.0.1", server_that))
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()

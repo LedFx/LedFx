@@ -9,7 +9,7 @@ keep these bytes. Regenerate with:
 import pytest
 from openrgb.utils import DeviceType
 
-from ledfx.api import find_openrgb
+from ledfx import openrgb_discovery
 from ledfx.api.find_openrgb import FindOpenRGBDevicesEndpoint
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_openrgb import FakeOpenRGB, ServerDevice
@@ -56,7 +56,7 @@ async def test_v1_find_openrgb_is_unchanged(
 ) -> None:
     port, steps = SCENARIOS[name]
     server = FakeOpenRGB("127.0.0.1", port, KEYBOARD, HUB)
-    server.install(monkeypatch, find_openrgb)
+    server.install(monkeypatch, openrgb_discovery)
     app = build_app(fake_ledfx(), (FindOpenRGBDevicesEndpoint,))
     check("find_openrgb", name, await replay(app, steps))
     assert server.open_clients == 0

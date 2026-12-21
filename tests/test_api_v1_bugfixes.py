@@ -499,7 +499,7 @@ async def test_openrgb_connects_off_the_loop(method: str) -> None:
     device.name = "strip"
     client = MagicMock(devices=[device])
     connect, threads = _record_thread(client)
-    with patch("ledfx.api.find_openrgb.EndingOpenRGBClient", connect):
+    with patch("ledfx.openrgb_discovery.EndingOpenRGBClient", connect):
         status, reply = await _call(
             FindOpenRGBDevicesEndpoint(fake_ledfx()), method, {}
         )
@@ -524,7 +524,7 @@ async def test_launchpads_are_searched_off_the_loop() -> None:
 
 async def test_openrgb_disconnects_after_listing() -> None:
     client = MagicMock(devices=[])
-    with patch("ledfx.api.find_openrgb.EndingOpenRGBClient", return_value=client):
+    with patch("ledfx.openrgb_discovery.EndingOpenRGBClient", return_value=client):
         await _call(FindOpenRGBDevicesEndpoint(fake_ledfx()), "GET")
     client.disconnect.assert_called_once_with()
 
