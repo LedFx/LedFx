@@ -6,16 +6,18 @@ its status and exact body text. Set LEDFX_UPDATE_GOLDENS=1 to rewrite the
 golden files instead of comparing, and review the diff before committing.
 """
 
+import io
 import json
 import os
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from aiohttp import web
+from aiohttp import FormData, web
 from aiohttp.test_utils import TestClient, TestServer
+from PIL import Image
 
 from ledfx.api import RestEndpoint
 
@@ -33,8 +35,28 @@ class Raw:
     text: str
 
 
+@dataclass(frozen=True)
+class Form:
+    """A multipart upload. The golden names the file; its bytes stay here."""
+
+    path: str | None
+    file_name: str
+    file: bytes | None
+
+    def data(self) -> FormData:
+        form = FormData(default_to_multipart=True)
+        if self.path is not None:
+            form.add_field("path", self.path)
+        if self.file is not None:
+            form.add_field("file", self.file, filename=self.file_name)
+        return form
+
+    def recorded(self) -> dict[str, str | None]:
+        return {"path": self.path, "file": self.file_name}
+
+
 # Mapping, not dict: dict is invariant, so a dict[str, str] literal would not fit.
-Body = Raw | Mapping[str, object] | Sequence[object] | None
+Body = Raw | Form | Mapping[str, object] | Sequence[object] | None
 Step = tuple[str, str, Body]
 
 
@@ -52,7 +74,24 @@ def build_app(
     return app
 
 
-async def replay(app: web.Application, steps: Sequence[Step]) -> list[object]:
+def picture(data: bytes) -> str:
+    """What a picture shows of itself. Its bytes change with Pillow's version."""
+    with Image.open(io.BytesIO(data)) as image:
+        frames = getattr(image, "n_frames", 1)
+        return f"{image.format} {image.width}x{image.height}, frames: {frames}"
+
+
+def as_sent(text: str) -> str:
+    return text
+
+
+async def replay(
+    app: web.Application,
+    steps: Sequence[Step],
+    scrub: Callable[[str], str] = as_sent,
+) -> list[object]:
+    """Send each step and record its answer. scrub replaces what differs from
+    run to run in a family's answers, such as times."""
     records: list[object] = []
     async with TestClient(TestServer(app)) as client:
         for method, path, body in steps:
@@ -64,21 +103,27 @@ async def replay(app: web.Application, steps: Sequence[Step]) -> list[object]:
                     headers={"Content-Type": "application/json"},
                 )
                 sent: object = {"raw": body.text}
+            elif isinstance(body, Form):
+                response = await client.request(method, path, data=body.data())
+                sent = {"form": body.recorded()}
             elif body is None:
                 response = await client.request(method, path)
                 sent = None
             else:
                 response = await client.request(method, path, json=body)
                 sent = body
-            text = _ADDRESS.sub(" at 0x0", await response.text())
-            text = _PYDANTIC_DOCS.sub("https://errors.pydantic.dev/X/", text)
-            records.append(
-                {
-                    "request": [method, path, sent],
-                    "status": response.status,
-                    "body": text,
-                }
-            )
+            record: dict[str, object] = {
+                "request": [method, path, sent],
+                "status": response.status,
+            }
+            if response.content_type.startswith("image/"):
+                record["content_type"] = response.content_type
+                record["picture"] = picture(await response.read())
+            else:
+                text = _ADDRESS.sub(" at 0x0", await response.text())
+                text = _PYDANTIC_DOCS.sub("https://errors.pydantic.dev/X/", text)
+                record["body"] = scrub(text)
+            records.append(record)
     return records
 
 
