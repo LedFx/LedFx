@@ -104,7 +104,6 @@ def test_only_the_host_is_told_to_people(address: str, host: str | None) -> None
         (f"http://ha.local/a.gif%3Ftoken={SECRET}", "http://ha.local/a.gif"),
         (f"http://me:%23{SECRET}@ha.local/a%20b.gif", "http://ha.local/a%20b.gif"),
         ("pictures/a%20b.gif", "pictures/a%20b.gif"),
-        ("%25" * 10**5, "%25" * 10**5),
         # A URL without its scheme.
         (f"ha.local/a.png?token={SECRET}", "ha.local/a.png"),
         (f"{SECRET}@ha.local/a.png", "<...>ha.local/a.png"),
@@ -170,6 +169,13 @@ def test_a_long_text_is_searched_in_a_moment() -> None:
         started = time.perf_counter()
         without_url_secrets(text)
         assert time.perf_counter() - started < 2
+
+
+def test_a_long_encoded_path_is_logged_in_a_moment() -> None:
+    path = "%25" * 10**5
+    started = time.perf_counter()
+    assert url_for_log(path) == path
+    assert time.perf_counter() - started < 2
 
 
 def png() -> bytes:
