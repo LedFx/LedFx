@@ -13,6 +13,7 @@ from ledfx.api.presets import PresetsEndpoint
 from ledfx.api.virtual_presets import VirtualPresetsEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
+from ledfx.configuration.presets import configs_match
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.preset_manager import PresetManager
 from ledfx.presets import ledfx_presets
@@ -99,6 +100,24 @@ def test_matching_finds_the_first_preset_with_these_settings(
     assert users is not None
     assert (users.id, users.builtin) == ("mine", False)
     assert presets.matching("singleColor", {"color": "#654321"}) is None
+
+
+def test_every_built_in_preset_starts_with_the_settings_it_lists(
+    ledfx: MagicMock, presets: PresetManager
+) -> None:
+    """One that starts with others never shows as active: not on the virtual,
+    nor for a scene's entry."""
+    different = []
+    for effect_type in ledfx.effects.types():
+        for preset in presets.presets_of(effect_type):
+            if not preset.builtin:
+                continue
+            presets.apply(BIRD, effect_type, preset.id)
+            _, running_config = ledfx.virtuals.running_effect(BIRD)
+            if not configs_match(preset.config, running_config):
+                different.append((effect_type, preset.id))
+
+    assert different == []
 
 
 def test_apply_starts_the_effect_with_the_presets_settings(

@@ -6315,7 +6315,7 @@
       "type": "boolean",
       "title": "Capture",
       "description": "graph capture, on to start, off to dump",
-      "default": true
+      "default": false
      },
      "cpu_secs": {
       "type": "number",
@@ -8403,7 +8403,7 @@
       "maximum": 10,
       "title": "Speed",
       "description": "Speed of the effect",
-      "default": 1.0
+      "default": 5.0
      },
      "hit_color": {
       "type": "color",

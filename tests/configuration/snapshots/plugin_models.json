@@ -4613,7 +4613,7 @@
     "type": "string"
    },
    "capture": {
-    "default": true,
+    "default": false,
     "description": "graph capture, on to start, off to dump",
     "title": "Capture",
     "type": "boolean"
@@ -6380,7 +6380,7 @@
     "x-ledfx-omit-default": true
    },
    "speed": {
-    "default": 1.0,
+    "default": 5.0,
     "description": "Speed of the effect",
     "maximum": 10,
     "minimum": 0.1,
