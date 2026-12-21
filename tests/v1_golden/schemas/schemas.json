@@ -391,7 +391,7 @@
           },
           {
             "drop_pulse": {
-              "schema": "975eb70e2dedf5d7d640ca113b974964c0efe46614fc215594ec451e3c68a199",
+              "schema": "87d56f454ebf2dff2b1e8188a7d23b89049a86c7e259a57d4f071c9191505949",
               "id": "drop_pulse",
               "name": "Drop Pulse",
               "category": "Classic",

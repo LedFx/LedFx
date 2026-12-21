@@ -28,7 +28,6 @@ breathes and pulses on the beat.
 
 import time
 from collections.abc import Callable
-from typing import Annotated
 
 import numpy as np
 from pydantic import Field
@@ -38,7 +37,6 @@ from ledfx.configuration.fields import (
     X_LEGACY_SOURCE,
     CoercedFloat,
     EnumSource,
-    JsonExtra,
     register_enum_source,
 )
 from ledfx.configuration.plugin import TypedConfig
@@ -133,14 +131,11 @@ class DropPulse(AudioReactiveEffect):
             ge=0.1,
             le=1.5,
         )
-        build_style: Annotated[
-            str,
-            Field(examples=[drop_builds.DEFAULT]),
-            JsonExtra({X_LEGACY_SOURCE: "drop_pulse_builds"}),
-        ] = Field(
+        build_style: str = Field(
             drop_builds.DEFAULT,
-            max_length=64,
             description="What plays before a drop. fill: dark, then light filling in from both ends",
+            examples=[drop_builds.DEFAULT],
+            json_schema_extra={X_LEGACY_SOURCE: "drop_pulse_builds"},
         )
         fast_flashes: bool = Field(
             False,

@@ -1762,7 +1762,6 @@
     "examples": [
      "fill"
     ],
-    "maxLength": 64,
     "title": "Build Style",
     "type": "string",
     "x-ledfx-legacy-source": "drop_pulse_builds"

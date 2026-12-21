@@ -9411,7 +9411,7 @@
             "examples": [
               "fill"
             ],
-            "maxLength": 64,
+            "maxLength": 8192,
             "title": "Build Style",
             "type": "string"
           },
@@ -20690,10 +20690,6 @@
           },
           "items": {
             "$ref": "#/components/schemas/SchemaNode"
-          },
-          "maxLength": {
-            "title": "Maxlength",
-            "type": "integer"
           },
           "maximum": {
             "anyOf": [

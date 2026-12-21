@@ -56,7 +56,6 @@ SchemaNode = TypedDict(
         "examples": list[Json],
         "minimum": int | float,
         "maximum": int | float,
-        "maxLength": int,
         "minItems": int,
         "readOnly": bool,
         "x-ledfx-enum-source": Annotated[
