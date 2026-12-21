@@ -20,9 +20,11 @@ START = "<!-- v1 coverage: start. Written by python -m tests.api_v2.v1_coverage 
 END = "<!-- v1 coverage: end -->"
 
 # How many v1 operations v2 does not cover yet. It may only go down: v1 is
-# frozen, so a new v1 operation that v2 lacks is a mistake. The one exception,
-# decided by the project owner, is the 7 venue operations (#1838).
-MISSING = 42
+# frozen, so a new v1 operation that v2 lacks is a mistake. The exceptions,
+# decided by the project owner, are operations of contributors' pull requests
+# that their web interface uses: the 7 of the venues (#1838) and the 3 of the
+# DMX input (#1839).
+MISSING = 45
 
 
 @dataclass(frozen=True)
@@ -236,6 +238,17 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     ),
     "DELETE /api/integrations/qlc/{integration_id}": by(
         "DELETE /integrations/{integration_id}/listeners/{listener_id}"
+    ),
+    "GET /api/integrations/dmx_input/{integration_id}": by(
+        "GET /integrations/{integration_id}/mappings",
+        "GET /integrations/{integration_id}/dmx",
+    ),
+    "POST /api/integrations/dmx_input/{integration_id}": by(
+        "POST /integrations/{integration_id}/mappings",
+        "PATCH /integrations/{integration_id}/mappings/{mapping_id}",
+    ),
+    "DELETE /api/integrations/dmx_input/{integration_id}": by(
+        "DELETE /integrations/{integration_id}/mappings/{mapping_id}"
     ),
     # Images and assets
     "GET /api/assets": by("GET /assets"),

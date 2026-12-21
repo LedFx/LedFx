@@ -142,6 +142,15 @@
       {
         "integrations": [
           {
+            "dmx_input": {
+              "schema": "eb0239f78b3f23272c904cfcff64090af05fb11382e7c0b41e76251bbb8ed284",
+              "id": "dmx_input",
+              "name": "DMX Input",
+              "description": "Control LedFx from a DMX source (e.g. SoundSwitch via Art-Net): venue color overrides, live color passthrough, and DMX wash fixtures.",
+              "beta": false
+            }
+          },
+          {
             "mqtt": {
               "schema": "029db4a19878f0ce34c86355c6030ed5fac35379a83854c9899d21a4ae560f78",
               "id": "mqtt",
