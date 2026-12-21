@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 
 import numpy as np
 import pytest
@@ -1731,6 +1732,70 @@ async def test_a_reopen_that_changes_the_reason_is_announced() -> None:
     await settle(supervisor)
     # Open again, but no frame went through yet.
     assert reason_of(supervisor) == "The connection to 192.0.2.1 was lost"
+    assert device.announcements == before + 1
+
+
+async def test_an_open_that_fails_again_for_the_same_reason_is_not_announced() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("off", told="It is starting")] * 3
+    retries = HeldRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    before = device.announcements
+    supervisor.want()
+    await settle(supervisor)
+    assert reason_of(supervisor) == "It is starting"
+    assert device.announcements == before + 1
+    for _ in range(2):
+        retries.release()
+        await settle(supervisor)
+    assert len(device.open_errors) == 0
+    assert device.announcements == before + 1
+
+
+async def test_the_first_frame_after_a_loss_keeps_a_reason_found_meanwhile() -> None:
+    # The probe of the reopened output finds the device offline before a
+    # frame goes through: that frame changes nothing to announce.
+    device = FakeDevice()
+    device.probe_period_s = 60.0
+    device.probe_errors = [OutputNotReady("off", told="It is starting")]
+    supervisor = make_supervisor(device)
+    await lose_and_reopen(device, supervisor)
+    await wait_for_probes(device, 1)
+    await settle(supervisor)
+    trouble = supervisor.trouble
+    assert reason_of(supervisor) == "It is starting"
+    before = device.announcements
+    with supervisor.sending():
+        pass
+    await asyncio.sleep(0)
+    assert supervisor.trouble == trouble
+    assert device.announcements == before
+
+
+async def test_the_first_frame_after_a_loss_as_the_settings_change_is_announced() -> (
+    None
+):
+    # The frame went through for the earlier settings: the device is still
+    # offline, now with the new settings, so its trouble starts again.
+    device = FakeDevice()
+    device.probe_period_s = 60.0
+    device.probe_errors = [OutputNotReady("off", told="It is starting")]
+    supervisor = make_supervisor(device)
+    await lose_and_reopen(device, supervisor)
+    await wait_for_probes(device, 1)
+    await settle(supervisor)
+    trouble = supervisor.trouble
+    assert trouble is not None
+    # Windows' clock can move in 15.6 ms steps.
+    while datetime.now(UTC) <= trouble.since:
+        await asyncio.sleep(0.001)
+    before = device.announcements
+    with supervisor.sending():
+        supervisor.config_changed()
+    await asyncio.sleep(0)
+    assert supervisor.trouble is not None
+    assert supervisor.trouble.reason == "It is starting"
+    assert supervisor.trouble.since > trouble.since
     assert device.announcements == before + 1
 
 

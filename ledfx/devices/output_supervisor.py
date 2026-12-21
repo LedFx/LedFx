@@ -815,12 +815,15 @@ class OutputSupervisor(Generic[OutputT]):
             output = await self._hooks.open_output(attempt)
         except Exception as error:  # noqa: BLE001 - every failure is retried
             reason = self._told(error)
+            trouble_changed = False
             with self._lock:
                 self._opening = None
                 current = attempt.is_current()
                 if current:
+                    before = self._trouble
                     self._failed_because(reason)
                     self._offline_by_lookup = False
+                    trouble_changed = self._trouble != before
             if current:
                 self._open_failed(attempt.ticket, error)
             else:
@@ -829,7 +832,8 @@ class OutputSupervisor(Generic[OutputT]):
                     self._hooks.device_name(),
                     error,
                 )
-            announce = current
+            # The same failure again changes nothing to announce.
+            announce = current and trouble_changed
         else:
             trouble_changed = False
             published_online = False
