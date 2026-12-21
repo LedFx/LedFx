@@ -169,52 +169,10 @@
       "severity": "error"
     },
     {
-      "column": 42,
-      "path": "ledfx/api/assets_download.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `file_path` with type `str` in function `_get_content_type`",
-      "severity": "error"
-    },
-    {
       "column": 16,
       "path": "ledfx/api/assets_download.py",
       "name": "bad-return",
       "concise_description": "Returned type `FileResponse` is not assignable to declared return type `Response`",
-      "severity": "error"
-    },
-    {
-      "column": 18,
-      "path": "ledfx/api/assets_download.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[str] | str` in function `aiohttp.web_fileresponse.FileResponse.__init__`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/api/assets_thumbnail.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_calculate_thumbnail_dimensions` is missing an annotation for parameter `width`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/api/assets_thumbnail.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_calculate_thumbnail_dimensions` is missing an annotation for parameter `height`",
-      "severity": "error"
-    },
-    {
-      "column": 52,
-      "path": "ledfx/api/assets_thumbnail.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_calculate_thumbnail_dimensions` is missing an annotation for parameter `size`",
-      "severity": "error"
-    },
-    {
-      "column": 58,
-      "path": "ledfx/api/assets_thumbnail.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_calculate_thumbnail_dimensions` is missing an annotation for parameter `dimension`",
       "severity": "error"
     },
     {
@@ -859,90 +817,6 @@
       "path": "ledfx/assets.py",
       "name": "implicit-any-type-argument",
       "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.exists`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.isfile`",
-      "severity": "error"
-    },
-    {
-      "column": 11,
-      "path": "ledfx/assets.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 11,
-      "path": "ledfx/assets.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/assets.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `list.sort` called with arguments: (key=(x: Unknown) -> Unknown)",
-      "severity": "error"
-    },
-    {
-      "column": 32,
-      "path": "ledfx/assets.py",
-      "name": "implicit-any-lambda",
-      "concise_description": "Type of lambda parameter `x` is unknown",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "ledfx/assets.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "ledfx/assets.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.exists`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.isfile`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.exists`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.isfile`",
       "severity": "error"
     },
     {
@@ -12524,20 +12398,6 @@
       "severity": "error"
     },
     {
-      "column": 66,
-      "path": "ledfx/utilities/gradient_extraction.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 66,
-      "path": "ledfx/utilities/gradient_extraction.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/utilities/security_utils.py",
       "name": "missing-override-decorator",
@@ -13214,20 +13074,6 @@
       "path": "ledfx/utils.py",
       "name": "bad-argument-type",
       "concise_description": "Argument `str | None` is not assignable to parameter `resolved_path` with type `str` in function `_validate_and_open_image`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/utils.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `ImageFile` has no attribute `n_frames`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/utils.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `ImageFile` has no attribute `n_frames`",
       "severity": "error"
     },
     {

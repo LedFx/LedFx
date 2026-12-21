@@ -452,7 +452,7 @@ class NowPlayingService:
             _LOGGER.warning("Could not read image dimensions: %s", exc)
         gradients = None
         try:
-            gradients = extract_gradient_metadata(staged.private_path)
+            gradients = dict(extract_gradient_metadata(staged.private_path))
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("Gradient extraction failed: %s", exc)
         reference = ArtworkReference(

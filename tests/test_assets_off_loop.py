@@ -24,7 +24,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image, UnidentifiedImageError
 
 import ledfx.assets
-from ledfx.api import RestEndpoint, assets_thumbnail
+import ledfx.images
+from ledfx.api import RestEndpoint
 from ledfx.api.assets import AssetsEndpoint
 from ledfx.api.assets_download import AssetsDownloadEndpoint
 from ledfx.api.assets_fixed import AssetsFixedEndpoint
@@ -79,7 +80,7 @@ async def client(
     built_in = tmp_path / "built_in"
     (built_in / "gifs").mkdir(parents=True)
     (built_in / "gifs" / "skull.gif").write_bytes(gif())
-    monkeypatch.setattr("ledfx.api.assets_fixed.LEDFX_ASSETS_PATH", str(built_in))
+    monkeypatch.setattr("ledfx.assets.BUILTIN_ASSETS_DIRECTORY", str(built_in / "gifs"))
     init_image_cache(str(tmp_path))
     ledfx_core = MagicMock(
         config_dir=str(tmp_path),
@@ -215,11 +216,11 @@ async def test_an_upload_during_a_thumbnail_is_what_the_next_one_shows(
 ) -> None:
     """The upload drops the picture's cached thumbnails. One still being made
     of the old picture is not cached, not even for a moment."""
-    make = assets_thumbnail._make_thumbnail
+    make = ledfx.images._make_thumbnail
 
     def upload_meanwhile(
-        picture: io.BytesIO, options: assets_thumbnail.ThumbnailOptions
-    ) -> assets_thumbnail.Thumbnail:
+        picture: io.BytesIO, options: ledfx.images.ThumbnailOptions
+    ) -> ledfx.images.Thumbnail:
         ledfx.assets.save_asset(
             str(tmp_path), "still.png", png("blue"), allow_overwrite=True
         )
@@ -227,7 +228,7 @@ async def test_an_upload_during_a_thumbnail_is_what_the_next_one_shows(
 
     stored = MagicMock()
     with monkeypatch.context() as during_an_upload:
-        during_an_upload.setattr(assets_thumbnail, "_make_thumbnail", upload_meanwhile)
+        during_an_upload.setattr(ledfx.images, "_make_thumbnail", upload_meanwhile)
         during_an_upload.setattr(ImageCache, "put", stored)
         await client.get("/api/assets/thumbnail?path=still.png&size=16")
     stored.assert_not_called()
@@ -283,7 +284,7 @@ async def test_a_picture_is_not_held_open_while_it_is_worked_on(
         )
         raise ValueError("no need to go on")
 
-    monkeypatch.setattr(assets_thumbnail, "_shrink", note_open_pictures)
+    monkeypatch.setattr(ledfx.images, "_shrink", note_open_pictures)
     monkeypatch.setattr(
         "ledfx.utilities.gradient_extraction._extract_gradient_metadata_from_image",
         note_open_pictures,
@@ -429,15 +430,15 @@ async def test_at_most_two_thumbnails_are_made_at_once(
     client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A decoded picture can take 100 MB."""
-    make = assets_thumbnail._make_thumbnail
+    make = ledfx.images._make_thumbnail
     lock = threading.Lock()
     running: list[int] = [0]
     most: list[int] = []
     two_at_work = threading.Barrier(2)
 
     def make_and_count(
-        picture: io.BytesIO, options: assets_thumbnail.ThumbnailOptions
-    ) -> assets_thumbnail.Thumbnail:
+        picture: io.BytesIO, options: ledfx.images.ThumbnailOptions
+    ) -> ledfx.images.Thumbnail:
         with lock:
             running[0] += 1
             most.append(running[0])
@@ -450,7 +451,7 @@ async def test_at_most_two_thumbnails_are_made_at_once(
             with lock:
                 running[0] -= 1
 
-    monkeypatch.setattr(assets_thumbnail, "_make_thumbnail", make_and_count)
+    monkeypatch.setattr(ledfx.images, "_make_thumbnail", make_and_count)
 
     await asyncio.gather(
         *(

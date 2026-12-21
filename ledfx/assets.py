@@ -24,11 +24,11 @@ import os
 import posixpath
 import tempfile
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, ParamSpec, TypeVar
+from typing import TYPE_CHECKING, NamedTuple, ParamSpec, TypedDict, TypeVar
 from uuid import uuid4
 
 from PIL import Image
@@ -38,7 +38,10 @@ from ledfx.errors import Conflict, Invalid, LedFxError, NotFound
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.fsutil import fsync_directory
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.utilities.gradient_extraction import extract_gradient_metadata
+from ledfx.utilities.gradient_extraction import (
+    PictureGradients,
+    extract_gradient_metadata,
+)
 from ledfx.utilities.image_utils import get_image_metadata
 from ledfx.utilities.security_utils import (
     ALLOWED_IMAGE_EXTENSIONS,
@@ -645,15 +648,65 @@ def _cleanup_empty_directories(config_dir: str, dir_path: str) -> None:
             break
 
 
+class ListedAsset(NamedTuple):
+    """A picture in an asset folder. One that can't be read has no width, height
+    and format."""
+
+    path: str  # in the folder, with forward slashes
+    size: int  # of the file, in bytes
+    modified: str  # ISO 8601
+    width: int
+    height: int
+    format: str | None
+    n_frames: int
+    is_animated: bool
+
+
+class AssetWithColours(TypedDict):
+    """A ListedAsset and its gradients, as v1 lists it."""
+
+    path: str
+    size: int
+    modified: str
+    width: int
+    height: int
+    format: str | None
+    n_frames: int
+    is_animated: bool
+    gradients: PictureGradients | None
+
+
+def _describe_asset(abs_path: str, path: str) -> ListedAsset:
+    """Hold asset_files_lock, or an upload could replace the picture halfway."""
+    stat_info = os.stat(abs_path)
+    modified = datetime.fromtimestamp(stat_info.st_mtime, tz=UTC).isoformat()
+    return ListedAsset(path, stat_info.st_size, modified, *get_image_metadata(abs_path))
+
+
+def _picture_files(root_dir: str) -> Iterator[tuple[str, str]]:
+    """The absolute path of every picture in a folder and the folders in it, and
+    its path in the folder."""
+    for root, _dirs, files in os.walk(root_dir):
+        for filename in files:
+            if filename in IGNORED_FILES:
+                continue
+            if filename.endswith(STAGED_SUFFIX) or filename.startswith(STAGED_PREFIX):
+                continue
+            abs_path = os.path.join(root, filename)
+            path = os.path.relpath(abs_path, root_dir).replace("\\", "/")
+            if os.path.splitext(filename)[1].lower() not in ALLOWED_IMAGE_EXTENSIONS:
+                _LOGGER.debug("Skipping non-image file: %s", path)
+                continue
+            yield abs_path, path
+
+
 @_with_metadata_cache
 def _list_assets_from_directory(
     root_dir: str, log_prefix: str = "assets", cache_dir: str | None = None
-) -> list[dict]:
+) -> list[AssetWithColours]:
     """
-    List all image assets in a directory recursively with metadata.
-
-    Internal helper function that walks a directory tree and extracts metadata
-    for all image files.
+    List all pictures in a folder, as v1 does: with their colours. Those of a
+    new picture are worked out first.
 
     Args:
         root_dir: Root directory to scan for assets
@@ -662,159 +715,72 @@ def _list_assets_from_directory(
                    Use this to store cache in config directory instead of assets directory.
 
     Returns:
-        List of asset metadata dicts, each containing:
-            - path: Relative path from root_dir
-            - size: File size in bytes
-            - modified: ISO 8601 timestamp of last modification
-            - width: Image width in pixels
-            - height: Image height in pixels
-            - format: Image format (e.g., "PNG", "JPEG", "GIF", "WEBP")
-            - n_frames: Number of frames (1 for static images, >1 for animations)
-            - is_animated: Boolean indicating if image is animated
+        List of dicts, sorted by path: the fields of ListedAsset, and gradients
     """
-    if not os.path.exists(root_dir):
-        _LOGGER.debug(
-            "%s directory does not exist: %s",
-            log_prefix.capitalize(),
-            root_dir,
-        )
-        return []
-
-    assets = []
-
-    # Determine cache location (use cache_dir if provided, otherwise root_dir)
+    assets: list[AssetWithColours] = []
     cache_location = cache_dir if cache_dir is not None else root_dir
-
-    # Load asset metadata cache for performance
     metadata_cache = _load_asset_metadata_cache(cache_location)
     cache_updated = False
 
     try:
-        # Walk the directory recursively
-        for root, _dirs, files in os.walk(root_dir):
-            for filename in files:
-                # Skip ignored system files
-                if filename in IGNORED_FILES:
-                    continue
-
-                # Skip temporary files
-                if filename.endswith(STAGED_SUFFIX) or filename.startswith(
-                    STAGED_PREFIX
-                ):
-                    continue
-
-                # Get absolute path
-                abs_path = os.path.join(root, filename)
-
-                # Get relative path from root directory
-                rel_path = os.path.relpath(abs_path, root_dir)
-
-                # Normalize to forward slashes for consistency
-                rel_path = rel_path.replace("\\", "/")
-
-                # Only include files with allowed image extensions
-                _, ext = os.path.splitext(filename)
-                if ext.lower() not in ALLOWED_IMAGE_EXTENSIONS:
-                    _LOGGER.debug(
-                        "Skipping non-image file in %s: %s",
-                        log_prefix,
-                        rel_path,
+        for abs_path, rel_path in _picture_files(root_dir):
+            try:
+                cached_entry = metadata_cache.get(rel_path) or {}
+                with asset_files_lock:
+                    asset = _describe_asset(abs_path, rel_path)
+                    # Colours are extracted once for each version of a file
+                    colours_are_known = (
+                        cached_entry.get("modified_time") == asset.modified
                     )
-                    continue
+                    picture = None
+                    if not colours_are_known:
+                        try:
+                            picture = _read_file(abs_path)
+                        except OSError:
+                            picture = io.BytesIO()  # listed as a broken one
 
-                # Get file metadata
-                try:
-                    cached_entry = metadata_cache.get(rel_path) or {}
-                    # Held for all that is read, or an upload could replace the
-                    # picture halfway.
-                    with asset_files_lock:
-                        stat_info = os.stat(abs_path)
-                        file_size = stat_info.st_size
-                        modified_time = datetime.fromtimestamp(
-                            stat_info.st_mtime, tz=UTC
-                        ).isoformat()
-
-                        # Get image dimensions and animation metadata
-                        width, height, img_format, n_frames, is_animated = (
-                            get_image_metadata(abs_path)
-                        )
-
-                        # Colours are extracted once for each version of a file
-                        colours_are_known = (
-                            cached_entry.get("modified_time") == modified_time
-                        )
-                        picture = None
-                        if not colours_are_known:
-                            try:
-                                picture = _read_file(abs_path)
-                            except OSError:
-                                picture = io.BytesIO()  # listed as a broken one
-
-                    gradient_data = None
-                    if picture is None:
-                        # Use cached metadata if file hasn't changed
-                        gradient_data = cached_entry.get("gradients")
-                        _LOGGER.debug(
-                            "Using cached metadata for %s %s",
+                gradient_data = None
+                if picture is None:
+                    gradient_data = cached_entry.get("gradients")
+                else:
+                    try:
+                        gradient_data = extract_gradient_metadata(picture)
+                    except Exception as e:  # noqa: BLE001
+                        _LOGGER.warning(
+                            "Failed to extract gradients for %s %s: %s",
                             log_prefix,
                             rel_path,
+                            e,
+                            exc_info=False,
                         )
-                    else:
-                        # Extract gradients for new or modified files
-                        try:
-                            gradient_data = extract_gradient_metadata(picture)
-                            # Update cache
-                            metadata_cache[rel_path] = {
-                                "gradients": gradient_data,
-                                "modified_time": modified_time,
-                            }
-                            cache_updated = True
-                        except Exception as e:  # noqa: BLE001
-                            _LOGGER.warning(
-                                "Failed to extract gradients for %s %s: %s",
-                                log_prefix,
-                                rel_path,
-                                e,
-                                exc_info=False,
-                            )
-                            # Cache the failure to avoid re-attempting on every list
-                            metadata_cache[rel_path] = {
-                                "gradients": None,
-                                "modified_time": modified_time,
-                            }
-                            cache_updated = True
-                        # Continue without gradients - not a critical failure
+                    # A failure is cached too, so that not every list tries again
+                    metadata_cache[rel_path] = {
+                        "gradients": gradient_data,
+                        "modified_time": asset.modified,
+                    }
+                    cache_updated = True
 
-                    assets.append(
-                        {
-                            "path": rel_path,
-                            "size": file_size,
-                            "modified": modified_time,
-                            "width": width,
-                            "height": height,
-                            "format": img_format,
-                            "n_frames": n_frames,
-                            "is_animated": is_animated,
-                            "gradients": gradient_data,
-                        }
-                    )
+                assets.append(
+                    {
+                        "path": asset.path,
+                        "size": asset.size,
+                        "modified": asset.modified,
+                        "width": asset.width,
+                        "height": asset.height,
+                        "format": asset.format,
+                        "n_frames": asset.n_frames,
+                        "is_animated": asset.is_animated,
+                        "gradients": gradient_data,
+                    }
+                )
 
-                except Exception as e:  # noqa: BLE001
-                    _LOGGER.warning(
-                        "Could not get metadata for %s %s: %s",
-                        log_prefix,
-                        rel_path,
-                        e,
-                    )
-                    # Skip this file if we can't get its metadata
-                    continue
+            except Exception as e:  # noqa: BLE001 - the others are still listed
+                _LOGGER.warning(
+                    "Could not get metadata for %s %s: %s", log_prefix, rel_path, e
+                )
 
-        # Sort by path for consistent ordering
         assets.sort(key=lambda x: x["path"])
-
         _LOGGER.debug("Listed %s %s with metadata", len(assets), log_prefix)
-
-        # Save metadata cache if it was updated
         if cache_updated:
             _save_asset_metadata_cache(cache_location, metadata_cache)
 
@@ -824,32 +790,19 @@ def _list_assets_from_directory(
     return assets
 
 
-def list_assets(config_dir: str) -> list[dict]:
-    """
-    List all assets in the assets directory recursively with metadata.
+def list_assets(config_dir: str) -> list[AssetWithColours]:
+    """The user's pictures, as v1 lists them."""
+    return _list_assets_from_directory(get_assets_directory(config_dir), "assets")
 
-    Returns asset information including path, size, modification time, and dimensions.
-    Filters out:
-    - Temporary files (.tmp extension)
-    - System files (.DS_Store, Thumbs.db, etc.)
-    - Non-image files (optionally, based on extension)
 
-    Args:
-        config_dir: LedFx configuration directory path
-
-    Returns:
-        List of asset metadata dicts, each containing:
-            - path: Relative path (e.g., "icon.png", "buttons/play.png")
-            - size: File size in bytes
-            - modified: ISO 8601 timestamp of last modification
-            - width: Image width in pixels
-            - height: Image height in pixels
-            - format: Image format (e.g., "PNG", "JPEG", "GIF", "WEBP")
-            - n_frames: Number of frames (1 for static images, >1 for animations)
-            - is_animated: Boolean indicating if image is animated
-    """
-    assets_root = get_assets_directory(config_dir)
-    return _list_assets_from_directory(assets_root, "assets")
+def list_builtin_assets(config_dir: str) -> list[AssetWithColours]:
+    """LedFx's own pictures, as v1 lists them. Their colours are kept in the
+    config folder: LedFx may not write to where it is installed."""
+    return _list_assets_from_directory(
+        BUILTIN_ASSETS_DIRECTORY,
+        "built-in assets",
+        cache_dir=os.path.join(config_dir, "cache"),
+    )
 
 
 def find_user_asset(config_dir: str, relative_path: str) -> str:
