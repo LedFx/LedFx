@@ -145,5 +145,10 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             port = self.config.port
             openrgb_id = self.config.openrgb_id
         return await self._run_blocking(
-            connect_to_server, str(destination), port, self.name, openrgb_id
+            connect_to_server,
+            str(destination),
+            port,
+            self.name,
+            openrgb_id,
+            discard=OpenRGBOutput.close,
         )
