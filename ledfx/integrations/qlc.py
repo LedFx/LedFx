@@ -15,6 +15,7 @@ from ledfx.configuration.fields import X_REQUIRED, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices.addresses import address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.errors import ensure_writable
 
 # from ledfx.events import Event
 from ledfx.integrations import Integration, StoredData, check_host_name
@@ -197,7 +198,7 @@ class QLC(Integration):
     ) -> dict[str, object]:
         """The filter of the event a request means: event_filter itself when
         an event has it, else the one with the scene's id."""
-        if self.event_exists(event_type, event_filter):
+        if self.find_event(event_type, event_filter) is not None:
             return event_filter
         return with_scene_id(event_filter, self._ledfx.scenes)
 
@@ -211,22 +212,36 @@ class QLC(Integration):
         """
         return self._data
 
-    def event_exists(self, event_type, event_filter):
-        """
-        Check if an event with the specified event_type and event_filter exists.
-
-        Parameters:
-        event_type (str): The type of the event.
-        event_filter (str): The filter for the event.
-
-        Returns:
-        bool: True if an event with the specified event_type and event_filter exists, False otherwise.
-        """
+    def find_event(
+        self, event_type: str, event_filter: dict[str, object] | None
+    ) -> StoredEvent | None:
+        """The event with this type and filter, or None: there is one at most."""
         for entry in self._data:
-            _event_type, _event_filter, _active, _qlc_payload = entry
-            if (_event_type == event_type) and (_event_filter == event_filter):
-                return True
-        return False
+            event = StoredEvent(*entry)
+            if (event.event_type, event.event_filter) == (event_type, event_filter):
+                return event
+        return None
+
+    def save_event(
+        self,
+        event_type: str,
+        event_filter: dict[str, object] | None,
+        active: bool,
+        payload: dict[str, object],
+    ) -> None:
+        """Send payload to QLC+ on each event of this type and filter while
+        active, and store that. It replaces the event they had before."""
+        ensure_writable(self._ledfx)
+        self.create_event(event_type, event_filter, active, payload)
+        self._ledfx.integrations.store_data(self.id)
+
+    def remove_event(
+        self, event_type: str, event_filter: dict[str, object] | None
+    ) -> None:
+        """Delete the event with this type and filter, and store that."""
+        ensure_writable(self._ledfx)
+        self.delete_event(event_type, event_filter)
+        self._ledfx.integrations.store_data(self.id)
 
     def create_event(self, event_type, event_filter, active, qlc_payload):
         """Create or update event listener that sends a qlc payload on a specific event"""
@@ -251,9 +266,10 @@ class QLC(Integration):
         if active:
             self._add_listener(event_type, event_filter, qlc_payload)
         _LOGGER.info(
-            "QLC+ payload linked to event '%s' with filter %s",
+            "QLC+ payload linked to event '%s' with filter %s, switched %s",
             event_type,
             event_filter,
+            "on" if active else "off",
         )
 
     def delete_event(self, event_type, event_filter):
@@ -284,35 +300,6 @@ class QLC(Integration):
         for event_type, event_filter in events_of_scene:
             self.delete_event(event_type, event_filter)
         return bool(events_of_scene)
-
-    def toggle_event(self, event_type, event_filter):
-        """Toggle a payload linked to event on or off"""
-        # Update "active" flag in data
-        for idx, entry in enumerate(self._data):
-            _event_type, _event_filter, _active, _qlc_payload = entry
-            if (_event_type == event_type) and (_event_filter == event_filter):
-                # toggle active flag in data
-                self._data[idx] = [
-                    event_type,
-                    event_filter,
-                    not _active,
-                    _qlc_payload,
-                ]
-                # Enable/disable listener
-                if _active:
-                    self._remove_listener(_event_type, event_filter)
-                else:
-                    # no listener exists, so create it
-                    self._add_listener(event_type, event_filter, _qlc_payload)
-                # log action
-                _LOGGER.info(
-                    "QLC+ payload %s for event '%s' with filter %s",
-                    "disabled" if _active else "enabled",
-                    event_type,
-                    event_filter,
-                )
-                return True  # success
-        return False  # failed to find event_type with this event_filter
 
     def _remove_listener(self, event_type, event_filter):
         """Internal function to remove ledfx events listener if it exists"""

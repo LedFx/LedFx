@@ -14,10 +14,10 @@ from ledfx.api.integration_qlc import QLCEndpoint
 from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.configuration.models import IntegrationEntry
-from ledfx.errors import NotFound, SafeMode
+from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.integrations import Integration, IntegrationManager
-from ledfx.integrations.qlc import WEBSOCKET_CLOSE_TIMEOUT
+from ledfx.integrations.qlc import QLC, WEBSOCKET_CLOSE_TIMEOUT
 from ledfx.integrations.spotify import Spotify
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode
@@ -276,6 +276,84 @@ async def test_store_data_keeps_a_copy_of_the_integrations_data(
     spotify.add_trigger("party", "song2", "Song Two", 5)
     assert stored(core, "spotify").data == {"party": {}}
     core.config_store.request_save.assert_called_once()
+
+
+async def test_get_of_type_finds_only_that_type(core: MagicMock) -> None:
+    assert core.integrations.get_of_type("spotify", Spotify).id == "spotify"
+    with pytest.raises(NotFound, match="QLC integration 'spotify' not found"):
+        core.integrations.get_of_type("spotify", QLC)
+    with pytest.raises(NotFound, match="'ghost'"):
+        core.integrations.get_of_type("ghost", QLC)
+
+
+async def test_each_trigger_command_is_stored(core: MagicMock) -> None:
+    spotify = core.integrations.get_of_type("spotify", Spotify)
+    save = core.config_store.request_save
+
+    spotify.create_trigger("party", "song2", "Song Two", 5)
+    assert stored(core, "spotify").data == {
+        "party": {
+            "song1-0": ["song1", "Song One", 0],
+            "song2-5": ["song2", "Song Two", 5],
+        }
+    }
+    with pytest.raises(Conflict, match="already belongs to scene party"):
+        spotify.create_trigger("chill", "song2", "Song Two", 5)
+    spotify.move_trigger("chill", "song2", "Song 2", 5)
+    spotify.remove_trigger("song1-0")
+    assert stored(core, "spotify").data == {
+        "party": {},
+        "chill": {"song2-5": ["song2", "Song 2", 5]},
+    }
+    assert save.call_count == 3
+
+    with pytest.raises(NotFound, match="Trigger 'song1-0'"):
+        spotify.remove_trigger("song1-0")
+    with pytest.raises(NotFound, match="Trigger 'song9-0'"):
+        spotify.move_trigger("party", "song9", "Song Nine", 0)
+    core.scenes.get.return_value = None
+    with pytest.raises(NotFound, match="Scene 'ghost'"):
+        spotify.create_trigger("ghost", "song9", "Song Nine", 0)
+    assert save.call_count == 3
+
+
+async def test_each_event_command_is_stored(core: MagicMock) -> None:
+    qlc = core.integrations.get_of_type("qlc", QLC)
+    rainbow = {"effect_name": "Rainbow"}
+
+    qlc.save_event("effect_set", rainbow, active=False, payload={"1": 255})
+    qlc.save_event("effect_cleared", {}, active=True, payload={"1": 0})
+    assert stored(core, "qlc").data == [
+        ["effect_set", rainbow, False, {"1": 255}],
+        ["effect_cleared", {}, True, {"1": 0}],
+    ]
+    qlc.remove_event("effect_set", rainbow)
+    assert stored(core, "qlc").data == [["effect_cleared", {}, True, {"1": 0}]]
+    assert qlc.find_event("effect_set", rainbow) is None
+    assert core.config_store.request_save.call_count == 3
+
+
+async def test_safe_mode_refuses_every_trigger_and_event_command(
+    core: MagicMock,
+) -> None:
+    spotify = core.integrations.get_of_type("spotify", Spotify)
+    qlc = core.integrations.get_of_type("qlc", QLC)
+    rainbow = {"effect_name": "Rainbow"}
+    before = copy.deepcopy((spotify.stored_data, qlc.stored_data))
+    enter_safe_mode(core)
+
+    with pytest.raises(SafeMode):
+        spotify.create_trigger("party", "song2", "Song Two", 5)
+    with pytest.raises(SafeMode):
+        spotify.move_trigger("party", "song1", "Renamed", 0)
+    with pytest.raises(SafeMode):
+        spotify.remove_trigger("song1-0")
+    with pytest.raises(SafeMode):
+        qlc.save_event("effect_set", rainbow, active=False, payload={})
+    with pytest.raises(SafeMode):
+        qlc.remove_event("effect_set", rainbow)
+
+    assert (spotify.stored_data, qlc.stored_data) == before
 
 
 async def test_the_commands_raise_not_found_for_a_missing_integration(
