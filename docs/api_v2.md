@@ -102,6 +102,19 @@ Discovery and jobs:
 | `POST /discovery/wled` | Start a search for WLEDs; answers 202 with a job |
 | `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far |
 
+LedFx itself:
+
+| Method and path | What it does |
+|---|---|
+| `GET /system` | The version and build, the address, what this LedFx can do, why it is in safe mode, whether it is paused, and what the silence scene is doing |
+| `PATCH /system` | Pause every virtual, or let them go on: `{"paused": true}`. LedFx does not save it |
+| `GET /system/updates` | Whether there is a newer release |
+| `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
+| `GET /clients` | The clients with an open websocket |
+| `GET /serial-ports` | The serial ports of LedFx's computer; a device's `com_port` takes the `id` |
+| `POST /notifications` | Show a notification in the tray: `{"title": "Hello", "text": "world"}` |
+| `POST /logs` | Write a line to LedFx's log: `{"text": "…"}`, one a second for each address |
+
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
 type is installed again. A stored device that LedFx could not load shows as
@@ -111,8 +124,8 @@ the list; it can be deleted, and any other use of it is a 409.
 In safe mode every change that would be saved answers
 409 (`urn:ledfx:problem:safe-mode`); reads keep working, and so do the runtime
 tools that save nothing: clear-effects, flashes, force-color, calibration,
-highlight and fallback (ending a temporary effect), and activating or pinging a
-device.
+highlight, fallback (ending a temporary effect), pausing, and activating or
+pinging a device. Shutdown and restart work too.
 
 Settings schemas, for making forms:
 
@@ -297,8 +310,6 @@ than one call. The options of a call can differ.
 
 | v1 | Planned in v2 |
 |---|---|
-| `GET /api/virtuals` | `GET /virtuals`, `GET /system`. Not there yet: Whether LedFx is paused |
-| `PUT /api/virtuals` | `PATCH /system` |
 | `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate`. Not there yet: Activating a scene after a delay |
 | `GET /api/playlists` | `GET /playlists` |
 | `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/prev` |
@@ -317,7 +328,6 @@ than one call. The options of a call can differ.
 | `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `GET /api/audio/devices` | `GET /audio/devices` |
 | `GET /api/integrations` | `GET /integrations` |
 | `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
@@ -348,13 +358,6 @@ than one call. The options of a call can differ.
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
-| `GET /api/info` | `GET /system`. Not there yet: All but the name and version: the features, the config error, the silence scene, the URL and the build |
-| `GET /api/check_for_updates` | `GET /system/updates` |
-| `POST /api/power` | `POST /system/shutdown`, `POST /system/restart` |
-| `PUT /api/notify` | `POST /notifications` |
-| `POST /api/log` | `POST /logs` |
-| `GET /api/clients` | `GET /clients` |
-| `GET /api/comports` | `GET /serial-ports` |
 | `GET /api/now-playing` | `GET /now-playing` |
 | `PUT /api/now-playing` | `PATCH /now-playing` |
 | `GET /api/sendspin/servers` | `GET /sendspin-servers` |
@@ -368,7 +371,9 @@ than one call. The options of a call can differ.
 
 | v1 | v2 |
 |---|---|
+| `GET /api/virtuals` | `GET /virtuals`, `GET /system` |
 | `POST /api/virtuals` | `POST /virtuals`, `PATCH /virtuals/{virtual_id}` |
+| `PUT /api/virtuals` | `PATCH /system` |
 | `GET /api/virtuals/{virtual_id}` | `GET /virtuals/{virtual_id}` |
 | `PUT /api/virtuals/{virtual_id}` | `PATCH /virtuals/{virtual_id}` |
 | `POST /api/virtuals/{virtual_id}` | `PATCH /virtuals/{virtual_id}` |
@@ -404,6 +409,7 @@ than one call. The options of a call can differ.
 | `GET /api/scenes/{scene_id}` | `GET /scenes/{scene_id}` |
 | `DELETE /api/scenes/{scene_id}` | `DELETE /scenes/{scene_id}` |
 | `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
+| `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |
 | `PUT /api/audio/devices` | `PATCH /config` |
@@ -411,8 +417,15 @@ than one call. The options of a call can differ.
 | `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
 | `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
+| `GET /api/info` | `GET /system` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
+| `GET /api/check_for_updates` | `GET /system/updates` |
+| `POST /api/power` | `POST /system/shutdown`, `POST /system/restart` |
+| `PUT /api/notify` | `POST /notifications` |
+| `POST /api/log` | `POST /logs` |
+| `GET /api/clients` | `GET /clients` |
+| `GET /api/comports` | `GET /serial-ports` |
 
 ### Not carried over
 

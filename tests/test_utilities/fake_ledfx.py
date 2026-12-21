@@ -20,6 +20,10 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # ledfx/loop_thread.py) do nothing, and nothing scheduled on it runs.
     ledfx.loop.is_running.return_value = False
     ledfx.stopping = False
+    ledfx.http.base_url = "http://127.0.0.1:8888"
+    ledfx.hosts = ["127.0.0.1"]
+    ledfx.silence_scene = None
+    ledfx.virtuals.paused = False
     ledfx.config_store = MagicMock(spec=ConfigStore)
     ledfx.config_store.data = LedFxConfig.model_validate(config or {})
     ledfx.config = ledfx.config_store.data

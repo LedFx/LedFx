@@ -1,15 +1,113 @@
-"""GET /system: clients detect v2 by this route answering 200."""
+"""LedFx as a program: its state, updates, shutdown and restart, and the small
+routes about its clients and its computer. Clients detect v2 by GET /system
+answering 200."""
 
+import asyncio
+from typing import Annotated
+
+from aiohttp import web
+
+from ledfx.api.v2.core.binding import Depends, LedFxDep
+from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
-from ledfx.api.v2.models.system import SystemInfo
-from ledfx.consts import PROJECT_VERSION
+from ledfx.api.v2.models.system import (
+    ConnectedClient,
+    LogLine,
+    Notification,
+    SerialPort,
+    StopRequest,
+    SystemInfo,
+    SystemUpdate,
+    Updates,
+)
+from ledfx.client_log import RateLimited
+from ledfx.devices import serial_ports
+from ledfx.errors import Invalid
+from ledfx.notifications import notify
+from ledfx.power import RESTART_EXIT_CODE, SHUTDOWN_EXIT_CODE, stop_later
+from ledfx.updates import check_for_update
 
 router = Router(tag="system")
 
+_AT_ONCE = StopRequest()
+
+
+def _client_address(request: web.Request) -> str:
+    return request.remote or "unknown"
+
+
+ClientAddress = Annotated[str, Depends(_client_address)]
+
 
 @router.get("/system")
-async def get_system() -> SystemInfo:
-    """Get the server's name, version and API versions."""
-    return SystemInfo(
-        name="LedFx Controller", version=PROJECT_VERSION, api_versions=["v1", "v2"]
-    )
+async def get_system(ledfx: LedFxDep) -> SystemInfo:
+    """Get what LedFx is and how it runs."""
+    return SystemInfo.of(ledfx)
+
+
+@router.patch("/system")
+async def update_system(body: Partial[SystemUpdate], ledfx: LedFxDep) -> SystemInfo:
+    """Pause every virtual, or let them all go on.
+
+    LedFx does not save it: after a restart nothing is paused. It also works in
+    safe mode.
+    """
+    update = body.apply(SystemUpdate(paused=ledfx.virtuals.paused))
+    if ("paused",) in body.changed:
+        ledfx.virtuals.set_paused(update.paused)
+    return SystemInfo.of(ledfx)
+
+
+@router.get("/system/updates")
+async def get_updates() -> Updates:
+    """Look for a newer LedFx.
+
+    LedFx asks GitHub each time, unless it is not a release itself.
+    """
+    return Updates.of(await asyncio.to_thread(check_for_update))
+
+
+@router.post("/system/shutdown", status=202)
+async def shut_down(ledfx: LedFxDep, body: StopRequest = _AT_ONCE) -> None:
+    """Shut LedFx down, at once or after delay_s."""
+    stop_later(ledfx, SHUTDOWN_EXIT_CODE, body.delay_s)
+
+
+@router.post("/system/restart", status=202)
+async def restart(ledfx: LedFxDep, body: StopRequest = _AT_ONCE) -> None:
+    """Restart LedFx, at once or after delay_s."""
+    stop_later(ledfx, RESTART_EXIT_CODE, body.delay_s)
+
+
+@router.post("/notifications", status=204)
+async def create_notification(body: Notification, ledfx: LedFxDep) -> None:
+    """Show a notification on LedFx's computer.
+
+    It shows in the tray, where LedFx has an icon there, and in the log.
+    """
+    notify(ledfx, body.title, body.text)
+
+
+@router.post("/logs", status=204, errors=[RateLimited])
+async def write_log(body: LogLine, ledfx: LedFxDep, address: ClientAddress) -> None:
+    """Write a line to LedFx's log.
+
+    LedFx keeps the printable ASCII characters of the text, and refuses a text
+    without any. Each address can write one line a second.
+    """
+    try:
+        ledfx.client_log.write(body.text, address)
+    except Invalid as error:
+        raise Invalid(error.detail, loc=("body", "text")) from error
+
+
+@router.get("/clients")
+async def list_clients() -> list[ConnectedClient]:
+    """List the clients with an open websocket."""
+    return ConnectedClient.all()
+
+
+@router.get("/serial-ports")
+async def list_serial_ports() -> list[SerialPort]:
+    """List the serial ports that LedFx's computer has now."""
+    return [SerialPort(id=port) for port in await asyncio.to_thread(serial_ports)]

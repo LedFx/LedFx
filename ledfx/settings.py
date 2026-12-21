@@ -111,6 +111,11 @@ class Settings:
         return self._ledfx.config
 
     @property
+    def safe_mode_reason(self) -> str | None:
+        """Why LedFx runs in safe mode, or None when it doesn't."""
+        return self._ledfx.config_store.error
+
+    @property
     def restart_required(self) -> bool:
         """Whether a setting differs from what LedFx runs with until it is
         restarted."""

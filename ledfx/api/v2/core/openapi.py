@@ -173,7 +173,10 @@ def _request_body(
         schema = _add_partial(route.patch_model, components)
     else:
         schema = schemas[(f"body:{route.operation_id}", "validation")]
-    return {"required": True, "content": {"application/json": {"schema": schema}}}
+    return {
+        "required": route.body_default is None,
+        "content": {"application/json": {"schema": schema}},
+    }
 
 
 def _add_partial(
