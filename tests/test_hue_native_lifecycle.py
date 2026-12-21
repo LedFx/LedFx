@@ -710,6 +710,45 @@ async def test_all_of_a_shutdown_has_one_time_limit_when_the_bridge_has_gone(
     assert time.monotonic() - started < 1.5
 
 
+async def test_an_old_devices_retry_leaves_the_zone_a_new_device_started(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    """A Hue deleted and added again streams to the same zone."""
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+    added_again = HueDevice(device_context(), config())
+    added_again.activate()
+    await settle(added_again)
+    assert streaming_to(added_again, senders) is senders.built[1]
+    await device.async_shutdown()
+    assert bridge.actions() == ["start", "stop", "start"]
+    await added_again.async_shutdown()
+    assert bridge.actions() == ["start", "stop", "start", "stop"]
+
+
+async def test_a_zone_starts_only_after_an_old_devices_stop_has_ended(
+    device: HueDevice, bridge: FakeBridge, senders: FakeSenders
+) -> None:
+    """The bridge could otherwise act on the old stop last."""
+    device.activate()
+    await settle(device)
+    bridge.hold_stop()
+    device.deactivate()
+    assert await asyncio.to_thread(bridge.stop_entered.wait, 2)
+    added_again = HueDevice(device_context(), config())
+    added_again.activate()
+    await asyncio.sleep(0.1)
+    before_the_stop_ended = bridge.actions()
+    bridge.release_stop()
+    await settle(added_again)
+    assert before_the_stop_ended == ["start", "stop"]
+    assert streaming_to(added_again, senders) is senders.built[1]
+    await added_again.async_shutdown()
+
+
 @pytest.mark.parametrize("busy_zone", ["Room", "Kitchen"])
 async def test_a_zone_start_refused_while_another_app_streams_is_retried(
     bridge: FakeBridge,
