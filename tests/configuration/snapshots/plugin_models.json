@@ -10502,6 +10502,86 @@
   ],
   "type": "object"
  },
+ "ledfx.devices.spi_ws281x:spi_ws281x": {
+  "additionalProperties": true,
+  "properties": {
+   "name": {
+    "description": "Friendly name for the device",
+    "title": "Name",
+    "type": "string",
+    "x-ledfx-required": true
+   },
+   "icon_name": {
+    "default": "mdi:led-strip",
+    "description": "https://material-ui.com/components/material-icons/",
+    "title": "Icon Name",
+    "type": "string"
+   },
+   "center_offset": {
+    "default": 0,
+    "description": "Number of pixels from the perceived center of the device",
+    "title": "Center Offset",
+    "type": "integer"
+   },
+   "refresh_rate": {
+    "default": "<fps>",
+    "description": "Target rate that pixels are sent to the device",
+    "examples": "<fps>",
+    "title": "Refresh Rate",
+    "type": "integer",
+    "x-ledfx-legacy-source": "fps"
+   },
+   "pixel_count": {
+    "default": 1,
+    "description": "Number of individual pixels",
+    "minimum": 1,
+    "title": "Pixel Count",
+    "type": "integer",
+    "x-ledfx-required": true
+   },
+   "spi_bus": {
+    "default": 0,
+    "description": "Raspberry Pi SPI bus the LEDs are connected to (bus 1 requires special setup)",
+    "enum": [
+     0,
+     1
+    ],
+    "title": "Spi Bus",
+    "type": "integer",
+    "x-ledfx-required": true
+   },
+   "color_order": {
+    "default": "RGB",
+    "description": "Color order",
+    "enum": [
+     "RGB",
+     "RBG",
+     "GRB",
+     "GBR",
+     "BRG",
+     "BGR"
+    ],
+    "title": "Color Order",
+    "type": "string"
+   },
+   "white_mode": {
+    "default": "None",
+    "description": "White channel handling mode, if RGB leave as None",
+    "enum": [
+     "None",
+     "Zero",
+     "Brighter",
+     "Accurate"
+    ],
+    "title": "White Mode",
+    "type": "string"
+   }
+  },
+  "required": [
+   "name"
+  ],
+  "type": "object"
+ },
  "ledfx.devices.twinkly_squares:twinkly_squares": {
   "additionalProperties": true,
   "properties": {

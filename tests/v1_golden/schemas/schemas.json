@@ -114,6 +114,12 @@
             }
           },
           {
+            "spi_ws281x": {
+              "schema": "18baf59ef28033c7e439109f37143c03ad76d552852ef025db450092860008c4",
+              "id": "spi_ws281x"
+            }
+          },
+          {
             "twinkly_squares": {
               "schema": "c9b0e48b9432dbad21ce4d790bff2e9546a4d8adc31865370b14221cc5eeddad",
               "id": "twinkly_squares"

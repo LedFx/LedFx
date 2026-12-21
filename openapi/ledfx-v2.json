@@ -3271,6 +3271,129 @@
         "title": "DeviceConfigView_rpi_ws281x",
         "type": "object"
       },
+      "DeviceConfigView_spi_ws281x": {
+        "properties": {
+          "center_offset": {
+            "default": 0,
+            "description": "Number of pixels from the perceived center of the device",
+            "title": "Center Offset",
+            "type": "integer"
+          },
+          "color_order": {
+            "default": "RGB",
+            "description": "Color order",
+            "enum": [
+              "RGB",
+              "RBG",
+              "GRB",
+              "GBR",
+              "BRG",
+              "BGR"
+            ],
+            "title": "Color Order",
+            "type": "string"
+          },
+          "icon_name": {
+            "default": "mdi:led-strip",
+            "description": "https://material-ui.com/components/material-icons/",
+            "title": "Icon Name",
+            "type": "string"
+          },
+          "name": {
+            "description": "Friendly name for the device",
+            "title": "Name",
+            "type": "string"
+          },
+          "pixel_count": {
+            "default": 1,
+            "description": "Number of individual pixels",
+            "minimum": 1,
+            "title": "Pixel Count",
+            "type": "integer"
+          },
+          "refresh_rate": {
+            "default": 62,
+            "description": "Target rate that pixels are sent to the device",
+            "examples": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              37,
+              38,
+              40,
+              41,
+              43,
+              45,
+              47,
+              50,
+              52,
+              55,
+              58,
+              62,
+              66,
+              71,
+              76,
+              83,
+              90,
+              100,
+              111,
+              125
+            ],
+            "title": "Refresh Rate",
+            "type": "integer"
+          },
+          "spi_bus": {
+            "default": 0,
+            "description": "Raspberry Pi SPI bus the LEDs are connected to (bus 1 requires special setup)",
+            "enum": [
+              0,
+              1
+            ],
+            "title": "Spi Bus",
+            "type": "integer"
+          },
+          "white_mode": {
+            "default": "None",
+            "description": "White channel handling mode, if RGB leave as None",
+            "enum": [
+              "None",
+              "Zero",
+              "Brighter",
+              "Accurate"
+            ],
+            "title": "White Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "DeviceConfigView_spi_ws281x",
+        "type": "object"
+      },
       "DeviceConfigView_twinkly_squares": {
         "properties": {
           "center_offset": {
@@ -5424,6 +5547,128 @@
         "title": "DeviceConfig_rpi_ws281x_Partial",
         "type": "object"
       },
+      "DeviceConfig_spi_ws281x_Partial": {
+        "additionalProperties": false,
+        "properties": {
+          "center_offset": {
+            "description": "Number of pixels from the perceived center of the device",
+            "maximum": 1000000,
+            "minimum": -1000000,
+            "title": "Center Offset",
+            "type": "integer"
+          },
+          "color_order": {
+            "description": "Color order",
+            "enum": [
+              "RGB",
+              "RBG",
+              "GRB",
+              "GBR",
+              "BRG",
+              "BGR"
+            ],
+            "title": "Color Order",
+            "type": "string"
+          },
+          "icon_name": {
+            "description": "https://material-ui.com/components/material-icons/",
+            "maxLength": 8192,
+            "title": "Icon Name",
+            "type": "string"
+          },
+          "name": {
+            "description": "Friendly name for the device",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "pixel_count": {
+            "description": "Number of individual pixels",
+            "maximum": 1000000,
+            "minimum": 1,
+            "title": "Pixel Count",
+            "type": "integer"
+          },
+          "refresh_rate": {
+            "description": "Target rate that pixels are sent to the device",
+            "examples": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              37,
+              38,
+              40,
+              41,
+              43,
+              45,
+              47,
+              50,
+              52,
+              55,
+              58,
+              62,
+              66,
+              71,
+              76,
+              83,
+              90,
+              100,
+              111,
+              125
+            ],
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Refresh Rate",
+            "type": "integer"
+          },
+          "spi_bus": {
+            "description": "Raspberry Pi SPI bus the LEDs are connected to (bus 1 requires special setup)",
+            "enum": [
+              0,
+              1
+            ],
+            "title": "Spi Bus",
+            "type": "integer"
+          },
+          "white_mode": {
+            "description": "White channel handling mode, if RGB leave as None",
+            "enum": [
+              "None",
+              "Zero",
+              "Brighter",
+              "Accurate"
+            ],
+            "title": "White Mode",
+            "type": "string"
+          }
+        },
+        "title": "DeviceConfig_spi_ws281x_Partial",
+        "type": "object"
+      },
       "DeviceConfig_twinkly_squares_Partial": {
         "additionalProperties": false,
         "properties": {
@@ -5900,6 +6145,9 @@
                 "$ref": "#/components/schemas/DeviceConfig_rpi_ws281x_Partial"
               },
               {
+                "$ref": "#/components/schemas/DeviceConfig_spi_ws281x_Partial"
+              },
+              {
                 "$ref": "#/components/schemas/DeviceConfig_twinkly_squares_Partial"
               },
               {
@@ -6097,6 +6345,9 @@
               },
               {
                 "$ref": "#/components/schemas/DeviceConfig_rpi_ws281x_Partial"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceConfig_spi_ws281x_Partial"
               },
               {
                 "$ref": "#/components/schemas/DeviceConfig_twinkly_squares_Partial"
@@ -7518,6 +7769,106 @@
           "config"
         ],
         "title": "Device_rpi_ws281x",
+        "type": "object"
+      },
+      "Device_spi_ws281x": {
+        "properties": {
+          "active_virtuals": {
+            "description": "The ids of the active virtuals on the device",
+            "items": {
+              "type": "string"
+            },
+            "title": "Active Virtuals",
+            "type": "array"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
+            "title": "Address"
+          },
+          "config": {
+            "$ref": "#/components/schemas/DeviceConfigView_spi_ws281x"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "online": {
+            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
+            "title": "Online",
+            "type": "boolean"
+          },
+          "own_virtual_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The id of the virtual that LedFx made for the whole device",
+            "title": "Own Virtual Id"
+          },
+          "pixel_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while LedFx has yet to read it from the device",
+            "title": "Pixel Count"
+          },
+          "secrets_set": {
+            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets Set",
+            "type": "array"
+          },
+          "type": {
+            "const": "spi_ws281x",
+            "title": "Type",
+            "type": "string"
+          },
+          "virtuals": {
+            "description": "The ids of the virtuals with pixels on the device",
+            "items": {
+              "type": "string"
+            },
+            "title": "Virtuals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "online",
+          "address",
+          "pixel_count",
+          "virtuals",
+          "active_virtuals",
+          "own_virtual_id",
+          "secrets_set",
+          "type",
+          "config"
+        ],
+        "title": "Device_spi_ws281x",
         "type": "object"
       },
       "Device_twinkly_squares": {
@@ -26007,6 +26358,7 @@
                             "openrgb": "#/components/schemas/Device_openrgb",
                             "osc": "#/components/schemas/Device_osc",
                             "rpi_ws281x": "#/components/schemas/Device_rpi_ws281x",
+                            "spi_ws281x": "#/components/schemas/Device_spi_ws281x",
                             "twinkly_squares": "#/components/schemas/Device_twinkly_squares",
                             "udp": "#/components/schemas/Device_udp",
                             "wled": "#/components/schemas/Device_wled",
@@ -26056,6 +26408,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/Device_rpi_ws281x"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Device_spi_ws281x"
                           },
                           {
                             "$ref": "#/components/schemas/Device_twinkly_squares"
@@ -26144,6 +26499,7 @@
                           "openrgb": "#/components/schemas/Device_openrgb",
                           "osc": "#/components/schemas/Device_osc",
                           "rpi_ws281x": "#/components/schemas/Device_rpi_ws281x",
+                          "spi_ws281x": "#/components/schemas/Device_spi_ws281x",
                           "twinkly_squares": "#/components/schemas/Device_twinkly_squares",
                           "udp": "#/components/schemas/Device_udp",
                           "wled": "#/components/schemas/Device_wled",
@@ -26193,6 +26549,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Device_rpi_ws281x"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Device_spi_ws281x"
                         },
                         {
                           "$ref": "#/components/schemas/Device_twinkly_squares"
@@ -26429,6 +26788,7 @@
                           "openrgb": "#/components/schemas/Device_openrgb",
                           "osc": "#/components/schemas/Device_osc",
                           "rpi_ws281x": "#/components/schemas/Device_rpi_ws281x",
+                          "spi_ws281x": "#/components/schemas/Device_spi_ws281x",
                           "twinkly_squares": "#/components/schemas/Device_twinkly_squares",
                           "udp": "#/components/schemas/Device_udp",
                           "wled": "#/components/schemas/Device_wled",
@@ -26478,6 +26838,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Device_rpi_ws281x"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Device_spi_ws281x"
                         },
                         {
                           "$ref": "#/components/schemas/Device_twinkly_squares"
@@ -26597,6 +26960,7 @@
                           "openrgb": "#/components/schemas/Device_openrgb",
                           "osc": "#/components/schemas/Device_osc",
                           "rpi_ws281x": "#/components/schemas/Device_rpi_ws281x",
+                          "spi_ws281x": "#/components/schemas/Device_spi_ws281x",
                           "twinkly_squares": "#/components/schemas/Device_twinkly_squares",
                           "udp": "#/components/schemas/Device_udp",
                           "wled": "#/components/schemas/Device_wled",
@@ -26646,6 +27010,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Device_rpi_ws281x"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Device_spi_ws281x"
                         },
                         {
                           "$ref": "#/components/schemas/Device_twinkly_squares"
@@ -26797,6 +27164,7 @@
                           "openrgb": "#/components/schemas/Device_openrgb",
                           "osc": "#/components/schemas/Device_osc",
                           "rpi_ws281x": "#/components/schemas/Device_rpi_ws281x",
+                          "spi_ws281x": "#/components/schemas/Device_spi_ws281x",
                           "twinkly_squares": "#/components/schemas/Device_twinkly_squares",
                           "udp": "#/components/schemas/Device_udp",
                           "wled": "#/components/schemas/Device_wled",
@@ -26846,6 +27214,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Device_rpi_ws281x"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Device_spi_ws281x"
                         },
                         {
                           "$ref": "#/components/schemas/Device_twinkly_squares"
