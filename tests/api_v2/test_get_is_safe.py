@@ -30,6 +30,7 @@ from ledfx.configuration.models import (
     DeviceEntry,
     Scene,
     SendspinServerConfig,
+    SnapcastServerConfig,
     Venue,
 )
 from ledfx.devices import DeviceManager
@@ -146,6 +147,7 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     core.scenes = SceneManager(core)
     monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
     core.config.sendspin_servers["kitchen"] = SendspinServerConfig()
+    core.config.snapcast_servers["kitchen"] = SnapcastServerConfig(host="snap.test")
     core.now_playing = NowPlayingService(core)
 
     async def nothing() -> None:
@@ -228,6 +230,8 @@ def test_layer_get_routes_are_discovered() -> None:
         "/scenes/{scene_id}",
         "/sendspin-servers",
         "/sendspin-servers/{server_id}",
+        "/snapcast-servers",
+        "/snapcast-servers/{server_id}",
         "/now-playing",
         "/venues",
         "/venues/{venue_id}",

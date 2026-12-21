@@ -8,8 +8,8 @@ from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
 from ledfx.errors import Conflict, Invalid
+from ledfx.network_audio_servers import server_id_of
 from ledfx.sendspin.config import DEFAULT_CLIENT_NAME
-from ledfx.sendspin_servers import server_id_of
 
 _LOGGER = logging.getLogger(__name__)
 

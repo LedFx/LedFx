@@ -364,8 +364,8 @@ def test_a_changed_or_removed_server_is_left_to_the_source(core: MagicMock) -> N
     source = MagicMock(spec=AudioAnalysisSource)
     give_audio_source(core, source)
 
-    core.audio_service.restart_sendspin_stream("kitchen")
-    core.audio_service.close_sendspin_stream("garage")
+    core.audio_service.restart_server_stream("Sendspin", "kitchen")
+    core.audio_service.close_server_stream("Sendspin", "garage")
 
     source.reopen_stream_on.assert_called_once_with("SENDSPIN: kitchen")
     source.close_stream.assert_called_once_with("SENDSPIN: garage")

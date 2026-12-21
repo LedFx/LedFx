@@ -34,6 +34,7 @@ def v2_ledfx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     monkeypatch.delenv("IS_RELEASE", raising=False)
     monkeypatch.delenv("GITHUB_SHA", raising=False)
     monkeypatch.setattr("ledfx.api.v2.models.system.SENDSPIN_AVAILABLE", True)
+    monkeypatch.setattr("ledfx.api.v2.models.system.FLAC_AVAILABLE", True)
     core = install_virtuals(fake_ledfx())
     core.config_dir = str(tmp_path)
     core.http.base_url = "http://10.0.0.2:8888"
@@ -62,7 +63,7 @@ async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -
         "config_error": None,
         "restart_required": False,
         "paused": False,
-        "features": {"sendspin": True},
+        "features": {"sendspin": True, "snapcast_flac": True},
         "silence_scene": {
             "state": "normal",
             "audio_silent": None,

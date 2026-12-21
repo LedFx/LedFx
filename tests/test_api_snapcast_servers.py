@@ -196,7 +196,7 @@ class TestListAndAdd:
 class TestUpdateAndDelete:
     async def test_update(self, api: Api) -> None:
         client, ledfx, _, save = api
-        with patch.object(ledfx.audio_service, "restart_snapcast_stream") as restart:
+        with patch.object(ledfx.audio_service, "restart_server_stream") as restart:
             data = await send(
                 client,
                 "put",
@@ -209,11 +209,11 @@ class TestUpdateAndDelete:
             "port": 1800,
         }
         save.assert_called_once()
-        restart.assert_called_once_with("living-room")
+        restart.assert_called_once_with("Snapcast", "living-room")
 
     async def test_update_without_change_keeps_stream(self, api: Api) -> None:
         client, ledfx, *_ = api
-        with patch.object(ledfx.audio_service, "restart_snapcast_stream") as restart:
+        with patch.object(ledfx.audio_service, "restart_server_stream") as restart:
             await send(
                 client,
                 "put",
@@ -242,13 +242,13 @@ class TestUpdateAndDelete:
 
     async def test_delete(self, api: Api) -> None:
         client, ledfx, _, save = api
-        with patch.object(ledfx.audio_service, "close_snapcast_stream") as close:
+        with patch.object(ledfx.audio_service, "close_server_stream") as close:
             resp = await client.delete("/api/snapcast/servers/living-room")
         data = await resp.json()
         assert data["status"] == "success"
         assert servers_of(ledfx) == {}
         save.assert_called_once()
-        close.assert_called_once_with("living-room")
+        close.assert_called_once_with("Snapcast", "living-room")
 
     async def test_delete_unknown(self, api: Api) -> None:
         client, *_ = api
