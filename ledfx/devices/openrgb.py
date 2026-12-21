@@ -6,7 +6,6 @@ from typing import Annotated
 import numpy as np
 from ledfx_senders.encoders import encode_openrgb
 from numpy.typing import NDArray
-from openrgb import OpenRGBClient
 from openrgb.orgb import Device as OpenRGBServerDevice
 from pydantic import Field
 from typing_extensions import override
@@ -21,6 +20,7 @@ from ledfx.devices.output_supervisor import (
     OutputNotReady,
     OutputUnsupported,
 )
+from ledfx.openrgb_client import EndingOpenRGBClient
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,7 +44,9 @@ class OpenRGBOutput:
     """A connection to the OpenRGB server, streaming to one of its devices
     in direct mode. Closing it disconnects from the server."""
 
-    def __init__(self, client: OpenRGBClient, device: OpenRGBServerDevice) -> None:
+    def __init__(
+        self, client: EndingOpenRGBClient, device: OpenRGBServerDevice
+    ) -> None:
         self.client = client
         self.device = device
 
@@ -69,7 +71,7 @@ def connect_to_server(
     """Connect to the OpenRGB server and pick the device that streams.
     Blocking: run it in the executor."""
     try:
-        client = OpenRGBClient(destination, port, client_name, PROTOCOL_VERSION)
+        client = EndingOpenRGBClient(destination, port, client_name, PROTOCOL_VERSION)
     except OSError as error:
         raise OutputNotReady(
             f"OpenRGB server {destination}:{port} not reachable. "
