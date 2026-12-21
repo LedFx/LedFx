@@ -6,7 +6,7 @@ LedFx provides REST API endpoints for managing Snapcast server connections. [Sna
 
 **Base URL:** `http://<host>:<port>/api/snapcast/servers`
 
-**Availability:** The Snapcast client is implemented in pure Python and is always available. `GET /api/info` reports `"snapcast": true` in `features`.
+**Availability:** The Snapcast client is always available, and `GET /api/info` reports `"snapcast": true` in `features`. `"snapcast_flac"` there says whether LedFx can play `flac` streams, which need pyFLAC. Without it, adding a server answers with a warning.
 
 Each configured server appears in the audio device list (`GET /api/audio/devices`) as `SNAPCAST: <id>`. Adding, updating or removing a server fires the `audio_device_list_changed` event when the list changes.
 
@@ -27,7 +27,7 @@ Each configured server appears in the audio device list (`GET /api/audio/devices
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `id` | string | Yes (create only; URL param for update/delete) | — | Unique server identifier. Converted to a URL-safe slug and used as the key in `config.json`. |
-| `host` | string | Yes | — | Hostname or IP address of the snapserver. Not a URL. |
+| `host` | string | Yes | — | Hostname or IP address of the snapserver. Not a URL, and without the port. Brackets around an IPv6 address are taken off. |
 | `port` | integer | No | `1704` | Snapserver stream port (1–65535). |
 | `client_name` | string | No | `"LedFx"` | Name LedFx shows up as in the snapserver's client list. |
 
@@ -117,6 +117,6 @@ Snapcast problems are reported through the `audio_source_error` websocket event:
 |--------------|---------|
 | `snapcast_device_not_found` | The selected Snapcast server is no longer configured |
 | `snapcast_device_unavailable` | The selected Snapcast server could not be opened |
-| `snapcast_codec_unsupported` | The snapserver stream uses a codec LedFx cannot decode (ogg, opus) |
+| `snapcast_codec_unsupported` | The snapserver stream uses a codec LedFx cannot decode (ogg, opus), or a sample size it cannot read (8-bit, or 24-bit in flac) |
 | `snapcast_codec_unavailable` | The stream uses FLAC but pyFLAC is not installed |
 | `snapcast_codec_invalid` | The snapserver sent a stream header LedFx could not read |

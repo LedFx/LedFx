@@ -30,6 +30,9 @@ try:
 except (ImportError, OSError):
     pyflac = None
 
+# Whether LedFx can play a flac stream, snapserver's default codec.
+FLAC_AVAILABLE = pyflac is not None
+
 _LOGGER = logging.getLogger(__name__)
 
 # Audio is delivered to LedFx in blocks of sample_rate / 60 samples so the

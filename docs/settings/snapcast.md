@@ -18,9 +18,11 @@ The codec is chosen by the snapserver per stream (the `codec` setting in `snapse
 
 | Codec | Supported |
 |-------|-----------|
-| `flac` (snapserver default) | Yes (requires pyFLAC, installed with LedFx on Python 3.12+) |
-| `pcm` | Yes |
+| `flac` (snapserver default) | Yes, with 16 or 32-bit samples (requires pyFLAC, installed with LedFx on Python 3.12+) |
+| `pcm` | Yes, with 16, 24 or 32-bit samples |
 | `ogg`, `opus` | No — LedFx reports an audio source error. Change the stream codec to `flac` or `pcm`. |
+
+snapserver's default sample format, `48000:16:2`, works with both. LedFx reports an audio source error for a sample size it can't read.
 
 ## Adding a snapserver
 
@@ -48,9 +50,13 @@ The same settings can also be written directly into `config.json` while LedFx is
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `host` | — | Hostname or IP address of the snapserver |
+| `host` | — | Hostname or IP address of the snapserver, without a port |
 | `port` | `1704` | Snapserver stream port |
 | `client_name` | `LedFx` | Name LedFx shows up as in the snapserver's client list |
+
+LedFx checks these settings when it starts too. A server without a valid `host` is left out and kept in `config.quarantine.jsonl`.
+
+With `LEDFX_SENDSPIN_ONLY=1`, LedFx lists no Snapcast servers.
 
 ## Always on
 

@@ -7,6 +7,7 @@ from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.errors import Conflict, Invalid
+from ledfx.snapcast.stream import FLAC_AVAILABLE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,6 +40,15 @@ class SnapcastServersEndpoint(RestEndpoint):
         except Conflict as err:
             return await self.invalid_request(f"{err.detail}. Use PUT to update.")
 
+        if not FLAC_AVAILABLE:
+            return await self.request_success(
+                type="warning",
+                message=(
+                    f"Snapcast server '{server_id}' added. LedFx can't decode "
+                    "FLAC on this system, so the server's stream must use the "
+                    "pcm codec."
+                ),
+            )
         return await self.request_success(
             type="success",
             message=f"Snapcast server '{server_id}' added.",

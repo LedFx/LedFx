@@ -48,6 +48,7 @@ from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
+from ledfx.snapcast.stream import FLAC_AVAILABLE
 from ledfx.snapcast_servers import SnapcastServers
 from ledfx.updates import check_for_update
 from ledfx.utils import (
@@ -258,6 +259,11 @@ class LedFxCore:
             SNAPCAST_SERVERS[name] = config.model_dump()
         if snapcast_config:
             _LOGGER.info("Loaded %d Snapcast server(s)", len(snapcast_config))
+            if not FLAC_AVAILABLE:
+                _LOGGER.warning(
+                    "pyFLAC is not installed, so a Snapcast stream must use the pcm "
+                    "codec. snapserver's default is flac."
+                )
 
         try:
             if AudioInputSource.valid_device_indexes() != previous_valid:

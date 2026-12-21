@@ -175,6 +175,17 @@ class TestListAndAdd:
         assert data["status"] == "failed"
         assert "already exists" in data["payload"]["reason"]
 
+    async def test_add_says_when_flac_cannot_be_played(self, api: Api) -> None:
+        """Before the stream fails: flac is snapserver's default."""
+        client, *_ = api
+        with patch("ledfx.api.snapcast_servers.FLAC_AVAILABLE", False):
+            data = await send(
+                client, "post", "/api/snapcast/servers", {"id": "x", "host": "h"}
+            )
+        assert data["status"] == "success"
+        assert data["payload"]["type"] == "warning"
+        assert "pcm codec" in data["payload"]["reason"]
+
     async def test_add_invalid_json(self, api: Api) -> None:
         client, *_ = api
         resp = await client.post("/api/snapcast/servers", data="{nope")
