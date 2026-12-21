@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Venue, VenueColorPads, VenuePad
+from ledfx.errors import ensure_writable
 from ledfx.utils import generate_id
 
 if TYPE_CHECKING:
@@ -93,6 +94,7 @@ class VenueManager:
 
     def create(self, name: str, rows: int = 4, cols: int = 4) -> tuple[str, Venue]:
         """Create a new venue with an auto-filled color pad grid."""
+        ensure_writable(self._ledfx)
         venue_id = generate_id(name)
         # Deduplicate ID
         base_id = venue_id
@@ -118,6 +120,7 @@ class VenueManager:
         list will be re-initialised to an auto-palette unless ``pads`` is also
         supplied.
         """
+        ensure_writable(self._ledfx)
         cfg = self._venues.get(venue_id)
         if cfg is None:
             raise KeyError(f"Venue '{venue_id}' not found")
@@ -153,6 +156,7 @@ class VenueManager:
 
     def delete(self, venue_id: str) -> bool:
         """Delete a venue and clear any active overrides on its virtuals."""
+        ensure_writable(self._ledfx)
         cfg = self._venues.pop(venue_id, None)
         if cfg is None:
             return False
@@ -171,6 +175,7 @@ class VenueManager:
 
     def add_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
         """Add *virtual_id* to *venue_id* (exclusive membership enforced)."""
+        ensure_writable(self._ledfx)
         cfg = self._venues.get(venue_id)
         if cfg is None:
             raise KeyError(f"Venue '{venue_id}' not found")
@@ -192,6 +197,7 @@ class VenueManager:
 
     def remove_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
         """Remove *virtual_id* from *venue_id* and clear its override."""
+        ensure_writable(self._ledfx)
         cfg = self._venues.get(venue_id)
         if cfg is None:
             raise KeyError(f"Venue '{venue_id}' not found")

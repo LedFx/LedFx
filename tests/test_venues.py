@@ -3,6 +3,7 @@ color/gradient override activation."""
 
 import json
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -15,22 +16,21 @@ from ledfx.api.venues import VenuesEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import (
     VENUE_GRID_MAX,
-    LedFxConfig,
     VenuePad,
     VirtualConfig,
     replace_model,
 )
 from ledfx.core import LedFxCore
+from ledfx.errors import SafeMode
 from ledfx.venues import VenueManager, _hsl_auto_palette
 from ledfx.virtuals import Virtual
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import enter_safe_mode
 
 
 def _make_ledfx() -> MagicMock:
-    """Build a minimal ledfx stand-in with an in-memory config and a
-    virtuals registry mock."""
-    ledfx = MagicMock()
-    ledfx.config = LedFxConfig()
-    ledfx.virtuals = MagicMock()
+    """A fake core with an in-memory config and a virtuals registry mock."""
+    ledfx = fake_ledfx()
     virtuals_by_id: dict[str, MagicMock] = {}
     ledfx._virtuals_by_id = virtuals_by_id
     ledfx.virtuals.get.side_effect = virtuals_by_id.get
@@ -358,3 +358,41 @@ def test_an_empty_gradient_override_falls_back_to_white() -> None:
     virtual._color_override = "linear-gradient(90deg,)"
     with patch.object(Virtual, "id", "v"):
         assert virtual._valid_color_override() == "#ffffff"
+
+
+VENUE_CHANGES: dict[str, Callable[[VenueManager], object]] = {
+    "create": lambda venues: venues.create(name="New"),
+    "update": lambda venues: venues.update("stage", {"name": "Renamed"}),
+    "delete": lambda venues: venues.delete("stage"),
+    "add_virtual": lambda venues: venues.add_virtual("stage", VirtualIdStr("outside")),
+    "remove_virtual": lambda venues: venues.remove_virtual(
+        "stage", VirtualIdStr("member")
+    ),
+}
+
+
+@pytest.mark.parametrize("change", VENUE_CHANGES)
+def test_safe_mode_refuses_every_venue_change(
+    mgr: VenueManager, ledfx: MagicMock, change: str
+) -> None:
+    """Nothing could be saved, so nothing changes, overrides included."""
+    member = _add_virtual(ledfx, "member")
+    _add_virtual(ledfx, "outside")
+    mgr.create(name="Stage")
+    mgr.add_virtual("stage", VirtualIdStr("member"))
+    before = ledfx.config.model_dump()["venues"]
+    enter_safe_mode(ledfx)
+
+    with pytest.raises(SafeMode):
+        VENUE_CHANGES[change](mgr)
+
+    assert ledfx.config.model_dump()["venues"] == before
+    member.clear_color_override.assert_not_called()
+
+
+async def test_a_venue_post_in_safe_mode_answers_failed(ledfx: MagicMock) -> None:
+    ledfx.venues = VenueManager(ledfx)
+    enter_safe_mode(ledfx)
+    status, body = await _post_venue(ledfx, {"name": "New"})
+    assert (status, body["status"]) == (200, "failed")
+    assert "safe mode" in body["payload"]["reason"]
