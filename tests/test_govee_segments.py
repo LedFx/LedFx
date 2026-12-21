@@ -1,13 +1,18 @@
 """A Govee frame counts its segments in one byte: the setting stops at 255."""
 
-from unittest.mock import MagicMock
+import json
+from pathlib import Path
 
 import numpy as np
 import pytest
 from ledfx_senders.encoders import encode_govee
 from pydantic import ValidationError
 
-from ledfx.configuration.lenient import lenient_validate
+from ledfx.configuration.migrations.govee_segments import (
+    MOST_SEGMENTS,
+    fit_govee_segments,
+)
+from ledfx.configuration.store import ConfigStore
 from ledfx.devices.govee import MAX_SEGMENTS, Govee
 
 LAMP = {"name": "lamp", "ip_address": "127.0.0.1"}
@@ -25,11 +30,43 @@ def test_more_segments_are_refused() -> None:
         Govee.Config.model_validate({**LAMP, "pixel_count": MAX_SEGMENTS + 1})
 
 
-def test_a_stored_light_with_more_segments_loads_with_one() -> None:
-    """Such a light could never be sent a frame; the value is set aside."""
-    quarantine = MagicMock()
-    stored: dict[str, object] = {**LAMP, "pixel_count": 300}
-    config = lenient_validate(Govee.Config, stored, "devices.0.config", quarantine)
-    assert config is not None
-    assert config.pixel_count == 1
-    quarantine.assert_called_once()
+def _govee(segments: object) -> dict[str, object]:
+    return {"id": "lamp", "type": "govee", "config": {**LAMP, "pixel_count": segments}}
+
+
+def test_the_migration_keeps_the_limit_the_setting_has() -> None:
+    assert MOST_SEGMENTS == MAX_SEGMENTS
+
+
+def test_a_stored_light_with_more_segments_loads_with_the_most(
+    tmp_path: Path,
+) -> None:
+    """Such a light never streamed. The most a frame holds keeps more of the
+    effect than the default of 1, one colour on the whole lamp."""
+    (tmp_path / "config.json").write_text(
+        json.dumps({"schema_version": 6, "devices": [_govee(300)]})
+    )
+    device = ConfigStore.load(str(tmp_path)).data.devices[0]
+    assert device.config["pixel_count"] == MAX_SEGMENTS
+    Govee.Config.model_validate(device.config)
+
+
+@pytest.mark.parametrize("segments", [1, MAX_SEGMENTS, "300", True, None])
+def test_the_migration_leaves_what_fits_or_is_not_a_count_alone(
+    segments: object,
+) -> None:
+    raw: dict[str, object] = {"devices": [_govee(segments)]}
+    assert fit_govee_segments(raw) == raw
+
+
+def test_the_migration_leaves_other_devices_and_malformed_entries_alone() -> None:
+    wled = {"id": "w", "type": "wled", "config": {"pixel_count": 300}}
+    no_config = {"id": "g", "type": "govee"}
+    raw: dict[str, object] = {"devices": ["junk", wled, no_config], "port": 1}
+    assert fit_govee_segments(raw) == raw
+
+
+def test_the_migration_twice_is_the_migration_once() -> None:
+    once = fit_govee_segments({"devices": [_govee(300)]})
+    assert once == {"devices": [_govee(MAX_SEGMENTS)]}
+    assert fit_govee_segments(once) == once

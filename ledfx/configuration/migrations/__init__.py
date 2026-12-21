@@ -10,6 +10,7 @@ import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from ledfx.configuration.migrations.govee_segments import fit_govee_segments
 from ledfx.configuration.migrations.legacy import legacy_to_v1
 from ledfx.configuration.migrations.real_strobe import keep_real_strobe_trigger
 from ledfx.configuration.migrations.report import MigrationReport
@@ -51,6 +52,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     Step(4, v3_to_v4),
     Step(5, v4_to_v5),
     Step(6, keep_real_strobe_trigger),
+    Step(7, fit_govee_segments),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 
