@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, call
 import pytest
 
 from ledfx.configuration.models import SendspinServerConfig
-from ledfx.events import Event, Resource
-from tests.api_v2.virtuals_client import Client, core_of, expect_problem
+from ledfx.events import Resource
+from tests.api_v2.virtuals_client import Client, core_of, expect_problem, told
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode
 
@@ -34,16 +34,6 @@ def v2_ledfx() -> MagicMock:
     )
     ledfx.audio_service = MagicMock()
     return ledfx
-
-
-def told(client: Client) -> list[tuple[object, ...]]:
-    """What the manager told the listeners: resource, id and change."""
-    events = [c.args[0] for c in core_of(client).events.fire_event.call_args_list]
-    return [
-        (event.resource, event.id, event.change)
-        for event in events
-        if event.event_type == Event.RESOURCE_CHANGED
-    ]
 
 
 async def test_list_and_read(v2_client: Client) -> None:
@@ -108,7 +98,9 @@ async def test_change(v2_client: Client) -> None:
     assert resp.status == 200
     assert await resp.json() == {**STORED, "client_name": "Oven"}
     core = core_of(v2_client)
-    assert core.audio_service.restart_sendspin_stream.mock_calls == [call("kitchen")]
+    assert core.audio_service.restart_server_stream.mock_calls == [
+        call("Sendspin", "kitchen")
+    ]
     assert told(v2_client) == [(Resource.SENDSPIN_SERVER, "kitchen", "changed")]
     await expect_problem(
         await v2_client.patch(GHOST, json={"client_name": "Oven"}), 404, "not-found"
@@ -118,7 +110,7 @@ async def test_change(v2_client: Client) -> None:
 async def test_a_change_to_the_same_value_restarts_nothing(v2_client: Client) -> None:
     resp = await v2_client.patch(KITCHEN, json={"client_name": "LedFx"})
     assert await resp.json() == STORED
-    core_of(v2_client).audio_service.restart_sendspin_stream.assert_not_called()
+    core_of(v2_client).audio_service.restart_server_stream.assert_not_called()
     assert told(v2_client) == []
 
 
@@ -140,7 +132,9 @@ async def test_remove(v2_client: Client) -> None:
     assert (await v2_client.delete(KITCHEN)).status == 204
     assert await (await v2_client.get(SERVERS)).json() == []
     core = core_of(v2_client)
-    assert core.audio_service.close_sendspin_stream.mock_calls == [call("kitchen")]
+    assert core.audio_service.close_server_stream.mock_calls == [
+        call("Sendspin", "kitchen")
+    ]
     assert told(v2_client) == [(Resource.SENDSPIN_SERVER, "kitchen", "removed")]
     await expect_problem(await v2_client.delete(KITCHEN), 404, "not-found")
 

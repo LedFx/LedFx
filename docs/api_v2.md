@@ -152,6 +152,19 @@ Sendspin servers:
 These answer 503 (`urn:ledfx:problem:unavailable`) when LedFx can't use
 Sendspin: it needs Python 3.12 or later and the aiosendspin package.
 
+Snapcast servers:
+
+| Method and path | What it does |
+|---|---|
+| `GET /snapcast-servers`, `GET /snapcast-servers/{server_id}` | List the servers LedFx can take its audio from, or read one |
+| `POST /snapcast-servers` | Add a server (`{"name": "Living Room", "host": "music.local"}`); the id comes from the name (`living-room`) and stays the same |
+| `PATCH /snapcast-servers/{server_id}` | Change `host`, `port` or `client_name`; audio from the server starts again with them |
+| `DELETE /snapcast-servers/{server_id}` | Remove a server |
+
+A snapserver sends flac unless it is set to another codec. When
+`features.snapcast_flac` in `GET /system` is false, LedFx can't decode flac, and
+the server's stream must use pcm.
+
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
 type is installed again. A stored device that LedFx could not load shows as
@@ -457,10 +470,6 @@ than one call. The options of a call can differ.
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
-| `GET /api/snapcast/servers` | `GET /snapcast-servers` |
-| `POST /api/snapcast/servers` | `POST /snapcast-servers` |
-| `PUT /api/snapcast/servers/{server_id}` | `PATCH /snapcast-servers/{server_id}` |
-| `DELETE /api/snapcast/servers/{server_id}` | `DELETE /snapcast-servers/{server_id}` |
 | `GET /api/websocket` | `GET /websocket`. Not there yet: The previews, the spectrum, the diagnostics, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
@@ -537,6 +546,10 @@ than one call. The options of a call can differ.
 | `POST /api/sendspin/servers` | `POST /sendspin-servers` |
 | `PUT /api/sendspin/servers/{server_id}` | `PATCH /sendspin-servers/{server_id}` |
 | `DELETE /api/sendspin/servers/{server_id}` | `DELETE /sendspin-servers/{server_id}` |
+| `GET /api/snapcast/servers` | `GET /snapcast-servers` |
+| `POST /api/snapcast/servers` | `POST /snapcast-servers` |
+| `PUT /api/snapcast/servers/{server_id}` | `PATCH /snapcast-servers/{server_id}` |
+| `DELETE /api/snapcast/servers/{server_id}` | `DELETE /snapcast-servers/{server_id}` |
 
 ### Not carried over
 

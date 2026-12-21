@@ -23,9 +23,8 @@ END = "<!-- v1 coverage: end -->"
 # frozen, so a new v1 operation that v2 lacks is a mistake. The exceptions,
 # decided by the project owner, are operations of contributors' pull requests
 # that their web interface uses: the 7 of the venues (#1838), the 3 of the
-# DMX input (#1839), the 3 that pause it (#1840) and the 4 of the Snapcast
-# servers (#1859).
-MISSING = 52
+# DMX input (#1839) and the 3 that pause it (#1840).
+MISSING = 48
 
 
 @dataclass(frozen=True)
@@ -307,7 +306,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/sendspin/servers/{server_id}": by(
         "DELETE /sendspin-servers/{server_id}"
     ),
-    # Snapcast servers (#1859): their v2 routes come later
+    # Snapcast servers
     "GET /api/snapcast/servers": by("GET /snapcast-servers"),
     "POST /api/snapcast/servers": by("POST /snapcast-servers"),
     "PUT /api/snapcast/servers/{server_id}": by("PATCH /snapcast-servers/{server_id}"),
