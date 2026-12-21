@@ -67,9 +67,9 @@ from ledfx.utilities.security_utils import (
 _LOGGER = logging.getLogger(__name__)
 
 
-# Sources that supply their own artwork (e.g. via set_artwork_url).
-# The album-art resolver (MusicBrainz etc.) is never invoked for these.
-_SOURCES_WITH_OWN_ARTWORK = {"sendspin"}
+# Sources that bring the cover along. A new track of theirs starts no lookup;
+# SMTC asks for one with request_album_art_lookup when a player has no cover.
+_SOURCES_WITH_OWN_ARTWORK = {"sendspin", "smtc"}
 
 # Higher number = higher priority.  A source will pre-empt the current
 # active source if its priority is strictly greater.
@@ -118,6 +118,7 @@ class PreparedArtwork:
     def discard(self) -> None:
         if self.staged:
             self.staged.discard()
+
 
 # How far a client's own extrapolation may drift, in seconds, before it is sent
 # a fresh anchor. While playing, some drift is expected and harmless - the
@@ -171,22 +172,12 @@ class NowPlayingService:
     # Public API
     # ------------------------------------------------------------------
 
-    def set_metadata(
-        self,
-        source_id: str,
-        metadata: TrackMetadata,
-        has_own_artwork: bool = False,
-    ) -> bool:
+    def set_metadata(self, source_id: str, metadata: TrackMetadata) -> bool:
         """Update current track metadata from a provider.
 
         Args:
             source_id: Provider identifier (e.g. "sendspin").
             metadata: Normalized track metadata.
-            has_own_artwork: True when the provider is about to supply artwork
-                for this track itself. Suppresses the MusicBrainz lookup, which
-                is a *fallback* - embedded art from the player is always more
-                accurate than a lookup, especially for remixes, live takes and
-                deluxe editions where the release match is a guess.
 
         Returns:
             True if a track change was detected, False otherwise.
@@ -252,7 +243,7 @@ class NowPlayingService:
             )
             self._apply_track_text_to_virtuals()
             self._emit_song_detected()
-            if not has_own_artwork and source_id not in _SOURCES_WITH_OWN_ARTWORK:
+            if source_id not in _SOURCES_WITH_OWN_ARTWORK:
                 self._art_resolver.on_track_changed(metadata)
         elif self._timing_diverged(metadata):
             # Same track, but a client extrapolating from the last anchor would
@@ -295,15 +286,16 @@ class NowPlayingService:
         return abs(metadata.position - predicted) > _POSITION_DRIFT_PLAYING
 
     def request_album_art_lookup(self, source_id: str) -> None:
-        """Run the album-art lookup for the current track after all.
-
-        For a provider that passed ``has_own_artwork=True`` and then could not
-        deliver the artwork.
-        """
+        """Look the current track's cover up after all: its source is one of
+        _SOURCES_WITH_OWN_ARTWORK, and the player had none."""
         metadata = self._state.metadata
         if source_id != self._state.active_source_id or metadata is None:
             return
         self._art_resolver.on_track_changed(metadata)
+
+    def cancel_album_art_lookup(self) -> None:
+        """Stop looking: the player had the current track's cover after all."""
+        self._art_resolver.cancel_pending()
 
     def set_artwork_url(
         self,

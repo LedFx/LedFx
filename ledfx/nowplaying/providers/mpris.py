@@ -47,6 +47,7 @@ class MPRISNowPlayingProvider:
         self._init_task = None
         self._select_task = None
         self._push_task = None
+        self._push_pending = False
         self._select_lock = asyncio.Lock()
         self._name_owner_handler = None
         self._properties_handler = None
@@ -251,11 +252,19 @@ class MPRISNowPlayingProvider:
         if self._loop is None:
             return
 
+        # A change that comes in during a push, often a pause, needs one more:
+        # the player may have answered before it.
+        self._push_pending = True
         if self._push_task is not None and not self._push_task.done():
             return
 
-        self._push_task = asyncio.ensure_future(self._push_metadata())
+        self._push_task = asyncio.ensure_future(self._push_until_current())
         log_failure_of(self._push_task)
+
+    async def _push_until_current(self) -> None:
+        while self._push_pending:
+            self._push_pending = False
+            await self._push_metadata()
 
     async def _select_best_player(self):
         """Discover MPRIS players and select the highest-priority one."""

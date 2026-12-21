@@ -4,6 +4,7 @@ import asyncio
 import logging
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from types import ModuleType
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -16,6 +17,7 @@ from ledfx.nowplaying.providers.smtc import (
 )
 from ledfx.nowplaying.service import NowPlayingService
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_web import png_bytes
 
 # ------------------------------------------------------------------
 # WinRT stub helpers
@@ -100,8 +102,9 @@ class _DummyEvents:
 
 
 class _DummyLedFx:
-    def __init__(self):
+    def __init__(self, config_dir: Path) -> None:
         fake = fake_ledfx()
+        self.config_dir = str(config_dir)
         self.loop = fake.loop
         self.config = fake.config
         self.config_store = fake.config_store
@@ -111,8 +114,8 @@ class _DummyLedFx:
 
 
 @pytest.fixture
-def ledfx(finds_no_album_art: None):
-    return _DummyLedFx()
+def ledfx(finds_no_album_art: None, tmp_path: Path) -> _DummyLedFx:
+    return _DummyLedFx(tmp_path)
 
 
 @pytest.fixture
@@ -464,7 +467,7 @@ class _WaitingSession(_FakeSession):
 
 
 async def _let_tasks_run() -> None:
-    for _ in range(5):
+    for _ in range(20):
         await asyncio.sleep(0)
 
 
@@ -474,6 +477,9 @@ async def _started(
     session: _FakeSession | None = None,
 ) -> _EventManager:
     manager = _EventManager(session)
+    # It reads the timing in a thread, which _let_tasks_run would not wait for.
+    timing = AsyncMock(return_value=(None, None, None))
+    monkeypatch.setattr(provider, "_read_timing", timing)
     _inject_winrt_modules(monkeypatch, manager)
     monkeypatch.setattr(sys, "platform", "win32")
     provider.start()
@@ -490,7 +496,7 @@ class TestEventsFromOtherThreads:
     ) -> None:
         manager = await _started(provider, monkeypatch)
         broken = MagicMock(side_effect=RuntimeError("no such session"))
-        session = _FakeSession(_FakeProps("Song"))
+        session = _FakeSession(_FakeProps("Song", "Artist"))
         monkeypatch.setattr(session, "add_media_properties_changed", broken)
 
         with caplog.at_level(logging.ERROR):
@@ -505,7 +511,7 @@ class TestEventsFromOtherThreads:
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        session = _FakeSession(_FakeProps("Song"))
+        session = _FakeSession(_FakeProps("Song", "Artist"))
         broken = MagicMock(side_effect=RuntimeError("no such session"))
         monkeypatch.setattr(session, "add_media_properties_changed", broken)
 
@@ -521,7 +527,7 @@ class TestEventsFromOtherThreads:
         ledfx: _DummyLedFx,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        session = _FakeSession(_FakeProps("Song"))
+        session = _FakeSession(_FakeProps("Song", "Artist"))
         listen = MagicMock(return_value=_FakeToken())
         monkeypatch.setattr(session, "add_media_properties_changed", listen)
         await _started(provider, monkeypatch, session)
@@ -542,7 +548,7 @@ class TestEventsFromOtherThreads:
         ledfx: _DummyLedFx,
     ) -> None:
         manager = await _started(provider, monkeypatch)
-        session = _FakeSession(_FakeProps("Song"))
+        session = _FakeSession(_FakeProps("Song", "Artist"))
         subscribe = MagicMock(return_value=_FakeToken())
         monkeypatch.setattr(session, "add_media_properties_changed", subscribe)
 
@@ -565,7 +571,7 @@ class TestEventsFromOtherThreads:
         ledfx: _DummyLedFx,
     ) -> None:
         manager = await _started(provider, monkeypatch)
-        session = _WaitingSession(_FakeProps("Song"))
+        session = _WaitingSession(_FakeProps("Song", "Artist"))
         await manager.change_session(session)
         await asyncio.wait_for(session.asked.wait(), 5)
 
@@ -582,10 +588,10 @@ class TestEventsFromOtherThreads:
         ledfx: _DummyLedFx,
     ) -> None:
         manager = await _started(provider, monkeypatch)
-        slow = _WaitingSession(_FakeProps("Old"))
+        slow = _WaitingSession(_FakeProps("Old", "Artist"))
         await manager.change_session(slow)
         await asyncio.wait_for(slow.asked.wait(), 5)
-        await manager.change_session(_FakeSession(_FakeProps("New")))
+        await manager.change_session(_FakeSession(_FakeProps("New", "Artist")))
         await _let_tasks_run()
 
         slow.may_answer.set()
@@ -605,7 +611,7 @@ class TestEventsFromOtherThreads:
         closed.close()
         provider._loop = closed
 
-        await manager.change_session(_FakeSession(_FakeProps("Song")))
+        await manager.change_session(_FakeSession(_FakeProps("Song", "Artist")))
 
 
 # ------------------------------------------------------------------
@@ -617,7 +623,7 @@ class TestBackgroundTasks:
     async def test_missing_embedded_art_falls_back_to_lookup(
         self, provider: SMTCNowPlayingProvider, ledfx: _DummyLedFx
     ):
-        """has_own_artwork=True must not leave a track with no art at all."""
+        """A player without a cover must not leave the track without one."""
         provider._session = _FakeSession(props=_FakeProps(title="T", artist="A"))
         provider._read_thumbnail = AsyncMock(return_value=(None, None))
         lookup = MagicMock()
@@ -636,8 +642,8 @@ class TestBackgroundTasks:
         self, provider: SMTCNowPlayingProvider, ledfx: _DummyLedFx
     ):
         provider._session = _FakeSession(props=_FakeProps(title="T", artist="A"))
-        provider._read_thumbnail = AsyncMock(return_value=(b"img", "image/png"))
-        ledfx.now_playing.set_artwork_bytes = MagicMock()
+        cover = png_bytes(100, 90)
+        provider._read_thumbnail = AsyncMock(return_value=(cover, "image/png"))
         lookup = MagicMock()
         ledfx.now_playing._art_resolver.on_track_changed = lookup
 
@@ -647,7 +653,65 @@ class TestBackgroundTasks:
         await task
 
         lookup.assert_not_called()
-        ledfx.now_playing.set_artwork_bytes.assert_called_once()
+        artwork = ledfx.now_playing.get_current().artwork
+        assert artwork is not None and (artwork.width, artwork.height) == (100, 90)
+
+    async def test_the_thumbnail_of_a_video_is_no_cover(
+        self, provider: SMTCNowPlayingProvider, ledfx: _DummyLedFx, tmp_path: Path
+    ) -> None:
+        provider._session = _FakeSession(props=_FakeProps(title="T", artist="A"))
+        wide = png_bytes(160, 90)
+        provider._read_thumbnail = AsyncMock(return_value=(wide, "image/png"))
+        lookup = MagicMock()
+        ledfx.now_playing._art_resolver.on_track_changed = lookup
+
+        await provider._fetch_and_push_metadata()
+        assert provider._artwork_task is not None
+        await provider._artwork_task
+
+        lookup.assert_called_once()
+        assert ledfx.now_playing.get_current().artwork is None
+        assert [f for f in tmp_path.rglob("*") if f.is_file()] == []
+
+    async def test_a_track_whose_timing_arrives_after_stop_is_dropped(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        ledfx: _DummyLedFx,
+    ) -> None:
+        provider._session = _FakeSession(props=_FakeProps(title="T", artist="A"))
+        asked, may_answer = asyncio.Event(), asyncio.Event()
+
+        async def slow_timing(_session: object) -> tuple[None, None, None]:
+            asked.set()
+            await may_answer.wait()
+            return None, None, None
+
+        monkeypatch.setattr(provider, "_read_timing", slow_timing)
+        reading = asyncio.create_task(provider._fetch_and_push_metadata())
+        await asked.wait()
+
+        provider.stop()
+        may_answer.set()
+        await reading
+
+        assert ledfx.now_playing.get_current().metadata is None
+
+    async def test_a_choice_that_ends_after_stop_attaches_nothing(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        manager = await _started(provider, monkeypatch)
+        session = _WaitingSession(_FakeProps("Song", "Artist"))
+        subscribe = MagicMock(return_value=_FakeToken())
+        monkeypatch.setattr(session, "add_media_properties_changed", subscribe)
+        await manager.change_session(session)
+        await asyncio.wait_for(session.asked.wait(), 5)
+
+        provider.stop()
+        session.may_answer.set()
+        await _let_tasks_run()
+
+        subscribe.assert_not_called()
 
     async def test_stop_cancels_artwork_task(self, provider: SMTCNowPlayingProvider):
         provider._session = _FakeSession(props=_FakeProps(title="T"))

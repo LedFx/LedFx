@@ -235,3 +235,28 @@ class TestMPRISFailures:
             await asyncio.sleep(0.01)
 
         assert "metadata broke" in caplog.text
+
+    async def test_a_pause_during_a_push_is_pushed_too(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The player may have answered the first push before it paused."""
+        provider = _provider()
+        provider._loop = asyncio.get_running_loop()
+        asked, may_answer = asyncio.Event(), asyncio.Event()
+        push = AsyncMock()
+
+        async def slow_push() -> None:
+            asked.set()
+            await may_answer.wait()
+
+        push.side_effect = slow_push
+        monkeypatch.setattr(provider, "_push_metadata", push)
+
+        provider._schedule_push_metadata()
+        await asked.wait()
+        provider._schedule_push_metadata()
+        may_answer.set()
+        assert provider._push_task is not None
+        await provider._push_task
+
+        assert push.await_count == 2

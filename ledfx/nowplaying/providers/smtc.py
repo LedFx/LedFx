@@ -1,8 +1,9 @@
 """SMTC (System Media Transport Controls) Now Playing provider.
 
 Windows-only. Uses WinRT events to react to media session changes.
-Track metadata (title, artist, album) is forwarded to NowPlayingService.
-Artwork is NOT fetched here; that is handled by the album-art resolver.
+Track metadata (title, artist, album) and playback timing are forwarded to
+NowPlayingService, and so is the cover, if the player has one. Otherwise the
+album-art resolver looks for it.
 """
 
 import asyncio
@@ -19,7 +20,8 @@ from ledfx.loop_thread import (
     log_failure_of,
     start_on_loop,
 )
-from ledfx.nowplaying.models import TrackMetadata
+from ledfx.nowplaying.album_art.resolver import prepare_off_the_loop
+from ledfx.nowplaying.models import ArtworkReference, TrackMetadata
 
 if TYPE_CHECKING:
     # Windows-only projection; unresolvable elsewhere, which Pyrefly tolerates.
@@ -78,12 +80,24 @@ def _position_now(
     return advanced
 
 
+def _looks_like_a_cover(artwork: ArtworkReference) -> bool:
+    """Whether the picture is about square. A browser sends the wide thumbnail
+    of a video, which is no album cover."""
+    if not artwork.width or not artwork.height:
+        return True
+    return 0.8 <= artwork.width / artwork.height <= 1.25
+
+
 class SMTCNowPlayingProvider:
     def __init__(self, ledfx):
         self._ledfx = ledfx
         self._loop = None
         # stop() starts a new one: a session change from before it is dropped.
         self._listening = Generation()
+        # Choosing a session and reading its track wait for WinRT, and events
+        # start new ones meanwhile. Only the newest may take effect.
+        self._selection = Generation()
+        self._track_read = Generation()
         self._manager = None
         self._manager_token = None
         self._session = None
@@ -118,6 +132,7 @@ class SMTCNowPlayingProvider:
 
     def stop(self):
         self._listening.next()
+        self._selection.next()
         if self._reselect_task is not None:
             self._reselect_task.cancel()
             self._reselect_task = None
@@ -186,6 +201,7 @@ class SMTCNowPlayingProvider:
 
     async def _select_and_attach(self):
         """Choose the most music-like session and attach to it."""
+        selection = self._selection.next()
         session = await self._select_best_session()
 
         # Windows hands "current" to whatever last touched the media controls,
@@ -194,11 +210,14 @@ class SMTCNowPlayingProvider:
         # now-playing while the music keeps playing, so keep the existing
         # session as long as it still qualifies. If it has gone away - the app
         # closed - it fails the same test and we fall through and clear.
-        if (
+        stay_attached = (
             session is None
             and self._session is not None
             and await self._looks_like_music(self._session, "<attached>")
-        ):
+        )
+        if not selection.is_current():
+            return
+        if stay_attached:
             _LOGGER.debug("SMTC: current session is not music, staying attached")
             return
 
@@ -220,6 +239,7 @@ class SMTCNowPlayingProvider:
         if self._reselect_task is not None and not self._reselect_task.done():
             return
         self._reselect_task = asyncio.ensure_future(self._reselect_loop())
+        log_failure_of(self._reselect_task)
 
     async def _reselect_loop(self):
         for delay in _RESELECT_DELAYS:
@@ -229,6 +249,8 @@ class SMTCNowPlayingProvider:
             except Exception:
                 _LOGGER.debug("SMTC: reselect failed", exc_info=True)
                 continue
+            if self._session is not None:
+                return  # an event brought one meanwhile
             if session is not None:
                 _LOGGER.debug("SMTC: music session appeared, attaching")
                 await self._attach_to_session(session)
@@ -418,6 +440,7 @@ class SMTCNowPlayingProvider:
         await self._fetch_and_push_metadata()
 
     def _detach_session_events(self):
+        self._track_read.next()
         for remove_fn, token in self._session_tokens:
             try:
                 remove_fn(token)
@@ -434,14 +457,18 @@ class SMTCNowPlayingProvider:
         session = self._session
         if session is None:
             return
+        track_read = self._track_read.next()
         try:
             props = await session.try_get_media_properties_async()
         except Exception:  # noqa: BLE001
             _LOGGER.warning("SMTC: failed to fetch media properties")
             return
 
-        if self._session is not session:
-            return  # stopped, or another session took over, meanwhile
+        position, duration, playing = await self._read_timing(session)
+
+        # Stopped, or another session or track took over, meanwhile
+        if not track_read.is_current():
+            return
 
         if props is None:
             self._maybe_clear()
@@ -459,17 +486,9 @@ class SMTCNowPlayingProvider:
         if now_playing is None:
             return
 
-        position, duration, playing = await self._read_timing()
-
-        # Read the player's own embedded art first. It has to happen before
-        # set_metadata so the service knows whether to fall back to a
-        # MusicBrainz lookup for this track.
         # Metadata goes out FIRST and unconditionally. Reading the embedded
         # artwork stream can stall in a way asyncio cannot interrupt, and
         # awaiting it here previously took the whole track push down with it.
-        # has_own_artwork=True suppresses the MusicBrainz lookup: SMTC players
-        # carry real cover art, and a wrong guess is worse than a late image.
-        # _push_artwork asks for the lookup if the player turns out to have none.
         now_playing.set_metadata(
             SOURCE_ID,
             TrackMetadata(
@@ -481,7 +500,6 @@ class SMTCNowPlayingProvider:
                 duration=duration,
                 playing=playing,
             ),
-            has_own_artwork=True,
         )
         _LOGGER.debug("SMTC: metadata pushed for %s", title)
 
@@ -491,20 +509,29 @@ class SMTCNowPlayingProvider:
         if self._artwork_task is not None:
             self._artwork_task.cancel()
         self._artwork_task = asyncio.ensure_future(self._push_artwork(props))
+        log_failure_of(self._artwork_task)
 
-    async def _push_artwork(self, props):
+    async def _push_artwork(self, props: object) -> None:
         """Read and publish embedded artwork without blocking the track push."""
         art_bytes, art_content_type = await self._read_thumbnail(props)
         now_playing = getattr(self._ledfx, "now_playing", None)
         if now_playing is None:
             return
-        if not art_bytes:
-            # has_own_artwork=True held the album-art lookup back for this
-            # track; the player had nothing to give after all, so run it now.
+        cover = None
+        if art_bytes and art_content_type:
+            cover = await prepare_off_the_loop(
+                now_playing, SOURCE_ID, art_bytes, art_content_type
+            )
+        if cover is not None and not _looks_like_a_cover(cover.reference):
+            _LOGGER.debug("SMTC: the player sent a video thumbnail, not a cover")
+            cover.discard()
+            cover = None
+        if cover is None:
             now_playing.request_album_art_lookup(SOURCE_ID)
             return
-        now_playing.set_artwork_bytes(SOURCE_ID, art_bytes, art_content_type)
-        _LOGGER.debug("SMTC: embedded artwork applied (%d bytes)", len(art_bytes))
+        now_playing.cancel_album_art_lookup()
+        now_playing.publish_artwork(cover)
+        _LOGGER.debug("SMTC: embedded artwork applied")
 
     async def _read_thumbnail(self, props: object):
         """Read embedded album art, bounded so it can never strand metadata.
@@ -590,8 +617,9 @@ class SMTCNowPlayingProvider:
         if now_playing is None:
             return
 
-        position, duration, playing = await self._read_timing()
-        if position is None and playing is None:
+        session = self._session
+        position, duration, playing = await self._read_timing(session)
+        if self._session is not session or (position is None and playing is None):
             return
 
         now_playing.set_metadata(
@@ -605,7 +633,6 @@ class SMTCNowPlayingProvider:
                 duration=duration,
                 playing=playing,
             ),
-            has_own_artwork=True,
         )
 
     async def _read_timing(self, session: "Session | None" = None):
