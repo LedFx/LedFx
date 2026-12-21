@@ -17,6 +17,10 @@ from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotRe
 
 _LOGGER = logging.getLogger(__name__)
 
+# Seconds a frame may wait for the bulb to take it: a bulb without power takes
+# no more once the socket's buffer is full, and a send holds the device's lock.
+SEND_TIMEOUT_S = 0.5
+
 
 class ZenggeOutput:
     """A connected bulb, turned on: each frame sets it to the colour of
@@ -27,13 +31,13 @@ class ZenggeOutput:
 
     def send(self, frame: NDArray[np.generic]) -> None:
         """Set the bulb to the frame's first pixel. Raises OutputLost if
-        the connection failed (flux_led's own retries ran out): the
-        supervisor reconnects with backoff. A colour the library rejects
+        the connection failed: the supervisor reconnects with backoff. A colour the library rejects
         drops that frame only."""
         first_pixel = frame[0].astype(np.dtype("B"))
         red, green, blue = first_pixel.tolist()
         try:
-            self.bulb.setRgb(red, green, blue)
+            # Not tried again here: the supervisor reconnects.
+            self.bulb.setRgb(red, green, blue, retry=0)
         except OSError as error:
             raise OutputLost(f"the bulb stopped answering: {error}") from error
         except ValueError as error:
@@ -63,6 +67,8 @@ def connect_to_bulb(destination: str) -> ZenggeOutput:
         # event loop takes that lock too, and a connect to a bulb that has
         # gone takes 15 s to give up.
         bulb.connect()
+        if bulb._socket is not None:
+            bulb._socket.settimeout(SEND_TIMEOUT_S)
     except OSError as error:
         bulb.close()
         raise OutputNotReady(f"the bulb did not turn on: {error}") from error
