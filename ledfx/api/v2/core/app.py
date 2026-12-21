@@ -18,8 +18,10 @@ from ledfx.api.v2.core.binding import (
     check_unique,
     link_locations,
 )
+from ledfx.api.v2.core.jobs import add_jobs
 from ledfx.api.v2.core.problem import (
     ProblemError,
+    logged_problem,
     new_instance,
     problem_for,
     problem_headers,
@@ -115,6 +117,7 @@ def mount_v2(app: web.Application, ledfx: "LedFxCore | None") -> None:
         app[LEDFX_KEY] = ledfx
     app[BOUND_ROUTES_KEY] = routes
     app[OPENAPI_KEY] = OpenApiDoc(routes)
+    add_jobs(app)
     app.middlewares.append(error_middleware)
     origin_policy.ORIGIN_REFUSAL = _origin_refusal
 
@@ -150,14 +153,5 @@ async def error_middleware(
 
 
 def _problem(request: web.Request, exc: Exception) -> web.Response:
-    instance = new_instance()
-    problem = problem_for(exc, instance)
-    if problem.status == 503:  # expected: a device is off, or a library is missing
-        _LOGGER.warning(
-            "v2 %s %s: %s [%s]", request.method, request.path, problem.detail, instance
-        )
-    elif problem.status >= 500:
-        _LOGGER.error(
-            "v2 %s %s failed [%s]", request.method, request.path, instance, exc_info=exc
-        )
+    problem = logged_problem(exc, f"{request.method} {request.path}")
     return problem_response(problem, problem_headers(exc))

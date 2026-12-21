@@ -18827,6 +18827,47 @@
         "title": "ForceColor",
         "type": "object"
       },
+      "FoundWLED": {
+        "description": "A WLED on the network. To add it, create a device with this type and\nconfig.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/WLEDConfigToAdd"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "const": "wled",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "address",
+          "config",
+          "device_id"
+        ],
+        "title": "FoundWLED",
+        "type": "object"
+      },
       "Highlight": {
         "additionalProperties": false,
         "description": "Light a device's pixels start..end (inclusive) on a calibrating virtual.",
@@ -18901,6 +18942,63 @@
           "beta"
         ],
         "title": "IntegrationSchema",
+        "type": "object"
+      },
+      "Job": {
+        "description": "Work that goes on after the request that started it. result holds what\na search has found so far; it is null for a job that finds nothing by\ndesign. problem says why a failed job failed.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "discover-wled",
+            "title": "Kind",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Problem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FoundWLED"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "result",
+          "problem"
+        ],
+        "title": "Job",
         "type": "object"
       },
       "Json": {
@@ -21217,6 +21315,20 @@
         },
         "title": "VirtualUpdate",
         "type": "object"
+      },
+      "WLEDConfigToAdd": {
+        "description": "All that adding a WLED takes: it fills in the rest itself.",
+        "properties": {
+          "ip_address": {
+            "title": "Ip Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ip_address"
+        ],
+        "title": "WLEDConfigToAdd",
+        "type": "object"
       }
     }
   },
@@ -22795,6 +22907,79 @@
         "summary": "Get what deleting the device would take with it.",
         "tags": [
           "devices"
+        ]
+      }
+    },
+    "/api/v2/jobs/{job_id}": {
+      "get": {
+        "description": "Ask again until its status is no longer running. The last 100 jobs that\nfinished are kept, until LedFx stops; an older one is a 404.",
+        "operationId": "get_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get a job.",
+        "tags": [
+          "jobs"
         ]
       }
     },
@@ -27547,6 +27732,9 @@
     },
     {
       "name": "devices"
+    },
+    {
+      "name": "jobs"
     },
     {
       "name": "meta"

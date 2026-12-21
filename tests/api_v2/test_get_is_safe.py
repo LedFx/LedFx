@@ -10,8 +10,9 @@ until its id is added to PATH_PARAM_FIXTURES and the resource is seeded.
 import re
 import urllib.request
 from collections.abc import Awaitable, Callable
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from urllib.parse import quote
+from uuid import UUID
 
 import aiohttp
 import pytest
@@ -22,6 +23,7 @@ from yarl import URL
 
 from ledfx.api.v2.core.app import BOUND_ROUTES_KEY, V2_PREFIX
 from ledfx.api.v2.core.binding import LEDFX_KEY
+from ledfx.api.v2.core.jobs import JOBS_KEY
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.core.router import RouteSpec, discover_routers
 from ledfx.configuration.models import DeviceEntry
@@ -38,6 +40,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "device_id": "dev_str1p00000",
     "kind": "effect",
     "type": "rainbow",
+    "job_id": "00000000-0000-4000-8000-000000000001",
 }
 
 # The only calls a GET may make on the fake core (the last name of each
@@ -121,6 +124,13 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
         },
     )
 
+    async def nothing() -> None:
+        """Work that is done at once."""
+
+    job_id = UUID(PATH_PARAM_FIXTURES["job_id"])
+    with patch("ledfx.api.v2.core.jobs.uuid4", return_value=job_id):
+        app[JOBS_KEY].start("discover-wled", nothing())
+
 
 def _block_outbound(
     monkeypatch: pytest.MonkeyPatch, client: TestClient[web.Request, web.Application]
@@ -189,6 +199,7 @@ def test_layer_get_routes_are_discovered() -> None:
         "/devices",
         "/devices/{device_id}",
         "/devices/{device_id}/removal",
+        "/jobs/{job_id}",
     } <= {spec.path for spec in GET_ROUTES}
 
 
