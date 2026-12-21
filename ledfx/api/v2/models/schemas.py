@@ -120,6 +120,10 @@ class EffectSchema(_SettingsSchema):
     uses_melbank_range: bool = Field(
         description="Whether the virtual's frequency_min and frequency_max matter."
     )
+    uses_rows: bool = Field(
+        description="Whether the effect draws on the virtual's rows, so is made for "
+        "a matrix."
+    )
     advanced: list[str] = Field(
         description="Settings to show only on request. Ignore a name the effect "
         "doesn't have."
@@ -137,6 +141,7 @@ class EffectSchema(_SettingsSchema):
             name=effect.NAME,
             category=effect.CATEGORY,
             uses_melbank_range=effect.USES_MELBANK_RANGE,
+            uses_rows=effect.USES_ROWS,
             advanced=list(effect.ADVANCED_KEYS),
             hidden=[*(effect.HIDDEN_KEYS or ()), *_UI_STATE_KEYS],
             schema=_schema_of(effect.config_model()),

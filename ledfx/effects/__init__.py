@@ -355,6 +355,8 @@ class Effect(BaseRegistry):
     # over ride in effect children to allow edit and show others
     PERMITTED_KEYS: ClassVar[Sequence[str] | None] = None
     USES_MELBANK_RANGE = False
+    # Whether the effect draws on the virtual's rows, so is made for a matrix
+    USES_ROWS = False
     _config = None
     _active = False
     _virtual: "Virtual | None" = None

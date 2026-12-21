@@ -1,7 +1,11 @@
 """/api/v2/schemas: every settings schema, as v1 has it, in typed answers."""
 
+import ast
 import hashlib
+import inspect
 import json
+import sys
+from functools import cache
 from typing import get_args
 
 import pytest
@@ -14,6 +18,7 @@ from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import RESTART_FIELDS
 from ledfx.configuration.schema import CONFIG_SECTIONS, registered
 from ledfx.devices import Device
+from ledfx.effects import Effect
 from tests.api_v2.virtuals_client import Client, expect_problem
 
 load_plugin_registries()
@@ -88,11 +93,13 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
         "name": "Blender",
         "category": "Matrix",
         "uses_melbank_range": False,
+        "uses_rows": True,
         "advanced": ["diag"],
         # "advanced" is the UI's own state, not a setting.
         "hidden": ["background_color", "background_brightness", "blur", "advanced"],
     }
     assert effects["rainbow"]["hidden"] == ["advanced"]
+    assert effects["rainbow"]["uses_rows"] is False
 
 
 async def test_uses_melbank_range_is_what_v1_says(v2_client: Client) -> None:
@@ -101,6 +108,38 @@ async def test_uses_melbank_range_is_what_v1_says(v2_client: Client) -> None:
     uses = {effect["type"]: effect["uses_melbank_range"] for effect in listed}
     assert uses == {t: entry["uses_melbank_range"] for t, entry in v1.items()}
     assert set(uses.values()) == {True, False}
+
+
+@cache
+def _reads_rows(module: str) -> bool:
+    """Whether the module's code reads .rows of anything but self, such as
+    self._virtual.config.rows. A self.rows is a copy of one read before."""
+    source = inspect.getsource(sys.modules[module])
+    return any(
+        isinstance(node, ast.Attribute)
+        and node.attr == "rows"
+        and not (isinstance(node.value, ast.Name) and node.value.id == "self")
+        for node in ast.walk(ast.parse(source))
+    )
+
+
+def test_uses_rows_is_true_of_the_effects_that_read_them() -> None:
+    """Set USES_ROWS on an effect that this names. It sees a read in the module of
+    the effect or of a base class, not one in a helper from elsewhere."""
+    effects = registered(Effect)
+    reads_rows = {
+        type_id
+        for type_id, effect in effects.items()
+        if any(
+            _reads_rows(base.__module__)
+            for base in effect.__mro__
+            if base.__module__.startswith("ledfx.effects")
+        )
+    }
+    flagged = {type_id for type_id, effect in effects.items() if effect.USES_ROWS}
+    assert flagged == reads_rows
+    assert {"blender", "number", "texter2d"} <= flagged
+    assert flagged.isdisjoint({"bands", "bands_matrix", "blocks", "equalizer"})
 
 
 async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:

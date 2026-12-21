@@ -98,6 +98,8 @@ Settings schemas, for making forms:
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
   effect doesn't have.
+- An effect's `uses_rows` is true when it draws on the virtual's rows, so is made
+  for a matrix. The `category` doesn't say that.
 - Plugin schemas say `additionalProperties: true`, because a stored config may
   hold keys LedFx doesn't know. v2 requests refuse such keys.
 - The answers change only when LedFx or its plugins do. Send the `ETag` back in

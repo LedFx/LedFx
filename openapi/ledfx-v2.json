@@ -17656,6 +17656,11 @@
             "description": "Whether the virtual's frequency_min and frequency_max matter.",
             "title": "Uses Melbank Range",
             "type": "boolean"
+          },
+          "uses_rows": {
+            "description": "Whether the effect draws on the virtual's rows, so is made for a matrix.",
+            "title": "Uses Rows",
+            "type": "boolean"
           }
         },
         "required": [
@@ -17665,6 +17670,7 @@
           "name",
           "category",
           "uses_melbank_range",
+          "uses_rows",
           "advanced",
           "hidden"
         ],
