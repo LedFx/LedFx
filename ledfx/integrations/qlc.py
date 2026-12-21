@@ -17,7 +17,7 @@ from ledfx.devices.addresses import address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
 
 # from ledfx.events import Event
-from ledfx.integrations import Integration, StoredData
+from ledfx.integrations import Integration, StoredData, check_host_name
 from ledfx.loop_thread import start_on_loop
 from ledfx.utilities.security_utils import host_for_people
 
@@ -402,6 +402,7 @@ class QLC(Integration):
     async def connect(self):
         self._connect_generation += 1
         generation = self._connect_generation
+        check_host_name(self.config.ip_address)
         try:
             resolved_ip = await look_up(
                 self.config.ip_address, self._ledfx.thread_executor
@@ -411,8 +412,11 @@ class QLC(Integration):
             # stop, rather than staying on "connecting".
             # A newer attempt may have connected meanwhile; leave its status.
             if generation == self._connect_generation:
-                _LOGGER.warning("QLC+ %s: %s", self.name, e)
-                self._give_up(e.told or f"No answer from {self._shown_address()}")
+                address = self._shown_address()
+                _LOGGER.warning(
+                    "QLC+ %s: the address of %s could not be found", self.name, address
+                )
+                self._give_up(e.told or f"No answer from {address}")
             return
         if generation != self._connect_generation:
             return

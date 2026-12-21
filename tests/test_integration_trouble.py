@@ -2,6 +2,7 @@
 (Integration.trouble)."""
 
 import asyncio
+import logging
 from collections.abc import Callable
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -12,7 +13,7 @@ import pytest
 
 import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.devices.output_supervisor import OutputNotReady
-from ledfx.integrations import Integration, Status
+from ledfx.integrations import Integration, NotAHostName, Status
 from ledfx.integrations.mqtt import MQTT
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.integrations.qlc import QLC
@@ -280,7 +281,7 @@ async def test_qlc_tries_again_after_a_failure(
 
 
 @pytest.mark.parametrize(
-    "error", [RuntimeError("late"), OutputNotReady("late"), UnicodeError("late")]
+    "error", [RuntimeError("late"), OutputNotReady("late"), NotAHostName("late")]
 )
 async def test_a_failure_of_an_older_activation_does_not_count(
     error: Exception, monkeypatch: pytest.MonkeyPatch
@@ -332,8 +333,9 @@ async def test_a_host_that_can_not_exist(kind: str, host: str) -> None:
     ],
 )
 async def test_a_login_in_the_address_is_not_shown(
-    kind: str, address: str, shown: str
+    kind: str, address: str, shown: str, caplog: pytest.LogCaptureFixture
 ) -> None:
+    caplog.set_level(logging.DEBUG)
     integration = _integration(kind, host=address)
     refused = aiohttp.ClientConnectorError(MagicMock(), OSError())
     localhost = AsyncMock(return_value=IPv4Address("127.0.0.1"))
@@ -348,6 +350,52 @@ async def test_a_login_in_the_address_is_not_shown(
         assert _reason(integration) == f"The connection to {shown} was lost"
         await integration.deactivate_and_wait()
     assert integration.address == (shown if shown == "broker" else None)
+    assert "ter2" not in caplog.text
+
+
+async def test_a_login_is_not_logged_when_qlc_is_not_found(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    address = "someone:hunter2@broker"
+    integration = _integration("qlc", host=address)
+    not_found = OutputNotReady(f"{address} did not resolve", told="Not found")
+    with patch("ledfx.integrations.qlc.look_up", AsyncMock(side_effect=not_found)):
+        assert await _after_connecting(integration) == "Not found"
+    assert "the address of broker could not be found" in caplog.text
+    assert "hunter2" not in caplog.text
+    await integration.deactivate()
+
+
+async def test_a_login_is_not_logged_when_the_clean_up_reaches_no_broker(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    integration = _integration("mqtt_hass", host="someone:hunter2@broker")
+    assert isinstance(integration, MQTT_HASS)
+    integration._mqtt.has_connected = True
+    not_reached = AsyncMock(return_value=None)
+    with patch.object(integration._mqtt, "connect_to_publish", not_reached):
+        await integration.on_delete()
+    assert "Could not reach the MQTT broker at broker to" in caplog.text
+    assert "hunter2" not in caplog.text
+
+
+@both_kinds
+@pytest.mark.parametrize(
+    ("username", "password"), [("me\ud83c", "hunter2"), ("me", "hunter2\ud83c")]
+)
+async def test_a_login_that_can_not_be_sent_is_not_the_hosts_fault(
+    kind: str, username: str, password: str
+) -> None:
+    ledfx = _integration(kind)._ledfx
+    settings = {"ip_address": "127.0.0.1", "username": username, "password": password}
+    integration = (
+        MQTT(ledfx, MQTT.Config(topic="ledfx", **settings), False, {})
+        if kind == "mqtt"
+        else MQTT_HASS(ledfx, MQTT_HASS.Config(**settings), False, {})
+    )
+    reason = await _after_connecting(integration)
+    assert reason == "LedFx could not connect to 127.0.0.1"
+    await integration.deactivate_and_wait()
 
 
 @both_kinds

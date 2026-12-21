@@ -61,7 +61,7 @@ _HOST_NAME = re.compile(r"[\w.-]+")
 def host_for_people(address: str) -> str | None:
     """The host in an address that someone typed for a service, which may be a
     whole URL with a login. None when what looks like the host may be a part of
-    the login."""
+    the login, as in "me:secret"."""
     text = address.strip()
     try:
         return str(ipaddress.ip_address(text))
@@ -73,7 +73,9 @@ def host_for_people(address: str) -> str | None:
         return None
     if "@" in parsed.path + parsed.query + parsed.fragment:
         return None  # a login with a raw / ? or # in it
-    host = parsed.netloc.rpartition("@")[2].partition(":")[0]
+    host, _, port = parsed.netloc.rpartition("@")[2].partition(":")
+    if port and not re.fullmatch("[0-9]+", port):
+        return None
     return host if _HOST_NAME.fullmatch(host) else None
 
 
