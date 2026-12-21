@@ -19,6 +19,7 @@ from ledfx.api import RestEndpoint
 from ledfx.api.device import DeviceEndpoint
 from ledfx.api.devices import DevicesEndpoint
 from ledfx.api.ping import InfoEndpoint as PingEndpoint
+from ledfx.api.virtual import VirtualEndpoint
 from ledfx.devices import Device
 from tests.test_utilities.devices_core import (
     NO_PERMISSION_ADDRESS,
@@ -41,6 +42,7 @@ ENDPOINTS: tuple[type[RestEndpoint], ...] = (
     DevicesEndpoint,
     DeviceEndpoint,
     PingEndpoint,
+    VirtualEndpoint,
 )
 
 # "desk-lamp" is a device whose own virtual has another id; it runs an effect.
@@ -105,6 +107,9 @@ CONFIG: dict[str, object] = {
 
 D = "/api/devices"
 DESK = f"{D}/desk-lamp"
+DESK_LIGHT = "/api/virtuals/desk-light"
+DESK_LAYOUT = {"segments": [["desk-lamp", 5, 9, True], ["desk-lamp", 0, 3, False]]}
+WHOLE_DESK = {"segments": [["desk-lamp", 0, 9, False]]}
 
 
 def dummy(**config: object) -> dict[str, object]:
@@ -189,6 +194,19 @@ SCENARIOS: dict[str, list[Step]] = {
         ("PUT", f"{D}/nope", {"config": {}}),
         ("GET", DESK, None),
         ("GET", D, None),
+    ],
+    # What a device's new settings do to the segments of its own light.
+    "update_own_light": [
+        ("POST", DESK_LIGHT, DESK_LAYOUT),
+        ("PUT", DESK, {"config": {"center_offset": 2}}),
+        ("GET", DESK_LIGHT, None),
+        ("POST", DESK_LIGHT, DESK_LAYOUT),
+        ("PUT", DESK, {"config": {"pixel_count": 8}}),
+        ("GET", DESK_LIGHT, None),
+        ("PUT", DESK, {"config": {"pixel_count": 10}}),
+        ("POST", DESK_LIGHT, WHOLE_DESK),
+        ("PUT", DESK, {"config": {"pixel_count": 12}}),
+        ("GET", DESK_LIGHT, None),
     ],
     "activate": [
         ("POST", DESK, None),
