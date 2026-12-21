@@ -513,6 +513,10 @@ class SceneManager:
         Handles all action types: ignore, stop, forceblack, activate.
         Also supports legacy format (no action field).
 
+        A virtual that is switched off keeps its effect, but does not show it.
+        For "activate" it matches only where the scene itself runs another
+        virtual on its pixels: the two can't both be on.
+
         A virtual that no longer exists is not compared. A scene with no
         virtual left has nothing to match, so it is not active.
         """
@@ -568,6 +572,9 @@ class SceneManager:
                 if getattr(current_effect, "type", None) != expected_type:
                     return False
 
+                if not virtual.active and not self._makes_way_within(scene, virtual):
+                    return False
+
                 expected_config = self._activate_settings(
                     expected_type, virtual_config, warn_if_preset_is_gone=False
                 )
@@ -592,6 +599,13 @@ class SceneManager:
             # (treat as "ignore")
 
         return True
+
+    def _makes_way_within(self, scene: Scene, virtual: "Virtual") -> bool:
+        """Whether a virtual that scene sets runs in the way of virtual."""
+        return any(
+            other.id in scene.virtuals and sets_its_virtual(scene.virtuals[other.id])
+            for other in self._ledfx.virtuals.running_in_the_way_of(virtual)
+        )
 
     def ids(self) -> list[str]:
         """The id of every scene, in stored order."""
