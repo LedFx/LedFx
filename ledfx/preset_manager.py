@@ -128,6 +128,14 @@ class PresetManager:
         if effect_type not in self._ledfx.effects.types():
             raise NotFound("Effect type", effect_type)
 
+    def every_setting(
+        self, effect_type: str, settings: Mapping[str, object]
+    ) -> dict[str, object]:
+        """settings with the defaults of those they leave out, for a registered
+        effect type."""
+        defaults = generate_default_config(self._ledfx.effects, effect_type)
+        return _with_defaults(settings, defaults)
+
     def matching(
         self, effect_type: str, settings: Mapping[str, object]
     ) -> ListedPreset | None:
@@ -136,8 +144,7 @@ class PresetManager:
         isn't registered: a stored scene can name one that is gone."""
         if effect_type not in self._ledfx.effects.types():
             return None
-        defaults = generate_default_config(self._ledfx.effects, effect_type)
-        every_setting = _with_defaults(settings, defaults)
+        every_setting = self.every_setting(effect_type, settings)
         for preset in self.presets_of(effect_type):
             if preset.is_shown_by(every_setting):
                 return preset
