@@ -11,6 +11,12 @@ import tempfile
 HALF_AN_EMOJI_AS_JSON = "backslashreplace"
 
 
+def escape_half_an_emoji(text: str) -> str:
+    """text with half an emoji as "\\ud83d". For the message of a validator's
+    error: pydantic can't pass on one that holds the half itself."""
+    return text.encode(errors=HALF_AN_EMOJI_AS_JSON).decode()
+
+
 def fsync_directory(directory: str | os.PathLike[str]) -> None:
     """Persist a rename or new file in `directory`.
 

@@ -14,6 +14,7 @@ import threading
 from collections.abc import AsyncIterator, Iterable, Iterator
 from pathlib import Path
 
+from ledfx.configuration.half_emoji import json_dump
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import (
@@ -369,7 +370,7 @@ class ConfigStore:
 
     # ---- saving --------------------------------------------------------
     def serialise(self) -> str:
-        view = self.data.model_dump(mode="json")
+        view = json_dump(self.data)
         view["schema_version"] = CURRENT_SCHEMA_VERSION
         view["configuration_version"] = LEGACY_CONFIGURATION_VERSION
         return json.dumps(view, ensure_ascii=False, sort_keys=True, indent=4)

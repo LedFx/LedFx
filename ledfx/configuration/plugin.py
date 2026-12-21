@@ -8,6 +8,7 @@ from pydantic import ConfigDict
 from typing_extensions import override
 
 from ledfx.configuration.fields import secret_fields
+from ledfx.configuration.half_emoji import json_dump
 from ledfx.configuration.models import LedFxModel
 
 # Stands for a set secret in the text of a config.
@@ -53,7 +54,7 @@ class PluginConfig(LedFxModel):
     def as_dict(self, mode: Literal["python", "json"] = "python") -> dict[str, object]:
         """Plain dict shaped like the old voluptuous output (fields
         marked X_OMIT_DEFAULT are dropped while None)."""
-        return self.model_dump(mode=mode)
+        return json_dump(self) if mode == "json" else self.model_dump()
 
     def with_values(self, **changes: object) -> Self:
         return type(self).model_validate({**self.as_dict(), **changes})
