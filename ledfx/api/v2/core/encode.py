@@ -6,9 +6,12 @@ responses are round-tripped through their declared type.
 
 import json
 import os
+import re
 
-from aiohttp import web
+from aiohttp import hdrs, web
 from pydantic import TypeAdapter
+
+_ETAGS = re.compile(r'(?:W/)?"([^"]*)"')
 
 
 def validate_responses_enabled() -> bool:
@@ -29,8 +32,10 @@ def encode(adapter: TypeAdapter[object], value: object) -> bytes:
 
 def json_with_etag(request: web.Request, body: bytes, etag: str) -> web.Response:
     """The JSON body with its ETag, or a 304 when the client has it already."""
-    # RFC 9110 13.1.2: "*" matches any current representation.
-    if any(tag.value in (etag, "*") for tag in request.if_none_match or ()):
+    # The list may be split over header lines; aiohttp's if_none_match reads only
+    # the first. RFC 9110 13.1.2: "*" matches any current representation.
+    known = ", ".join(request.headers.getall(hdrs.IF_NONE_MATCH, ()))
+    if known == "*" or etag in _ETAGS.findall(known):
         response = web.Response(status=304)
     else:
         response = web.Response(body=body, content_type="application/json")

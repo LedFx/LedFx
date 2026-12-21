@@ -56,6 +56,21 @@ async def test_openapi_json_if_none_match_follows_rfc_9110(
     assert response.status == 304
 
 
+async def test_if_none_match_may_be_split_over_header_lines(v2_client: Client) -> None:
+    etag = (await v2_client.get("/api/v2/openapi.json")).headers["ETag"]
+    lines = [("If-None-Match", '"old"'), ("If-None-Match", etag)]
+    response = await v2_client.get("/api/v2/openapi.json", headers=lines)
+    assert response.status == 304
+
+
+async def test_only_a_bare_star_matches_any_etag(v2_client: Client) -> None:
+    """A quoted one is an ordinary tag, and not ours."""
+    response = await v2_client.get(
+        "/api/v2/openapi.json", headers={"If-None-Match": '"*"'}
+    )
+    assert response.status == 200
+
+
 def test_mount_without_a_core_builds_the_spec() -> None:
     app = web.Application()
     mount_v2(app, None)
