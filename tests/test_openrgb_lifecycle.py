@@ -99,7 +99,7 @@ class FakeOpenRGBServer:
 
 @contextmanager
 def openrgb_server(server: FakeOpenRGBServer) -> Iterator[None]:
-    with patch("ledfx.devices.openrgb.OpenRGBClient", side_effect=server.connect):
+    with patch("ledfx.devices.openrgb.EndingOpenRGBClient", side_effect=server.connect):
         yield
 
 
