@@ -20,7 +20,7 @@ section tracker (AudioAnalysisSource.sections).
 FlashGuard aims to keep large areas to three flashes in any second, whatever the
 music does, unless fast_flashes is turned on. It is no guarantee. The limit comes
 before the kicks: from about 170 bpm, a kick on every beat is more than three a
-second, and some of them show up to 50 ms late or, faster still, dimmed.
+second, and some of them come up to 50 ms late, or are held back.
 
 Without a section tracker in the installed aubio-ledfx, the effect still
 breathes and pulses on the beat.
