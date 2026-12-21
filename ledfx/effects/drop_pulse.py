@@ -7,15 +7,19 @@ section tracker (AudioAnalysisSource.sections).
   half its usual level), or while the riser climbs, light fills in from both
   ends and brightens towards the drop.
 - The drop hits with a white shockwave from the middle that lasts drop_hit_s.
-  It fires when the bass jumps back (the low melbank bands, from under half
-  their usual level to surge x their level over the last second or two) or
-  on the section tracker's drop start, whichever comes first. If the bass
-  does not stay for two beats and the tracker does not call a drop, the drop
-  look is cancelled; when the bass has been gone for two seconds, it ends.
+  It fires on the section tracker's drop, or before it when, after a riser,
+  the bass drops out and jumps back to near the song's own kicks (with no
+  breakdown heard by the tracker it has to jump further). A soft thump in a breakdown is no drop,
+  and one drop hits once: the next is at least DROP_GAP_S later. The drop look
+  ends when the bass has been gone for two seconds, or the tracker has said
+  breakdown or build for BACK_S.
 - In the drop, the strip is dark between kicks; each kick sends a hot-coloured
   ring out from the middle (on the filtered kick where LedFx reads one, else on
   a low-end jump), as bright as the music's energy, and snares and hi-hats
   (or onsets, where LedFx reads no drums) sparkle in white.
+
+Large areas flash at most three times in any second (FlashGuard), whatever the
+music does, unless fast_flashes is turned on.
 
 Without a section tracker in the installed aubio-ledfx, the effect still
 breathes and pulses on the beat.
@@ -48,19 +52,125 @@ KICK_GAP_S = 0.18  # no two low-end kicks closer than this
 SPARK_S = 0.08  # how long a sparkle lasts
 BASS_S = 1.5  # the bass level is smoothed over this long
 MIN_BASS = 0.02  # a low end under this is no bass at all
-REDUCED = (
-    0.5  # the bass is down (a breakdown or build) below this share of its usual level
-)
+# the bass is down (a breakdown or build) below this share of its usual level,
+REDUCED = 0.5
+RESTORED = 0.7  # and back over this one
 STARVED = 0.35  # and gone below this share
 STARVED_S = 2.0  # gone for this long ends a drop
+# When the bass coming back is a drop. Chosen on 49 Raveform tracks with
+# annotated drops and checked on 50 others (LedFx #2358).
+# After a riser, within NEAR_S of a breakdown or build the tracker heard:
+RISER = 0.2  # the tracker's riser reached this lately (it fades over RISER_S);
+RISER_S = 8.0
+NEAR_S = 8.0
+DOWN_S = 0.6  # the bass was down for this long (its smoothed level),
+KICK_SHARE = 0.6  # and comes back to this share of the song's kicks
+MIN_HIT = 0.05  # and to at least this level
+# Where the tracker heard no breakdown (or there is none), it takes more:
+FAR_DOWN_S = 3.0
+FAR_KICK_SHARE = 0.8
+FAR_SURGE = 2.5  # x surge
+FIRST_S = 8.0  # with no bass heard yet: music without it for this long
+DROP_GAP_S = 8.0  # one drop, one shockwave: no other sooner than this
+BACK_S = 4.0  # a breakdown or build the tracker hears for this long ends a drop
 BUILD_BEATS = 32  # how many beats of a breakdown or build fill the strip
 BUILD_MIN_S = 8.0  # and in no less than this
+# FlashGuard: a flash is FLASH_AREA of the LEDs brightening by a tenth of full
+# from their last low within FLASH_SPAN_S of each other, as in WCAG 2.3.1's
+# general flash; at most MAX_FLASHES in any second. A LED is held at FLASH_HOLD
+# over its low or let past FLASH_RISE, so none stops near the tenth
+FLASH_RISE = 0.11
+FLASH_HOLD = 0.08
+FLASH_FALL = 0.09
+FLASH_AREA = 0.25
+FLASH_SPAN_S = 0.12
+FLASH_WINDOW_S = 1.02  # a second, and a frame to spare
+MAX_FLASHES = 3
+# The latest of the three is kept for a beat, a kick or the drop, for this long
+FLASH_KEEP_S = 0.1
+LUMINANCE = np.array([0.2126, 0.7152, 0.0722]) / 255.0
 
 
 def _reads(data: AudioAnalysisSource, name: str) -> bool:
     """data.<name>() where this LedFx has it (the drums triggers), else False."""
     read: Callable[[], bool] | None = getattr(data, name, None)
     return bool(read()) if callable(read) else False
+
+
+class FlashGuard:
+    """Holds back brightening that would make a large area flash more than
+    MAX_FLASHES times in any second. Fast flashing over a large area can set
+    off seizures in people with photosensitive epilepsy.
+
+    Each LED is followed by its luminance and by its brightest channel (a
+    saturated red flash has little luminance). A LED rises when it goes
+    clearly over its last low, or jumps on from where it was. Any number of
+    LEDs may rise together in a flash; between flashes only as many as stay
+    under area (a share of them) in FLASH_SPAN_S may, those nearest the middle
+    first, and the rest are held just over their low."""
+
+    def __init__(self, idx: np.ndarray, area: float) -> None:
+        n = len(idx)
+        self.order = np.argsort(idx, kind="stable")
+        self.room = max(1, int(np.ceil(area * n)) - 1)
+        self.up = np.zeros((2, n), dtype=bool)
+        self.turn = np.zeros((2, n))  # the last low while down, high while up
+        self.base = np.zeros((2, n))  # where a jump is measured from
+        self.rose_t = np.full(n, -9.0)  # when each LED last rose
+        self.in_flash = np.zeros(n, dtype=bool)  # and if it was in the last flash
+        self.flashes: list[float] = []  # when the last second's flashes began
+
+    def apply(self, pixels: np.ndarray, now: float, keep: bool) -> np.ndarray:
+        """pixels, held back where they would flash too often; keep: this is
+        a beat, a kick or the drop, which may use the last flash."""
+        pixels = np.clip(pixels, 0.0, 255.0)
+        self.flashes = [t for t in self.flashes if now - t <= FLASH_WINDOW_S]
+        signals = np.stack([pixels @ LUMINANCE, pixels.max(-1) / 255.0])
+        just_rose = now - self.rose_t < FLASH_SPAN_S
+        crosses = ~self.up & (signals > self.turn + FLASH_HOLD)
+        clearly = (~self.up & (signals > self.turn + FLASH_RISE)).any(0)
+        jumps = (self.up & (signals > self.base + FLASH_RISE)).any(0) & ~just_rose
+        wants = clearly | jumps
+        recent = just_rose & ~self.in_flash
+        allowed = wants
+        flash = False
+        if np.count_nonzero(wants | recent) > self.room:
+            budget = MAX_FLASHES if keep else MAX_FLASHES - 1
+            rested = not self.flashes or now - self.flashes[-1] >= FLASH_SPAN_S
+            flash = rested and len(self.flashes) < budget
+            if flash:
+                self.flashes.append(now)
+            else:
+                ranked = self.order[(wants & ~recent)[self.order]]
+                room = self.room - np.count_nonzero(recent)
+                allowed = wants & recent & (room >= 0)
+                allowed[ranked[: max(0, room)]] = True
+        # hold every LED that would rise and may not
+        held = (crosses.any(0) | jumps) & ~allowed
+        limit = np.where(
+            self.up,
+            np.where(jumps, self.base + FLASH_HOLD, np.inf),
+            self.turn + FLASH_HOLD,
+        )
+        scale = np.min(limit / np.maximum(signals, 1e-6), axis=0)
+        scale = np.where(held, np.minimum(scale, 1.0), 1.0)
+        pixels = pixels * scale[:, None]
+        signals = signals * scale
+
+        self.rose_t[allowed] = now
+        # a flash made up partly of LEDs that rose before it has no room left
+        whole = flash and np.count_nonzero(clearly) > self.room
+        self.in_flash = (self.in_flash & ~allowed) | (allowed & whole)
+        rose = ~self.up & allowed & (signals > self.turn + FLASH_RISE)
+        fell = self.up & (signals < self.turn - FLASH_FALL)
+        self.up = (self.up | rose) & ~fell
+        further = np.where(
+            self.up, np.maximum(self.turn, signals), np.minimum(self.turn, signals)
+        )
+        self.turn = np.where(rose | fell, signals, further)
+        follow = allowed | just_rose
+        self.base = np.where(follow, signals, np.minimum(self.base, signals))
+        return pixels
 
 
 class DropPulse(AudioReactiveEffect):
@@ -75,16 +185,20 @@ class DropPulse(AudioReactiveEffect):
             le=1.0,
         )
         surge: CoercedFloat = Field(
-            3.0,
+            4.0,
             description="How far the bass has to jump over its level of the last second or two to start a drop",
             ge=1.2,
-            le=6.0,
+            le=20.0,
         )
         drop_hit_s: CoercedFloat = Field(
             0.3,
             description="How long the drop's white shockwave lasts, in seconds",
             ge=0.1,
             le=1.5,
+        )
+        fast_flashes: bool = Field(
+            False,
+            description="WARNING: lets large areas flash more than three times a second, which can trigger seizures in people with photosensitive epilepsy",
         )
 
     config = TypedConfig(Config)
@@ -93,29 +207,35 @@ class DropPulse(AudioReactiveEffect):
         self.song_s = 0.0  # seconds, on the audio blocks' clock
         self.t0: float | None = None
         self.riser = 0.0
+        self.riser_lately = 0.0  # its highest lately
         self.section = SECTION_OTHER
         self.energy = 0.0  # the music's energy against its loudest lately, 0 to 1
         self.energy_peak = 0.05
         self.low_fast = 0.0  # the low melbank bands, smoothed over a few frames
         self.low_slow = 0.0  # and over BASS_S
         self.low_peak = 0.0  # the song's usual bass level: the loudest low_slow lately
+        self.kick_peak = (
+            0.0  # how loud the song's kicks are: the loudest low_fast lately
+        )
         self.starved_s = 0.0  # how long the bass has been gone
+        self.down_s = 0.0  # and how long it has been down
+        self.tracked_s = 0.0  # how long the tracker has said breakdown or build
+        self.tracked_t = -99.0  # and when it last did
         self.tense_s = 0.0  # how long a breakdown or build has lasted
         self.bass = 0.0  # the bass over its running level, 0 to 1
         self.build = 0.0  # how far a build has come, 0 to 1
-        self.playing_s = 0.0  # how long the music has been playing
         self.color_i = 0
         self.beat_period = 0.5
         self.last_beat = 0.0
         self.last_kick = -9.0
         self.drop_look = False
-        # when a drop the tracker did not call must be confirmed by
-        self.drop_pending: float | None = None
-        self.hit_t = -9.0  # when the drop's shockwave started
-        self.cancelled_t = -9.0  # when an early drop look was last cancelled
+        self.hit_t = -99.0  # when the drop's shockwave started
         self.rings: list[tuple[float, int]] = []  # (start, colour) of each kick's ring
         self.spark_t = np.full(pixel_count, -9.0)  # when each LED last sparkled
         self.rng = np.random.default_rng(2)
+        middle = (pixel_count - 1) / 2
+        idx = np.abs(np.arange(pixel_count) - middle) / (pixel_count / 2)
+        self.guard = FlashGuard(idx, FLASH_AREA)
 
     @override
     def audio_data_updated(self, data: AudioAnalysisSource) -> None:
@@ -125,8 +245,11 @@ class DropPulse(AudioReactiveEffect):
         dt = min(max(now - self.song_s, 0.0), 0.1)
         self.song_s = now
         sec = data.sections()
+        section_before = self.section
         self.section = sec.section if sec else SECTION_OTHER
-        self.riser = 0.85 * self.riser + 0.15 * (sec.riser if sec else 0.0)
+        riser = sec.riser if sec else 0.0
+        self.riser = 0.85 * self.riser + 0.15 * riser
+        self.riser_lately = max(riser, self.riser_lately - dt / RISER_S)
         if data.bpm_beat_now():
             if self.last_beat:
                 self.beat_period = float(np.clip(now - self.last_beat, 0.25, 1.5))
@@ -139,25 +262,29 @@ class DropPulse(AudioReactiveEffect):
         self.energy = 0.7 * self.energy + 0.3 * min(1.0, energy / self.energy_peak)
 
         # the bass: now, over the last second or two, and the song's usual level
-        kick_ref = self.low_fast
+        kick_ref, peak_before = self.low_fast, self.low_peak
         self.low_fast += 0.3 * (low - self.low_fast)
         self.low_slow += min(1.0, dt / BASS_S) * (low - self.low_slow)
         self.low_peak = max(self.low_peak * 0.5 ** (dt / 30.0), self.low_slow)
         # the bass over its running level: about 1 on a drop's kick, 0 between them
         over = (self.low_fast - self.low_slow) / max(2 * self.low_peak, MIN_BASS)
         self.bass = float(np.clip(over, 0.0, 1.0))
-        self.playing_s = self.playing_s + dt if energy > MIN_BASS else 0.0
+        kicks = self.kick_peak  # before this block's own hit
+        bass_known = peak_before > MIN_BASS
+        self.kick_peak = max(kicks * 0.5 ** (dt / 45.0), self.low_fast)
         heard = self.low_peak > MIN_BASS
-        # music for a while without bass yet (a song or set heard from its
-        # breakdown) counts as a breakdown too
-        reduced = (
-            self.low_slow < REDUCED * self.low_peak
-            if heard
-            else self.playing_s > 2 * STARVED_S
-        )
+        # music without bass yet (a song or set heard from its breakdown) counts
+        # as the bass being down too
+        if self.low_slow < REDUCED * self.low_peak if heard else energy > MIN_BASS:
+            self.down_s += dt
+        elif heard and self.low_slow > RESTORED * self.low_peak:
+            self.down_s = 0.0
         starved = heard and self.low_slow < STARVED * self.low_peak
         self.starved_s = self.starved_s + dt if starved else 0.0
-        tense = reduced or self.section in (SECTION_BREAKDOWN, SECTION_BUILDUP)
+        tracked = self.section in (SECTION_BREAKDOWN, SECTION_BUILDUP)
+        self.tracked_s = self.tracked_s + dt if tracked else 0.0
+        self.tracked_t = now if tracked else self.tracked_t
+        tense = tracked or self.down_s > 0
         self.tense_s = self.tense_s + dt if tense and not self.drop_look else 0.0
         # how far the build has come: aubio's riser, or how long the breakdown or
         # build has lasted; it climbs no faster than over BUILD_MIN_S, so the fill
@@ -177,24 +304,40 @@ class DropPulse(AudioReactiveEffect):
                 and now - self.last_kick > KICK_GAP_S
             )
 
-        drop_start = bool(sec and sec.drop_start)
-        back = (
-            self.low_fast > self.config.surge * self.low_slow
-            and self.low_fast > MIN_BASS
-        )
-        if not self.drop_look and (drop_start or (reduced and back)):
-            # the bass comes back after a breakdown or build: the drop, now
-            self.drop_look, self.hit_t = True, now
-            self.drop_pending = None if drop_start else now + 2 * self.beat_period
-        elif self.drop_pending is not None and now > self.drop_pending:
-            if reduced and not (drop_start or self.section == SECTION_DROP):
-                self.drop_look = False  # the bass did not stay: no drop
-                self.hit_t = -9.0
-            self.drop_pending = None
-        elif (
-            self.drop_look and self.drop_pending is None and self.starved_s > STARVED_S
+        if self.drop_look and (
+            self.starved_s > STARVED_S
+            or (self.tracked_s > BACK_S and now - self.hit_t > BACK_S)
         ):
-            self.drop_look = False  # the bass has gone again: a breakdown
+            self.drop_look = False
+        drop_start = bool(sec and sec.drop_start) or (
+            self.section == SECTION_DROP and section_before != SECTION_DROP
+        )
+        near = now - self.tracked_t < NEAR_S
+        rising = near and self.riser_lately >= RISER
+        if not bass_known and (near or sec is None):
+            down_s, share, surge = FIRST_S, KICK_SHARE, 1.0
+        elif bass_known and rising:
+            down_s, share, surge = DOWN_S, KICK_SHARE, 1.0
+        elif near or not bass_known:
+            # a breakdown without a riser, or a song's first bass after an intro
+            # that is no breakdown: the tracker's drop only
+            down_s, share, surge = np.inf, KICK_SHARE, 1.0
+        else:
+            down_s, share, surge = FAR_DOWN_S, FAR_KICK_SHARE, FAR_SURGE
+        back = (
+            self.down_s >= down_s
+            and self.low_fast > max(share * kicks, MIN_HIT)
+            and self.low_fast > surge * self.config.surge * self.low_slow
+        )
+        if (
+            (drop_start or back)
+            and not self.drop_look
+            and now - self.hit_t > DROP_GAP_S
+        ):
+            self.drop_look, self.hit_t = True, now
+            self.down_s = self.starved_s = 0.0  # the bass has this long to stay
+        elif back:
+            self.down_s = 0.0
 
         if self.drop_look:
             if kick:
@@ -270,4 +413,9 @@ class DropPulse(AudioReactiveEffect):
             out = np.maximum(
                 out, np.maximum(ring * (1 - age * 0.5), wash)[:, None] * WHITE
             )
-        self.pixels = out
+        if self.config.fast_flashes:
+            self.pixels = out
+            return
+        # the drop, a kick or a beat may use the second's last flash; the bar may not
+        marked = max(self.hit_t, self.last_kick, self.last_beat)
+        self.pixels = self.guard.apply(out, now, keep=now - marked < FLASH_KEEP_S)

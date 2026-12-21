@@ -1741,9 +1741,9 @@
     "type": "number"
    },
    "surge": {
-    "default": 3.0,
+    "default": 4.0,
     "description": "How far the bass has to jump over its level of the last second or two to start a drop",
-    "maximum": 6.0,
+    "maximum": 20.0,
     "minimum": 1.2,
     "title": "Surge",
     "type": "number"
@@ -1755,6 +1755,12 @@
     "minimum": 0.1,
     "title": "Drop Hit S",
     "type": "number"
+   },
+   "fast_flashes": {
+    "default": false,
+    "description": "WARNING: lets large areas flash more than three times a second, which can trigger seizures in people with photosensitive epilepsy",
+    "title": "Fast Flashes",
+    "type": "boolean"
    }
   },
   "type": "object"

@@ -16,13 +16,15 @@ from ledfx.effects import audio as audio_module
 from ledfx.effects import drop_pulse as drop_pulse_module
 from ledfx.effects.audio import (
     SECTION_BREAKDOWN,
+    SECTION_BUILDUP,
     SECTION_DROP,
+    SECTION_OTHER,
     SECTIONS_WIN,
     AudioAnalysisSource,
     SongSection,
 )
 from ledfx.effects.demand import READ_WITHIN_BLOCKS
-from ledfx.effects.drop_pulse import DropPulse
+from ledfx.effects.drop_pulse import DropPulse, FlashGuard
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -155,6 +157,11 @@ def _melbank(level: float) -> Callable[[bool, int], np.ndarray]:
     return melbank
 
 
+def _no_bass(filtered: bool, size: int) -> np.ndarray:
+    """Music with an empty low end."""
+    return np.r_[np.zeros(4), np.full(size - 4, 0.1)]
+
+
 class _Clock:
     def __init__(self) -> None:
         self.t = 100.0
@@ -204,6 +211,7 @@ def _run(effect: SimpleNamespace, data: SimpleNamespace, blocks: int = 1) -> np.
 
 
 BREAKDOWN = SongSection(SECTION_BREAKDOWN, 0.2, 0.0, False)
+RISING = SongSection(SECTION_BREAKDOWN, 0.2, 0.7, False)
 DROP = SongSection(SECTION_DROP, 0.8, 0.0, False)
 
 
@@ -246,6 +254,102 @@ def test_a_rising_riser_fills_in_white_from_both_ends(
     assert not white[len(px) // 2]  # not the middle
     assert px.mean() > 2 * low.mean()  # fuller and brighter as the riser climbs
     assert px.max() < 0.5 * 255  # dimmer than the drop
+
+
+# ---- flash safety ------------------------------------------------------------
+
+
+def _most_flashes_in_a_second(frames: list[np.ndarray], fps: int = 60) -> int:
+    """Counts on what is sent to the LEDs, apart from FlashGuard's own count. A
+    LED rises when its luminance or brightest channel is a tenth of full over its
+    last low; a quarter of the LEDs rising within five frames is a flash."""
+    cells = np.array(frames).astype(np.uint8).astype(float) / 255.0
+    signals = np.stack([cells @ [0.2126, 0.7152, 0.0722], cells.max(-1)], axis=1)
+    up = np.zeros(signals[0].shape, dtype=bool)
+    turn = np.zeros(signals[0].shape)
+    rose = np.full(signals.shape[-1], -99)
+    flashes: list[int] = []
+    span = round(fps * 5 / 60)
+    for i, now in enumerate(signals):
+        rises = ~up & (now - turn >= 0.1)
+        falls = up & (turn - now >= 0.1)
+        rose[rises.any(0)] = i
+        up = (up | rises) & ~falls
+        further = np.where(up, np.maximum(turn, now), np.minimum(turn, now))
+        turn = np.where(rises | falls, now, further)
+        if np.mean(i - rose < span) >= 0.25 and (
+            not flashes or i - flashes[-1] >= span
+        ):
+            flashes.append(i)
+    return max((sum(a <= b < a + fps for b in flashes) for a in flashes), default=0)
+
+
+def _strobe(i: int, n: int) -> np.ndarray:
+    return np.full((n, 3), 255.0 * (i // 4 % 2))
+
+
+def _red_bar(i: int, n: int) -> np.ndarray:
+    lit = np.abs(np.arange(n) - n / 2) < n / 2 * (i * 7 % 10) / 10
+    return lit[:, None] * np.array([255.0, 0.0, 0.0])
+
+
+def _sweep(i: int, n: int) -> np.ndarray:
+    lit = np.abs(np.arange(n) - i * n / 12 % n) < n / 6
+    return lit[:, None] * np.array([0.0, 0.0, 255.0])
+
+
+@pytest.mark.parametrize("draw", [_strobe, _red_bar, _sweep])
+@pytest.mark.parametrize("n", [30, 256])
+def test_the_flash_guard_holds_large_flashes_to_three_a_second(
+    draw: Callable[[int, int], np.ndarray], n: int
+) -> None:
+    raw = [draw(i, n) for i in range(600)]
+    assert _most_flashes_in_a_second(raw) > 3
+    idx = np.abs(np.arange(n) - (n - 1) / 2) / (n / 2)
+    guard = FlashGuard(idx, drop_pulse_module.FLASH_AREA)
+    held = [guard.apply(px, i / 60, keep=True) for i, px in enumerate(raw)]
+    assert 1 <= _most_flashes_in_a_second(held) <= 3
+
+
+def test_the_flash_guard_leaves_slow_music_alone() -> None:
+    idx = np.abs(np.arange(64) - 31.5) / 32
+    guard = FlashGuard(idx, drop_pulse_module.FLASH_AREA)
+    for i in range(300):  # a flash every half second, fading
+        px = np.full((64, 3), 255.0 * max(0.0, 1 - (i % 30) / 20))
+        np.testing.assert_allclose(guard.apply(px, i / 60, keep=True), px)
+
+
+@pytest.mark.parametrize("fast_flashes", [False, True])
+def test_fast_loud_music_flashes_the_strip_at_most_three_times_a_second_by_default(
+    monkeypatch: pytest.MonkeyPatch, fast_flashes: bool
+) -> None:
+    """Every part of a song at 200 bpm, its level jumping and a kick and a snare
+    several times a second: build, drop, breakdown, build, drop."""
+    assert DropPulse.Config().fast_flashes is False  # opt-in
+    effect = _effect(monkeypatch, 256)
+    effect.config = DropPulse.Config(fast_flashes=fast_flashes)
+    rng = np.random.default_rng(1)
+    rising = SongSection(SECTION_BUILDUP, 0.6, 0.6, False)
+    start = SongSection(SECTION_DROP, 0.9, 0.0, True)
+    frames = []
+    for section, blocks in [
+        (rising, 600),
+        (start, 1),
+        (DROP, 480),
+        (BREAKDOWN, 300),
+        (rising, 600),
+        (start, 1),
+        (DROP, 480),
+    ]:
+        for i in range(blocks):
+            quiet = section.section == SECTION_BREAKDOWN
+            level = 0.0 if quiet else rng.choice([0.05, 0.9])
+            effect.melbank = _melbank(level)
+            beat, kick, snare = i % 18 == 0, i % 9 == 0, i % 5 == 0
+            data = _data(section, beat=beat, kick=kick, snare=snare)
+            frames.append(_run(effect, data).copy())
+    most = _most_flashes_in_a_second(frames)
+    assert most > 3 if fast_flashes else 1 <= most <= 3
 
 
 def test_a_drop_start_hits_with_a_white_shockwave_that_lasts(
@@ -305,7 +409,7 @@ def test_the_bass_coming_back_after_a_breakdown_is_the_drop(
     effect = _effect(monkeypatch)
     _song(effect, (0.5, 180))  # three seconds with bass
     assert not effect.drop_look
-    build = _song(effect, (0.02, 900)).copy()  # fifteen without: a breakdown
+    build = _song(effect, (0.0, 900)).copy()  # fifteen without: a breakdown
     assert not effect.drop_look
     assert (
         build[:2].max() > 1.5 * build[len(build) // 2].max()
@@ -313,7 +417,7 @@ def test_the_bass_coming_back_after_a_breakdown_is_the_drop(
     hit = _song(effect, (0.5, 5)).copy()  # the bass is back
     assert effect.drop_look and hit.min(-1).mean() > 100  # the shockwave
     _song(effect, (0.5, 120))
-    assert effect.drop_look  # it stays: confirmed
+    assert effect.drop_look  # it goes on
     _song(effect, (0.02, 300))
     assert not effect.drop_look  # the bass has gone again
 
@@ -323,15 +427,35 @@ def test_bass_after_a_while_of_music_without_it_is_a_drop(
 ) -> None:
     effect = _effect(monkeypatch)
     _song(effect, (0.0, 60))  # silence: no music yet
-
-    def no_bass(filtered: bool, size: int) -> np.ndarray:
-        return np.r_[np.zeros(4), np.full(size - 4, 0.1)]
-
-    effect.melbank = no_bass
-    _run(effect, _data(None), 300)  # five seconds of music with no bass
+    effect.melbank = _no_bass
+    _run(effect, _data(None), 600)  # ten seconds of music with no bass
     assert not effect.drop_look
     hit = _song(effect, (0.5, 3)).copy()
     assert effect.drop_look and hit.min(-1).mean() > 100  # the shockwave
+
+
+def test_the_first_bass_of_a_song_after_a_short_intro_is_no_drop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A noisy line before the music, or a few seconds of intro."""
+    effect = _effect(monkeypatch)
+    effect.melbank = _no_bass
+    _run(effect, _data(BREAKDOWN), 180)
+    effect.melbank = _melbank(0.5)
+    _run(effect, _data(BREAKDOWN), 30)
+    assert not effect.drop_look
+
+
+@pytest.mark.parametrize(("section", "is_drop"), [(RISING, True), (BREAKDOWN, False)])
+def test_a_short_gap_in_the_bass_is_a_drop_only_after_a_riser(
+    monkeypatch: pytest.MonkeyPatch, section: SongSection, is_drop: bool
+) -> None:
+    effect = _effect(monkeypatch)
+    for level, blocks in [(0.5, 300), (0.0, 150)]:
+        effect.melbank = _melbank(level)
+        _run(effect, _data(section), blocks)
+    effect.melbank = _melbank(0.8)
+    assert _hits(effect, _data(section), 6) == is_drop
 
 
 def test_bass_from_the_start_is_no_drop(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -340,11 +464,71 @@ def test_bass_from_the_start_is_no_drop(monkeypatch: pytest.MonkeyPatch) -> None
     assert not effect.drop_look
 
 
-def test_a_bass_hit_that_does_not_stay_is_no_drop(
+def _hits(effect: SimpleNamespace, data: SimpleNamespace, blocks: int) -> int:
+    """How many shockwaves start in this many blocks."""
+    started = set()
+    before = effect.hit_t
+    for _ in range(blocks):
+        _run(effect, data)
+        started.add(effect.hit_t)
+    return len(started - {before})
+
+
+def test_a_soft_thump_in_a_breakdown_is_no_drop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     effect = _effect(monkeypatch)
-    _song(effect, (0.5, 180), (0.02, 300), (0.5, 5))
-    assert effect.drop_look  # the drop look starts at once
-    _song(effect, (0.02, 90))  # but the bass does not stay
+    _song(effect, (0.5, 180), (0.0, 420), (0.15, 5), (0.0, 120))
     assert not effect.drop_look
+    _song(effect, (0.5, 5))
+    assert effect.drop_look
+
+
+def test_one_drop_hits_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The bass comes back in kicks with gaps, and the tracker calls the drop a
+    second late: one shockwave."""
+    effect = _effect(monkeypatch)
+    build = _data(RISING)
+    effect.melbank = _melbank(0.5)
+    _run(effect, _data(DROP), 180)
+    effect.melbank = _melbank(0.02)
+    _run(effect, build, 600)
+    hits = 0
+    for kick in range(16):  # eight seconds of kicks
+        effect.melbank = _melbank(0.5)
+        hits += _hits(effect, build if kick < 2 else _data(DROP), 6)
+        effect.melbank = _melbank(0.02)
+        hits += _hits(effect, build, 23)
+        if kick == 2:
+            hits += _hits(effect, _data(SongSection(SECTION_DROP, 0.8, 0.0, True)), 1)
+    assert hits == 1
+
+
+def test_a_breakdown_the_tracker_hears_ends_the_drop_look_so_the_next_drop_hits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    effect = _dropped(monkeypatch)
+    assert effect.drop_look
+    _run(effect, _data(BREAKDOWN), 60 * 5)  # its bass goes on
+    assert not effect.drop_look
+    _run(effect, _data(BREAKDOWN), 60 * 5)
+    assert effect.build > 0.2  # so the next build shows
+    assert _hits(effect, _data(SongSection(SECTION_DROP, 0.8, 0.0, True)), 1) == 1
+
+
+@pytest.mark.parametrize(("back_at", "is_drop"), [(0.33, False), (0.8, True)])
+def test_a_tracker_that_hears_no_breakdown_only_raises_the_bar(
+    monkeypatch: pytest.MonkeyPatch, back_at: float, is_drop: bool
+) -> None:
+    effect = _effect(monkeypatch)
+    other = _data(SongSection(SECTION_OTHER, 0.5, 0.0, False))
+    for level, blocks in [(0.5, 180), (0.02, 420), (back_at, 10)]:
+        effect.melbank = _melbank(level)
+        _run(effect, other, blocks)
+    assert effect.drop_look == is_drop
+
+
+def test_the_tracker_turning_to_drop_is_a_drop(monkeypatch: pytest.MonkeyPatch) -> None:
+    effect = _effect(monkeypatch)
+    _run(effect, _data(BREAKDOWN), 120)
+    assert _hits(effect, _data(DROP), 60) == 1
