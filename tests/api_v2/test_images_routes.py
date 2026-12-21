@@ -582,6 +582,29 @@ async def test_a_picture_deleted_since_it_was_found_is_404(
 
 
 @pytest.mark.parametrize("path", MADE_OF_A_PICTURE)
+@pytest.mark.parametrize(
+    ("size", "stated"),
+    [(10 * 1024**2 + 1, None), (10 * 1024**2 + 1, 100), (100, 10 * 1024**2 + 1)],
+)
+async def test_a_picture_from_the_web_over_10_mb_is_refused(
+    v2_client: Client, web: FakeWeb, path: str, size: int, stated: int | None
+) -> None:
+    """Also when the server states no length, or a wrong one."""
+    web.images[WEB], web.stated_lengths[WEB] = bytes(size), stated
+    detail = await expect_problem(v2_client, path, 422, "validation", src=WEB)
+    assert detail == f"The picture is larger than 10 MB: {WEB}"
+
+
+async def test_a_download_ends_when_its_client_gives_up(
+    v2_client: Client, web: FakeWeb
+) -> None:
+    """Or the thread would go on for the 30 seconds of the other downloads."""
+    await picture_of(v2_client, "/images/content", src=WEB)
+    await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+    assert web.time_limits == [ledfx.images.TIME_LIMIT_S] * 2
+
+
+@pytest.mark.parametrize("path", MADE_OF_A_PICTURE)
 async def test_a_slow_server_is_not_waited_for(
     v2_client: Client, web: FakeWeb, path: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -762,6 +785,18 @@ async def test_the_url_of_a_refresh_may_be_in_capitals(v2_client: Client) -> Non
     response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": url})
     assert response.status == 200, await response.text()
     assert (await response.json())["url"] == WEB
+
+
+async def test_a_refresh_that_breaks_off_keeps_the_picture(
+    v2_client: Client, web: FakeWeb
+) -> None:
+    await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    whole = png("lime")
+    web.images[WEB], web.stated_lengths[WEB] = whole[:-20], len(whole)
+    response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+    assert response.status == 503, await response.text()
+    thumbnail = await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    assert thumbnail.getpixel((0, 0)) == (0, 0, 255)
 
 
 async def test_a_refresh_takes_only_urls(v2_client: Client) -> None:

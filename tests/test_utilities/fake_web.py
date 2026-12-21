@@ -20,8 +20,10 @@ def png_bytes(width: int, height: int) -> bytes:
 class FakeResponse:
     """What safe_urlopen_within gives: headers, a size-limited read, a context."""
 
-    def __init__(self, body: bytes, content_type: str) -> None:
-        self.headers = {"Content-Type": content_type, "Content-Length": str(len(body))}
+    def __init__(self, body: bytes, content_type: str, length: int | None) -> None:
+        self.headers = {"Content-Type": content_type}
+        if length is not None:
+            self.headers["Content-Length"] = str(length)
         self.body = io.BytesIO(body)
 
     def read(self, limit: int = -1) -> bytes:
@@ -46,7 +48,10 @@ class FakeWeb:
     def __init__(self, images: dict[str, bytes]) -> None:
         self.images = images
         self.content_types: dict[str, str] = {}  # image/png for the others
+        # For servers that state no length or a wrong one: the true one for others
+        self.stated_lengths: dict[str, int | None] = {}
         self.fetched: list[str] = []
+        self.time_limits: list[float] = []  # of each one fetched
 
     def urlopen(
         self,
@@ -56,9 +61,15 @@ class FakeWeb:
     ) -> FakeResponse:
         url = request.full_url
         self.fetched.append(url)
+        self.time_limits.append(seconds)
         if url not in self.images:
             raise urllib.error.URLError("Connection refused")
-        return FakeResponse(self.images[url], self.content_types.get(url, "image/png"))
+        body = self.images[url]
+        return FakeResponse(
+            body,
+            self.content_types.get(url, "image/png"),
+            self.stated_lengths.get(url, len(body)),
+        )
 
 
 def public_url(url: str, allow_private: bool = False) -> tuple[bool, str]:

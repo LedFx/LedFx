@@ -21,7 +21,7 @@ from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
 from functools import lru_cache
-from http.client import HTTPException
+from http.client import HTTPException, IncompleteRead
 from importlib import metadata
 from platform import (
     processor,
@@ -1246,6 +1246,9 @@ def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
                 raise too_large
             data = response.read(MAX_IMAGE_SIZE_BYTES + 1)
             headers = response.headers
+            # Python doesn't say so itself when it is asked for a number of bytes.
+            if content_length and len(data) < int(content_length):
+                raise IncompleteRead(data, int(content_length) - len(data))
     except urllib.error.HTTPError as e:
         _LOGGER.warning("HTTP error fetching %s: %s %s", shown, e.code, e.reason)
         raise NotReady(f"The server answered {e.code} for {shown}") from e
