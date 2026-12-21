@@ -264,6 +264,8 @@ Settings schemas, for making forms:
   `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
   same too. `writeOnly` marks a secret, such as a password: `secrets_set` on the
   device or integration says whether it has a value.
+- A setting with `x-ledfx-picture` takes a picture: a `src` from `GET /assets`, or
+  an http(s) URL. Empty means none.
 - Beside it is what a form needs to know about the settings: `hidden` names those
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
