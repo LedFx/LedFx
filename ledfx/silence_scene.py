@@ -408,21 +408,18 @@ class SilenceSceneController:
             await self._restore_snapshot(snapshot)
 
     def _capture_virtuals(self) -> dict[str, VirtualRecoverySnapshot]:
+        """What each virtual shows, or what comes after a temporary effect:
+        that one is over when the sound is back."""
         captured: dict[str, VirtualRecoverySnapshot] = {}
-        for virtual in self._ledfx.virtuals.values():
-            virtual_id = virtual.id
-            effect = virtual.active_effect
-            effect_type = getattr(effect, "type", None)
-            effect_config = (
-                effect.stored_config.as_dict()
-                if effect is not None and effect_type is not None
-                else None
-            )
+        for virtual_id in map(VirtualIdStr, self._ledfx.virtuals.ids()):
+            effect = self._ledfx.virtuals.lasting_effect(virtual_id)
             captured[virtual_id] = {
-                "active": bool(virtual.active),
-                "effect_type": effect_type,
-                "effect_config": effect_config,
-                "runs_unstored": getattr(effect, "runs_unstored", False),
+                "active": self._ledfx.virtuals.will_run(virtual_id),
+                "effect_type": effect.type if effect is not None else None,
+                "effect_config": effect.config.as_dict()
+                if effect is not None
+                else None,
+                "runs_unstored": effect is not None and effect.runs_unstored,
             }
         return captured
 

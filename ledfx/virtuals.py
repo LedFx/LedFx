@@ -3653,6 +3653,11 @@ class VirtualManager:
             return temporary.previous
         return effect_to_bring_back(virtual)
 
+    def will_run(self, virtual_id: VirtualIdStr) -> bool:
+        """Whether a virtual runs now or, while temporary effects run, once
+        they are over."""
+        return self._temporary_effects.will_run(self.get_or_raise(virtual_id))
+
     def _running_effect(self, virtual: Virtual) -> Effect:
         effect = virtual.active_effect
         if not effect or isinstance(effect, DummyEffect):

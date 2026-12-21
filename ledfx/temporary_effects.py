@@ -97,6 +97,19 @@ class TemporaryEffects:
         assert_loop_thread(self._loop)
         return self._running_on(virtual) is not None
 
+    def will_run(self, virtual: Virtual) -> bool:
+        """Whether virtual runs once the temporary effects are over. Loop
+        only."""
+        assert_loop_thread(self._loop)
+        running = self._running_on(virtual)
+        if running is not None:
+            wanted = running.resume_active
+        else:
+            wanted = virtual.active or self._is_displaced(virtual)
+        return wanted and self._only_temporary(
+            self._virtuals.running_in_the_way_of(virtual)
+        )
+
     # ---- changes -------------------------------------------------------
 
     def start(
@@ -249,8 +262,18 @@ class TemporaryEffects:
         in_the_way = self._virtuals.running_in_the_way_of(displaced)
         if not in_the_way:
             self._virtuals.run_again(displaced)
-        elif all(self._running_on(other) is not None for other in in_the_way):
+        elif self._only_temporary(in_the_way):
             self.add_displaced(in_the_way[0], [displaced])
+
+    def _only_temporary(self, virtuals: Iterable[Virtual]) -> bool:
+        """Whether each of them runs a temporary effect."""
+        return all(self._running_on(virtual) is not None for virtual in virtuals)
+
+    def _is_displaced(self, virtual: Virtual) -> bool:
+        return any(
+            VirtualIdStr(virtual.id) in temporary.displaced
+            for temporary in self._running.values()
+        )
 
     def _forget(self, temporary: TemporaryEffect) -> None:
         if temporary.end_timer is not None:

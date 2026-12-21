@@ -126,6 +126,13 @@ class _VirtualManager:
     def ids(self) -> list[str]:
         return list(self._virtuals)
 
+    def lasting_effect(self, virtual_id: str) -> PreviousEffect | None:
+        effect = self._virtuals[virtual_id].active_effect
+        return PreviousEffect(effect.type, effect.stored_config, runs_unstored=False)
+
+    def will_run(self, virtual_id: str) -> bool:
+        return self._virtuals[virtual_id].active
+
     def clear_effect(self, virtual_id: str, *, store: bool = True) -> None:
         self._virtuals[virtual_id].active_effect = None
 
@@ -927,6 +934,23 @@ async def test_a_paused_virtual_takes_no_pixels_when_the_sound_is_back(
     assert _running(ledfx) == {"dj bird"}
     mirror = ledfx.virtuals.get_or_raise(VirtualIdStr("mirror"))
     assert mirror.active_effect.type == "rainbow"
+
+
+@pytest.mark.asyncio
+async def test_a_temporary_effect_is_over_when_the_sound_is_back(
+    core_with_real_virtuals: MagicMock,
+) -> None:
+    """Bug fix: it came back as an effect that stays, and the virtual it had
+    paused stayed off."""
+    ledfx = core_with_real_virtuals
+    ledfx.virtuals.set_effect(VirtualIdStr("dj bird"), "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(VirtualIdStr("mirror"), "rainbow", cfg({}), fallback=60.0)
+    assert _running(ledfx) == {"mirror"}
+
+    await _silence_and_sound(ledfx)
+
+    assert _running(ledfx) == {"dj bird"}
+    assert ledfx.virtuals.get_or_raise(VirtualIdStr("mirror")).active_effect is None
 
 
 @pytest.mark.asyncio
