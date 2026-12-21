@@ -1,0 +1,162 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=https://images.example.com/flag.txt",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/flag.txt\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=https://images.example.com/flag.txt",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/flag.txt\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/get_gif_frames",
+      {
+        "path_url": "https://images.example.com/flag.txt"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to open GIF image from: https://images.example.com/flag.txt\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "url": "https://images.example.com/flag.txt"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to refresh URL: https://images.example.com/flag.txt. Image could not be downloaded.\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=https://images.example.com/broken.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/broken.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=https://images.example.com/broken.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/broken.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/get_gif_frames",
+      {
+        "path_url": "https://images.example.com/broken.png"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to open GIF image from: https://images.example.com/broken.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "url": "https://images.example.com/broken.png"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to refresh URL: https://images.example.com/broken.png. Image could not be downloaded.\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=https://images.example.com/large.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/large.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=https://images.example.com/large.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/large.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/get_gif_frames",
+      {
+        "path_url": "https://images.example.com/large.png"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to open GIF image from: https://images.example.com/large.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "url": "https://images.example.com/large.png"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to refresh URL: https://images.example.com/large.png. Image could not be downloaded.\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=https://images.example.com/wide.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/wide.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=https://images.example.com/wide.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/wide.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/get_gif_frames",
+      {
+        "path_url": "https://images.example.com/wide.png"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to open GIF image from: https://images.example.com/wide.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "url": "https://images.example.com/wide.png"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to refresh URL: https://images.example.com/wide.png. Image could not be downloaded.\"}}"
+  }
+]
