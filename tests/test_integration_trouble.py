@@ -23,6 +23,7 @@ from tests.test_utilities.loopback_broker import (
     SERVER_UNAVAILABLE,
     LoopbackBroker,
 )
+from tests.test_utilities.stand_in_qlc import StandInQlc
 
 # What a library's error can hold, and a person must never be shown.
 SECRET_ERROR = "GET http://192.0.2.9/api/secret-token/state failed"
@@ -282,10 +283,9 @@ async def test_qlc_tries_again_after_a_failure(
     "error", [RuntimeError("late"), OutputNotReady("late"), UnicodeError("late")]
 )
 async def test_a_failure_of_an_older_activation_does_not_count(
-    error: Exception,
+    error: Exception, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Switched off and on while its first look-up runs, which then fails."""
-    integration = _integration("qlc")
     first_fails = asyncio.Event()
 
     async def first_one_fails(*_: object) -> IPv4Address:
@@ -295,11 +295,9 @@ async def test_a_failure_of_an_older_activation_does_not_count(
         raise error
 
     look_up = AsyncMock(side_effect=first_one_fails)
-    with (
-        serves_console,
-        patch("ledfx.integrations.qlc.look_up", look_up),
-        patch("aiohttp.ClientSession.ws_connect", AsyncMock(return_value=AsyncMock())),
-    ):
+    async with StandInQlc() as qlc:
+        integration = _integration("qlc", port=qlc.port)
+        monkeypatch.setattr("ledfx.integrations.qlc.look_up", look_up)
         await integration.activate()
         await _until(lambda: look_up.await_count == 1)
         await integration.deactivate()
@@ -308,24 +306,8 @@ async def test_a_failure_of_an_older_activation_does_not_count(
 
         first_fails.set()
         await asyncio.sleep(0.01)
-    assert (integration.status, integration.trouble) == (Status.CONNECTED, None)
-    await integration.deactivate()
-
-
-async def test_qlc_has_no_trouble_once_it_is_connected() -> None:
-    integration = _integration("qlc")
-    address = IPv4Address("127.0.0.1")
-    answers = AsyncMock(side_effect=[aiohttp.ClientError(), AsyncMock()])
-    with (
-        serves_console,
-        patch("ledfx.integrations.qlc.look_up", AsyncMock(return_value=address)),
-        patch("ledfx.integrations.qlc.RETRY_AFTER", 0.05),
-        patch("aiohttp.ClientSession.ws_connect", answers),
-    ):
-        await _after_connecting(integration)
-        await _until(lambda: integration.status == Status.CONNECTED)
-    assert integration.trouble is None
-    await integration.deactivate()
+        assert (integration.status, integration.trouble) == (Status.CONNECTED, None)
+        await integration.deactivate()
 
 
 every_kind = pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass", "qlc"])

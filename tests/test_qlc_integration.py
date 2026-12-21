@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiohttp import WSServerHandshakeError, web
+from aiohttp.test_utils import unused_port
 from pydantic import JsonValue
 
 from ledfx.devices.output_supervisor import OutputNotReady
@@ -349,3 +350,81 @@ async def test_stale_resolution_failure_keeps_the_newer_status() -> None:
         await stale
 
     assert integration.status == Status.CONNECTED
+
+
+async def test_it_connects_again_after_qlc_closed() -> None:
+    async with StandInQlc() as qlc:
+        integration = qlc_integration(qlc.port)
+        await integration.activate()
+        await until(lambda: integration.status == Status.CONNECTED)
+
+        with patch("ledfx.integrations.qlc.RETRY_AFTER", 0.2):
+            await qlc.close_connections()
+            await until(lambda: integration.status == Status.CONNECTING)
+            assert integration.trouble is not None
+            assert integration.trouble.reason == "The connection to 127.0.0.1 was lost"
+            await integration._send_payload({"1": 255})  # not sent, and no error
+
+            await until(lambda: integration.status == Status.CONNECTED)
+        assert integration.trouble is None
+        await integration._send_payload({"2": 0})
+        await until(lambda: qlc.received == ["2|0"])
+        await integration.deactivate()
+
+
+async def test_it_connects_again_after_qlc_was_restarted() -> None:
+    integration = qlc_integration(unused_port())
+    port = integration.config.port
+    with patch("ledfx.integrations.qlc.RETRY_AFTER", 0.02):
+        async with StandInQlc(port=port):
+            await integration.activate()
+            await until(lambda: integration.status == Status.CONNECTED)
+        await until(
+            lambda: (
+                integration.trouble is not None
+                and integration.trouble.reason == "No answer from 127.0.0.1"
+            )
+        )
+        async with StandInQlc(port=port):
+            await until(lambda: integration.status == Status.CONNECTED)
+            await integration.deactivate()
+
+
+async def test_it_notices_a_qlc_that_no_longer_answers() -> None:
+    """Its computer was switched off, or the network is gone."""
+    async with StandInQlc(answers_pings=False) as qlc:
+        integration = qlc_integration(qlc.port)
+        with patch("ledfx.integrations.qlc.HEARTBEAT", 0.1):
+            await integration.activate()
+            await until(lambda: integration.status == Status.CONNECTED)
+            await until(lambda: integration.status == Status.CONNECTING)
+        assert integration.trouble is not None
+        assert integration.trouble.reason == "The connection to 127.0.0.1 was lost"
+        await integration.deactivate()
+
+
+async def test_switched_off_it_closes_and_stays_off() -> None:
+    async with StandInQlc() as qlc:
+        integration = qlc_integration(qlc.port)
+        with patch("ledfx.integrations.qlc.RETRY_AFTER", 0.01):
+            await integration.activate()
+            await until(lambda: integration.status == Status.CONNECTED)
+            await integration.deactivate()
+            await until(lambda: qlc.sockets[0].closed)
+            await asyncio.sleep(0.1)
+        assert len(qlc.sockets) == 1
+        assert (integration.status, integration.trouble) == (Status.DISCONNECTED, None)
+
+
+async def test_a_message_for_a_connection_just_lost_is_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    integration = make_qlc()
+    client = QLCWebsocketClient("unused", "unused", connect_failed=MagicMock())
+    client.websocket = MagicMock(send_str=AsyncMock(side_effect=ConnectionResetError))
+    integration._client = client
+
+    await integration._send_payload({"1": 255})
+
+    assert "1|255 not sent: the connection to QLC+ was lost" in caplog.text
+    await client.session.close()

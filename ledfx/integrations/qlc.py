@@ -34,6 +34,9 @@ _LOGGER = logging.getLogger(__name__)
 WEBSOCKET_CLOSE_TIMEOUT = 5
 # Seconds from a failed attempt to connect to the next one.
 RETRY_AFTER = 5
+# Seconds without a word from QLC+ until LedFx asks whether it is still there.
+# QLC+ has half of that again to answer.
+HEARTBEAT = 10
 # Seconds QLC+ has to send its virtual console.
 CONSOLE_TIMEOUT = 10
 
@@ -421,6 +424,23 @@ class QLC(Integration):
         self._connect_task = asyncio.create_task(self._client.connect())
         if await self._connect_task and generation == self._connect_generation:
             await super().connect(f"Connected to QLC+ websocket at {domain}")
+            self._connect_task = asyncio.create_task(self._stay_connected(self._client))
+
+    async def _stay_connected(self, client: "QLCWebsocketClient") -> None:
+        """Connect again each time the connection is lost, until cancelled."""
+        while True:
+            await client.wait_until_closed()
+            _LOGGER.warning(
+                "QLC+ %s: the connection was lost. Connecting again in %ss",
+                self.name,
+                RETRY_AFTER,
+            )
+            self._show_connected(False)
+            await asyncio.sleep(RETRY_AFTER)
+            if not await client.connect():  # cancelled
+                return
+            _LOGGER.info("QLC+ %s is connected again", self.name)
+            self._show_connected(True)
 
     def _connect_failed(self, error: Exception) -> None:
         """An attempt to connect failed; the client tries again."""
@@ -499,7 +519,9 @@ class QLCWebsocketClient:
         while True:
             try:
                 await self.read_console()
-                self.websocket = await self.session.ws_connect(self.url)
+                self.websocket = await self.session.ws_connect(
+                    self.url, heartbeat=HEARTBEAT
+                )
                 return True
             except (NoConsole, aiohttp.ClientError, TimeoutError) as e:
                 self._connect_failed(e)
@@ -512,6 +534,16 @@ class QLCWebsocketClient:
                 await asyncio.sleep(RETRY_AFTER)
             except asyncio.CancelledError:
                 return False
+
+    async def wait_until_closed(self) -> None:
+        """Return once the connection is closed or lost. Until then QLC+ sends
+        each change of a widget, which LedFx has no use for."""
+        websocket = self.websocket
+        if websocket is None:
+            return
+        async for _ in websocket:
+            pass
+        self.websocket = None
 
     async def disconnect(self):
         try:
@@ -549,9 +581,13 @@ class QLCWebsocketClient:
     async def send(self, message):
         """Send a message to the WebSocket."""
         if self.websocket is None:
-            _LOGGER.error("Websocket not yet established")
+            _LOGGER.warning("%s not sent: QLC+ is not connected", message)
             return
 
-        await self.websocket.send_str(message)
+        try:
+            await self.websocket.send_str(message)
+        except ConnectionError:  # lost, and wait_until_closed is yet to see it
+            _LOGGER.warning("%s not sent: the connection to QLC+ was lost", message)
+            return
         # Every call to the logger is a performance hit
         _LOGGER.debug("Sent message %s to %s", message, self.domain)
