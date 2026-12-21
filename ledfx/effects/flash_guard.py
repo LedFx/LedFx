@@ -1,9 +1,10 @@
 """Keeps what an effect draws from flashing large areas too fast.
 
 Fast flashing over a large area can set off seizures in people with
-photosensitive epilepsy. FlashGuard holds large areas to WCAG 2.3.1's general
-flash: at most three in any second. It is a guideline limit, not a medical
-guarantee."""
+photosensitive epilepsy. FlashGuard aims to keep large areas to WCAG 2.3.1's
+general flash limit: at most three in any second. It allows for some late and
+lost frames (FLASH_WINDOW_S), not for any number of them. It is no guarantee,
+medical or other."""
 
 import numpy as np
 
@@ -23,7 +24,7 @@ HOLD = 0.09  # an LED that may not flash still shows this much over its last low
 
 class FlashGuard:
     """Counts the flashes in what is drawn, and lets no frame out that would
-    make one too many.
+    make one too many by that count.
 
     A flash is counted by luminance and by the brightest channel (a saturated
     red flash has little luminance), two ways:

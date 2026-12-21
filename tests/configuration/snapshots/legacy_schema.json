@@ -3529,7 +3529,7 @@
      "fast_flashes": {
       "type": "boolean",
       "title": "Fast Flashes",
-      "description": "WARNING: lets large areas flash more than three times a second, which can trigger seizures in people with photosensitive epilepsy",
+      "description": "WARNING: turns off the limit that aims for at most three large flashes a second. Fast flashing can trigger seizures in people with photosensitive epilepsy. The limit lowers that risk, but is no guarantee",
       "default": false
      }
     }
