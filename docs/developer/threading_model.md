@@ -19,9 +19,9 @@ it names are in `ledfx/loop_thread.py`.
 
 Only these hand work from another thread to the loop:
 
-- `loop.call_soon_threadsafe(fn, *args)`, or `call_on_loop(loop, fn, *args)`
-  from `ledfx/loop_thread.py`, which also drops the call (with a debug
-  log) once the loop has closed.
+- `call_on_loop(loop, fn, *args)` from `ledfx/loop_thread.py`. It drops the
+  call (with a debug log) once the loop has closed, where
+  `loop.call_soon_threadsafe` raises.
 - `start_on_loop(loop, coro)` from `ledfx/loop_thread.py` to start a
   coroutine and forget it: it keeps the task until it finishes and logs
   what it raises.
@@ -243,6 +243,12 @@ message or a timer can still ask for an effect: a retired virtual refuses it
 with a RuntimeError, and starts no render thread. The process would wait for
 such a thread for ever.
 
+Once `LedFxCore.start` has returned, the entry point (`ledfx/__main__.py`)
+closes the loop. After an in-place restart (exit code 4) it makes a new core
+with a loop of its own. A thread that outlives the stop, such as one a driver
+hangs in, must not raise when it posts to the closed loop: use
+`call_on_loop`.
+
 `LedFxCore.async_stop` shuts the devices down after the HTTP server
 stops and before it cancels the remaining tasks and stops the executor.
 `DeviceManager.async_shutdown_devices` shuts every device down at
@@ -313,7 +319,7 @@ virtual.
 ## Examples to follow
 
 - `Events.fire_event` (`ledfx/events.py`): filters on the calling thread,
-  then each listener runs on the loop through `call_soon_threadsafe`.
+  then each listener runs on the loop through `call_on_loop`.
 - `Virtual.assemble_frame` (`ledfx/virtuals.py`): the render thread takes
   the effect that has faded out of its slot, and `call_on_loop` hands it to
   the loop, which stops it and removes it from the effect registry.

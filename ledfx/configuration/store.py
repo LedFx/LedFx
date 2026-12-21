@@ -30,7 +30,7 @@ from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION, SILENCE_RECOVERY_FILE_NAME
 from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON, fsync_directory, write_atomically
-from ledfx.loop_thread import assert_loop_thread, on_loop_thread
+from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -459,7 +459,8 @@ class ConfigStore:
             self.save_now()
             return
         if not on_loop_thread(loop):
-            loop.call_soon_threadsafe(self.request_save)
+            if not call_on_loop(loop, self.request_save):
+                self.save_now()  # LedFx stopped just now
             return
         self._cancel_pending()
         self._save_handle = loop.call_later(SAVE_DELAY_SECONDS, self._save_later)

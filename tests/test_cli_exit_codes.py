@@ -8,7 +8,7 @@ import webbrowser
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
-from unittest.mock import AsyncMock, MagicMock, Mock
+from unittest.mock import AsyncMock, MagicMock, Mock, call
 
 import pytest
 import requests
@@ -76,6 +76,11 @@ def test_entry_point_preserves_shutdown_and_restart(
     monkeypatch.setattr(cli, "LedFxCore", factory)
     assert cli.entry_point() == expected
     assert factory.call_count == len(codes)
+    # Each core's loop is closed before the next core is made.
+    assert core.mock_calls == [
+        call.start(open_ui=False, pause_all=False),
+        call.loop.close(),
+    ] * len(codes)
 
 
 def test_console_main_returns_startup_failure(

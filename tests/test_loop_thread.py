@@ -6,10 +6,12 @@ import logging
 import threading
 from collections.abc import Awaitable, Callable
 from typing import TypeVarTuple
+from unittest.mock import MagicMock
 
 import pytest
 from typing_extensions import override
 
+from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
@@ -517,3 +519,17 @@ async def test_a_task_cancelled_before_its_first_step_is_let_go() -> None:
     assert task.cancelled()
     assert [task for task in _tasks_in_flight if task.get_loop() is loop] == []
     assert inspect.getcoroutinestate(never_started) == inspect.CORO_CLOSED
+
+
+def test_an_event_from_a_thread_that_outlived_ledfx_is_dropped() -> None:
+    """The entry point closes the loop once LedFx has stopped. A hung driver's
+    thread may still be there."""
+    core = MagicMock(loop=asyncio.new_event_loop())
+    events = Events(core)
+    heard: list[Event] = []
+    events.add_listener(heard.append, Event.LEDFX_SHUTDOWN)
+    core.loop.close()
+
+    events.fire_event(LedFxShutdownEvent())
+
+    assert heard == []
