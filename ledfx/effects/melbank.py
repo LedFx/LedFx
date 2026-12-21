@@ -566,7 +566,12 @@ class Melbanks:
         # Shared, not copied: MelbanksConfig is frozen.
         self._ledfx.config.melbanks = self.melbanks_config
         # some useful info that will be accessed faster as variables
-        self.mel_count = len(self.melbanks_config.max_frequencies)
+        self.mel_count = len(self.melbank_processors)
+        # Where each melbank ends. melbanks_config.max_frequencies can say
+        # something else, as a stored melbank_collection goes before it.
+        self.max_frequencies = tuple(
+            processor._config.max_frequency for processor in self.melbank_processors
+        )
         self.mel_len = self.melbanks_config.samples
         # set up melbank data buffers.
         # these are stored as numpy arrays in a tuple to allow direct access to the buffers

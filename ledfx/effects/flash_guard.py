@@ -1,9 +1,10 @@
 """Keeps what an effect draws from flashing large areas too fast.
 
 Fast flashing over a large area can set off seizures in people with
-photosensitive epilepsy. FlashGuard holds large areas to WCAG 2.3.1's general
-flash: at most three in any second. It is a guideline limit, not a medical
-guarantee."""
+photosensitive epilepsy. FlashGuard aims to keep large areas to WCAG 2.3.1's
+general flash limit: at most three in any second. It allows for some late and
+lost frames (FLASH_WINDOW_S), not for any number of them. It is no guarantee,
+medical or other."""
 
 import numpy as np
 
@@ -11,40 +12,44 @@ FLASH_RISE = (
     0.1 - 1e-9
 )  # of full, from the last low: a rise, until it falls as far again
 FLASH_AREA = 0.25  # of the LEDs
-FLASH_SPAN_S = 1 / 12  # LEDs that rise within this rise together
-FLASH_WINDOW_S = 1.02  # a second, and a frame to spare
+FLASH_SPAN_S = 1 / 12  # LEDs that rise within this rise together,
+GATHER_S = 0.15  # but frames reach the LEDs early and late: gathered for longer
+FLASH_WINDOW_S = 1.05  # a second, and 50 ms for frames that come late or not at all
 MAX_FLASHES = 3
 ZONE_STEPS = 128  # a strip's quarters are followed this many steps apart, or an LED
 LUMINANCE = np.array([0.2126, 0.7152, 0.0722]) / 255.0
-TINY_S = 1e-4
 DECIMALS = 6  # levels are compared to this many, so that a tenth is a tenth
 HOLD = 0.09  # an LED that may not flash still shows this much over its last low
 
 
 class FlashGuard:
     """Counts the flashes in what is drawn, and lets no frame out that would
-    make one too many.
+    make one too many by that count.
 
     A flash is counted by luminance and by the brightest channel (a saturated
     red flash has little luminance), two ways:
 
-    - a quarter of the LEDs, wherever they are, rising together;
+    - a quarter of the LEDs, wherever they are, rising together. All that rose
+      since the last flash count, over a longer span than makes a flash, so that
+      frames sent unevenly cannot gather into one the guard has not counted;
     - the mean of a zone rising: the whole, any solid quarter of the strip, or
       any block a quarter the size of a matrix of rows rows. A zone that goes on
       brightening without dimming first is still in the same rise, at its later
       time.
 
     Each frame is counted before it goes out. Where it would make a flash too
-    many, the LEDs that would are held at the last frame or below. An LED that
-    does not brighten takes part in no flash, so what goes out always keeps to
-    the count. A few scattered LEDs may sparkle as they like."""
+    many, the LEDs that would are held at the last frame or below: an LED that
+    does not brighten takes part in no flash. FLASH_WINDOW_S leaves 50 ms for
+    frames that reach the LEDs late, or not at all. A few scattered LEDs may
+    sparkle as they like."""
 
     def __init__(self, n: int, rows: int = 1) -> None:
         self.last = np.zeros((n, 3))  # what went out last
         self.up = np.zeros((2, n), dtype=bool)
         self.turn = np.zeros((2, n))  # each LED's last low while down, high while up
         self.rose_t = np.full((2, n), -9.0)
-        self.flashes: list[list[float]] = [[], []]  # by each signal, lately
+        self.flashed_t = np.full(2, -9.0)  # by each signal: the last flash,
+        self.flashes: list[list[float]] = [[], []]  # and the latest each can be seen
 
         # the zones: solid quarters of the strip, blocks of a matrix, the whole
         leds = np.arange(n)
@@ -119,9 +124,7 @@ class FlashGuard:
             if len(flashes) < most:
                 continue
             rises = ~self.up[signal] & (level - self.turn[signal] >= FLASH_RISE)
-            # those that rose since the last flash make the next one with them
-            since = max(now - FLASH_SPAN_S, flashes[-1]) + TINY_S
-            if np.mean(rises | (self.rose_t[signal] > since)) >= FLASH_AREA:
+            if np.mean(rises | self._gathered(signal, now)) >= FLASH_AREA:
                 held |= rises
         recent = now - self.zone_rose <= FLASH_WINDOW_S
         rises = ~self.zone_up & (means - self.zone_turn >= FLASH_RISE)
@@ -131,16 +134,24 @@ class FlashGuard:
             held[self.zones[zone]] = True
         return held
 
+    def _gathered(self, signal: int, now: float) -> np.ndarray:
+        """The LEDs that rose since the last flash: they make the next one."""
+        rose_t = self.rose_t[signal]
+        return (rose_t > self.flashed_t[signal]) & (now - rose_t <= GATHER_S)
+
     def _count(self, pixels: np.ndarray, now: float) -> None:
         leds, means = self._signals(pixels)
         rises, _ = _follow(self.up, self.turn, leds)
         self.rose_t[rises] = now
-        for flashes, rose_t in zip(self.flashes, self.rose_t):
+        for signal, flashes in enumerate(self.flashes):
             flashes[:] = [t for t in flashes if now - t <= FLASH_WINDOW_S]
-            together = np.mean(now - rose_t < FLASH_SPAN_S - TINY_S)
-            rested = not flashes or now - flashes[-1] >= FLASH_SPAN_S - TINY_S
-            if together >= FLASH_AREA and rested:
-                flashes.append(now)
+            if np.mean(self._gathered(signal, now)) < FLASH_AREA:
+                continue
+            # all at once, it is seen now; gathered, or soon after another, later
+            at_once = np.mean(rises[signal]) >= FLASH_AREA
+            seen = now if at_once else now + FLASH_SPAN_S
+            flashes.append(max(seen, flashes[-1] + FLASH_SPAN_S if flashes else seen))
+            self.flashed_t[signal] = now
 
         goes_on = self.zone_up & (means - self.zone_mark >= FLASH_RISE)
         rises, _ = _follow(self.zone_up, self.zone_turn, means)

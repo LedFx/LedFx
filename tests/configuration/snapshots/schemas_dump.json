@@ -17,6 +17,16 @@
      "title": "Pitch Method",
      "type": "string"
     },
+    "tempo_method": {
+     "default": "default",
+     "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
+     "examples": [
+      "default",
+      "beatnn"
+     ],
+     "title": "Tempo Method",
+     "type": "string"
+    },
     "onset_method": {
      "default": "hfc",
      "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
@@ -150,7 +160,7 @@
     "samples": {
      "default": 24,
      "maximum": 100,
-     "minimum": 0,
+     "minimum": 1,
      "title": "Samples",
      "type": "integer"
     },
@@ -183,9 +193,10 @@
      ],
      "items": {
       "maximum": 15000,
-      "minimum": 0,
+      "minimum": 21,
       "type": "integer"
      },
+     "minItems": 3,
      "title": "Max Frequencies",
      "type": "array"
     },
@@ -238,7 +249,7 @@
     },
     "min_frequency": {
      "default": 20,
-     "maximum": 15000,
+     "maximum": 14999,
      "minimum": 20,
      "title": "Min Frequency",
      "type": "integer"
@@ -556,6 +567,16 @@
         "pyinfft"
        ],
        "title": "Pitch Method",
+       "type": "string"
+      },
+      "tempo_method": {
+       "default": "default",
+       "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
+       "examples": [
+        "default",
+        "beatnn"
+       ],
+       "title": "Tempo Method",
        "type": "string"
       },
       "onset_method": {
@@ -876,7 +897,7 @@
       },
       "min_frequency": {
        "default": 20,
-       "maximum": 15000,
+       "maximum": 14999,
        "minimum": 20,
        "title": "Min Frequency",
        "type": "integer"
@@ -898,7 +919,7 @@
       "samples": {
        "default": 24,
        "maximum": 100,
-       "minimum": 0,
+       "minimum": 1,
        "title": "Samples",
        "type": "integer"
       },
@@ -931,9 +952,10 @@
        ],
        "items": {
         "maximum": 15000,
-        "minimum": 0,
+        "minimum": 21,
         "type": "integer"
        },
+       "minItems": 3,
        "title": "Max Frequencies",
        "type": "array"
       },
@@ -1900,7 +1922,7 @@
     },
     "port_s": {
      "default": 8443,
-     "title": "Port S",
+     "title": "HTTPS Port",
      "type": "integer"
     },
     "dev_mode": {

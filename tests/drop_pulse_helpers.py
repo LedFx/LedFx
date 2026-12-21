@@ -1,7 +1,7 @@
 """Stand-ins and measures shared by the Drop Pulse tests: the effect itself and
 its build styles (tests/test_drop_build_*.py)."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from types import SimpleNamespace
 from typing import cast
 
@@ -111,23 +111,52 @@ def count_hits(effect: SimpleNamespace, data: SimpleNamespace, blocks: int) -> i
     return len(started - {before})
 
 
+# ms from one frame to the next, as ledfx-rig logged LedFx sending them for a
+# 60 fps strip while the computer was busy with other work
+REAL_GAPS_MS = """
+10 11 15 9 15 14 8 18 16 11 9 15 7 12 13 10 14 19 6 18 5 11 13 18 7 20 6 12 12 9
+16 20 8 9 12 10 31 14 7 11 12 12 10 11 11 15 17 13 9 13 12 14 11 10 12 11 12 11 11
+12 10 12 12 12 18 7 13 23 3 27 0 12 19 11 26 5 10 14 18 12 12 14 12 15 29 11 11 12
+10 14 9 14 11 14 7 13 12 15 13 11 11 14 16 15 13 13 18 7 53 0 14 0 6 11 12 13 10
+10 16 32 0 9 19 10 15 13 11 14 9 15 12 7 12 11 11 12 15 8 15 11 12 11 14 9 11 12
+12 11 12 11 11 12 15 11 11 11 12 11 13 13 12 16 10 16 12 11 14 11 9 11 11 12 11 12
+12 11 11 11 14 9 12 11 11 11 11 11 12 11 11 11 12 11 31 19 23 11 11 13 12 17 7 17
+11 13 11 13 13 8 16 7 13 15 7 11 13 11 14 9 11 11 11 11 12 13 11 12 10 11 11 11 12
+10 11 13 11 11 15 7 12 28
+"""
+
+
+def uneven_times(
+    rng: np.random.Generator, n: int, late: float = 0.0, lost: float = 0.0
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """n frames as a real run paces them: when each is drawn; when it reaches the
+    LEDs, up to late seconds after; and which of them do, the rest being lost."""
+    gaps = np.roll(np.array(REAL_GAPS_MS.split(), float) / 1000, rng.integers(200))
+    drawn = np.cumsum(np.resize(gaps, n))
+    shown = np.maximum.accumulate(drawn + rng.uniform(0, late, n))
+    return drawn, shown, rng.random(n) >= lost
+
+
 def play(
     effect: SimpleNamespace,
     blocks: int,
     data: Callable[[int], SimpleNamespace],
     fps: int = 60,
+    times: np.ndarray | None = None,
 ) -> list[np.ndarray]:
-    """The frames drawn at fps while blocks of audio, 60 a second, come in:
-    data(i) is what the effect hears of block i."""
+    """The frames drawn at times (seconds from now), or evenly at fps, while
+    blocks of audio, 60 a second, come in: data(i) is what the effect hears of
+    block i."""
     frames = []
     start, drawn = effect.clock.t, 0
+    at = np.arange(blocks * fps // 60 + 1) / fps if times is None else times
     for i in range(blocks):
         effect.clock.t = start + i / 60
         DropPulse.audio_data_updated(
             cast(DropPulse, effect), cast(AudioAnalysisSource, data(i))
         )
-        while drawn / fps < (i + 1) / 60:
-            effect.clock.t = max(start + i / 60, start + drawn / fps)
+        while drawn < len(at) and at[drawn] < (i + 1) / 60:
+            effect.clock.t = max(start + i / 60, start + at[drawn])
             DropPulse.render(cast(DropPulse, effect))
             frames.append(effect.pixels.copy())
             drawn += 1
@@ -162,43 +191,59 @@ def _rises(signals: np.ndarray, goes_on: bool) -> np.ndarray:
     return rose
 
 
-def _most_in_a_second(at: np.ndarray, fps: int) -> int:
-    return max((int(np.sum((at >= a) & (at < a + fps))) for a in at), default=0)
+TINY_S = 1e-4  # so that sixty even frames are a second
 
 
-def most_flashes(frames: list[np.ndarray], fps: int = 60, rows: int = 1) -> int:
-    """The most large-area flashes in any second of what is sent to the LEDs,
-    counted apart from FlashGuard's own count, by luminance and by the brightest
-    channel, two ways: a quarter of the LEDs, wherever they are, rising within a
-    twelfth of a second; and the mean of the strip, of any solid quarter of it, or
-    of any block a quarter the size of a matrix of rows rows, rising. ledfx-rig
-    counts with a copy of this (ledfx_rig/flashes.py)."""
-    cells = np.array(frames).astype(np.uint8).astype(float) / 255.0
+def _most_in_a_second(at: np.ndarray) -> int:
+    return max((int(np.sum((at >= a) & (at < a + 1 - TINY_S))) for a in at), default=0)
+
+
+def most_flashes(
+    frames: Sequence[np.ndarray] | np.ndarray,
+    fps: int = 60,
+    rows: int = 1,
+    times: np.ndarray | None = None,
+) -> int:
+    """The most large-area flashes in any second of what is sent to the LEDs, at
+    times (seconds), or evenly at fps. Counted apart from FlashGuard's own count,
+    by luminance and by the brightest channel, two ways: a quarter of the LEDs,
+    wherever they are, rising within a twelfth of a second; and the mean of the
+    strip, of any solid quarter of it, or of any block a quarter the size of a
+    matrix of rows rows, rising. ledfx-rig counts with a copy of this
+    (ledfx_rig/flashes.py)."""
+    cells = np.asarray(frames).astype(np.uint8).astype(float) / 255.0
     signals = np.stack([cells @ [0.2126, 0.7152, 0.0722], cells.max(-1)], axis=1)
-    n = signals.shape[-1]
-    span = round(fps / 12)
+    at = np.arange(len(cells)) / fps if times is None else np.asarray(times, float)
+    span = 1 / 12 - TINY_S
 
     most = 0
     for rose in _rises(signals, False).swapaxes(0, 1):  # frames x LEDs, per signal
-        flashes: list[int] = []
-        for i in range(len(rose)):
-            if rose[max(0, i - span + 1) : i + 1].any(0).mean() >= 0.25 and (
-                not flashes or i - flashes[-1] >= span
-            ):
-                flashes.append(i)
-        most = max(most, _most_in_a_second(np.array(flashes), fps))
+        flashes: list[float] = []
+        first = np.searchsorted(at, at - span, side="right")
+        for i in np.flatnonzero(rose.any(1).cumsum()):
+            if flashes and at[i] - flashes[-1] < span:
+                continue
+            if rose[first[i] : i + 1].any(0).mean() >= 0.25:
+                flashes.append(float(at[i]))
+        most = max(most, _most_in_a_second(np.array(flashes)))
 
+    zone_rose = _rises(_zone_means(signals, rows), True).reshape(len(signals), -1)
+    each = [_most_in_a_second(at[z]) for z in zone_rose.T]
+    return max(most, *each)
+
+
+def _zone_means(signals: np.ndarray, rows: int) -> np.ndarray:
+    """The mean of each zone (frames x 2 x zones), by running sums: a song is
+    too long to hold every zone's LEDs."""
+    n = signals.shape[-1]
     quarter = max(1, round(n / 4))
-    zones = [signals[..., a : a + quarter] for a in range(n - quarter + 1)]
+    sums = np.pad(signals.cumsum(-1), ((0, 0), (0, 0), (1, 0)))
+    means = [(sums[..., quarter:] - sums[..., :-quarter]) / quarter, sums[..., -1:] / n]
     if rows > 1:
         grid = signals.reshape(*signals.shape[:2], rows, -1)
         high, wide = (round(x / 2) for x in grid.shape[2:])
-        zones += [
-            grid[..., a : a + high, b : b + wide].reshape(*signals.shape[:2], -1)
-            for a in range(grid.shape[2] - high + 1)
-            for b in range(grid.shape[3] - wide + 1)
-        ]
-    means = np.stack([z.mean(-1) for z in [*zones, signals]], axis=-1)
-    zone_rose = _rises(means, True).reshape(len(means), -1)
-    each = [_most_in_a_second(np.flatnonzero(z), fps) for z in zone_rose.T]
-    return max(most, *each)
+        total = np.pad(grid.cumsum(2).cumsum(3), ((0, 0), (0, 0), (1, 0), (1, 0)))
+        blocks = total[..., high:, wide:] - total[..., :-high, wide:]
+        blocks += total[..., :-high, :-wide] - total[..., high:, :-wide]
+        means.append(blocks.reshape(*signals.shape[:2], -1) / (high * wide))
+    return np.concatenate(means, axis=-1)

@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.core import LedFxCore
@@ -33,7 +34,7 @@ def test_mqtt_callbacks_run_their_handlers_on_loop() -> None:
 
     loop = MagicMock()
     on_connected, on_message = MagicMock(), MagicMock()
-    owner = MqttClient(loop, on_connected, on_message)
+    owner = MqttClient(loop, on_connected, on_message, MagicMock())
     client, msg = MagicMock(), MagicMock()
     owner.on_message(client, None, msg)
     accepted = ReasonCode(PacketTypes.CONNACK, "Success")
@@ -54,7 +55,7 @@ def test_mqtt_callback_after_loop_closed_is_dropped(
 
     loop = MagicMock()
     loop.call_soon_threadsafe.side_effect = RuntimeError("Event loop is closed")
-    owner = MqttClient(loop, MagicMock(), MagicMock())
+    owner = MqttClient(loop, MagicMock(), MagicMock(), MagicMock())
     with caplog.at_level("DEBUG", logger="ledfx.loop_thread"):
         owner.on_message(MagicMock(), None, MagicMock())
     assert any("Event loop closed" in r.getMessage() for r in caplog.records)
@@ -69,6 +70,7 @@ async def test_shutdown_flush_survives_stop_failure() -> None:
     core.audio_device_monitor = None
     core._smtc_now_playing = None
     core._mpris_now_playing = None
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock(side_effect=RuntimeError("boom")))
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
@@ -94,6 +96,7 @@ async def test_shutdown_completes_when_flush_raises() -> None:
     core.audio_device_monitor = None
     core._smtc_now_playing = None
     core._mpris_now_playing = None
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()

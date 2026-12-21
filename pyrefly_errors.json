@@ -995,24 +995,10 @@
       "severity": "error"
     },
     {
-      "column": 36,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-assignment",
-      "concise_description": "`ndarray[tuple[int], dtype[floating[_32Bit]]]` is not assignable to attribute `data` with type `Never`",
-      "severity": "error"
-    },
-    {
       "column": 48,
       "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`audio_stream_data_base64_handler` is missing an annotation for parameter `message`",
-      "severity": "error"
-    },
-    {
-      "column": 40,
-      "path": "ledfx/api/websocket.py",
-      "name": "bad-assignment",
-      "concise_description": "`ndarray[tuple[Any, ...], dtype[floating[_32Bit]]]` is not assignable to attribute `data` with type `Never`",
       "severity": "error"
     },
     {
@@ -3512,20 +3498,6 @@
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-parameter",
       "concise_description": "`open_audio_stream` is missing an annotation for parameter `device_idx`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/effects/audio.py",
-      "name": "bad-assignment",
-      "concise_description": "`WebAudioStream` is not assignable to attribute `ACTIVE_AUDIO_STREAM` with type `None`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/effects/audio.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `InputStream`",
       "severity": "error"
     },
     {

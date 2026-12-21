@@ -27,6 +27,7 @@ from tests.drop_pulse_helpers import (
     most_flashes,
     play,
     run,
+    uneven_times,
 )
 
 STYLES = drop_builds.styles()
@@ -71,35 +72,42 @@ def test_a_changed_setting_changes_the_style(
     assert type(effect.style).__module__.endswith(f".{name}")
 
 
-@pytest.mark.parametrize("fps", [60, 90])
+@pytest.mark.parametrize("fps", [60, 90, None])  # None: as unevenly as in a real run
 @pytest.mark.parametrize(
     ("n", "rows"), [(1, 1), (30, 1), (60, 1), (144, 1), (300, 1), (256, 16)]
 )
 @pytest.mark.parametrize("name", STYLES)
 def test_a_restless_song_flashes_large_areas_at_most_three_times_a_second(
-    monkeypatch: pytest.MonkeyPatch, name: str, n: int, rows: int, fps: int
+    monkeypatch: pytest.MonkeyPatch, name: str, n: int, rows: int, fps: int | None
 ) -> None:
     """At 200 bpm, the level jumping, a kick and a snare several times a second:
-    a build, a drop, a breakdown, a build and a drop."""
+    a build, a drop, a breakdown, a build and a drop. In a real run frames also
+    reach the LEDs up to 10 ms late, and one in fifty is lost."""
     effect = make_effect(monkeypatch, n, rows, build_style=name)
     rng = np.random.default_rng(1)
     calm = SongSection(SECTION_BREAKDOWN, 0.2, 0.0, False)
-    song = [(RISER, 600), (HIT, 1), (DROP, 300), (calm, 300), (RISER, 600), (HIT, 1)]
-    frames: list[np.ndarray] = []
-    for section, blocks in [*song, (DROP, 300)]:
+    parts = [(RISER, 600), (HIT, 1), (DROP, 300), (calm, 300), (RISER, 600), (HIT, 1)]
+    song = [section for section, blocks in [*parts, (DROP, 300)] for _ in range(blocks)]
 
-        def heard(i: int, section: SongSection = section) -> SimpleNamespace:
-            low = 0.0 if section is calm else float(rng.choice([0.05, 0.9]))
-            bands = np.r_[np.full(10, low), rng.uniform(0, 0.8, 22)]
-            effect.melbank = banded_melbank(bands)
-            beat, kick, snare = i % 18 == 0, i % 9 == 0, i % 5 == 0
-            return make_data(section, beat=beat, kick=kick, snare=snare)
+    def heard(i: int) -> SimpleNamespace:
+        low = 0.0 if song[i] is calm else float(rng.choice([0.05, 0.9]))
+        bands = np.r_[np.full(10, low), rng.uniform(0, 0.8, 22)]
+        effect.melbank = banded_melbank(bands)
+        beat, kick, snare = i % 18 == 0, i % 9 == 0, i % 5 == 0
+        return make_data(song[i], beat=beat, kick=kick, snare=snare)
 
-        frames += play(effect, blocks, heard, fps)
-    drawn = np.array(frames)
+    if fps:
+        drawn = np.array(play(effect, len(song), heard, fps))
+        most = most_flashes(drawn, fps, rows)
+    else:
+        pace = np.random.default_rng(n)
+        at, shown, kept = uneven_times(pace, 2 * len(song), late=0.01, lost=0.02)
+        drawn = np.array(play(effect, len(song), heard, times=at))
+        shown, kept = shown[: len(drawn)], kept[: len(drawn)]
+        most = most_flashes(drawn[kept], rows=rows, times=shown[kept])
     assert drawn.shape[1:] == (n, 3) and np.isfinite(drawn).all()
     assert drawn.min() >= 0 and drawn.max() <= 255
-    assert 1 <= most_flashes(frames, fps, rows) <= 3
+    assert 1 <= most <= 3
 
 
 @pytest.mark.parametrize("name", STYLES)

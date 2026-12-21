@@ -36,6 +36,7 @@ from tests.drop_pulse_helpers import (
     most_flashes,
     no_bass,
     run,
+    uneven_times,
 )
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -269,6 +270,44 @@ def test_the_flash_guard_lets_nothing_past_the_count(n: int, rows: int) -> None:
             level *= rng.choice([1.0, 0.9])
             frames.append(guard.apply(level, i / fps, MAX_FLASHES))
         assert most_flashes(frames, fps, rows) <= 3
+
+
+@pytest.mark.parametrize(("late", "lost"), [(0.0, 0.0), (0.01, 0.0), (0.01, 0.02)])
+@pytest.mark.parametrize(
+    "draw", [_strobe, _red_bar, _solid_block, _lit_then_strobe, _corner, _sweep]
+)
+@pytest.mark.parametrize(("n", "rows"), [(30, 1), (144, 1), (256, 16)])
+def test_the_flash_guard_holds_when_frames_go_out_unevenly(
+    draw: Callable[[int, int], np.ndarray], n: int, rows: int, late: float, lost: float
+) -> None:
+    """At a real run's intervals, with frames that reach the LEDs late or never."""
+    for seed in range(3):
+        rng = np.random.default_rng(seed)
+        at, shown, kept = uneven_times(rng, 900, late, lost)
+        guard = FlashGuard(n, rows)
+        held = [guard.apply(draw(int(t * 60), n), t, MAX_FLASHES) for t in at]
+        assert 1 <= most_flashes(np.array(held)[kept], 60, rows, shown[kept]) <= 3
+
+
+def test_flashes_are_counted_by_the_clock_as_a_frame_goes_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Not as its drawing began, which on a busy computer is a while before."""
+    effect = make_effect(monkeypatch)
+    counted = []
+
+    def slow_render(now: float) -> np.ndarray:
+        effect.clock.t += 0.02
+        return np.zeros((effect.pixel_count, 3))
+
+    def apply(pixels: np.ndarray, now: float, most: int) -> np.ndarray:
+        counted.append(now)
+        return pixels
+
+    monkeypatch.setattr(effect.guard, "apply", apply)
+    monkeypatch.setattr(effect.style, "render", slow_render)
+    run(effect, make_data(RISING))
+    assert counted == [pytest.approx(effect.clock.t - effect.t0)]
 
 
 def test_the_flash_guard_leaves_slow_music_alone() -> None:

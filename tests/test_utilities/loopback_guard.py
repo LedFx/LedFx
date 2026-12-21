@@ -4,8 +4,10 @@ On a developer's network a search for devices finds real lights, and LedFx
 would add them and send to them. So a process under the guard is refused
 anything that would leave it: a packet or a connection to an address that is
 not loopback, a multicast group joined on another interface, and a DNS lookup.
-LedFx survives most refusals, as it survives a missing network, so each one is
-also recorded, and tests/conftest.py fails the test that was running.
+It does not hear the network's multicast either: LedFx would look up a light
+that announces itself. LedFx survives most refusals, as it survives a missing
+network, so each one is also recorded, and tests/conftest.py fails the test
+that was running.
 
 It sees what goes through Python's socket module and asyncio. Extension
 modules that open their own sockets (ledfx_senders) are not covered.
@@ -31,6 +33,7 @@ _LOOKUPS = ("socket.getaddrinfo", "socket.gethostbyname")
 _REVERSE_LOOKUPS = ("socket.gethostbyaddr", "socket.getnameinfo")
 _LOCAL_NAMES = ("", "localhost", "ip6-localhost")
 _STACK_DEPTH = 12
+_IP_MULTICAST_ALL = 49  # Linux's; the socket module does not name it
 
 # What a socket takes as an address.
 Address = Buffer | str | tuple[object, ...]
@@ -176,6 +179,10 @@ def _check_for_a_name(sock: socket.socket, address: object) -> None:
 
 def _checked_bind(sock: socket.socket, address: Address) -> None:
     _check_for_a_name(sock, address)
+    if sys.platform == "linux" and sock.family == socket.AF_INET:
+        # Hear only the multicast groups that sock joins itself, all on
+        # loopback, and not those that other programs joined on the network.
+        _setsockopt(sock, socket.IPPROTO_IP, _IP_MULTICAST_ALL, 0)
     _bind(sock, address)
 
 

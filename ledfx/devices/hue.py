@@ -275,6 +275,14 @@ class HueDevice(NetworkedDevice[HueOutput]):
         # Guarded by device_lock.
         self._warned_position_fallback = False
 
+    @property
+    @override
+    def pixel_count(self) -> int:
+        """The zone's channels, or 1 until the zone is found. LedFx stores no
+        Hue without a count, but an edited or imported config can hold one."""
+        count = self.config.as_dict().get("pixel_count")
+        return count if isinstance(count, int) and count > 0 else 1
+
     @contextmanager
     @override
     def _config_update_context(self, changed: frozenset[str]) -> Iterator[None]:
