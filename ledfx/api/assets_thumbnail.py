@@ -8,7 +8,7 @@ import os
 from typing import NamedTuple
 
 from aiohttp import web
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 from ledfx import assets
 from ledfx.api import RestEndpoint
@@ -497,6 +497,15 @@ class AssetsThumbnailEndpoint(RestEndpoint):
             except FileNotFoundError:  # deleted since it was looked up
                 return await self.invalid_request(
                     message=f"Asset not found: {asset_path}", type="error"
+                )
+            except UnidentifiedImageError:  # its text names the bytes in memory
+                reason = f"cannot identify image file {asset_path!r}"
+                _LOGGER.warning(
+                    "Failed to generate thumbnail for %s: no picture",
+                    url_for_log(asset_path),
+                )
+                return await self.internal_error(
+                    message=f"Failed to generate thumbnail: {reason}"
                 )
             except AnimationTooLarge:
                 return await self.invalid_request(

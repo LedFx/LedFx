@@ -124,7 +124,12 @@ def _with_metadata_cache(work: Callable[_P, _R]) -> Callable[_P, _R]:
 def read_picture(path: str) -> io.BytesIO:
     """The picture's file, read into memory: decoding it can take seconds, and
     an upload or a delete doesn't have to wait for that."""
-    with asset_files_lock, open(path, "rb") as f:
+    with asset_files_lock:
+        return _read_file(path)
+
+
+def _read_file(path: str) -> io.BytesIO:
+    with open(path, "rb") as f:
         return io.BytesIO(f.read())
 
 
@@ -682,27 +687,34 @@ def _list_assets_from_directory(
 
                 # Get file metadata
                 try:
-                    stat_info = os.stat(abs_path)
-                    file_size = stat_info.st_size
-                    modified_time = datetime.fromtimestamp(
-                        stat_info.st_mtime, tz=UTC
-                    ).isoformat()
+                    cached_entry = metadata_cache.get(rel_path) or {}
+                    # Held for all that is read, or an upload could replace the
+                    # picture halfway.
+                    with asset_files_lock:
+                        stat_info = os.stat(abs_path)
+                        file_size = stat_info.st_size
+                        modified_time = datetime.fromtimestamp(
+                            stat_info.st_mtime, tz=UTC
+                        ).isoformat()
 
-                    # Get image dimensions and animation metadata
-                    with asset_files_lock:  # it reads little more than the header
+                        # Get image dimensions and animation metadata
                         width, height, img_format, n_frames, is_animated = (
                             get_image_metadata(abs_path)
                         )
 
-                    # Extract gradient metadata with caching for performance
-                    # Check if we have cached metadata and if file hasn't been modified
-                    gradient_data = None
-                    cached_entry = metadata_cache.get(rel_path)
+                        # Colours are extracted once for each version of a file
+                        colours_are_known = (
+                            cached_entry.get("modified_time") == modified_time
+                        )
+                        picture = None
+                        if not colours_are_known:
+                            try:
+                                picture = _read_file(abs_path)
+                            except OSError:
+                                picture = io.BytesIO()  # listed as a broken one
 
-                    if (
-                        cached_entry
-                        and cached_entry.get("modified_time") == modified_time
-                    ):
+                    gradient_data = None
+                    if picture is None:
                         # Use cached metadata if file hasn't changed
                         gradient_data = cached_entry.get("gradients")
                         _LOGGER.debug(
@@ -713,9 +725,7 @@ def _list_assets_from_directory(
                     else:
                         # Extract gradients for new or modified files
                         try:
-                            gradient_data = extract_gradient_metadata(
-                                read_picture(abs_path)
-                            )
+                            gradient_data = extract_gradient_metadata(picture)
                             # Update cache
                             metadata_cache[rel_path] = {
                                 "gradients": gradient_data,

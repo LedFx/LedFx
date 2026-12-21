@@ -42,9 +42,9 @@ ENDPOINTS: list[type[RestEndpoint]] = [
 ]
 
 
-def png(color: str = "red") -> bytes:
+def png(color: str = "red", size: int = 32) -> bytes:
     data = io.BytesIO()
-    Image.new("RGB", (32, 32), color).save(data, "PNG")
+    Image.new("RGB", (size, size), color).save(data, "PNG")
     return data.getvalue()
 
 
@@ -278,9 +278,10 @@ async def test_lists_that_wait_leave_the_executor_to_others(
     """Config writes and device lookups use the same threads, and a list of new
     pictures takes seconds."""
     asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=2))
-    let_the_first_end = threading.Event()
+    extracting, let_the_first_end = threading.Event(), threading.Event()
 
     def extract_slowly(picture: io.BytesIO) -> dict[str, object]:
+        extracting.set()
         let_the_first_end.wait(timeout=5)
         return {}
 
@@ -290,7 +291,10 @@ async def test_lists_that_wait_leave_the_executor_to_others(
         for path in ("assets", "assets", "assets", "assets_fixed")
     ]
     lists.append(asyncio.create_task(client.delete("/api/assets?path=still.png")))
-    await asyncio.sleep(0.2)
+    async with asyncio.timeout(5):
+        while not extracting.is_set():
+            await asyncio.sleep(0.01)
+    await asyncio.sleep(0.2)  # the others arrive, and wait for their turn
     try:
         async with asyncio.timeout(2):
             await asyncio.to_thread(threading.get_ident)
@@ -308,6 +312,7 @@ async def test_at_most_two_thumbnails_are_made_at_once(
     lock = threading.Lock()
     running: list[int] = [0]
     most: list[int] = []
+    two_at_work = threading.Barrier(2)
 
     def make_and_count(
         picture: io.BytesIO, options: assets_thumbnail.ThumbnailOptions
@@ -315,7 +320,9 @@ async def test_at_most_two_thumbnails_are_made_at_once(
         with lock:
             running[0] += 1
             most.append(running[0])
-        time.sleep(0.05)
+        with contextlib.suppress(threading.BrokenBarrierError):
+            two_at_work.wait(timeout=5)
+        time.sleep(0.05)  # time for a third, if it may
         try:
             return make(picture, options)
         finally:
@@ -385,6 +392,7 @@ async def test_a_delete_during_a_list_leaves_no_metadata(
 ) -> None:
     """The list saves what it knows at its end, the deleted picture too. The
     delete waits for that before it forgets the picture."""
+    (pictures / "moving.gif").unlink()  # the list may read either one first
     deletes: list[threading.Thread] = []
 
     def delete_meanwhile(picture: io.BytesIO) -> dict[str, object]:
@@ -394,6 +402,8 @@ async def test_a_delete_during_a_list_leaves_no_metadata(
             )
             deletes.append(delete)
             delete.start()
+            while (pictures / "still.png").exists():
+                time.sleep(0.01)
             delete.join(timeout=0.3)
         return {}
 
@@ -403,3 +413,75 @@ async def test_a_delete_during_a_list_leaves_no_metadata(
 
     metadata = ledfx.assets._load_asset_metadata_cache(str(pictures))
     assert "still.png" not in metadata
+
+
+class LockThatOthersGetNext:
+    """A lock that whoever waits for it gets before its last holder can."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+
+    def __enter__(self) -> None:
+        self._lock.acquire()
+
+    def __exit__(self, *_exception: object) -> None:
+        self._lock.release()
+        time.sleep(0.1)
+
+
+async def test_an_entry_of_a_list_describes_one_picture(
+    client: Client, pictures: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An upload waits to replace the picture while its size is read, and gets
+    its turn as soon as it can."""
+    monkeypatch.setattr("ledfx.assets.asset_files_lock", LockThatOthersGetNext())
+    (pictures / "moving.gif").unlink()
+    read_size = ledfx.assets.get_image_metadata
+
+    def replace() -> None:  # as save_asset does
+        with ledfx.assets.asset_files_lock:
+            (pictures / "still.png").write_bytes(png(size=64))
+
+    replacing = threading.Thread(target=replace)
+
+    def read_size_then_replace(
+        path: str,
+    ) -> tuple[int, int, str | None, int, bool]:
+        size = read_size(path)
+        replacing.start()
+        replacing.join(timeout=0.3)
+        return size
+
+    monkeypatch.setattr("ledfx.assets.get_image_metadata", read_size_then_replace)
+
+    answer = await client.get("/api/assets")
+    replacing.join(timeout=5)
+
+    (entry,) = (await answer.json())["assets"]
+    assert entry["gradients"]["metadata"]["image_size"] == [entry["width"]] * 2
+
+
+async def test_the_thumbnail_of_a_file_that_is_no_picture_names_the_file(
+    client: Client, pictures: Path
+) -> None:
+    (pictures / "notes.png").write_text("not a picture")
+
+    answer = await client.get("/api/assets/thumbnail?path=notes.png&size=16")
+
+    assert answer.status == 500
+    assert "cannot identify image file 'notes.png'" in await answer.text()
+
+
+async def test_a_picture_that_cannot_be_read_is_listed_all_the_same(
+    client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "ledfx.assets._read_file", MagicMock(side_effect=PermissionError("no"))
+    )
+
+    answer = await client.get("/api/assets")
+
+    entries = (await answer.json())["assets"]
+    assert [entry["path"] for entry in entries] == ["moving.gif", "still.png"]
+    for entry in entries:
+        assert entry["gradients"]["metadata"]["extracted_color_count"] == 0

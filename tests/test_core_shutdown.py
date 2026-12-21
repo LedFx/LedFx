@@ -183,14 +183,18 @@ async def test_a_stop_waits_for_the_picture_threads() -> None:
     loop = MagicMock()
     core.loop = loop
     core.asset_work = AssetWork()
-    decoded = threading.Event()
+    decoding, decoded = threading.Event(), threading.Event()
 
     def decode_slowly() -> None:
+        decoding.set()
         time.sleep(0.1)
         decoded.set()
 
     request = asyncio.create_task(core.asset_work.decode(decode_slowly))
-    await asyncio.sleep(0)
+    # Work that no thread has begun is cancelled with its request.
+    async with asyncio.timeout(5):
+        while not decoding.is_set():
+            await asyncio.sleep(0.01)
 
     assert await core.async_stop(0) == 0
 
