@@ -5,13 +5,16 @@ import asyncio
 import copy
 import json
 from collections.abc import Callable, Iterator
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import Segment, VirtualConfig, replace_model
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.devices import SubVirtual
 from ledfx.effects.audio import AudioInputSource
 from ledfx.integrations.mqtt_hass import MQTT_HASS, answer_delay
 from ledfx.virtuals import Virtual
@@ -224,6 +227,116 @@ async def test_a_deleted_virtual_takes_its_light_along() -> None:
         ("homeassistant/light/first/state", "", True),
         ("homeassistant/light/first/meta", "", True),
     ]
+
+
+def published(client: MagicMock, topic: str) -> list[str]:
+    return [
+        call.args[1] for call in client.publish.call_args_list if call.args[0] == topic
+    ]
+
+
+def light_names(client: MagicMock, virtual_id: str) -> list[str]:
+    """The name in each announcement of the virtual's light."""
+    announcements = published(client, f"homeassistant/light/{virtual_id}/config")
+    return [json.loads(announcement)["name"] for announcement in announcements]
+
+
+async def test_an_added_virtual_gets_its_light_at_once() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    virtual = core.virtuals.add(VirtualConfig(name="Second"))
+    await asyncio.sleep(0)
+    assert light_names(client, virtual.id) == ["⮑ Second"]
+    light = f"homeassistant/light/{virtual.id}"
+    assert topics_subscribed(client) == [f"{light}/set"]
+    assert published(client, f"{light}/state") == ['{"state": "OFF"}']
+    assert published(client, f"{light}/meta") != []
+
+
+async def test_an_added_device_gets_a_light_for_each_of_its_virtuals() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    part = SubVirtual(
+        part="0", name="Left", icon_name=None, pixel_ranges=[(0, 9)], rows=1
+    )
+    strip = core.devices.get("strip")
+    strip.config = SimpleNamespace(icon_name="mdi:led-strip", rows=1)
+    core.virtuals.add_for_device(strip, [part])
+    await asyncio.sleep(0)
+    added = [virtual for virtual in core.virtuals.values() if virtual.id != "first"]
+    assert len(added) == 2
+    for virtual in added:
+        assert light_names(client, virtual.id) == [f"⮑ {virtual.name}"]
+        assert published(client, f"homeassistant/light/{virtual.id}/state") != []
+
+
+async def test_a_renamed_virtual_renames_its_light() -> None:
+    """The unique id stays, so Home Assistant keeps the entity."""
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    core.virtuals.rename(VirtualIdStr("first"), "Shelf")
+    await asyncio.sleep(0)
+    [announcement] = published(client, "homeassistant/light/first/config")
+    light = json.loads(announcement)
+    assert (light["name"], light["unique_id"]) == ("⮑ Shelf", "first")
+    assert topics_subscribed(client) == []
+
+
+async def test_a_new_icon_goes_to_the_light() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    config = replace_model(core.virtuals.get("first").config, icon_name="mdi:lamp")
+    core.virtuals.set_config(VirtualIdStr("first"), config)
+    await asyncio.sleep(0)
+    [announcement] = published(client, "homeassistant/light/first/config")
+    assert json.loads(announcement)["icon"] == "mdi:lamp"
+
+
+async def test_other_settings_announce_no_light_again() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    config = replace_model(core.virtuals.get("first").config, max_brightness=0.5)
+    core.virtuals.set_config(VirtualIdStr("first"), config)
+    core.virtuals.set_segments(VirtualIdStr("first"), [Segment("strip", 0, 4, False)])
+    await asyncio.sleep(0)
+    assert published(client, "homeassistant/light/first/meta") != []
+    assert light_names(client, "first") == []
+
+
+async def test_a_renamed_light_keeps_the_presets_it_offers() -> None:
+    core, integration, client = connected("homeassistant")
+    integration._handle_message(
+        client, mqtt_message("homeassistant/light/first/set", b'{"effect": "rainbow"}')
+    )
+    offered = json.loads(published(client, "homeassistant/light/first/config")[-1])
+    assert offered["effect_list"][0] == "back"
+    client.reset_mock()
+    core.virtuals.rename(VirtualIdStr("first"), "Shelf")
+    await asyncio.sleep(0)
+    stop_virtuals(core)
+    [announcement] = published(client, "homeassistant/light/first/config")
+    assert json.loads(announcement)["effect_list"] == offered["effect_list"]
+
+
+async def test_a_name_that_has_no_light_takes_it_away_until_the_next_name() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    core.virtuals.rename(VirtualIdStr("first"), "First-mask")
+    await asyncio.sleep(0)
+    assert published(client, "homeassistant/light/first/config") == [""]
+    client.reset_mock()
+    core.virtuals.rename(VirtualIdStr("first"), "First")
+    await asyncio.sleep(0)
+    assert light_names(client, "first") == ["⮑ First"]
+
+
+async def test_a_virtual_deleted_right_after_it_was_added_gets_no_light() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    virtual = core.virtuals.add(VirtualConfig(name="Second"))
+    core.virtuals.remove(virtual.id)
+    await asyncio.sleep(0)
+    assert set(published(client, f"homeassistant/light/{virtual.id}/config")) == {""}
 
 
 OLD_LIGHTS: dict[str, object] = {"pending_retractions": ["desk", "dj bird"]}
