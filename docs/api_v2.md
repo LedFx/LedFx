@@ -60,6 +60,16 @@ System:
 | `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept. `null` when it changed nothing |
 | `PATCH /system/migration-report` | `{"acknowledged": true}`: the user has seen it, so clients show no message about it. The report stays, for clients that store ids |
 
+LedFx's own settings:
+
+| Method and path | What it does |
+|---|---|
+| `GET /config` | Read the settings, or with `?key=audio&key=port` only those |
+| `PATCH /config` | Change only what you send: `{"audio": {"min_volume": 0.3}}` keeps the rest of `audio` |
+| `GET /config/export` | The whole config as a file, without passwords, tokens and keys; `?include_secrets=true` puts them in |
+| `POST /config/import` | Replace the whole config with an exported file, and restart LedFx |
+| `POST /config/reset` | Back to the defaults, without devices, virtuals or scenes, and restart LedFx |
+
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
 type is installed again. A stored device that LedFx could not load shows as
@@ -147,6 +157,28 @@ Behaviour worth knowing:
   for the type; if one of them no longer passes the type's checks, that is a 409
   naming the field, and nothing starts.
 
+- `PATCH /config` never restarts LedFx. `restart_required` in its answer says that
+  a changed setting (such as `port`) waits for a restart. It stays true for
+  later changes too, until LedFx restarts or the setting is back at the value
+  LedFx runs with. Import and reset do restart LedFx by themselves: they answer
+  202 first.
+- `audio.audio_device` takes the index of an input device there is, or `null` for
+  the default one. Any other index is a 422 at `body.audio.audio_device`.
+- An export names the secrets it leaves out in the device or integration they
+  belong to: `"secrets_left_out": ["password"]`. An import puts such a secret back
+  when LedFx still has it for the same id, type and address (`ip_address` and
+  ports). It lists the others in `secrets_to_enter`, for the user to enter again.
+  Of a device or integration whose type is not installed, the export leaves out
+  the whole `config`, as LedFx can't tell what is secret in it.
+- An import never changes who may reach LedFx. It keeps LedFx's own `host`,
+  `allowed_origins`, `allowed_hosts` and `allow_null_origin`, and
+  `settings_kept` names those in which the file differs. `PATCH /config` changes
+  them.
+- When `config.json` did not load, LedFx runs on the default settings until an
+  import or a reset. `GET /config` shows those, and the export answers 409
+  `config-not-loaded`: copy `config.json` itself instead.
+- Import and reset work in safe mode, and end it.
+
 ## What v2 covers
 
 v1 has more than v2 so far. These tables list everything v1 serves and where it
@@ -194,12 +226,8 @@ than one call. The options of a call can differ.
 | `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `GET /api/config` | `GET /config`, `GET /config/export` |
-| `PUT /api/config` | `PATCH /config`, `POST /system/restart` |
-| `POST /api/config` | `POST /config/import`, `POST /system/restart` |
-| `DELETE /api/config` | `POST /config/reset`, `POST /system/restart` |
+| `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `GET /api/audio/devices` | `GET /audio/devices` |
-| `PUT /api/audio/devices` | `PATCH /config` |
 | `GET /api/schemas` | `GET /schemas` |
 | `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
 | `GET /api/integrations` | `GET /integrations` |
@@ -276,6 +304,10 @@ than one call. The options of a call can differ.
 | `POST /api/devices/{device_id}` | `POST /devices/{device_id}/activate` |
 | `DELETE /api/devices/{device_id}` | `DELETE /devices/{device_id}` |
 | `GET /api/ping/{device_id}` | `POST /devices/{device_id}/ping` |
+| `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
+| `POST /api/config` | `POST /config/import` |
+| `DELETE /api/config` | `POST /config/reset` |
+| `PUT /api/audio/devices` | `PATCH /config` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
 

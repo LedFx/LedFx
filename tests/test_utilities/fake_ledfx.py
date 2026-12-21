@@ -23,6 +23,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.config_store.data = LedFxConfig.model_validate(config or {})
     ledfx.config = ledfx.config_store.data
     ledfx.config_store.quarantine_failed = False
+    ledfx.config_store.on_defaults = False
     # Not in safe mode; set config_store.error to enter it. Mock classes are
     # per instance, so the real read_only property reads this mock's error.
     ledfx.config_store.error = None
@@ -33,6 +34,9 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     )
     ledfx.config_store.device_entry.side_effect = partial(
         ConfigStore.device_entry, ledfx.config_store
+    )
+    ledfx.config_store.serialise.side_effect = partial(
+        ConfigStore.serialise, ledfx.config_store
     )
     # The real adds: they append to the real data, and call the mocked
     # request_save.

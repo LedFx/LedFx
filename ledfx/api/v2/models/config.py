@@ -1,0 +1,309 @@
+"""LedFx's own settings, as v2 shows and changes them.
+
+The models are made from the stored ones (ledfx/configuration/models.py) and
+from PERMITTED_KEYS, so a new setting appears here by itself. wled_preferences
+is left out: LedFx stores it, and nothing reads it.
+"""
+
+from collections.abc import Callable, Collection, Mapping, Sequence
+from typing import TYPE_CHECKING, Annotated, Literal, Self, cast
+
+from annotated_types import Ge, Le, MaxLen, MinLen
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    create_model,
+)
+from pydantic.main import IncEx
+from typing_extensions import TypedDict
+
+from ledfx.api.v2.models.plugins import strict_variant
+from ledfx.configuration.fields import X_ENUM_SOURCE, SceneId
+from ledfx.configuration.models import (
+    MIN_MELBANKS,
+    AudioConfig,
+    LedFxConfig,
+    MelbankConfig,
+    MelbankEnd,
+    MelbanksConfig,
+    SilenceSceneConfig,
+)
+from ledfx.configuration.permitted_keys import PERMITTED_KEYS
+from ledfx.left_out_secrets import SecretsToEnter, Section
+from ledfx.settings import AccessSetting
+
+_CLOSED = ConfigDict(extra="forbid", frozen=True)
+_STRICT = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+# The settings that are objects of their own.
+SECTIONS = ("audio", "melbanks", "silence_scene")
+MAX_MELBANKS = 32
+MAX_ALLOWED = 100
+MAX_SECONDS = 86400
+MAX_ID = 128
+# Settings of the audio section that a client can read and not change.
+_READ_ONLY_AUDIO = ("audio_device_name", "sample_rate", "mic_rate", "fft_size")
+
+
+def _with_only(
+    model: type[BaseModel],
+    name: str,
+    names: Collection[str],
+    *,
+    instead: Mapping[str, object] | None = None,
+) -> type[BaseModel]:
+    """A strict, closed model called name, with only the fields of model that are
+    in names. instead gives a field another type, and makes it required; it
+    keeps its description."""
+    fields: dict[str, tuple[object, object]] = {
+        field: (info.annotation, info)
+        for field, info in model.model_fields.items()
+        if field in names
+    }
+    for field, kind in (instead or {}).items():
+        stored = model.model_fields.get(field)
+        described = stored is not None and stored.description
+        fields[field] = (kind, Field(description=described) if described else ...)
+    # create_model's overloads can't take fields built at runtime
+    build = cast("Callable[..., type[BaseModel]]", create_model)
+    return build(name, __config__=_STRICT, __module__=__name__, **fields)
+
+
+def _update(
+    model: type[BaseModel],
+    name: str,
+    names: Collection[str],
+    *,
+    limits: Mapping[str, Sequence[object]] | None = None,
+    instead: Mapping[str, object] | None = None,
+) -> type[BaseModel]:
+    """_with_only for a request: it converts no value, and bounds each one."""
+    strict = strict_variant(model, name, limits=limits)
+    return _with_only(strict, name, names, instead=instead)
+
+
+_AudioDevice = Annotated[
+    int | None,
+    Field(
+        ge=0,
+        le=100_000,
+        description="The index of an audio input device, or null for the default one",
+        json_schema_extra={X_ENUM_SOURCE: "audio_devices"},
+    ),
+]
+_Origin = Annotated[str, MinLen(1), MaxLen(2048)]
+_HostName = Annotated[str, MinLen(1), MaxLen(255)]
+
+if TYPE_CHECKING:
+
+    class AudioSettingsUpdate(BaseModel):
+        audio_device: int | None
+
+    class _ConfigFields(BaseModel):
+        audio: AudioSettingsUpdate
+
+    _StoredFields = _ConfigFields
+    Config = dict[str, object]
+    SettingName = str
+else:
+    # ---- what a request may change ----
+
+    class MelbankEntryUpdate(BaseModel):
+        """One melbank of melbank_collection."""
+
+        model_config = _STRICT
+
+        id: Annotated[str, MinLen(1), MaxLen(MAX_ID)]
+        config: strict_variant(MelbankConfig, "MelbankSettingsUpdate")
+
+    AudioSettingsUpdate = _update(
+        AudioConfig,
+        "AudioSettingsUpdate",
+        PERMITTED_KEYS["audio"],
+        instead={"audio_device": _AudioDevice},
+    )
+    MelbanksSettingsUpdate = _update(
+        MelbanksConfig,
+        "MelbanksSettingsUpdate",
+        PERMITTED_KEYS["melbanks"],
+        instead={
+            "max_frequencies": Annotated[
+                tuple[MelbankEnd, ...], MinLen(MIN_MELBANKS), MaxLen(MAX_MELBANKS)
+            ]
+        },
+    )
+    SilenceSceneSettingsUpdate = _update(
+        SilenceSceneConfig,
+        "SilenceSceneSettingsUpdate",
+        PERMITTED_KEYS["silence_scene"],
+        limits={"timeout_seconds": (Le(MAX_SECONDS),)},
+        instead={"scene_id": Annotated[SceneId, MaxLen(MAX_ID)] | None},
+    )
+    _PORT = (Ge(1), Le(65535))
+    _ConfigFields = _update(
+        LedFxConfig,
+        "ConfigFields",
+        PERMITTED_KEYS["core"],
+        limits={"host": (MinLen(1), MaxLen(255)), "port": _PORT, "port_s": _PORT},
+        instead={
+            "melbank_collection": Annotated[
+                list[MelbankEntryUpdate], MaxLen(MAX_MELBANKS)
+            ],
+            "allowed_origins": Annotated[list[_Origin], MaxLen(MAX_ALLOWED)],
+            "allowed_hosts": Annotated[list[_HostName], MaxLen(MAX_ALLOWED)],
+            "audio": AudioSettingsUpdate,
+            "melbanks": MelbanksSettingsUpdate,
+            "silence_scene": SilenceSceneSettingsUpdate,
+        },
+    )
+
+    # ---- what a response shows: any value that can be stored ----
+
+    class MelbankEntry(BaseModel):
+        """One melbank of melbank_collection."""
+
+        model_config = _STRICT
+
+        id: str
+        config: _with_only(MelbankConfig, "MelbankSettings", MelbankConfig.model_fields)
+
+    AudioSettings = _with_only(
+        AudioConfig, "AudioSettings", (*PERMITTED_KEYS["audio"], *_READ_ONLY_AUDIO)
+    )
+    _SECTION_VIEWS = {
+        "audio": AudioSettings,
+        "melbanks": _with_only(
+            MelbanksConfig, "MelbanksSettings", PERMITTED_KEYS["melbanks"]
+        ),
+        "silence_scene": _with_only(
+            SilenceSceneConfig, "SilenceSceneSettings", PERMITTED_KEYS["silence_scene"]
+        ),
+    }
+    _ConfigView = _with_only(
+        LedFxConfig,
+        "ConfigView",
+        PERMITTED_KEYS["core"],
+        instead={"melbank_collection": list[MelbankEntry], **_SECTION_VIEWS},
+    )
+    _StoredFields = _with_only(
+        _ConfigView,
+        "StoredFields",
+        _ConfigView.model_fields,
+        instead={
+            "audio": _with_only(
+                AudioSettings, "StoredAudioSettings", PERMITTED_KEYS["audio"]
+            )
+        },
+    )
+    SettingName = Literal[tuple(_ConfigView.model_fields)]
+    Config = TypedDict(
+        "Config",
+        {
+            name: Annotated[
+                info.annotation,
+                *info.metadata,
+                Field(title=info.title, description=info.description),
+            ]
+            for name, info in _ConfigView.model_fields.items()
+        },
+        total=False,
+    )
+
+
+class ConfigUpdate(_ConfigFields):
+    """PATCH /config (as Partial[ConfigUpdate]): any of these settings."""
+
+
+class StoredSettings(_StoredFields):
+    """ConfigUpdate without the bounds of a request: what a PATCH is applied
+    to, and checked against for the settings it does not change."""
+
+    @classmethod
+    def of(cls, config: LedFxConfig) -> Self:
+        return cls.model_validate_json(
+            config.model_dump_json(include=_included(cls.model_fields))
+        )
+
+
+# The settings of the models that can hold more than v2 shows.
+_SHOWN: Mapping[str, IncEx | bool] = {
+    **{section: set(PERMITTED_KEYS[section]) for section in SECTIONS},
+    "melbank_collection": {
+        "__all__": {"id": True, "config": set(MelbankConfig.model_fields)}
+    },
+}
+
+
+def _included(names: Collection[str]) -> dict[str, IncEx | bool]:
+    """What model_dump_json takes for the settings in names."""
+    return {name: _SHOWN.get(name, True) for name in names}
+
+
+def config_view(config: LedFxConfig, keys: Collection[str] | None = None) -> Config:
+    """The settings in keys (default: all of them) as they are stored."""
+    names = SETTING_NAMES if keys is None else keys
+    include = _included(names)
+    if "audio" in names:
+        include["audio"] = {*PERMITTED_KEYS["audio"], *_READ_ONLY_AUDIO}
+    return _CONFIG.validate_json(config.model_dump_json(include=include))
+
+
+SETTING_NAMES = (*SECTIONS, *PERMITTED_KEYS["core"])
+_CONFIG = TypeAdapter[Config](Config)
+
+
+class ConfigUpdated(BaseModel):
+    """The settings after a change."""
+
+    model_config = _CLOSED
+
+    config: Config
+    restart_required: bool = Field(
+        description="Whether a setting, changed now or before, waits for a restart of"
+        " LedFx to take effect"
+    )
+
+
+class ConfigFile(BaseModel):
+    """A whole config: LedFx's settings, devices, virtuals, scenes and so on, in
+    the format of the version that exported it. Import it as it is."""
+
+    model_config = ConfigDict(extra="allow", frozen=True)
+
+
+class LeftOutSecrets(BaseModel):
+    """A device or integration that needs its secrets entered again."""
+
+    model_config = _CLOSED
+
+    section: Section
+    id: str
+    type: str
+    settings: list[str] = Field(
+        description="The settings to enter, such as password", min_length=1
+    )
+
+    @classmethod
+    def of(cls, to_enter: SecretsToEnter) -> Self:
+        return cls(
+            section=to_enter.section,
+            id=to_enter.id,
+            type=to_enter.type,
+            settings=list(to_enter.settings),
+        )
+
+
+class ConfigImported(BaseModel):
+    """What an import could not bring back, and what it did not take."""
+
+    model_config = _CLOSED
+
+    secrets_to_enter: list[LeftOutSecrets] = Field(
+        description="Secrets the file left out and LedFx no longer has"
+    )
+    settings_kept: list[AccessSetting] = Field(
+        description="The settings that decide who may reach LedFx, where the file "
+        "differs from what LedFx has: it kept its own"
+    )

@@ -49,6 +49,7 @@ READ_CALLS = frozenset(
         "keys",
         "virtual_entry",
         "device_entry",
+        "serialise",
         "__iter__",
         "__contains__",
         "__len__",

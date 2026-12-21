@@ -133,6 +133,411 @@
         "title": "ApplyConfigCounts",
         "type": "object"
       },
+      "AudioSettings": {
+        "properties": {
+          "audio_device": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Audio Device",
+            "x-ledfx-enum-source": "audio_devices"
+          },
+          "audio_device_name": {
+            "default": "",
+            "readOnly": true,
+            "title": "Audio Device Name",
+            "type": "string"
+          },
+          "beat_oscillator_source": {
+            "default": "beats",
+            "description": "What moves the beat and bar oscillators that beat effects follow. beats: counts each beat the tempo tracker reports and runs on at the last tempo between them. phase: aubio's beat phase, updated every audio frame, which follows the music more closely between beats, but no longer starts each beat exactly when the tracker reports it, and after a drum fill can sit half a beat off for a few beats.",
+            "enum": [
+              "beats",
+              "phase"
+            ],
+            "title": "Beat Oscillator Source",
+            "type": "string"
+          },
+          "delay_ms": {
+            "default": 0,
+            "description": "Add a delay to LedFx's output to sync with your audio. Useful for Bluetooth devices which typically have a short audio lag.",
+            "maximum": 5000,
+            "minimum": 0,
+            "title": "Delay Ms",
+            "type": "integer"
+          },
+          "fft_size": {
+            "default": 4096,
+            "readOnly": true,
+            "title": "Fft Size",
+            "type": "integer"
+          },
+          "mic_rate": {
+            "default": 44100,
+            "readOnly": true,
+            "title": "Mic Rate",
+            "type": "integer"
+          },
+          "min_volume": {
+            "default": 0.2,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Min Volume",
+            "type": "number"
+          },
+          "onset_low_latency": {
+            "default": "auto",
+            "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner. auto: on for every method but energy and wphase, which gain nothing from it.",
+            "enum": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "title": "Onset Low Latency",
+            "type": "string"
+          },
+          "onset_method": {
+            "default": "hfc",
+            "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
+            "enum": [
+              "energy",
+              "hfc",
+              "complex",
+              "phase",
+              "wphase",
+              "specdiff",
+              "kl",
+              "mkl",
+              "specflux",
+              "superflux"
+            ],
+            "title": "Onset Method",
+            "type": "string"
+          },
+          "pitch_method": {
+            "default": "pyinfft",
+            "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.",
+            "enum": [
+              "yinfft",
+              "yin",
+              "yinfast",
+              "pyinfft"
+            ],
+            "title": "Pitch Method",
+            "type": "string"
+          },
+          "pitch_tolerance": {
+            "default": 0.8,
+            "description": "Pitch detection tolerance. Has no effect with pyinfft.",
+            "maximum": 2,
+            "minimum": 0.0,
+            "title": "Pitch Tolerance",
+            "type": "number"
+          },
+          "sample_rate": {
+            "default": 60,
+            "readOnly": true,
+            "title": "Sample Rate",
+            "type": "integer"
+          },
+          "tempo_bpm": {
+            "default": 120,
+            "description": "Centre of the tempo range, in bpm, when tempo_range is custom.",
+            "maximum": 220,
+            "minimum": 50,
+            "title": "Tempo Bpm",
+            "type": "integer"
+          },
+          "tempo_method": {
+            "default": "default",
+            "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
+            "examples": [
+              "default",
+              "beatnn"
+            ],
+            "title": "Tempo Method",
+            "type": "string"
+          },
+          "tempo_range": {
+            "default": "auto",
+            "description": "Tempo range of the music, so the beat is found at the right speed rather than at double or half speed. auto: aubio's default preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum and bass; pick it if drum and bass flashes at half speed on auto). custom: centred on tempo_bpm.",
+            "enum": [
+              "auto",
+              "slow",
+              "house",
+              "fast",
+              "custom"
+            ],
+            "title": "Tempo Range",
+            "type": "string"
+          }
+        },
+        "title": "AudioSettings",
+        "type": "object"
+      },
+      "AudioSettingsUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_device": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The index of an audio input device, or null for the default one",
+            "title": "Audio Device",
+            "x-ledfx-enum-source": "audio_devices"
+          },
+          "beat_oscillator_source": {
+            "default": "beats",
+            "description": "What moves the beat and bar oscillators that beat effects follow. beats: counts each beat the tempo tracker reports and runs on at the last tempo between them. phase: aubio's beat phase, updated every audio frame, which follows the music more closely between beats, but no longer starts each beat exactly when the tracker reports it, and after a drum fill can sit half a beat off for a few beats.",
+            "enum": [
+              "beats",
+              "phase"
+            ],
+            "title": "Beat Oscillator Source",
+            "type": "string"
+          },
+          "delay_ms": {
+            "default": 0,
+            "description": "Add a delay to LedFx's output to sync with your audio. Useful for Bluetooth devices which typically have a short audio lag.",
+            "maximum": 5000,
+            "minimum": 0,
+            "title": "Delay Ms",
+            "type": "integer"
+          },
+          "min_volume": {
+            "default": 0.2,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Min Volume",
+            "type": "number"
+          },
+          "onset_low_latency": {
+            "default": "auto",
+            "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner. auto: on for every method but energy and wphase, which gain nothing from it.",
+            "enum": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "title": "Onset Low Latency",
+            "type": "string"
+          },
+          "onset_method": {
+            "default": "hfc",
+            "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
+            "enum": [
+              "energy",
+              "hfc",
+              "complex",
+              "phase",
+              "wphase",
+              "specdiff",
+              "kl",
+              "mkl",
+              "specflux",
+              "superflux"
+            ],
+            "title": "Onset Method",
+            "type": "string"
+          },
+          "pitch_method": {
+            "default": "pyinfft",
+            "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.",
+            "enum": [
+              "yinfft",
+              "yin",
+              "yinfast",
+              "pyinfft"
+            ],
+            "title": "Pitch Method",
+            "type": "string"
+          },
+          "pitch_tolerance": {
+            "default": 0.8,
+            "description": "Pitch detection tolerance. Has no effect with pyinfft.",
+            "maximum": 2,
+            "minimum": 0.0,
+            "title": "Pitch Tolerance",
+            "type": "number"
+          },
+          "tempo_bpm": {
+            "default": 120,
+            "description": "Centre of the tempo range, in bpm, when tempo_range is custom.",
+            "maximum": 220,
+            "minimum": 50,
+            "title": "Tempo Bpm",
+            "type": "integer"
+          },
+          "tempo_method": {
+            "default": "default",
+            "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
+            "examples": [
+              "default",
+              "beatnn"
+            ],
+            "title": "Tempo Method",
+            "type": "string"
+          },
+          "tempo_range": {
+            "default": "auto",
+            "description": "Tempo range of the music, so the beat is found at the right speed rather than at double or half speed. auto: aubio's default preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum and bass; pick it if drum and bass flashes at half speed on auto). custom: centred on tempo_bpm.",
+            "enum": [
+              "auto",
+              "slow",
+              "house",
+              "fast",
+              "custom"
+            ],
+            "title": "Tempo Range",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audio_device"
+        ],
+        "title": "AudioSettingsUpdate",
+        "type": "object"
+      },
+      "AudioSettingsUpdatePartial": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_device": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The index of an audio input device, or null for the default one",
+            "title": "Audio Device",
+            "x-ledfx-enum-source": "audio_devices"
+          },
+          "beat_oscillator_source": {
+            "default": "beats",
+            "description": "What moves the beat and bar oscillators that beat effects follow. beats: counts each beat the tempo tracker reports and runs on at the last tempo between them. phase: aubio's beat phase, updated every audio frame, which follows the music more closely between beats, but no longer starts each beat exactly when the tracker reports it, and after a drum fill can sit half a beat off for a few beats.",
+            "enum": [
+              "beats",
+              "phase"
+            ],
+            "title": "Beat Oscillator Source",
+            "type": "string"
+          },
+          "delay_ms": {
+            "default": 0,
+            "description": "Add a delay to LedFx's output to sync with your audio. Useful for Bluetooth devices which typically have a short audio lag.",
+            "maximum": 5000,
+            "minimum": 0,
+            "title": "Delay Ms",
+            "type": "integer"
+          },
+          "min_volume": {
+            "default": 0.2,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Min Volume",
+            "type": "number"
+          },
+          "onset_low_latency": {
+            "default": "auto",
+            "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner. auto: on for every method but energy and wphase, which gain nothing from it.",
+            "enum": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "title": "Onset Low Latency",
+            "type": "string"
+          },
+          "onset_method": {
+            "default": "hfc",
+            "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
+            "enum": [
+              "energy",
+              "hfc",
+              "complex",
+              "phase",
+              "wphase",
+              "specdiff",
+              "kl",
+              "mkl",
+              "specflux",
+              "superflux"
+            ],
+            "title": "Onset Method",
+            "type": "string"
+          },
+          "pitch_method": {
+            "default": "pyinfft",
+            "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.",
+            "enum": [
+              "yinfft",
+              "yin",
+              "yinfast",
+              "pyinfft"
+            ],
+            "title": "Pitch Method",
+            "type": "string"
+          },
+          "pitch_tolerance": {
+            "default": 0.8,
+            "description": "Pitch detection tolerance. Has no effect with pyinfft.",
+            "maximum": 2,
+            "minimum": 0.0,
+            "title": "Pitch Tolerance",
+            "type": "number"
+          },
+          "tempo_bpm": {
+            "default": 120,
+            "description": "Centre of the tempo range, in bpm, when tempo_range is custom.",
+            "maximum": 220,
+            "minimum": 50,
+            "title": "Tempo Bpm",
+            "type": "integer"
+          },
+          "tempo_method": {
+            "default": "default",
+            "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
+            "examples": [
+              "default",
+              "beatnn"
+            ],
+            "title": "Tempo Method",
+            "type": "string"
+          },
+          "tempo_range": {
+            "default": "auto",
+            "description": "Tempo range of the music, so the beat is found at the right speed rather than at double or half speed. auto: aubio's default preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum and bass; pick it if drum and bass flashes at half speed on auto). custom: centred on tempo_bpm.",
+            "enum": [
+              "auto",
+              "slow",
+              "house",
+              "fast",
+              "custom"
+            ],
+            "title": "Tempo Range",
+            "type": "string"
+          }
+        },
+        "title": "AudioSettingsUpdate",
+        "type": "object"
+      },
       "Calibration": {
         "additionalProperties": false,
         "properties": {
@@ -242,6 +647,544 @@
           }
         },
         "title": "ClearEffects",
+        "type": "object"
+      },
+      "Config": {
+        "properties": {
+          "allow_null_origin": {
+            "description": "Accept browser requests whose Origin is \"null\"",
+            "title": "Allow Null Origin",
+            "type": "boolean"
+          },
+          "allowed_hosts": {
+            "description": "Extra host names (e.g. \"ledfx.example.com\") that browsers may use to reach LedFx. \"*\" allows every name",
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Hosts",
+            "type": "array"
+          },
+          "allowed_origins": {
+            "description": "Extra web origins (e.g. \"https://ledfx.example.com\") allowed to use the API from a browser. \"*\" allows every origin",
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Origins",
+            "type": "array"
+          },
+          "audio": {
+            "$ref": "#/components/schemas/AudioSettings"
+          },
+          "create_segments": {
+            "title": "Create Segments",
+            "type": "boolean"
+          },
+          "dev_mode": {
+            "title": "Dev Mode",
+            "type": "boolean"
+          },
+          "flush_on_deactivate": {
+            "title": "Flush On Deactivate",
+            "type": "boolean"
+          },
+          "global_brightness": {
+            "maximum": 1.0,
+            "minimum": 0,
+            "title": "Global Brightness",
+            "type": "number"
+          },
+          "global_transitions": {
+            "description": "Changes to any virtual's transitions apply to all other virtuals",
+            "title": "Global Transitions",
+            "type": "boolean"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "lifx_broadcast_address": {
+            "format": "ipv4",
+            "title": "Lifx Broadcast Address",
+            "type": "string"
+          },
+          "lifx_discovery_timeout": {
+            "maximum": 120,
+            "minimum": 1,
+            "title": "Lifx Discovery Timeout",
+            "type": "integer"
+          },
+          "melbank_collection": {
+            "items": {
+              "$ref": "#/components/schemas/MelbankEntry"
+            },
+            "title": "Melbank Collection",
+            "type": "array"
+          },
+          "melbanks": {
+            "$ref": "#/components/schemas/MelbanksSettings"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          },
+          "port_s": {
+            "title": "HTTPS Port",
+            "type": "integer"
+          },
+          "scan_on_startup": {
+            "title": "Scan On Startup",
+            "type": "boolean"
+          },
+          "sendspin_always_on": {
+            "title": "Sendspin Always On",
+            "type": "boolean"
+          },
+          "silence_scene": {
+            "$ref": "#/components/schemas/SilenceSceneSettings"
+          },
+          "startup_playlist_id": {
+            "title": "Startup Playlist Id",
+            "type": "string",
+            "x-ledfx-enum-source": "playlists"
+          },
+          "startup_scene_id": {
+            "title": "Startup Scene Id",
+            "type": "string",
+            "x-ledfx-enum-source": "scenes"
+          },
+          "transmission_mode": {
+            "enum": [
+              "compressed",
+              "uncompressed"
+            ],
+            "title": "Transmission Mode",
+            "type": "string"
+          },
+          "ui_brightness_boost": {
+            "maximum": 1.0,
+            "minimum": 0,
+            "title": "Ui Brightness Boost",
+            "type": "number"
+          },
+          "visualisation_fps": {
+            "maximum": 60,
+            "minimum": 1,
+            "title": "Visualisation Fps",
+            "type": "integer"
+          },
+          "visualisation_maxlen": {
+            "maximum": 65536,
+            "minimum": 5,
+            "title": "Visualisation Maxlen",
+            "type": "integer"
+          }
+        },
+        "title": "Config",
+        "type": "object"
+      },
+      "ConfigFile": {
+        "additionalProperties": true,
+        "description": "A whole config: LedFx's settings, devices, virtuals, scenes and so on, in\nthe format of the version that exported it. Import it as it is.",
+        "properties": {},
+        "title": "ConfigFile",
+        "type": "object"
+      },
+      "ConfigImported": {
+        "description": "What an import could not bring back, and what it did not take.",
+        "properties": {
+          "secrets_to_enter": {
+            "description": "Secrets the file left out and LedFx no longer has",
+            "items": {
+              "$ref": "#/components/schemas/LeftOutSecrets"
+            },
+            "title": "Secrets To Enter",
+            "type": "array"
+          },
+          "settings_kept": {
+            "description": "The settings that decide who may reach LedFx, where the file differs from what LedFx has: it kept its own",
+            "items": {
+              "enum": [
+                "host",
+                "allowed_origins",
+                "allowed_hosts",
+                "allow_null_origin"
+              ],
+              "type": "string"
+            },
+            "title": "Settings Kept",
+            "type": "array"
+          }
+        },
+        "required": [
+          "secrets_to_enter",
+          "settings_kept"
+        ],
+        "title": "ConfigImported",
+        "type": "object"
+      },
+      "ConfigUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /config (as Partial[ConfigUpdate]): any of these settings.",
+        "properties": {
+          "allow_null_origin": {
+            "default": false,
+            "description": "Accept browser requests whose Origin is \"null\"",
+            "title": "Allow Null Origin",
+            "type": "boolean"
+          },
+          "allowed_hosts": {
+            "description": "Extra host names (e.g. \"ledfx.example.com\") that browsers may use to reach LedFx. \"*\" allows every name",
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Allowed Hosts",
+            "type": "array"
+          },
+          "allowed_origins": {
+            "description": "Extra web origins (e.g. \"https://ledfx.example.com\") allowed to use the API from a browser. \"*\" allows every origin",
+            "items": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Allowed Origins",
+            "type": "array"
+          },
+          "audio": {
+            "$ref": "#/components/schemas/AudioSettingsUpdate"
+          },
+          "create_segments": {
+            "default": false,
+            "title": "Create Segments",
+            "type": "boolean"
+          },
+          "dev_mode": {
+            "default": false,
+            "title": "Dev Mode",
+            "type": "boolean"
+          },
+          "flush_on_deactivate": {
+            "default": false,
+            "title": "Flush On Deactivate",
+            "type": "boolean"
+          },
+          "global_brightness": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0,
+            "title": "Global Brightness",
+            "type": "number"
+          },
+          "global_transitions": {
+            "default": true,
+            "description": "Changes to any virtual's transitions apply to all other virtuals",
+            "title": "Global Transitions",
+            "type": "boolean"
+          },
+          "host": {
+            "default": "0.0.0.0",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Host",
+            "type": "string"
+          },
+          "lifx_broadcast_address": {
+            "default": "255.255.255.255",
+            "format": "ipv4",
+            "title": "Lifx Broadcast Address",
+            "type": "string"
+          },
+          "lifx_discovery_timeout": {
+            "default": 30,
+            "maximum": 120,
+            "minimum": 1,
+            "title": "Lifx Discovery Timeout",
+            "type": "integer"
+          },
+          "melbank_collection": {
+            "items": {
+              "$ref": "#/components/schemas/MelbankEntryUpdate"
+            },
+            "maxItems": 32,
+            "title": "Melbank Collection",
+            "type": "array"
+          },
+          "melbanks": {
+            "$ref": "#/components/schemas/MelbanksSettingsUpdate"
+          },
+          "port": {
+            "default": 8888,
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "port_s": {
+            "default": 8443,
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "HTTPS Port",
+            "type": "integer"
+          },
+          "scan_on_startup": {
+            "default": false,
+            "title": "Scan On Startup",
+            "type": "boolean"
+          },
+          "sendspin_always_on": {
+            "default": true,
+            "title": "Sendspin Always On",
+            "type": "boolean"
+          },
+          "silence_scene": {
+            "$ref": "#/components/schemas/SilenceSceneSettingsUpdate"
+          },
+          "startup_playlist_id": {
+            "default": "",
+            "maxLength": 8192,
+            "title": "Startup Playlist Id",
+            "type": "string",
+            "x-ledfx-enum-source": "playlists"
+          },
+          "startup_scene_id": {
+            "default": "",
+            "maxLength": 8192,
+            "title": "Startup Scene Id",
+            "type": "string",
+            "x-ledfx-enum-source": "scenes"
+          },
+          "transmission_mode": {
+            "default": "compressed",
+            "enum": [
+              "compressed",
+              "uncompressed"
+            ],
+            "title": "Transmission Mode",
+            "type": "string"
+          },
+          "ui_brightness_boost": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0,
+            "title": "Ui Brightness Boost",
+            "type": "number"
+          },
+          "visualisation_fps": {
+            "default": 30,
+            "maximum": 60,
+            "minimum": 1,
+            "title": "Visualisation Fps",
+            "type": "integer"
+          },
+          "visualisation_maxlen": {
+            "default": 81,
+            "maximum": 65536,
+            "minimum": 5,
+            "title": "Visualisation Maxlen",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "melbank_collection",
+          "allowed_origins",
+          "allowed_hosts",
+          "audio",
+          "melbanks",
+          "silence_scene"
+        ],
+        "title": "ConfigUpdate",
+        "type": "object"
+      },
+      "ConfigUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /config (as Partial[ConfigUpdate]): any of these settings.",
+        "properties": {
+          "allow_null_origin": {
+            "default": false,
+            "description": "Accept browser requests whose Origin is \"null\"",
+            "title": "Allow Null Origin",
+            "type": "boolean"
+          },
+          "allowed_hosts": {
+            "description": "Extra host names (e.g. \"ledfx.example.com\") that browsers may use to reach LedFx. \"*\" allows every name",
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Allowed Hosts",
+            "type": "array"
+          },
+          "allowed_origins": {
+            "description": "Extra web origins (e.g. \"https://ledfx.example.com\") allowed to use the API from a browser. \"*\" allows every origin",
+            "items": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Allowed Origins",
+            "type": "array"
+          },
+          "audio": {
+            "$ref": "#/components/schemas/AudioSettingsUpdatePartial"
+          },
+          "create_segments": {
+            "default": false,
+            "title": "Create Segments",
+            "type": "boolean"
+          },
+          "dev_mode": {
+            "default": false,
+            "title": "Dev Mode",
+            "type": "boolean"
+          },
+          "flush_on_deactivate": {
+            "default": false,
+            "title": "Flush On Deactivate",
+            "type": "boolean"
+          },
+          "global_brightness": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0,
+            "title": "Global Brightness",
+            "type": "number"
+          },
+          "global_transitions": {
+            "default": true,
+            "description": "Changes to any virtual's transitions apply to all other virtuals",
+            "title": "Global Transitions",
+            "type": "boolean"
+          },
+          "host": {
+            "default": "0.0.0.0",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Host",
+            "type": "string"
+          },
+          "lifx_broadcast_address": {
+            "default": "255.255.255.255",
+            "format": "ipv4",
+            "title": "Lifx Broadcast Address",
+            "type": "string"
+          },
+          "lifx_discovery_timeout": {
+            "default": 30,
+            "maximum": 120,
+            "minimum": 1,
+            "title": "Lifx Discovery Timeout",
+            "type": "integer"
+          },
+          "melbank_collection": {
+            "items": {
+              "$ref": "#/components/schemas/MelbankEntryUpdate"
+            },
+            "maxItems": 32,
+            "title": "Melbank Collection",
+            "type": "array"
+          },
+          "melbanks": {
+            "$ref": "#/components/schemas/MelbanksSettingsUpdatePartial"
+          },
+          "port": {
+            "default": 8888,
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "port_s": {
+            "default": 8443,
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "HTTPS Port",
+            "type": "integer"
+          },
+          "scan_on_startup": {
+            "default": false,
+            "title": "Scan On Startup",
+            "type": "boolean"
+          },
+          "sendspin_always_on": {
+            "default": true,
+            "title": "Sendspin Always On",
+            "type": "boolean"
+          },
+          "silence_scene": {
+            "$ref": "#/components/schemas/SilenceSceneSettingsUpdatePartial"
+          },
+          "startup_playlist_id": {
+            "default": "",
+            "maxLength": 8192,
+            "title": "Startup Playlist Id",
+            "type": "string",
+            "x-ledfx-enum-source": "playlists"
+          },
+          "startup_scene_id": {
+            "default": "",
+            "maxLength": 8192,
+            "title": "Startup Scene Id",
+            "type": "string",
+            "x-ledfx-enum-source": "scenes"
+          },
+          "transmission_mode": {
+            "default": "compressed",
+            "enum": [
+              "compressed",
+              "uncompressed"
+            ],
+            "title": "Transmission Mode",
+            "type": "string"
+          },
+          "ui_brightness_boost": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0,
+            "title": "Ui Brightness Boost",
+            "type": "number"
+          },
+          "visualisation_fps": {
+            "default": 30,
+            "maximum": 60,
+            "minimum": 1,
+            "title": "Visualisation Fps",
+            "type": "integer"
+          },
+          "visualisation_maxlen": {
+            "default": 81,
+            "maximum": 65536,
+            "minimum": 5,
+            "title": "Visualisation Maxlen",
+            "type": "integer"
+          }
+        },
+        "title": "ConfigUpdate",
+        "type": "object"
+      },
+      "ConfigUpdated": {
+        "description": "The settings after a change.",
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/Config"
+          },
+          "restart_required": {
+            "description": "Whether a setting, changed now or before, waits for a restart of LedFx to take effect",
+            "title": "Restart Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "config",
+          "restart_required"
+        ],
+        "title": "ConfigUpdated",
         "type": "object"
       },
       "CopyEffect": {
@@ -17816,6 +18759,368 @@
         "title": "KeptReference",
         "type": "object"
       },
+      "LeftOutSecrets": {
+        "description": "A device or integration that needs its secrets entered again.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "devices",
+              "integrations"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "settings": {
+            "description": "The settings to enter, such as password",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Settings",
+            "type": "array"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "id",
+          "type",
+          "settings"
+        ],
+        "title": "LeftOutSecrets",
+        "type": "object"
+      },
+      "MelbankEntry": {
+        "description": "One melbank of melbank_collection.",
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/MelbankSettings"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "config"
+        ],
+        "title": "MelbankEntry",
+        "type": "object"
+      },
+      "MelbankEntryUpdate": {
+        "additionalProperties": false,
+        "description": "One melbank of melbank_collection.",
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/MelbankSettingsUpdate"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "config"
+        ],
+        "title": "MelbankEntryUpdate",
+        "type": "object"
+      },
+      "MelbankSettings": {
+        "properties": {
+          "max_frequency": {
+            "default": 15000,
+            "maximum": 15000,
+            "minimum": 20,
+            "title": "Max Frequency",
+            "type": "integer"
+          },
+          "min_frequency": {
+            "default": 20,
+            "maximum": 14999,
+            "minimum": 20,
+            "title": "Min Frequency",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          }
+        },
+        "title": "MelbankSettings",
+        "type": "object"
+      },
+      "MelbankSettingsUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "max_frequency": {
+            "default": 15000,
+            "maximum": 15000,
+            "minimum": 20,
+            "title": "Max Frequency",
+            "type": "integer"
+          },
+          "min_frequency": {
+            "default": 20,
+            "maximum": 14999,
+            "minimum": 20,
+            "title": "Min Frequency",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          }
+        },
+        "title": "MelbankSettingsUpdate",
+        "type": "object"
+      },
+      "MelbanksSettings": {
+        "properties": {
+          "coeffs_type": {
+            "default": "matt_mel",
+            "enum": [
+              "matt_mel",
+              "triangle",
+              "bark",
+              "mel",
+              "htk",
+              "scott",
+              "scott_mel"
+            ],
+            "title": "Coeffs Type",
+            "type": "string"
+          },
+          "max_frequencies": {
+            "default": [
+              350,
+              2000,
+              15000
+            ],
+            "items": {
+              "maximum": 15000,
+              "minimum": 21,
+              "type": "integer"
+            },
+            "minItems": 3,
+            "title": "Max Frequencies",
+            "type": "array"
+          },
+          "min_frequency": {
+            "default": 20,
+            "maximum": 15000,
+            "minimum": 0,
+            "title": "Min Frequency",
+            "type": "integer"
+          },
+          "normalization": {
+            "default": "gain",
+            "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible.",
+            "enum": [
+              "gain",
+              "pcen"
+            ],
+            "title": "Normalization",
+            "type": "string"
+          },
+          "pcen_time_constant": {
+            "default": 0.4,
+            "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
+            "maximum": 10.0,
+            "minimum": 0.05,
+            "title": "Pcen Time Constant",
+            "type": "number"
+          },
+          "peak_isolation": {
+            "default": 0.4,
+            "maximum": 0.99,
+            "minimum": 0.0,
+            "title": "Peak Isolation",
+            "type": "number"
+          },
+          "samples": {
+            "default": 24,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Samples",
+            "type": "integer"
+          }
+        },
+        "title": "MelbanksSettings",
+        "type": "object"
+      },
+      "MelbanksSettingsUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "coeffs_type": {
+            "default": "matt_mel",
+            "enum": [
+              "matt_mel",
+              "triangle",
+              "bark",
+              "mel",
+              "htk",
+              "scott",
+              "scott_mel"
+            ],
+            "title": "Coeffs Type",
+            "type": "string"
+          },
+          "max_frequencies": {
+            "items": {
+              "maximum": 15000,
+              "minimum": 21,
+              "type": "integer"
+            },
+            "maxItems": 32,
+            "minItems": 3,
+            "title": "Max Frequencies",
+            "type": "array"
+          },
+          "min_frequency": {
+            "default": 20,
+            "maximum": 15000,
+            "minimum": 0,
+            "title": "Min Frequency",
+            "type": "integer"
+          },
+          "normalization": {
+            "default": "gain",
+            "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible.",
+            "enum": [
+              "gain",
+              "pcen"
+            ],
+            "title": "Normalization",
+            "type": "string"
+          },
+          "pcen_time_constant": {
+            "default": 0.4,
+            "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
+            "maximum": 10.0,
+            "minimum": 0.05,
+            "title": "Pcen Time Constant",
+            "type": "number"
+          },
+          "peak_isolation": {
+            "default": 0.4,
+            "maximum": 0.99,
+            "minimum": 0.0,
+            "title": "Peak Isolation",
+            "type": "number"
+          },
+          "samples": {
+            "default": 24,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Samples",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_frequencies"
+        ],
+        "title": "MelbanksSettingsUpdate",
+        "type": "object"
+      },
+      "MelbanksSettingsUpdatePartial": {
+        "additionalProperties": false,
+        "properties": {
+          "coeffs_type": {
+            "default": "matt_mel",
+            "enum": [
+              "matt_mel",
+              "triangle",
+              "bark",
+              "mel",
+              "htk",
+              "scott",
+              "scott_mel"
+            ],
+            "title": "Coeffs Type",
+            "type": "string"
+          },
+          "max_frequencies": {
+            "items": {
+              "maximum": 15000,
+              "minimum": 21,
+              "type": "integer"
+            },
+            "maxItems": 32,
+            "minItems": 3,
+            "title": "Max Frequencies",
+            "type": "array"
+          },
+          "min_frequency": {
+            "default": 20,
+            "maximum": 15000,
+            "minimum": 0,
+            "title": "Min Frequency",
+            "type": "integer"
+          },
+          "normalization": {
+            "default": "gain",
+            "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible.",
+            "enum": [
+              "gain",
+              "pcen"
+            ],
+            "title": "Normalization",
+            "type": "string"
+          },
+          "pcen_time_constant": {
+            "default": 0.4,
+            "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
+            "maximum": 10.0,
+            "minimum": 0.05,
+            "title": "Pcen Time Constant",
+            "type": "number"
+          },
+          "peak_isolation": {
+            "default": 0.4,
+            "maximum": 0.99,
+            "minimum": 0.0,
+            "title": "Peak Isolation",
+            "type": "number"
+          },
+          "samples": {
+            "default": 24,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Samples",
+            "type": "integer"
+          }
+        },
+        "title": "MelbanksSettingsUpdate",
+        "type": "object"
+      },
       "MigrationReport": {
         "description": "What the last update of LedFx changed in the config.",
         "properties": {
@@ -18477,6 +19782,112 @@
           "failed"
         ],
         "title": "SetEffectAllCounts",
+        "type": "object"
+      },
+      "SilenceSceneSettings": {
+        "properties": {
+          "enabled": {
+            "default": false,
+            "description": "Enable automatic silence scene handling",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-ledfx-enum-source": "scenes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Scene to activate after the configured silence timeout",
+            "title": "Scene Id"
+          },
+          "timeout_seconds": {
+            "default": 5.0,
+            "description": "Continuous silence duration before activating the scene",
+            "minimum": 0.0,
+            "title": "Timeout Seconds",
+            "type": "number"
+          }
+        },
+        "title": "SilenceSceneSettings",
+        "type": "object"
+      },
+      "SilenceSceneSettingsUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "description": "Enable automatic silence scene handling",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string",
+                "x-ledfx-enum-source": "scenes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Scene to activate after the configured silence timeout",
+            "title": "Scene Id"
+          },
+          "timeout_seconds": {
+            "default": 5.0,
+            "description": "Continuous silence duration before activating the scene",
+            "maximum": 86400,
+            "minimum": 0.0,
+            "title": "Timeout Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "scene_id"
+        ],
+        "title": "SilenceSceneSettingsUpdate",
+        "type": "object"
+      },
+      "SilenceSceneSettingsUpdatePartial": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "description": "Enable automatic silence scene handling",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string",
+                "x-ledfx-enum-source": "scenes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Scene to activate after the configured silence timeout",
+            "title": "Scene Id"
+          },
+          "timeout_seconds": {
+            "default": 5.0,
+            "description": "Continuous silence duration before activating the scene",
+            "maximum": 86400,
+            "minimum": 0.0,
+            "title": "Timeout Seconds",
+            "type": "number"
+          }
+        },
+        "title": "SilenceSceneSettingsUpdate",
         "type": "object"
       },
       "SystemInfo": {
@@ -19402,6 +20813,439 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v2/config": {
+      "get": {
+        "description": "With key, which can be repeated, only those settings: key=audio is the\naudio section. The settings are as they are stored. Devices, virtuals,\nscenes and the like have routes of their own.",
+        "operationId": "get_config",
+        "parameters": [
+          {
+            "explode": true,
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "host",
+                      "port",
+                      "port_s",
+                      "dev_mode",
+                      "melbank_collection",
+                      "transmission_mode",
+                      "visualisation_fps",
+                      "visualisation_maxlen",
+                      "global_transitions",
+                      "scan_on_startup",
+                      "create_segments",
+                      "flush_on_deactivate",
+                      "global_brightness",
+                      "ui_brightness_boost",
+                      "startup_scene_id",
+                      "startup_playlist_id",
+                      "lifx_broadcast_address",
+                      "lifx_discovery_timeout",
+                      "sendspin_always_on",
+                      "allowed_origins",
+                      "allowed_hosts",
+                      "allow_null_origin",
+                      "audio",
+                      "melbanks",
+                      "silence_scene"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 25,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Config"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get LedFx's own settings.",
+        "tags": [
+          "config"
+        ]
+      },
+      "patch": {
+        "description": "Only the settings sent change; a section (audio, melbanks, silence_scene)\nkeeps the ones that are not sent, and an array replaces the stored one.\nAll or nothing: a 4xx means nothing changed. An audio_device that does not\nexist is a 422.\n\nLedFx never restarts by itself: restart_required says when a changed\nsetting waits for a restart.",
+        "operationId": "update_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigUpdated"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change some of LedFx's settings.",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/v2/config/export": {
+      "get": {
+        "description": "Passwords, tokens and keys are left out: each device and integration that\nhas one names it in secrets_left_out. include_secrets=true puts them in;\nkeep such a file to yourself.\n\nLedFx refuses when config.json did not load: it runs on the default\nsettings then, and the file would hold those.",
+        "operationId": "export_config",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_secrets",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigFile"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Export the whole config, to keep or to import again.",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/v2/config/import": {
+      "post": {
+        "description": "LedFx backs up the config it has, and takes a file of an older version\ntoo. A value that is not valid takes its default. Secrets the export left\nout come back for a device or integration that LedFx still has, with the\nsame id, type and address; secrets_to_enter names the others.\n\nLedFx keeps its own host, allowed_origins, allowed_hosts and\nallow_null_origin: a file never changes who may reach LedFx.\nsettings_kept names those in which the file differs; PATCH /config\nchanges them.\n\nIt also works in safe mode, and ends it.",
+        "operationId": "import_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigImported"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Replace the whole config with an exported one, and restart LedFx.",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/v2/config/reset": {
+      "post": {
+        "description": "Devices, virtuals, scenes and everything else go. LedFx backs up the\nconfig it has. It also works in safe mode, and ends it.",
+        "operationId": "reset_config",
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Bring every setting back to its default, and restart LedFx.",
+        "tags": [
+          "config"
+        ]
+      }
+    },
     "/api/v2/devices": {
       "get": {
         "description": "Those that LedFx could not load come last, with available: false.",
@@ -24997,6 +26841,9 @@
     }
   },
   "tags": [
+    {
+      "name": "config"
+    },
     {
       "name": "devices"
     },

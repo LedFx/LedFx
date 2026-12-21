@@ -17,6 +17,7 @@ from ledfx.configuration.migrations import (
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import (
+    RESTART_FIELDS,
     LedFxConfig,
     WledPreferences,
     replace_model,
@@ -100,6 +101,23 @@ class Settings:
 
     def __init__(self, ledfx: "LedFxCore") -> None:
         self._ledfx = ledfx
+        # The settings changed since LedFx started that need a restart, each
+        # with the value it still runs with.
+        self._runs_with: dict[str, object] = {}
+
+    @property
+    def stored(self) -> LedFxConfig:
+        """The config as it is now, to read. Changes go through update."""
+        return self._ledfx.config
+
+    @property
+    def restart_required(self) -> bool:
+        """Whether a setting differs from what LedFx runs with until it is
+        restarted."""
+        config = self._ledfx.config
+        return any(
+            getattr(config, name) != value for name, value in self._runs_with.items()
+        )
 
     def update(self, patch: Mapping[str, object]) -> set[str]:
         """Change the settings in patch, all or none, and save. A section
@@ -169,6 +187,8 @@ class Settings:
             for name, value in previous.items():
                 setattr(config, name, value)
             raise
+        for name in changed & RESTART_FIELDS:
+            self._runs_with.setdefault(name, previous[name])
         # After the event: a listener that fails undoes the update.
         self._ledfx.config_store.request_save()
         return changed
