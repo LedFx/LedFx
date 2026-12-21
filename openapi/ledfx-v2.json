@@ -299,7 +299,6 @@
           "com_port": {
             "default": "",
             "description": "COM port for Adalight compatible device",
-            "maxLength": 8192,
             "title": "Com Port",
             "type": "string",
             "x-ledfx-enum-source": "com_ports"
@@ -307,13 +306,11 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -410,19 +407,16 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -457,14 +451,12 @@
           "post_amble": {
             "default": "",
             "description": "Channel bytes to insert after the RGB data",
-            "maxLength": 8192,
             "title": "Post Amble",
             "type": "string"
           },
           "pre_amble": {
             "default": "",
             "description": "Channel bytes to insert before the RGB data",
-            "maxLength": 8192,
             "title": "Pre Amble",
             "type": "string"
           },
@@ -582,19 +574,16 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -686,13 +675,11 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -782,14 +769,12 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "anyOf": [
               {
-                "maxLength": 8192,
                 "type": "string"
               },
               {
@@ -802,7 +787,6 @@
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -917,7 +901,6 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
@@ -929,13 +912,11 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -1024,26 +1005,22 @@
           },
           "group_name": {
             "description": "Entertainment zone group name",
-            "maxLength": 8192,
             "title": "Group Name",
             "type": "string"
           },
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the Hue bridge",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -1155,13 +1132,11 @@
           "icon_name": {
             "default": "launchpad",
             "description": "Icon for the device*",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -1251,20 +1226,17 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "lifx_class": {
             "anyOf": [
               {
-                "maxLength": 8192,
                 "type": "string"
               },
               {
@@ -1279,7 +1251,6 @@
           "lifx_type": {
             "anyOf": [
               {
-                "maxLength": 8192,
                 "type": "string"
               },
               {
@@ -1321,7 +1292,6 @@
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -1389,7 +1359,6 @@
           "serial": {
             "anyOf": [
               {
-                "maxLength": 8192,
                 "type": "string"
               },
               {
@@ -1420,19 +1389,16 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -1539,19 +1505,16 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -1635,19 +1598,16 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -1746,26 +1706,22 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
           "path": {
             "default": "/0/dmx/{address}",
             "description": "The OSC Path to send to - Placeholders: {address} -> this will start at the starting_addr and count up",
-            "maxLength": 8192,
             "title": "Path",
             "type": "string"
           },
@@ -1903,13 +1859,11 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -2004,19 +1958,16 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -2100,13 +2051,11 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
@@ -2118,7 +2067,6 @@
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -2238,19 +2186,16 @@
           "icon_name": {
             "default": "wled",
             "description": "Icon for the device*",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -2346,19 +2291,16 @@
           "icon_name": {
             "default": "mdi:led-strip",
             "description": "https://material-ui.com/components/material-icons/",
-            "maxLength": 8192,
             "title": "Icon Name",
             "type": "string"
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
-            "maxLength": 8192,
             "title": "Ip Address",
             "type": "string"
           },
           "name": {
             "description": "Friendly name for the device",
-            "maxLength": 8192,
             "title": "Name",
             "type": "string"
           },
@@ -19567,7 +19509,7 @@
         ]
       },
       "post": {
-        "description": "The virtual's id is own_virtual_id. A WLED needs only its ip_address:\nLedFx reads the rest from it, and names it after itself unless config has a\nname. pixel_count, rgbw_led, sync_mode and icon_name are always the ones\nLedFx finds for the WLED; change them once it is added. An add can take some\nseconds, as LedFx asks the device about itself.\n\nAn address that another device uses is a 409 that names that device, and\nso is a name in use. A device that does not answer is a 503. A Hue bridge\nand a Nanoleaf without credentials are paired with LedFx first: until their\nbutton is pressed that is a 409 of the type needs-pairing, whose detail says\nwhat to do before trying again.",
+        "description": "The virtual's id is own_virtual_id. A WLED needs only its ip_address:\nLedFx reads the rest from it, and names it after itself unless config has a\nname. rgbw_led, sync_mode and icon_name are always the ones LedFx finds for\nthe WLED; change them once it is added. Its pixel_count can't be set. An add\ncan take some seconds, as LedFx asks the device about itself.\n\nAn address that another device uses is a 409 that names that device, and\nso is a name in use. A device that does not answer is a 503. A Hue bridge\nand a Nanoleaf without credentials are paired with LedFx first: until their\nbutton is pressed that is a 409 of the type needs-pairing, whose detail says\nwhat to do before trying again.",
         "operationId": "create_device",
         "requestBody": {
           "content": {

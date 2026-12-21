@@ -283,6 +283,22 @@ async def test_an_odd_reply_of_a_nanoleaf_is_told_as_a_bad_value(
     assert json.loads(str(record["body"]))["errors"] == [error]
 
 
+async def test_a_nanoleaf_that_has_no_leds_is_told_as_a_bad_value(
+    ledfx: MagicMock,
+) -> None:
+    async with running_nanoleaf({"model": "NL72"}) as panel:
+        panel.led_count = 0
+        config = {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port}
+        [record] = await replay(
+            build_app(ledfx, ENDPOINTS),
+            [("POST", D, {"type": "nanoleaf", "config": config})],
+        )
+    assert isinstance(record, dict)
+    assert record["status"] == 400
+    [error] = json.loads(str(record["body"]))["errors"]
+    assert (error["type"], error["loc"]) == ("greater_than_equal", ["pixel_count"])
+
+
 async def post_with_a_failing(
     ledfx: MagicMock, device: Device, step: str
 ) -> tuple[object, object, MagicMock]:

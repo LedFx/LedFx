@@ -556,6 +556,15 @@ async def test_an_odd_reply_of_a_nanoleaf_is_a_503(
     assert problem["detail"] == ODD_REPLY.format("ValidationError")
 
 
+async def test_a_nanoleaf_that_has_no_leds_is_a_503(v2_client: Client) -> None:
+    async with running_nanoleaf({"model": "NL72"}) as panel:
+        panel.led_count = 0
+        config = {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port}
+        resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
+    problem = await expect_problem(resp, 503, "unavailable")
+    assert problem["detail"] == ODD_REPLY.format("ValidationError")
+
+
 WLED_INFO = {
     "brand": "WLED",
     "name": "WLED",

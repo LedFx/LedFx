@@ -21,6 +21,7 @@ from ledfx.api.v2.models.plugins import (
     effect_state,
     partial_variant,
     plugin_variant,
+    shown_config,
     state_models,
     state_union,
     variants,
@@ -156,6 +157,13 @@ def test_the_partial_union_accepts_any_subset() -> None:
     adapter: TypeAdapter[object] = TypeAdapter(config_partial_union("effect"))
     adapter.validate_json("{}", strict=True)
     adapter.validate_json('{"speed": 2.0}', strict=True)
+
+
+def test_a_view_has_no_text_limit() -> None:
+    """A stored text is shown as it is, however long."""
+    long_text = "a" * (MAX_TEXT + 1)
+    view = type(shown_config("device", "ddp", {}))
+    assert view.model_validate({"name": long_text, "ip_address": "192.0.2.1"})
 
 
 def test_a_partial_copy_shows_no_defaults() -> None:

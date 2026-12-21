@@ -571,6 +571,9 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             "model": nanoleaf_config["model"],
         }
 
-        self.update_config(config)
+        try:
+            self.update_config(config)
+        except ValidationError as error:
+            raise OddReply(f"{self.name} reported an unusable layout") from error
 
         self.setup_subdevice()

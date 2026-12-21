@@ -177,12 +177,14 @@ def strict_variant(
     extra_fields: Mapping[str, object] | None = None,
     limits: Mapping[str, Sequence[object]] | None = None,
     leave_out: Container[str] = (),
+    limit_text: bool = True,
 ) -> type[BaseModel]:
     """model as a strict, closed model called name.
 
     extra_fields adds optional fields (None by default); limits adds
     constraints (annotated_types) to the named fields; the fields in leave_out
-    are left out."""
+    are left out. limit_text caps a text without a bound of its own at
+    MAX_TEXT, for requests."""
     fields: dict[str, tuple[object, object]] = {}
     for field_name, info in model.model_fields.items():
         if field_name in leave_out:
@@ -193,7 +195,7 @@ def strict_variant(
             *(limits or {}).get(field_name, ()),
             *_strict_metadata(info.metadata),
         ]
-        if _unbounded_text(info, metadata):
+        if limit_text and _unbounded_text(info, metadata):
             metadata.insert(0, MaxLen(MAX_TEXT))
         variant = copy.copy(info)
         variant.metadata = metadata
@@ -233,6 +235,7 @@ def _plugin_view(
         model,
         f"{_PREFIX[kind]}ConfigView_{type_id}",
         leave_out=_hidden_fields(model) | secret_fields(model),
+        limit_text=False,
     )
 
 
