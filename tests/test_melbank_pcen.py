@@ -321,12 +321,14 @@ def test_pcen_output_is_scaled_capped_and_powered(peak_isolation: float):
     assert out.max() == pytest.approx(PCEN_MAX_VALUE, rel=1e-5)
 
 
-def test_pcen_mode_takes_the_larger_of_pcen_and_gain_per_band():
+@pytest.mark.parametrize("blocks", [1, 3])
+def test_pcen_mode_takes_the_larger_of_pcen_and_gain_per_band(blocks: int):
     """normalization="pcen": each band reads the larger of LedFx's PCEN stage
-    and what the gain path gives it (#2250), then the usual filters."""
+    and what the gain path gives it (#2250), then the usual filters. After
+    skipped blocks, the gain and the filters move on by that many."""
     melbank = _melbank(normalization="pcen")
     scripted = _ScriptedPcen(np.zeros(24))
-    melbank._pcen = cast(_Pcen, scripted)
+    melbank._pcen = cast(aubio.pcen, scripted)
     power = melbank.power_factor
     gain = ExpFilter(alpha_decay=0.01, alpha_rise=0.99)
     smoothing = ExpFilter(alpha_decay=0.7, alpha_rise=0.99)
@@ -341,7 +343,7 @@ def test_pcen_mode_takes_the_larger_of_pcen_and_gain_per_band():
         scripted.values = (2 * PCEN_FULL_SCALE * rng.random(24)).astype(np.float32)
         # The gain path: test_gain_path_is_unchanged's lines.
         gain_path = np.array(melbank.filterbank(frame), dtype=np.float64) ** power
-        level = gain.update(np.max(fast_blur_array(gain_path, sigma=1.0)))
+        level = gain.update(np.max(fast_blur_array(gain_path, sigma=1.0)), blocks)
         if level > 0:
             gain_path /= level
         # The PCEN stage: test_pcen_output_is_scaled_capped_and_powered's.
@@ -352,10 +354,12 @@ def test_pcen_mode_takes_the_larger_of_pcen_and_gain_per_band():
         pcen_wins += int(np.sum(pcen_stage > gain_path))
         gain_wins += int(np.sum(gain_path > pcen_stage))
         np.maximum(pcen_stage, gain_path, out=expected)
-        expected[:] = smoothing.update(expected)
-        expected_filtered[:] = diff.update(expected - common.update(expected))
+        expected[:] = smoothing.update(expected, blocks)
+        expected_filtered[:] = diff.update(
+            expected - common.update(expected, blocks), blocks
+        )
 
-        melbank(frame, out, filtered)
+        melbank(frame, out, filtered, blocks)
 
         # LedFx scales PCEN's output in float32.
         np.testing.assert_allclose(out, expected, rtol=1e-5)
@@ -378,7 +382,24 @@ def test_pcen_mode_reads_zero_from_silence():
     np.testing.assert_array_equal(filtered, np.zeros(24))
 
 
-def _unsmoothed(value: np.ndarray) -> np.ndarray:
+def test_pcen_mode_stays_finite_at_the_highest_peak_isolation():
+    """A loud tone's band energy to the power of peak_isolation 0.99 is past
+    the largest float: the bands stay finite, during it and after."""
+    melbank = _melbank(
+        normalization="pcen", peak_isolation=0.99, coeffs_type="mel", max_frequency=350
+    )
+    out, filtered = np.zeros(24), np.zeros(24)
+    loud = _spectrum(np.full(FFT_SIZE // 2 + 1, 1000.0))
+    with np.errstate(over="ignore"):
+        assert np.max(melbank.filterbank(loud)) ** melbank.power_factor == np.inf
+
+    for level in (1000.0, 1.0):
+        for _ in range(5):
+            melbank(_spectrum(np.full(FFT_SIZE // 2 + 1, level)), out, filtered)
+            assert np.all(np.isfinite(out)) and np.all(np.isfinite(filtered))
+
+
+def _unsmoothed(value: np.ndarray, times: int = 1) -> np.ndarray:
     return value
 
 
