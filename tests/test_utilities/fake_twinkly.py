@@ -1,0 +1,153 @@
+"""A Twinkly's HTTP API on 127.0.0.1, and the UDP socket its frames go
+through."""
+
+import base64
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from typing_extensions import override
+
+
+class FakeUDPClient:
+    """Stands in for a FrameSocket: records the sends and whether it was
+    closed."""
+
+    def __init__(self, clients: "FakeUDPClients") -> None:
+        self.clients = clients
+        self.sent: list[bytes] = []
+        self.closed = False
+
+    def send(self, message: bytes) -> int:
+        if self.clients.send_error is not None:
+            raise self.clients.send_error
+        self.sent.append(bytes(message))
+        return len(message)
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class FakeUDPClients:
+    """Makes FakeUDPClients in place of FrameSockets, and keeps them."""
+
+    def __init__(self) -> None:
+        self.made: list[FakeUDPClient] = []
+        # Raised by every send from now on, if set.
+        self.send_error: OSError | None = None
+
+    def make(self, destination: str) -> FakeUDPClient:
+        client = FakeUDPClient(self)
+        self.made.append(client)
+        return client
+
+
+class FakeTwinkly:
+    """A Twinkly's HTTP API on a free loopback port: the login, the layout
+    of a 2 x 2 grid, and the mode. A request to a path in hangs_on is not
+    answered for HANG_S. As on the real one, a new login ends the token
+    before it, and a request with a token that ended gets HTTP 401."""
+
+    HANG_S = 2.0
+    API = "/xled/v1/"
+    NEEDS_NO_TOKEN = ("login", "gestalt")
+
+    def __init__(self) -> None:
+        self.hangs_on: set[str] = set()
+        # The application code of each mode change's reply, by mode: 1000,
+        # success, unless given.
+        self.mode_codes: dict[str, int] = {}
+        self.modes_asked: list[str] = []
+        self.mode = "movie"
+        # How often it was asked which mode it is in.
+        self.mode_reads = 0
+        self._logins = 0
+        self._token = ""
+        self._closing = threading.Event()
+        twinkly = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                self._answer(None)
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", 0))
+                self._answer(json.loads(self.rfile.read(length) or b"{}"))
+
+            def _answer(self, asked: dict[str, str] | None) -> None:
+                path = self.path.removeprefix(twinkly.API)
+                if path in twinkly.hangs_on:
+                    twinkly._closing.wait(twinkly.HANG_S)
+                token = self.headers.get("X-Auth-Token")
+                if path in twinkly.NEEDS_NO_TOKEN or token == twinkly._token:
+                    status = 200
+                    body = json.dumps(twinkly.reply(path, asked)).encode()
+                else:
+                    status = 401
+                    body = b"Invalid Token"
+                try:
+                    self.send_response(status)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                except OSError:
+                    pass  # the client gave up waiting
+
+            @override
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self._server.daemon_threads = True
+        self._thread = threading.Thread(target=self._server.serve_forever)
+        self._thread.start()
+        self.address = f"127.0.0.1:{self._server.server_port}"
+
+    def reply(self, path: str, asked: dict[str, str] | None) -> dict[str, object]:
+        """The reply to a GET (asked is None) or a POST of asked."""
+        if path == "login":
+            self._logins += 1
+            self._token = base64.b64encode(self._logins.to_bytes(8)).decode()
+            return {
+                "code": 1000,
+                "authentication_token": self._token,
+                "challenge-response": "0" * 40,
+                "authentication_token_expires_in": 14400,
+            }
+        if path == "gestalt":
+            return {"code": 1000, "number_of_led": 4}
+        if path == "led/layout/full":
+            corners = [(-1, -1), (1, -1), (-1, 1), (1, 1)]
+            return {
+                "code": 1000,
+                "source": "3d",
+                "synthesized": False,
+                "coordinates": [{"x": x, "y": y, "z": 0} for x, y in corners],
+            }
+        if path == "led/mode" and asked is None:
+            self.mode_reads += 1
+            return {"code": 1000, "mode": self.mode}
+        if path == "led/mode" and asked is not None:
+            mode = asked["mode"]
+            self.modes_asked.append(mode)
+            code = self.mode_codes.get(mode, 1000)
+            if code == 1000:
+                self.mode = mode
+            return {"code": code}
+        return {"code": 1000}
+
+    def expire_the_token(self) -> None:
+        self._token = ""
+
+    def play_its_own_effects(self) -> None:
+        self.mode = "movie"
+
+    def cut_the_power(self) -> None:
+        self.expire_the_token()
+        self.play_its_own_effects()
+
+    def stop(self) -> None:
+        self._closing.set()
+        self._server.shutdown()
+        self._server.server_close()
+        self._thread.join()
