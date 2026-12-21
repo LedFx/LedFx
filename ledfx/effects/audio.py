@@ -278,6 +278,9 @@ class AudioInputSource:
         This ends every PortAudio stream of the process, so the caller has closed
         its own. A core that is stopping may not: the next core may have opened
         one by now. Can take seconds: never on the loop.
+
+        An open waits for a restart, but a restart does not wait for an open: with
+        a driver that hangs in one, the next core would stay silent.
         """
         with _portaudio_lock:
             if core.stopping:

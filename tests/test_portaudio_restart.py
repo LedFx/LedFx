@@ -63,6 +63,7 @@ class FakePortAudio:
         self.during_a_restart: Callable[[], object] | None = None
         self.failing_starts = 0
         self.runs = True
+        self.refused_opens = 0
 
     def query_hostapis(self) -> tuple[HostApi, ...]:
         return ({"name": "ALSA"},)
@@ -80,6 +81,7 @@ class FakePortAudio:
 
     def InputStream(self, *, device: int, **settings: object) -> FakeStream:
         if not self.runs:
+            self.refused_opens += 1
             raise self.PortAudioError("PortAudio not initialized")
         stream = FakeStream(self.listed[device])
         self.streams.append(stream)
@@ -269,6 +271,8 @@ def test_the_next_core_opens_its_stream_after_a_restart_under_way(
     refreshing.join(timeout=5)
     opening.join(timeout=5)
 
+    # It waited: it did not fail and try again.
+    assert portaudio.refused_opens == 0
     assert open_devices(portaudio) == ["mic"]
     assert AudioInputSource.stream_active()
 
