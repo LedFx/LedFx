@@ -344,7 +344,8 @@
           "client",
           "asset",
           "sendspin_server",
-          "venue"
+          "venue",
+          "migration_report"
         ],
         "title": "Resource",
         "type": "string"
@@ -410,7 +411,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 17,
+                "maxItems": 18,
                 "minItems": 1,
                 "type": "array"
               },

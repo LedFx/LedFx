@@ -1,5 +1,5 @@
 """The managers say what changed where no other event does: playlists, now
-playing's settings and deleted devices."""
+playing's settings, a migration's report and deleted devices."""
 
 import asyncio
 from collections.abc import Iterator
@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.models import MigrationReportFile
 from ledfx.errors import Conflict
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.playlists import PlaylistManager
@@ -153,6 +154,20 @@ def test_refused_settings_leave_now_playing_as_it_is(ledfx: MagicMock) -> None:
     with pytest.raises(ValidationError):
         now_playing.update_config({"gradient": {"enabled": "perhaps"}})
     assert resource_changes(ledfx) == []
+
+
+def test_a_migration_report_changed_once_its_user_has_seen_it(
+    ledfx: MagicMock,
+) -> None:
+    report_file = MigrationReportFile(
+        file="config_migration_5_6_20261221-120000.json",
+        from_version=5,
+        to_version=6,
+        created="2026-12-21T12:00:00+00:00",
+    )
+    ledfx.migration_reports.acknowledge(report_file)
+    ledfx.migration_reports.acknowledge(report_file)
+    assert resource_changes(ledfx) == [("migration_report", None, "changed")]
 
 
 @pytest.fixture
