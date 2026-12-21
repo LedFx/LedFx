@@ -224,6 +224,8 @@ Settings schemas, for making forms:
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
   effect doesn't have.
+- For LedFx's own config, `changeable` names the settings that `PATCH /config`
+  takes. For a device or integration, `secret` names its passwords and tokens.
 - An effect's `uses_rows` is true when it draws on the virtual's rows, so is made
   for a matrix. The `category` doesn't say that.
 - Plugin schemas say `additionalProperties: true`, because a stored config may

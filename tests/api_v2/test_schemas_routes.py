@@ -20,7 +20,8 @@ from ledfx.api.schemas_kind import SchemasKindEndpoint
 from ledfx.api.v2.core.registry import build_standalone_spec, load_plugin_registries
 from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
 from ledfx.configuration.jsonshape import as_dict, as_list
-from ledfx.configuration.models import RESTART_FIELDS
+from ledfx.configuration.models import RESTART_FIELDS, MelbankConfig
+from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.configuration.schema import CONFIG_SECTIONS, export_schema, registered
 from ledfx.devices import Device
 from ledfx.effects import Effect
@@ -241,7 +242,12 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         return {key: value for key, value in item.items() if key != "schema"}
 
     devices = {d["type"]: named(d) for d in await _get(v2_client, f"{SCHEMAS}/device")}
-    assert devices["e131"] == {"kind": "device", "type": "e131", "name": "E1.31 (sACN)"}
+    assert devices["e131"] == {
+        "kind": "device",
+        "type": "e131",
+        "name": "E1.31 (sACN)",
+        "secret": [],
+    }
     integrations = await _get(v2_client, f"{SCHEMAS}/integration")
     [mqtt] = [item for item in integrations if item["type"] == "mqtt"]
     assert named(mqtt) == {
@@ -250,6 +256,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "name": "MQTT",
         "description": "MQTT Integration",
         "beta": True,
+        "secret": ["password"],
     }
     restart = {
         item["type"]: item["restart"]
@@ -264,6 +271,48 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "virtuals": [],
         "core": sorted(RESTART_FIELDS),
     }
+
+
+async def test_secret_names_the_passwords_and_tokens(v2_client: Client) -> None:
+    named = {
+        item["type"]: item["secret"]
+        for kind in ("device", "integration")
+        for item in await _get(v2_client, f"{SCHEMAS}/{kind}")
+        if item["secret"]
+    }
+    assert named == {
+        "hue": ["clientkey", "username"],
+        "nanoleaf": ["auth_token"],
+        "mqtt": ["password"],
+        "mqtt_hass": ["password"],
+    }
+
+
+async def test_changeable_names_what_patch_config_takes(v2_client: Client) -> None:
+    sections = {
+        item["type"]: item for item in await _get(v2_client, f"{SCHEMAS}/config")
+    }
+    changeable = {
+        name: set(as_list(item["changeable"])) for name, item in sections.items()
+    }
+
+    assert changeable["audio"] == {*PERMITTED_KEYS["audio"], "audio_device_id"} - {
+        "audio_device"
+    }
+    assert changeable["melbanks"] == set(PERMITTED_KEYS["melbanks"])
+    assert changeable["melbank_collection"] == set(MelbankConfig.model_fields)
+    assert changeable["core"] == {
+        *PERMITTED_KEYS["core"],
+        "audio",
+        "melbanks",
+        "silence_scene",
+    }
+    # Virtuals have routes of their own, and nothing reads the WLED preferences.
+    assert changeable["virtuals"] == changeable["wled_preferences"] == set()
+    for name, item in sections.items():
+        assert changeable[name] <= set(
+            as_dict(as_dict(item["schema"])["properties"])
+        ), name
 
 
 @pytest.mark.parametrize("kind", get_args(SchemaKind))

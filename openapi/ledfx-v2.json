@@ -1113,6 +1113,14 @@
       },
       "ConfigSchema": {
         "properties": {
+          "changeable": {
+            "description": "Settings that PATCH /config takes.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Changeable",
+            "type": "array"
+          },
           "kind": {
             "const": "config",
             "title": "Kind",
@@ -1147,6 +1155,7 @@
           "schema",
           "kind",
           "type",
+          "changeable",
           "restart"
         ],
         "title": "ConfigSchema",
@@ -6414,6 +6423,14 @@
             "$ref": "#/components/schemas/ObjectSchema",
             "description": "The settings, as JSON Schema (draft 2020-12)."
           },
+          "secret": {
+            "description": "Settings that hold a password or token. Answers leave them out, and name in secrets_set those that have a value. One that the schema doesn't have is one LedFx gets from the device.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secret",
+            "type": "array"
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -6423,7 +6440,8 @@
           "schema",
           "kind",
           "type",
-          "name"
+          "name",
+          "secret"
         ],
         "title": "DeviceSchema",
         "type": "object"
@@ -21952,6 +21970,14 @@
             "$ref": "#/components/schemas/ObjectSchema",
             "description": "The settings, as JSON Schema (draft 2020-12)."
           },
+          "secret": {
+            "description": "Settings that hold a password or token. Answers leave them out, and name in secrets_set those that have a value. One that the schema doesn't have is one LedFx gets from the device.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secret",
+            "type": "array"
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -21963,7 +21989,8 @@
           "type",
           "name",
           "description",
-          "beta"
+          "beta",
+          "secret"
         ],
         "title": "IntegrationSchema",
         "type": "object"
