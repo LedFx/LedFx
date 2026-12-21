@@ -302,6 +302,8 @@ Settings schemas, for making forms:
   get from it. `can_add` is false for a type that does nothing until a client does
   its part, so a client that doesn't should not offer it. The `summary` gives the
   reason.
+- A device type's `discoverable` is true when LedFx can search for such devices,
+  with `POST /discovery/{type}`.
 - An effect's `uses_rows` is true when it draws on the virtual's rows, so is made
   for a matrix. The `category` doesn't say that.
 - Plugin schemas say `additionalProperties: true`, because a stored config may

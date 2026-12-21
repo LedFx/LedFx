@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args, get_type_hints
 
 from pydantic import Field
 
@@ -22,6 +22,16 @@ FoundDevice = Annotated[
     FoundWLED | FoundLIFX | FoundLaunchpad | FoundOpenRGB,
     Field(discriminator="type"),
 ]
+
+
+def discoverable_types() -> frozenset[str]:
+    """The device types that a search finds: the type of each FoundDevice."""
+    found_classes = get_args(get_args(FoundDevice)[0])
+    return frozenset(
+        type_id
+        for found_class in found_classes
+        for type_id in get_args(get_type_hints(found_class)["type"])
+    )
 
 
 # A dataclass, not a model: a running job's result is the list its work appends

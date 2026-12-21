@@ -24,6 +24,7 @@ from pydantic import (
 from typing_extensions import TypeAliasType, TypedDict
 
 from ledfx.api.v2.models.config import CHANGEABLE
+from ledfx.api.v2.models.jobs import discoverable_types
 from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
 from ledfx.configuration.fields import secret_fields
 from ledfx.configuration.models import RESTART_FIELDS
@@ -222,6 +223,10 @@ class DeviceSchema(_SettingsSchema):
     type: str
     name: str
     secret: _SecretSettings
+    discoverable: bool = Field(
+        description="Whether LedFx can search for these devices, with POST "
+        "/discovery/{type}."
+    )
 
     @classmethod
     def of(cls, type_id: str, device: type[Device]) -> "DeviceSchema":
@@ -230,6 +235,7 @@ class DeviceSchema(_SettingsSchema):
             type=type_id,
             name=device.NAME or type_id,
             secret=sorted(secret_fields(device.config_model())),
+            discoverable=type_id in discoverable_types(),
             schema=_schema_of_settings("device", type_id, device.config_model()),
         )
 

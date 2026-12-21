@@ -19,6 +19,7 @@ from ledfx.api.schema import SchemaEndpoint
 from ledfx.api.schemas import SchemasEndpoint, build_schemas
 from ledfx.api.schemas_kind import SchemasKindEndpoint
 from ledfx.api.v2.core.registry import build_standalone_spec, load_plugin_registries
+from ledfx.api.v2.core.router import discover_routers
 from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
 from ledfx.configuration.fields import X_REQUIRED_WHEN
 from ledfx.configuration.jsonshape import as_dict, as_list
@@ -374,6 +375,23 @@ def test_every_integration_says_what_people_get_from_it() -> None:
     assert "LedFx can't do that itself" in integrations["spotify"].SUMMARY
 
 
+async def test_discoverable_is_true_of_the_devices_that_have_a_search(
+    v2_client: Client,
+) -> None:
+    devices = await _get(v2_client, f"{SCHEMAS}/device")
+    discoverable = {device["type"] for device in devices if device["discoverable"]}
+    builtins, _extensions = discover_routers()
+    searches = {
+        spec.path.removeprefix("/discovery/")
+        for router in builtins
+        for spec in router.routes
+        if spec.path.startswith("/discovery/")
+    }
+    assert discoverable == searches
+    assert "wled" in discoverable
+    assert "e131" not in discoverable
+
+
 async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
     def named(item: dict[str, object]) -> dict[str, object]:
         return {key: value for key, value in item.items() if key != "schema"}
@@ -384,6 +402,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "type": "e131",
         "name": "E1.31 (sACN)",
         "secret": [],
+        "discoverable": False,
     }
     integrations = await _get(v2_client, f"{SCHEMAS}/integration")
     [mqtt] = [item for item in integrations if item["type"] == "mqtt"]
