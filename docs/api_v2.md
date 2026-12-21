@@ -339,6 +339,42 @@ Behaviour worth knowing:
   `config-not-loaded`: copy `config.json` itself instead.
 - Import and reset work in safe mode, and end it.
 
+## The websocket
+
+`GET /api/v2/websocket` sends what changes while it happens. Changes to LedFx
+itself go over REST. Every message is a JSON object with a `type`.
+
+```text
+LedFx   {"type": "hello", "client_id": "0f3c…", "api_version": "2.0.0"}
+client  {"type": "subscribe_changes", "id": 1, "resources": ["virtual", "scene"]}
+LedFx   {"type": "ok", "id": 1}
+LedFx   {"type": "changes", "id": 1, "changes": [{"resource": "virtual", "id": "desk", "change": "changed"}]}
+client  {"type": "close", "id": 1}
+LedFx   {"type": "ok", "id": 1}
+```
+
+- **The client chooses each `id`** (0 to 4294967295). It names what the message
+  opened until a `close` or the end of the connection. Used again, it replaces
+  that. A connection can have 256 of them open.
+- **A message that opens something gets one answer,** `ok` or `error`. An
+  `error` has the `id` and the same problem as REST, changes nothing, and
+  leaves the connection open.
+- **Later versions add messages.** Ignore a `type`, a `resource` or a kind of
+  binary message you don't know. LedFx answers a `type` it doesn't know with an
+  `error`.
+- **A change notice has no values:** read the resource again. `"id": null` means
+  all of them, or a resource that exists once. For a `preset` the id is the
+  effect type. A scene's and a preset's `active`, and a device's `virtuals` and
+  `active_virtuals`, follow the virtuals, and what a scene shows of a preset
+  follows that preset. They get no notice of their own.
+- **To miss nothing,** subscribe, wait for the `ok`, then read over REST. After
+  a reconnect, do that again. While you are connected no notice is lost: those
+  that wait for a slow client are merged.
+- **Close codes:** 1012, LedFx is stopping or restarting; 1013, the client was
+  too slow for its messages; 1011, LedFx made an error; 1009, a message took
+  1 MB or more. Connect again after the first three. A JSON message can take
+  64 KB. LedFx pings every 20 seconds.
+
 ## What v2 covers
 
 v1 has more than v2 so far. These tables list everything v1 serves and where it
@@ -395,8 +431,8 @@ than one call. The options of a call can differ.
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
-| `GET /api/websocket` | The v2 websocket (not designed yet) |
-| `GET /api/log` | The v2 websocket (not designed yet) |
+| `GET /api/websocket` | `GET /websocket`. Not there yet: The previews, the spectrum, the diagnostics, messages between clients, and sound and visualiser frames from the browser |
+| `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
 ### Covered by v2
 

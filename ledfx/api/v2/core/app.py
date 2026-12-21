@@ -74,6 +74,7 @@ def mount_v2(app: web.Application, ledfx: "LedFxCore | None") -> None:
     app is frozen (HttpServer.start), after the plugin registries load.
     ledfx is None only for building the spec (--dump-openapi): no handler runs."""
     # Imported here: openapi.py imports V2_PREFIX from this module.
+    from ledfx.api.v2.core.live import LIVE_KEY, LiveMessages, discover_live_routers
     from ledfx.api.v2.core.openapi import (
         build_openapi,
         check_builtins,
@@ -118,6 +119,7 @@ def mount_v2(app: web.Application, ledfx: "LedFxCore | None") -> None:
     app[BOUND_ROUTES_KEY] = routes
     app[OPENAPI_KEY] = OpenApiDoc(routes)
     add_jobs(app)
+    app[LIVE_KEY] = LiveMessages(discover_live_routers())
     app.middlewares.append(error_middleware)
     origin_policy.ORIGIN_REFUSAL = _origin_refusal
 

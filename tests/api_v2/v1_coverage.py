@@ -54,7 +54,6 @@ def by(*operations: str, lacks: str = "", leaves_out: str = "") -> ReplacedBy:
     return ReplacedBy(operations, lacks, leaves_out)
 
 
-WEBSOCKET = "The v2 websocket (not designed yet)"
 _WLED_PREFERENCES = "`wled_preferences`, which LedFx stores and nothing reads"
 _TOOL_NAMES = "It only lists tool names, and in v2 each tool is a path of its own"
 
@@ -287,8 +286,12 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "DELETE /sendspin-servers/{server_id}"
     ),
     # Live events
-    "GET /api/websocket": by(WEBSOCKET),
-    "GET /api/log": by(WEBSOCKET),
+    "GET /api/websocket": by(
+        "GET /websocket",
+        lacks="The previews, the spectrum, the diagnostics, messages between "
+        "clients, and sound and visualiser frames from the browser",
+    ),
+    "GET /api/log": by("GET /websocket", lacks="The log"),
 }
 
 
@@ -317,10 +320,7 @@ def _table(header: tuple[str, str], rows: list[tuple[str, str]]) -> str:
 
 
 def _replacement(entry: ReplacedBy) -> str:
-    text = ", ".join(
-        operation if operation == WEBSOCKET else f"`{operation}`"
-        for operation in entry.operations
-    )
+    text = ", ".join(f"`{operation}`" for operation in entry.operations)
     if entry.lacks:
         text += f". Not there yet: {entry.lacks}"
     if entry.leaves_out:
