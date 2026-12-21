@@ -13,6 +13,8 @@ in a list. That too is only checked when creating and renaming.
 
 from collections.abc import Iterable, Mapping
 
+from typing_extensions import override
+
 from ledfx.errors import Conflict, Invalid
 
 # Where a clash is reported: the name inside a config object (virtuals,
@@ -55,7 +57,7 @@ def ensure_unique_name(
     *,
     loc: tuple[str | int, ...] = NAME_IN_CONFIG,
 ) -> None:
-    """Raise Invalid when name is blank, and Conflict when a {kind} other
+    """Raise Invalid when name is blank, and NameInUse when a {kind} other
     than exclude_id is already called name.
 
     existing maps the id of each {kind} to its name. exclude_id is the one
@@ -72,7 +74,7 @@ def ensure_unique_name(
         raise Invalid(f"{_with_article(kind)} needs a name", loc=loc)
     for other_id, other_name in existing.items():
         if other_id != exclude_id and is_same_name(other_name, name):
-            raise name_in_use(kind, other_id, other_name, loc=loc)
+            raise NameInUse(kind, other_id, other_name, loc=loc)
 
 
 def _with_article(kind: str) -> str:
@@ -80,19 +82,37 @@ def _with_article(kind: str) -> str:
     return f"{article} {kind}"
 
 
-def name_in_use(
-    kind: str,
-    holder_id: str,
-    holder_name: str,
-    *,
-    loc: tuple[str | int, ...] = NAME_IN_CONFIG,
-) -> Conflict:
-    """The Conflict for a name the {kind} holder_id, called holder_name,
-    already has."""
-    return Conflict(
-        f'{_with_article(kind)} called "{holder_name}" already exists ({holder_id})',
-        loc=loc,
-    )
+class NameInUse(Conflict):
+    """A name that the {kind} holder_id, called holder_name, already has.
+
+    The detail, which v2 answers, is a sentence for people. str(), which v1
+    answers and the log shows, adds the holder's id to it."""
+
+    def __init__(
+        self,
+        kind: str,
+        holder_id: str,
+        holder_name: str,
+        *,
+        loc: tuple[str | int, ...] = NAME_IN_CONFIG,
+    ) -> None:
+        super().__init__(
+            f'{_with_article(kind)} called "{holder_name}" already exists', loc=loc
+        )
+        self.kind = kind
+        self.holder_id = holder_id
+        self.holder_name = holder_name
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.detail} ({self.holder_id})"
+
+    def __reduce__(self):
+        return (
+            type(self),
+            (self.kind, self.holder_id, self.holder_name),
+            self.__dict__,
+        )
 
 
 def first_free_name(name: str, taken: Iterable[str]) -> str:

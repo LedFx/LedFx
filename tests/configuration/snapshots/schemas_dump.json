@@ -150,7 +150,7 @@
     "samples": {
      "default": 24,
      "maximum": 100,
-     "minimum": 0,
+     "minimum": 1,
      "title": "Samples",
      "type": "integer"
     },
@@ -183,9 +183,10 @@
      ],
      "items": {
       "maximum": 15000,
-      "minimum": 0,
+      "minimum": 21,
       "type": "integer"
      },
+     "minItems": 3,
      "title": "Max Frequencies",
      "type": "array"
     },
@@ -238,7 +239,7 @@
     },
     "min_frequency": {
      "default": 20,
-     "maximum": 15000,
+     "maximum": 14999,
      "minimum": 20,
      "title": "Min Frequency",
      "type": "integer"
@@ -876,7 +877,7 @@
       },
       "min_frequency": {
        "default": 20,
-       "maximum": 15000,
+       "maximum": 14999,
        "minimum": 20,
        "title": "Min Frequency",
        "type": "integer"
@@ -898,7 +899,7 @@
       "samples": {
        "default": 24,
        "maximum": 100,
-       "minimum": 0,
+       "minimum": 1,
        "title": "Samples",
        "type": "integer"
       },
@@ -931,9 +932,10 @@
        ],
        "items": {
         "maximum": 15000,
-        "minimum": 0,
+        "minimum": 21,
         "type": "integer"
        },
+       "minItems": 3,
        "title": "Max Frequencies",
        "type": "array"
       },
@@ -1413,6 +1415,99 @@
      "title": "SilenceSceneConfig",
      "type": "object"
     },
+    "Venue": {
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "virtual_ids": {
+       "default": [],
+       "items": {
+        "type": "string",
+        "x-ledfx-enum-source": "virtuals"
+       },
+       "title": "Virtual Ids",
+       "type": "array"
+      },
+      "color_pads": {
+       "$ref": "#/$defs/VenueColorPads",
+       "default": {
+        "rows": 4,
+        "cols": 4,
+        "pads": []
+       },
+       "title": "Color Pads"
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "title": "Venue",
+     "type": "object"
+    },
+    "VenueColorPads": {
+     "additionalProperties": false,
+     "properties": {
+      "rows": {
+       "default": 4,
+       "maximum": 16,
+       "minimum": 1,
+       "title": "Rows",
+       "type": "integer"
+      },
+      "cols": {
+       "default": 4,
+       "maximum": 16,
+       "minimum": 1,
+       "title": "Cols",
+       "type": "integer"
+      },
+      "pads": {
+       "default": [],
+       "items": {
+        "$ref": "#/$defs/VenuePad"
+       },
+       "title": "Pads",
+       "type": "array"
+      }
+     },
+     "title": "VenueColorPads",
+     "type": "object"
+    },
+    "VenuePad": {
+     "additionalProperties": false,
+     "description": "A color-override pad: a solid color or a gradient string.",
+     "properties": {
+      "color": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Color"
+      },
+      "gradient": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Gradient"
+      }
+     },
+     "title": "VenuePad",
+     "type": "object"
+    },
     "VirtualConfig": {
      "additionalProperties": false,
      "properties": {
@@ -1807,7 +1902,7 @@
     },
     "port_s": {
      "default": 8443,
-     "title": "Port S",
+     "title": "HTTPS Port",
      "type": "integer"
     },
     "dev_mode": {
@@ -2094,6 +2189,14 @@
       }
      },
      "title": "Now Playing"
+    },
+    "venues": {
+     "additionalProperties": {
+      "$ref": "#/$defs/Venue"
+     },
+     "default": {},
+     "title": "Venues",
+     "type": "object"
     },
     "allowed_origins": {
      "default": [],

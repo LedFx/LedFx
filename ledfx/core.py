@@ -40,6 +40,7 @@ from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.preview import CoreDeviceFrames, PreviewSampler
 from ledfx.scenes import SceneManager
+from ledfx.settings import Settings
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.utils import (
@@ -49,6 +50,7 @@ from ledfx.utils import (
     get_sorted_physical_ips,
     init_image_cache,
 )
+from ledfx.venues import VenueManager
 from ledfx.virtuals import VirtualManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,8 +94,10 @@ class LedFxCore:
             backup_config_file(config_dir, "DELETE", move=True)
 
         self.config_store = ConfigStore.load(config_dir)
+        self.venues = VenueManager(self)
         if not self.config.instance_id:
             self.config.instance_id = str(uuid.uuid4())
+        self.settings = Settings(self)
         self.hosts = get_sorted_physical_ips()
         if clear_effects:
             _LOGGER.warning("Clearing active effects.")
@@ -184,12 +188,10 @@ class LedFxCore:
         Callback for audio-hotplug library when device changes detected.
 
         The audio service, which owns the source, refreshes the device list
-        and recovers the stream.
+        and recovers the stream. It fires AudioDeviceListChangedEvent once
+        the list is rescanned, which may be after this returns.
         """
         self.audio_service.handle_device_list_change()
-
-        # Fire LedFx event for any listeners (e.g., websocket notifications)
-        self.events.fire_event(AudioDeviceListChangedEvent())
 
         _LOGGER.info("Audio device list updated in response to system change")
 
@@ -652,6 +654,16 @@ class LedFxCore:
     def stop(self, exit_code: int) -> None:
         start_on_loop(self.loop, self.async_stop(exit_code))
 
+    async def _close_audio(self) -> None:
+        """Close the audio stream. The stop goes on, whatever happens here."""
+        try:
+            await self.audio_service.close()
+        except asyncio.CancelledError:
+            # The stream still closes on its own thread.
+            _LOGGER.debug("Stopped waiting for the audio stream to close")
+        except Exception:
+            _LOGGER.exception("Failed to close the audio stream on shutdown")
+
     async def _shut_down_executor(self) -> None:
         """Wait until the executor's work has finished and its threads have
         ended, with the loop still running: that work may itself be waiting
@@ -763,6 +775,7 @@ class LedFxCore:
                 self.config_store.flush_sync()
             except Exception:  # must not skip loop.stop() below
                 _LOGGER.exception("Failed to flush config on shutdown")
+            await self._close_audio()
             try:
                 await self._shut_down_executor()
             except asyncio.CancelledError:

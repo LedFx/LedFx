@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from ledfx.audio_service import AudioService
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
 from ledfx.signal_handlers import SignalHandler, restore_all
@@ -109,6 +110,7 @@ async def test_second_stop_does_not_shut_down_again() -> None:
     core.audio_device_monitor = None
     core._smtc_now_playing = None
     core._mpris_now_playing = None
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()

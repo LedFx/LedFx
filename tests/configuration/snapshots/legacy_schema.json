@@ -158,7 +158,7 @@
     },
     "port_s": {
      "type": "integer",
-     "title": "Port S",
+     "title": "HTTPS Port",
      "default": 8443
     },
     "dev_mode": {
@@ -335,6 +335,11 @@
     "now_playing": {
      "type": "dict",
      "title": "Now Playing",
+     "default": {}
+    },
+    "venues": {
+     "type": "dict",
+     "title": "Venues",
      "default": {}
     },
     "allowed_origins": {
@@ -890,6 +895,16 @@
       "title": "Udp Port",
       "description": "port",
       "default": 2100
+     },
+     "pixel_order": {
+      "type": "string",
+      "enum": [
+       "channel",
+       "position"
+      ],
+      "title": "Pixel Order",
+      "description": "Order of the zone's lights as pixels. 'position' sorts them left to right by the positions set in the Hue app (ties are broken by depth, then height). 'channel' follows the order the lights were added to the Entertainment area",
+      "default": "position"
      }
     },
     "required": [
@@ -10775,7 +10790,7 @@
      "topic": {
       "type": "string",
       "title": "Topic",
-      "description": "Description of this integration",
+      "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
       "default": ""
      },
      "ip_address": {
@@ -10956,7 +10971,7 @@
     "min_frequency": {
      "type": "integer",
      "minimum": 20,
-     "maximum": 15000,
+     "maximum": 14999,
      "title": "Min Frequency",
      "default": 20
     },
@@ -10980,7 +10995,7 @@
    "properties": {
     "samples": {
      "type": "integer",
-     "minimum": 0,
+     "minimum": 1,
      "maximum": 100,
      "title": "Samples",
      "default": 24
@@ -11011,7 +11026,7 @@
      "validators": [
       {
        "type": "integer",
-       "minimum": 0,
+       "minimum": 21,
        "maximum": 15000
       }
      ],

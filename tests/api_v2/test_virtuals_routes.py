@@ -80,9 +80,10 @@ async def test_a_name_in_use_is_a_409(v2_client: Client) -> None:
     before = core.config.model_dump()
     resp = await v2_client.post(V, json={"config": {"name": "MIRROR"}})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == 'A virtual called "Mirror" already exists (mirror)'
+    assert body["detail"] == 'A virtual called "Mirror" already exists'
     resp = await v2_client.patch(f"{V}/mirror", json={"config": {"name": "empty"}})
-    await expect_problem(resp, 409, "conflict")
+    body = await expect_problem(resp, 409, "conflict")
+    assert body["detail"] == 'A virtual called "Empty" already exists'
     assert core.config.model_dump() == before
 
 
@@ -561,6 +562,28 @@ async def test_delete_a_devices_virtual_removes_its_device_and_scene_entry(
     assert (await v2_client.delete(f"{V}/matrix")).status == 204
     assert core.devices.get("matrix") is None
     assert list(core.config.scenes["s"].virtuals) == ["mirror"]
+
+
+async def test_a_segment_on_a_missing_device_is_shown_and_kept(
+    v2_client: Client,
+) -> None:
+    """A PATCH may send it back unchanged, or leave it out to remove it."""
+    core = core_of(v2_client)
+    stored: list[list[object]] = [["strip", 0, 4, False], ["ghost", 0, 9, True]]
+    add_virtual(core, "room", "Room", stored)
+    room = f"{V}/room"
+    strip = {**_segment("strip", 0, 4), "invert": False}
+    ghost = {**_segment("ghost", 0, 9), "invert": True}
+    body = await (await v2_client.get(room)).json()
+    assert body["segments"] == [strip, ghost]
+    assert body["pixel_count"] == 15
+    resp = await v2_client.patch(room, json={"segments": [ghost, strip]})
+    assert (await resp.json())["segments"] == [ghost, strip]
+    resp = await v2_client.patch(room, json={"segments": [{**ghost, "end": 8}]})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "segments", 0, "device_id"]
+    resp = await v2_client.patch(room, json={"segments": [strip]})
+    assert (await resp.json())["segments"] == [strip]
 
 
 async def test_the_patch_schema_requires_whole_segments(v2_client: Client) -> None:

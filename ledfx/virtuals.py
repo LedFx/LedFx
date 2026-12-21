@@ -11,7 +11,15 @@ import numpy as np
 from pydantic import ValidationError
 
 from ledfx import now_playing_references
-from ledfx.color import build_gradient_config, parse_color, validate_color
+from ledfx.color import (
+    RGB,
+    Gradient,
+    build_gradient_config,
+    parse_color,
+    parse_gradient,
+    validate_color,
+    validate_color_or_gradient,
+)
 from ledfx.configuration.fields import (
     DeviceIdStr,
     EnumSource,
@@ -50,6 +58,8 @@ from ledfx.events import (
     EffectSetEvent,
     Event,
     GlobalPauseEvent,
+    Resource,
+    ResourceChangedEvent,
     VirtualConfigUpdateEvent,
     VirtualPauseEvent,
     VirtualRemovedEvent,
@@ -221,6 +231,45 @@ def repaired_config(config: VirtualConfig) -> VirtualConfig:
     return config
 
 
+def _apply_gradient_override(
+    frame: np.ndarray, lut: np.ndarray, lut_size: int
+) -> np.ndarray:
+    """Recolour *frame* using a gradient LUT indexed by per-pixel hue.
+
+    The effect's per-pixel **brightness** (HSV value = max RGB channel) is
+    preserved so beats, scrolls, and animations continue to show motion.
+    The *hue* of each pixel is used to select which gradient colour to use,
+    so a scrolling rainbow remaps cleanly to the override gradient palette.
+
+    Args:
+        frame:    N×3 float array (0–255), the assembled effect output.
+        lut:      L×3 float array (0–255), pre-sampled gradient at L positions.
+        lut_size: number of LUT entries (L).
+
+    Returns:
+        N×3 float array with gradient colours scaled by the effect's brightness.
+    """
+    f = frame / 255.0  # (N, 3) in [0, 1]
+    r, g, b = f[:, 0], f[:, 1], f[:, 2]
+    maxc = np.maximum(np.maximum(r, g), b)  # HSV value (brightness)
+    minc = np.minimum(np.minimum(r, g), b)
+    diff = maxc - minc
+
+    hue = np.zeros(len(frame), dtype=float)
+    chromatic = diff > 1e-6
+    mr = chromatic & (r == maxc)
+    mg = chromatic & (g == maxc) & ~mr
+    mb = chromatic & (b == maxc) & ~mr & ~mg
+    hue[mr] = ((g[mr] - b[mr]) / diff[mr]) % 6
+    hue[mg] = (b[mg] - r[mg]) / diff[mg] + 2
+    hue[mb] = (r[mb] - g[mb]) / diff[mb] + 4
+    hue /= 6.0  # normalise to [0, 1]
+
+    indices = np.clip((hue * (lut_size - 1)).astype(int), 0, lut_size - 1)
+    # Scale gradient colour by the effect's per-pixel brightness
+    return lut[indices] * maxc[:, np.newaxis]
+
+
 class Virtual:
     # Set by VirtualManager.create.
     is_device: str | Literal[False] = False
@@ -271,6 +320,13 @@ class Virtual:
         # Precompiled device remap structure for fast pixel mapping
         # Maps virtual indices to device indices per device
         self._device_remap: dict = {}
+
+        # Color override: when set, overpaints assembled_frame before flush.
+        # Effects keep running in the background; override is instant on/off.
+        self._color_override: str | None = None
+        self._color_override_frame: np.ndarray | None = None
+        # For gradient overrides: 1024-entry LUT sampled by per-pixel hue.
+        self._color_override_lut: np.ndarray | None = None
 
         self._debug_flush_total = 0.0
         self._debug_last_report = time.perf_counter()
@@ -331,12 +387,17 @@ class Virtual:
         )
         if problem is None:
             return segment
-        if problem[0] == "device_id":
-            msg = f"Invalid device id: {device_id}"
-            _LOGGER.warning(msg)
-            raise ValueError(msg)
-
         device = self._ledfx.devices.get(device_id)
+        if device is None:
+            # Kept as it is, so that the other segments keep their pixels of
+            # the effect, and nothing is lost if the device comes back.
+            _LOGGER.warning(
+                "Virtual '%s': its segment on %s lights nothing, as there is no "
+                "such device",
+                self.name,
+                device_id,
+            )
+            return segment
         _LOGGER.warning(
             "Invalid segment pixels in Virtual '%s': segment('%s' (%s, %s)) valid pixels between (0, %s)",
             self.name,
@@ -376,6 +437,9 @@ class Virtual:
             self._active_effect._deactivate()
             if self.pixel_count > 0:
                 self._active_effect.activate(self)
+        # Grouping changes the frame size, so rebuild any active override.
+        if self._color_override is not None:
+            self._apply_color_override_to_effect()
 
     def update_segments(self, segments_config):
         """
@@ -400,10 +464,11 @@ class Virtual:
                 for item in segments_config
             ]
             _segments = [self.validate_segment(s) for s in segments_config]
+            changed = _segments != self._segments
 
             _pixel_count = self.pixel_count
 
-            if _segments != self._segments:
+            if changed:
                 if self._active:
                     self.deactivate_segments()
                     # try to register this new set of segments
@@ -451,6 +516,9 @@ class Virtual:
                         # The VirtualManager turns off devices only the new
                         # segments activated (check_and_deactivate_devices).
                         raise
+                    # Rebuild override frame if pixel count changed
+                    if self._color_override is not None:
+                        self._apply_color_override_to_effect()
 
                 mode = self._config.transition_mode
                 self.frame_transitions = self.transitions[mode]
@@ -464,6 +532,10 @@ class Virtual:
                 self.id,
                 len(self._segments),
                 self.pixel_count,
+            )
+        if changed:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, self.id)
             )
 
     def _compile_device_remap(self):
@@ -606,6 +678,9 @@ class Virtual:
                 )
                 return
             self._active_effect.activate(self)
+            # Re-apply any active colour override to the new effect
+            if self._color_override is not None:
+                self._apply_color_override_to_effect()
             self._ledfx.events.fire_event(
                 EffectSetEvent(
                     self._active_effect.name,
@@ -745,6 +820,118 @@ class Virtual:
         self.flush(self.assembled_frame)
         self._fire_update_event()
 
+    _GRADIENT_LUT_SIZE = 1024
+
+    def _build_override_frame(self):
+        """Build override data from the stored color/gradient string.
+
+        Returns:
+            (spatial_frame, gradient_lut) where:
+            - spatial_frame: N×3 float array, gradient sampled at pixel positions.
+              Used for solid colors, and as the static "preview" for gradients.
+            - gradient_lut: 1024×3 float array sampled uniformly 0→1, or None for
+              solid colors. Used at render time: per-pixel hue → LUT index → color.
+        """
+        # Frames are assembled at the grouped size, so match it here.
+        n = self.effective_pixel_count
+        if self._color_override is None or not n:
+            return None, None
+
+        parsed = parse_gradient(self._valid_color_override())
+
+        if isinstance(parsed, RGB):
+            spatial = np.tile([parsed.red, parsed.green, parsed.blue], (n, 1)).astype(
+                float
+            )
+            return spatial, None  # solid colour: no LUT needed
+
+        # Gradient: build spatial frame (for static pad preview) + LUT
+        def _sample_hex(gradient: Gradient, pos: float) -> tuple[int, int, int]:
+            hex_c = gradient.sample(pos)
+            return (
+                int(hex_c[1:3], 16),
+                int(hex_c[3:5], 16),
+                int(hex_c[5:7], 16),
+            )
+
+        spatial = np.empty((n, 3), dtype=float)
+        for i in range(n):
+            r, g, b = _sample_hex(parsed, i / max(n - 1, 1))
+            spatial[i] = [r, g, b]
+
+        lut_size = self._GRADIENT_LUT_SIZE
+        lut = np.empty((lut_size, 3), dtype=float)
+        for i in range(lut_size):
+            r, g, b = _sample_hex(parsed, i / (lut_size - 1))
+            lut[i] = [r, g, b]
+
+        return spatial, lut
+
+    def _valid_color_override(self) -> str:
+        """The override, or white if it does not parse or is a gradient with
+        no colours (same for every effect)."""
+        override = self._color_override or ""
+        try:
+            validate_color_or_gradient(override)
+        except ValueError:
+            _LOGGER.warning(
+                "Virtual %s: invalid color override '%s', using white",
+                self.id,
+                override,
+            )
+            return "#ffffff"
+        return override
+
+    def _apply_color_override_to_effect(self):
+        """Internal: route override to the effect or to post-processing.
+
+        Called (inside self.lock) whenever the override is activated or the
+        pixel count changes while an override is active.
+        """
+        from ledfx.effects.gradient import GradientEffect
+
+        if self._color_override is None:
+            return
+
+        if isinstance(self._active_effect, GradientEffect):
+            # The effect handles colour natively — inject the override gradient
+            # so animations (roll, modulation, etc.) continue unaffected.
+            self._active_effect.set_gradient_override(self._valid_color_override())
+            # No post-processing needed
+            self._color_override_frame = None
+            self._color_override_lut = None
+        else:
+            # Fallback: post-process the assembled frame for effects that don't
+            # expose a gradient config (e.g. Energy, custom solid-colour effects).
+            self._color_override_frame, self._color_override_lut = (
+                self._build_override_frame()
+            )
+
+    def set_color_override(self, color_or_gradient: str):
+        """Activate a persistent colour override on this virtual.
+
+        For GradientEffect-based effects the override is injected directly into
+        the effect's gradient curve, so all animations continue in the new
+        colours (identical to changing the effect's colour via the UI).
+
+        For other effects the assembled frame is post-processed each cycle
+        using a luminance-preserving tint.
+        """
+        with self.lock:
+            self._color_override = color_or_gradient
+            self._apply_color_override_to_effect()
+
+    def clear_color_override(self):
+        """Remove the colour override; the running effect is immediately visible again."""
+        from ledfx.effects.gradient import GradientEffect
+
+        with self.lock:
+            self._color_override = None
+            self._color_override_frame = None
+            self._color_override_lut = None
+            if isinstance(self._active_effect, GradientEffect):
+                self._active_effect.clear_gradient_override()
+
     def _fire_update_event(self, frame=None):
         if frame is None:
             frame = self.assembled_frame
@@ -821,6 +1008,25 @@ class Virtual:
                         # )
                         self.assembled_frame = self.assemble_frame()
                         if self.assembled_frame is not None and not self._paused:
+                            # Apply color override as a gel/tint keeping the effect's animation.
+                            if self._color_override_lut is not None:
+                                # Gradient override: map each pixel's hue to the gradient LUT,
+                                # preserving the effect's per-pixel brightness (animation).
+                                self.assembled_frame = _apply_gradient_override(
+                                    self.assembled_frame,
+                                    self._color_override_lut,
+                                    self._GRADIENT_LUT_SIZE,
+                                )
+                            elif self._color_override_frame is not None:
+                                # Solid colour override: tint by per-pixel luminance so the
+                                # effect's brightness pattern (beats, pulses) is preserved.
+                                luminance = (
+                                    np.max(self.assembled_frame, axis=1, keepdims=True)
+                                    / 255.0
+                                )
+                                self.assembled_frame = (
+                                    self._color_override_frame * luminance
+                                )
                             if not self._config.preview_only:
                                 # self._ledfx.thread_executor.submit(self.flush)
                                 # await self._ledfx.loop.run_in_executor(
@@ -1436,13 +1642,18 @@ class Virtual:
         """Run this transition, at runtime and in the stored entry; nothing
         else in the config changes. The VirtualManager shares one virtual's
         transition this way (global_transitions), and puts one back."""
+        old = self._config
         self.frame_transitions = self.transitions[transition_mode]
         self._config = replace_model(
-            self._config,
+            old,
             transition_mode=transition_mode,
             transition_time=transition_time,
         )
         self._sync_entry()
+        if self._config != old:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, self.id)
+            )
 
     @cached_property
     def effective_pixel_count(self):
@@ -2069,13 +2280,14 @@ class VirtualManager:
         """Replace the segments.
 
         Raises Invalid (loc body.segments.<i>.<field>) for a segment that
-        names an unknown device or pixels outside it, for gaps that take too
-        many pixels (see _check_segments), or when the new set cannot be
-        activated; nothing changes then.
+        names an unknown device (but one the virtual has already may stay) or
+        pixels outside it, for gaps that take too many pixels (see
+        _check_segments), or when the new set cannot be activated; nothing
+        changes then.
         """
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
-        self._check_segments(segments)
+        self._check_segments(segments, virtual.segments)
         self._apply_segments(virtual, segments)
         self._ledfx.config_store.request_save()
         return virtual
@@ -2134,7 +2346,7 @@ class VirtualManager:
         old_config = virtual.config
         # Every request input is checked before the first change.
         if changes.segments is not None:
-            self._check_segments(changes.segments)
+            self._check_segments(changes.segments, virtual.segments)
         if changes.config is not None:
             self._check_config(changes.config, old_config)
             self.check_name(changes.config.name, renamed=virtual)
@@ -2289,25 +2501,30 @@ class VirtualManager:
             entry = virtual.entry
             if entry is not None:
                 entry.part_of = None
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+            )
         self._ledfx.devices.destroy(device_id)
         config = self._ledfx.config
         config.devices = [entry for entry in config.devices if entry.id != device_id]
 
     def fit_to_device(self, device_id: DeviceIdStr) -> None:
         """Fit the virtuals on a device to its config, as a reload would. The
-        DeviceGeometryChangedEvent listener calls this after the device's
-        config changes.
+        DeviceGeometryChangedEvent listener calls this after the device is
+        added (virtuals may have segments on it from when it was missing) or
+        its config changes.
 
         The device's own virtual spans the whole device again and reads its
         refresh rate again. Another virtual's segments past the device's end
         are clamped to it (Virtual.update_segments); a running virtual the
         clamp would put on another running virtual's pixels pauses, and so
         do the virtuals in the way of a running own virtual taking the
-        whole device (_making_way_for). Each
-        active virtual on the device registers its segments again, as the
-        device may have rebuilt its output. Saves when segments changed; like the device's
-        own config change it runs in safe mode, where the save is not
-        written. Does nothing for a device removed meanwhile.
+        whole device (_making_way_for). Each active virtual on the device
+        registers its segments again, as the device may be new or have
+        rebuilt its output: at once, so that the next virtual is checked
+        against them. Saves when segments changed; like the device's own
+        config change it runs in safe mode, where the save is not written.
+        Does nothing for a device removed meanwhile.
 
         It reads the device's pixel count when it runs: the event that asked
         for it was fired earlier, and the device may have changed again since.
@@ -2327,21 +2544,19 @@ class VirtualManager:
                         segments_changed = True
                 virtual.invalidate_cached_props()
             elif self._uses_device(virtual, device.id):
+                # The device may be new, and missing until now.
+                virtual.invalidate_cached_props()
+                virtual._compile_device_remap()
                 # Clamped once, for both the overlap check and the refit, so
                 # each clamp is logged once.
-                try:
-                    clamped_segments = [
-                        virtual.validate_segment(segment)
-                        for segment in virtual.segments
-                    ]
-                except ValueError as err:
-                    self._log_kept_segments(virtual, err)
-                    continue
+                clamped_segments = [
+                    virtual.validate_segment(segment) for segment in virtual.segments
+                ]
                 if virtual.active and self._pushed_onto_running_pixels(
                     virtual, device, clamped_segments
                 ):
                     _LOGGER.info(
-                        "Virtual %s paused: device %s shrank, and its pixels "
+                        "Virtual %s paused: fitted to device %s, its pixels "
                         "would overlap another running virtual's",
                         virtual.id,
                         device.id,
@@ -2349,7 +2564,6 @@ class VirtualManager:
                     virtual.active = False
                 if self._refit_segments(virtual, clamped_segments):
                     segments_changed = True
-        for virtual in list(self.values()):
             if virtual.active and self._uses_device(virtual, device.id):
                 virtual.deactivate_segments()
                 virtual.activate_segments(virtual.segments)
@@ -2510,12 +2724,13 @@ class VirtualManager:
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
 
     def _forget_references(self, virtual_id: VirtualIdStr) -> None:
-        """Drop a deleted virtual from all that names it: the scenes, the
-        now-playing settings, and the effects of the other virtuals. An
+        """Drop a deleted virtual from all that names it: the scenes, its
+        venue, the now-playing settings, and the effects of the other virtuals. An
         effect setting that names it takes its default, in the running
         effect, the stored ones and the one a temporary effect brings back.
         User presets keep it. The caller saves."""
         self._ledfx.scenes.forget_virtual(virtual_id)
+        self._ledfx.venues.cleanup_virtual(virtual_id)
         now_playing_references.forget_virtual(self._ledfx, virtual_id)
         self._temporary_effects.forget_virtual(virtual_id)
         for virtual in self.values():
@@ -2529,11 +2744,16 @@ class VirtualManager:
         stored = list(entry.effects.items())
         if entry.effect is not None:
             stored.append((entry.effect.type, entry.effect))
+        changed = False
         for effect_type, effect in stored:
-            effect.config.update(
-                self._ledfx.effects.stored_settings_without_virtual(
-                    effect_type, effect.config, deleted_id
-                )
+            changes = self._ledfx.effects.stored_settings_without_virtual(
+                effect_type, effect.config, deleted_id
+            )
+            effect.config.update(changes)
+            changed = changed or bool(changes)
+        if changed:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, entry.id)
             )
 
     def check_name(self, name: str, renamed: Virtual | None = None) -> None:
@@ -2640,16 +2860,25 @@ class VirtualManager:
                 continue
             virtual.take_transition(config.transition_mode, config.transition_time)
 
-    def _check_segments(self, segments: list[Segment]) -> None:
+    def _check_segments(
+        self, segments: list[Segment], current: Sequence[Sequence[object]] = ()
+    ) -> None:
         """Invalid for a segment on an unknown device or outside its pixels
         (see segment_problem), and for a gap that ends before it starts or
-        takes the virtual's gaps past MAX_GAP_PIXELS."""
+        takes the virtual's gaps past MAX_GAP_PIXELS. One of the virtual's
+        current segments may stay as it is when its device is missing."""
         devices = self._ledfx.devices
+        may_stay = [
+            segment for segment in current if devices.get(str(segment[0])) is None
+        ]
         gap_pixels = 0
         for index, segment in enumerate(segments):
             problem = segment_problem(
                 devices, segment.device_id, segment.start, segment.end
             )
+            if list(segment) in may_stay:
+                may_stay.remove(list(segment))
+                problem = None
             if is_gap(devices, segment.device_id):
                 gap_pixels += segment.end - segment.start + 1
                 if segment.start > segment.end:
@@ -2934,6 +3163,9 @@ class VirtualManager:
         if entry is not None:
             entry.effects.pop(type_id, None)
         self._ledfx.config_store.request_save()
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+        )
 
     def fire_fallback(self, virtual_id: VirtualIdStr) -> None:
         """End a temporary effect now (runtime only, allowed in safe mode)."""
@@ -3438,7 +3670,8 @@ class VirtualManager:
         for virtual in self.values():
             if virtual.active:
                 for device_id, _, _, _ in virtual.segments:
-                    active_devices.add(device_id)
+                    if self._ledfx.devices.get(device_id) is not None:
+                        active_devices.add(device_id)
 
         for device in self._ledfx.devices.values():
             if device.id not in active_devices and device.is_active():

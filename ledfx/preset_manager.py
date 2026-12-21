@@ -8,9 +8,9 @@ from ledfx.configuration.presets import PresetCategory, resolve_preset
 from ledfx.errors import NotFound, ensure_writable
 from ledfx.names import (
     NAME_IN_BODY,
+    NameInUse,
     ensure_unique_name,
     keeps_its_name,
-    name_in_use,
 )
 from ledfx.now_playing_references import forget_preset
 from ledfx.utils import generate_id
@@ -72,7 +72,7 @@ class PresetManager:
                 "preset", name, self._names(effect_type), loc=NAME_IN_BODY
             )
             if held is not None:
-                raise name_in_use("preset", preset_id, held.name, loc=NAME_IN_BODY)
+                raise NameInUse("preset", preset_id, held.name, loc=NAME_IN_BODY)
         self._user_presets.setdefault(effect_type, {})[preset_id] = preset
         self._save()
         return preset_id

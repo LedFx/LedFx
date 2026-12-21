@@ -1,5 +1,6 @@
 import json
 import pathlib
+from collections.abc import Callable
 from typing import Annotated, Literal
 
 import pytest
@@ -21,7 +22,7 @@ from ledfx.configuration.fields import (
     IPv4,
     coerce,
 )
-from ledfx.configuration.models import LedFxModel
+from ledfx.configuration.models import LedFxConfig, LedFxModel
 from ledfx.configuration.schema import export_schema, legacy_schema
 
 
@@ -180,6 +181,17 @@ def test_legacy_default_factory() -> None:
     assert legacy_schema(Fac)["properties"]["items"]["default"] == []
 
 
+@pytest.mark.parametrize("schema_of", [export_schema, legacy_schema])
+def test_the_https_port_says_so(
+    schema_of: Callable[[type[BaseModel]], dict[str, object]],
+) -> None:
+    """Made from its key alone, the title was "Port S"."""
+    properties = schema_of(LedFxConfig)["properties"]
+    assert isinstance(properties, dict)
+    assert properties["port_s"]["title"] == "HTTPS Port"
+    assert properties["port"]["title"] == "Port"
+
+
 def test_legacy_multi_type_union_raises() -> None:
     class U(LedFxModel):
         v: int | str = 1
@@ -319,7 +331,12 @@ INSTANCE_ID_FIELDS = {
     ("core", "$defs", "DevicePart", "properties", "device_id"): "devices",
     **{
         ("core", "$defs", model, "properties", "virtual_ids", "items"): "virtuals"
-        for model in ("NowPlayingGradient", "NowPlayingTrackText", "NowPlayingAlbumArt")
+        for model in (
+            "NowPlayingGradient",
+            "NowPlayingTrackText",
+            "NowPlayingAlbumArt",
+            "Venue",
+        )
     },
     ("effects", "radial", "properties", "source_virtual"): "virtuals",
     **{
@@ -477,6 +494,7 @@ NOT_READ_ONLY = {
         "wled_preferences",
         "sendspin_servers",
         "now_playing",
+        "venues",
         "image_cache",
         "silence_scene",
     )
@@ -494,7 +512,7 @@ def _scalar(prop: dict[str, object]) -> bool:
 
 
 def test_read_only_follows_permitted_keys() -> None:
-    from ledfx.api.utils import PERMITTED_KEYS
+    from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 
     out = json.loads(_served())
     unmarked = set()

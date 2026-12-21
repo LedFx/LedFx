@@ -10,6 +10,7 @@ from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.api.scenes import ScenesEndpoint
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
+from ledfx.configuration.models import LedFxConfig
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.spotify import Spotify
 from ledfx.scenes import SceneManager
@@ -164,7 +165,7 @@ async def test_an_older_release_refuses_an_export_of_this_one(
     exported = await _full_export(endpoint)
     ledfx.config_store.replace = AsyncMock()
     monkeypatch.setattr(
-        "ledfx.api.config.CURRENT_SCHEMA_VERSION", CURRENT_SCHEMA_VERSION - 1
+        "ledfx.settings.CURRENT_SCHEMA_VERSION", CURRENT_SCHEMA_VERSION - 1
     )
 
     response = await endpoint.post(_request("POST", exported))
@@ -204,12 +205,76 @@ async def test_put_rolls_back_every_field_when_a_runtime_update_fails() -> None:
     ledfx.events.fire_event.side_effect = RuntimeError("listener failed")
     response = await endpoint.put(
         _request(
-            "PUT", {"global_brightness": 0.5, "melbanks": {"max_frequencies": [8000]}}
+            "PUT",
+            {
+                "global_brightness": 0.5,
+                "melbanks": {"max_frequencies": [500, 2000, 8000]},
+            },
         )
     )
     assert response.status == 500
     assert ledfx.config == before
     ledfx.config_store.request_save.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("patch", "loc", "message"),
+    [
+        (
+            {"melbank_collection": [{"id": "m", "config": {}}]},
+            ["melbank_collection"],
+            "3 or more melbanks",
+        ),
+        (
+            {"melbanks": {"max_frequencies": [500]}},
+            ["max_frequencies"],
+            "at least 3 items",
+        ),
+        (
+            {"melbanks": {"max_frequencies": [20, 2000, 15000]}},
+            ["max_frequencies", 0],
+            "greater than or equal to 21",
+        ),
+        ({"melbanks": {"samples": 0}}, ["samples"], "greater than or equal to 1"),
+        (
+            {
+                "melbank_collection": [
+                    {"id": "m", "config": {}},
+                    {"id": "n", "config": {}},
+                    {"id": "o", "config": {"min_frequency": 500, "max_frequency": 400}},
+                ]
+            },
+            ["melbank_collection", 2, "config", "max_frequency"],
+            "above min_frequency (500)",
+        ),
+    ],
+)
+async def test_put_refuses_melbank_settings_that_would_stop_the_audio(
+    patch: dict[str, object], loc: list[str | int], message: str
+) -> None:
+    endpoint, ledfx = _endpoint()
+    before = ledfx.config.model_copy(deep=True)
+
+    response = await endpoint.put(_request("PUT", {"global_brightness": 0.5, **patch}))
+
+    error = json.loads(response.text or "")["errors"][0]
+    assert response.status == 400
+    assert error["loc"] == loc
+    assert message in error["msg"]
+    assert ledfx.config == before
+    ledfx.config_store.request_save.assert_not_called()
+
+
+async def test_an_import_takes_the_defaults_for_such_melbank_settings() -> None:
+    endpoint, ledfx = _endpoint()
+    raw = {"melbanks": {"max_frequencies": [500]}, "global_brightness": 0.5}
+
+    response = await endpoint.post(_request("POST", raw))
+
+    assert response.status == 200
+    imported = ledfx.config_store.replace.call_args.args[0]
+    assert imported.melbanks == LedFxConfig().melbanks
+    assert imported.global_brightness == 0.5
 
 
 async def test_scene_rename_reports_the_old_name() -> None:
