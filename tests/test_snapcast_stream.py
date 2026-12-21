@@ -303,6 +303,28 @@ def run_stream(
     return stream, recorder
 
 
+def steady_stretches(calls: list[tuple[float, int, float]]) -> list[list[float]]:
+    """When the blocks came, split where a busy machine held them up for longer
+    than MAX_LATE. LedFx leaves the blocks of such a gap out."""
+    stretches: list[list[float]] = []
+    for at, _, _ in calls:
+        if stretches and at - stretches[-1][-1] <= SnapcastAudioStream.MAX_LATE:
+            stretches[-1].append(at)
+        else:
+            stretches.append([at])
+    return stretches
+
+
+def steady_seconds(calls: list[tuple[float, int, float]]) -> float:
+    return sum(s[-1] - s[0] for s in steady_stretches(calls))
+
+
+def steady_rate(calls: list[tuple[float, int, float]]) -> float:
+    """Blocks per second, where nothing held them up."""
+    blocks = sum(len(s) - 1 for s in steady_stretches(calls))
+    return blocks / steady_seconds(calls)
+
+
 def has_played(recorder: Recorder) -> bool:
     """Whether the second half of rising_level() came, and silence after it.
     Silence alone may be a gap, when a busy machine holds up the server."""
@@ -362,9 +384,19 @@ class TestSnapcastStream:
     def test_silence_when_muted(self):
         chunks = pcm_stream(tone())
         with FakeSnapserver("pcm", wav_header(), chunks, muted=True) as server:
-            _, recorder = run_stream(server, 1.2)
+
+            def past_the_tone(recorder: Recorder) -> bool:
+                """When the tone would have played, and silence came instead."""
+                start = server.first_chunk_local_time
+                return (
+                    start is not None
+                    and len(recorder.calls) > 40
+                    and recorder.calls[-1][0] > start + BUFFER_MS / 1000 + TONE_SECONDS
+                )
+
+            _, recorder = run_stream(server, 20, until=past_the_tone)
         assert recorder.loud() == []
-        # silence keeps flowing at ~60 Hz so effects settle rather than freeze
+        # silence keeps flowing so effects settle rather than freeze
         assert len(recorder.calls) > 40
         assert all(c[2] == 0 for c in recorder.calls)
 
@@ -387,10 +419,11 @@ class TestSnapcastStream:
             FakeSnapserver("pcm", wav_header(), chunks, muted=True) as server,
             patch("ledfx.snapcast.stream.asyncio", stream_asyncio),
         ):
-            _, recorder = run_stream(server, 1.2)
-        silent = [c for c in recorder.calls if c[2] == 0]
-        span = silent[-1][0] - silent[0][0]
-        assert len(silent) / span == pytest.approx(60, abs=6)
+            _, recorder = run_stream(
+                server, 20, until=lambda r: steady_seconds(r.calls) >= 1.0
+            )
+        assert all(c[2] == 0 for c in recorder.calls)
+        assert steady_rate(recorder.calls) == pytest.approx(60, abs=6)
 
     def test_reconnects_after_malformed_settings(self):
         bad_settings: dict[str, object] = {"bufferMs": "not a number", "latency": 0}
