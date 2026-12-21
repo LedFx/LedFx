@@ -196,6 +196,44 @@ async def test_a_deleted_dmx_input_leaves_its_lights(v2_client: Client) -> None:
     assert (await shown(v2_client, BIRD))["dmx_mapped"] is False
 
 
+async def test_a_mapping_that_is_added_tells_of_its_light(v2_client: Client) -> None:
+    desk(v2_client).add_mapping({**WASH, "virtual_id": "matrix"})
+    assert told(v2_client) == [("virtual", "matrix", "changed")]
+
+
+async def test_a_mapping_of_an_unknown_light_tells_of_nothing(
+    v2_client: Client,
+) -> None:
+    integration = desk(v2_client)
+    integration.add_mapping({**WASH, "virtual_id": "nosuch"})
+    integration.add_mapping(
+        {"type": "color", "channels": [1, 2, 3], "venue_id": "nowhere"}
+    )
+    integration.delete_mapping(2)
+    integration.delete_mapping(1)
+    assert told(v2_client) == []
+
+
+async def test_a_dmx_input_that_is_stopping_controls_nothing(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A virtual that leaves its venue meanwhile is told of too."""
+    integration = desk(v2_client)
+    integration.replace_mapping(
+        0, {"type": "color", "channels": [1, 2, 3], "venue_id": "stage"}
+    )
+    core = core_of(v2_client)
+
+    async def stopping() -> None:
+        core.venues.update("stage", virtual_ids=[])
+
+    monkeypatch.setattr(integration, "_active", True)
+    monkeypatch.setattr(integration, "deactivate_and_wait", stopping)
+    core.events.fire_event.reset_mock()
+    assert (await v2_client.delete(DESK)).status == 204
+    assert ("virtual", "dj bird", "changed") in told(v2_client)
+
+
 async def test_a_virtual_that_joins_a_controlled_venue_is_told_of(
     v2_client: Client,
 ) -> None:

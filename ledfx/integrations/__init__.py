@@ -190,6 +190,10 @@ class Integration(BaseRegistry):
         instance, after a delete or for one with other settings. Nothing by
         default."""
 
+    def on_removed(self) -> None:
+        """The manager has removed it, and it is about to stop. Nothing by
+        default."""
+
     async def on_delete(self) -> None:
         """Clean up what the integration left outside LedFx. The manager
         awaits it once the integration is deleted and stopped. Nothing by
@@ -476,6 +480,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         self._save_change(integration_id, "removed")
         if integration is None:
             return
+        integration.on_removed()
         if integration.active:
             await integration.deactivate_and_wait()
         await integration.on_delete()
