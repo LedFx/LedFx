@@ -119,8 +119,15 @@ when the dimmer strobes, so several of them don't flash in step.
 - LedFx releases only the overrides/washes **it** owns, so you can still
   control effects normally from the LedFx UI alongside DMX control. A pad that
   you press by hand stays on when the DMX button is let go.
+- To keep your lights for a moment without DMX, pause it: for everything, for
+  one venue or for one virtual. SoundSwitch stays connected. Pausing a venue
+  also clears its color pad; pausing a virtual leaves a pad that you pressed by
+  hand.
 - If a channel is already high when LedFx starts, it will **not** auto-fire;
-  LedFx waits for a fresh low&rarr;high edge.
+  LedFx waits for a fresh low&rarr;high edge. A mapping that you save or switch
+  on while its channel is high does fire at once.
+- LedFx keeps the pauses when it restarts. An older version of LedFx doesn't
+  know them: after going back to one, everything follows DMX again.
 - Art-Net has no password: anyone on your network can send it. If two machines
   send the same universe, LedFx follows the first one until it has been silent
   for 4 seconds, and says so in the log.

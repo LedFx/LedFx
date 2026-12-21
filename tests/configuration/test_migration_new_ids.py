@@ -745,6 +745,13 @@ def test_dmx_mappings_follow_their_virtual() -> None:
     ]
     assert migrated.removed_paths() == ["integrations.one.data[2].virtual_id"]
 
+    in_a_dict = {"mappings": [color], "paused": True}
+    migrated = Migrated(with_integration("dmx_input", copy.deepcopy(in_a_dict)))
+    assert migrated.config.integrations[0].data == {
+        **in_a_dict,
+        "mappings": [new_color],
+    }
+
 
 def test_home_assistant_gets_the_lights_to_remove() -> None:
     """One for each old id. What an earlier run listed stays listed."""

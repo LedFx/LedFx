@@ -1502,6 +1502,11 @@
        "title": "Virtual Ids",
        "type": "array"
       },
+      "paused": {
+       "default": false,
+       "title": "Paused",
+       "type": "boolean"
+      },
       "color_pads": {
        "$ref": "#/$defs/VenueColorPads",
        "default": {
@@ -1792,6 +1797,18 @@
        ],
        "default": null,
        "title": "Last Effect"
+      },
+      "dmx_paused": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Dmx Paused"
       }
      },
      "required": [

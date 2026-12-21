@@ -10,6 +10,7 @@ from ledfx.api.v1_compat import repaired_virtual_config
 from ledfx.api.virtual import make_virtual_response
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import VirtualConfig
+from ledfx.integrations.dmx_input import compute_dmx_mapped
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,8 +30,9 @@ class VirtualsEndpoint(RestEndpoint):
         virtuals: dict[str, object] = {}
         response: dict[str, object] = {"status": "success", "virtuals": virtuals}
         response["paused"] = self._ledfx.virtuals.paused
+        dmx_mapped_ids, _ = compute_dmx_mapped(self._ledfx)
         for virtual in self._ledfx.virtuals.values():
-            virtuals[virtual.id] = make_virtual_response(virtual)
+            virtuals[virtual.id] = make_virtual_response(virtual, dmx_mapped_ids)
 
         return web.json_response(data=response, status=200, dumps=dumps)
 

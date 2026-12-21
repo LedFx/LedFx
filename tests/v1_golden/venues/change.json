@@ -10,7 +10,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -24,7 +24,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Hall\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Hall\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -38,7 +38,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -50,7 +50,7 @@
       {}
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -73,7 +73,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"red\"}, {\"gradient\": \"linear-gradient(90deg, #00ff00 0%, #ff00ff 100%)\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"red\"}, {\"gradient\": \"linear-gradient(90deg, #00ff00 0%, #ff00ff 100%)\"}]}}}}"
   },
   {
     "overrides": {}
@@ -93,7 +93,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 2, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#7fff00\"}, {\"color\": \"#00feff\"}, {\"color\": \"#7f00ff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 2, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#7fff00\"}, {\"color\": \"#00feff\"}, {\"color\": \"#7f00ff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -113,7 +113,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{}]}}}}"
   },
   {
     "overrides": {}
@@ -129,7 +129,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"5\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}}}}"
   },
   {
     "overrides": {}
@@ -210,7 +210,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Yard\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Updated venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Yard\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}}}}"
   },
   {
     "overrides": {}

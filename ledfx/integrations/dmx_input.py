@@ -170,6 +170,8 @@ class _Mapping:
     failing: bool = False
     # trigger
     triggered: bool = False
+    # The paused virtuals that don't show the pad it pressed
+    left_out: set[str] = field(default_factory=set)
     # color: the colour that each virtual got from it, by virtual id
     colored: dict[str, str] = field(default_factory=dict)
     # fixture
@@ -363,6 +365,42 @@ def _channel(dmx: bytes, ch: int) -> int:
     return 0
 
 
+def compute_dmx_mapped(ledfx: "LedFxCore") -> tuple[set[str], set[str]]:
+    """Cross-reference every ``dmx_input`` integration's mappings to find
+    which virtuals and venues are currently targeted by DMX Input.
+
+    Used by the virtuals/venues REST endpoints to compute a ``dmx_mapped``
+    flag per item, so the frontend can only render pause controls where DMX
+    actually applies.
+
+    Returns:
+        (mapped_virtual_ids, mapped_venue_ids): a tuple of sets. A venue is
+        included if any mapping targets it directly by ``venue_id``, or if
+        it owns a virtual targeted directly by ``virtual_id``. A virtual is
+        included if any mapping targets it directly, or targets a venue it
+        belongs to.
+    """
+    mapped_virtual_ids: set[str] = set()
+    mapped_venue_ids: set[str] = set()
+
+    for integration in ledfx.integrations.values():
+        if isinstance(integration, DMXInput):
+            virtual_ids, venue_ids = integration.mapped_ids()
+            mapped_virtual_ids |= virtual_ids
+            mapped_venue_ids |= venue_ids
+
+    # Expand venue-targeted mappings to their member virtuals, and mark a
+    # venue as mapped if it owns a directly-targeted virtual.
+    for venue_id, cfg in ledfx.venues.list_venues().items():
+        virtual_ids = cfg.virtual_ids
+        if venue_id in mapped_venue_ids:
+            mapped_virtual_ids.update(virtual_ids)
+        elif mapped_virtual_ids.intersection(virtual_ids):
+            mapped_venue_ids.add(venue_id)
+
+    return mapped_virtual_ids, mapped_venue_ids
+
+
 class DMXInput(Integration):
     """Bridge incoming Art-Net DMX onto LedFx venue overrides and virtuals."""
 
@@ -428,6 +466,12 @@ class DMXInput(Integration):
         super().__init__(ledfx, config, active, data)
         self._ledfx = ledfx
         self._mappings: list[_Mapping] = []
+        # data is {"mappings": [...], "paused": bool}. The first version of this
+        # integration kept a bare list of mappings.
+        self._paused = False
+        if isinstance(data, dict):
+            self._paused = bool(data.get("paused", False))
+            data = data.get("mappings")
         if isinstance(data, list):
             self._mappings += [
                 self._from_config(m) for m in data if isinstance(m, dict)
@@ -450,13 +494,14 @@ class DMXInput(Integration):
 
     @property
     @override
-    def data(self) -> list[dict[str, object]]:
-        return self.get_mappings()
+    def data(self) -> dict[str, object]:
+        """Persisted state: mapping list plus the global pause flag."""
+        return {"mappings": self.get_mappings(), "paused": self._paused}
 
     @property
     @override
-    def stored_data(self) -> list[dict[str, object]]:
-        return self.get_mappings()
+    def stored_data(self) -> dict[str, object]:
+        return self.data
 
     def get_mappings(self) -> list[dict[str, object]]:
         """The mappings as the editor sent them."""
@@ -490,9 +535,47 @@ class DMXInput(Integration):
         """Remove a mapping, which lets go of its lights."""
         self._release_mapping(self._mappings.pop(index))
 
+    def mapped_ids(self) -> tuple[set[str], set[str]]:
+        """The virtuals and the venues that mappings name."""
+        virtual_ids: set[str] = set()
+        venue_ids: set[str] = set()
+        for mapping in self._mappings:
+            match mapping.settings:
+                case (
+                    ColorSettings(virtual_id=str(virtual_id))
+                    | FixtureSettings(virtual_id=str(virtual_id))
+                ) if virtual_id:
+                    virtual_ids.add(virtual_id)
+                case (
+                    TriggerSettings(venue_id=str(venue_id))
+                    | ColorSettings(venue_id=str(venue_id))
+                    | FixtureSettings(venue_id=str(venue_id))
+                ):
+                    venue_ids.add(venue_id)
+        return virtual_ids, venue_ids
+
     def get_live_dmx(self) -> dict[str, list[int]]:
         """Return the latest DMX values per universe (for monitor / learn UI)."""
         return {str(u): list(stream.dmx) for u, stream in self._streams.items()}
+
+    @property
+    def paused(self) -> bool:
+        return self._paused
+
+    def set_paused(self, paused: bool) -> None:
+        """Globally mute (or unmute) this integration's DMX takeover.
+
+        The Art-Net UDP listener keeps running and still replies to
+        ArtPoll (so SoundSwitch stays "connected") — pausing only stops
+        mapping dispatch. Pausing releases every mapping's currently owned
+        wash/color override/venue-trigger immediately, so all target
+        virtuals revert right away instead of waiting for the next
+        stale-stream timeout. Unpausing needs no special action: the next
+        DMX tick re-engages mappings naturally.
+        """
+        self._paused = paused
+        if paused:
+            self._release_all()
 
     # ------------------------------------------------------------------
     # Connection lifecycle
@@ -599,6 +682,11 @@ class DMXInput(Integration):
 
     def _process(self) -> None:
         """Apply the latest DMX with every mapping."""
+        # Global pause: the UDP listener and update loop keep running (so
+        # ArtPoll replies and DMX intake are unaffected and SoundSwitch
+        # stays "connected"), but no mapping is dispatched.
+        if self._paused:
+            return
         for mapping in self._mappings:
             try:
                 self._apply(mapping)
@@ -651,20 +739,48 @@ class DMXInput(Integration):
     ) -> None:
         if settings.venue_id is None or settings.pad_index is None:
             return
+        if self._ledfx.venues.is_paused(settings.venue_id):
+            self._release_pad(mapping, settings)
+            return
         value = _channel(dmx, settings.channels[0])
         if mapping.triggered:
             if value <= settings.off_threshold:
                 self._release_pad(mapping, settings)
+            else:
+                self._follow_pauses(mapping, settings.venue_id, settings.pad_index)
         elif value >= settings.on_threshold:
             mapping.triggered = True
+            members = self._members(settings.venue_id)
+            mapping.left_out = {v.id for v in members if v.is_dmx_paused()}
             try:
                 self._ledfx.venues.activate_override(
-                    settings.venue_id, settings.pad_index
+                    settings.venue_id, settings.pad_index, without=mapping.left_out
                 )
             except LedFxError as e:  # no such venue or pad
                 _LOGGER.warning("DMX Input: '%s' pressed no pad: %s", mapping.name, e)
                 return
             self._pad_owner[settings.venue_id] = mapping
+
+    def _follow_pauses(self, mapping: _Mapping, venue_id: str, pad_index: int) -> None:
+        """While the button is down: a virtual that is paused loses the pad's
+        colour, and has it again when it is not paused any more."""
+        venues = self._ledfx.venues
+        if (
+            self._pad_owner.get(venue_id) is not mapping
+            or venues.active_pad(venue_id) != pad_index
+        ):
+            return  # someone pressed another pad by hand
+        for virtual in self._members(venue_id):
+            shown = venues.shown_on(virtual.id)
+            if virtual.is_dmx_paused():
+                mapping.left_out.add(virtual.id)
+                # Also when a change to the venue has shown the pad again.
+                if shown is not None and virtual.color_override == shown:
+                    virtual.clear_color_override()
+            elif virtual.id in mapping.left_out:
+                mapping.left_out.discard(virtual.id)
+                if shown is not None:
+                    virtual.set_color_override(shown)
 
     def _apply_color(
         self, mapping: _Mapping, settings: ColorSettings, dmx: bytes
@@ -742,26 +858,41 @@ class DMXInput(Integration):
     # Helpers
     # ------------------------------------------------------------------
 
+    def _members(self, venue_id: str) -> list["Virtual"]:
+        """The virtuals of a venue."""
+        venue = self._ledfx.venues.list_venues().get(venue_id)
+        if venue is None:
+            return []
+        members = (self._ledfx.virtuals.get(v) for v in venue.virtual_ids)
+        return [virtual for virtual in members if virtual is not None]
+
     def _targets(
         self, settings: ColorSettings | FixtureSettings
     ) -> Iterator["Virtual"]:
         """Yield target virtuals for a color/fixture mapping.
 
         A mapping targets either a single ``virtual_id`` or every virtual in a
-        ``venue_id``.
+        ``venue_id``. A virtual that is paused, or in a venue that is paused,
+        is left out however it was targeted; what a mapping holds on it is then
+        released.
         """
         if settings.virtual_id:
-            virtual_ids = [settings.virtual_id]
-        elif settings.venue_id:
-            venue = self._ledfx.venues.list_venues().get(settings.venue_id)
-            if venue is None:
+            virtual = self._ledfx.virtuals.get(settings.virtual_id)
+            if virtual is None:
                 return
-            virtual_ids = list(venue.virtual_ids)
+            virtuals = [virtual]
+        elif settings.venue_id:
+            virtuals = self._members(settings.venue_id)
         else:
             return
-        for virtual_id in virtual_ids:
-            virtual = self._ledfx.virtuals.get(virtual_id)
-            if virtual is not None:
+        in_paused_venue = {
+            virtual_id
+            for venue in self._ledfx.venues.list_venues().values()
+            if venue.paused
+            for virtual_id in venue.virtual_ids
+        }
+        for virtual in virtuals:
+            if not virtual.is_dmx_paused() and virtual.id not in in_paused_venue:
                 yield virtual
 
     def _release_mapping(self, mapping: _Mapping) -> None:
@@ -790,7 +921,8 @@ class DMXInput(Integration):
         if virtual is None or virtual.color_override != color:
             return
         pad_shown = self._ledfx.venues.shown_on(virtual_id)
-        if pad_shown is None:
+        paused = any(virtual_id in m.left_out for m in self._pad_owner.values())
+        if pad_shown is None or paused:
             virtual.clear_color_override()
         else:
             virtual.set_color_override(pad_shown)
