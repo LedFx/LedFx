@@ -22,6 +22,7 @@ from ledfx.configuration.migrations.report import (
 )
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.errors import ensure_writable
+from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.fsutil import write_atomically
 
 if TYPE_CHECKING:
@@ -117,3 +118,6 @@ class MigrationReports:
             ensure_writable(self._ledfx)
             report_file.acknowledged = True
             self._ledfx.config_store.request_save()
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.MIGRATION_REPORT, None)
+            )

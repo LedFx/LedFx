@@ -8,7 +8,7 @@ import logging
 import os
 import time
 from enum import Enum
-from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict, TypeGuard
+from typing import TYPE_CHECKING, Literal, NamedTuple, NotRequired, TypedDict, TypeGuard
 
 from pydantic import ValidationError
 
@@ -19,6 +19,8 @@ from ledfx.events import (
     AudioSourceErrorEvent,
     BaseConfigUpdateEvent,
     Event,
+    Resource,
+    ResourceChangedEvent,
     SilenceSceneEnteredEvent,
     SilenceSceneExitedEvent,
 )
@@ -32,6 +34,9 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+# Between two beats of a drum it is silent too: the pages see sound at once, but
+# silence only once it holds.
+HOLDS_AFTER_SECONDS = 1.0
 
 SilenceSceneState = Literal[
     "normal",
@@ -42,6 +47,15 @@ SilenceSceneState = Literal[
     "startup_recovery",
     "recovery_failed",
 ]
+
+
+class ShownSilence(NamedTuple):
+    """What the pages see of it."""
+
+    state: SilenceSceneState
+    audio_silent: bool | None  # None until the audio was heard
+    reason: str | None  # what last changed audio_silent
+    recovery_pending: bool
 
 
 class StartupRecoveryOutcome(Enum):
@@ -90,6 +104,8 @@ class SilenceSceneController:
         self._last_reason: str | None = None
         self._last_reported_active: bool | None = None
         self._source_forced_silence = False
+        self._shown = self._now()
+        self._show_timer: asyncio.TimerHandle | None = None
 
         for event_type in (
             Event.EFFECT_SET,
@@ -114,14 +130,9 @@ class SilenceSceneController:
         return self._state
 
     @property
-    def audio_silent(self) -> bool | None:
-        """Whether the audio is silent, or None until it was heard."""
-        return self._silent
-
-    @property
-    def last_reason(self) -> str | None:
-        """What last changed audio_silent."""
-        return self._last_reason
+    def shown(self) -> ShownSilence:
+        """What the pages were last told of, and see when they read it."""
+        return self._shown
 
     @property
     def recovery_pending(self) -> bool:
@@ -159,6 +170,7 @@ class SilenceSceneController:
     def stop_monitoring(self) -> None:
         self._monitoring = False
         self._cancel_timer()
+        self._cancel_showing()
         self._release_audio_monitor()
 
     def _ensure_audio_monitor(self) -> None:
@@ -221,16 +233,22 @@ class SilenceSceneController:
         if not self._monitoring:
             return
         self._last_reason = reason
+        self._silent = None if active is None else not active
+        self._follow_activity(active)
+        if active:
+            self._show()
+        else:
+            self._show_once_it_holds()
+
+    def _follow_activity(self, active: bool | None) -> None:
+        """Start or end the silence scene, or its wait."""
         if self._recovery_failed:
-            self._silent = None if active is None else not active
             return
         if active is None:
-            self._silent = None
             self._cancel_timer()
             if self._state == "silence_pending":
                 self._set_state("normal")
             return
-        self._silent = not active
 
         if self._journal is not None:
             self._cancel_timer()
@@ -740,12 +758,40 @@ class SilenceSceneController:
             self._timer.cancel()
             self._timer = None
 
+    def _now(self) -> ShownSilence:
+        return ShownSilence(
+            state=self._state,
+            audio_silent=self._silent,
+            reason=self._last_reason,
+            recovery_pending=self.recovery_pending,
+        )
+
+    def _show(self) -> None:
+        """Show the pages how it is now, and tell them if that is new."""
+        self._cancel_showing()
+        now = self._now()
+        if now == self._shown:
+            return
+        self._shown = now
+        self._ledfx.events.fire_event(ResourceChangedEvent(Resource.SYSTEM, None))
+
+    def _show_once_it_holds(self) -> None:
+        self._cancel_showing()
+        self._show_timer = self._ledfx.loop.call_later(HOLDS_AFTER_SECONDS, self._show)
+
+    def _cancel_showing(self) -> None:
+        if self._show_timer is not None:
+            self._show_timer.cancel()
+            self._show_timer = None
+
     def _set_state(self, state: SilenceSceneState) -> None:
         if self._state == state:
             return
         old_state = self._state
         self._state = state
         _LOGGER.info("Silence scene state: %s -> %s", old_state, state)
+        if state != "silence_pending":  # that shows once the silence holds
+            self._show()
         if state == "silence_active":
             self._override_active = True
             self._ledfx.events.fire_event(SilenceSceneEnteredEvent())

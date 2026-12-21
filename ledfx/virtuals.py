@@ -2617,6 +2617,9 @@ class VirtualManager:
             self._ledfx.devices.destroy(device_id)
         config = self._ledfx.config
         config.devices = [entry for entry in config.devices if entry.id != device_id]
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.DEVICE, device_id, "removed")
+        )
 
     def fit_to_device(self, device_id: DeviceIdStr) -> None:
         """Fit the virtuals on a device to its config, as a reload would. The
