@@ -602,7 +602,9 @@ UNREADABLE = "LedFx could not read the WLED's answer"
     [
         (nothing_answers, "No answer from 127.0.0.1"),
         (wled_answers(200, '{"name": "a printer"}'), NOT_A_WLED),
-        (wled_answers(200, "<html>"), UNREADABLE),
+        (wled_answers(200, "<html>"), NOT_A_WLED),
+        (wled_answers(404, ""), NOT_A_WLED),
+        (wled_answers(401, ""), NOT_A_WLED),
         (wled_answers(200, '{"brand": "WLED", "leds": [1, 2]}'), UNREADABLE),
         (wled_answers(200, '{"brand": "WLED"}'), UNREADABLE),
         (wled_answers(503, ""), "The WLED refused LedFx's request"),
