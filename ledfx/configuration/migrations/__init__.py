@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ledfx.configuration.migrations.legacy import legacy_to_v1
+from ledfx.configuration.migrations.real_strobe import keep_real_strobe_trigger
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import v1_to_v2
 from ledfx.configuration.migrations.v3 import v2_to_v3
@@ -49,6 +50,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     Step(3, v2_to_v3),
     Step(4, v3_to_v4),
     Step(5, v4_to_v5),
+    Step(6, keep_real_strobe_trigger),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 
