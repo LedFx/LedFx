@@ -589,6 +589,9 @@ of the picture: at 120 frames a second, every pixel of a 512x512 light is 94 MB 
 second for the network and the browser. A slow client gets only the newest frame.
 A light that shows nothing new sends no frames.
 
+**Diagnostics** (`subscribe_virtual_diagnostics`) come once a second, in
+milliseconds, while the virtual runs an effect whose setting `diag` is on.
+
 The messages and their fields are in an AsyncAPI 3.1 document, at
 `/api/v2/asyncapi.json` and in the repository at
 `openapi/ledfx-v2-asyncapi.json`. Every client message also has its `type` and
@@ -601,6 +604,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `close` | - | End what the message with this id opened. | - |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
 | `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent. | `PreviewFrame` |
+| `subscribe_virtual_diagnostics` | `virtual_id` | Hear once a second how fast a virtual renders. | `virtual_diagnostics` |
 | `subscribe_virtual_preview` | `max_pixels`, `fps`, `virtual_id` | Watch what a virtual shows. | `PreviewFrame` |
 
 | LedFx message | Fields | What it says |
@@ -610,6 +614,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |
 | `hello` | `client_id`, `api_version` | Always the first message. |
 | `ok` | `fps` | The message with this id was accepted. |
+| `virtual_diagnostics` | `fps`, `render_ms_average`, `render_ms_min`, `render_ms_max`, `cycle_ms`, `sleep_ms`, `light` | How fast a virtual rendered in the last second. |
 
 <!-- websocket messages: end -->
 
@@ -642,7 +647,7 @@ than one call. The options of a call can differ.
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
-| `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, the diagnostics, messages between clients, and sound and visualiser frames from the browser |
+| `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
 ### Covered by v2
