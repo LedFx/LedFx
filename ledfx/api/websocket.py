@@ -130,7 +130,7 @@ def websocket_handler(type):
 # Each web audio client, with the sample rate of its audio if it sent one.
 WEB_AUDIO_CLIENTS: dict[str, int | None] = {}
 WEB_AUDIO_SAMPLE_RATES = range(8000, 384001)
-ACTIVE_AUDIO_STREAM = None
+ACTIVE_AUDIO_STREAM: "WebAudioStream | None" = None
 
 # The web UIs from 2.0.110 to 2.2.0-b16 send their "WebSocket v2" audio in
 # binary frames of 1024 16-bit samples, with nothing to mark them as audio.

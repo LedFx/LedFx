@@ -16,6 +16,7 @@ import pytest
 import requests
 from ledfx_senders.frames import Frame
 
+from ledfx.audio_service import AudioService
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.core import LedFxCore
 from ledfx.devices import DeviceManager
@@ -888,6 +889,7 @@ async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
     core.preview_sampler = MagicMock()
     core.audio_device_monitor = None
     core._smtc_now_playing = core._mpris_now_playing = None
+    core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(
         async_shutdown_devices=AsyncMock(side_effect=drain_devices)
