@@ -35252,7 +35252,7 @@
     },
     "/api/v2/discovery/wled": {
       "post": {
-        "description": "Answers at once with a job, which runs for about 5 seconds, and for 14 at\nmost when a WLED is slow to answer; read it with GET /jobs/{job_id}. Its\nresult grows as WLEDs answer. The search adds no device: to add one, create\na device with its type and config. The config has its host name, so a new IP\naddress does not lose it; address is its IP address, for where host names\nending in .local do not resolve. device_id names the device LedFx already\nhad there when it was found, or is null. While a search runs, another\nrequest gets the same job.",
+        "description": "Answers at once with a job, which runs for about 5 seconds, and for 14 at\nmost when a WLED is slow to answer; read it with GET /jobs/{job_id}. Its\nresult grows as WLEDs answer. The search adds no device: to add one, create\na device with its type and config. The config has its host name, so a new IP\naddress does not lose it, or its IP address where LedFx cannot resolve that\nname, as in a container. device_id names the device LedFx already had there\nwhen it was found, or is null. While a search runs, another request gets the\nsame job.",
         "operationId": "discover_wleds",
         "responses": {
           "202": {
