@@ -104,6 +104,7 @@ async def put_tcp_frame(
             }
         },
         timeout=aiohttp.ClientTimeout(total=SHORT_REQUEST_TIMEOUT_S),
+        allow_redirects=False,  # as in _get_reply
     ) as response:
         return response.status
 
@@ -132,6 +133,7 @@ async def put_udp_command(
             }
         },
         timeout=aiohttp.ClientTimeout(total=SHORT_REQUEST_TIMEOUT_S),
+        allow_redirects=False,  # as in _get_reply
     ) as response:
         if version != 1 or response.status != 200:
             return StreamingCommandReply(response.status, stream_port=None)
@@ -435,6 +437,10 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                     self._supervisor.report_lost(
                         output, "Nanoleaf answered Bad Request"
                     )
+                elif 300 <= status < 400:  # not followed (put_tcp_frame)
+                    self._supervisor.report_lost(
+                        output, f"Nanoleaf answered with a redirect: HTTP {status}"
+                    )
 
     @override
     async def _disconnect(self, output: NanoleafOutput) -> None:
@@ -471,7 +477,11 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         something else."""
         try:
             async with self._http().get(
-                url, timeout=aiohttp.ClientTimeout(total=timeout_s)
+                url,
+                timeout=aiohttp.ClientTimeout(total=timeout_s),
+                # The error for too many of them quotes the URL, and so the
+                # token in it, and any of them could take it to another host.
+                allow_redirects=False,
             ) as response:
                 return reply.validate_python(await response.json(content_type=None))
         except (aiohttp.ClientError, TimeoutError) as e:

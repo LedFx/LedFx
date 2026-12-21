@@ -1,10 +1,22 @@
 import logging
 import os
+from typing import TYPE_CHECKING
 
 from ledfx.consts import PROJECT_VERSION
 from ledfx.utils import currently_frozen
 
+if TYPE_CHECKING:
+    from sentry_sdk.types import Breadcrumb, BreadcrumbHint
+
 _LOGGER = logging.getLogger(__name__)
+
+
+def without_requests(
+    crumb: "Breadcrumb", hint: "BreadcrumbHint"
+) -> "Breadcrumb | None":
+    """Leave the HTTP requests LedFx made out of a crash report: a Nanoleaf and
+    a Hue bridge take their key in the URL."""
+    return None if crumb.get("category") == "httplib" else crumb
 
 
 def setup_sentry():
@@ -65,4 +77,10 @@ def setup_sentry():
         # exiting mid-request) is expected; Windows reports it as these.
         # Applies to captured exceptions and to error logs with exc_info.
         ignore_errors=[ConnectionResetError, ConnectionAbortedError],
+        # A report carries the last log lines, at INFO and up, so a password or
+        # token must stay out of the log too (Secret in configuration/fields.py).
+        # These are the other ways one could get into a report.
+        include_local_variables=False,
+        max_request_body_size="never",
+        before_breadcrumb=without_requests,
     )

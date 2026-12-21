@@ -76,6 +76,9 @@ def setup_logging(loglevel, config_dir):
     logging.getLogger("zeroconf").setLevel(logging.WARNING)
     logging.getLogger("lifx").setLevel(logging.WARNING)
     logging.getLogger("PIL").setLevel(logging.WARNING)
+    # Its debug lines have the URL of every request, and a Hue bridge takes its
+    # key in there.
+    logging.getLogger("urllib3").setLevel(logging.WARNING)
 
     global _LOGGER
     _LOGGER = logging.getLogger(__name__)
