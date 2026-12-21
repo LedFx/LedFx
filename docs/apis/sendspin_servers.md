@@ -296,6 +296,8 @@ GET /api/sendspin/discover?timeout=5.0
 }
 ```
 
+`name` is the name the server gives itself. When it sends none that can be shown, it is the server's mDNS name, which can be a key such as `Eg-HpzjKb8In1EqfW_x`.
+
 **Timeout out of range:**
 ```json
 {
