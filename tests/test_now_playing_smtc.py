@@ -102,6 +102,7 @@ class _DummyEvents:
 class _DummyLedFx:
     def __init__(self):
         fake = fake_ledfx()
+        self.loop = fake.loop
         self.config = fake.config
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service

@@ -489,6 +489,26 @@ async def test_an_entry_of_a_list_describes_one_picture(
     assert entry["gradients"]["metadata"]["image_size"] == [entry["width"]] * 2
 
 
+def test_a_picture_is_not_replaced_while_it_is_read(pictures: Path) -> None:
+    """Windows refuses to replace a file that is open."""
+    config_dir = str(pictures.parent)
+    new = png(size=64)
+    staged = ledfx.assets.stage_asset(
+        config_dir, "still.png", new, allow_overwrite=True
+    )
+    before = (pictures / "still.png").read_bytes()
+    publishing = threading.Thread(target=staged.publish)
+
+    with ledfx.assets.asset_files_lock:  # as whoever reads it does
+        publishing.start()
+        publishing.join(timeout=0.3)
+        while_read = (pictures / "still.png").read_bytes()
+    publishing.join(timeout=5)
+
+    assert while_read == before
+    assert (pictures / "still.png").read_bytes() == new
+
+
 async def test_the_thumbnail_of_a_file_that_is_no_picture_names_the_file(
     client: Client, pictures: Path
 ) -> None:

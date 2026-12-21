@@ -5,13 +5,10 @@ Receives normalized metadata from providers and exposes a single
 source of truth for the rest of LedFx.
 """
 
-import errno
+import contextlib
 import hashlib
 import io
 import logging
-import os
-import shutil
-import tempfile
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -20,9 +17,13 @@ from PIL import Image
 from pydantic import ValidationError
 
 from ledfx.assets import (
-    invalidate_asset_thumbnails,
+    STAGED_PREFIX,
+    STAGED_SUFFIX,
+    AssetRefused,
+    StagedAsset,
+    get_assets_directory,
     resolve_safe_asset_path,
-    save_asset,
+    stage_asset,
 )
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import GlobalEffectUpdate, NowPlayingConfig
@@ -91,32 +92,30 @@ _EXTENSION_MAP = {
 _NOW_PLAYING_ASSET_DIR = "now_playing"
 # Fixed base filename for the single artwork file
 _ARTWORK_FILENAME = "now_playing"
-# A cover is prepared in a folder of this name in the config folder, on the
-# same disk as the assets as a rule, so publishing it is a rename.
-_STAGING_PREFIX = ".now_playing_"
-
 # A cover is worth this long: the next one waits for it.
 ARTWORK_DOWNLOAD_SECONDS = 10.0
 
 
-def _remove_leftover_staging(config_dir: str | None) -> None:
-    """A LedFx killed while it prepared a cover left its folder behind."""
+def _remove_leftover_covers(config_dir: str | None) -> None:
+    """A LedFx killed while it prepared a cover left its private file behind."""
     if config_dir:
-        for leftover in Path(config_dir).glob(f"{_STAGING_PREFIX}*"):
-            shutil.rmtree(leftover, ignore_errors=True)
+        covers = Path(get_assets_directory(config_dir), _NOW_PLAYING_ASSET_DIR)
+        for leftover in covers.glob(f"{STAGED_PREFIX}*{STAGED_SUFFIX}"):
+            with contextlib.suppress(OSError):
+                leftover.unlink()
 
 
 @dataclass
 class PreparedArtwork:
-    """Keep staged bytes private until the provider accepts this result."""
+    """A cover whose file and gradients are ready. It shows once published;
+    until then its file is private (None: the live file is this cover)."""
 
     reference: ArtworkReference
-    staging: tempfile.TemporaryDirectory[str] | None = None
-    staged_path: str | None = None
+    staged: StagedAsset | None = None
 
     def discard(self) -> None:
-        if self.staging:
-            self.staging.cleanup()
+        if self.staged:
+            self.staged.discard()
 
 
 class NowPlayingService:
@@ -131,7 +130,7 @@ class NowPlayingService:
         self._ledfx = ledfx
         self._state = NowPlayingState()
 
-        _remove_leftover_staging(getattr(ledfx, "config_dir", None))
+        _remove_leftover_covers(getattr(ledfx, "config_dir", None))
 
         # Load persisted configuration
         self._config = ledfx.config.now_playing.model_dump()
@@ -146,6 +145,7 @@ class NowPlayingService:
         self._art_resolver = AlbumArtResolver(
             providers=[MusicBrainzArtProvider()],
             service=self,
+            loop=ledfx.loop,
         )
 
         _LOGGER.info("Now Playing Service initialized")
@@ -273,32 +273,9 @@ class NowPlayingService:
         if content_type is None:
             content_type = detected_content_type
 
-        # Compute hash from downloaded bytes if not provided
-        if artwork_hash is None:
-            artwork_hash = hashlib.sha256(data).hexdigest()[:16]
-
-        # Save to disk and extract gradients
-        artwork_path, gradients, width, height = self._store_artwork(data, content_type)
-
-        self._state.artwork = ArtworkReference(
-            source_id=source_id,
-            url=url,
-            cache_key=artwork_path,
-            content_type=content_type,
-            hash=artwork_hash,
-            width=width,
-            height=height,
-            gradients=gradients,
+        return self.set_artwork_bytes(
+            source_id, data, content_type, artwork_hash, url=url
         )
-        self._state.updated_at = time.time()
-        self._update_current_gradient()
-        self._apply_album_art_to_virtuals()
-
-        _LOGGER.info("Artwork URL updated from %s", source_id)
-        self._fire_event(
-            NowPlayingArtworkChangedEvent(source_id, self._state.artwork.to_dict())
-        )
-        return True
 
     def set_artwork_bytes(
         self,
@@ -338,14 +315,16 @@ class NowPlayingService:
         url: str | None = None,
         artwork_hash: str | None = None,
     ) -> PreparedArtwork | None:
-        """Do image and file work without mutating playback state."""
+        """Do a cover's file and image work, which changes nothing yet: publish
+        or discard the result. Safe from any thread; it blocks on the disk."""
         if artwork_hash is None:
             artwork_hash = hashlib.sha256(data).hexdigest()[:16]
         config_dir = getattr(self._ledfx, "config_dir", None)
         if not config_dir:
             return None
+        relative_path = self._get_artwork_relative_path(content_type)
         valid, artwork_path, error = resolve_safe_asset_path(
-            config_dir, self._get_artwork_relative_path(content_type), create_dirs=True
+            config_dir, relative_path, create_dirs=True
         )
         if not valid or not artwork_path:
             _LOGGER.warning("Invalid artwork path: %s", error)
@@ -367,28 +346,24 @@ class NowPlayingService:
                 pass
             # Repair the backing file without re-extracting the palette:
             # extraction includes timing data and would emit a spurious change.
-            staging = tempfile.TemporaryDirectory(
-                prefix=_STAGING_PREFIX, dir=config_dir
-            )
-            saved, path, _ = save_asset(
-                staging.name,
-                self._get_artwork_relative_path(content_type),
-                data,
-                allow_overwrite=True,
-                staged=True,
-            )
-            if not saved or not path:
-                staging.cleanup()
+            repaired = self._stage_cover(config_dir, relative_path, data)
+            if repaired is None:
                 return None
-            return PreparedArtwork(replace(current, url=url), staging, path)
-        # The assets API lists and accepts writes anywhere under assets/.
-        staging = tempfile.TemporaryDirectory(prefix=_STAGING_PREFIX, dir=config_dir)
-        staged_path, gradients, width, height = self._store_artwork(
-            data, content_type, config_dir=staging.name
-        )
-        if not staged_path:
-            staging.cleanup()
+            return PreparedArtwork(replace(current, url=url), repaired)
+        staged = self._stage_cover(config_dir, relative_path, data)
+        if staged is None:
             return None
+        width, height = None, None
+        try:
+            with Image.open(io.BytesIO(data)) as img:
+                width, height = img.size
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning("Could not read image dimensions: %s", exc)
+        gradients = None
+        try:
+            gradients = extract_gradient_metadata(staged.private_path)
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning("Gradient extraction failed: %s", exc)
         reference = ArtworkReference(
             source_id=source_id,
             url=url,
@@ -399,7 +374,17 @@ class NowPlayingService:
             height=height,
             gradients=gradients,
         )
-        return PreparedArtwork(reference, staging, staged_path)
+        return PreparedArtwork(reference, staged)
+
+    @staticmethod
+    def _stage_cover(
+        config_dir: str, relative_path: str, data: bytes
+    ) -> StagedAsset | None:
+        try:
+            return stage_asset(config_dir, relative_path, data, allow_overwrite=True)
+        except AssetRefused as refusal:
+            _LOGGER.error("Failed to save artwork via asset system: %s", refusal)
+            return None
 
     def publish_artwork(
         self, prepared: PreparedArtwork, *, activate: bool = False
@@ -415,13 +400,8 @@ class NowPlayingService:
                 <= _SOURCE_PRIORITY.get(active or "", 0)
             ):
                 return False
-            if prepared.staged_path and artwork.cache_key:
-                self._replace_artwork(prepared.staged_path, artwork.cache_key)
-                invalidate_asset_thumbnails(
-                    self._get_artwork_relative_path(
-                        artwork.content_type or "image/jpeg"
-                    )
-                )
+            if prepared.staged:
+                prepared.staged.publish()
             elif not self._state.artwork or self._state.artwork.hash != artwork.hash:
                 return False
         except OSError as exc:
@@ -443,88 +423,6 @@ class NowPlayingService:
         _LOGGER.info(
             "Artwork bytes updated from %s (hash: %s)", source_id, artwork.hash
         )
-        self._fire_event(
-            NowPlayingArtworkChangedEvent(source_id, self._state.artwork.to_dict())
-        )
-        return True
-
-    @staticmethod
-    def _replace_artwork(staged: str, destination: str) -> None:
-        """Publish atomically even if assets is a separate Docker mount."""
-        try:
-            os.replace(staged, destination)
-            return
-        except OSError as exc:
-            if exc.errno != errno.EXDEV:
-                raise
-
-        # Match save_asset's private, non-asset temporary file convention.
-        # Close the file before replacing it for Windows compatibility.
-        fd, path = tempfile.mkstemp(
-            dir=os.path.dirname(destination),
-            prefix=".asset_",
-            suffix=".tmp",
-        )
-        try:
-            with os.fdopen(fd, "wb") as target, open(staged, "rb") as source:
-                shutil.copyfileobj(source, target)
-                target.flush()
-                os.fsync(target.fileno())
-            os.replace(path, destination)
-        except BaseException:
-            os.unlink(path)
-            raise
-
-    def set_artwork_resolved(
-        self,
-        data: bytes,
-        content_type: str,
-        artwork_hash: str | None = None,
-    ) -> bool:
-        """Set artwork resolved by the internal album-art resolver.
-
-        Unlike :meth:`set_artwork_bytes`, this method is not gated on
-        ``source_id``.  It is intended solely for use by
-        :class:`~ledfx.nowplaying.album_art.resolver.AlbumArtResolver`.
-
-        If there is no active source, the call is silently ignored.
-
-        Args:
-            data: Raw image bytes.
-            content_type: MIME type of the image.
-            artwork_hash: Optional hash for change detection.
-
-        Returns:
-            True if artwork changed, False otherwise.
-        """
-        if self._state.active_source_id is None:
-            return False
-
-        if artwork_hash is None:
-            artwork_hash = hashlib.sha256(data).hexdigest()[:16]
-
-        current = self._state.artwork
-        if current and current.hash == artwork_hash:
-            return False
-
-        artwork_path, gradients, width, height = self._store_artwork(data, content_type)
-
-        source_id = self._state.active_source_id
-        self._state.artwork = ArtworkReference(
-            source_id=source_id,
-            url=None,
-            cache_key=artwork_path,
-            content_type=content_type,
-            hash=artwork_hash,
-            width=width,
-            height=height,
-            gradients=gradients,
-        )
-        self._state.updated_at = time.time()
-        self._update_current_gradient()
-        self._apply_album_art_to_virtuals()
-
-        _LOGGER.info("Resolved artwork applied (hash: %s)", artwork_hash)
         self._fire_event(
             NowPlayingArtworkChangedEvent(source_id, self._state.artwork.to_dict())
         )
@@ -935,54 +833,6 @@ class NowPlayingService:
         """Return the relative asset path for the now-playing artwork file."""
         extension = _EXTENSION_MAP.get(content_type, ".jpg")
         return f"{_NOW_PLAYING_ASSET_DIR}/{_ARTWORK_FILENAME}{extension}"
-
-    def _store_artwork(
-        self, data: bytes, content_type: str, *, config_dir: str | None = None
-    ) -> tuple[str | None, dict[str, dict[str, object]] | None, int | None, int | None]:
-        """Save artwork bytes via the asset management system.
-
-        Uses save_asset() with allow_overwrite=True for secure, validated,
-        atomic writes. Extracts gradients directly from the saved file.
-
-        Args:
-            data: Raw image bytes.
-            content_type: MIME type of the image.
-
-        Returns:
-            Tuple of (artwork_path, gradients_dict, width, height).
-            artwork_path is ``None`` when config_dir is unavailable.
-        """
-        staged = config_dir is not None
-        config_dir = config_dir or getattr(self._ledfx, "config_dir", None)
-        if not config_dir:
-            return None, None, None, None
-
-        relative_path = self._get_artwork_relative_path(content_type)
-
-        # Use the asset system for validated, atomic write (overwrites in place)
-        success, absolute_path, error = save_asset(
-            config_dir, relative_path, data, allow_overwrite=True, staged=staged
-        )
-        if not success or absolute_path is None:
-            _LOGGER.error("Failed to save artwork via asset system: %s", error)
-            return None, None, None, None
-
-        # Extract image dimensions
-        width, height = None, None
-        try:
-            with Image.open(io.BytesIO(data)) as img:
-                width, height = img.size
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.warning("Could not read image dimensions: %s", exc)
-
-        # Extract gradients directly from the saved file
-        gradients = None
-        try:
-            gradients = extract_gradient_metadata(absolute_path)
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.warning("Gradient extraction failed: %s", exc)
-
-        return absolute_path, gradients, width, height
 
     def _download_image(self, url: str) -> tuple[bytes, str] | tuple[None, None]:
         """Download an image from *url* with security validation.

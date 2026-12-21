@@ -72,6 +72,7 @@ class _DummyEvents:
 class _DummyLedFx:
     def __init__(self) -> None:
         fake = fake_ledfx()
+        self.loop = fake.loop
         self.config = fake.config
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service
@@ -82,8 +83,10 @@ class _DummyLedFx:
 
 
 @pytest.fixture
-def ledfx() -> _DummyLedFx:
-    return _DummyLedFx()
+def ledfx(tmp_path: Path) -> _DummyLedFx:
+    ledfx = _DummyLedFx()
+    ledfx.config_dir = str(tmp_path)
+    return ledfx
 
 
 @pytest.fixture
@@ -862,7 +865,7 @@ async def test_failed_early_cover_leaves_platform_source_active(
     Image.new("RGB", (8, 8), "blue").save(buf, format="PNG")
     with (
         patch.object(service._art_resolver, "cancel_pending") as cancel,
-        patch.object(service, "_replace_artwork", side_effect=OSError("disk full")),
+        patch("os.replace", side_effect=OSError("disk full")),
     ):
         provider.on_artwork(0, buf.getvalue())
         assert provider._worker
@@ -938,6 +941,7 @@ def test_audio_thread_coalesces_frames_before_core_dispatch(
 async def test_failed_storage_keeps_fallback_and_allows_retry(
     provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx, tmp_path: Path
 ) -> None:
+    ledfx.config_dir = None  # nowhere to store a cover
     buf = io.BytesIO()
     Image.new("RGB", (8, 8), "green").save(buf, format="JPEG")
     provider.on_metadata(
