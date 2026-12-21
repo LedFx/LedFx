@@ -82,6 +82,27 @@ tools that save nothing: clear-effects, flashes, force-color, calibration,
 highlight and fallback (ending a temporary effect), and activating or pinging a
 device.
 
+Settings schemas, for making forms:
+
+| Method and path | What it does |
+|---|---|
+| `GET /schemas` | List every settings schema: effects, devices, integrations and LedFx's own config |
+| `GET /schemas/{kind}` | List one kind: `effect`, `device`, `integration` or `config` |
+| `GET /schemas/{kind}/{type}` | Read one, for example `/schemas/effect/rainbow` or `/schemas/config/audio` |
+
+- `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
+  shows them. It is the schema v1 has at `/api/schemas`; what
+  `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
+  same too.
+- Beside it is what a form needs to know about the settings: `hidden` names those
+  not to show, `advanced` those to show on request, and `restart` those that need
+  a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
+  effect doesn't have.
+- Plugin schemas say `additionalProperties: true`, because a stored config may
+  hold keys LedFx doesn't know. v2 requests refuse such keys.
+- The answers change only when LedFx or its plugins do. Send the `ETag` back in
+  `If-None-Match` to get a 304 with no body.
+
 Behaviour worth knowing:
 
 - v2 shares the server's app-wide origin middleware; there is no separate CORS
@@ -231,8 +252,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `GET /api/audio/devices` | `GET /audio/devices` |
-| `GET /api/schemas` | `GET /schemas` |
-| `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
 | `GET /api/integrations` | `GET /integrations` |
 | `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
 | `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
@@ -311,6 +330,8 @@ than one call. The options of a call can differ.
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |
 | `PUT /api/audio/devices` | `PATCH /config` |
+| `GET /api/schemas` | `GET /schemas` |
+| `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
 

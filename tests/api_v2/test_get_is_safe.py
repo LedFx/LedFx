@@ -36,6 +36,8 @@ load_plugin_registries()
 PATH_PARAM_FIXTURES: dict[str, str] = {
     "virtual_id": "dj bird",
     "device_id": "dev_str1p00000",
+    "kind": "effect",
+    "type": "rainbow",
 }
 
 # The only calls a GET may make on the fake core (the last name of each
