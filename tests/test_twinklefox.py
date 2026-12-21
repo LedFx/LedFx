@@ -22,7 +22,9 @@ def _twinklefox(pixels: int = 5000, **config: object) -> Twinklefox:
     effect = Twinklefox(fake_ledfx(), config)
     effect.pixels = np.zeros((pixels, 3))
     effect.on_activate(pixels)
-    effect.now = effect.last_time
+    # The same clock in every run: how a frame's time rounds depends on how
+    # far the clock has run, so the real one makes runs differ.
+    effect.last_time = effect.now = 0.0
     return effect
 
 
