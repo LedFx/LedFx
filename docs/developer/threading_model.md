@@ -219,6 +219,14 @@ on the loop. The device never opens or closes it itself.
 
 ### Shutdown order
 
+`LedFxCore.async_stop` stops the running playlist and then sends
+`LedFxShutdownEvent`. `VirtualManager._on_shutdown` ends the temporary
+effects, sends every virtual a last black frame and retires it
+(`Virtual.retire`). The loop runs on for seconds after that, so a request, a
+message or a timer can still ask for an effect: a retired virtual refuses it
+with a RuntimeError, and starts no render thread. The process would wait for
+such a thread for ever.
+
 `LedFxCore.async_stop` shuts the devices down after the HTTP server
 stops and before it cancels the remaining tasks and stops the executor.
 `DeviceManager.async_shutdown_devices` shuts every device down at
