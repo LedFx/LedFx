@@ -6,7 +6,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to cache URL: https://images.example.com/flag.png\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/flag.png\"}}"
   },
   {
     "request": [
@@ -15,7 +15,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to cache URL: https://images.example.com/flag.png\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/flag.png\"}}"
   },
   {
     "request": [

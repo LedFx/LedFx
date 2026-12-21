@@ -7,9 +7,8 @@ from aiohttp import web
 
 from ledfx import assets, images
 from ledfx.api import RestEndpoint
-from ledfx.errors import Invalid
+from ledfx.errors import Invalid, LedFxError, Unavailable
 from ledfx.utilities.security_utils import error_for_log, url_for_log
-from ledfx.utils import get_image_cache, open_image
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,23 +116,17 @@ class AssetsDownloadEndpoint(RestEndpoint):
 
 
 async def picture_path(config_dir: str, asset_path: str) -> str:
-    """The file of a picture: of the user's, a built-in one, or one from the web,
-    which is downloaded unless it is cached. Raises Invalid with v1's answer."""
-    if not images.is_url(asset_path):
-        _, path, error = await asyncio.to_thread(
-            assets.get_asset_or_builtin_path, config_dir, asset_path
-        )
-        if path is None:
-            raise Invalid(error or f"Asset not found: {asset_path}")
-        return path
-
-    # open_image checks the URL, downloads it and caches the picture
-    if not await asyncio.to_thread(open_image, asset_path, config_dir=config_dir):
-        raise Invalid(f"Failed to download or validate URL: {asset_path}")
-    cache = get_image_cache()
-    if not cache:
-        raise Invalid("Image cache not initialized")
-    path = await asyncio.to_thread(cache.get, asset_path)
-    if not path:
-        raise Invalid(f"Failed to cache URL: {asset_path}")
-    return path
+    """images.find_picture(), off the loop. Raises Invalid with v1's answer."""
+    try:
+        return await asyncio.to_thread(images.find_picture, config_dir, asset_path)
+    except Unavailable:
+        raise Invalid("Image cache not initialized") from None
+    except Exception as e:
+        if images.is_url(asset_path):
+            _LOGGER.warning(
+                "Failed to download %s: %s", url_for_log(asset_path), error_for_log(e)
+            )
+            raise Invalid(f"Failed to download or validate URL: {asset_path}") from e
+        if isinstance(e, LedFxError):
+            raise Invalid(assets.v1_text(e)) from e
+        raise

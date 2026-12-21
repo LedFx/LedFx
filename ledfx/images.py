@@ -10,8 +10,14 @@ from typing import NamedTuple
 from PIL import Image, ImageSequence
 
 from ledfx import assets
+from ledfx.errors import NotReady, Unavailable
 from ledfx.libraries.cache import ImageCache
-from ledfx.utilities.security_utils import url_for_log, validate_pil_image
+from ledfx.utilities.security_utils import (
+    DOWNLOAD_TIMEOUT,
+    url_for_log,
+    validate_pil_image,
+)
+from ledfx.utils import get_image_cache, image_from_url
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -24,6 +30,25 @@ MAX_THUMBNAIL_SIZE = 512
 def is_url(src: str) -> bool:
     """Is it a picture on the web, and not in one of LedFx's folders?"""
     return src.startswith(("http://", "https://"))
+
+
+def find_picture(
+    config_dir: str, src: str, *, download_timeout: float = DOWNLOAD_TIMEOUT
+) -> str:
+    """The file of a picture: the user's ("icons/led.png"), a built-in one
+    ("builtin://skull.gif"), or one from the web, which is downloaded unless it is
+    cached. Raises as assets.find_asset() and image_from_url() do."""
+    if not is_url(src):
+        return assets.find_asset(config_dir, src)
+
+    cache = get_image_cache()
+    if cache is None:
+        raise Unavailable("The image cache")
+    image_from_url(src, timeout=download_timeout).close()
+    path = cache.get(src)
+    if path is None:
+        raise NotReady(f"LedFx could not store {url_for_log(src)}")
+    return path
 
 
 def picture_content_type(file_path: str) -> str:

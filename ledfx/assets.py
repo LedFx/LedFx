@@ -532,7 +532,7 @@ def store_asset(
     return staged.path
 
 
-def _v1_text(error: LedFxError) -> str:
+def v1_text(error: LedFxError) -> str:
     """How v1 says it."""
     if isinstance(error, NotFound):
         return f"{error.kind} not found: {error.id}"
@@ -572,7 +572,7 @@ def save_asset(
         path = store_asset(config_dir, relative_path, data, max_size, allow_overwrite)
     except LedFxError as e:
         _LOGGER.warning("Did not save asset %s: %s", relative_path, e)
-        return False, None, _v1_text(e)
+        return False, None, v1_text(e)
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Failed to save asset %s: %s", relative_path, e)
         return False, None, f"Write failed: {e}"
@@ -601,7 +601,7 @@ def delete_asset(config_dir: str, relative_path: str) -> tuple[bool, str | None]
         remove_asset(config_dir, relative_path)
     except LedFxError as e:
         _LOGGER.warning("Did not delete asset %s: %s", relative_path, e)
-        return False, _v1_text(e)
+        return False, v1_text(e)
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Failed to delete asset %s: %s", relative_path, e)
         return False, f"Delete failed: {e}"
@@ -844,7 +844,7 @@ def get_asset_path(
     try:
         return True, find_user_asset(config_dir, relative_path), None
     except LedFxError as e:
-        return False, None, _v1_text(e)
+        return False, None, v1_text(e)
 
 
 def get_asset_or_builtin_path(
@@ -854,7 +854,7 @@ def get_asset_or_builtin_path(
     try:
         return True, find_asset(config_dir, relative_path), None
     except LedFxError as e:
-        return False, None, _v1_text(e)
+        return False, None, v1_text(e)
 
 
 class Assets:
