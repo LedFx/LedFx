@@ -384,7 +384,10 @@ class TestSendspinProviderClear:
                 artwork_url="https://example.com/art.jpg",
             )
         )
-        provider.on_metadata(payload)
+        with patch.object(
+            ledfx.now_playing, "_download_image", return_value=(None, None)
+        ):
+            provider.on_metadata(payload)
         provider.clear()
 
         assert provider._last_artwork_url is None

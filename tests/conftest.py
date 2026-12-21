@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import time
+from unittest.mock import AsyncMock
 
 import pytest
 import requests
@@ -245,6 +246,15 @@ def _start_ledfx() -> None:
     all_effects = get_ledfx_effects()
     audio_configs = get_ledfx_audio_configs()
     # To add another test group, add it here, and then in test_apis.py
+
+
+@pytest.fixture
+def finds_no_album_art(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A new track's album art is looked up at musicbrainz.org: find none."""
+    monkeypatch.setattr(
+        "ledfx.nowplaying.album_art.musicbrainz.MusicBrainzArtProvider.resolve",
+        AsyncMock(return_value=None),
+    )
 
 
 def pytest_report_header(config: pytest.Config) -> str:
