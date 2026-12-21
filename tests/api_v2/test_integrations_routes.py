@@ -201,6 +201,8 @@ async def test_an_address_with_a_login_shows_its_host_alone(
         "mqtt://broker",
         "[::1]",
         " broker ",
+        "broker..local",
+        "b" * 64 + ".local",
         "",
     ],
 )

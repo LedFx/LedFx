@@ -190,6 +190,28 @@ async def test_add_stores_a_new_integration_switched_off(core: MagicMock) -> Non
     core.config_store.request_save.assert_called_once()
 
 
+async def test_a_new_one_never_gets_the_id_of_one_that_did_not_load(
+    core: MagicMock,
+) -> None:
+    """Deleting it would then delete the other one too."""
+    gone = IntegrationEntry(id="desk", type="gone", config={"name": "Old"})
+    core.config.integrations.append(gone)
+    added = core.integrations.add("qlc", {"name": "Desk"})
+    assert added.id == "desk-1"
+    assert core.integrations.not_loaded() == [gone]
+    await core.integrations.remove("desk-1")
+    assert gone in core.config.integrations
+
+
+async def test_the_id_of_a_new_one_has_at_most_128_characters(core: MagicMock) -> None:
+    ids = [
+        core.integrations.add("spotify", {"name": name}).id
+        for name in ("a" * 64 + "-" + "b" * 80, "a" * 64 + "." + "b" * 80)
+    ]
+    assert [len(new_id) for new_id in ids] == [128, 128]
+    assert ids[1].endswith("b-1")
+
+
 async def test_update_keeps_the_stored_data_and_restarts_a_running_one(
     core: MagicMock,
 ) -> None:

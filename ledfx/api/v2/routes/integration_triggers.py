@@ -57,17 +57,17 @@ async def create_trigger(
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     spotify = _spotify(ledfx, integration_id)
     _check_scene(ledfx, body.scene_id)
-    trigger_id = trigger_id_of(body.song_id, body.position_ms)
-    scene_id = spotify.scene_of_trigger(trigger_id)
-    if scene_id is not None:
+    existing = spotify.song_trigger_at(body.song_id, body.position_ms)
+    if existing is not None:
         raise InUse(
-            f"Trigger {trigger_id} already activates scene {scene_id}",
+            f"Trigger {existing.id} already activates scene {existing.scene_id}",
             "trigger",
-            trigger_id,
+            existing.id,
         )
     spotify.create_trigger(
         body.scene_id, body.song_id, body.song_name, body.position_ms
     )
+    trigger_id = trigger_id_of(body.song_id, body.position_ms)
     return Trigger.of(spotify.song_trigger(trigger_id))
 
 

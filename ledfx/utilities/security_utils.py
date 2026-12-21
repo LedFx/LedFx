@@ -73,15 +73,22 @@ def _without_login_and_query(location: str) -> str:
 
 # Letters of any language, as in "küche.local".
 _HOST_NAME = re.compile(r"[\w.-]+")
+# An IPv6 address in a URL, with or without a port.
+_IN_BRACKETS = re.compile(r"\[([^\]]+)\](?::[0-9]+)?")
 
 
 def is_host(address: str) -> bool:
     """Whether address is a host name or an IP address, and nothing else."""
     try:
         ipaddress.ip_address(address)
+        return True
     except ValueError:
-        return _HOST_NAME.fullmatch(address) is not None
-    return True
+        pass
+    try:
+        address.encode("idna")  # raises for a part that is empty or too long
+    except UnicodeError:
+        return False
+    return _HOST_NAME.fullmatch(address) is not None
 
 
 def host_for_people(address: str) -> str | None:
@@ -99,7 +106,14 @@ def host_for_people(address: str) -> str | None:
         return None
     if "@" in parsed.path + parsed.query + parsed.fragment:
         return None  # a login with a raw / ? or # in it
-    host, _, port = parsed.netloc.rpartition("@")[2].partition(":")
+    after_login = parsed.netloc.rpartition("@")[2]
+    in_brackets = _IN_BRACKETS.fullmatch(after_login)
+    if in_brackets:
+        try:
+            return str(ipaddress.ip_address(in_brackets[1]))
+        except ValueError:
+            return None
+    host, _, port = after_login.partition(":")
     if port and not re.fullmatch("[0-9]+", port):
         return None
     return host if _HOST_NAME.fullmatch(host) else None

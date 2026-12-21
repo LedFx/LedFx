@@ -12,6 +12,7 @@ from ledfx.integrations.qlc import (
     WidgetAction,
     event_id_of,
 )
+from ledfx.utils import finite_number
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
@@ -81,7 +82,8 @@ class WidgetValue(BaseModel):
     model_config = _CLOSED
 
     widget_id: str = Field(
-        pattern="^[0-9]{1,10}$", description="The id of a widget (GET …/widgets)"
+        pattern="^(0|[1-9][0-9]{0,9})$",
+        description="The id of a widget (GET …/widgets)",
     )
     value: Annotated[int, Field(ge=0, le=255)] | None = Field(
         None, description="A slider's level"
@@ -224,9 +226,8 @@ class Listener(BaseModel):
 
 
 def _shown_value(value: object) -> int | float | str:
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return value
-    return str(value)
+    number = finite_number(value)
+    return str(value) if number is None else number
 
 
 class Widget(BaseModel):

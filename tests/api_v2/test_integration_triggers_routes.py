@@ -112,6 +112,37 @@ async def test_a_moment_has_one_trigger(v2_client: Client, scene_id: str) -> Non
     assert await listed(v2_client) == before
 
 
+def store_as_v1(client: Client, triggers: dict[str, object]) -> None:
+    """v1 checks none of this."""
+    music = core_of(client).integrations.get("music")
+    assert music is not None
+    music.restore_from_data(triggers)
+
+
+async def test_a_moment_that_v1_stored_as_a_float_is_the_same(
+    v2_client: Client,
+) -> None:
+    store_as_v1(v2_client, {"party": {"song2-1000.0": ["song2", "Song Two", 1000.0]}})
+    problem = await expect_problem(await v2_client.post(URL, json=NEW), 409, "conflict")
+    assert problem["in_use_by"] == {"kind": "trigger", "id": "song2-1000.0"}
+
+
+@pytest.mark.parametrize("position", [float("nan"), float("inf"), 10**400])
+async def test_a_position_that_json_cannot_hold_is_null(
+    v2_client: Client, position: float
+) -> None:
+    store_as_v1(v2_client, {"party": {"song1-x": ["song1", "Song One", position]}})
+    assert [trigger["position_ms"] for trigger in await listed(v2_client)] == [None]
+
+
+async def test_a_damaged_scene_hides_no_other(v2_client: Client) -> None:
+    kept = {"song1-0": ["song1", "Song One", 0]}
+    store_as_v1(v2_client, {"party": [], "ghost": None, "chill": kept})
+    assert [trigger["id"] for trigger in await listed(v2_client)] == ["song1-0"]
+    resp = await v2_client.post(URL, json={**NEW, "scene_id": "party"})
+    assert resp.status == 201, await resp.text()
+
+
 @pytest.mark.parametrize(
     ("change", "loc"),
     [
