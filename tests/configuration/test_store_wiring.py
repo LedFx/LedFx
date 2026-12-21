@@ -10,6 +10,8 @@ from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
+from ledfx.loop_thread import assert_loop_thread
+from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
 
 def test_create_backup_keeps_move_semantics_for_clear_config(tmp_path: Path) -> None:
@@ -141,3 +143,32 @@ def test_shutdown_before_device_registry_is_created(
         shutdown()
         core.loop.close()
         asyncio.set_event_loop(None)
+
+
+def _call_off_the_loop_under_a_new_core(config_dir: str) -> None:
+    """What the entry point does at each start and restart, in one process."""
+    core = LedFxCore(config_dir, offline_mode=True)
+    try:
+        with loop_running_in_another_thread() as running:
+            assert_loop_thread(running.loop)
+    finally:
+        core.thread_executor.shutdown()
+        core.loop.close()
+        asyncio.set_event_loop(None)
+
+
+def test_a_call_off_the_loop_raises_only_while_dev_mode_is_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.loop_thread._raises", False)
+    monkeypatch.setattr("ledfx.loop_thread._dev_mode", False)
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
+    monkeypatch.setattr("ledfx.core.HttpServer", MagicMock())
+
+    ConfigStore(str(tmp_path), LedFxConfig(dev_mode=True)).save_now()
+    with pytest.raises(RuntimeError, match="event loop thread"):
+        _call_off_the_loop_under_a_new_core(str(tmp_path))
+
+    # The user turns it off and restarts.
+    ConfigStore(str(tmp_path), LedFxConfig(dev_mode=False)).save_now()
+    _call_off_the_loop_under_a_new_core(str(tmp_path))

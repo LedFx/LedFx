@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import Transmission
 from ledfx.events import DeviceUpdateEvent, Event, Events, VisualisationUpdateEvent
+from ledfx.loop_thread import call_on_loop
 from ledfx.utils import pixels_boost, resize_pixels, shape_to_fit_len
 
 if TYPE_CHECKING:
@@ -86,7 +87,7 @@ class PreviewSampler:
             wake = not self._scheduled
             self._scheduled = True
         if wake:
-            self._ledfx.loop.call_soon_threadsafe(self._tick)
+            call_on_loop(self._ledfx.loop, self._tick)
 
     def submit_device(self, device_id: str, pixels: NDArray[np.generic]) -> None:
         """Keep a frame the device sent (a private copy the caller gives up),

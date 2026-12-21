@@ -12,6 +12,7 @@ the times of its frames: its bytes change with Pillow's version. Times are repla
 every run.
 """
 
+import asyncio
 import base64
 import io
 import json
@@ -375,7 +376,11 @@ class V1:
         self._config_dir = config_dir
 
     def app(self) -> web.Application:
-        ledfx = MagicMock(config_dir=str(self._config_dir), asset_work=AssetWork())
+        ledfx = MagicMock(
+            config_dir=str(self._config_dir),
+            asset_work=AssetWork(),
+            loop=asyncio.get_running_loop(),
+        )
         ledfx.assets = Assets(ledfx)
         return build_app(ledfx, ENDPOINTS)
 
@@ -531,7 +536,11 @@ async def test_v1_without_an_image_cache(
 ) -> None:
     fake_web(monkeypatch, {FLAG_URL: FLAG})
     monkeypatch.setattr("ledfx.utils._image_cache", None)
-    ledfx = MagicMock(config_dir=str(tmp_path), asset_work=AssetWork())
+    ledfx = MagicMock(
+        config_dir=str(tmp_path),
+        asset_work=AssetWork(),
+        loop=asyncio.get_running_loop(),
+    )
     ledfx.assets = Assets(ledfx)
     app = build_app(ledfx, ENDPOINTS)
     steps: list[Step] = [

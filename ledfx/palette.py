@@ -16,6 +16,7 @@ from ledfx.color import (
 )
 from ledfx.errors import Conflict, Invalid, NotFound
 from ledfx.events import ColorsUpdatedEvent
+from ledfx.loop_thread import assert_loop_thread
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -73,6 +74,7 @@ class PaletteEntries(ABC):
 
         Raises Conflict for a built-in's name, and Invalid for a value that
         is not of this kind."""
+        assert_loop_thread(self._ledfx.loop)
         self.ensure_not_built_in(name)
         try:
             checked = self._checked(value)
@@ -84,6 +86,7 @@ class PaletteEntries(ABC):
 
     def delete(self, name: str) -> None:
         """Raises Conflict for a built-in, and NotFound for an unknown name."""
+        assert_loop_thread(self._ledfx.loop)
         if name in self.built_in:
             raise Conflict(f"Cannot delete built-in {self.kind}: {name}")
         if name not in self._stored:

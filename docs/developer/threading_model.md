@@ -19,9 +19,9 @@ it names are in `ledfx/loop_thread.py`.
 
 Only these hand work from another thread to the loop:
 
-- `loop.call_soon_threadsafe(fn, *args)`, or `call_on_loop(loop, fn, *args)`
-  from `ledfx/loop_thread.py`, which also drops the call (with a debug
-  log) once the loop has closed.
+- `call_on_loop(loop, fn, *args)` from `ledfx/loop_thread.py`. It drops the
+  call (with a debug log) once the loop has closed, where
+  `loop.call_soon_threadsafe` raises.
 - `start_on_loop(loop, coro)` from `ledfx/loop_thread.py` to start a
   coroutine and forget it: it keeps the task until it finishes and logs
   what it raises.
@@ -47,11 +47,15 @@ can use it:
 
 - `on_loop_thread(loop)`: whether the caller is running inside `loop`.
 - `assert_loop_thread(loop)`: the first line of a method that is loop
-  only. It raises `RuntimeError` when `loop` is running and the caller is
-  on another thread (or inside another loop). While no loop runs (startup,
-  shutdown, tests without a loop) it does nothing, because the thread
-  that owns the object is then the only caller. `ConfigStore.transaction`
-  and `ConfigStore.mutate` use it.
+  only. When `loop` is running and the caller is on another thread (or
+  inside another loop), it raises `RuntimeError` in the tests and in dev
+  mode (`dev_mode` in the config). For users it logs an error with the
+  stack, once for each method and place that calls it, and the call goes on.
+  While no loop runs (startup, shutdown, tests without a loop) it does
+  nothing, because the thread that owns the object is then the only caller.
+  Every method that changes the state of a manager, a virtual or the config
+  store starts with it. `tests/test_loop_only_methods.py` lists the public
+  methods that don't, so a new method needs one or the other.
 - `call_on_loop(loop, fn, *args)`: queues `fn(*args)` on the loop. It
   never runs `fn` inline, even when the caller is already on the loop:
   `fn` always runs after the caller returns to the loop, so a caller
@@ -243,6 +247,12 @@ message or a timer can still ask for an effect: a retired virtual refuses it
 with a RuntimeError, and starts no render thread. The process would wait for
 such a thread for ever.
 
+Once `LedFxCore.start` has returned, the entry point (`ledfx/__main__.py`)
+closes the loop. After an in-place restart (exit code 4) it makes a new core
+with a loop of its own. A thread that outlives the stop, such as one a driver
+hangs in, must not raise when it posts to the closed loop: use
+`call_on_loop`.
+
 `LedFxCore.async_stop` shuts the devices down after the HTTP server
 stops and before it cancels the remaining tasks and stops the executor.
 `DeviceManager.async_shutdown_devices` shuts every device down at
@@ -292,7 +302,8 @@ virtual.
 - **`Effect.lock` is not reentrant** (a plain `threading.Lock`): a method
   that holds it must not call another that takes it.
 - **No blocking I/O on the loop or under the render locks.** Files, DNS,
-  sockets and HTTP go to the executor; a render thread holding
+  sockets and HTTP go to the executor (ruff's ASYNC rules refuse the plain
+  cases inside a coroutine, but not in a function it calls); a render thread holding
   `Virtual.lock` must not wait on the network or the disk.
 - **A thread that another one joins waits on a `threading.Event`**, which
   the stop sets, not in a long `time.sleep`: whoever stops it, often the
@@ -307,13 +318,13 @@ virtual.
 - **Swap shared lists as tuples.** A list that another thread iterates is
   replaced by a new tuple rather than changed in place, as
   `Events.add_listener` does with `Events._listeners`.
-- **Every public method says where it may run**: "loop only" (and, when
-  it matters, calls `assert_loop_thread`) or "safe from any thread".
+- **Every public method says where it may run**: "loop only" (and calls
+  `assert_loop_thread` first, if it changes state) or "safe from any thread".
 
 ## Examples to follow
 
 - `Events.fire_event` (`ledfx/events.py`): filters on the calling thread,
-  then each listener runs on the loop through `call_soon_threadsafe`.
+  then each listener runs on the loop through `call_on_loop`.
 - `Virtual.assemble_frame` (`ledfx/virtuals.py`): the render thread takes
   the effect that has faded out of its slot, and `call_on_loop` hands it to
   the loop, which stops it and removes it from the effect registry.

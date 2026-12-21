@@ -9,6 +9,7 @@ from ledfx.configuration.models import SnapcastServerConfig
 from ledfx.effects.audio import NetworkSourceKind
 from ledfx.errors import Invalid
 from ledfx.events import Resource
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.network_audio_servers import NetworkAudioServers
 from ledfx.snapcast.config import build_server_config
 
@@ -28,6 +29,7 @@ class SnapcastServers(NetworkAudioServers[SnapcastServerConfig]):
     def add(self, name: str, settings: Mapping[str, object]) -> str:
         """Add a server and return its id, which it gets from name. Raises
         Invalid for bad settings, and InUse when a server has that id."""
+        assert_loop_thread(self._ledfx.loop)
         server = _checked_server(settings)
         server_id = self._free_id(name)
         self._store_new(server_id, server)
@@ -37,6 +39,7 @@ class SnapcastServers(NetworkAudioServers[SnapcastServerConfig]):
         """Change a server's settings: those in changes, by name. An open
         stream of the server starts again with them. Raises NotFound, and
         Invalid for a bad value."""
+        assert_loop_thread(self._ledfx.loop)
         old = self.get_or_raise(server_id)
         self._replace(server_id, _checked_server(changes, old))
 

@@ -71,8 +71,7 @@ class TemporaryEffect:
 
 class TemporaryEffects:
     """The temporary effects running on the virtuals. Loop only: each
-    public method raises RuntimeError when called from another thread
-    while the loop runs (assert_loop_thread)."""
+    public method starts with assert_loop_thread."""
 
     def __init__(
         self, virtuals: VirtualManager, loop: asyncio.AbstractEventLoop, events: Events

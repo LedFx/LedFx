@@ -1,5 +1,6 @@
 """The preview sampler keeps the newest frame per source and encodes on a tick."""
 
+import asyncio
 import base64
 import threading
 from types import SimpleNamespace
@@ -234,3 +235,15 @@ def test_failing_source_does_not_starve_others_and_logs_once_a_second(
     errors = [r for r in caplog.records if r.name == "ledfx.preview"]
     assert 2 <= len(errors) <= 3
     assert all(r.exc_info for r in errors)
+
+
+def test_a_frame_after_the_loop_closed_is_dropped() -> None:
+    """A driver's thread can outlive LedFx's stop."""
+    sampler, host = make_sampler()
+    received, _ = listen(host)
+    host.loop = asyncio.new_event_loop()
+    host.loop.close()
+
+    sampler.submit(False, "strip", np.zeros((10, 3)), 1)
+
+    assert received == []

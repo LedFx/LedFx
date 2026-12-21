@@ -41,6 +41,7 @@ class MockLedFx:
         fake = fake_ledfx({"scenes": {}, "user_presets": {}})
         self.config = fake.config
         self.config_store = fake.config_store
+        self.loop = fake.loop
         self.config_dir = "/tmp/test"
         self.virtuals = {}
         self.effects = MagicMock()

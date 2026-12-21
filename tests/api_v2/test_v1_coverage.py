@@ -43,7 +43,7 @@ def operations_served(app: web.Application) -> set[str]:
 
 
 def test_every_v1_operation_is_listed() -> None:
-    server = HttpServer(MagicMock(), "127.0.0.1", 0, 0)
+    server = HttpServer(MagicMock(loop=None), "127.0.0.1", 0, 0)
     served = operations_served(server.app)
     listed = set(COVERAGE)
     assert served - listed == set(), "add these to COVERAGE in v1_coverage.py"

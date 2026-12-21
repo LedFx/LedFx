@@ -72,6 +72,7 @@ from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
     apply_if_current,
+    assert_loop_thread,
     start_on_loop,
 )
 from ledfx.names import (
@@ -1389,6 +1390,7 @@ class DeviceManager(RegistryLoader[Device]):
         # virtuals' black frame: a listener here would run first and drop it.
 
     def create_from_config(self, config: list[DeviceEntry]) -> None:
+        assert_loop_thread(self._ledfx.loop)
         for device in config:
             _LOGGER.info("Loading device from config: %s", device)
             try:
@@ -1418,6 +1420,7 @@ class DeviceManager(RegistryLoader[Device]):
         """Remove the device, and shut it down: once it leaves the
         registry nothing else would stop its output or its background
         work (a probe retrying with backoff)."""
+        assert_loop_thread(self._ledfx.loop)
         device = self.get(id)
         self._ledfx.preview_sampler.forget(True, id)
         super().destroy(id)
@@ -1425,6 +1428,7 @@ class DeviceManager(RegistryLoader[Device]):
             start_on_loop(self._ledfx.loop, shut_down(device))
 
     def deactivate_devices(self):
+        assert_loop_thread(self._ledfx.loop)
         for device in self.values():
             device.deactivate()
 
@@ -1820,6 +1824,7 @@ class DeviceManager(RegistryLoader[Device]):
         own one, has it (check_name), and with SafeMode in safe mode, where
         the own virtual can't be renamed. A name sent unchanged, as the UI
         sends the whole config back, renames nothing."""
+        assert_loop_thread(self._ledfx.loop)
         new_name = self._new_name(device, changes)
         if new_name is not None:
             ensure_writable(self._ledfx)

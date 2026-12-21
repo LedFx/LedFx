@@ -1,5 +1,6 @@
 """LedFx's own settings, and the one place that changes them."""
 
+import asyncio
 import ipaddress
 import json
 import logging
@@ -21,6 +22,7 @@ from ledfx.configuration.models import (
     RESTART_FIELDS,
     AudioConfig,
     LedFxConfig,
+    MigrationReportFile,
     WledPreferences,
     replace_model,
 )
@@ -32,6 +34,7 @@ from ledfx.left_out_secrets import (
     leave_out_secrets,
     put_back_secrets,
 )
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.power import RESTART_EXIT_CODE
 
 if TYPE_CHECKING:
@@ -137,6 +140,7 @@ class Settings:
 
         Raises Invalid for a setting that can't be changed, and
         ValidationError for a bad value."""
+        assert_loop_thread(self._ledfx.loop)
         audio = _section(patch, "audio")
         silence_scene = _section(patch, "silence_scene")
         wled_preferences = _section(patch, "wled_preferences")
@@ -255,6 +259,22 @@ class Settings:
         raw.pop("migration_report", None)
         migrated = _migrated(raw, from_version, report)
         strip_envelope(migrated)
+        backup = await asyncio.to_thread(self._back_up, "IMPORT")
+        report_file: MigrationReportFile | None = None
+        if not report.is_empty:
+            try:
+                report_file = await asyncio.to_thread(
+                    write_report,
+                    self._ledfx.config_store.config_dir,
+                    report,
+                    from_version,
+                    backup,
+                )
+            except (OSError, ValueError) as err:
+                _LOGGER.exception("Could not write the migration report")
+                raise ConfigNotWritten(WRITE_FAILED) from err
+        # LedFx's own settings are read after the waits above: a request can
+        # change them meanwhile.
         own = self._ledfx.config
         to_enter = put_back_secrets(
             migrated, LedFxConfig() if take_access_settings else own
@@ -264,6 +284,7 @@ class Settings:
         )
         if config is None:
             raise Invalid(NOT_A_CONFIG)
+        config.migration_report = report_file
         kept: list[AccessSetting] = []
         if not take_access_settings:
             # When config.json did not load, LedFx's own host is the default,
@@ -277,15 +298,6 @@ class Settings:
                 if name in migrated and getattr(config, name) != getattr(own, name):
                     kept.append(name)
                 setattr(config, name, getattr(own, name))
-        backup = self._back_up("IMPORT")
-        if not report.is_empty:
-            try:
-                config.migration_report = write_report(
-                    self._ledfx.config_store.config_dir, report, from_version, backup
-                )
-            except (OSError, ValueError) as err:
-                _LOGGER.exception("Could not write the migration report")
-                raise ConfigNotWritten(WRITE_FAILED) from err
         await self._replace(config)
         return Imported(to_enter, kept)
 
@@ -309,12 +321,12 @@ class Settings:
         """Bring every setting back to its default, without any device,
         virtual or scene, and restart LedFx. Leaves safe mode. Raises
         ConfigNotWritten."""
-        self._back_up("DELETE")
+        await asyncio.to_thread(self._back_up, "DELETE")
         await self._replace(LedFxConfig())
 
     def _back_up(self, reason: str) -> str | None:
         """Copy config.json, and return the path of the copy, or None when
-        there is nothing to copy."""
+        there is nothing to copy. It waits for the disk."""
         store = self._ledfx.config_store
         if not os.path.exists(store.path):
             return None
