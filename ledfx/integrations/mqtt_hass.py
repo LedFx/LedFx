@@ -147,7 +147,7 @@ class MQTT_HASS(Integration):
             self._show_connected,
         )
         # The old ids of the virtuals that got new ones when LedFx was updated
-        # (migration step v6), until their lights are out of Home Assistant.
+        # (migrations.new_ids), until their lights are out of Home Assistant.
         self._data: dict[str, object] = data if isinstance(data, dict) else {}
         self._listeners = []
         # The virtuals whose states the broker may keep, also those deleted

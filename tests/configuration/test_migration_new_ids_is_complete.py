@@ -1,4 +1,4 @@
-"""Step v6 gives everything that names something the new id. The models say
+"""The step to new ids changes everything that names something. The models say
 what that is, so a setting that can hold an id and that the step doesn't
 know fails here."""
 
@@ -11,8 +11,8 @@ import pytest
 from pydantic import BaseModel
 
 from ledfx.configuration.fields import FromSource
+from ledfx.configuration.migrations.new_ids import VIRTUAL_SETTINGS, give_new_ids
 from ledfx.configuration.migrations.report import MigrationReport
-from ledfx.configuration.migrations.v6 import VIRTUAL_SETTINGS, v5_to_v6
 from ledfx.configuration.models import LedFxConfig
 from ledfx.ids import IdKind, is_id
 from tests.configuration.model_schema import _registry_by_kind
@@ -37,6 +37,7 @@ IDS_IN_PLAIN_TEXT = {
     "scenes.<keys>": IdKind.SCENE,
     "scenes.*.virtuals.*.preset": IdKind.USER_PRESET,
     "playlists.<keys>": IdKind.PLAYLIST,
+    "venues.<keys>": IdKind.VENUE,
     "playlists.*.id": IdKind.PLAYLIST,
     "user_presets.*.<keys>": IdKind.USER_PRESET,
     "now_playing.track_text.preset": IdKind.USER_PRESET,
@@ -209,7 +210,7 @@ def config_with_every_id() -> dict[str, object]:
 
 @pytest.fixture(scope="module")
 def migrated() -> dict[str, object]:
-    return v5_to_v6(config_with_every_id(), MigrationReport())
+    return give_new_ids(config_with_every_id(), MigrationReport())
 
 
 ALL_IDS = [

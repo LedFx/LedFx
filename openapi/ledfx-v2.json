@@ -189,6 +189,13 @@
             "title": "User Presets",
             "type": "object"
           },
+          "venues": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Venues",
+            "type": "object"
+          },
           "virtuals": {
             "additionalProperties": {
               "type": "string"
@@ -203,6 +210,7 @@
           "scenes",
           "playlists",
           "integrations",
+          "venues",
           "user_presets"
         ],
         "title": "ChangedIds",

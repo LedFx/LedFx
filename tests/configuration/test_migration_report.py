@@ -1,6 +1,7 @@
 """The report of a migration that changed ids: written beside config.json,
 named by it, and served by the API (docs of the shapes: the endpoints)."""
 
+import errno
 import json
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -13,8 +14,12 @@ from ledfx.api.info import InfoEndpoint
 from ledfx.api.migration_report import MigrationReportEndpoint
 from ledfx.api.migration_report_ack import MigrationReportAckEndpoint
 from ledfx.configuration import migrations
-from ledfx.configuration.migrations import MIGRATIONS, ReportingStep
-from ledfx.configuration.migrations.v6 import v5_to_v6
+from ledfx.configuration.migrations import (
+    CURRENT_SCHEMA_VERSION,
+    MIGRATIONS,
+    ReportingStep,
+)
+from ledfx.configuration.migrations.new_ids import give_new_ids
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.configuration.store import ConfigStore
 from ledfx.ids import IdKind, is_id
@@ -35,7 +40,7 @@ SNAPSHOT: dict[str, object] = {
 
 
 # The step that gives new ids, which MIGRATIONS doesn't have yet.
-NEW_IDS = ReportingStep(6, v5_to_v6)
+NEW_IDS = ReportingStep(CURRENT_SCHEMA_VERSION + 1, give_new_ids)
 
 
 @pytest.fixture(autouse=True)
@@ -208,7 +213,7 @@ def test_a_step_that_fails_leaves_the_config_for_the_next_release(
     write_config(tmp_path, OLD)
     with monkeypatch.context() as broken:
         broken.setattr(
-            "ledfx.configuration.migrations.v6._replace_gaps",
+            "ledfx.configuration.migrations.new_ids._replace_gaps",
             MagicMock(side_effect=RuntimeError("a bug")),
         )
         store = ConfigStore.load(str(tmp_path))
@@ -309,10 +314,17 @@ async def test_without_a_report_v1_says_failed(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["config.json", "../config.json", "config_migration_0_6_gone.json"]
+    "name", ["config.json", "../other.json", "config_migration_0_6_mine.json"]
 )
 async def test_only_a_report_is_ever_opened(tmp_path: Path, name: str) -> None:
-    store = ConfigStore.load(str(tmp_path))
+    """A config.json edited by hand, or by someone else, may name any file. Here
+    each holds a real report, so only its name can be what is wrong."""
+    config_dir = tmp_path / "ledfx"
+    config_dir.mkdir()
+    write_config(config_dir, OLD)
+    store = ConfigStore.load(str(config_dir))
+    (report,) = reports_in(config_dir)
+    (config_dir / name).write_bytes(report.read_bytes())
     store.data.migration_report = MigrationReportFile(
         file=name, from_version=0, to_version=6, created="now"
     )
@@ -385,3 +397,18 @@ async def test_an_import_whose_report_cant_be_stored_changes_nothing(
     assert response.status == 500
     assert config_on_disk(tmp_path) == before
     assert reports_in(tmp_path) == []
+
+
+async def test_an_import_with_no_room_for_the_report_changes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def disk_is_full(*_report: object) -> MigrationReportFile:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    core = core_with(ConfigStore.load(str(tmp_path)))
+    before = config_on_disk(tmp_path)
+    monkeypatch.setattr("ledfx.settings.write_report", disk_is_full)
+    response = await ConfigEndpoint(core).post(import_of(OLD))
+    assert response.status == 500
+    assert config_on_disk(tmp_path) == before
+    core.loop.call_soon_threadsafe.assert_not_called()

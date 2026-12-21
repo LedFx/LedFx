@@ -1,4 +1,5 @@
-"""The ids of the built-in presets of each effect type when step v6 was made.
+"""The ids of the built-in presets of each effect type when the step to
+new ids was made.
 
 The step needs them since a built-in preset wins over a user preset with the
 same id. It can't read ledfx.presets, which changes: a released step must give

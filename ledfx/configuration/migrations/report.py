@@ -24,6 +24,7 @@ class ChangedIds(TypedDict):
     scenes: dict[str, str]
     playlists: dict[str, str]
     integrations: dict[str, str]
+    venues: dict[str, str]
     user_presets: dict[str, dict[str, str]]
     """By effect type."""
 
@@ -35,6 +36,7 @@ def no_changed_ids() -> ChangedIds:
         "scenes": {},
         "playlists": {},
         "integrations": {},
+        "venues": {},
         "user_presets": {},
     }
 

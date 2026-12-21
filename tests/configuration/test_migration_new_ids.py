@@ -1,6 +1,6 @@
-"""Step v6: every stored thing gets an id that never changes, and what names
+"""The step to new ids: every stored thing gets an id that never changes, and what names
 it follows. That no reference is forgotten is checked against the models in
-test_migration_v6_is_complete.py."""
+test_migration_new_ids_is_complete.py."""
 
 import copy
 import json
@@ -11,16 +11,16 @@ import pytest
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migrations.legacy import legacy_to_v1
+from ledfx.configuration.migrations.new_ids import (
+    computed_id,
+    give_new_ids,
+    recovery_with_new_ids,
+)
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import v1_to_v2
 from ledfx.configuration.migrations.v3 import v2_to_v3
 from ledfx.configuration.migrations.v4 import v3_to_v4
 from ledfx.configuration.migrations.v5 import v4_to_v5
-from ledfx.configuration.migrations.v6 import (
-    computed_id,
-    recovery_with_new_ids,
-    v5_to_v6,
-)
 from ledfx.configuration.models import LedFxConfig
 from ledfx.devices.hue import HueDevice
 from ledfx.ids import IdKind, is_id
@@ -60,7 +60,7 @@ class Migrated:
 
     def __init__(self, raw: Raw) -> None:
         self.report = MigrationReport()
-        self.raw = v5_to_v6(raw, self.report)
+        self.raw = give_new_ids(raw, self.report)
         # As the store reads it: nothing may go to the quarantine.
         self.quarantined: list[str] = []
         config = lenient_validate(
@@ -100,6 +100,7 @@ def test_each_kind_gets_ids_of_its_own_form() -> None:
             "scenes": {"party": {"name": "Party"}},
             "playlists": {"mix": {"id": "mix", "name": "Mix", "items": []}},
             "user_presets": {"energy": {"mine": {"name": "Mine", "config": {}}}},
+            "venues": {"stage": {"name": "Stage"}},
         }
     )
     config = migrated.config
@@ -113,6 +114,8 @@ def test_each_kind_gets_ids_of_its_own_form() -> None:
     assert config.playlists[playlist_id].id == playlist_id
     (preset_id,) = config.user_presets["energy"]
     assert is_id(IdKind.USER_PRESET, preset_id)
+    (venue_id,) = config.venues
+    assert is_id(IdKind.VENUE, venue_id)
     assert migrated.report.ids == {
         "devices": {"strip": config.devices[0].id},
         "virtuals": {"strip": config.virtuals[0].id},
@@ -120,6 +123,7 @@ def test_each_kind_gets_ids_of_its_own_form() -> None:
         "scenes": {"party": scene_id},
         "playlists": {"mix": playlist_id},
         "user_presets": {"energy": {"mine": preset_id}},
+        "venues": {"stage": venue_id},
     }
     assert migrated.quarantined == []
 
@@ -161,6 +165,7 @@ def test_an_id_is_computed_from_the_old_one() -> None:
         IdKind.USER_PRESET: "pst_1d02tyvgph",
         IdKind.PLAYLIST: "pls_nnwxzhpm58",
         IdKind.INTEGRATION: "int_ypspra490s",
+        IdKind.VENUE: "ven_5ctkat48hw",
     }
     preset_of_energy = computed_id(IdKind.USER_PRESET, "kitchen", set(), "energy")
     assert preset_of_energy == "pst_03x2kdfa6s"
@@ -229,7 +234,7 @@ def test_what_an_older_ledfx_added_since_gets_an_id() -> None:
 def test_the_input_stays_as_it_is() -> None:
     raw = example_from_the_plan()
     before = json.dumps(raw)
-    v5_to_v6(raw, MigrationReport())
+    give_new_ids(raw, MigrationReport())
     assert json.dumps(raw) == before
 
 
@@ -497,6 +502,64 @@ def test_settings_that_name_nothing_are_cleared() -> None:
         "now_playing.track_text.virtual_ids[0]",
         "now_playing.track_text.preset",
     ]
+
+
+# ---- venues ----
+
+PADS: Raw = {"rows": 1, "cols": 1, "pads": [{"color": "#ff0000", "gradient": None}]}
+
+
+def venue_with(*virtual_ids: object) -> Raw:
+    return {
+        "virtuals": [virtual("desk", "Desk")],
+        "venues": {
+            "stage": {
+                "name": "Stage",
+                "virtual_ids": list(virtual_ids),
+                "color_pads": PADS,
+            }
+        },
+    }
+
+
+def test_a_venue_keeps_everything_but_the_ids() -> None:
+    migrated = Migrated(venue_with("desk"))
+    (desk_id,) = migrated.virtual_ids()
+    venue_id = migrated.report.ids["venues"]["stage"]
+    assert migrated.raw["venues"] == {
+        venue_id: {"name": "Stage", "virtual_ids": [desk_id], "color_pads": PADS}
+    }
+    assert migrated.removed_paths() == []
+
+
+def test_a_venue_whose_only_virtual_is_gone_stays_empty() -> None:
+    migrated = Migrated(venue_with("gone"))
+    venue_id = migrated.report.ids["venues"]["stage"]
+    assert migrated.raw["venues"] == {
+        venue_id: {"name": "Stage", "virtual_ids": [], "color_pads": PADS}
+    }
+    assert migrated.removed_paths() == ["venues.stage.virtual_ids[0]"]
+
+
+def test_a_member_of_a_venue_that_is_no_text_is_set_aside() -> None:
+    """The step leaves it. Loading then puts the whole list in the quarantine
+    file, so nothing is lost without a word."""
+    migrated = Migrated(venue_with("desk", 5))
+    venue_id = migrated.report.ids["venues"]["stage"]
+    assert migrated.removed_paths() == []
+    (desk_id,) = migrated.virtual_ids()
+    assert migrated.raw["venues"] == {
+        venue_id: {"name": "Stage", "virtual_ids": [desk_id, 5], "color_pads": PADS}
+    }
+    assert migrated.quarantined == [f"venues.{venue_id}.virtual_ids"]
+
+
+def test_two_venues_with_one_name_keep_it() -> None:
+    """LedFx lets venues share a name."""
+    twins: Raw = {"stage": {"name": "Stage"}, "stage-1": {"name": "Stage"}}
+    migrated = Migrated({"venues": twins})
+    assert [venue.name for venue in migrated.config.venues.values()] == ["Stage"] * 2
+    assert migrated.report.renamed == []
 
 
 # ---- presets ----
@@ -780,7 +843,7 @@ def test_entries_that_cannot_be_read_are_left_for_the_quarantine() -> None:
         "silence_scene": None,
         "startup_scene_id": 7,
     }
-    migrated = v5_to_v6(raw, MigrationReport())
+    migrated = give_new_ids(raw, MigrationReport())
     assert migrated["devices"] == raw["devices"]
     assert migrated["user_presets"] == raw["user_presets"]
     assert migrated["integrations"] == raw["integrations"]
@@ -817,7 +880,7 @@ def test_the_report_holds_no_secret() -> None:
     raw["virtuals"] = [virtual("desk", "Desk", [[secret, 0, 1, False]])]
     raw["scenes"] = {"party": {"name": "Party", "virtuals": {secret: NOTHING}}}
     report = MigrationReport()
-    v5_to_v6(raw, report)
+    give_new_ids(raw, report)
     assert report.removed
     assert report.kept
     assert "hunter2" not in json.dumps([report.ids, report.removed, report.kept])

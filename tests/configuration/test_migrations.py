@@ -28,13 +28,20 @@ def _load(path: str) -> dict[str, object]:
 
 
 def migrate_to(version: int, raw: dict[str, object]) -> dict[str, object]:
-    """raw after the steps up to this version. Step 6 changes every id, so a
-    test of an earlier one stops before it."""
+    """raw after the steps up to this version. The step to new ids changes
+    every id, so a test of an earlier one stops before it."""
     data = copy.deepcopy(raw)
     for step in MIGRATIONS:
         if schema_version_of(raw) < step.to <= version:
             data = step.run(data, MigrationReport())
     return data
+
+
+def test_the_steps_are_numbered_without_a_gap() -> None:
+    """A step gets the next number when it goes live. With a gap, a step that
+    fills it later would never run on a config that is past it."""
+    numbers = [step.to for step in MIGRATIONS]
+    assert numbers == list(range(1, len(MIGRATIONS) + 1))
 
 
 def _strip_versions(data: dict[str, object]) -> dict[str, object]:
