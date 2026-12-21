@@ -1,0 +1,133 @@
+"""What every Drop Pulse build style keeps to, whatever it looks like. A new
+module in ledfx/effects/drop_builds is run through all of this by being there;
+what is its own goes in tests/test_drop_build_<name>.py."""
+
+import json
+import logging
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from ledfx.configuration.schema import export_schema, legacy_schema
+from ledfx.effects import drop_builds
+from ledfx.effects.audio import (
+    SECTION_BREAKDOWN,
+    SECTION_BUILDUP,
+    SECTION_DROP,
+    SongSection,
+)
+from ledfx.effects.drop_pulse import DropPulse
+from tests.drop_pulse_helpers import (
+    DROP,
+    banded_melbank,
+    flat_melbank,
+    make_data,
+    make_effect,
+    most_flashes,
+    play,
+    run,
+)
+
+STYLES = drop_builds.styles()
+RISER = SongSection(SECTION_BUILDUP, 0.6, 0.6, False)
+HIT = SongSection(SECTION_DROP, 0.9, 0.0, True)
+
+
+def test_the_default_style_is_there_and_first() -> None:
+    assert STYLES[0] == drop_builds.DEFAULT == DropPulse.Config().build_style
+
+
+@pytest.mark.parametrize("name", STYLES)
+def test_the_settings_page_offers_every_style(name: str) -> None:
+    assert name in legacy_schema(DropPulse.Config)["properties"]["build_style"]["enum"]
+
+
+def test_the_exported_schema_does_not_list_the_styles() -> None:
+    """So that adding one changes no generated file."""
+    field = export_schema(DropPulse.Config)["properties"]["build_style"]
+    assert field["type"] == "string" and "enum" not in field
+    assert not [s for s in STYLES[1:] if s in json.dumps(field)]
+
+
+def test_a_style_this_ledfx_does_not_have_plays_as_the_default(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="ledfx.effects.drop_builds"):
+        effect = make_effect(monkeypatch, build_style="from_a_newer_ledfx")
+    assert type(effect.style) is type(
+        drop_builds.create(drop_builds.DEFAULT, effect.idx)
+    )
+    assert "from_a_newer_ledfx" in caplog.text
+
+
+@pytest.mark.parametrize("name", STYLES)
+def test_a_changed_setting_changes_the_style(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    effect = make_effect(monkeypatch)
+    effect.config = DropPulse.Config(build_style=name)
+    run(effect, make_data(RISER))
+    assert type(effect.style).__module__.endswith(f".{name}")
+
+
+@pytest.mark.parametrize("fps", [60, 90])
+@pytest.mark.parametrize(
+    ("n", "rows"), [(1, 1), (30, 1), (60, 1), (144, 1), (300, 1), (256, 16)]
+)
+@pytest.mark.parametrize("name", STYLES)
+def test_a_restless_song_flashes_large_areas_at_most_three_times_a_second(
+    monkeypatch: pytest.MonkeyPatch, name: str, n: int, rows: int, fps: int
+) -> None:
+    """At 200 bpm, the level jumping, a kick and a snare several times a second:
+    a build, a drop, a breakdown, a build and a drop."""
+    effect = make_effect(monkeypatch, n, rows, build_style=name)
+    rng = np.random.default_rng(1)
+    calm = SongSection(SECTION_BREAKDOWN, 0.2, 0.0, False)
+    song = [(RISER, 600), (HIT, 1), (DROP, 300), (calm, 300), (RISER, 600), (HIT, 1)]
+    frames: list[np.ndarray] = []
+    for section, blocks in [*song, (DROP, 300)]:
+
+        def heard(i: int, section: SongSection = section) -> SimpleNamespace:
+            low = 0.0 if section is calm else float(rng.choice([0.05, 0.9]))
+            bands = np.r_[np.full(10, low), rng.uniform(0, 0.8, 22)]
+            effect.melbank = banded_melbank(bands)
+            beat, kick, snare = i % 18 == 0, i % 9 == 0, i % 5 == 0
+            return make_data(section, beat=beat, kick=kick, snare=snare)
+
+        frames += play(effect, blocks, heard, fps)
+    drawn = np.array(frames)
+    assert drawn.shape[1:] == (n, 3) and np.isfinite(drawn).all()
+    assert drawn.min() >= 0 and drawn.max() <= 255
+    assert 1 <= most_flashes(frames, fps, rows) <= 3
+
+
+@pytest.mark.parametrize("name", STYLES)
+def test_the_drop_is_brighter_than_the_build_and_hits_the_whole_strip(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """Thirty seconds at 128 bpm up to a drop that lands right after a beat; the
+    kicks after it are not held back for that beat."""
+    effect = make_effect(monkeypatch, 256, build_style=name)
+    beat_blocks = 28
+
+    def rising(i: int) -> SimpleNamespace:
+        on = i % beat_blocks < 4
+        effect.melbank = flat_melbank(0.6 if on else 0.15)
+        section = SongSection(SECTION_BUILDUP, 0.6, min(0.8, i / 1800), False)
+        return make_data(section, beat=i % beat_blocks == 0, kick=False)
+
+    def dropped(i: int) -> SimpleNamespace:
+        effect.melbank = flat_melbank(0.9 if i % beat_blocks < 5 else 0.1)
+        on = i % beat_blocks == 0
+        return make_data(DROP if i else HIT, beat=on, kick=on)
+
+    build = np.array(play(effect, 64 * beat_blocks + 1, rising))
+    drop = np.array(play(effect, 120, dropped))
+    assert (drop[0].min(-1) > 200).all()  # all of it white, a frame after a beat
+    # the LED level, two seconds each side: the rig's "drop impact"
+    before, after = (x.max(-1).mean() / 255 for x in (build[-120:], drop))
+    assert after > before
+    kicks = drop.max(-1).mean(1).reshape(-1)[: 4 * beat_blocks]
+    peaks = [kicks[k * beat_blocks :][:6].max() for k in range(1, 4)]
+    assert min(peaks) > 0.8 * max(peaks)

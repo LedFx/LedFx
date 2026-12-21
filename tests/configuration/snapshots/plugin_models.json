@@ -1756,6 +1756,17 @@
     "title": "Drop Hit S",
     "type": "number"
    },
+   "build_style": {
+    "default": "fill",
+    "description": "What plays before a drop. fill: dark, then light filling in from both ends",
+    "examples": [
+     "fill"
+    ],
+    "maxLength": 64,
+    "title": "Build Style",
+    "type": "string",
+    "x-ledfx-legacy-source": "drop_pulse_builds"
+   },
    "fast_flashes": {
     "default": false,
     "description": "WARNING: lets large areas flash more than three times a second, which can trigger seizures in people with photosensitive epilepsy",

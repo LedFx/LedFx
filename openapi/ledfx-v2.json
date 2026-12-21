@@ -2046,6 +2046,16 @@
             "title": "Brightness",
             "type": "number"
           },
+          "build_style": {
+            "default": "fill",
+            "description": "What plays before a drop. fill: dark, then light filling in from both ends",
+            "examples": [
+              "fill"
+            ],
+            "maxLength": 64,
+            "title": "Build Style",
+            "type": "string"
+          },
           "diag": {
             "default": false,
             "description": "Enable diagnostic logging",

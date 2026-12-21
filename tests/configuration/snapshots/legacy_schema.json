@@ -3503,6 +3503,14 @@
       "description": "How long the drop's white shockwave lasts, in seconds",
       "default": 0.3
      },
+     "build_style": {
+      "type": "string",
+      "enum": "<build_style>",
+      "maxLength": 64,
+      "title": "Build Style",
+      "description": "What plays before a drop. fill: dark, then light filling in from both ends",
+      "default": "<build_style>"
+     },
      "fast_flashes": {
       "type": "boolean",
       "title": "Fast Flashes",
