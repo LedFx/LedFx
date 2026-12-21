@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
@@ -140,13 +140,36 @@ class SceneManager:
             "scene", name, names, exclude_id=renamed_id, loc=NAME_IN_BODY
         )
 
-    def snapshot_virtuals(self) -> dict[str, SceneVirtual]:
-        """What every virtual runs now, as scene entries by virtual id: the
-        effect's type and config, or an empty entry when nothing runs."""
+    def snapshot_virtuals(
+        self, virtual_ids: Sequence[VirtualIdStr] | None = None
+    ) -> dict[VirtualIdStr, SceneVirtual]:
+        """What these virtuals (None: all) run now, as scene entries by virtual
+        id: the effect's type and config, or an empty entry when nothing runs.
+
+        Raises NotFound naming every unknown id."""
+        self._ledfx.virtuals.ensure_known(virtual_ids)
         return {
-            virtual.id: self._running_effect_entry(virtual)
+            VirtualIdStr(virtual.id): self._running_effect_entry(virtual)
             for virtual in self._ledfx.virtuals.values()
+            if virtual_ids is None or virtual.id in virtual_ids
         }
+
+    def take_snapshot(
+        self, scene_id: str, virtual_ids: Sequence[VirtualIdStr] | None = None
+    ) -> None:
+        """Give a scene what these virtuals run now, and save. None: the
+        virtuals it has already; the entry of one that is gone stays.
+
+        Raises NotFound when there is no such scene or virtual."""
+        ensure_writable(self._ledfx)
+        scene = self.get_or_raise(scene_id)
+        if virtual_ids is not None:
+            virtuals = self.snapshot_virtuals(virtual_ids)
+        else:
+            virtuals = {**scene.virtuals}
+            present = [v for v in virtuals if self._ledfx.virtuals.get(v) is not None]
+            virtuals.update(self.snapshot_virtuals(present))
+        self.replace(scene_id, replace_model(scene, virtuals=virtuals))
 
     def _running_effect_entry(self, virtual: "Virtual") -> SceneVirtual:
         effect = virtual.active_effect
@@ -200,27 +223,33 @@ class SceneManager:
             strict: Return False if any scene entry cannot be applied.
         """
         ensure_writable(self._ledfx)
-        self.cancel_pending(scene_id)
-        scene = self.get(scene_id)
-        if not scene:
+        if scene_id not in self._scenes:
             _LOGGER.error("No scene found with id: %s", scene_id)
             return False
+        not_set = self.start(scene_id, save_config_after, persist)
+        return not (strict and not_set)
 
-        activation_succeeded = True
+    def start(
+        self, scene_id: str, save_config_after: bool = True, persist: bool = True
+    ) -> dict[str, str]:
+        """Activate a scene (see activate). Returns why, by virtual id, for each
+        virtual that could not be set; the others are.
+
+        Raises NotFound when there is no such scene."""
+        ensure_writable(self._ledfx)
+        scene = self.get_or_raise(scene_id)
+        self.cancel_pending(scene_id)
+
+        not_set: dict[str, str] = {}
         for virtual_id, virtual_config in scene.virtuals.items():
             if self._ledfx.virtuals.get(virtual_id) is None:
                 # virtual has been deleted since scene was created
-                activation_succeeded = False
+                not_set[virtual_id] = NotFound("Virtual", virtual_id).detail
                 continue
             try:
-                self._apply(
-                    VirtualIdStr(virtual_id),
-                    virtual_config,
-                    persist=persist,
-                    strict=strict,
-                )
+                self._apply(VirtualIdStr(virtual_id), virtual_config, persist=persist)
             except (Invalid, NotFound, Conflict) as exc:
-                activation_succeeded = False
+                not_set[virtual_id] = exc.detail
                 _LOGGER.warning(
                     "Scene %s: virtual %r refused its entry: %s",
                     scene_id,
@@ -228,7 +257,7 @@ class SceneManager:
                     exc,
                 )
             except Exception:
-                activation_succeeded = False
+                not_set[virtual_id] = "It failed; the log has the details"
                 _LOGGER.exception(
                     "Scene %s: failed to apply virtual %r", scene_id, virtual_id
                 )
@@ -239,7 +268,7 @@ class SceneManager:
         if save_config_after and persist:
             self.save_to_config()
 
-        return activation_succeeded if strict else True
+        return not_set
 
     def _apply(
         self,
@@ -247,9 +276,11 @@ class SceneManager:
         virtual_config: SceneVirtual,
         *,
         persist: bool = True,
-        strict: bool = False,
     ) -> None:
-        """Apply one scene entry to a virtual, through the manager."""
+        """Apply one scene entry to a virtual, through the manager.
+
+        Raises Invalid for an entry that starts nothing, and what
+        VirtualManager.set_effect raises."""
         virtuals = self._ledfx.virtuals
         action = scene_action(virtual_config)
 
@@ -265,15 +296,7 @@ class SceneManager:
             # The type is required for both preset and explicit config
             effect_type = virtual_config.type
             if not effect_type:
-                if strict:
-                    raise Invalid(
-                        f"Scene activate config for virtual {virtual_id} is missing type"
-                    )
-                _LOGGER.warning(
-                    "Invalid activate config for virtual %s, missing required 'type' field",
-                    virtual_id,
-                )
-                return
+                raise Invalid("Its entry has no effect type")
             if effect_type not in self._ledfx.effects.types():
                 raise Invalid(f"Unknown effect type: {effect_type}")
 
@@ -281,15 +304,7 @@ class SceneManager:
                 effect_type, virtual_config, warn_if_preset_is_gone=True
             )
             if effect_config is None:
-                if strict:
-                    raise Invalid(
-                        f"Scene activate config for virtual {virtual_id} is missing config"
-                    )
-                _LOGGER.warning(
-                    "Invalid activate config for virtual %s, missing 'config' field",
-                    virtual_id,
-                )
-                return
+                raise Invalid("Its entry has neither settings nor a preset")
             self._start(virtual_id, effect_type, effect_config, persist=persist)
 
         # "ignore" and unknown actions leave the virtual unchanged
@@ -309,6 +324,16 @@ class SceneManager:
         self._ledfx.virtuals.set_effect(
             virtual_id, effect_type, config, fallback=None, store=persist
         )
+
+    def settings_started_by(self, entry: SceneVirtual) -> Mapping[str, object] | None:
+        """The settings that activating the scene gives entry's effect. None
+        when entry starts nothing. An effect type that is gone keeps those
+        stored."""
+        if entry.type is None or scene_action(entry) != "activate":
+            return None
+        if entry.type not in self._ledfx.effects.types():
+            return entry.config or {}
+        return self._activate_settings(entry.type, entry, warn_if_preset_is_gone=False)
 
     def _activate_settings(
         self,
