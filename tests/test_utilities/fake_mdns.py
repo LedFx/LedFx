@@ -1,7 +1,8 @@
 """mDNS answers without a network: stands in for zeroconf in a module."""
 
 import asyncio
-from collections.abc import Callable
+import socket
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from ipaddress import IPv4Address
@@ -22,6 +23,20 @@ class Advertised:
     server: str | None
     address: IPv4Address | None = None
     second_address: IPv4Address | None = None
+
+
+def resolve_only(
+    monkeypatch: pytest.MonkeyPatch, address_of: Mapping[str, str]
+) -> None:
+    """Make LedFx resolve these host names, and no others: the network is not
+    asked. In a container that is so for every name ending in .local."""
+
+    def getaddrinfo(host: str, *args: object) -> object:
+        if host not in address_of:
+            raise socket.gaierror(socket.EAI_NONAME, "Name or service not known")
+        return [(socket.AF_INET, socket.SOCK_DGRAM, 17, "", (address_of[host], 0))]
+
+    monkeypatch.setattr("ledfx.devices.addresses.socket.getaddrinfo", getaddrinfo)
 
 
 class FakeMdns:

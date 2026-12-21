@@ -47,6 +47,9 @@ SECRET = "5ec2e7"
         (f"broker;{SECRET}", None),
         (f"broker {SECRET}", None),
         (f"mqtt://me:{SECRET}@", None),
+        (f"me:{SECRET}", None),
+        (f"mqtt://me:{SECRET}/x", None),
+        ("mqtt:broker", None),
         (f"mqtt://[{SECRET}", None),
         ("", None),
     ],
@@ -94,6 +97,16 @@ def test_only_the_host_is_told_to_people(address: str, host: str | None) -> None
         ("builtin://skull.gif", "builtin://skull.gif"),
         ("pictures/what?.gif", "pictures/what?.gif"),
         ("/pictures/me@home/a.gif", "/pictures/me@home/a.gif"),
+        (f"https://ha.local;t={SECRET}", "https://ha.local"),
+        (f"https://ha.local:80;t={SECRET}/a.png", "<url>"),
+        # Percent-encoded, whole or in part, once or twice.
+        (f"http%3A%2F%2Fme%3A{SECRET}%40ha.local%2Fa.gif", "http://ha.local/a.gif"),
+        (f"me%3A{SECRET}%40ha.local%2Fa.gif", "<...>ha.local/a.gif"),
+        (f"http://me%3A{SECRET}%40ha.local/a.gif", "http://ha.local/a.gif"),
+        (f"http%253A%252F%252Fme%253A{SECRET}%2540h%252Fa", "http://h/a"),
+        (f"http://ha.local/a.gif%3Ftoken={SECRET}", "http://ha.local/a.gif"),
+        (f"http://me:%23{SECRET}@ha.local/a%20b.gif", "http://ha.local/a%20b.gif"),
+        ("pictures/a%20b.gif", "pictures/a%20b.gif"),
         # A URL without its scheme.
         (f"ha.local/a.png?token={SECRET}", "ha.local/a.png"),
         (f"{SECRET}@ha.local/a.png", "<...>ha.local/a.png"),
@@ -159,6 +172,13 @@ def test_a_long_text_is_searched_in_a_moment() -> None:
         started = time.perf_counter()
         without_url_secrets(text)
         assert time.perf_counter() - started < 2
+
+
+def test_a_long_encoded_path_is_logged_in_a_moment() -> None:
+    path = "%25" * 10**5
+    started = time.perf_counter()
+    assert url_for_log(path) == path
+    assert time.perf_counter() - started < 2
 
 
 def png() -> bytes:

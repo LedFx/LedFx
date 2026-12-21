@@ -14,7 +14,9 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
 - Requests are strict, and responses may gain fields: ignore response fields
   you do not know.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
-  `type` such as `urn:ledfx:problem:not-found`.
+  `type` such as `urn:ledfx:problem:not-found`. A 409 for something that is in
+  use, such as a name or an address, says what uses it in `in_use_by`:
+  `{"kind": "device", "id": "strip"}`.
 
 ## Using v2
 
@@ -53,6 +55,16 @@ Devices:
 | `POST /devices/{device_id}/activate` | Open the connection to a device, without waiting for it |
 | `POST /devices/{device_id}/ping` | Ping a device four times |
 
+Venues:
+
+| Method and path | What it does |
+|---|---|
+| `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, and which pad is on (`active_pad`) |
+| `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "cols": 4}`) with a rainbow on its pads |
+| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list), `color_pads` (`pads` has one pad for each cell) |
+| `DELETE /venues/{venue_id}` | Delete a venue; its virtuals stay |
+| `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour |
+
 Presets:
 
 | Method and path | What it does |
@@ -64,6 +76,18 @@ Presets:
 | `GET /virtuals/{virtual_id}/presets` | List the presets of the effect a virtual runs, each with `active` |
 | `POST /virtuals/{virtual_id}/apply-preset` | Start an effect with a preset's settings (`{"type": "rainbow", "preset_id": "cascade"}`) |
 | `POST /virtuals/{virtual_id}/save-preset` | Save the running effect's settings under a name (`{"name": "Slow"}`), or update the user's preset of that name |
+
+Scenes:
+
+| Method and path | What it does |
+|---|---|
+| `GET /scenes`, `GET /scenes/{scene_id}` | List the scenes, or read one: what each of its virtuals gets, and whether it is `active` |
+| `POST /scenes` | Create a scene from what the virtuals run now (`{"name": "Party"}`; `virtual_ids` for some of them), or from `virtuals` |
+| `PATCH /scenes/{scene_id}` | Change only what you send: `name`, `image`, `tags`, `virtuals` |
+| `DELETE /scenes/{scene_id}` | Delete a scene, and what refers to it |
+| `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals run now, or those of `virtual_ids` |
+| `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why |
+| `POST /scenes/{scene_id}/deactivate` | Clear the effects of the virtuals that the scene sets |
 
 System:
 
@@ -90,6 +114,43 @@ Discovery and jobs:
 | `POST /discovery/wled` | Start a search for WLEDs; answers 202 with a job |
 | `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far |
 
+LedFx itself:
+
+| Method and path | What it does |
+|---|---|
+| `GET /system` | The version and build, the address, what this LedFx can do, why it is in safe mode, whether it is paused, and what the silence scene is doing |
+| `PATCH /system` | Pause every virtual, or let them go on: `{"paused": true}`. LedFx does not save it |
+| `GET /system/updates` | Whether there is a newer release |
+| `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
+| `GET /clients` | The clients with an open websocket |
+| `GET /serial-ports` | The serial ports of LedFx's computer; a device's `com_port` takes the `id` |
+| `POST /notifications` | Show a notification in the tray: `{"title": "Hello", "text": "world"}` |
+| `POST /logs` | Write a line to LedFx's log: `{"text": "…"}`, one a second for each address |
+
+Now playing:
+
+| Method and path | What it does |
+|---|---|
+| `GET /now-playing` | The track that plays, its cover with the gradients made from it, and the settings (`config`). `track` and `artwork` are `null` when nothing plays |
+| `PATCH /now-playing` | Change only the settings you send, for example `{"config": {"gradient": {"enabled": true}}}` |
+
+- `artwork.src` is LedFx's own copy of the picture. The address it came from
+  is not shown: it can hold a token.
+- An empty `virtual_ids` means every virtual for `gradient`, and none for
+  `track_text` and `album_art`.
+
+Sendspin servers:
+
+| Method and path | What it does |
+|---|---|
+| `GET /sendspin-servers`, `GET /sendspin-servers/{server_id}` | List the servers LedFx can take its audio from, or read one |
+| `POST /sendspin-servers` | Add a server (`{"name": "Kitchen", "server_url": "ws://music.local:8927/sendspin"}`); the id comes from the name (`kitchen`) and stays the same |
+| `PATCH /sendspin-servers/{server_id}` | Change `server_url` or `client_name`; audio from the server starts again with them |
+| `DELETE /sendspin-servers/{server_id}` | Remove a server |
+
+These answer 503 (`urn:ledfx:problem:unavailable`) when LedFx can't use
+Sendspin: it needs Python 3.12 or later and the aiosendspin package.
+
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
 type is installed again. A stored device that LedFx could not load shows as
@@ -99,8 +160,11 @@ the list; it can be deleted, and any other use of it is a 409.
 In safe mode every change that would be saved answers
 409 (`urn:ledfx:problem:safe-mode`); reads keep working, and so do the runtime
 tools that save nothing: clear-effects, flashes, force-color, calibration,
-highlight and fallback (ending a temporary effect), and activating or pinging a
-device.
+highlight, fallback (ending a temporary effect), pausing, and activating or
+pinging a device. Shutdown and restart work too.
+
+A shutdown or restart that waits for its `delay_s` can't be called off. A restart
+in the meantime, also that of an import or a reset, drops it.
 
 Settings schemas, for making forms:
 
@@ -132,8 +196,10 @@ Behaviour worth knowing:
   device LedFx already had there when the search found it, or null; it does not
   change afterwards.
 - A WLED's `config` has its host name, so that a new IP address does not lose
-  it. Where names ending in `.local` do not resolve, as in some containers, use
-  `address` instead: it is the WLED's IP address, when it gave one.
+  it. Where LedFx cannot resolve that name, as names ending in `.local` in a
+  container, `config` has the WLED's IP address, and LedFx loses the WLED when
+  that changes: give it a fixed one in the router. `address` is always its IP
+  address, when it gave one.
 - A search for WLEDs listens for 5 seconds, and ends once each WLED it saw has
   answered or run out of time (14 seconds in all at most). Its `result` grows
   meanwhile, so a client can show what is there before the search ends. While
@@ -219,6 +285,28 @@ Behaviour worth knowing:
   UI uses them.
 - Applying a preset with a stored setting that its effect type no longer takes
   is a 409 naming the setting, and nothing starts.
+- An entry of a scene has an `action`: `activate`, `stop` (clear the effect),
+  `forceblack` or `ignore`. To `activate`, send the settings
+  (`"effect": {"type": "rainbow", "config": {"speed": 2}}`) or a preset to follow
+  (`"preset": {"type": "rainbow", "preset_id": "cascade"}`), whose settings the
+  scene then takes each time it is activated.
+- A read entry has both `effect` and `preset` when it follows a preset. In a
+  request the preset wins, so `effect` must then have the preset's settings. To
+  change a setting, send `"preset": null` with it; without that it is a 422.
+  `matching_preset_id` names a preset that has the entry's settings. It is
+  ignored in a request.
+- An entry sent back as it was read is kept as it is, so a scene can hold a
+  virtual, an effect type or a preset that is gone. A new or changed entry with
+  one of these is a 422 at that entry.
+- Creating a scene from what the virtuals run, and a snapshot, save `stop` for a
+  virtual that runs nothing, so starting the scene makes it dark again. (v1 saves
+  `ignore`, which leaves it as it is.) A paused virtual is saved with its effect,
+  and a temporary effect counts as the one it replaced. A snapshot without
+  `virtual_ids` leaves the scene's `ignore` entries as they are.
+- A scene is `active` when its virtuals show what it gives them. A virtual that
+  is gone does not count, and a scene with no other is never active.
+- v2 does not show a scene's `scene_midiactivate`, `scene_puturl` and
+  `scene_payload`, which only v1 clients use. Every change through v2 keeps them.
 - `PUT …/effect` without a `config` restores the settings the virtual last used
   for the type; if one of them no longer passes the type's checks, that is a 409
   naming the field, and nothing starts.
@@ -236,10 +324,12 @@ Behaviour worth knowing:
   ports). It lists the others in `secrets_to_enter`, for the user to enter again.
   Of a device or integration whose type is not installed, the export leaves out
   the whole `config`, as LedFx can't tell what is secret in it.
-- An import never changes who may reach LedFx. It keeps LedFx's own `host`,
+- An import never lets anyone new reach LedFx. It keeps LedFx's own `host`,
   `allowed_origins`, `allowed_hosts` and `allow_null_origin`, and
   `settings_kept` names those in which the file differs. `PATCH /config` changes
-  them.
+  them. When `config.json` did not load, LedFx's own `host` is the default, which
+  the whole network can reach. So it then takes the file's `host` if that is a
+  loopback address, such as `127.0.0.1`.
 - An import brings the file's integrations, with the servers they connect to, such
   as an MQTT broker. LedFx connects to the enabled ones when it restarts, so a
   client should warn the user about a file from someone else.
@@ -263,32 +353,17 @@ than one call. The options of a call can differ.
 
 | v1 | Planned in v2 |
 |---|---|
-| `GET /api/virtuals` | `GET /virtuals`, `GET /system`. Not there yet: Whether LedFx is paused |
-| `PUT /api/virtuals` | `PATCH /system` |
-| `GET /api/scenes` | `GET /scenes` |
-| `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate` |
-| `POST /api/scenes` | `POST /scenes`, `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/snapshot` |
-| `DELETE /api/scenes` | `DELETE /scenes/{scene_id}` |
-| `GET /api/scenes/{scene_id}` | `GET /scenes/{scene_id}` |
-| `DELETE /api/scenes/{scene_id}` | `DELETE /scenes/{scene_id}` |
+| `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate`. Not there yet: Activating a scene after a delay |
 | `GET /api/playlists` | `GET /playlists` |
 | `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/prev` |
 | `POST /api/playlists` | `POST /playlists`, `PATCH /playlists/{playlist_id}` |
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/venues` | `GET /venues` |
-| `POST /api/venues` | `POST /venues` |
-| `GET /api/venues/{venue_id}` | `GET /venues/{venue_id}` |
-| `PUT /api/venues/{venue_id}` | `PATCH /venues/{venue_id}` |
-| `DELETE /api/venues/{venue_id}` | `DELETE /venues/{venue_id}` |
-| `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
-| `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
 | `GET /api/colors` | `GET /colors`, `GET /gradients` |
 | `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `GET /api/audio/devices` | `GET /audio/devices` |
 | `GET /api/integrations` | `GET /integrations` |
 | `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
@@ -319,19 +394,6 @@ than one call. The options of a call can differ.
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
-| `GET /api/info` | `GET /system`. Not there yet: All but the name and version: the features, the config error, the silence scene, the URL and the build |
-| `GET /api/check_for_updates` | `GET /system/updates` |
-| `POST /api/power` | `POST /system/shutdown`, `POST /system/restart` |
-| `PUT /api/notify` | `POST /notifications` |
-| `POST /api/log` | `POST /logs` |
-| `GET /api/clients` | `GET /clients` |
-| `GET /api/comports` | `GET /serial-ports` |
-| `GET /api/now-playing` | `GET /now-playing` |
-| `PUT /api/now-playing` | `PATCH /now-playing` |
-| `GET /api/sendspin/servers` | `GET /sendspin-servers` |
-| `POST /api/sendspin/servers` | `POST /sendspin-servers` |
-| `PUT /api/sendspin/servers/{server_id}` | `PATCH /sendspin-servers/{server_id}` |
-| `DELETE /api/sendspin/servers/{server_id}` | `DELETE /sendspin-servers/{server_id}` |
 | `GET /api/websocket` | The v2 websocket (not designed yet) |
 | `GET /api/log` | The v2 websocket (not designed yet) |
 
@@ -339,7 +401,9 @@ than one call. The options of a call can differ.
 
 | v1 | v2 |
 |---|---|
+| `GET /api/virtuals` | `GET /virtuals`, `GET /system` |
 | `POST /api/virtuals` | `POST /virtuals`, `PATCH /virtuals/{virtual_id}` |
+| `PUT /api/virtuals` | `PATCH /system` |
 | `GET /api/virtuals/{virtual_id}` | `GET /virtuals/{virtual_id}` |
 | `PUT /api/virtuals/{virtual_id}` | `PATCH /virtuals/{virtual_id}` |
 | `POST /api/virtuals/{virtual_id}` | `PATCH /virtuals/{virtual_id}` |
@@ -369,7 +433,20 @@ than one call. The options of a call can differ.
 | `GET /api/virtuals/{virtual_id}/presets` | `GET /virtuals/{virtual_id}/presets` |
 | `PUT /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/apply-preset` |
 | `POST /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/save-preset` |
+| `GET /api/scenes` | `GET /scenes` |
+| `POST /api/scenes` | `POST /scenes`, `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/snapshot` |
+| `DELETE /api/scenes` | `DELETE /scenes/{scene_id}` |
+| `GET /api/scenes/{scene_id}` | `GET /scenes/{scene_id}` |
+| `DELETE /api/scenes/{scene_id}` | `DELETE /scenes/{scene_id}` |
+| `GET /api/venues` | `GET /venues` |
+| `POST /api/venues` | `POST /venues` |
+| `GET /api/venues/{venue_id}` | `GET /venues/{venue_id}` |
+| `PUT /api/venues/{venue_id}` | `PATCH /venues/{venue_id}` |
+| `DELETE /api/venues/{venue_id}` | `DELETE /venues/{venue_id}` |
+| `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
+| `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
 | `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
+| `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |
 | `PUT /api/audio/devices` | `PATCH /config` |
@@ -377,8 +454,21 @@ than one call. The options of a call can differ.
 | `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
 | `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
+| `GET /api/info` | `GET /system` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
+| `GET /api/check_for_updates` | `GET /system/updates` |
+| `POST /api/power` | `POST /system/shutdown`, `POST /system/restart` |
+| `PUT /api/notify` | `POST /notifications` |
+| `POST /api/log` | `POST /logs` |
+| `GET /api/clients` | `GET /clients` |
+| `GET /api/comports` | `GET /serial-ports` |
+| `GET /api/now-playing` | `GET /now-playing` |
+| `PUT /api/now-playing` | `PATCH /now-playing` |
+| `GET /api/sendspin/servers` | `GET /sendspin-servers` |
+| `POST /api/sendspin/servers` | `POST /sendspin-servers` |
+| `PUT /api/sendspin/servers/{server_id}` | `PATCH /sendspin-servers/{server_id}` |
+| `DELETE /api/sendspin/servers/{server_id}` | `DELETE /sendspin-servers/{server_id}` |
 
 ### Not carried over
 

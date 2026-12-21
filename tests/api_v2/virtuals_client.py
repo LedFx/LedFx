@@ -22,6 +22,11 @@ class ProblemErrorJson(TypedDict):
     type: str
 
 
+class InUseByJson(TypedDict):
+    kind: str
+    id: str
+
+
 class ProblemJson(TypedDict):
     type: str
     title: str
@@ -29,6 +34,7 @@ class ProblemJson(TypedDict):
     detail: str
     instance: str
     errors: NotRequired[list[ProblemErrorJson]]
+    in_use_by: NotRequired[InUseByJson]
 
 
 class EffectJson(TypedDict):

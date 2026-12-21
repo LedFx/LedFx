@@ -82,6 +82,10 @@ _Args = TypeVarTuple("_Args")
 # Lost input audio is warned about at most once in this time.
 OVERFLOW_WARNING_SECONDS = 60.0
 
+# After this long without a block, the last volume says nothing about now: a web
+# audio client can stay connected and send nothing.
+VOLUME_VALID_SECONDS = 1.0
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -274,6 +278,9 @@ class AudioInputSource:
         This ends every PortAudio stream of the process, so the caller has closed
         its own. A core that is stopping may not: the next core may have opened
         one by now. Can take seconds: never on the loop.
+
+        An open waits for a restart, but a restart does not wait for an open: with
+        a driver that hangs in one, the next core would stay silent.
         """
         with _portaudio_lock:
             if core.stopping:
@@ -664,7 +671,8 @@ class AudioInputSource:
         # audio service, which creates the source.
         self._silence_observer = silence_observer
         self.lock = threading.Lock()
-        self._has_volume_measurement = False
+        # When the last block was measured (time.monotonic).
+        self._volume_measured_at: float | None = None
         # Called on every block for their effect; any result is ignored. The
         # audio thread goes through them without the lock, so a change
         # replaces the tuple.
@@ -1594,7 +1602,7 @@ class AudioInputSource:
         self._volume = 1 + aubio.db_spl(self._raw_audio_sample) / 100
         self._volume = max(0, min(1, self._volume))
         self._volume_filter.update(self._volume)
-        self._has_volume_measurement = True
+        self._volume_measured_at = time.monotonic()
 
         # Calculate the frequency domain from the filtered data and
         # force all zeros when below the volume threshold
@@ -1639,8 +1647,15 @@ class AudioInputSource:
             return AudioInputSource._last_device_name
 
     def measured_volume(self) -> float | None:
-        """The latest sample's filtered volume, or None before the first."""
-        if not self._has_volume_measurement:
+        """The filtered volume LedFx hears now, or None while it hears
+        nothing: the stream is closed, or has sent no block for
+        VOLUME_VALID_SECONDS. Safe from any thread."""
+        measured_at = self._volume_measured_at
+        if (
+            measured_at is None
+            or not self.stream_active()
+            or time.monotonic() - measured_at > VOLUME_VALID_SECONDS
+        ):
             return None
         return self._volume_filter.value
 
@@ -1692,7 +1707,9 @@ TEMPO_RESTART_SILENCE_S = 1.0
 
 # Analysis settings a running analysis takes without being rebuilt. A rebuild
 # starts a new tempo tracker, which needs a few seconds to find the beat again.
-_LIVE_ANALYSIS_KEYS = frozenset({"tempo_range", "tempo_bpm", "beat_oscillator_source"})
+_LIVE_ANALYSIS_KEYS = frozenset(
+    {"tempo_range", "tempo_bpm", "beat_oscillator_source", "beat_advance_ms"}
+)
 
 
 def tempo_prior_bpm(config: AudioConfig) -> float | None:
@@ -1705,20 +1722,22 @@ def tempo_prior_bpm(config: AudioConfig) -> float | None:
 
 
 class _TempoPrior(Protocol):
-    """The part of aubio.tempo that sets the tempo prior."""
+    """The part of aubio.tempo that sets the tempo prior and the beat advance."""
 
     def get_prior(self) -> float: ...
     def get_prior_width(self) -> float: ...
     def set_prior(self, centre_bpm: float, width: float) -> object: ...
+    def set_phase_advance_ms(self, advance_ms: float) -> object: ...
 
 
 def apply_tempo_prior(tracker: object, config: AudioConfig) -> None:
     """Centre the tracker's tempo prior on config's tempo range. aubio takes a
     new prior while it tracks, from its next tempo estimate. A fresh tracker
     on "auto" is left alone; one with another centre goes back to aubio's
-    120 bpm."""
+    120 bpm. Also has it report its beats config.beat_advance_ms early."""
     centre = tempo_prior_bpm(config)
     tempo = cast(_TempoPrior, tracker)
+    tempo.set_phase_advance_ms(config.beat_advance_ms)
     if centre is None:
         centre = AUBIO_DEFAULT_TEMPO_PRIOR_BPM
     if tempo.get_prior() == centre and tempo.get_prior_width() == 1.0:
@@ -2641,17 +2660,16 @@ class AudioReactiveEffect(Effect):
 
     @cached_property
     def _melbank_min_idx(self):
+        frequencies = self.audio.melbanks.melbank_processors[
+            self._selected_melbank
+        ].melbank_frequencies
         return next(
             (
                 idx
-                for idx, freq in enumerate(
-                    self.audio.melbanks.melbank_processors[
-                        self._selected_melbank
-                    ].melbank_frequencies
-                )
+                for idx, freq in enumerate(frequencies)
                 if freq >= self._virtual.frequency_range.min
             ),
-            0,  # Default to 0 if no frequency >= min
+            len(frequencies) - 1,  # none reaches that high: the top band is nearest
         )
 
     @cached_property

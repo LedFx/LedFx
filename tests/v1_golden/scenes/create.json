@@ -106,6 +106,6 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"dressed-up\", \"config\": {\"name\": \"Dressed up!\", \"scene_image\": \"image.png\", \"scene_tags\": \"a,b\", \"scene_puturl\": \"http://example.invalid/hook\", \"scene_payload\": \"{}\", \"scene_midiactivate\": \"note 60\", \"virtuals\": {}, \"active\": true}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"dressed-up\", \"config\": {\"name\": \"Dressed up!\", \"scene_image\": \"image.png\", \"scene_tags\": \"a,b\", \"scene_puturl\": \"http://example.invalid/hook\", \"scene_payload\": \"{}\", \"scene_midiactivate\": \"note 60\", \"virtuals\": {}, \"active\": false}}}"
   }
 ]

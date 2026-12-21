@@ -268,6 +268,19 @@ class AudioAnalysisConfig(LedFxModel):
             "few beats."
         ),
     )
+    beat_advance_ms: CoercedInt = Field(
+        0,
+        ge=0,
+        le=200,
+        description=(
+            "Show beats this many milliseconds early, to make up for the time "
+            "LedFx and your LEDs take to light them. 0: off, beats show when "
+            "they are found. LedFx and a 16x16 WLED matrix were measured at "
+            "about 26 ms on a test rig without a camera. The time your audio "
+            "takes to reach LedFx was not measured, so tune it by eye: raise "
+            "it while beat effects light late."
+        ),
+    )
 
 
 # Frozen: LedFxConfig and the live audio/melbank objects share these instances,

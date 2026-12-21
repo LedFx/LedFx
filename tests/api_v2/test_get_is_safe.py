@@ -26,8 +26,16 @@ from ledfx.api.v2.core.binding import LEDFX_KEY
 from ledfx.api.v2.core.jobs import JOBS_KEY
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.core.router import RouteSpec, discover_routers
-from ledfx.configuration.models import DeviceEntry
+from ledfx.configuration.models import (
+    DeviceEntry,
+    Scene,
+    SendspinServerConfig,
+    Venue,
+)
 from ledfx.devices import DeviceManager
+from ledfx.nowplaying.service import NowPlayingService
+from ledfx.scenes import SceneManager
+from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.virtuals_core import add_virtual, install_virtuals, no_render
@@ -43,6 +51,9 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "job_id": "00000000-0000-4000-8000-000000000001",
     "effect_type": "rainbow",
     "preset_id": "reset",
+    "scene_id": "party",
+    "server_id": "kitchen",
+    "venue_id": "stage",
 }
 
 # The only calls a GET may make on the fake core (the last name of each
@@ -125,6 +136,15 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
             "gone": {"type": "gone", "config": {"x": 1}},
         },
     )
+    core.config.venues = {"stage": Venue(name="Stage")}
+    core.venues = VenueManager(core)
+    rainbow = {"type": "rainbow", "preset": "reset"}
+    party = {"name": "Party", "virtuals": {"dj bird": rainbow}}
+    core.config.scenes = {"party": Scene.model_validate(party)}
+    core.scenes = SceneManager(core)
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    core.config.sendspin_servers["kitchen"] = SendspinServerConfig()
+    core.now_playing = NowPlayingService(core)
 
     async def nothing() -> None:
         """Work that is done at once."""
@@ -202,6 +222,13 @@ def test_layer_get_routes_are_discovered() -> None:
         "/devices/{device_id}",
         "/devices/{device_id}/removal",
         "/jobs/{job_id}",
+        "/scenes",
+        "/scenes/{scene_id}",
+        "/sendspin-servers",
+        "/sendspin-servers/{server_id}",
+        "/now-playing",
+        "/venues",
+        "/venues/{venue_id}",
     } <= {spec.path for spec in GET_ROUTES}
 
 

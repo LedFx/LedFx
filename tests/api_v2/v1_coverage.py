@@ -23,7 +23,7 @@ END = "<!-- v1 coverage: end -->"
 # How many v1 operations v2 does not cover yet. It may only go down: v1 is
 # frozen, so a new v1 operation that v2 lacks is a mistake. The one exception,
 # decided by the project owner, is the 7 venue operations (#1838).
-MISSING = 71
+MISSING = 43
 
 
 @dataclass(frozen=True)
@@ -60,9 +60,7 @@ _TOOL_NAMES = "It only lists tool names, and in v2 each tool is a path of its ow
 
 COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     # Virtuals
-    "GET /api/virtuals": by(
-        "GET /virtuals", "GET /system", lacks="Whether LedFx is paused"
-    ),
+    "GET /api/virtuals": by("GET /virtuals", "GET /system"),
     "POST /api/virtuals": by("POST /virtuals", "PATCH /virtuals/{virtual_id}"),
     "PUT /api/virtuals": by("PATCH /system"),
     "GET /api/virtuals/{virtual_id}": by("GET /virtuals/{virtual_id}"),
@@ -150,6 +148,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "PATCH /scenes/{scene_id}",
         "POST /scenes/{scene_id}/activate",
         "POST /scenes/{scene_id}/deactivate",
+        lacks="Activating a scene after a delay",
     ),
     "POST /api/scenes": by(
         "POST /scenes", "PATCH /scenes/{scene_id}", "POST /scenes/{scene_id}/snapshot"
@@ -266,11 +265,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "GET /api/sendspin/discover": by("POST /discovery/sendspin"),
     "POST /api/get_nanoleaf_token": by("POST /discovery/nanoleaf"),
     # System and app
-    "GET /api/info": by(
-        "GET /system",
-        lacks="All but the name and version: the features, the config error, "
-        "the silence scene, the URL and the build",
-    ),
+    "GET /api/info": by("GET /system"),
     "GET /api/migration_report": by("GET /system/migration-report"),
     "POST /api/migration_report/ack": by("PATCH /system/migration-report"),
     "GET /api/check_for_updates": by("GET /system/updates"),

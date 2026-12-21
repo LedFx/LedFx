@@ -15,7 +15,6 @@ pydantic needs their schema.
 """
 
 import copy
-import json
 import operator
 import types
 from collections.abc import Callable, Container, Iterator, Mapping, Sequence
@@ -55,6 +54,7 @@ from pydantic_core import (
 
 from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.core.problem import validation_errors, validation_problem
+from ledfx.api.v2.core.stored import validate_stored
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     Coercion,
@@ -287,12 +287,14 @@ def secrets_set(config: PluginConfig) -> list[str]:
     return sorted(name for name in secret_fields(type(config)) if getattr(config, name))
 
 
-def registered_variant(kind: PluginKind, type_id: str) -> type[BaseModel]:
-    """The v2 settings model of a registered plugin type; Invalid (422 at
-    body.type) for any other."""
+def registered_variant(
+    kind: PluginKind, type_id: str, *, at: tuple[str | int, ...] = ("body",)
+) -> type[BaseModel]:
+    """The v2 settings model of a registered plugin type; Invalid (422 at the
+    type of what the request has at at) for any other."""
     variant = variants(kind).get(type_id)
     if variant is None:
-        raise Invalid(f"Unknown {kind} type: {type_id}", loc=("body", "type"))
+        raise Invalid(f"Unknown {kind} type: {type_id}", loc=(*at, "type"))
     return variant
 
 
@@ -408,21 +410,22 @@ def checked_config(
     variant: type[BaseModel],
     config: Mapping[str, object],
     sent: Mapping[str, object],
+    *,
+    at: tuple[str | int, ...] = ("body", "config"),
 ) -> dict[str, object]:
     """Validate config strictly as variant; return the sent settings, as
     validated (colours normalised). A failing sent setting is the client's
-    error (422 at body.config.<name>). A stored setting of the wrong type is a
+    error (422 at its place in the config, which the request has at at). A stored setting of the wrong type is a
     409; one outside its bounds is kept as it is (the response shows it)."""
     # A sent setting that names a virtual (blender's mask) must name one that
     # exists; a stored one is not checked again.
     context = {**RUNTIME_CONTEXT, "fields": frozenset(sent)}
     try:
-        valid = variant.model_validate_json(
-            json.dumps(config), strict=True, context=context
-        )
+        valid = validate_stored(variant, config, context)
     except ValidationError as err:
-        errors = validation_errors(err, prefix=("body", "config"))
-        mine = [e for e in errors if len(e.loc) < 3 or e.loc[2] in sent]
+        errors = validation_errors(err, prefix=at)
+        name_at = len(at)
+        mine = [e for e in errors if len(e.loc) <= name_at or e.loc[name_at] in sent]
         if mine:
             raise PatchValidationError(mine, None) from None
         wrong = [e for e in errors if e.type not in _BOUNDS]
@@ -433,12 +436,10 @@ def checked_config(
         # also without one the variant requires, such as a device's name. No
         # variant has a rule between settings, so the rest cannot fail on a
         # sent key (those are in mine above); a failure is stored.
-        beyond = {e.loc[2] for e in errors}
+        beyond = {e.loc[name_at] for e in errors}
         rest = {name: value for name, value in config.items() if name not in beyond}
         try:
-            valid = partial_variant(variant).model_validate_json(
-                json.dumps(rest), strict=True, context=context
-            )
+            valid = validate_stored(partial_variant(variant), rest, context)
         except ValidationError:
             stored = ".".join(str(part) for part in errors[0].loc[1:])
             raise PatchValidationError([], stored) from None

@@ -15,7 +15,7 @@ from ledfx.utils import WLED
 from tests.api_v2.virtuals_client import core_of
 from tests.test_api_validation_responses import _devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.fake_mdns import Advertised, FakeMdns
+from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
 from tests.test_utilities.virtuals_core import enter_safe_mode, install_virtuals
 
 Client = TestClient[web.Request, web.Application]
@@ -34,7 +34,9 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 
     monkeypatch.setattr(WLED, "get_config", get_config)
     monkeypatch.setattr(mdns_manager, "WLED_SEARCH_S", 0.1)
+    resolve_only(monkeypatch, {"kitchen.test": "127.0.0.2"})
     core = install_virtuals(fake_ledfx())
+    core.thread_executor = None  # the loop's own
     _devices(core)
     core.zeroconf = ZeroConfRunner(core)
     return core

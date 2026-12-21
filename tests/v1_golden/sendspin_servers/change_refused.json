@@ -1,0 +1,168 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/ghost",
+      {
+        "server_url": "ws://192.0.2.7:8927/sendspin"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Server 'ghost' not found.\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/ghost",
+      {
+        "server_url": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Server 'ghost' not found.\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/kitchen",
+      {
+        "server_url": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"server_url must be a string\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/kitchen",
+      {
+        "server_url": null
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"server_url must be a string\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/kitchen",
+      {
+        "server_url": ""
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"server_url scheme '' is not allowed; must be ws or wss\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/kitchen",
+      {
+        "server_url": "http://192.0.2.7:8927/sendspin"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"server_url scheme 'http' is not allowed; must be ws or wss\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/kitchen",
+      {
+        "server_url": "ws:///sendspin"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"server_url must contain a non-empty hostname\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/kitchen",
+      {
+        "server_url": "ws://192.0.2.7:99999/sendspin"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"server_url could not be parsed\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/kitchen",
+      {
+        "server_url": "ws://192.0.2.7:8927/../sendspin"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"server_url path contains path-traversal sequence\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/kitchen",
+      {
+        "server_url": "ws://192.0.2.7:8927/\u0000"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"server_url path contains null bytes\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/kitchen",
+      {
+        "client_name": 5
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"string_type\", \"loc\": [\"client_name\"], \"msg\": \"Input should be a valid string\", \"input\": 5}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/kitchen",
+      {
+        "client_name": null
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"string_type\", \"loc\": [\"client_name\"], \"msg\": \"Input should be a valid string\", \"input\": null}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/kitchen",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/sendspin/servers/ghost",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/servers",
+      null
+    ],
+    "status": 200,
+    "body": "{\"servers\": {\"kitchen\": {\"server_url\": \"ws://192.0.2.1:8927/sendspin\", \"client_name\": \"LedFx\"}, \"living-room\": {\"server_url\": \"wss://music.example:443/sendspin\", \"client_name\": \"Lights\"}}}"
+  },
+  {
+    "ledfx": []
+  }
+]

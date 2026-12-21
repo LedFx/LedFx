@@ -100,9 +100,10 @@ async def import_config(body: ConfigFile, ledfx: LedFxDep) -> ConfigImported:
     same id, type and address; secrets_to_enter names the others.
 
     LedFx keeps its own host, allowed_origins, allowed_hosts and
-    allow_null_origin: a file never changes who may reach LedFx.
+    allow_null_origin: a file never lets anyone new reach LedFx.
     settings_kept names those in which the file differs; PATCH /config
-    changes them.
+    changes them. Only when config.json did not load does LedFx take the
+    file's host, if it is a loopback address.
 
     The file's integrations replace LedFx's, with the servers they connect
     to, such as an MQTT broker. Warn the user before importing a file from

@@ -110,7 +110,7 @@ def test_zengge_converts_only_first_pixel() -> None:
     bulb = MagicMock()
     ZenggeOutput(bulb).send(frame)
     frame.__getitem__.assert_called_once_with(0)
-    bulb.setRgb.assert_called_once_with(1, 255, 17)
+    bulb.setRgb.assert_called_once_with(1, 255, 17, retry=0)
 
 
 class FakeDns:

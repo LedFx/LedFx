@@ -128,6 +128,14 @@ class PresetManager:
         if effect_type not in self._ledfx.effects.types():
             raise NotFound("Effect type", effect_type)
 
+    def every_setting(
+        self, effect_type: str, settings: Mapping[str, object]
+    ) -> dict[str, object]:
+        """settings with the defaults of those they leave out, for a registered
+        effect type."""
+        defaults = generate_default_config(self._ledfx.effects, effect_type)
+        return _with_defaults(settings, defaults)
+
     def matching(
         self, effect_type: str, settings: Mapping[str, object]
     ) -> ListedPreset | None:
@@ -136,8 +144,7 @@ class PresetManager:
         isn't registered: a stored scene can name one that is gone."""
         if effect_type not in self._ledfx.effects.types():
             return None
-        defaults = generate_default_config(self._ledfx.effects, effect_type)
-        every_setting = _with_defaults(settings, defaults)
+        every_setting = self.every_setting(effect_type, settings)
         for preset in self.presets_of(effect_type):
             if preset.is_shown_by(every_setting):
                 return preset
@@ -231,6 +238,13 @@ class PresetManager:
         self._save()
         return preset_id
 
+    def ensure_not_builtin(self, effect_type: str, preset_id: str) -> None:
+        """Raise Conflict when preset_id names a built-in preset. By its id
+        alone it does so even if a user preset has the same id, which v1 can
+        save; v1's own routes name the user presets, and change that one."""
+        if self.resolve(effect_type, preset_id, "ledfx_presets") is not None:
+            raise Conflict(f"Preset '{preset_id}' is built-in and can't be changed")
+
     def rename(self, effect_type: str, preset_id: str, name: str) -> None:
         """Give a user preset a new name, and save. Its id stays the same.
 
@@ -274,8 +288,7 @@ class PresetManager:
         preset = self._user_presets.get(effect_type, {}).get(preset_id)
         if preset is not None:
             return preset
-        if self.resolve(effect_type, preset_id, "ledfx_presets") is not None:
-            raise Conflict(f"Preset '{preset_id}' is built-in and can't be changed")
+        self.ensure_not_builtin(effect_type, preset_id)
         raise NotFound("Preset", preset_id)
 
     def _save(self) -> None:

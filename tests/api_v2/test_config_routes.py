@@ -255,6 +255,36 @@ async def test_a_stored_value_beyond_the_bounds_can_be_read(
     assert (read.status, changed.status) == (200, 200)
 
 
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"host": "ledfx\ud83d"},
+        {"allowed_hosts": ["ledfx", "灯\ud83d😀"]},
+        {
+            "melbank_collection": [
+                {"id": melbank_id, "config": {"name": "Low \ud83d"}}
+                for melbank_id in ("low", "mid", "high")
+            ]
+        },
+    ],
+    ids=["text", "list", "melbank"],
+)
+async def test_half_an_emoji_in_a_setting_stands_nothing_in_the_way(
+    v2_client: Client, config: dict[str, object]
+) -> None:
+    core_of(v2_client).settings.update(config)
+    [name] = config
+    stored_before = core_of(v2_client).config.model_dump(mode="json")[name]
+
+    read = await v2_client.get(CONFIG)
+    changed = await v2_client.patch(CONFIG, json={"global_brightness": 0.5})
+
+    assert (read.status, changed.status) == (200, 200)
+    assert (await read.json())[name] == stored_before
+    assert (await changed.json())["config"][name] == stored_before
+    assert core_of(v2_client).config.model_dump(mode="json")[name] == stored_before
+
+
 async def test_patch_is_refused_in_safe_mode(v2_client: Client) -> None:
     enter_safe_mode(core_of(v2_client))
 
@@ -437,6 +467,52 @@ async def test_there_is_no_export_of_a_config_that_did_not_load(
     assert "config.json" in body["detail"]
     assert (await client.post(f"{CONFIG}/import", json={})).status == 202
     assert (await client.get(f"{CONFIG}/export")).status == 200
+
+
+@pytest.mark.parametrize(
+    ("host", "after"),
+    [
+        ("127.0.0.1", "127.0.0.1"),
+        ("127.0.0.2", "127.0.0.2"),
+        ("::1", "::1"),
+        ("localhost", "localhost"),
+        ("192.0.2.1", "0.0.0.0"),
+        # LedFx can't listen on these: it would not start again.
+        ("::ffff:127.0.0.1", "0.0.0.0"),
+        ("::1%lo", "0.0.0.0"),
+        ("127.0.0.1.elsewhere.example", "0.0.0.0"),
+        ("localhost.elsewhere.example", "0.0.0.0"),
+    ],
+)
+async def test_an_import_keeps_ledfx_to_its_own_computer_after_a_failed_load(
+    serve_core: ServeCore, tmp_path: Path, host: str, after: str
+) -> None:
+    """What LedFx would keep is the default, which lets the whole network in.
+    A loopback address only narrows that."""
+    (tmp_path / "config.json").write_text("{")
+    core = fake_ledfx()
+    give_real_store(core, tmp_path)
+    client = await serve_core(core)
+
+    resp = await client.post(f"{CONFIG}/import", json={**OPEN_TO_ALL, "host": host})
+
+    assert resp.status == 202
+    others = ["allowed_origins", "allowed_hosts", "allow_null_origin"]
+    kept = others if after == host else ["host", *others]
+    assert (await resp.json())["settings_kept"] == kept
+    config = ConfigStore.load(str(tmp_path)).data
+    assert config.host == after
+    assert (config.allowed_origins, config.allowed_hosts) == ([], [])
+    assert config.allow_null_origin is False
+
+
+async def test_an_import_does_not_take_a_loopback_host_over_ledfx_own(
+    v2_client: Client,
+) -> None:
+    resp = await v2_client.post(f"{CONFIG}/import", json={"host": "127.0.0.1"})
+
+    assert (await resp.json())["settings_kept"] == ["host"]
+    assert stored(v2_client).host == "0.0.0.0"
 
 
 async def test_a_config_that_only_cannot_be_saved_can_be_exported(

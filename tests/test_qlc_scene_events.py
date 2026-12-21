@@ -51,8 +51,7 @@ async def qlc_core(
     assert isinstance(qlc, QLC)
     qlc._client = MagicMock(
         send=AsyncMock(),
-        query=AsyncMock(return_value=""),
-        get_vc_json=AsyncMock(return_value=None),
+        read_console=AsyncMock(return_value=[]),
     )
     return core, qlc
 

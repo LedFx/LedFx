@@ -222,6 +222,22 @@ async def test_a_built_in_preset_cannot_change(
     assert preset_id in {p["id"] for p in await _list(v2_client)}
 
 
+async def test_a_users_preset_with_the_id_of_a_built_in_one_is_safe(
+    v2_client: Client,
+) -> None:
+    """v1 can save one. Reading the id gives the built-in preset, so a client
+    that changes it means that one."""
+    users = Preset(name="Cascade", config={"speed": 7.5})
+    _stored(v2_client)["cascade"] = users.model_copy()
+
+    renamed = await v2_client.patch(f"{P}/cascade", json={"name": "Mine"})
+    deleted = await v2_client.delete(f"{P}/cascade")
+
+    for resp in (renamed, deleted):
+        await expect_problem(resp, 409, "conflict")
+    assert _stored(v2_client)["cascade"] == users
+
+
 async def test_apply_starts_the_presets_effect(v2_client: Client) -> None:
     effect = await _apply(v2_client, "rainbow", SLOW)
 
@@ -340,7 +356,9 @@ async def test_safe_mode_refuses_every_change(v2_client: Client) -> None:
     before = {key: preset.model_copy() for key, preset in _stored(v2_client).items()}
 
     for resp in (
-        await v2_client.post(P, json={"name": "Quick", "config": {}}),
+        await v2_client.post(
+            P.replace("rainbow", "nosuchtype"), json={"name": "Quick", "config": {}}
+        ),
         await v2_client.patch(f"{P}/{NO_PRESET}", json={"name": "Calm"}),
         await v2_client.delete(f"{P}/{NO_PRESET}"),
         await v2_client.post(

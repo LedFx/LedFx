@@ -425,26 +425,34 @@ async def test_add_refuses_a_bad_body(
 
 
 @pytest.mark.parametrize(
-    ("type_id", "config", "holder"),
+    ("type_id", "config", "holder", "holder_id"),
     [
-        ("ddp", {"name": "New", "ip_address": STRIP_ADDRESS}, "Strip"),
+        ("ddp", {"name": "New", "ip_address": STRIP_ADDRESS}, "Strip", STRIP),
         (
             "e131",
             {"name": "New", "transmission": "multicast", "universe": 3},
             "Tree",
+            TREE,
         ),
-        ("dummy", {"name": "strip"}, "Strip"),
+        ("dummy", {"name": "strip"}, "Strip", STRIP),
         # A virtual's name.
-        ("dummy", {"name": "Shelf"}, "Shelf"),
+        ("dummy", {"name": "Shelf"}, "Shelf", SHELF),
     ],
 )
 async def test_what_another_has_is_a_conflict_that_names_it(
-    v2_client: Client, type_id: str, config: dict[str, object], holder: str
+    v2_client: Client,
+    type_id: str,
+    config: dict[str, object],
+    holder: str,
+    holder_id: str,
 ) -> None:
     core = core_of(v2_client)
     before = core.config.model_dump()
     resp = await v2_client.post(D, json={"type": type_id, "config": config})
-    assert holder in (await expect_problem(resp, 409, "conflict"))["detail"]
+    problem = await expect_problem(resp, 409, "conflict")
+    assert holder in problem["detail"]
+    kind = "virtual" if holder_id == SHELF else "device"
+    assert problem["in_use_by"] == {"kind": kind, "id": holder_id}
     assert core.config.model_dump() == before
 
 
@@ -553,7 +561,10 @@ async def test_an_odd_reply_of_a_nanoleaf_is_a_503(
         config = {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port}
         resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
     problem = await expect_problem(resp, 503, "unavailable")
-    assert problem["detail"] == ODD_REPLY.format("ValidationError")
+    assert problem["detail"] == (
+        "Wall: something answered, but not like a Nanoleaf (HTTP 200). "
+        "Check its IP address and port"
+    )
 
 
 async def test_a_nanoleaf_that_has_no_leds_is_a_503(v2_client: Client) -> None:
@@ -633,6 +644,18 @@ async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
     assert entry.config["center_offset"] == 2
 
 
+async def test_a_name_with_half_an_emoji_stands_no_change_in_the_way(
+    v2_client: Client,
+) -> None:
+    name = "Desk \ud83d"
+    device = core_of(v2_client).devices.get(DESK)
+    device.update_config({"name": name})
+    resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"center_offset": 2}})
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"]["name"] == name
+    assert (device.name, device.config.center_offset) == (name, 2)
+
+
 async def test_a_new_name_renames_the_devices_own_virtual(v2_client: Client) -> None:
     resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"name": "Table"}})
     assert resp.status == 200, await resp.text()
@@ -666,14 +689,23 @@ async def test_a_refused_patch_changes_nothing(
 
 
 @pytest.mark.parametrize(
-    ("device_id", "config", "holder"),
-    [(DESK, {"name": "strip"}, "Strip"), (ARCH, {"universe": 1}, "Tree")],
+    ("device_id", "config", "holder", "holder_id"),
+    [
+        (DESK, {"name": "strip"}, "Strip", STRIP),
+        (ARCH, {"universe": 1}, "Tree", TREE),
+    ],
 )
 async def test_a_patch_to_what_another_has_is_a_conflict(
-    v2_client: Client, device_id: str, config: dict[str, object], holder: str
+    v2_client: Client,
+    device_id: str,
+    config: dict[str, object],
+    holder: str,
+    holder_id: str,
 ) -> None:
     resp = await v2_client.patch(f"{D}/{device_id}", json={"config": config})
-    assert holder in (await expect_problem(resp, 409, "conflict"))["detail"]
+    problem = await expect_problem(resp, 409, "conflict")
+    assert holder in problem["detail"]
+    assert problem["in_use_by"] == {"kind": "device", "id": holder_id}
 
 
 async def test_a_stored_setting_beyond_the_bounds_is_kept(v2_client: Client) -> None:
@@ -684,6 +716,26 @@ async def test_a_stored_setting_beyond_the_bounds_is_kept(v2_client: Client) -> 
     assert resp.status == 200, await resp.text()
     config = (await resp.json())["config"]
     assert (config["center_offset"], config["pixel_count"]) == (5_000_000, 8)
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        {"name": "Desk \ud83d", "center_offset": 5_000_000},
+        {"name": "\ud83d" * 200, "center_offset": 1},
+    ],
+    ids=["beside it", "in it"],
+)
+async def test_a_stored_setting_beyond_the_bounds_and_half_an_emoji_are_kept(
+    v2_client: Client, stored: dict[str, object]
+) -> None:
+    device = core_of(v2_client).devices.get(DESK)
+    device.update_config(stored)
+    resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"pixel_count": 8}})
+    assert resp.status == 200, await resp.text()
+    config = (await resp.json())["config"]
+    assert {name: config[name] for name in stored} == stored
+    assert (device.name, device.config.pixel_count) == (stored["name"], 8)
 
 
 async def test_a_stored_name_beyond_the_bound_is_kept(v2_client: Client) -> None:

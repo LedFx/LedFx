@@ -1364,7 +1364,8 @@ NOTE: This does not turn off the integration, it deletes it entirely!
 
 ## /api/integrations/qlc/\<integration_id\>
 
-Endpoint for querying and managing a QLC integration.
+Endpoint for querying and managing a QLC integration. LedFx needs QLC+ 5.2
+or newer, with its web access switched on and without a login.
 
 **GET**
 
@@ -1380,7 +1381,9 @@ the scenes' names
 *qlc_widgets*: retrieves a list of all the widgets that can be modified,
 formatted as \[(ID, Type, Name),\...\] for \"type\":
 
--   \"Buttons\" can be set to either off (0) or on (255)
+-   \"Buttons\" are pressed (255) or let go (0). A button that QLC+ shows
+    only while it is held (\"flash\") needs both. Every other button acts on
+    either value, so 0 switches a toggle button once more
 -   \"Audio Triggers\" are either off (0) or on (255)
 -   \"Sliders\" can be anywhere between 0 and 255
 

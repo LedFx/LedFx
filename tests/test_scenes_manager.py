@@ -89,6 +89,19 @@ def test_a_refusing_virtual_leaks_nothing_and_the_scene_completes(
     ledfx.config_store.request_save.assert_called()
 
 
+def test_strict_says_whether_every_virtual_was_set(
+    ledfx: MagicMock, scenes: SceneManager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The silence scene restores the lights when its scene can't be applied."""
+    assert scenes.activate("plain", strict=True) is True
+    assert scenes.activate("refused", strict=True) is False
+
+    crash = MagicMock(side_effect=RuntimeError("no such luck"))
+    monkeypatch.setattr(ledfx.virtuals, "set_effect", crash)
+    assert scenes.activate("plain", strict=True) is False
+    assert scenes.activate("plain") is True
+
+
 def test_non_persisting_activation_does_not_change_saved_virtual_effects(
     ledfx: MagicMock, scenes: SceneManager
 ) -> None:

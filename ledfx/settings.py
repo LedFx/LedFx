@@ -1,5 +1,6 @@
 """LedFx's own settings, and the one place that changes them."""
 
+import ipaddress
 import json
 import logging
 import os
@@ -111,6 +112,11 @@ class Settings:
         return self._ledfx.config
 
     @property
+    def safe_mode_reason(self) -> str | None:
+        """Why LedFx runs in safe mode, or None when it doesn't."""
+        return self._ledfx.config_store.error
+
+    @property
     def restart_required(self) -> bool:
         """Whether a setting differs from what LedFx runs with until it is
         restarted."""
@@ -216,9 +222,10 @@ class Settings:
         report of its own. Leaves safe mode.
 
         LedFx keeps its own ACCESS_SETTINGS, and gets the secrets back that the
-        export left out and it still has. With take_access_settings it takes
-        the file's settings, and no secret comes back: a website that the file
-        lets in could read it.
+        export left out and it still has. When its own config did not load, it
+        takes a host that is a loopback address. With take_access_settings it
+        takes the file's settings, and no secret comes back: a website that the
+        file lets in could read it.
 
         Raises Invalid for what is not a config, or one of a newer version;
         MigrationFailed; ConfigNotWritten."""
@@ -247,7 +254,14 @@ class Settings:
             raise Invalid(NOT_A_CONFIG)
         kept: list[AccessSetting] = []
         if not take_access_settings:
+            # When config.json did not load, LedFx's own host is the default,
+            # which listens on every address: a loopback one only narrows that.
+            take_host = self._ledfx.config_store.on_defaults and _is_loopback(
+                config.host
+            )
             for name in ACCESS_SETTINGS:
+                if name == "host" and take_host:
+                    continue
                 if name in migrated and getattr(config, name) != getattr(own, name):
                     kept.append(name)
                 setattr(config, name, getattr(own, name))
@@ -307,6 +321,20 @@ class Settings:
         if not await self._ledfx.config_store.replace(config):
             raise ConfigNotWritten(WRITE_FAILED)
         self._ledfx.loop.call_soon_threadsafe(self._ledfx.stop, RESTART_EXIT_CODE)
+
+
+def _is_loopback(host: str) -> bool:
+    """Whether host is an address of this computer only, which LedFx can listen
+    on. It can't on every way to write one in IPv6, such as ::ffff:127.0.0.1."""
+    if host.lower() == "localhost":
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:  # another name
+        return False
+    if isinstance(address, ipaddress.IPv6Address):
+        return address == ipaddress.IPv6Address("::1")
+    return address.is_loopback
 
 
 def _migrated(

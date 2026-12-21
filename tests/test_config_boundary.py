@@ -31,8 +31,8 @@ It may only shrink, and never names a file under ledfx/api/v2/. What it holds:
 - ledfx/api/*: v1 handlers that still read or manage config themselves. They
   shrink as each v2 family moves that logic into its manager.
 - Pinned non-owners, kept off OWNERS so any new write fails: ledfx/utils.py
-  (the user collections and BaseRegistry._set_config_values save through the
-  store), ledfx/nowplaying/service.py (its own now_playing section, in
+  (BaseRegistry._set_config_values saves through the store),
+  ledfx/nowplaying/service.py (its own now_playing section, in
   _persist_config), ledfx/errors.py (ensure_writable reads read_only).
 After moving logic into a manager, regenerate it:
     uv run python -m tests.test_config_boundary > tests/config_boundary_allowlist.txt
@@ -78,7 +78,9 @@ OWNERS = {
     "ledfx/devices/__init__.py": "devices section (and the virtuals of a device)",
     "ledfx/scenes.py": "scenes section",
     "ledfx/venues.py": "venues section",
+    "ledfx/sendspin_servers.py": "sendspin_servers section",
     "ledfx/preset_manager.py": "user_presets section",
+    "ledfx/palette.py": "user_colors and user_gradients sections",
     "ledfx/playlists.py": "playlists section",
     "ledfx/integrations/__init__.py": "integrations section",
     "ledfx/effects/audio.py": "audio section (AudioInputSource persists its own)",

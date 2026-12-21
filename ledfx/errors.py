@@ -3,6 +3,8 @@
 from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
+    from pydantic import ValidationError
+
     from ledfx.core import LedFxCore
 
 
@@ -47,6 +49,26 @@ class Conflict(LedFxError):
     status: ClassVar[int] = 409
     problem: ClassVar[str] = "conflict"
     title: ClassVar[str] = "Conflict"
+
+
+class InUse(Conflict):
+    """Only one can have what was asked for, and the {kind} holder_id has it.
+    The detail names it for people."""
+
+    def __init__(
+        self,
+        detail: str,
+        kind: str,
+        holder_id: str,
+        *,
+        loc: tuple[str | int, ...] = (),
+    ) -> None:
+        super().__init__(detail, loc=loc)
+        self.kind = kind
+        self.holder_id = holder_id
+
+    def __reduce__(self):
+        return type(self), (self.detail, self.kind, self.holder_id), self.__dict__
 
 
 class Invalid(LedFxError):
@@ -95,15 +117,22 @@ class NeedsPairing(LedFxError):
 
 class RefusedConfig(Invalid, ValueError):
     """Settings a device can't work with: the named one, or all of them
-    together."""
+    together. bad_answer: see OddReply, when the device's answer told."""
 
-    def __init__(self, detail: str, *, setting: str | None = None) -> None:
+    def __init__(
+        self,
+        detail: str,
+        *,
+        setting: str | None = None,
+        bad_answer: "ValidationError | None" = None,
+    ) -> None:
         loc = ("body", "config")
         super().__init__(detail, loc=loc if setting is None else (*loc, setting))
         self.setting = setting
+        self.bad_answer = bad_answer
 
 
-class AddressInUse(Conflict, ValueError):
+class AddressInUse(InUse, ValueError):
     """Another device already gets data where this one would."""
 
 

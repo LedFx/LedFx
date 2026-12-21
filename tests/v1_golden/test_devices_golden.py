@@ -240,11 +240,16 @@ async def test_v1_devices_family_is_unchanged(name: str, ledfx: MagicMock) -> No
 
 
 @pytest.mark.parametrize(
-    ("auth_token", "info", "error"),
+    ("auth_token", "info", "reason", "error"),
     [
         (
             "refused",
             {},
+            (
+                "The Nanoleaf does not accept this auth_token. Clear it, hold the "
+                "Nanoleaf's power button for 5 to 7 seconds, until its lights "
+                "flash, then try again"
+            ),
             {
                 "type": "dict_type",
                 "loc": [],
@@ -255,6 +260,10 @@ async def test_v1_devices_family_is_unchanged(name: str, ledfx: MagicMock) -> No
         (
             TOKEN,
             {"name": "Wall"},
+            (
+                "Wall: something answered, but not like a Nanoleaf (HTTP 200). "
+                "Check its IP address and port"
+            ),
             {
                 "type": "missing",
                 "loc": ["model"],
@@ -265,7 +274,11 @@ async def test_v1_devices_family_is_unchanged(name: str, ledfx: MagicMock) -> No
     ],
 )
 async def test_an_odd_reply_of_a_nanoleaf_is_told_as_a_bad_value(
-    ledfx: MagicMock, auth_token: str, info: dict[str, object], error: object
+    ledfx: MagicMock,
+    auth_token: str,
+    info: dict[str, object],
+    reason: str,
+    error: object,
 ) -> None:
     async with running_nanoleaf(info) as panel:
         config = {
@@ -280,7 +293,11 @@ async def test_an_odd_reply_of_a_nanoleaf_is_told_as_a_bad_value(
         )
     assert isinstance(record, dict)
     assert record["status"] == 400
-    assert json.loads(str(record["body"]))["errors"] == [error]
+    assert json.loads(str(record["body"])) == {
+        "status": "failed",
+        "payload": {"type": "error", "reason": reason},
+        "errors": [error],
+    }
 
 
 async def test_a_nanoleaf_that_has_no_leds_is_told_as_a_bad_value(

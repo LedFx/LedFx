@@ -36,6 +36,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, Preparation, SubVirtual
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
+    FrameDropped,
     OpenAttempt,
     OutputLost,
     OutputNotReady,
@@ -224,7 +225,8 @@ def identify(device: LifxApiDevice[DeviceState]) -> tuple[str, str]:
 
 async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
     """Ask a connected device how big it is: zones, tiles or one pixel. A
-    matrix and a strip are asked over the network."""
+    matrix and a strip are asked over the network. Raises LifxError if one
+    does not answer, or a matrix has not found its tiles yet."""
     if isinstance(device, MirrorLight):
         layout = device.layout
         _LOGGER.info(
@@ -242,8 +244,7 @@ async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
     if isinstance(device, MatrixLight):
         tiles = await device.get_device_chain()
         if not tiles:
-            _LOGGER.warning("LIFX %s: Matrix device returned no tiles", name)
-            return LifxSize()
+            raise LifxError("the matrix reported no tiles")
         layout = matrix_layout(tiles)
         pixel_count = sum(tile.width * tile.height for tile in tiles)
         _LOGGER.info(
@@ -355,11 +356,11 @@ class LifxAnimatorOutput:
             while len(hsbk_data) < self.animator.pixel_count:
                 hsbk_data.append((0, 0, 0, 3500))
 
-            self.animator.send_frame(hsbk_data)
+            stats = self.animator.send_frame(hsbk_data)
         except (LifxError, OSError) as error:
-            # A frame the Animator's flow control drops is no error: it
-            # returns, and the next frame is sent.
             raise OutputLost(f"cannot send to it: {error}") from error
+        if stats.gated:
+            raise FrameDropped("the device is behind with its answers")
 
     def close(self) -> None:
         self.animator.close()
@@ -597,10 +598,9 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
 
     def _measured_pixel_count(self) -> int | None:
         """The pixel count the device reported, or None before it is
-        detected, for a matrix that reported no tiles, or when the device
-        is not at the address it was detected at: during an edit that
-        changes the address, the destination is unknown until it is
-        looked up again."""
+        detected, or when the device is not at the address it was detected
+        at: during an edit that changes the address, the destination is
+        unknown until it is looked up again."""
         with self.device_lock:
             detection = self._detection
             detected_here = self._detected_at == self.destination
@@ -672,8 +672,8 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         """Report the matrix height as the device's rows; the VirtualManager
         gives them to the device's own virtual and saves.
 
-        A matrix that reported no tiles has no height: report nothing, since
-        a virtual needs at least one row.
+        A device that is not a detected matrix has no height: report
+        nothing, since a virtual needs at least one row.
         """
         if self.matrix_height < 1:
             return
@@ -739,22 +739,15 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             # For a Mirror this initialises the state, whose version gives
             # its component layout.
             await device.set_power(True)
-            if isinstance(device, MirrorLight):
-                positions = mirror_positions(device.layout)
-                animator = await Animator.for_matrix(device)
-                output = LifxAnimatorOutput(device, animator, self.name, positions)
-            elif isinstance(device, MatrixLight):
-                animator = await Animator.for_matrix(device)
-                output = LifxAnimatorOutput(device, animator, self.name)
-            elif isinstance(device, MultiZoneLight):
-                animator = await Animator.for_multizone(device)
-                output = LifxAnimatorOutput(device, animator, self.name)
-            else:
-                raise OutputUnsupported(
-                    f"{type(device).__name__} cannot be driven by an Animator"
-                )
+            try:
+                output = await self._build_animator(device)
+            except BaseException:
+                # No output is published, so _disconnect won't do it.
+                await self._power_off(device)
+                raise
         except LifxTimeoutError as error:
             raise OutputNotReady(f"Animator creation failed: {error}") from error
+        animator = output.animator
         _LOGGER.info(
             "LIFX %s: Animator ready (%dx%d, %d pixels)",
             self.name,
@@ -764,6 +757,30 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         )
         return output
 
+    async def _build_animator(self, device: Light) -> LifxAnimatorOutput:
+        if isinstance(device, MirrorLight):
+            positions = mirror_positions(device.layout)
+            animator = await Animator.for_matrix(device)
+            return LifxAnimatorOutput(device, animator, self.name, positions)
+        if isinstance(device, MatrixLight):
+            animator = await Animator.for_matrix(device)
+            return LifxAnimatorOutput(device, animator, self.name)
+        if isinstance(device, MultiZoneLight):
+            animator = await Animator.for_multizone(device)
+            return LifxAnimatorOutput(device, animator, self.name)
+        raise OutputUnsupported(
+            f"{type(device).__name__} cannot be driven by an Animator"
+        )
+
+    async def _power_off(self, device: Light) -> None:
+        """Power the device off; a failure is only logged."""
+        try:
+            await device.set_power(False)
+        except TimeoutError:
+            _LOGGER.warning("LIFX %s: Power off timed out", self.name)
+        except (LifxError, OSError) as e:
+            _LOGGER.warning("LIFX %s: Power off error: %s", self.name, e)
+
     async def _close_after_failure(self, device: Light) -> None:
         try:
             await device.close()
@@ -772,18 +789,16 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
 
     @override
     async def _disconnect(self, output: LifxOutput) -> None:
-        """Stop streaming, power the device off and close the connection."""
+        """Stop streaming, power the device off and close the connection,
+        even if the core cancels the power off at shutdown."""
         output.close()
         try:
-            await output.device.set_power(False)
-        except TimeoutError:
-            _LOGGER.warning("LIFX %s: Power off timed out", self.name)
-        except (LifxError, OSError) as e:
-            _LOGGER.warning("LIFX %s: Power off error: %s", self.name, e)
-        try:
-            await output.device.close()
-        except (LifxError, OSError) as e:
-            _LOGGER.warning("LIFX %s: Close error: %s", self.name, e)
+            await self._power_off(output.device)
+        finally:
+            try:
+                await output.device.close()
+            except (LifxError, OSError) as e:
+                _LOGGER.warning("LIFX %s: Close error: %s", self.name, e)
 
     @property
     def effective_refresh_rate(self):

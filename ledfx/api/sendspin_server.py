@@ -7,8 +7,7 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
-from ledfx.configuration.models import SendspinServerConfig
-from ledfx.sendspin.config import validate_sendspin_server_url
+from ledfx.errors import Invalid, NotFound
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,41 +35,21 @@ class SendspinServerEndpoint(RestEndpoint):
         except JSONDecodeError:
             return await self.json_decode_error()
 
-        servers = self._ledfx.config.sendspin_servers
-        if server_id not in servers:
-            return await self.invalid_request(f"Server '{server_id}' not found.")
-
-        update = {}
-        if "server_url" in data:
-            server_url = data["server_url"]
-            if isinstance(server_url, str):
-                server_url = server_url.strip()
-            valid, reason = validate_sendspin_server_url(server_url)
-            # One that an older LedFx stored can stay.
-            if not valid and server_url != servers[server_id].server_url:
-                _LOGGER.warning(
-                    "PUT /api/sendspin/servers/%s: invalid server_url: %s",
-                    server_id,
-                    reason,
-                )
-                return await self.invalid_request(reason)
-            update["server_url"] = server_url
-
-        if "client_name" in data:
-            update["client_name"] = data["client_name"]
-
-        old = servers[server_id]
+        # v1-compat: other keys are ignored.
+        changes = {k: data[k] for k in ("server_url", "client_name") if k in data}
         try:
-            new = SendspinServerConfig.model_validate({**old.model_dump(), **update})
+            self._ledfx.sendspin_servers.update(server_id, changes)
+        except NotFound:
+            return await self.invalid_request(f"Server '{server_id}' not found.")
+        except Invalid as err:
+            _LOGGER.warning(
+                "PUT /api/sendspin/servers/%s: invalid server_url: %s",
+                server_id,
+                err.detail,
+            )
+            return await self.invalid_request(err.detail)
         except ValidationError as err:
             return await self.validation_error(err)
-        servers[server_id] = new
-
-        self._ledfx.config_store.request_save()
-        self._ledfx.load_sendspin_servers()
-        if new != old:
-            # The stream reads its server's settings when it opens.
-            self._ledfx.audio_service.restart_sendspin_stream(server_id)
 
         return await self.request_success(
             type="success",
@@ -84,15 +63,10 @@ class SendspinServerEndpoint(RestEndpoint):
                 "Sendspin is not available. Requires Python 3.12+ and aiosendspin package."
             )
 
-        servers = self._ledfx.config.sendspin_servers
-        if server_id not in servers:
+        try:
+            self._ledfx.sendspin_servers.remove(server_id)
+        except NotFound:
             return await self.invalid_request(f"Server '{server_id}' not found.")
-
-        del servers[server_id]
-
-        self._ledfx.config_store.request_save()
-        self._ledfx.load_sendspin_servers()
-        self._ledfx.audio_service.close_sendspin_stream(server_id)
 
         return await self.request_success(
             type="success",

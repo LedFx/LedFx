@@ -368,12 +368,26 @@ def validate_asset_size(
     return True, None
 
 
+def invalidate_asset_thumbnails(relative_path: str) -> None:
+    """Drop thumbnails only after a new file becomes visible at this path."""
+    try:
+        cache = get_image_cache()
+        if cache:
+            cache.delete_all_for_url(f"asset://{relative_path}")
+    except Exception as exc:  # noqa: BLE001 - a cache failure cannot undo publication
+        _LOGGER.warning(
+            "Failed to clear cached thumbnails for %s: %s", relative_path, exc
+        )
+
+
 def save_asset(
     config_dir: str,
     relative_path: str,
     data: bytes,
     max_size: int = DEFAULT_MAX_ASSET_SIZE_BYTES,
     allow_overwrite: bool = False,
+    *,
+    staged: bool = False,
 ) -> tuple[bool, str | None, str | None]:
     """
     Securely save an asset file with full validation and atomic write.
@@ -393,6 +407,7 @@ def save_asset(
         data: Binary file data to save
         max_size: Maximum allowed file size in bytes
         allow_overwrite: If False, reject if file already exists (default)
+        staged: Defer thumbnail invalidation until the caller publishes the file.
 
     Returns:
         tuple: (success, absolute_path, error_message)
@@ -479,25 +494,8 @@ def save_asset(
 
         _LOGGER.info("Saved asset: %s (%s bytes)", relative_path, len(data))
 
-        # Clear any cached thumbnails for this asset to prevent stale thumbnails
-        try:
-            cache = get_image_cache()
-            if cache:
-                cache_url = f"asset://{relative_path}"
-                deleted_count = cache.delete_all_for_url(cache_url)
-                if deleted_count > 0:
-                    _LOGGER.info(
-                        "Cleared %s cached thumbnail(s) for %s",
-                        deleted_count,
-                        relative_path,
-                    )
-        except Exception as e:  # noqa: BLE001
-            # Log but don't fail the save operation if cache clearing fails
-            _LOGGER.warning(
-                "Failed to clear cached thumbnails for %s: %s",
-                relative_path,
-                e,
-            )
+        if not staged:
+            invalidate_asset_thumbnails(relative_path)
 
         return True, absolute_path, None
 

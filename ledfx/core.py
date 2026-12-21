@@ -39,16 +39,17 @@ from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
 from ledfx.nowplaying.providers.smtc import SMTCNowPlayingProvider
+from ledfx.palette import Palette
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.preview import CoreDeviceFrames, PreviewSampler
 from ledfx.scenes import SceneManager
+from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.updates import check_for_update
 from ledfx.utils import (
-    build_user_collections,
     currently_frozen,
     get_sorted_physical_ips,
     init_image_cache,
@@ -103,6 +104,7 @@ class LedFxCore:
         if not self.config.instance_id:
             self.config.instance_id = str(uuid.uuid4())
         self.settings = Settings(self)
+        self.sendspin_servers = SendspinServers(self)
         self.hosts = get_sorted_physical_ips()
         if clear_effects:
             _LOGGER.warning("Clearing active effects.")
@@ -513,7 +515,7 @@ class LedFxCore:
         register_enum_source("playlists", self.playlists.enum_source())
         self.silence_scene = SilenceSceneController(self)
         self.audio_service.attach_silence_observer(self.silence_scene)
-        self.colors, self.gradients = build_user_collections(self)
+        self.palette = Palette(self)
 
         # Now Playing drives virtuals through the manager, so it starts once
         # virtuals, effects and gradients exist (Sendspin may push metadata

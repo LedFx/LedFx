@@ -10,12 +10,13 @@ from paho.mqtt.reasoncodes import ReasonCode
 from pydantic import Field
 from typing_extensions import override
 
+from ledfx.api.jsonutil import dumps
 from ledfx.configuration.fields import X_REQUIRED, CoercedInt, Secret
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import SafeMode
 
 # from ledfx.events import Event
-from ledfx.integrations import HOST_NOT_SHOWN, Integration
+from ledfx.integrations import HOST_NOT_SHOWN, Integration, check_host_name
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
@@ -140,12 +141,12 @@ class MqttClient:
     ) -> StartedClient | None:
         """Loop only. Returns None, starting nothing, when something newer
         was started or stopped while the previous client was stopping. Raises
-        UnicodeError for a host that can't be a host's name."""
+        NotAHostName for a host that can't be a host's name."""
         no_newer_change = await self.stop()
         if not no_newer_change:
             return None
-        # As the look-up does. There the UnicodeError would end paho's thread.
-        host.encode("idna")
+        # In paho's look-up, it would end paho's thread.
+        check_host_name(host)
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         client.on_connect = self.on_connect
         client.on_connect_fail = self.on_connect_fail
@@ -388,7 +389,6 @@ class MQTT(Integration):
         )
         self._data = []
         self._listeners = []
-        _LOGGER.info("CONFIG: %s", self._config)
 
     def _handle_connect(self, client: mqtt.Client) -> None:
         """Loop only: the client connected to the broker."""
@@ -397,11 +397,11 @@ class MQTT(Integration):
         client.publish(f"{self.config.topic}/STAT", "online")
         client.publish(
             f"{self.config.topic}/SCENES",
-            str({sid: s.model_dump() for sid, s in self._ledfx.config.scenes.items()}),
+            dumps(self._ledfx.config.scenes),
         )
         client.publish(
             f"{self.config.topic}/DEVICES",
-            str([v.model_dump() for v in self._ledfx.config.virtuals]),
+            dumps(self._ledfx.config.virtuals),
         )
 
     def _handle_message(self, client: mqtt.Client, msg: mqtt.MQTTMessage) -> None:
@@ -438,7 +438,7 @@ class MQTT(Integration):
         return host_for_people(self.config.ip_address)
 
     async def connect(self):
-        _LOGGER.info("Connecting to MQTT at %s", self.config.ip_address)
+        _LOGGER.info("Connecting to MQTT at %s", self._shown_address())
         await self._mqtt.connect(
             self.config.ip_address,
             self.config.port,

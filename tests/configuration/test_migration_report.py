@@ -168,8 +168,8 @@ def test_without_a_report_config_json_stays_the_old_one(
     assert config_on_disk(tmp_path)["schema_version"] == NEW_IDS.to
 
 
-# Half of an emoji: JSON can hold it, but a file in UTF-8 can't. Both names are
-# the same but for case, so the report names them.
+# Half of an emoji: JSON can hold it, but UTF-8 has no bytes for it. Both names
+# are the same but for case, so the report names them.
 HALF_AN_EMOJI: dict[str, object] = {
     "configuration_version": "2.3.6",
     "scenes": {
@@ -179,13 +179,15 @@ HALF_AN_EMOJI: dict[str, object] = {
 }
 
 
-def test_ledfx_starts_when_the_report_cant_be_stored_as_text(tmp_path: Path) -> None:
+def test_a_report_can_hold_half_an_emoji(tmp_path: Path) -> None:
     write_config(tmp_path, HALF_AN_EMOJI)
     store = ConfigStore.load(str(tmp_path))
-    assert store.error is not None
-    assert len(store.data.scenes) == 2
-    assert config_on_disk(tmp_path) == HALF_AN_EMOJI
-    assert reports_in(tmp_path) == []
+    assert store.error is None
+    names = {scene.name for scene in store.data.scenes.values()}
+    assert names == {"Fire \ud83d", "fire \ud83d (2)"}
+    assert config_on_disk(tmp_path)["schema_version"] == NEW_IDS.to
+    [report] = reports_in(tmp_path)
+    assert "fire \\ud83d (2)" in report.read_text(encoding="utf-8")
 
 
 def test_without_a_backup_config_json_stays_the_old_one(
@@ -388,15 +390,11 @@ async def test_an_imported_config_brings_no_report_along(tmp_path: Path) -> None
     assert (stored["port"], stored["migration_report"]) == (1234, None)
 
 
-async def test_an_import_whose_report_cant_be_stored_changes_nothing(
-    tmp_path: Path,
-) -> None:
+async def test_an_import_may_hold_half_an_emoji(tmp_path: Path) -> None:
     core = core_with(ConfigStore.load(str(tmp_path)))
-    before = config_on_disk(tmp_path)
-    response = await ConfigEndpoint(core).post(import_of(HALF_AN_EMOJI))
-    assert response.status == 500
-    assert config_on_disk(tmp_path) == before
-    assert reports_in(tmp_path) == []
+    await body_of(await ConfigEndpoint(core).post(import_of(HALF_AN_EMOJI)))
+    [report] = reports_in(tmp_path)
+    assert "fire \\ud83d (2)" in report.read_text(encoding="utf-8")
 
 
 async def test_an_import_with_no_room_for_the_report_changes_nothing(
