@@ -63,6 +63,8 @@ class VenueManager:
 
     def __init__(self, ledfx: LedFxCore) -> None:
         self._ledfx = ledfx
+        # The colour or gradient of the pad that is on, by venue id. Not saved.
+        self._active_overrides: dict[str, str] = {}
 
     @property
     def _venues(self) -> dict[str, Venue]:
@@ -161,6 +163,7 @@ class VenueManager:
         cfg = self._venues.pop(venue_id, None)
         if cfg is None:
             return False
+        self._active_overrides.pop(venue_id, None)
         # Clear any active color overrides
         for vid in cfg.virtual_ids:
             v = self._ledfx.virtuals.get(vid)
@@ -175,13 +178,15 @@ class VenueManager:
     # ------------------------------------------------------------------
 
     def add_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
-        """Add *virtual_id* to *venue_id* (exclusive membership enforced)."""
+        """Add *virtual_id* to *venue_id* (exclusive membership enforced).
+        While a pad is on, the virtual gets the color the others have."""
         ensure_writable(self._ledfx)
         cfg = self._venues.get(venue_id)
         if cfg is None:
             raise KeyError(f"Venue '{venue_id}' not found")
 
-        if self._ledfx.virtuals.get(virtual_id) is None:
+        virtual = self._ledfx.virtuals.get(virtual_id)
+        if virtual is None:
             raise ValueError(f"Virtual '{virtual_id}' not found")
 
         existing = self._find_venue_for_virtual(virtual_id)
@@ -193,6 +198,9 @@ class VenueManager:
         if virtual_id not in cfg.virtual_ids:
             cfg.virtual_ids.append(virtual_id)
             self._save()
+            active_override = self._active_overrides.get(venue_id)
+            if active_override is not None:
+                virtual.set_color_override(active_override)
 
         return cfg
 
@@ -234,6 +242,7 @@ class VenueManager:
 
         pad = pads[pad_index]
         color_or_gradient = pad.gradient or pad.color or "#ffffff"
+        self._active_overrides[venue_id] = color_or_gradient
 
         for vid in cfg.virtual_ids:
             v = self._ledfx.virtuals.get(vid)
@@ -246,6 +255,7 @@ class VenueManager:
         if cfg is None:
             raise KeyError(f"Venue '{venue_id}' not found")
 
+        self._active_overrides.pop(venue_id, None)
         for vid in cfg.virtual_ids:
             v = self._ledfx.virtuals.get(vid)
             if v is not None:
