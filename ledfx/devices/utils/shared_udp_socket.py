@@ -1,7 +1,54 @@
 import asyncio
+import selectors
 import socket
 import threading
+import time
 from typing import ClassVar, final
+
+# Bytes of a received packet that are kept.
+PACKET_SIZE = 1024
+
+
+def send_when_there_is_room(
+    udp: socket.socket, data: bytes, address: tuple[str, int], timeout: float
+) -> None:
+    """Send data through udp, a socket that never waits by itself. While its
+    buffer is full (packets for a host that is gone wait there), wait up to
+    timeout seconds for room, then raise BlockingIOError."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            udp.sendto(data, address)
+            return
+        except BlockingIOError:
+            if not is_ready(udp, selectors.EVENT_WRITE, deadline):
+                raise
+
+
+def receive_in_time(
+    udp: socket.socket, timeout: float
+) -> tuple[bytes, tuple[str, int]]:
+    """The next packet udp, a socket that never waits by itself, receives,
+    and its sender. Raises TimeoutError if none comes within timeout
+    seconds."""
+    deadline = time.monotonic() + timeout
+    while is_ready(udp, selectors.EVENT_READ, deadline):
+        try:
+            return udp.recvfrom(PACKET_SIZE)
+        except BlockingIOError:
+            pass  # the system dropped a damaged packet
+    raise TimeoutError("no packet came in time")
+
+
+def is_ready(udp: socket.socket, event: int, deadline: float) -> bool:
+    """Wait until udp can be read (EVENT_READ) or written (EVENT_WRITE), or
+    until time.monotonic() reaches deadline. Returns whether it can."""
+    time_left = deadline - time.monotonic()
+    if time_left <= 0:
+        return False
+    with selectors.DefaultSelector() as selector:
+        selector.register(udp, event)
+        return bool(selector.select(time_left))
 
 
 # Final: acquire() hands every user of a port the one instance, so a
@@ -30,6 +77,8 @@ class SharedUdpSocket:
         # else be read by another. Loop only.
         self.turn = asyncio.Lock()
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        # A frame must not wait, nor fail, because a user waits for a reply.
+        self.socket.setblocking(False)
         try:
             # Replies are filtered by sender on receipt, so any interface
             # will do. nosem: py/bind-socket-all-network-interfaces
@@ -84,11 +133,10 @@ class UdpPortLease:
         """Held while asking and waiting for the answer. Loop only."""
         return self.shared.turn
 
-    def sendto(self, data: bytes, address: tuple[str, int]) -> None:
-        self.shared.socket.sendto(data, address)
+    def sendto(self, data: bytes, address: tuple[str, int], timeout: float = 0) -> None:
+        """As send_when_there_is_room."""
+        send_when_there_is_room(self.shared.socket, data, address, timeout)
 
-    def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]:
-        return self.shared.socket.recvfrom(buffer_size)
-
-    def settimeout(self, timeout: float | None) -> None:
-        self.shared.socket.settimeout(timeout)
+    def recvfrom(self, timeout: float) -> tuple[bytes, tuple[str, int]]:
+        """As receive_in_time."""
+        return receive_in_time(self.shared.socket, timeout)

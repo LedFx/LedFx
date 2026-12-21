@@ -19,7 +19,11 @@ from ledfx.devices.addresses import Host
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
-from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
+from ledfx.devices.utils.shared_udp_socket import (
+    SharedUdpSocket,
+    receive_in_time,
+    send_when_there_is_room,
+)
 from ledfx.utils import AVAILABLE_FPS
 
 _LOGGER = logging.getLogger(__name__)
@@ -103,11 +107,15 @@ class GoveeSocket(Protocol):
         read the other's reply. Loop only."""
         ...
 
-    def sendto(self, data: bytes, address: tuple[str, int]) -> None: ...
+    def sendto(self, data: bytes, address: tuple[str, int], timeout: float = 0) -> None:
+        """Send data. While the socket's buffer is full, wait up to timeout
+        seconds for room, then raise BlockingIOError."""
+        ...
 
-    def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]: ...
-
-    def settimeout(self, timeout: float | None) -> None: ...
+    def recvfrom(self, timeout: float) -> tuple[bytes, tuple[str, int]]:
+        """The next packet and its sender. Raises TimeoutError if none comes
+        within timeout seconds."""
+        ...
 
     def release(self) -> None: ...
 
@@ -118,16 +126,14 @@ class PrivateUdpSocket:
 
     def __init__(self) -> None:
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.socket.setblocking(False)
         self.turn = asyncio.Lock()
 
-    def sendto(self, data: bytes, address: tuple[str, int]) -> None:
-        self.socket.sendto(data, address)
+    def sendto(self, data: bytes, address: tuple[str, int], timeout: float = 0) -> None:
+        send_when_there_is_room(self.socket, data, address, timeout)
 
-    def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]:
-        return self.socket.recvfrom(buffer_size)
-
-    def settimeout(self, timeout: float | None) -> None:
-        self.socket.settimeout(timeout)
+    def recvfrom(self, timeout: float) -> tuple[bytes, tuple[str, int]]:
+        return receive_in_time(self.socket, timeout)
 
     def release(self) -> None:
         self.socket.close()
@@ -153,11 +159,17 @@ class GoveeOutput:
         self.frames_sent += 1
         try:
             self._send_packet(encode_govee(frame, self.stretch_to_fit))
+        except BlockingIOError:
+            # No room: the packets before it wait for a device that is gone.
+            # Dropped, as it would be if it were sent.
+            pass
         except OSError as error:
             raise OutputLost(f"cannot send to it: {error}") from error
 
     def send_status_enquiry(self) -> None:
-        self._send_message({"msg": {"cmd": "devStatus", "data": {}}})
+        self._send_message(
+            {"msg": {"cmd": "devStatus", "data": {}}}, timeout=STATUS_TIMEOUT_S
+        )
 
     def send_brightness(self, percent: int) -> None:
         self._send_message({"msg": {"cmd": "brightness", "data": {"value": percent}}})
@@ -166,13 +178,13 @@ class GoveeOutput:
         """Switch streaming on (STREAMING_ON) or off (STREAMING_OFF)."""
         self._send_message({"msg": {"cmd": "razer", "data": {"pt": payload}}})
 
-    def _send_message(self, message: GoveeMessage) -> None:
-        self._send_packet(json.dumps(message).encode("utf-8"))
+    def _send_message(self, message: GoveeMessage, timeout: float = 0) -> None:
+        self._send_packet(json.dumps(message).encode("utf-8"), timeout)
 
-    def _send_packet(self, packet: bytes) -> None:
-        """Send a packet to the device's control port. Raises OSError if
-        it cannot be sent."""
-        self.udp.sendto(packet, (self.destination, CONTROL_PORT))
+    def _send_packet(self, packet: bytes, timeout: float = 0) -> None:
+        """Send a packet to the device's control port, waiting up to timeout
+        seconds for room. Raises OSError if it cannot be sent."""
+        self.udp.sendto(packet, (self.destination, CONTROL_PORT), timeout=timeout)
 
     def status_reply(self) -> str | None:
         """Ask the device for its status: its reply, or None if it did not
@@ -185,13 +197,8 @@ class GoveeOutput:
         self.send_status_enquiry()
         deadline = time.monotonic() + STATUS_TIMEOUT_S
         while True:
-            time_left = deadline - time.monotonic()
-            if time_left <= 0:
-                _LOGGER.debug("No response received within the timeout period.")
-                return None
-            self.udp.settimeout(time_left)
             try:
-                reply, (sender, port) = self.udp.recvfrom(1024)
+                reply, (sender, port) = self.udp.recvfrom(deadline - time.monotonic())
             except TimeoutError:
                 _LOGGER.debug("No response received within the timeout period.")
                 return None

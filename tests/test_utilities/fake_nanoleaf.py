@@ -55,6 +55,8 @@ class FakeNanoleaf:
         self.selected_effect = "*Solid*"
         self.effect_reads = 0
         self.effect_status = 200
+        # How many of the next questions for the effect get no answer.
+        self.effect_reads_to_miss = 0
         self.is_on = True
         self.frame_status = 200
         # None: a v1 reply that names no port.
@@ -123,6 +125,9 @@ class FakeNanoleaf:
     async def get_effect(self, request: web.Request) -> web.Response:
         self._record(request)
         self.effect_reads += 1
+        if self.effect_reads_to_miss:
+            self.effect_reads_to_miss -= 1
+            return web.Response(status=503)
         if self.effect_status != 200:
             return web.Response(status=self.effect_status)
         return web.json_response(self.selected_effect)

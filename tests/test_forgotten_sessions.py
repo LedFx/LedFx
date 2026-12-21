@@ -276,6 +276,16 @@ async def test_a_nanoleaf_turned_off_while_the_network_failed_stays_off() -> Non
         assert len(panel.commands) == 1
 
 
+async def test_a_nanoleaf_keeps_an_effect_chosen_as_one_answer_was_lost() -> None:
+    async with running_panel() as (panel, _):
+        await wait_until(lambda: panel.effect_reads > 1)
+        panel.effect_reads_to_miss = 1
+        panel.selected_effect = "Northern Lights"
+        reads = panel.effect_reads
+        await wait_until(lambda: panel.effect_reads > reads + 5)
+        assert len(panel.commands) == 1
+
+
 async def test_a_nanoleaf_that_names_no_effect_keeps_its_output() -> None:
     """Firmware that does not know the request."""
     async with running_panel(effect_status=404) as (panel, _):
@@ -384,13 +394,31 @@ async def test_a_twinkly_that_missed_its_frames_is_started_again(
         await wait_until(lambda: twinkly.modes_asked.count("rt") == 2)
 
 
-async def test_a_twinkly_turned_off_while_the_network_failed_stays_off(
+async def test_a_twinkly_keeps_an_effect_chosen_as_one_answer_was_lost(
     twinkly: FakeTwinkly,
 ) -> None:
     async with running_squares():
         await wait_until(lambda: twinkly.mode_reads > 1)
+        twinkly.mode_reads_to_miss = 1
+        twinkly.play_its_own_effects()
+        await ask_uptime_often(twinkly)
+        assert twinkly.modes_asked.count("rt") == 1
+
+
+@pytest.mark.parametrize(
+    "take_over",
+    [
+        pytest.param(FakeTwinkly.turn_off, id="turned off"),
+        pytest.param(FakeTwinkly.end_the_token, id="another login"),
+    ],
+)
+async def test_a_twinkly_taken_over_while_the_network_failed_is_left_alone(
+    twinkly: FakeTwinkly, take_over: Callable[[FakeTwinkly], None]
+) -> None:
+    async with running_squares():
+        await wait_until(lambda: twinkly.mode_reads > 1)
         twinkly.is_reachable = False
-        twinkly.turn_off()
+        take_over(twinkly)
         await asyncio.sleep(MANY_CHECKS_S)
         twinkly.is_reachable = True
         await ask_uptime_often(twinkly)
@@ -416,6 +444,22 @@ async def test_a_govee_that_was_away_streams_again() -> None:
             assert shared.commands().count(STREAMING_ON) == 1
             shared.reply_from = "127.0.0.1"
             await wait_until(lambda: shared.commands().count(STREAMING_ON) == 2)
+        await device.async_shutdown()
+
+
+async def test_a_govee_that_misses_two_questions_is_not_started_again() -> None:
+    """It may have streamed all the time, and would go dark for a moment."""
+    sockets = FakeSockets(FakeGoveeSocket())
+    device = govee()
+    with govee_sockets(sockets):
+        device.activate()
+        await settle(device)
+        async with streaming(device):
+            shared = sockets.shared
+            shared.replies_to_miss = 2
+            asked = shared.commands().count("devStatus")
+            await wait_until(lambda: shared.commands().count("devStatus") > asked + 5)
+            assert shared.commands().count(STREAMING_ON) == 1
         await device.async_shutdown()
 
 
@@ -448,11 +492,11 @@ class HangingReplySocket(FakeGoveeSocket):
         self.released = threading.Event()
 
     @override
-    def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]:
+    def recvfrom(self, timeout: float) -> tuple[bytes, tuple[str, int]]:
         if self.hangs:
             self.somebody_waits.set()
             self.released.wait(5)
-        return super().recvfrom(buffer_size)
+        return super().recvfrom(timeout)
 
 
 async def test_many_silent_govees_leave_the_threads_to_the_rest_of_ledfx() -> None:

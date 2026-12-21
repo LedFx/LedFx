@@ -62,6 +62,8 @@ class FakeTwinkly:
         self.mode = "movie"
         # How often it was asked which mode it is in.
         self.mode_reads = 0
+        # How many of the next questions for the mode get no answer.
+        self.mode_reads_to_miss = 0
         self.gestalt_reads = 0
         # Whether it answers: False for an outage of the network, or while
         # it is without power.
@@ -90,7 +92,12 @@ class FakeTwinkly:
                     self.close_connection = True
                     return
                 token = self.headers.get("X-Auth-Token")
-                if path in twinkly.NEEDS_NO_TOKEN or token == twinkly._token:
+                if path == "led/mode" and asked is None and twinkly.mode_reads_to_miss:
+                    twinkly.mode_reads_to_miss -= 1
+                    # Not a closed connection: aiohttp asks again by itself.
+                    status = 503
+                    body = b""
+                elif path in twinkly.NEEDS_NO_TOKEN or token == twinkly._token:
                     status = 200
                     body = json.dumps(twinkly.reply(path, asked)).encode()
                 else:
