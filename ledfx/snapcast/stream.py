@@ -13,7 +13,7 @@ import platform
 import socket
 import statistics
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from typing import Protocol, TypedDict
 
 import numpy as np
@@ -36,6 +36,9 @@ _LOGGER = logging.getLogger(__name__)
 # FFT / beat detection runs at ~60 Hz, the same as a local input device.
 _BLOCKS_PER_SECOND = 60
 
+# The sample sizes LedFx can read, in bits. pyFLAC decodes no others.
+_BIT_DEPTHS = {"pcm": (16, 24, 32), "flac": (16, 32)}
+
 AudioCallback = Callable[[NDArray[np.float32], int, object | None, object | None], None]
 
 
@@ -44,6 +47,12 @@ def _json_int(value: object) -> int:
     if not isinstance(value, int | float | str):
         raise TypeError(f"expected a number, got {type(value).__name__}")
     return int(value)
+
+
+def _log_failure(task: asyncio.Task[None]) -> None:
+    """Log what ended a task that is meant to run until it is cancelled."""
+    if not task.cancelled() and (error := task.exception()) is not None:
+        _LOGGER.error("Snapcast's %s failed", task.get_name(), exc_info=error)
 
 
 class SnapcastServerDict(TypedDict, total=False):
@@ -226,47 +235,69 @@ class SnapcastAudioStream:
             self._loop.close()
 
     async def _reconnect_loop(self):
+        """Stay connected. The playback runs all the while: it plays what is
+        left when a connection ends, then silence, so effects settle."""
         backoff = 1.0
-        while self._active:
-            host = self.config.get("host")
-            port = self.config.get("port", DEFAULT_PORT)
-            try:
-                await self._connect_and_receive(host, port)
-                backoff = 1.0
-            except asyncio.CancelledError:
-                raise
-            except (TimeoutError, OSError) as exc:
-                _LOGGER.warning(
-                    "Snapcast connection to %s:%s lost, retrying in %.0fs: %s",
-                    host,
-                    port,
-                    backoff,
-                    exc or type(exc).__name__,
-                )
-            except protocol.ProtocolError as exc:
-                _LOGGER.warning(
-                    "Snapcast protocol error from %s:%s, reconnecting in %.0fs: %s",
-                    host,
-                    port,
-                    backoff,
-                    exc,
-                )
-            except Exception:
-                # Never let an unexpected error end the client thread: the
-                # audio source would stay "active" but silent for good.
-                _LOGGER.exception(
-                    "Unexpected Snapcast client error with %s:%s, "
-                    "reconnecting in %.0fs",
-                    host,
-                    port,
-                    backoff,
-                )
-            if not self._active:
-                break
-            await asyncio.sleep(backoff)
-            backoff = min(backoff * 2, self.MAX_BACKOFF)
+        playback = self._start_playback()
+        try:
+            while self._active:
+                if playback.done():
+                    playback = self._start_playback()
+                started = asyncio.get_running_loop().time()
+                error = await self._connect_once(playback)
+                if not self._active:
+                    break
+                if asyncio.get_running_loop().time() - started > self.MAX_BACKOFF:
+                    backoff = 1.0  # it was a good connection, not one more failure
+                _LOGGER.warning("%s; reconnecting in %.0fs", error, backoff)
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2, self.MAX_BACKOFF)
+        finally:
+            await self._cancel(playback)
 
-    async def _connect_and_receive(self, host: str | None, port: int) -> None:
+    def _start_playback(self) -> asyncio.Task[None]:
+        return self._start_task(self._playback_scheduler(), "playback")
+
+    @staticmethod
+    def _start_task(
+        coroutine: Coroutine[object, object, None], name: str
+    ) -> asyncio.Task[None]:
+        """Run a loop that only ends by a failure, which is logged."""
+        task = asyncio.create_task(coroutine, name=name)
+        task.add_done_callback(_log_failure)
+        return task
+
+    @staticmethod
+    async def _cancel(*tasks: asyncio.Task[None]) -> None:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _connect_once(self, playback: asyncio.Task[None]) -> str:
+        """Connect and receive until the connection ends, and return why it
+        did, for the log."""
+        host = self.config.get("host")
+        port = self.config.get("port", DEFAULT_PORT)
+        server = f"snapserver {host}:{port}"
+        try:
+            await self._connect_and_receive(host, port, playback)
+        except (TimeoutError, OSError) as exc:
+            return f"Connection to {server} lost: {exc or type(exc).__name__}"
+        except protocol.ProtocolError as exc:
+            return f"Protocol error from {server}: {exc}"
+        except Exception:
+            # Never let an unexpected error end the client thread: the
+            # audio source would stay "active" but silent for good.
+            _LOGGER.exception("Unexpected Snapcast client error with %s", server)
+            return f"Connection to {server} given up"
+        return f"Connection to {server} closed"
+
+    async def _connect_and_receive(
+        self, host: str | None, port: int, playback: asyncio.Task[None]
+    ) -> None:
+        """Returns once the stream is stopped, and raises when the connection
+        ends in any other way. It ends too when the playback or the time sync
+        fails, as nothing would be heard, or not in time."""
         _LOGGER.info(
             "Connecting to snapserver %s:%s as '%s' (client id %s)",
             host,
@@ -279,7 +310,7 @@ class SnapcastAudioStream:
         )
         self._writer = writer
         self._reset_stream_state()
-        tasks = []
+        own_tasks: list[asyncio.Task[None]] = []
         try:
             self._send(
                 MessageType.HELLO,
@@ -291,10 +322,32 @@ class SnapcastAudioStream:
                     arch=platform.machine(),
                 ),
             )
-            tasks.append(asyncio.ensure_future(self._time_sync_loop()))
-            tasks.append(asyncio.ensure_future(self._playback_scheduler()))
+            receiving = asyncio.create_task(self._receive(reader))
+            time_sync = self._start_task(self._time_sync_loop(), "time sync")
+            own_tasks += [receiving, time_sync]
             _LOGGER.info("Connected to snapserver %s:%s", host, port)
 
+            ended, _ = await asyncio.wait(
+                (receiving, time_sync, playback), return_when=asyncio.FIRST_COMPLETED
+            )
+            if receiving in ended:
+                receiving.result()  # raises what ended it
+                return
+            names = " and ".join(sorted(task.get_name() for task in ended))
+            raise ConnectionAbortedError(f"LedFx's {names} failed")
+        finally:
+            await self._cancel(*own_tasks)
+            self._writer = None
+            writer.close()
+            try:
+                await writer.wait_closed()
+            except Exception:  # noqa: BLE001, S110
+                pass
+            self._finish_flac_decoder()
+
+    async def _receive(self, reader: asyncio.StreamReader) -> None:
+        """Handle the server's messages until the connection ends."""
+        try:
             while self._active:
                 raw = await asyncio.wait_for(
                     reader.readexactly(protocol.HEADER_SIZE),
@@ -308,17 +361,6 @@ class SnapcastAudioStream:
                 self._handle_message(header, payload)
         except asyncio.IncompleteReadError as exc:
             raise ConnectionResetError("snapserver closed the connection") from exc
-        finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            self._writer = None
-            writer.close()
-            try:
-                await writer.wait_closed()
-            except Exception:  # noqa: BLE001, S110
-                pass
-            self._finish_flac_decoder()
 
     def _send(self, msg_type: int, payload: bytes, refers_to: int = 0) -> None:
         if self._writer is None:
@@ -432,6 +474,16 @@ class SnapcastAudioStream:
                 f"Could not read the snapserver '{codec}' stream header: {exc}",
             )
             return
+        bit_depth = self._format.bit_depth
+        if bit_depth not in _BIT_DEPTHS[codec]:
+            self._format = None  # so its chunks are left alone
+            self._report_error(
+                "snapcast_codec_unsupported",
+                f"The snapserver stream has {bit_depth}-bit samples in {codec}, "
+                "which LedFx does not support. Set its sampleformat to 48000:16:2 "
+                "in snapserver.conf.",
+            )
+            return
         _LOGGER.info(
             "Snapcast stream format: %s %dHz %dbit %dch",
             codec,
@@ -474,21 +526,18 @@ class SnapcastAudioStream:
         fmt = self._format
         assert fmt is not None  # _on_wire_chunk only decodes with a format
         # Drop any trailing partial frame rather than failing the whole chunk
-        frame_bytes = max(1, fmt.bit_depth // 8) * max(1, fmt.channels)
+        # snapserver sends a 24-bit sample in the low 3 of 4 bytes
+        sample_bytes = 2 if fmt.bit_depth == 16 else 4
+        frame_bytes = sample_bytes * fmt.channels
         data = data[: len(data) - len(data) % frame_bytes]
         if fmt.bit_depth == 16:
             audio = np.frombuffer(data, dtype="<i2").astype(np.float32)
         elif fmt.bit_depth == 24:
-            raw = np.frombuffer(data, dtype=np.uint8).reshape(-1, 3)
-            audio = (
-                raw[:, 0].astype(np.int32)
-                | (raw[:, 1].astype(np.int32) << 8)
-                | (raw[:, 2].astype(np.int8).astype(np.int32) << 16)
-            ).astype(np.float32)
-        elif fmt.bit_depth == 32:
-            audio = np.frombuffer(data, dtype="<i4").astype(np.float32)
+            # Shifted up and down again, as the 4th byte may not hold the sign
+            low = np.frombuffer(data, dtype="<i4") << 8 >> 8
+            audio = low.astype(np.float32)
         else:
-            raise protocol.ProtocolError(f"unsupported pcm bit depth {fmt.bit_depth}")
+            audio = np.frombuffer(data, dtype="<i4").astype(np.float32)
         audio /= float(1 << (fmt.bit_depth - 1))
         return self._to_mono(audio, fmt.channels)
 

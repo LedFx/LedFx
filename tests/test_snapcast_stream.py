@@ -367,6 +367,80 @@ class TestSnapcastStream:
             run_stream(server, 1.5)
         assert len(server.hellos) >= 2
 
+    @pytest.mark.parametrize(
+        ("loop", "name"),
+        [("_time_sync_loop", "time sync"), ("_playback_scheduler", "playback")],
+    )
+    def test_a_failed_loop_is_logged_and_the_stream_reconnects(
+        self, loop: str, name: str, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        works = getattr(SnapcastAudioStream, loop)
+        failed: list[bool] = []
+
+        async def fails_once(self: SnapcastAudioStream) -> None:
+            if not failed:
+                failed.append(True)
+                await asyncio.sleep(0.2)
+                raise RuntimeError("boom")
+            await works(self)
+
+        chunks = pcm_stream(tone())
+        with (
+            FakeSnapserver("pcm", wav_header(), chunks) as server,
+            patch.object(SnapcastAudioStream, loop, fails_once),
+        ):
+            _, recorder = run_stream(server, 2.4)
+
+        assert f"Snapcast's {name} failed" in caplog.text
+        assert "boom" in caplog.text
+        assert len(server.hellos) == 2
+        # The second connection plays the tone.
+        assert len(recorder.loud()) >= 20
+
+    def test_silence_goes_on_while_the_server_is_gone(self) -> None:
+        """Between connections too, so effects fade out."""
+        with FakeSnapserver("pcm", wav_header(), [], drop_connection=True) as server:
+            _, recorder = run_stream(server, 0.9)
+        assert len(recorder.calls) == pytest.approx(60 * (0.9 - 0.25), abs=12)
+        assert all(c[2] == 0 for c in recorder.calls)
+
+    @pytest.mark.parametrize(
+        ("codec", "header", "bits"),
+        [
+            ("pcm", wav_header(bits=8), "8-bit"),
+            # STREAMINFO of a 48 kHz stereo stream with 24-bit samples
+            (
+                "flac",
+                b"fLaC\x80\x00\x00\x22"
+                + b"\x00" * 10
+                + ((RATE << 44) | (1 << 41) | (23 << 36)).to_bytes(8, "big")
+                + b"\x00" * 16,
+                "24-bit",
+            ),
+        ],
+    )
+    @pytest.mark.skipif(pyflac is None, reason="pyFLAC not installed")
+    def test_unsupported_sample_size_reports_error_once(
+        self, codec: str, header: bytes, bits: str
+    ) -> None:
+        """Not a protocol error, which would reconnect without end."""
+        ledfx = SimpleNamespace(events=MagicMock())
+        chunks = pcm_stream(tone())
+        with FakeSnapserver(codec, header, chunks) as server:
+            run_stream(server, 1.5, ledfx=ledfx)
+        assert len(server.hellos) == 1
+        ledfx.events.fire_event.assert_called_once()
+        event = ledfx.events.fire_event.call_args.args[0]
+        assert event.error_type == "snapcast_codec_unsupported"
+        assert bits in event.message
+
+    def test_pcm_24_bit_samples_take_4_bytes(self) -> None:
+        """As a real snapserver sends them. The 4th byte says nothing."""
+        stream = SnapcastAudioStream({"host": "x"}, lambda *a: None)
+        stream._on_codec_header("pcm", wav_header(channels=1, bits=24))
+        samples = np.array([1 << 22, -(1 << 22), 0xC00000], dtype="<i4")
+        assert stream._decode_pcm(samples.tobytes()) == pytest.approx([0.5, -0.5, -0.5])
+
     def test_partial_frame_is_dropped(self):
         stream = SnapcastAudioStream({"host": "x"}, lambda *a: None)
         stream._on_codec_header("pcm", wav_header(channels=2))

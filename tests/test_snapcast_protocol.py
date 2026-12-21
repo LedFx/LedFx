@@ -184,6 +184,11 @@ class TestFormats:
         fmt = protocol.parse_wav_header(_wav_header(44100, 24, 2))
         assert fmt == protocol.PcmFormat(44100, 24, 2)
 
+    @pytest.mark.parametrize(("rate", "channels"), [(0, 2), (48000, 0)])
+    def test_wav_header_without_sound(self, rate: int, channels: int) -> None:
+        with pytest.raises(protocol.ProtocolError):
+            protocol.parse_wav_header(_wav_header(rate, 16, channels))
+
     def test_wav_header_invalid(self):
         with pytest.raises(ProtocolError):
             protocol.parse_wav_header(b"OggS" + b"\x00" * 40)

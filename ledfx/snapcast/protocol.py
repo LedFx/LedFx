@@ -69,6 +69,10 @@ class PcmFormat:
     bit_depth: int
     channels: int
 
+    def __post_init__(self) -> None:
+        if not self.sample_rate or not self.channels:
+            raise ProtocolError("the header names no sample rate or no channels")
+
 
 def to_tv(seconds: float) -> tuple[int, int]:
     """Split a time in seconds into the (sec, usec) pair used on the wire."""
