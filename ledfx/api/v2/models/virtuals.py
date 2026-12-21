@@ -34,6 +34,7 @@ from ledfx.api.v2.models.plugins import (
     variants,
 )
 from ledfx.color import validate_color
+from ledfx.configuration.fields import RUNTIME_CONTEXT
 from ledfx.configuration.models import VirtualConfig as StoredVirtualConfig
 from ledfx.effects import DummyEffect
 from ledfx.errors import Invalid
@@ -138,7 +139,9 @@ def _start_after_end(model: str, start: int) -> ValidationError:
 
 
 class VirtualSegment(BaseModel):
-    """A run of one device's pixels, start and end inclusive."""
+    """A run of one device's pixels, start and end inclusive; or, with "gap"
+    as its device_id, pixels that go to no device (the empty cells of a
+    matrix). A virtual's gaps take at most 262144 pixels together."""
 
     model_config = _CLOSED
 
@@ -160,6 +163,25 @@ class VirtualCreate(BaseModel):
     model_config = _CLOSED
 
     config: VirtualConfig
+
+
+class DevicePart(BaseModel):
+    """A part of a device (a WLED segment, a LIFX Mirror ring)."""
+
+    model_config = _CLOSED
+
+    device_id: str
+    part: str | None = Field(
+        description="The device's own name for the part; null when unknown"
+    )
+
+
+def _device_part(virtual: "VirtualObject") -> DevicePart | None:
+    if virtual.part_of is None:
+        return None
+    return DevicePart.model_construct(
+        device_id=virtual.part_of.device_id, part=virtual.part_of.part
+    )
 
 
 def _segments(virtual: "VirtualObject") -> list[VirtualSegment]:
@@ -222,6 +244,9 @@ class Virtual(BaseModel):
     is_device: str | None = Field(
         description="The device's id when this is a device's own virtual"
     )
+    part_of: DevicePart | None = Field(
+        description="The part of a device that this virtual was made for"
+    )
     auto_generated: bool
     segments: list[VirtualSegment]
     pixel_count: int
@@ -238,6 +263,7 @@ class Virtual(BaseModel):
             name=virtual.name,
             config=VirtualConfigView.model_construct(**virtual.config.model_dump()),
             is_device=virtual.is_device or None,
+            part_of=_device_part(virtual),
             auto_generated=virtual.auto_generated,
             segments=_segments(virtual),
             pixel_count=virtual.pixel_count,
@@ -431,8 +457,13 @@ def checked_config(
     validated (colours normalised). A failing sent setting is the client's
     error (422 at body.config.<name>). A stored setting of the wrong type is a
     409; one outside its bounds is kept as it is (the response shows it)."""
+    # A sent setting that names a virtual (blender's mask) must name one that
+    # exists; a stored one is not checked again.
+    context = {**RUNTIME_CONTEXT, "fields": frozenset(sent)}
     try:
-        valid = variant.model_validate_json(json.dumps(config), strict=True)
+        valid = variant.model_validate_json(
+            json.dumps(config), strict=True, context=context
+        )
     except ValidationError as err:
         errors = validation_errors(err, prefix=("body", "config"))
         mine = [e for e in errors if len(e.loc) < 3 or e.loc[2] in sent]
@@ -448,7 +479,9 @@ def checked_config(
         beyond = {e.loc[2] for e in errors}
         rest = {name: value for name, value in config.items() if name not in beyond}
         try:
-            valid = variant.model_validate_json(json.dumps(rest), strict=True)
+            valid = variant.model_validate_json(
+                json.dumps(rest), strict=True, context=context
+            )
         except ValidationError:
             stored = ".".join(str(part) for part in errors[0].loc[1:])
             raise PatchValidationError([], stored) from None

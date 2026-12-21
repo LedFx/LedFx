@@ -1,0 +1,69 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "global_brightness": 0.5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Configuration Updated\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "global_brightness"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"global_brightness\": 0.5}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/config",
+      {
+        "port": 7777
+      }
+    ],
+    "status": 500,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Could not write config.json; nothing was changed.\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/config",
+      null
+    ],
+    "status": 500,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Could not write config.json; nothing was changed.\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "port"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"port\": 8888}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "global_brightness"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"global_brightness\": 0.5}"
+  },
+  {
+    "stop_codes": []
+  }
+]

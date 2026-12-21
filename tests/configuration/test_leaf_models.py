@@ -17,6 +17,7 @@ from ledfx.configuration.models import (
     WledPreferences,
     validate_dict,
 )
+from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
 def test_virtual_requires_name_and_defaults_the_rest() -> None:
@@ -56,11 +57,11 @@ def test_melbank_name_absent_when_not_given() -> None:
 
 
 def test_melbanks_max_frequencies_items_are_coerced_and_bounded() -> None:
-    assert validate_dict(MelbanksConfig, {"max_frequencies": [1.9]})[
+    assert validate_dict(MelbanksConfig, {"max_frequencies": [350.9, 2000, 15000]})[
         "max_frequencies"
-    ] == (1,)
+    ] == (350, 2000, 15000)
     with pytest.raises(ValidationError):
-        MelbanksConfig.model_validate({"max_frequencies": [20000]})
+        MelbanksConfig.model_validate({"max_frequencies": [350, 2000, 20000]})
 
 
 def test_wled_defaults_and_partial_nested_update() -> None:
@@ -85,7 +86,7 @@ def test_wled_setting_rejects_explicit_null(prefs: dict[str, object]) -> None:
 
 @pytest.mark.parametrize("prefs", WLED_NULLS)
 async def test_put_config_rejects_null_wled_setting(prefs: dict[str, object]) -> None:
-    core = MagicMock()
+    core = fake_ledfx()
     request = MagicMock()
     request.json = AsyncMock(return_value={"wled_preferences": prefs})
     response = await ConfigEndpoint(core).put(request)

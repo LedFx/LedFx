@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ledfx.api import RestEndpoint
 from ledfx.api.jsonutil import default, dumps
+from ledfx.api.websocket_stop import call_on_stop, close_socket
 from ledfx.configuration.fields import coerce
 from ledfx.events import (
     ClientBroadcastEvent,
@@ -32,6 +33,21 @@ _LOGGER = logging.getLogger(__name__)
 MAX_PENDING_MESSAGES = 256
 FINAL_ERROR_REPLY_TIMEOUT = 1.0
 MAX_VAL = 32767
+
+
+def pcm16_to_float32(pcm: bytes) -> np.ndarray:
+    """Little-endian signed 16-bit PCM as float32 samples in [-1, 1].
+
+    A sample of 0 or more is divided by 32767 and a negative one by 32768,
+    so both ends of the range map to exactly 1 and -1. The division is done
+    in float64 and rounded once to float32, as dividing each sample as a
+    Python float did: the samples are the same, made in numpy rather than
+    one by one (about 7 times faster for a frame of 500 samples).
+    """
+    samples = np.frombuffer(pcm, dtype="<i2").astype(np.float64)
+    np.divide(samples, np.where(samples >= 0, MAX_VAL, MAX_VAL + 1), out=samples)
+    return samples.astype(np.float32)
+
 
 # Phase 2: Client metadata constants
 VALID_CLIENT_TYPES = [
@@ -94,6 +110,7 @@ class BroadcastData(BaseModel):
 NON_SUBSCRIBABLE_EVENTS = {
     "device_update": "visualisation_update",
     "virtual_update": "visualisation_update",
+    "resource_changed": "/api/v2/websocket",
 }
 
 # TODO: Have a more well defined registration and a more componetized solution.
@@ -111,14 +128,23 @@ def websocket_handler(type):
     return function
 
 
-WEB_AUDIO_CLIENTS = set()
-ACTIVE_AUDIO_STREAM = None
+# Each web audio client, with the sample rate of its audio if it sent one.
+WEB_AUDIO_CLIENTS: dict[str, int | None] = {}
+WEB_AUDIO_SAMPLE_RATES = range(8000, 384001)
+ACTIVE_AUDIO_STREAM: "WebAudioStream | None" = None
+
+# The web UIs from 2.0.110 to 2.2.0-b16 send their "WebSocket v2" audio in
+# binary frames of 1024 16-bit samples, with nothing to mark them as audio.
+UNMARKED_AUDIO_SAMPLES = 1024
+UNMARKED_AUDIO_BYTES = 2 * UNMARKED_AUDIO_SAMPLES
 
 
 class WebsocketEndpoint(RestEndpoint):
     ENDPOINT_PATH = "/api/websocket"
 
     async def get(self, request) -> web.Response:
+        if self._ledfx.stopping:
+            return await self.invalid_request("LedFx is stopping", resp_code=503)
         try:
             return await WebsocketConnection(self._ledfx).handle(request)
         except ConnectionResetError:
@@ -158,6 +184,8 @@ class WebsocketConnection:
         self.client_ip = None
         # Phase 1: Instance attributes for client metadata
         self.device_id = None
+        # The web audio client whose audio comes in unmarked binary frames.
+        self._unmarked_audio_client: str | None = None
         self.client_name = None
         self.client_type = "unknown"
         self.connected_at = None  # Set in handle() method
@@ -458,12 +486,7 @@ class WebsocketConnection:
 
         self._ledfx.events.fire_event(ClientConnectedEvent(self.uid, self.client_ip))
 
-        def shutdown_handler(e):
-            self.close()
-
-        remove_listeners = self._ledfx.events.add_listener(
-            shutdown_handler, Event.LEDFX_SHUTDOWN
-        )
+        remove_listeners = call_on_stop(self._ledfx, self.close)
 
         message: dict[str, object] | None = None
         try:
@@ -557,7 +580,7 @@ class WebsocketConnection:
             await asyncio.gather(sender_task, return_exceptions=True)
 
             # Close the connection
-            await socket.close()
+            await close_socket(self._ledfx, request, socket)
             _LOGGER.info("Closed connection")
 
             self._ledfx.events.fire_event(
@@ -954,23 +977,37 @@ class WebsocketConnection:
 
         if client in WEB_AUDIO_CLIENTS:
             _LOGGER.warning("Web audio client %s already exists", client)
-            return
-
-        _LOGGER.info("Web audio stream opened by client %s", client)
-        WEB_AUDIO_CLIENTS.add(client)
+        else:
+            _LOGGER.info("Web audio stream opened by client %s", client)
+        # Not the rate of an earlier client of that name that sent no stop.
+        WEB_AUDIO_CLIENTS[client] = None
 
     @websocket_handler("audio_stream_stop")
     def audio_stream_stop_handler(self, message):
         client = message.get("client")
         _LOGGER.info("Web audio stream closed by client %s", client)
-        WEB_AUDIO_CLIENTS.discard(client)
+        WEB_AUDIO_CLIENTS.pop(client, None)
 
     @websocket_handler("audio_stream_config")
     def audio_stream_config_handler(self, message):
-        _LOGGER.info(
-            "WebAudioConfig from %s: %s",
-            message.get("client"),
-            message.get("data"),
+        """Keep the client's sample rate. The frontend sends this without a
+        start when its settings change, after a stop, so it also registers
+        the client."""
+        client = message.get("client")
+        data = message.get("data")
+        _LOGGER.info("WebAudioConfig from %s: %s", client, data)
+        if not isinstance(client, str):
+            return
+        sample_rate = data.get("sampleRate") if isinstance(data, dict) else None
+        if (
+            not isinstance(sample_rate, int)
+            or sample_rate not in WEB_AUDIO_SAMPLE_RATES
+        ):
+            sample_rate = None
+        WEB_AUDIO_CLIENTS[client] = sample_rate
+        buffer_size = data.get("bufferSize") if isinstance(data, dict) else None
+        self._unmarked_audio_client = (
+            client if buffer_size == UNMARKED_AUDIO_SAMPLES else None
         )
 
     @websocket_handler("audio_stream_data")
@@ -1024,15 +1061,12 @@ class WebsocketConnection:
         except Exception:
             _LOGGER.exception("Unexpected Exception in base64 decoding")
         else:
-            fmt = f"<{len(decoded) // 2}h"
-            data = list(struct.unpack(fmt, decoded))
-            # Minimum value is -32768 for signed, so that's why if the number is negative,
-            # it is divided by 32768 when converting to float.
-            data = np.array(
-                [d / MAX_VAL if d >= 0 else d / (MAX_VAL + 1) for d in data],
-                dtype=np.float32,
-            )
-            ACTIVE_AUDIO_STREAM.data = data
+            if len(decoded) % 2:
+                # Not whole 16-bit samples. Raising here would end this
+                # client's websocket, so the frame is dropped instead.
+                _LOGGER.warning("Malformed audio_stream_data_v2 from client %s", client)
+                return
+            ACTIVE_AUDIO_STREAM.data = pcm16_to_float32(decoded)
 
     @websocket_handler("song_info")
     def song_info_handler(self, message):
@@ -1086,9 +1120,15 @@ class WebsocketConnection:
           [6 .. 6+N-1]   bytes   vis_id (UTF-8)
           [6+N]           uint8   client_id byte length (M)  -- ignored, self.uid used
           [7+N ..]        bytes   RGB pixels (width * height * 3)
+
+        The exception is the unmarked audio of the web UIs up to 2.2.0-b16,
+        which can start with any byte.
         """
         try:
             if len(data) < 1:
+                return
+            if self._is_unmarked_audio(data):
+                self._handle_unmarked_audio(data)
                 return
             msg_type = data[0]
 
@@ -1106,6 +1146,39 @@ class WebsocketConnection:
 
         except (ValueError, TypeError, struct.error) as e:
             _LOGGER.warning("Malformed binary frame from %s: %s", self.uid, e)
+
+    def _is_unmarked_audio(self, data: bytes) -> bool:
+        """Whether data is audio from one of the web UIs that do not mark it.
+
+        Such a UI announces its 1024-sample buffer first, and the only other
+        binary frames it sends are visualiser frames. One of those can be as
+        long as the audio, but then its header gives that length.
+        """
+        return (
+            self._unmarked_audio_client is not None
+            and len(data) == UNMARKED_AUDIO_BYTES
+            and not self._is_whole_frontend_vis(data)
+        )
+
+    def _is_whole_frontend_vis(self, data: bytes) -> bool:
+        """Whether data is a visualiser frame exactly as long as its header
+        says."""
+        if len(data) < 7 or data[0] != self._BINARY_MSG_FRONTEND_VIS:
+            return False
+        width, height = struct.unpack_from("<HH", data, 1)
+        client_id_length_at = 6 + data[5]
+        if len(data) <= client_id_length_at:
+            return False
+        pixels_at = client_id_length_at + 1 + data[client_id_length_at]
+        return len(data) == pixels_at + width * height * 3
+
+    def _handle_unmarked_audio(self, data: bytes) -> None:
+        """Pass the samples on if their client is the audio device in use."""
+        if (
+            ACTIVE_AUDIO_STREAM
+            and ACTIVE_AUDIO_STREAM.client == self._unmarked_audio_client
+        ):
+            ACTIVE_AUDIO_STREAM.data = pcm16_to_float32(data)
 
     def _handle_frontend_vis(self, data: bytes) -> None:
         """Parse and dispatch a frontend visualiser binary frame.
@@ -1175,13 +1248,17 @@ class WebsocketConnection:
 
 
 class WebAudioStream:
-    def __init__(self, client: str, callback: callable):
+    def __init__(self, client: str, callback: callable, blocks_per_second: int = 60):
         self.client = client
         self.callback = callback
+        self._blocks_per_second = blocks_per_second
         self._data = None
         self._active = False
+        # Samples received that do not fill a block yet.
+        self._leftover = np.empty(0, np.float32)
 
     def start(self):
+        self._leftover = np.empty(0, np.float32)
         self._active = True
 
     def stop(self):
@@ -1198,7 +1275,33 @@ class WebAudioStream:
     def data(self, x):
         self._data = x
         if self._active:
-            try:
-                self.callback(self._data, None, None, None)
-            except Exception as e:  # noqa: BLE001
-                _LOGGER.error("%s", e)
+            for block in self._blocks(x):
+                try:
+                    self.callback(block, None, None, None)
+                except Exception as e:  # noqa: BLE001
+                    _LOGGER.error("%s", e)
+
+    def _blocks(self, samples: np.ndarray) -> list[np.ndarray]:
+        """The blocks these samples complete.
+
+        LedFx takes each block as 1/blocks_per_second of audio, but a browser
+        sends blocks of its own size (1024 samples). A client that gave no
+        sample rate is trusted to send them at LedFx's rate.
+        """
+        sample_rate = WEB_AUDIO_CLIENTS.get(self.client)
+        if sample_rate is None:
+            return [samples]
+        if len(samples) > sample_rate:
+            # A browser sends a fraction of a second at a time, and the loop
+            # would stand still while LedFx analyses many blocks at once.
+            _LOGGER.warning(
+                "Dropped %s samples of web audio from %s: more than a second",
+                len(samples),
+                self.client,
+            )
+            return []
+        size = sample_rate // self._blocks_per_second
+        waiting = np.concatenate((self._leftover, samples))
+        filled = len(waiting) // size * size
+        self._leftover = waiting[filled:]
+        return [waiting[start : start + size] for start in range(0, filled, size)]

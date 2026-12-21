@@ -1,47 +1,58 @@
 """Art-Net adapter ownership and transactional replacement."""
 
 import threading
-from contextlib import AbstractContextManager
+from ipaddress import IPv4Address
 from unittest.mock import MagicMock, patch
 
 import numpy as np
-from ledfx_senders import ArtNetSender
 
 from ledfx.devices.artnet import ArtNetDevice
 from ledfx.events import Event
-from tests.native_sender_helpers import capture_packets, make_device
+from tests.native_sender_helpers import (
+    CaptureArtNet,
+    RecordingArtNet,
+    capture_packets,
+    make_device,
+    sender_that_receives,
+)
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle
 
 
-def test_busy_artnet_skips_without_layout_or_sender_mutation() -> None:
-    device = make_device(ArtNetDevice, 4)
-    original = device._sender
-    for lock in [device.lock, device.device_lock]:
-        entered, release = threading.Event(), threading.Event()
+async def test_busy_artnet_skips_without_layout_or_sender_mutation() -> None:
+    device = await make_device(CaptureArtNet, 4)
+    [original] = device.built
+    entered, release = threading.Event(), threading.Event()
 
-        def holder(
-            owned: AbstractContextManager[object] = lock,
-            started: threading.Event = entered,
-            finish: threading.Event = release,
-        ) -> None:
-            with owned:
-                started.set()
-                assert finish.wait(3)
+    def hold_device_lock() -> None:
+        with device.device_lock:
+            entered.set()
+            assert release.wait(3)
 
-        worker = threading.Thread(target=holder)
-        worker.start()
-        assert entered.wait(3)
-        try:
-            device.flush(np.ones((4, 3)))
-            assert device._sender is original
-            assert capture_packets(device) == []
-        finally:
-            release.set()
-            worker.join(3)
-        assert not worker.is_alive()
+    worker = threading.Thread(target=hold_device_lock)
+    worker.start()
+    assert entered.wait(3)
+    try:
+        device.flush(np.ones((4, 3)))
+        assert device.built == [original] and not original.closed
+        assert capture_packets(device) == []
+    finally:
+        release.set()
+        worker.join(3)
+    assert not worker.is_alive()
     device.flush(np.ones((4, 3)))
     assert len(capture_packets(device)) == 1
-    assert isinstance(device._sender, ArtNetSender)
-    device._sender.close(False)
+    await device.async_shutdown()
+
+
+async def test_artnet_sends_while_only_the_config_lock_is_held() -> None:
+    # A config change takes device_lock before it changes anything the
+    # output is opened from, so the config lock alone is no reason to skip.
+    device = await make_device(CaptureArtNet, 4)
+    with device.lock:
+        device.flush(np.ones((4, 3)))
+    assert len(capture_packets(device)) == 1
+    await device.async_shutdown()
 
 
 def test_artnet_callback_can_take_ownership_after_config_publication() -> None:
@@ -70,76 +81,53 @@ def test_artnet_callback_can_take_ownership_after_config_publication() -> None:
     assert done.is_set()
 
 
-async def test_artnet_dns_transaction_success_stale_and_failure() -> None:
+async def test_artnet_dns_transaction_success_and_failure() -> None:
     """Use real native constructors; only inject the failed candidate call."""
-    import asyncio
     from concurrent.futures import ThreadPoolExecutor
 
-    import pytest
-
-    core = MagicMock()
-    core.loop = asyncio.get_running_loop()
-    device = ArtNetDevice(
-        core,
+    device = RecordingArtNet(
+        device_context(),
         ArtNetDevice.Config.model_validate(
             {"name": "dns", "ip_address": "127.0.0.1", "pixel_count": 4}
         ),
     )
-    device._destination = "127.0.0.1"
     device.activate()
-    old = device._sender
-    lookup_started_before = device._address_lookup()
-    old_online = device._online
+    await settle(device)
+    old = sender_that_receives(device, device.built)
+    assert old is not None
     try:
+        with patch(
+            "ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.2")
+        ):
+            await device.resolve_address()
+            await settle(device)
+
+        def take_lock() -> None:
+            with device.device_lock:
+                assert device.destination == IPv4Address("127.0.0.2")
+
+        # The lookup and the reopen leave the lock free.
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(take_lock).result(timeout=2)
+        assert old.closed and sender_that_receives(device, device.built) is not old
+        current = sender_that_receives(device, device.built)
+        assert current is not None
+        # A sender for the next address cannot be built: the device goes
+        # offline, and the sender for the old address closes, as it was
+        # opened for an address the device no longer has.
         with (
             patch(
-                "ledfx.devices.resolve_destination",
-                return_value="127.0.0.2",
+                "ledfx.devices.context.look_up",
+                return_value=IPv4Address("127.0.0.3"),
             ),
             patch.object(
                 device, "_make_sender", side_effect=OSError("candidate failed")
             ),
-            pytest.raises(OSError, match="candidate failed"),
         ):
             await device.resolve_address()
-        assert device._destination == "127.0.0.1"
-        assert device._online == old_online
-        assert device._sender is old and old is not None and not old.closed
-        # The failed candidate superseded nothing: earlier work still applies.
-        assert lookup_started_before.is_current()
-        callback = MagicMock()
-
-        def check_published() -> None:
-            def take_lock() -> None:
-                with device.device_lock:
-                    assert device._destination == "127.0.0.2"
-
-            with ThreadPoolExecutor(1) as pool:
-                pool.submit(take_lock).result(timeout=2)
-
-        callback.side_effect = check_published
-        with patch("ledfx.devices.resolve_destination", return_value="127.0.0.2"):
-            await device.resolve_address(callback)
-        assert old.closed and device._sender is not old
-        callback.assert_called_once()
-        # The new sender supersedes a lookup started for the old one: its
-        # result is dropped.
-        assert not lookup_started_before.is_current()
-        current = device._sender
-        with (
-            patch(
-                "ledfx.devices.resolve_destination",
-                return_value="127.0.0.3",
-            ),
-            patch.object(device, "_make_sender") as construct,
-        ):
-            await device._resolve(lookup_started_before, callback)
-        construct.assert_not_called()
-        assert device._destination == "127.0.0.2" and device._sender is current
-        callback.assert_called_once()
+            await settle(device)
+        assert device.destination == IPv4Address("127.0.0.3") and not device.online
+        assert sender_that_receives(device, device.built) is None and current.closed
     finally:
-        if device._sender is not None:
-            assert isinstance(device._sender, ArtNetSender)
-            device._sender.close(False)
-        device._sender = None
         device.deactivate()
+        await settle(device)

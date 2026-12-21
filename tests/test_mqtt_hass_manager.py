@@ -5,7 +5,6 @@ import inspect
 import json
 import logging
 from collections.abc import Callable, Iterator
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -35,11 +34,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 @pytest.fixture
 def integration(ledfx: MagicMock) -> MQTT_HASS:
-    integration = MQTT_HASS.__new__(MQTT_HASS)
-    integration._active = False  # Integration.__del__ reads it
-    integration._config = SimpleNamespace(topic="ha")
-    integration._ledfx = ledfx
-    return integration
+    return MQTT_HASS(ledfx, MQTT_HASS.Config(name="HA", topic="ha"), False, None)
 
 
 def send(integration: MQTT_HASS, target: str, payload: object) -> None:
@@ -511,8 +506,8 @@ def test_a_bad_transition_is_a_warning(
 def test_commands_go_through_the_manager(
     ledfx: MagicMock, integration: MQTT_HASS, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A direct Virtual.set_effect or update_config makes the counts differ."""
-    direct: dict[str, list[object]] = {"set_effect": [], "update_config": []}
+    """A direct Virtual.set_effect or replace_config makes the counts differ."""
+    direct: dict[str, list[object]] = {"set_effect": [], "replace_config": []}
 
     def spy(name: str) -> Callable[..., object]:
         original = getattr(Virtual, name)
@@ -544,7 +539,7 @@ def test_commands_go_through_the_manager(
     assert managed["set_config"].call_count == len(ledfx.virtuals.values())
     # Each manager call reaches the virtual once; nothing reaches it directly.
     assert len(direct["set_effect"]) == 2
-    assert direct["update_config"] == []
+    assert len(direct["replace_config"]) == managed["set_config"].call_count
 
 
 def test_source_has_no_direct_virtual_changes() -> None:
@@ -623,16 +618,17 @@ def test_a_colour_list_with_a_non_number_is_one_warning(
     assert [r.levelno for r in caplog.records] == [logging.WARNING]
 
 
-def test_home_assistant_initialized_with_no_virtuals(
+def test_connecting_with_no_virtuals(
     ledfx: MagicMock, integration: MQTT_HASS, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(ledfx.virtuals, "_virtuals", {})
-    monkeypatch.setattr(hass_module.AudioInputSource, "input_devices", MagicMock())
+    monkeypatch.setattr(
+        hass_module.AudioInputSource, "input_devices", MagicMock(return_value={})
+    )
+    ledfx.scenes.names.return_value = list[str]()  # published as JSON
     client = MagicMock()
 
-    integration._handle_message(
-        client, mqtt_message("ledfx/state", b'"HomeAssistant initialized"')
-    )
+    integration._handle_connect(client)
 
     published = [c.args[0] for c in client.publish.call_args_list]
     assert "ha/switch/ledfxplay/state" in published
@@ -648,7 +644,6 @@ def test_the_scene_selector_offers_every_scene(
     ledfx.scenes = SceneManager(ledfx)
     ledfx.config.scenes["party"] = Scene(name="Party")
     ledfx.config.scenes["chill"] = Scene(name="Chill")
-    integration._listeners = []
     client = MagicMock()
 
     integration._handle_connect(client)
@@ -659,4 +654,4 @@ def test_the_scene_selector_offers_every_scene(
         if call.args[0] == "ha/select/ledfxsceneselect/config"
     ]
     assert len(selector_configs) == 1
-    assert json.loads(selector_configs[0])["options"] == ["party", "chill"]
+    assert json.loads(selector_configs[0])["options"] == ["Party", "Chill"]

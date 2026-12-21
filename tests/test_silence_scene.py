@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,7 +12,9 @@ from unittest.mock import MagicMock
 import pytest
 import pytest_asyncio
 
-from ledfx.configuration.models import LedFxConfig
+from ledfx.configuration.fields import SceneIdStr, VirtualIdStr
+from ledfx.configuration.models import LedFxConfig, Scene, SilenceSceneConfig
+from ledfx.configuration.plugin import PluginConfig
 from ledfx.core import LedFxCore
 from ledfx.events import (
     EffectSetEvent,
@@ -22,6 +24,7 @@ from ledfx.events import (
     SilenceSceneEnteredEvent,
     SilenceSceneExitedEvent,
 )
+from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from ledfx.silence_scene import (
     SilenceRecoverySnapshot,
@@ -30,6 +33,7 @@ from ledfx.silence_scene import (
 )
 from tests.test_scenes_api_integration import V1_DELETE_ROUTES, delete_scene_through_v1
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import cfg, deliver_events, running_core
 
 
 class _Events:
@@ -69,6 +73,9 @@ class _Playlists:
         self.restore_results = []
         self.restore_calls = 0
 
+    def ids(self) -> list[str]:
+        return ["p1"]
+
     def recovery_checkpoint(self):
         return {"active": False}
 
@@ -105,6 +112,9 @@ class _VirtualManager:
     def get(self, virtual_id: str) -> object | None:
         return self._virtuals.get(virtual_id)
 
+    def ids(self) -> list[str]:
+        return list(self._virtuals)
+
     def clear_effect(self, virtual_id: str, *, store: bool = True) -> None:
         self._virtuals[virtual_id].active_effect = None
 
@@ -115,11 +125,15 @@ class _VirtualManager:
         self._virtuals[virtual_id].active = active
 
     def set_effect(
-        self, virtual_id: str, type_id: str, config: object, *, store: bool = True
+        self,
+        virtual_id: str,
+        type_id: str,
+        config: PluginConfig,
+        *,
+        store: bool = True,
     ) -> None:
         self._virtuals[virtual_id].active_effect = SimpleNamespace(
-            type=type_id,
-            config=SimpleNamespace(as_dict=lambda: config),
+            type=type_id, config=config
         )
 
 
@@ -173,7 +187,7 @@ async def core_with_real_scenes(tmp_path: Path) -> MagicMock:
     ledfx.loop = asyncio.get_running_loop()
     ledfx.events = Events(ledfx)
     ledfx.audio_service = _AudioService()
-    ledfx.playlists = _Playlists()
+    ledfx.playlists = PlaylistManager(ledfx)
     ledfx.virtuals = _VirtualManager()
     ledfx.scenes = SceneManager(ledfx)
     return ledfx
@@ -196,13 +210,78 @@ async def test_deleting_the_active_silence_scene_through_v1_restores(
 
     reply = await delete_scene_through_v1(ledfx, route, "quiet")
     assert reply.status == "success"
-    await asyncio.sleep(0)  # the SceneDeletedEvent reaches the controller
+    await asyncio.sleep(0)  # the BaseConfigUpdateEvent reaches the controller
     if controller._operation is not None:
         await controller._operation
     await asyncio.sleep(0)  # and the SilenceSceneExitedEvent reaches us
 
     assert len(exits) == 1
     assert not (tmp_path / "silence_scene_recovery.json").exists()
+    controller.stop_monitoring()
+
+
+@pytest.fixture
+def core_with_real_virtuals(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Iterator[MagicMock]:
+    """running_core()'s virtuals, with a silence scene "quiet" that puts
+    singleColor on "matrix"."""
+    for ledfx in running_core(monkeypatch):
+        ledfx.config_dir = str(tmp_path)
+        ledfx.audio_service = _AudioService()
+        ledfx.config.silence_scene = SilenceSceneConfig(
+            enabled=True, scene_id=SceneIdStr("quiet"), timeout_seconds=60
+        )
+        ledfx.config.scenes["quiet"] = Scene.model_validate(
+            {
+                "name": "Quiet",
+                "virtuals": {"matrix": {"type": "singleColor", "config": {}}},
+            }
+        )
+        ledfx.config.scenes["party"] = Scene(name="Party")
+        yield ledfx
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("only_scene", ["party", "quiet"])
+async def test_deleting_the_paused_playlists_only_scene_keeps_the_recovery(
+    core_with_real_virtuals: MagicMock, tmp_path: Path, only_scene: str
+) -> None:
+    """The delete takes the playlist that silence paused along. The effects
+    from before the silence still come back, without the playlist: when the
+    sound does, or at once when it was the silence scene."""
+    ledfx = core_with_real_virtuals
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    deliver_events(ledfx)
+    ledfx.playlists = PlaylistManager(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
+    await ledfx.playlists.create_or_replace(
+        {"id": "evening", "name": "Evening", "items": [{"scene_id": only_scene}]}
+    )
+    assert await ledfx.playlists.start("evening")
+    await asyncio.sleep(0)  # it plays its scene
+    ledfx.virtuals.set_effect(matrix.id, "rainbow", cfg({}))
+    await asyncio.sleep(0)  # the events of all this are delivered
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await asyncio.sleep(0)
+    await _elapse_timeout(controller)
+    assert controller.state == "silence_active"
+    assert matrix.active_effect.type == "singleColor"
+
+    await ledfx.scenes.destroy(only_scene)
+    await asyncio.sleep(0)  # the controller hears of it
+    controller.report_volume(ledfx.config.audio.min_volume + 0.01)
+    await asyncio.sleep(0)
+    if controller._operation is not None:
+        await controller._operation
+
+    assert matrix.active_effect.type == "rainbow"
+    assert controller.state == "normal"
+    assert controller.status()["recovery_pending"] is False
+    assert not (tmp_path / "silence_scene_recovery.json").exists()
+    assert (await ledfx.playlists.get_state())["active_playlist"] is None
     controller.stop_monitoring()
 
 
@@ -293,10 +372,8 @@ async def test_no_selected_scene_deactivates_then_restores_virtuals(
     virtual.flush_pending_clear_frame = flush_pending_clear_frame
     virtual.clear_frame = clear_frame
 
-    def validate_config(
-        _effect_type: str, settings: dict[str, object]
-    ) -> dict[str, object]:
-        return settings
+    def validate_config(_effect_type: str, settings: dict[str, object]) -> PluginConfig:
+        return cfg(settings)
 
     core.effects = SimpleNamespace(validate_config=validate_config)
     controller = SilenceSceneController(cast(LedFxCore, core))
@@ -437,6 +514,68 @@ async def test_startup_recovery_ignores_deleted_virtuals(
 
 
 @pytest.mark.asyncio
+async def test_recovery_resets_settings_naming_a_deleted_virtual(
+    core_with_real_virtuals: MagicMock, tmp_path: Path
+) -> None:
+    """The effect from before the silence comes back without the virtual
+    deleted meanwhile, and keeps its other settings."""
+    ledfx = core_with_real_virtuals
+    ledfx.stopping = False
+    snapshot: SilenceRecoverySnapshot = {
+        "version": 1,
+        "phase": "active",
+        "silence_scene_id": "quiet",
+        "virtuals": {
+            "matrix": {
+                "active": True,
+                "effect_type": "blender",
+                "effect_config": {"mask": "mirror", "foreground": "dj bird"},
+            }
+        },
+        "playlist": {"active": False},
+    }
+    (tmp_path / "silence_scene_recovery.json").write_text(
+        json.dumps(snapshot), encoding="utf-8"
+    )
+    ledfx.virtuals.remove(VirtualIdStr("mirror"))
+    controller = SilenceSceneController(ledfx)
+
+    assert await controller.recover_startup() is StartupRecoveryOutcome.RECOVERED
+
+    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    settings = matrix.active_effect.config.as_dict()
+    assert matrix.active_effect.type == "blender"
+    assert (settings["mask"], settings["foreground"]) == ("", "dj bird")
+
+
+@pytest.mark.asyncio
+async def test_startup_recovery_ignores_a_deleted_playlist(
+    controller_core: tuple[SimpleNamespace, Path],
+) -> None:
+    core, journal_path = controller_core
+    snapshot: SilenceRecoverySnapshot = {
+        "version": 1,
+        "phase": "active",
+        "silence_scene_id": "quiet",
+        "virtuals": {},
+        "playlist": {
+            "active": True,
+            "playlist_id": "deleted",
+            "runtime_items": [{"scene_id": "quiet"}],
+            "index": 0,
+            "order": [0],
+        },
+    }
+    journal_path.write_text(json.dumps(snapshot), encoding="utf-8")
+    controller = SilenceSceneController(cast(LedFxCore, core))
+
+    assert await controller.recover_startup() is StartupRecoveryOutcome.RECOVERED
+    assert core.playlists.restore_calls == 0
+    assert controller.status()["recovery_pending"] is False
+    assert not journal_path.exists()
+
+
+@pytest.mark.asyncio
 async def test_incomplete_playlist_recovery_retries_on_activity_only(
     controller_core: tuple[SimpleNamespace, Path],
 ):
@@ -451,7 +590,7 @@ async def test_incomplete_playlist_recovery_retries_on_activity_only(
                 "virtuals": {},
                 "playlist": {
                     "active": True,
-                    "playlist_id": "missing",
+                    "playlist_id": "p1",
                     "runtime_items": [{"scene_id": "quiet"}],
                     "index": 0,
                     "order": [0],
@@ -735,10 +874,8 @@ async def test_manual_effect_during_playlist_restoration_is_not_overwritten(
     )
     core.virtuals = _VirtualManager([virtual])
 
-    def validate_config(
-        _effect_type: str, settings: dict[str, object]
-    ) -> dict[str, object]:
-        return settings
+    def validate_config(_effect_type: str, settings: dict[str, object]) -> PluginConfig:
+        return cfg(settings)
 
     core.effects = SimpleNamespace(validate_config=validate_config)
 

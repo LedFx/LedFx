@@ -16,7 +16,6 @@ These tests verify:
 6. Defensive behavior for empty-segment virtuals
 """
 
-import asyncio
 import json
 import logging
 import threading
@@ -33,8 +32,7 @@ from ledfx.configuration.store import ConfigStore
 from ledfx.errors import Invalid
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import VirtualManager
-from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.virtuals_core import deliver_events
+from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 
 # ---------------------------------------------------------------------------
 # Helpers / Dummies
@@ -99,9 +97,6 @@ class _DummyDevice:
     def is_active(self):
         return self._active
 
-    def is_activation_requested(self) -> bool:
-        return self.is_active()
-
     def activate(self):
         self._active = True
         self._pixels = np.zeros((self.pixel_count, 3))
@@ -134,7 +129,10 @@ class _DummyDevice:
         self._segments = [s for s in self._segments if s[0] != virtual_id]
 
     def update_pixels(
-        self, virtual_id: str, data: list[tuple[np.ndarray, int, int]]
+        self,
+        virtual_id: str,
+        data: list[tuple[np.ndarray, int, int]],
+        copy_sent_frame: bool = False,
     ) -> None:
         self.flushed_by = virtual_id
         self.flushed_data = data
@@ -194,6 +192,12 @@ class _DummyEffectRegistry:
     def get(self, effect_id: str) -> MagicMock | None:
         return self._objects.get(effect_id)
 
+    def stored_settings_without_virtual(
+        self, type_id: str, settings: Mapping[str, object], virtual_id: str
+    ) -> dict[str, object]:
+        """Nothing to change: none of these tests' settings names a virtual."""
+        return {}
+
 
 def _entries(config: Sequence[Mapping[str, object]]) -> list[VirtualEntry]:
     return [VirtualEntry.model_validate(v) for v in config]
@@ -216,7 +220,7 @@ def _make_ledfx(devices=None, scenes=None):
     ledfx.devices = _DummyDeviceManager(devices or [])
     ledfx.effects = _DummyEffectRegistry()
 
-    virtuals = VirtualManager(ledfx)
+    virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     ledfx.virtuals = virtuals
     _managers_made.append(virtuals)
 
@@ -543,8 +547,7 @@ class TestMixedValidInvalidStartup:
 
 
 class TestSceneCleanupOnVirtualRemoval:
-    @pytest.mark.asyncio
-    async def test_scene_references_removed_with_virtual(self):
+    def test_scene_references_removed_with_virtual(self) -> None:
         device = _DummyDevice("dev-1", pixel_count=50)
         ledfx = _make_ledfx(
             devices=[device],
@@ -559,7 +562,6 @@ class TestSceneCleanupOnVirtualRemoval:
             },
         )
         device._ledfx = ledfx
-        deliver_events(ledfx)
         ledfx.scenes = SceneManager(ledfx)
 
         _make_virtual(
@@ -571,7 +573,6 @@ class TestSceneCleanupOnVirtualRemoval:
         )
 
         ledfx.virtuals.remove_device(DeviceIdStr("dev-1"))
-        await asyncio.sleep(0)  # the VirtualRemovedEvent reaches the SceneManager
 
         # v-del should be removed from the scene
         scene_virtuals = ledfx.config.scenes["scene-1"].virtuals
@@ -579,8 +580,7 @@ class TestSceneCleanupOnVirtualRemoval:
         # v-keep should still be in the scene
         assert "v-keep" in scene_virtuals
 
-    @pytest.mark.asyncio
-    async def test_multiple_scenes_cleaned(self):
+    def test_multiple_scenes_cleaned(self) -> None:
         device = _DummyDevice("dev-1", pixel_count=50)
         ledfx = _make_ledfx(
             devices=[device],
@@ -596,7 +596,6 @@ class TestSceneCleanupOnVirtualRemoval:
             },
         )
         device._ledfx = ledfx
-        deliver_events(ledfx)
         ledfx.scenes = SceneManager(ledfx)
 
         _make_virtual(
@@ -607,7 +606,6 @@ class TestSceneCleanupOnVirtualRemoval:
         )
 
         ledfx.virtuals.remove_device(DeviceIdStr("dev-1"))
-        await asyncio.sleep(0)  # the VirtualRemovedEvent reaches the SceneManager
 
         assert "v1" not in ledfx.config.scenes["s1"].virtuals
         assert "v1" not in ledfx.config.scenes["s2"].virtuals

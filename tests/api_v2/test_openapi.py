@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient
+from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer
 
 from ledfx.api.v2.core import app as app_module
@@ -217,7 +218,7 @@ def test_patch_body_is_the_partial_schema() -> None:
     assert config == {"$ref": "#/components/schemas/ToyConfigPartial"}
     assert "required" not in as_dict(_schemas()["ToyConfigPartial"])
     # the full models keep theirs
-    assert as_dict(_schemas()["ToyConfig-Input"])["required"] == ["pixel_count"]
+    assert as_dict(_schemas()["ToyConfig"])["required"] == ["pixel_count"]
 
 
 def test_success_responses() -> None:
@@ -385,6 +386,101 @@ async def test_mount_stores_the_spec(
     assert as_dict(spec["info"])["version"] == API_VERSION
 
 
+def test_a_model_split_only_by_openness_is_one_component() -> None:
+    schemas = _schemas()
+    assert "ToyConfig" in schemas
+    assert not {"ToyConfig-Input", "ToyConfig-Output"} & set(schemas)
+    assert "additionalProperties" not in as_dict(schemas["ToyConfig"])
+    in_request = as_dict(as_dict(schemas["ToyCreate"])["properties"])["config"]
+    assert in_request == {
+        "$ref": "#/components/schemas/ToyConfig",
+        "unevaluatedProperties": False,
+    }
+    in_response = as_dict(as_dict(schemas["Toy"])["properties"])["config"]
+    assert in_response == {"$ref": "#/components/schemas/ToyConfig"}
+
+
+def _dangling_refs(spec: dict[str, object]) -> list[str]:
+    """Every $ref in spec that names no component."""
+    names = set(_schemas(spec))
+    text = json.dumps(spec)
+    prefix = '"$ref": "#/components/schemas/'
+    refs = {part.split('"', 1)[0] for part in text.split(prefix)[1:]}
+    return sorted(refs - names)
+
+
+def test_a_model_is_not_shared_under_a_name_another_schema_has() -> None:
+    class Part(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        x: int
+
+    class PartPartial(BaseModel):
+        """Named like Part's partial copy; split only because responses are open."""
+
+        model_config = ConfigDict(extra="forbid")
+        y: int
+
+    class Holder(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        part: Part
+        items: list[PartPartial] = []
+
+    holders = Router(tag="holders")
+
+    @holders.patch("/holders/{holder_id}")
+    async def update_holder(holder_id: ToyId, body: Partial[Holder]) -> Holder:
+        raise NotImplementedError
+
+    spec = _spec_for(holders)
+    schemas = _schemas(spec)
+    # PartPartial is Part's partial copy; the model of that name keeps both halves.
+    assert "required" not in as_dict(schemas["PartPartial"])
+    assert as_dict(schemas["PartPartial-Input"])["required"] == ["y"]
+    assert "PartPartial-Output" in schemas
+    assert _dangling_refs(spec) == []
+
+
+def test_a_field_named_discriminator_is_rewritten_like_any_other() -> None:
+    class Leaf(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        x: int
+
+    class Box(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        discriminator: Leaf
+
+    boxes = Router(tag="boxes")
+
+    @boxes.post("/boxes")
+    async def create_box(body: Box) -> Box:
+        raise NotImplementedError
+
+    spec = _spec_for(boxes)
+    box = as_dict(_schemas(spec)["Box-Input"])
+    assert as_dict(box["properties"])["discriminator"] == {
+        "$ref": "#/components/schemas/Leaf",
+        "unevaluatedProperties": False,
+    }
+    assert _dangling_refs(spec) == []
+
+
+def _validator(schema: object) -> Draft202012Validator:
+    """schema as JSON Schema 2020-12, its $refs resolved in SPEC."""
+    return Draft202012Validator({**as_dict(schema), "components": SPEC["components"]})
+
+
+def test_a_shared_component_keeps_requests_strict_and_responses_open() -> None:
+    created = _op("/toys", "post")
+    request = _validator(_json_schema(created["requestBody"]))
+    response = _validator(_json_schema(as_dict(created["responses"])["201"]))
+    config = {"pixel_count": 1}
+    extra = {"pixel_count": 1, "glow": True}
+
+    assert request.is_valid({"name": "a", "config": config})
+    assert not request.is_valid({"name": "a", "config": extra})
+    assert response.is_valid({"id": "t", "name": "a", "config": extra, "glow": 1})
+
+
 def test_response_schemas_are_open_and_request_schemas_closed() -> None:
     schemas = _schemas()
     assert "additionalProperties" not in as_dict(schemas["Toy"])
@@ -403,6 +499,100 @@ def test_a_partial_reuses_defs_it_leaves_unchanged() -> None:
 
 def _spec_for(router: Router) -> dict[str, object]:
     return build_openapi([bind(spec) for spec in router.routes], version="0")
+
+
+def test_a_partial_reuses_an_unchanged_def_split_into_input_and_output() -> None:
+    class StampPair(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        first: Stamp
+        second: Stamp
+
+    class StampLog(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        pairs: list[StampPair] = []
+
+    logs = Router(tag="logs")
+
+    @logs.patch("/logs/{log_id}")
+    async def update_log(log_id: ToyId, body: Partial[StampLog]) -> StampLog:
+        raise NotImplementedError
+
+    schemas = _schemas(_spec_for(logs))
+    # Array items keep "required", so the partial leaves StampPair (and the
+    # Stamp in it) unchanged: they are the request's components, not copies.
+    assert {"StampPair-Input", "Stamp-Input", "Stamp-Output"} <= set(schemas)
+    assert not {"StampPairPartial", "StampPartial"} & set(schemas)
+    partial = as_dict(schemas["StampLogPartial"])
+    pairs = as_dict(as_dict(partial["properties"])["pairs"])
+    assert pairs["items"] == {"$ref": "#/components/schemas/StampPair-Input"}
+
+
+def test_a_partial_rewrites_only_refs_and_each_ref_once() -> None:
+    class Part(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        x: int
+
+    class PartPartial(BaseModel):
+        """Named like Part's partial copy, and split into -Input/-Output."""
+
+        model_config = ConfigDict(extra="forbid")
+        y: int
+
+        @field_serializer("y")
+        def _as_text(self, value: int) -> str:
+            return str(value)
+
+    class Holder(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        part: Part
+        items: list[PartPartial] = []
+        note: str = "#/components/schemas/PartPartial"
+
+    holders = Router(tag="holders")
+
+    @holders.patch("/holders/{holder_id}")
+    async def update_holder(holder_id: ToyId, body: Partial[Holder]) -> Holder:
+        raise NotImplementedError
+
+    schemas = _schemas(_spec_for(holders))
+    properties = as_dict(as_dict(schemas["HolderPartial"])["properties"])
+    # Part becomes PartPartial; that ref is not then taken for the split model.
+    assert properties["part"] == {"$ref": "#/components/schemas/PartPartial"}
+    assert "required" not in as_dict(schemas["PartPartial"])
+    items = as_dict(properties["items"])
+    assert items["items"] == {"$ref": "#/components/schemas/PartPartial-Input"}
+    # A string that looks like a ref is a value, not a ref.
+    note = as_dict(properties["note"])
+    assert note["default"] == "#/components/schemas/PartPartial"
+
+
+def test_a_partial_renames_discriminator_mapping_targets() -> None:
+    class Cat(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        kind: Literal["cat"]
+        lives: int
+
+    class Dog(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        kind: Literal["dog"]
+        tricks: int
+
+    class Envelope(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        pet: Annotated[Cat | Dog, Field(discriminator="kind")]
+
+    envelopes = Router(tag="envelopes")
+
+    @envelopes.patch("/envelopes/{envelope_id}")
+    async def update_envelope(envelope_id: ToyId, body: Partial[Envelope]) -> Envelope:
+        raise NotImplementedError
+
+    schemas = _schemas(_spec_for(envelopes))
+    pet = as_dict(as_dict(as_dict(schemas["EnvelopePartial"])["properties"])["pet"])
+    assert as_dict(pet["discriminator"])["mapping"] == {
+        "cat": "#/components/schemas/CatPartial",
+        "dog": "#/components/schemas/DogPartial",
+    }
 
 
 def test_two_models_with_one_name_in_a_patch_body_are_refused() -> None:

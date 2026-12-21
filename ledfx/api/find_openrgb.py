@@ -3,16 +3,16 @@ import logging
 from json import JSONDecodeError
 
 from aiohttp import web
-from openrgb import OpenRGBClient
 
 from ledfx.api import RestEndpoint
+from ledfx.openrgb_client import EndingOpenRGBClient
 
 _LOGGER = logging.getLogger(__name__)
 
 
 def _list_devices(server: str, port: int) -> list[dict[str, object]]:
     """Connect to an OpenRGB server and list its devices. Blocking."""
-    client = OpenRGBClient(address=server, port=port)
+    client = EndingOpenRGBClient(address=server, port=port)
     try:
         return [
             {

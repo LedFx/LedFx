@@ -72,7 +72,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             le=1,
         )
         # Effects saved before this setting existed keep "volume beat"
-        # (config migration step 5, migrations/real_strobe.py).
+        # (the config migration in migrations/real_strobe.py).
         bass_strobe_trigger: Trigger = Field(
             "tempo beat",
             description="What fires the bass strobe. " + TRIGGER_HELP,

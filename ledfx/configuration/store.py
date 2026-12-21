@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import datetime
+import glob
 import json
 import logging
 import os
@@ -11,12 +12,13 @@ import stat
 import tempfile
 import threading
 from collections.abc import AsyncIterator, Iterable, Iterator
+from pathlib import Path
 
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     run_migrations,
-    schema_version_of,
+    schema_version_on_disk,
 )
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
@@ -41,11 +43,39 @@ BACKUP_REASONS = {
 }
 
 
+def _newest_backup_if_same(config_dir: str, reason: str) -> str | None:
+    """The newest backup made for reason, if it holds what config.json does."""
+    # The names hold the time, so they sort from old to new.
+    prefix = os.path.join(glob.escape(config_dir), f"config_backup_{reason}_")
+    newest = max(glob.glob(f"{prefix}*.json"), default=None)
+    if newest is None:
+        return None
+    try:
+        # Read both every time: filecmp.cmp caches its answer by size and file
+        # time, and Windows can give two quick writes the same time.
+        config = Path(config_dir, CONFIG_FILE_NAME).read_bytes()
+        return newest if Path(newest).read_bytes() == config else None
+    except OSError:  # one of them can't be read: make a new backup
+        return None
+
+
 def backup_config_file(config_dir: str, reason: str, move: bool = False) -> str | None:
-    """Copy (or move) config.json to a collision-proof backup; return its path."""
+    """Copy (or move) config.json to a collision-proof backup; return its path.
+
+    No second copy is made of the same content for the same reason: a config
+    that can't be loaded would otherwise get one at every start."""
     source = os.path.join(config_dir, CONFIG_FILE_NAME)
     if not os.path.exists(source):
         return None
+    if not move:
+        existing = _newest_backup_if_same(config_dir, reason)
+        if existing is not None:
+            _LOGGER.warning(
+                "%s It is backed up already: %s",
+                BACKUP_REASONS.get(reason, ""),
+                existing,
+            )
+            return existing
     stamp = datetime.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     base = os.path.join(config_dir, f"config_backup_{reason}_{stamp}")
     dest = f"{base}.json"
@@ -96,6 +126,12 @@ class _OpenTransaction:
         """Give every remembered entry its copied contents, in place."""
         for entry, copy in zip(self._entries, self._copies, strict=True):
             _put_back_fields(entry, copy)
+
+
+def _is_a_virtual_entry(path: str) -> bool:
+    """Whether a quarantine record's path is a whole virtual: "virtuals.3"."""
+    section, _, index = path.partition(".")
+    return section == "virtuals" and index.isdigit()
 
 
 def _put_back_fields(entry: VirtualEntry, copy: VirtualEntry) -> None:
@@ -169,7 +205,7 @@ class ConfigStore:
             )
             return store
 
-        version = schema_version_of(raw)
+        version = schema_version_on_disk(raw)
         migrated = False
         backup_failed = False
         if version > CURRENT_SCHEMA_VERSION:
@@ -192,8 +228,6 @@ class ConfigStore:
                 "changes will not be saved"
             )
             _LOGGER.error(store.error)
-        # Also after a downgrade and re-upgrade: old builds write hosts back but keep
-        # schema_version 2, so the v2 step alone would not strip it.
         strip_envelope(raw)
         config = lenient_validate(LedFxConfig, raw, "", store.quarantine)
         if config is None:
@@ -254,6 +288,34 @@ class ConfigStore:
             _LOGGER.error("Could not write quarantine record: %s", err)
             return
         self.quarantined += 1
+
+    def devices_of_quarantined_virtuals(self) -> set[str]:
+        """The ids of the devices whose own virtual is in the quarantine file,
+        put there at this load or an earlier one. Raises OSError when the
+        file can't be read."""
+        try:
+            with open(
+                os.path.join(self.config_dir, QUARANTINE_FILE_NAME),
+                # The user may have saved it with a byte order mark.
+                encoding="utf-8-sig",
+                errors="replace",
+            ) as file:
+                lines = file.readlines()
+        except FileNotFoundError:
+            return set()
+        device_ids: set[str] = set()
+        for line in lines:
+            try:
+                record = json.loads(line)
+            except ValueError:  # a line the user edited
+                continue
+            match record:
+                case {
+                    "path": str() as path,
+                    "value": {"is_device": str() as device_id},
+                } if _is_a_virtual_entry(path):
+                    device_ids.add(device_id)
+        return device_ids
 
     # ---- saving --------------------------------------------------------
     def serialise(self) -> str:
@@ -476,6 +538,22 @@ class ConfigStore:
             raise
         finally:
             self._open_transaction = None
+        self.request_save()
+
+    # ---- adding entries --------------------------------------------------
+    def add_device(self, entry: DeviceEntry) -> None:
+        """Store a new device's entry, and ask for a save. The save is
+        debounced, so the entries one add makes are written together.
+        Loop only (with no loop running, the thread that owns the store)."""
+        assert_loop_thread(self._loop)
+        self.data.devices.append(entry)
+        self.request_save()
+
+    def add_virtual(self, entry: VirtualEntry) -> None:
+        """Store a new virtual's entry, and ask for a save, as add_device.
+        Loop only."""
+        assert_loop_thread(self._loop)
+        self.data.virtuals.append(entry)
         self.request_save()
 
     # ---- lookups ---------------------------------------------------------

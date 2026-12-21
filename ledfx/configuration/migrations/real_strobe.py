@@ -1,4 +1,4 @@
-"""schema_version 5: Real Strobe effects saved before the trigger selector
+"""schema_version 5 -> 6: Real Strobe effects saved before the trigger selector
 keep firing their bass strobe on volume beats.
 
 The bass strobe's trigger became a setting, bass_strobe_trigger, whose default

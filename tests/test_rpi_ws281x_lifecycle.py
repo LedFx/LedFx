@@ -1,0 +1,200 @@
+"""An RPi WS281X strip on the Device output lifecycle: begun off the event
+loop when its output opens, each frame shown in its colour order and white
+mode, and freed before a strip for a new config begins."""
+
+import asyncio
+import logging
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from unittest.mock import patch
+
+import numpy as np
+import pytest
+
+from ledfx.devices.rpi_ws281x import RPI_WS281X
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import settle, use_fast_retries
+
+
+class StripRecord:
+    """What the FakeStrips were asked to do, in order."""
+
+    def __init__(self) -> None:
+        self.clear()
+
+    def clear(self) -> None:
+        self.events: list[str] = []
+        self.colours: list[int] = []
+        self.begun_on: list[threading.Thread] = []
+        # Raised by each begin, and each show, if set.
+        self.begin_error: RuntimeError | None = None
+        self.show_error: RuntimeError | None = None
+
+
+STRIPS = StripRecord()
+
+
+class FakeStrip:
+    """Stands in for rpi_ws281x.PixelStrip: records into STRIPS."""
+
+    def __init__(
+        self,
+        num: int,
+        pin: int,
+        freq_hz: int,
+        dma: int,
+        invert: bool,
+        brightness: int,
+        channel: int,
+        strip_type: int,
+    ) -> None:
+        self.pin = pin
+        STRIPS.events.append(f"new {num} pixels on pin {pin} channel {channel}")
+
+    def begin(self) -> None:
+        STRIPS.begun_on.append(threading.current_thread())
+        STRIPS.events.append(f"begin pin {self.pin}")
+        if STRIPS.begin_error is not None:
+            raise STRIPS.begin_error
+
+    def setPixelColor(self, index: int, colour: int) -> None:
+        STRIPS.colours.append(colour)
+
+    def show(self) -> None:
+        if STRIPS.show_error is not None:
+            raise STRIPS.show_error
+        STRIPS.events.append("show")
+
+    def _cleanup(self) -> None:
+        STRIPS.events.append(f"cleanup pin {self.pin}")
+
+
+# The library's strip types; made up, since the library is only
+# installed on a Raspberry Pi.
+FAKE_RGB_STRIP = 1
+FAKE_RGBW_STRIP = 2
+
+
+@contextmanager
+def a_raspberry_pi() -> Iterator[None]:
+    """The rpi-ws281x library's names, faked: they are missing where it is
+    not installed (Windows, macOS)."""
+    STRIPS.clear()
+    with (
+        patch("ledfx.devices.rpi_ws281x.rpi_supported", True),
+        patch("ledfx.devices.rpi_ws281x.PixelStrip", FakeStrip, create=True),
+        patch("ledfx.devices.rpi_ws281x.WS2811_STRIP_RGB", FAKE_RGB_STRIP, create=True),
+        patch(
+            "ledfx.devices.rpi_ws281x.SK6812_STRIP_RGBW", FAKE_RGBW_STRIP, create=True
+        ),
+    ):
+        yield
+
+
+def strip_device(white_mode: str = "None") -> RPI_WS281X:
+    config = RPI_WS281X.Config.model_validate(
+        {"name": "strip", "pixel_count": 2, "gpio_pin": 18, "white_mode": white_mode}
+    )
+    return RPI_WS281X(device_context(), config)
+
+
+async def test_a_strip_is_begun_off_the_loop_and_shows_each_frame() -> None:
+    with a_raspberry_pi():
+        device = strip_device()
+        assert STRIPS.events == []
+        device.activate()
+        await settle(device)
+        device.flush(np.array([[1.0, 2.0, 3.0], [255.0, 0.0, 0.0]]))
+        assert device.online
+        assert STRIPS.begun_on != [threading.current_thread()]
+        assert STRIPS.events == [
+            "new 2 pixels on pin 18 channel 0",
+            "begin pin 18",
+            "show",
+        ]
+        assert STRIPS.colours == [0x010203, 0xFF0000]
+        await device.async_shutdown()
+
+
+async def test_an_rgbw_strip_gets_32_bit_colours() -> None:
+    with a_raspberry_pi():
+        device = strip_device(white_mode="Accurate")
+        device.activate()
+        await settle(device)
+        device.flush(np.array([[255.0, 255.0, 255.0], [0.0, 0.0, 0.0]]))
+        assert STRIPS.colours[0] >> 24 == 255
+        assert STRIPS.colours[1] == 0
+        await device.async_shutdown()
+
+
+async def test_a_new_pin_frees_the_old_strip_before_the_new_one_begins() -> None:
+    with a_raspberry_pi():
+        device = strip_device()
+        device.activate()
+        await settle(device)
+        device.update_config({"gpio_pin": 13})
+        await settle(device)
+        assert STRIPS.events == [
+            "new 2 pixels on pin 18 channel 0",
+            "begin pin 18",
+            "cleanup pin 18",
+            "new 2 pixels on pin 13 channel 1",
+            "begin pin 13",
+        ]
+        await device.async_shutdown()
+        assert STRIPS.events[-1] == "cleanup pin 13"
+
+
+async def test_without_the_ws281x_module_the_strip_is_offline() -> None:
+    with patch("ledfx.devices.rpi_ws281x.rpi_supported", False):
+        device = strip_device()
+        device.activate()
+        await settle(device)
+        assert not device.online
+        await device.async_shutdown()
+
+
+async def test_a_strip_that_will_not_begin_waits_for_a_config_change(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ws2811_init fails for want of root, a pin the board cannot drive,
+    or the onboard audio holding the PWM: retrying cannot fix any of
+    them."""
+    use_fast_retries(monkeypatch)
+    with (
+        a_raspberry_pi(),
+        caplog.at_level(logging.WARNING, logger="ledfx.devices"),
+    ):
+        STRIPS.begin_error = RuntimeError("ws2811_init failed with code -5")
+        device = strip_device()
+        device.activate()
+        await settle(device)
+        # Past the supervisor's retry delays: not begun again.
+        await asyncio.sleep(0.3)
+        assert STRIPS.events.count("begin pin 18") == 1
+        assert not device.online
+        await device.async_shutdown()
+    # Unsupported, not a bug: no traceback.
+    assert all(record.exc_info is None for record in caplog.records)
+
+
+async def test_a_strip_that_fails_to_show_is_freed_and_begun_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_fast_retries(monkeypatch)
+    with a_raspberry_pi():
+        device = strip_device()
+        device.activate()
+        await settle(device)
+        STRIPS.show_error = RuntimeError("ws2811_render failed with code -1")
+        device.flush(np.array([[1.0, 2.0, 3.0], [255.0, 0.0, 0.0]]))
+        async with asyncio.timeout(2):
+            while STRIPS.events.count("begin pin 18") < 2:
+                await asyncio.sleep(0.01)
+        assert STRIPS.events[:3] == [
+            "new 2 pixels on pin 18 channel 0",
+            "begin pin 18",
+            "cleanup pin 18",
+        ]
+        await device.async_shutdown()

@@ -1,10 +1,9 @@
 import logging
 
 from aiohttp import web
-from icmplib import async_ping
 
 from ledfx.api import RestEndpoint
-from ledfx.utils import resolve_destination
+from ledfx.devices.output_supervisor import OutputNotReady
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,21 +25,11 @@ class InfoEndpoint(RestEndpoint):
 
         if device is None:
             return await self.invalid_request(f"Device {device_id} was not found")
-        ip_address = getattr(device.config, "ip_address", None)
-        if not ip_address:
-            return await self.invalid_request(f"Device {device_id} has no IP address")
 
-        ping_target = await resolve_destination(
-            self._ledfx.loop,
-            self._ledfx.thread_executor,
-            ip_address,
-        )
-        ping = await async_ping(
-            address=ping_target,
-            count=10,
-            privileged=False,
-            timeout=0.500,
-        )
+        try:
+            ping = await self._ledfx.devices.ping_device(device)
+        except OutputNotReady as error:
+            return await self.invalid_request(str(error))
         response = {
             "max_ping": ping.max_rtt,
             "avg_ping": ping.avg_rtt,

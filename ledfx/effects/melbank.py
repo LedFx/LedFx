@@ -17,6 +17,7 @@ from ledfx.configuration.models import (
     replace_model,
 )
 from ledfx.effects import fast_blur_array, mel
+from ledfx.effects.demand import Demand
 from ledfx.effects.math import ExpFilter
 from ledfx.events import Event, GraphUpdateEvent
 from ledfx.utils import generate_id
@@ -436,11 +437,20 @@ class Melbank:
         np.minimum(filter_banks, self._pcen_cap, out=filter_banks)
         np.power(filter_banks, self._pcen_power, out=filter_banks)
 
-    def __call__(self, frequency_domain, filter_banks, filter_banks_filtered):
+    def __call__(
+        self,
+        frequency_domain: aubio.cvec,
+        filter_banks: np.ndarray,
+        filter_banks_filtered: np.ndarray,
+        blocks: int = 1,
+    ) -> None:
         """
         computes the melbank curve for frequency domain .
         this function has been modified a bit to make sure all operations
         are applied to filter_banks in place
+
+        blocks: how many audio blocks have passed since the last call. The
+        gain and the smoothing move on by that many; PCEN by one.
         """
 
         # Compute the filterbank from the frequency information.
@@ -458,7 +468,7 @@ class Melbank:
                 out=filter_banks,
             )
             gain = self.mel_gain.update(
-                np.max(fast_blur_array(filter_banks, sigma=1.0))
+                np.max(fast_blur_array(filter_banks, sigma=1.0)), blocks
             )
             # The gain is 0 only when every band is 0 (silence from the first
             # frame, or for long enough that its decay underflows): leave them
@@ -467,11 +477,11 @@ class Melbank:
             if gain > 0:
                 filter_banks /= gain
 
-        filter_banks[:] = self.mel_smoothing.update(filter_banks)
+        filter_banks[:] = self.mel_smoothing.update(filter_banks, blocks)
 
-        self.common_filter.update(filter_banks)
+        self.common_filter.update(filter_banks, blocks)
         filter_banks_filtered[:] = self.diff_filter.update(
-            filter_banks - self.common_filter.value
+            filter_banks - self.common_filter.value, blocks
         )
 
 
@@ -556,32 +566,71 @@ class Melbanks:
         # Shared, not copied: MelbanksConfig is frozen.
         self._ledfx.config.melbanks = self.melbanks_config
         # some useful info that will be accessed faster as variables
-        self.mel_count = len(self.melbanks_config.max_frequencies)
+        self.mel_count = len(self.melbank_processors)
+        # Where each melbank ends. melbanks_config.max_frequencies can say
+        # something else, as a stored melbank_collection goes before it.
+        self.max_frequencies = tuple(
+            processor._config.max_frequency for processor in self.melbank_processors
+        )
         self.mel_len = self.melbanks_config.samples
         # set up melbank data buffers.
         # these are stored as numpy arrays in a tuple to allow direct access to the buffers
+        # Only a melbank that want() was called for is of the current block:
+        # call it before every read. An unread one can be 3 blocks old.
         self.melbanks = tuple(np.zeros(self.mel_len) for _ in range(self.mel_count))
         self.melbanks_filtered = tuple(
             np.zeros(self.mel_len) for _ in range(self.mel_count)
         )
-        self.minimum_volume = self._audio._config.min_volume
+        # New melbanks have had no reader yet: each reader asks on every read.
+        self._demand = [Demand() for _ in self.melbank_processors]
+        # How many blocks ago each melbank was last computed.
+        self._blocks_behind = [0 for _ in self.melbank_processors]
+        # Whether this block is above minimum_volume.
+        self._loud = False
+
+    @property
+    def minimum_volume(self) -> float:
+        """The source's min_volume as it is now: below it the melbanks are
+        zeroed. Read each frame, since a change to the audio config keeps
+        the melbanks (it rebuilds them only for a melbanks change)."""
+        return self._audio._config.min_volume
+
+    # A melbank that nothing reads is computed for one block in this many.
+    # Its gain then still follows the music: left alone, it would make the
+    # next reader's lights dark for seconds if the music got quieter.
+    UNREAD_INTERVAL = 4
+
+    def want(self, index: int) -> None:
+        """Say that this melbank is about to be read, and bring it up to this
+        block. Call it before every read, on the audio thread."""
+        self._demand[index].read()
+        if self._loud and self._blocks_behind[index]:
+            self._catch_up(index)
+
+    def _catch_up(self, index: int) -> None:
+        self.melbank_processors[index](
+            self._audio._frequency_domain,
+            self.melbanks[index],
+            self.melbanks_filtered[index],
+            self._blocks_behind[index],
+        )
+        self._blocks_behind[index] = 0
 
     def __call__(self):
         # fastest way i could think of.
         # melbank function is directly referenced by the self.melbanks tuple.
         # melbank function is given the data buffer to operate directly on
         # rather than returning and assigning the data.
-        frequency_domain = self._audio._frequency_domain
         # Only do the melbank processing if the volume is above the threshold
-        volume_threshold = self._audio.volume(filtered=True) > self.minimum_volume
+        self._loud = self._audio.volume(filtered=True) > self.minimum_volume
 
-        if volume_threshold:
-            for i, proc in enumerate(self.melbank_processors):
-                proc(
-                    frequency_domain,
-                    self.melbanks[i],
-                    self.melbanks_filtered[i],
-                )
+        if self._loud:
+            # Blocks below the threshold are not counted: they compute nothing.
+            for index, demand in enumerate(self._demand):
+                self._blocks_behind[index] += 1
+                due = self._blocks_behind[index] >= self.UNREAD_INTERVAL
+                if demand.next_block() or due:
+                    self._catch_up(index)
         else:
             for melbank in self.melbanks:
                 melbank[:] = 0
@@ -602,6 +651,7 @@ class Melbanks:
             Event.GRAPH_UPDATE, {"graph_id": graph_id}
         ):
             return
+        self.want(i)
         events.fire_event(
             GraphUpdateEvent(
                 graph_id,

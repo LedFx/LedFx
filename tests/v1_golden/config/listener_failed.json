@@ -1,0 +1,72 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "global_brightness": 0.5
+      }
+    ],
+    "status": 500,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"listener failed\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "global_brightness"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"global_brightness\": 1.0}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/config",
+      {
+        "port": 7777
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Config reset to default values, LedFx restarting.\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "port"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"port\": 8888}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "global_brightness"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"global_brightness\": 1.0}"
+  },
+  {
+    "stop_codes": [
+      4,
+      4
+    ]
+  }
+]

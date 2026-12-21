@@ -1,12 +1,15 @@
 """A MagicMock LedFx core backed by a real typed config and a mocked store."""
 
 from functools import partial
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.effects.audio import AudioAnalysisSource
+from ledfx.preview import CoreDeviceFrames
+from ledfx.settings import Settings
 
 
 def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
@@ -14,6 +17,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # The event loop is not running, as at startup: loop-only guards (see
     # ledfx/loop_thread.py) do nothing, and nothing scheduled on it runs.
     ledfx.loop.is_running.return_value = False
+    ledfx.stopping = False
     ledfx.config_store = MagicMock(spec=ConfigStore)
     ledfx.config_store.data = LedFxConfig.model_validate(config or {})
     ledfx.config = ledfx.config_store.data
@@ -29,6 +33,14 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.config_store.device_entry.side_effect = partial(
         ConfigStore.device_entry, ledfx.config_store
     )
+    # The real adds: they append to the real data, and call the mocked
+    # request_save.
+    ledfx.config_store.add_device.side_effect = partial(
+        ConfigStore.add_device, ledfx.config_store
+    )
+    ledfx.config_store.add_virtual.side_effect = partial(
+        ConfigStore.add_virtual, ledfx.config_store
+    )
     # The real transaction over the real data: a failed one restores the
     # entries it names and requests no save; a successful one calls the
     # mocked request_save once.
@@ -41,7 +53,21 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # The real audio service, with no source until a test gives it one
     # (give_audio_source) or something subscribes.
     ledfx.audio_service = AudioService(ledfx)
+    ledfx.settings = Settings(ledfx)
     return ledfx
+
+
+def _stored_config(core: MagicMock) -> LedFxConfig:
+    return core.config_store.data
+
+
+def give_real_store(core: MagicMock, config_dir: Path) -> ConfigStore:
+    """Give a fake_ledfx() core a real store on disk, with a new config.json.
+    core.config is then the store's data, as LedFxCore's is: an import
+    replaces it."""
+    core.config_store = ConfigStore.load(str(config_dir))
+    type(core).config = property(_stored_config)
+    return core.config_store
 
 
 def give_audio_source(ledfx: MagicMock, source: AudioAnalysisSource) -> None:
@@ -51,3 +77,9 @@ def give_audio_source(ledfx: MagicMock, source: AudioAnalysisSource) -> None:
     Once per service: the service keeps its source for good."""
     with patch("ledfx.audio_service.AudioAnalysisSource", return_value=source):
         ledfx.audio_service.start_source()
+
+
+def core_device_frames(ledfx: MagicMock) -> CoreDeviceFrames:
+    """The DeviceFrames a core hands its VirtualManager: its preview sampler
+    and its event bus."""
+    return CoreDeviceFrames(ledfx.preview_sampler, ledfx.events)

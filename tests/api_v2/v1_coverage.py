@@ -1,0 +1,359 @@
+"""What of the v1 API the v2 API covers: the one list behind the guard
+(test_v1_coverage.py) and the tables in docs/api_v2.md.
+
+COVERAGE names every operation (method and path) the v1 API serves, and the v2
+operations that replace it, built or planned. Whether v2 covers it is read from
+the v2 routers, so adding a route to v2 is what takes an operation off the
+missing list. The plan is https://github.com/LedFx/LedFx/issues/2370.
+
+After a change, write the tables again:
+    uv run python -m tests.api_v2.v1_coverage
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from ledfx.api.v2.core.router import discover_routers
+
+DOC = Path(__file__).resolve().parents[2] / "docs" / "api_v2.md"
+START = "<!-- v1 coverage: start. Written by python -m tests.api_v2.v1_coverage -->"
+END = "<!-- v1 coverage: end -->"
+
+# How many v1 operations v2 does not cover yet. It may only go down: v1 is
+# frozen, so a new v1 operation that v2 lacks is a mistake. The one exception,
+# decided by the project owner, is the 7 venue operations (#1838).
+MISSING = 93
+
+
+@dataclass(frozen=True)
+class ReplacedBy:
+    """The v2 operations that together do what the v1 operation does. Some may
+    not be built yet; then the v1 operation is still missing in v2.
+
+    Name one for every action of the v1 operation: a handler that creates and
+    updates needs both. How v2 does an action may differ on purpose, and that is
+    not listed: v1 starts an effect with random settings and a fallback in one
+    call; in v2 a client that wants both picks the settings itself."""
+
+    operations: tuple[str, ...]
+    # What they do not do yet, although all of them are built.
+    lacks: str = ""
+
+
+@dataclass(frozen=True)
+class NotCarriedOver:
+    """v2 leaves the operation out on purpose."""
+
+    reason: str
+
+
+def by(*operations: str, lacks: str = "") -> ReplacedBy:
+    return ReplacedBy(operations, lacks)
+
+
+WEBSOCKET = "The v2 websocket (not designed yet)"
+_TOOL_NAMES = "It only lists tool names, and in v2 each tool is a path of its own"
+
+COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
+    # Virtuals
+    "GET /api/virtuals": by(
+        "GET /virtuals", "GET /system", lacks="Whether LedFx is paused"
+    ),
+    "POST /api/virtuals": by("POST /virtuals", "PATCH /virtuals/{virtual_id}"),
+    "PUT /api/virtuals": by("PATCH /system"),
+    "GET /api/virtuals/{virtual_id}": by("GET /virtuals/{virtual_id}"),
+    "PUT /api/virtuals/{virtual_id}": by("PATCH /virtuals/{virtual_id}"),
+    "POST /api/virtuals/{virtual_id}": by("PATCH /virtuals/{virtual_id}"),
+    "DELETE /api/virtuals/{virtual_id}": by("DELETE /virtuals/{virtual_id}"),
+    "GET /api/virtuals/{virtual_id}/effects": by(
+        "GET /virtuals/{virtual_id}/effect", "GET /virtuals/{virtual_id}/effects"
+    ),
+    "PUT /api/virtuals/{virtual_id}/effects": by(
+        "PATCH /virtuals/{virtual_id}/effect",
+        "PUT /virtuals/{virtual_id}/effect",
+        "POST /virtuals/{virtual_id}/effect/randomize",
+        "POST /virtuals/{virtual_id}/effect/reset",
+    ),
+    "POST /api/virtuals/{virtual_id}/effects": by(
+        "PUT /virtuals/{virtual_id}/effect",
+        "POST /virtuals/{virtual_id}/effect/randomize",
+    ),
+    "DELETE /api/virtuals/{virtual_id}/effects": by(
+        "DELETE /virtuals/{virtual_id}/effect"
+    ),
+    "POST /api/virtuals/{virtual_id}/effects/delete": by(
+        "DELETE /virtuals/{virtual_id}/effects/{effect_type}"
+    ),
+    "GET /api/virtuals/{virtual_id}/fallback": by(
+        "POST /virtuals/{virtual_id}/fallback"
+    ),
+    "GET /api/effects": NotCarriedOver(
+        "`GET /virtuals` shows the effect that each virtual runs"
+    ),
+    "PUT /api/effects": by(
+        "POST /virtuals/clear-effects",
+        "POST /virtuals/apply-config",
+        "POST /virtuals/set-effect",
+    ),
+    "GET /api/virtuals_tools": NotCarriedOver(_TOOL_NAMES),
+    "PUT /api/virtuals_tools": by(
+        "POST /virtuals/force-color", "DELETE /virtuals/oneshot"
+    ),
+    "POST /api/virtuals_tools": by("POST /virtuals/oneshot"),
+    "GET /api/virtuals_tools/{virtual_id}": NotCarriedOver(_TOOL_NAMES),
+    "PUT /api/virtuals_tools/{virtual_id}": by(
+        "POST /virtuals/{virtual_id}/force-color",
+        "PUT /virtuals/{virtual_id}/calibration",
+        "PUT /virtuals/{virtual_id}/highlight",
+        "DELETE /virtuals/{virtual_id}/highlight",
+        "DELETE /virtuals/{virtual_id}/oneshot",
+        "POST /virtuals/{virtual_id}/copy-effect",
+    ),
+    "POST /api/virtuals_tools/{virtual_id}": by("POST /virtuals/{virtual_id}/oneshot"),
+    # Devices
+    "GET /api/devices": by("GET /devices"),
+    "POST /api/devices": by("POST /devices"),
+    "GET /api/devices/{device_id}": by("GET /devices/{device_id}"),
+    "PUT /api/devices/{device_id}": by("PATCH /devices/{device_id}"),
+    "POST /api/devices/{device_id}": by("POST /devices/{device_id}/activate"),
+    "DELETE /api/devices/{device_id}": by("DELETE /devices/{device_id}"),
+    "GET /api/ping/{device_id}": by("POST /devices/{device_id}/ping"),
+    # Presets
+    "GET /api/effects/{effect_id}/presets": by("GET /effects/{effect_type}/presets"),
+    "PUT /api/effects/{effect_id}/presets": by(
+        "PATCH /effects/{effect_type}/presets/{preset_id}"
+    ),
+    "DELETE /api/effects/{effect_id}/presets": by(
+        "DELETE /effects/{effect_type}/presets/{preset_id}"
+    ),
+    "DELETE /api/effects/{effect_id}/presets/{preset_id}": by(
+        "DELETE /effects/{effect_type}/presets/{preset_id}"
+    ),
+    "GET /api/virtuals/{virtual_id}/presets": by("GET /virtuals/{virtual_id}/presets"),
+    "PUT /api/virtuals/{virtual_id}/presets": by(
+        "POST /virtuals/{virtual_id}/apply-preset"
+    ),
+    "POST /api/virtuals/{virtual_id}/presets": by(
+        "POST /virtuals/{virtual_id}/save-preset"
+    ),
+    "DELETE /api/virtuals/{virtual_id}/presets": NotCarriedOver(
+        "It deletes no preset: it clears the effect, as "
+        "`DELETE /virtuals/{virtual_id}/effect` does"
+    ),
+    # Scenes
+    "GET /api/scenes": by("GET /scenes"),
+    "PUT /api/scenes": by(
+        "PATCH /scenes/{scene_id}",
+        "POST /scenes/{scene_id}/activate",
+        "POST /scenes/{scene_id}/deactivate",
+    ),
+    "POST /api/scenes": by(
+        "POST /scenes", "PATCH /scenes/{scene_id}", "POST /scenes/{scene_id}/snapshot"
+    ),
+    "DELETE /api/scenes": by("DELETE /scenes/{scene_id}"),
+    "GET /api/scenes/{scene_id}": by("GET /scenes/{scene_id}"),
+    "DELETE /api/scenes/{scene_id}": by("DELETE /scenes/{scene_id}"),
+    # Playlists
+    "GET /api/playlists": by("GET /playlists"),
+    "PUT /api/playlists": by(
+        "POST /playlists/{playlist_id}/start",
+        "GET /playlist-player",
+        "PATCH /playlist-player",
+        "POST /playlist-player/stop",
+        "POST /playlist-player/next",
+        "POST /playlist-player/prev",
+    ),
+    "POST /api/playlists": by("POST /playlists", "PUT /playlists/{playlist_id}"),
+    "DELETE /api/playlists": by("DELETE /playlists/{playlist_id}"),
+    "GET /api/playlists/{id}": by("GET /playlists/{playlist_id}"),
+    "DELETE /api/playlists/{id}": by("DELETE /playlists/{playlist_id}"),
+    # Venues
+    "GET /api/venues": by("GET /venues"),
+    "POST /api/venues": by("POST /venues"),
+    "GET /api/venues/{venue_id}": by("GET /venues/{venue_id}"),
+    "PUT /api/venues/{venue_id}": by(
+        "PATCH /venues/{venue_id}",
+        "PUT /venues/{venue_id}/virtuals/{virtual_id}",
+        "DELETE /venues/{venue_id}/virtuals/{virtual_id}",
+    ),
+    "DELETE /api/venues/{venue_id}": by("DELETE /venues/{venue_id}"),
+    "POST /api/venues/{venue_id}/override": by("PUT /venues/{venue_id}/override"),
+    "DELETE /api/venues/{venue_id}/override": by("DELETE /venues/{venue_id}/override"),
+    # Colours and gradients
+    "GET /api/colors": by("GET /colors", "GET /gradients"),
+    "POST /api/colors": by("PUT /colors/{color_id}", "PUT /gradients/{gradient_id}"),
+    "DELETE /api/colors": by(
+        "DELETE /colors/{color_id}", "DELETE /gradients/{gradient_id}"
+    ),
+    "DELETE /api/colors/{color_id}": by(
+        "DELETE /colors/{color_id}", "DELETE /gradients/{gradient_id}"
+    ),
+    # Config and audio. v1 restarts LedFx by itself after these; v2 leaves that
+    # to the client.
+    "GET /api/config": by("GET /config", "GET /config/export"),
+    "PUT /api/config": by("PATCH /config", "POST /system/restart"),
+    "POST /api/config": by("POST /config/import", "POST /system/restart"),
+    "DELETE /api/config": by("POST /config/reset", "POST /system/restart"),
+    "GET /api/audio/devices": by("GET /audio/devices"),
+    "PUT /api/audio/devices": by("PATCH /config"),
+    # Schemas
+    "GET /api/schema": NotCarriedOver(
+        "The old schema format; `GET /api/schemas` replaced it in v1 already"
+    ),
+    "GET /api/schemas": by("GET /schemas"),
+    "GET /api/schemas/{kind}": by("GET /schemas/{kind}"),
+    # Integrations
+    "GET /api/integrations": by("GET /integrations"),
+    "PUT /api/integrations": by("PATCH /integrations/{integration_id}"),
+    "POST /api/integrations": by(
+        "POST /integrations", "PATCH /integrations/{integration_id}"
+    ),
+    "DELETE /api/integrations": by("DELETE /integrations/{integration_id}"),
+    "GET /api/integrations/spotify/{integration_id}": by(
+        "GET /integrations/{integration_id}/triggers"
+    ),
+    "PUT /api/integrations/spotify/{integration_id}": by(
+        "PATCH /integrations/{integration_id}/triggers/{trigger_id}"
+    ),
+    "POST /api/integrations/spotify/{integration_id}": by(
+        "POST /integrations/{integration_id}/triggers"
+    ),
+    "DELETE /api/integrations/spotify/{integration_id}": by(
+        "DELETE /integrations/{integration_id}/triggers/{trigger_id}"
+    ),
+    "GET /api/integrations/qlc/{integration_id}": by(
+        "GET /integrations/{integration_id}/listeners",
+        "GET /integrations/{integration_id}/widgets",
+        "GET /integrations/{integration_id}/event-types",
+    ),
+    "PUT /api/integrations/qlc/{integration_id}": by(
+        "PATCH /integrations/{integration_id}/listeners/{listener_id}"
+    ),
+    "POST /api/integrations/qlc/{integration_id}": by(
+        "POST /integrations/{integration_id}/listeners",
+        "PATCH /integrations/{integration_id}/listeners/{listener_id}",
+    ),
+    "DELETE /api/integrations/qlc/{integration_id}": by(
+        "DELETE /integrations/{integration_id}/listeners/{listener_id}"
+    ),
+    # Images and assets
+    "GET /api/assets": by("GET /assets"),
+    "POST /api/assets": by("POST /assets"),
+    "DELETE /api/assets": by("DELETE /assets"),
+    "GET /api/assets_fixed": by("GET /assets"),
+    "GET /api/assets/download": by("GET /images/content"),
+    "POST /api/assets/download": NotCarriedOver("The same as its GET"),
+    "GET /api/assets/thumbnail": by("GET /images/thumbnail"),
+    "POST /api/assets/thumbnail": NotCarriedOver("The same as its GET"),
+    "POST /api/get_gif_frames": by("GET /images/frames"),
+    "GET /api/cache/images": by("GET /image-cache"),
+    "DELETE /api/cache/images": by("DELETE /image-cache"),
+    "POST /api/cache/images/refresh": by("POST /image-cache/refresh"),
+    # Discovery. Finding never adds in v2; v1's find_devices always does, and
+    # its find_lifx can.
+    "GET /api/find_devices": by("POST /discovery/{kind}", "POST /devices"),
+    "POST /api/find_devices": by("POST /discovery/{kind}", "POST /devices"),
+    "GET /api/find_lifx": by("POST /discovery/{kind}", "POST /devices"),
+    "POST /api/find_lifx": by("POST /discovery/{kind}"),
+    "GET /api/find_openrgb": by("POST /discovery/{kind}"),
+    "POST /api/find_openrgb": by("POST /discovery/{kind}"),
+    "GET /api/find_launchpad": by("POST /discovery/{kind}"),
+    "GET /api/sendspin/discover": by("POST /discovery/{kind}"),
+    "POST /api/get_nanoleaf_token": by("POST /discovery/{kind}"),
+    # System and app
+    "GET /api/info": by(
+        "GET /system",
+        lacks="All but the name and version: the features, the config error, "
+        "the silence scene, the URL and the build",
+    ),
+    "GET /api/check_for_updates": by("GET /system/updates"),
+    "POST /api/power": by("POST /system/shutdown", "POST /system/restart"),
+    "PUT /api/notify": by("POST /notifications"),
+    "POST /api/log": by("POST /logs"),
+    "GET /api/clients": by("GET /clients"),
+    "POST /api/clients": NotCarriedOver(
+        "A client reaches the other clients over the websocket"
+    ),
+    "GET /api/comports": by("GET /serial-ports"),
+    # Now playing and Sendspin servers
+    "GET /api/now-playing": by("GET /now-playing"),
+    "PUT /api/now-playing": by("PATCH /now-playing"),
+    "GET /api/sendspin/servers": by("GET /sendspin-servers"),
+    "POST /api/sendspin/servers": by("POST /sendspin-servers"),
+    "PUT /api/sendspin/servers/{server_id}": by("PATCH /sendspin-servers/{server_id}"),
+    "DELETE /api/sendspin/servers/{server_id}": by(
+        "DELETE /sendspin-servers/{server_id}"
+    ),
+    # Live events
+    "GET /api/websocket": by(WEBSOCKET),
+    "GET /api/log": by(WEBSOCKET),
+}
+
+
+def v2_operations() -> frozenset[str]:
+    """Every operation v2 serves, as "GET /virtuals"."""
+    builtins, _extensions = discover_routers()
+    return frozenset(
+        f"{route.method} {route.path}" for router in builtins for route in router.routes
+    )
+
+
+def missing(built: frozenset[str]) -> dict[str, ReplacedBy]:
+    """The v1 operations that v2 does not cover, given the operations it serves."""
+    return {
+        operation: entry
+        for operation, entry in COVERAGE.items()
+        if isinstance(entry, ReplacedBy)
+        and (entry.lacks or not built.issuperset(entry.operations))
+    }
+
+
+def _table(header: tuple[str, str], rows: list[tuple[str, str]]) -> str:
+    lines = [f"| {header[0]} | {header[1]} |", "|---|---|"]
+    lines += [f"| `{operation}` | {text} |" for operation, text in rows]
+    return "\n".join(lines)
+
+
+def _replacement(entry: ReplacedBy) -> str:
+    text = ", ".join(
+        operation if operation == WEBSOCKET else f"`{operation}`"
+        for operation in entry.operations
+    )
+    return f"{text}. Not there yet: {entry.lacks}" if entry.lacks else text
+
+
+def tables() -> str:
+    """The coverage tables, as they stand in docs/api_v2.md."""
+    not_covered = missing(v2_operations())
+    planned: list[tuple[str, str]] = []
+    replaced: list[tuple[str, str]] = []
+    left_out: list[tuple[str, str]] = []
+    for operation, entry in COVERAGE.items():
+        if isinstance(entry, NotCarriedOver):
+            left_out.append((operation, entry.reason))
+        elif operation in not_covered:
+            planned.append((operation, _replacement(entry)))
+        else:
+            replaced.append((operation, _replacement(entry)))
+    return "\n\n".join(
+        [
+            "### Still v1 only",
+            _table(("v1", "Planned in v2"), planned),
+            "### Covered by v2",
+            _table(("v1", "v2"), replaced),
+            "### Not carried over",
+            _table(("v1", "Why"), left_out),
+        ]
+    )
+
+
+def with_tables(doc: str) -> str:
+    """doc with the text between the markers replaced by today's tables."""
+    before, rest = doc.split(START)
+    _old, after = rest.split(END)
+    return f"{before}{START}\n\n{tables()}\n\n{END}{after}"
+
+
+if __name__ == "__main__":
+    DOC.write_text(with_tables(DOC.read_text(encoding="utf-8")), encoding="utf-8")

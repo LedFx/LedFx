@@ -24,6 +24,7 @@ from typing_extensions import override
 
 import ledfx.integrations.mqtt as mqtt_module
 import ledfx.integrations.mqtt_hass as hass_module
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.errors import NotFound
 from ledfx.events import Event
 from ledfx.integrations import IntegrationManager, Status
@@ -32,6 +33,7 @@ from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.utils import generate_id
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.mqtt_message import mqtt_message
+from tests.test_utilities.virtuals_core import add_virtual, install_virtuals
 
 if TYPE_CHECKING:
     from paho.mqtt.client import SocketLike  # paho declares it for checkers only
@@ -124,6 +126,10 @@ class RecordingClient(mqtt.Client):
         properties: Properties | None = None,
     ) -> MQTTMessageInfo:
         self.published.append(topic)
+        if retain and payload:
+            kept_by_the_broker[topic] = payload
+        elif retain:
+            kept_by_the_broker.pop(topic, None)
         return super().publish(topic, payload, qos, retain, properties)
 
     @override
@@ -137,6 +143,9 @@ class RecordingClient(mqtt.Client):
 
 
 made_clients: list[RecordingClient] = []
+# What the broker keeps for later subscribers, by topic: the last retained
+# message, until an empty one.
+kept_by_the_broker: dict[str, PayloadType] = {}
 
 
 class ListenerCount:
@@ -159,7 +168,10 @@ class ListenerCount:
 def recording_clients(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(mqtt, "Client", RecordingClient)
     monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+    # Answer Home Assistant's "online" without a wait.
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.0)
     made_clients.clear()
+    kept_by_the_broker.clear()
     yield
 
 
@@ -167,7 +179,8 @@ def _hass(listeners: ListenerCount) -> MQTT_HASS:
     ledfx = fake_ledfx()
     ledfx.loop = asyncio.get_running_loop()
     ledfx.events.add_listener.side_effect = listeners.add_listener
-    ledfx.scenes.ids.return_value = list[str]()  # published as JSON
+    ledfx.scenes.names.return_value = list[str]()  # published as JSON
+    ledfx.scenes.last_activated.return_value = None
     return MQTT_HASS(ledfx, MQTT_HASS.Config(name="ha"), False, {})
 
 
@@ -203,7 +216,8 @@ class Managed:
         )
         self.core = core
         core.loop = asyncio.get_running_loop()
-        core.scenes.ids.return_value = list[str]()  # published as JSON
+        core.scenes.names.return_value = list[str]()  # published as JSON
+        core.scenes.last_activated.return_value = None
         self.manager = IntegrationManager(core)
         core.integrations = self.manager
         self.manager.create_from_config(core.config.integrations)
@@ -357,10 +371,116 @@ async def test_a_reconnect_keeps_one_set_of_listeners() -> None:
     # on_connect each time.
     await _paho_reports_a_connection(integration, client)
     one_set = listeners.live
+    published_once = list(client.published)
     await _paho_reports_a_connection(integration, client)
 
+    # The last thing it publishes: it got to its end, both times.
+    assert published_once[-1] == "homeassistant/sensor/ledfxpixelsensor/state"
+    assert client.published == published_once * 2
     assert one_set > 0
     assert listeners.live == one_set
+
+
+async def _paho_reports_a_message(
+    integration: MQTT_HASS, client: RecordingClient, topic: str, payload: bytes
+) -> None:
+    """As paho's network thread does, then let the loop take the hand-off."""
+    integration._mqtt.on_message(client, None, mqtt_message(topic, payload))
+    await asyncio.sleep(0)
+
+
+async def test_a_start_of_home_assistant_is_answered_as_a_connection_is() -> None:
+    """The broker keeps no announcement for it, so it knows none of LedFx's
+    entities. One set of listeners stays."""
+    listeners = ListenerCount()
+    integration = _hass(listeners)
+    await integration.connect()
+    client = _the_only_client()
+    await _paho_reports_a_connection(integration, client)
+    announcement = list(client.published)
+    one_set = listeners.live
+
+    await _paho_reports_a_message(
+        integration, client, "homeassistant/status", b"online"
+    )
+    await asyncio.sleep(0.001)  # the answer's wait, which is none here
+
+    assert client.published == announcement * 2
+    assert listeners.live == one_set
+
+
+async def test_a_start_while_the_connection_is_answered_comes_after_it() -> None:
+    """Home Assistant and LedFx start together: two whole announcements."""
+    integration = _hass(ListenerCount())
+    await integration.connect()
+    client = _the_only_client()
+    _report_connection(integration, client)
+    await _paho_reports_a_message(
+        integration, client, "homeassistant/status", b"online"
+    )
+    await asyncio.sleep(0.001)  # the answer's wait, which is none here
+    half = len(client.published) // 2
+    assert client.published[half - 1] == "homeassistant/sensor/ledfxpixelsensor/state"
+    assert client.published == client.published[:half] * 2
+
+
+async def test_stopping_cancels_an_answer_still_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.05)
+    integration = _hass(ListenerCount())
+    await integration.connect()
+    client = _the_only_client()
+    await _paho_reports_a_connection(integration, client)
+    announcement = list(client.published)
+    await _paho_reports_a_message(
+        integration, client, "homeassistant/status", b"online"
+    )
+
+    await integration.disconnect()
+    await asyncio.sleep(0.1)
+
+    assert client.published == announcement
+
+
+async def test_connecting_again_cancels_an_answer_still_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The answer would go through the client that connect() stopped."""
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.05)
+    integration = _hass(ListenerCount())
+    await integration.connect()
+    client = _the_only_client()
+    await _paho_reports_a_connection(integration, client)
+    announcement = list(client.published)
+    await _paho_reports_a_message(
+        integration, client, "homeassistant/status", b"online"
+    )
+
+    await integration.connect()
+    await asyncio.sleep(0.1)
+
+    assert client.published == announcement
+
+
+async def test_a_new_connection_answers_for_an_answer_still_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """paho reconnected: the connection announces everything already."""
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.05)
+    integration = _hass(ListenerCount())
+    await integration.connect()
+    client = _the_only_client()
+    await _paho_reports_a_connection(integration, client)
+    announcement = list(client.published)
+    await _paho_reports_a_message(
+        integration, client, "homeassistant/status", b"online"
+    )
+
+    await _paho_reports_a_connection(integration, client)
+    await asyncio.sleep(0.1)
+
+    assert client.published == announcement * 2
 
 
 async def test_disconnecting_removes_the_listeners() -> None:
@@ -422,6 +542,44 @@ async def test_deleting_an_active_integration_clears_home_assistant() -> None:
     assert "homeassistant/switch/ledfxplay/config" in cleanup_client.published
     assert _every_client_stopped()
     assert listeners.live == 0
+
+
+async def test_deleting_the_integration_leaves_nothing_on_the_broker() -> None:
+    managed = Managed("mqtt_hass", ListenerCount())
+    install_virtuals(managed.core)
+    add_virtual(managed.core, "shelf", "Shelf", [])
+    client = await managed.activate()
+    integration = managed.integration
+    assert isinstance(integration, MQTT_HASS)
+    await _paho_reports_a_connection(integration, client)
+    assert "homeassistant/switch/ledfxplay/state" in kept_by_the_broker
+    assert "homeassistant/light/shelf/state" in kept_by_the_broker
+
+    removing = asyncio.create_task(managed.remove())
+    cleanup_client = await _wait_for_client_number(2)
+    _report_connection(integration, cleanup_client)
+    await removing
+    assert kept_by_the_broker == {}
+
+
+async def test_deleting_the_integration_clears_a_virtual_deleted_meanwhile() -> None:
+    """Deleted while the integration was off, so it heard nothing of it."""
+    managed = Managed("mqtt_hass", ListenerCount())
+    install_virtuals(managed.core)
+    add_virtual(managed.core, "shelf", "Shelf", [])
+    client = await managed.activate()
+    integration = managed.integration
+    await _paho_reports_a_connection(integration, client)
+    await managed.manager.set_active(managed.id, False)
+    await _wait_until_stopped(client)
+    managed.core.virtuals.remove(VirtualIdStr("shelf"))
+    assert "homeassistant/light/shelf/state" in kept_by_the_broker
+
+    removing = asyncio.create_task(managed.remove())
+    cleanup_client = await _wait_for_client_number(2)
+    _report_connection(integration, cleanup_client)
+    await removing
+    assert kept_by_the_broker == {}
 
 
 async def test_deleting_a_deactivated_integration_still_clears_home_assistant() -> None:

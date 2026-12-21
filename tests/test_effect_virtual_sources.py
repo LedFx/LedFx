@@ -115,3 +115,19 @@ def test_radial_finds_its_source_through_the_public_lookup(
         radial.render()
 
     assert radial.source_virtual is bird
+
+
+# "unknown" was the default once, so a stored config may still hold it.
+@pytest.mark.parametrize("settings", [{}, {"source_virtual": "unknown"}])
+def test_radial_draws_nothing_without_a_source(
+    ledfx: MagicMock, settings: dict[str, object]
+) -> None:
+    show(ledfx.virtuals.get("dj bird"), RED)
+    ledfx.virtuals.set_effect(VirtualIdStr("matrix"), "radial", cfg(settings))
+    radial = ledfx.virtuals.get("matrix").active_effect
+    assert isinstance(radial, Radial2d)
+
+    radial.render()
+
+    assert radial.source_virtual is None
+    assert np.all(radial.pixels == 0)

@@ -1,100 +1,116 @@
 import logging
-import time
-from typing import Annotated
+from ipaddress import IPv4Address
+from typing import Annotated, Literal, get_args
 
-import numpy as np
 from ledfx_senders import UDPRealtimeSender
-from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OneOf
+from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
-from ledfx.devices.native_packet import NativePacketDevice
+from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
 
 _LOGGER = logging.getLogger(__name__)
 
 RGB_HYPERHDR_PACKET = "RGB (HyperHDR)"
-SUPPORTED_PACKETS = [
+# The packet encodings the UDP realtime sender supports.
+UDPPacketType = Literal[
     "DRGB",
     "WARLS",
     "DRGBW",
     "DNRGB",
     "adaptive_smallest",
-    RGB_HYPERHDR_PACKET,
+    "RGB (HyperHDR)",
 ]
+SUPPORTED_PACKETS: list[str] = list(get_args(UDPPacketType))
 
 
-class UDPRealtimeDevice(NativePacketDevice):
+class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
     """Generic UDP Realtime device support"""
 
     class Config(NetworkedDevice.Config):
-        pixel_count: int = Field(
+        pixel_count: Annotated[int, OutputSetting()] = Field(
             1,
             description="Number of individual pixels",
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        port: int = Field(
+        port: Annotated[int, OutputSetting()] = Field(
             21324,
             description="Port for the UDP device",
             ge=1,
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        udp_packet_type: Annotated[str, OneOf(list(SUPPORTED_PACKETS))] = Field(
+        udp_packet_type: Annotated[
+            str, OneOf(list(SUPPORTED_PACKETS)), OutputSetting()
+        ] = Field(
             "DRGB",
             description="RGB packet encoding",
             json_schema_extra={X_REQUIRED: True},
         )
-        timeout: int = Field(
+        timeout: Annotated[int, OutputSetting()] = Field(
             1,
             description="Seconds to wait after the last received packet to yield device control",
             ge=1,
             le=255,
         )
-        minimise_traffic: bool = Field(
+        minimise_traffic: Annotated[bool, OutputSetting()] = Field(
             True,
             description="Won't send updates if nothing has changed on the LED device",
         )
 
     config = TypedConfig(Config)
 
-    OUTPUT_KEYS = (
-        "ip_address",
-        "port",
-        "pixel_count",
-        "udp_packet_type",
-        "timeout",
-        "minimise_traffic",
-        "refresh_rate",
-    )
+    @override
+    def _output_setting_names(self) -> frozenset[str]:
+        # The keepalive interval is worked out from the refresh rate.
+        return super()._output_setting_names() | {"refresh_rate"}
 
     @override
     def _validate_configuration(self) -> None:
-        if not 1 <= self.config.pixel_count <= 65536:
-            raise ValueError("Realtime pixel count exceeds 16-bit pixel index range")
-
-    def _keepalive_interval(self) -> float:
-        return (
-            (self.config.timeout * self.config.refresh_rate - 1) // 2
-        ) / self.config.refresh_rate
+        check_udp_realtime_config(self.config)
 
     @override
-    def _make_sender(self, destination: str) -> UDPRealtimeSender:
-        return UDPRealtimeSender(
-            destination=destination,
-            port=self.config.port,
-            pixel_count=self.config.pixel_count,
-            packet_type=self.config.udp_packet_type,
-            timeout=self.config.timeout,
-            minimise_traffic=self.config.minimise_traffic,
-            keepalive_interval=self._keepalive_interval(),
-        )
+    def _make_sender(self, destination: IPv4Address) -> PacedOutput[UDPRealtimeSender]:
+        return PacedOutput(udp_realtime_sender(self.config, destination))
 
     @override
-    def flush(self, data: NDArray[np.generic]) -> None:
-        with self.device_lock:
-            if isinstance(self._sender, UDPRealtimeSender):
-                self._sender.send(data, now=time.monotonic())
+    def _quiet_before_reachable(self) -> float:
+        # While the frame does not change, only a keepalive can find the
+        # device gone: the OS has its report ready in the usual time, and
+        # the next keepalive is the send that gets it.
+        quiet = super()._quiet_before_reachable()
+        if self.config.minimise_traffic:
+            quiet += keepalive_interval(self.config)
+        return quiet
+
+
+# Shared with WLED, which streams UDP realtime to a WLED device.
+
+
+def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
+    """Raise ValueError if no UDP realtime sender can be built from config."""
+    if not 1 <= config.pixel_count <= 65536:
+        raise ValueError("Realtime pixel count exceeds 16-bit pixel index range")
+
+
+def keepalive_interval(config: UDPRealtimeDevice.Config) -> float:
+    """Seconds between repeats of an unchanged frame, so the device does
+    not time out and fall back to its own effects."""
+    return ((config.timeout * config.refresh_rate - 1) // 2) / config.refresh_rate
+
+
+def udp_realtime_sender(
+    config: UDPRealtimeDevice.Config, destination: IPv4Address
+) -> UDPRealtimeSender:
+    return UDPRealtimeSender(
+        destination=destination,
+        port=config.port,
+        pixel_count=config.pixel_count,
+        packet_type=config.udp_packet_type,
+        timeout=config.timeout,
+        minimise_traffic=config.minimise_traffic,
+        keepalive_interval=keepalive_interval(config),
+    )

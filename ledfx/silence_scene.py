@@ -13,11 +13,11 @@ from enum import Enum
 from typing import TYPE_CHECKING, TypedDict, TypeGuard
 
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.effects import without_missing_virtuals
 from ledfx.events import (
     AudioSourceErrorEvent,
     BaseConfigUpdateEvent,
     Event,
-    SceneDeletedEvent,
     SilenceSceneEnteredEvent,
     SilenceSceneExitedEvent,
 )
@@ -89,7 +89,6 @@ class SilenceSceneController:
         ):
             ledfx.events.add_listener(self._on_user_operation, event_type)
         ledfx.events.add_listener(self._on_config_update, Event.BASE_CONFIG_UPDATE)
-        ledfx.events.add_listener(self._on_scene_deleted, Event.SCENE_DELETED)
         ledfx.events.add_listener(
             self._on_audio_device_change, Event.AUDIO_INPUT_DEVICE_CHANGED
         )
@@ -399,6 +398,10 @@ class SilenceSceneController:
                         config = self._ledfx.effects.validate_config(
                             effect_type, effect_config
                         )
+                        # A virtual it names may have been deleted meanwhile.
+                        config = without_missing_virtuals(
+                            config, self._ledfx.virtuals.ids()
+                        )
                         self._ledfx.virtuals.set_effect(
                             VirtualIdStr(virtual_id), effect_type, config, store=False
                         )
@@ -416,7 +419,12 @@ class SilenceSceneController:
                     complete = False
 
         playlist = snapshot.get("playlist", {"active": False})
-        if playlist.get("active"):
+        playlist_id = playlist.get("playlist_id")
+        if playlist.get("active") and playlist_id not in self._ledfx.playlists.ids():
+            _LOGGER.warning(
+                "Recovery snapshot references missing playlist %s", playlist_id
+            )
+        elif playlist.get("active"):
             try:
                 with self._ledfx.events.automated():
                     if not await self._ledfx.playlists.restore_checkpoint(playlist):
@@ -663,18 +671,6 @@ class SilenceSceneController:
                 self._operation = None
         if restored and self._state == "normal" and self._silent is True:
             self._handle_activity(False, "configuration")
-
-    def _on_scene_deleted(self, event: SceneDeletedEvent) -> None:
-        if event.scene_id != self._ledfx.config.silence_scene.scene_id:
-            return
-        self._cancel_timer()
-        if self._state == "silence_pending":
-            self._set_state("normal")
-            return
-        if self._state in ("silence_active", "activating"):
-            if self._operation and not self._operation.done():
-                self._operation.cancel()
-            self._operation = asyncio.create_task(self._restore_for_config_change())
 
     def _on_audio_device_change(self, _event) -> None:
         self.report_source_unknown("audio_source_changed")

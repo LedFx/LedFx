@@ -24,11 +24,42 @@ def drop_runtime_keys(raw: dict[str, object]) -> dict[str, object]:
     return {k: v for k, v in raw.items() if k not in RUNTIME_ONLY_KEYS}
 
 
+def triggers_in_data(
+    data: object, scenes: dict[str, object]
+) -> dict[str, dict[str, object]]:
+    """The triggers that a Spotify entry's data already holds for these
+    scenes: {scene_id: {trigger_id: trigger}}. A stale copy of a scene, which
+    older builds kept there, has a scene's fields and holds none."""
+    if not isinstance(data, dict):
+        return {}
+    return {
+        scene_id: triggers
+        for scene_id, triggers in data.items()
+        if scene_id in scenes
+        and isinstance(triggers, dict)
+        and SCENE_FIELDS.isdisjoint(triggers)
+    }
+
+
+def with_triggers(
+    data: object, triggers: dict[str, dict[str, object]], scenes: dict[str, object]
+) -> dict[str, dict[str, object]]:
+    """The triggers in a Spotify entry's data, and those found in the scenes."""
+    all_triggers = triggers_in_data(data, scenes)
+    for scene_id, found in triggers.items():
+        all_triggers[scene_id] = {**all_triggers.get(scene_id, {}), **found}
+    return all_triggers
+
+
 def move_spotify_triggers(raw: dict[str, object]) -> dict[str, object]:
     """Older builds stored Spotify triggers as extra list-valued scene keys
     (scenes.<sid>.<song_id>-<pos> = [song_id, song_name, pos]) and the
     Spotify entry's data held a stale copy of the scenes. Move the triggers
-    to that entry's data, replacing the copy."""
+    to that entry's data, replacing the copy.
+
+    Triggers that the data holds already stay. It has some when 2.1.9 started
+    on a config of a newer LedFx: 2.1.9 leaves them there unused, and puts the
+    ones made since in the scenes."""
     scenes = raw.get("scenes")
     if not isinstance(scenes, dict):
         return raw
@@ -59,7 +90,7 @@ def move_spotify_triggers(raw: dict[str, object]) -> dict[str, object]:
     out = {**raw, "scenes": new_scenes}
     if entries:
         out["integrations"] = [
-            {**e, "data": triggers}
+            {**e, "data": with_triggers(e.get("data"), triggers, new_scenes)}
             if isinstance(e, dict) and e.get("type") == "spotify"
             else e
             for e in integrations

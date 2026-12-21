@@ -1,5 +1,6 @@
 import json
 import pathlib
+from collections.abc import Callable
 from typing import Annotated, Literal
 
 import pytest
@@ -21,7 +22,7 @@ from ledfx.configuration.fields import (
     IPv4,
     coerce,
 )
-from ledfx.configuration.models import LedFxModel
+from ledfx.configuration.models import LedFxConfig, LedFxModel
 from ledfx.configuration.schema import export_schema, legacy_schema
 
 
@@ -180,6 +181,17 @@ def test_legacy_default_factory() -> None:
     assert legacy_schema(Fac)["properties"]["items"]["default"] == []
 
 
+@pytest.mark.parametrize("schema_of", [export_schema, legacy_schema])
+def test_the_https_port_says_so(
+    schema_of: Callable[[type[BaseModel]], dict[str, object]],
+) -> None:
+    """Made from its key alone, the title was "Port S"."""
+    properties = schema_of(LedFxConfig)["properties"]
+    assert isinstance(properties, dict)
+    assert properties["port_s"]["title"] == "HTTPS Port"
+    assert properties["port"]["title"] == "Port"
+
+
 def test_legacy_multi_type_union_raises() -> None:
     class U(LedFxModel):
         v: int | str = 1
@@ -310,12 +322,21 @@ INSTANCE_ID_FIELDS = {
     ("core", "$defs", "AudioConfig", "properties", "audio_device"): "audio_devices",
     ("core", "properties", "startup_scene_id"): "scenes",
     ("core", "properties", "startup_playlist_id"): "playlists",
+    ("core", "$defs", "SilenceSceneConfig", "properties", "scene_id", "anyOf", 0): (
+        "scenes"
+    ),
     ("core", "$defs", "PlaylistItem", "properties", "scene_id"): "scenes",
     ("core", "$defs", "Scene", "properties", "virtuals", "propertyNames"): "virtuals",
     ("core", "$defs", "VirtualEntry", "properties", "is_device", "anyOf", 0): "devices",
+    ("core", "$defs", "DevicePart", "properties", "device_id"): "devices",
     **{
         ("core", "$defs", model, "properties", "virtual_ids", "items"): "virtuals"
-        for model in ("NowPlayingGradient", "NowPlayingTrackText", "NowPlayingAlbumArt")
+        for model in (
+            "NowPlayingGradient",
+            "NowPlayingTrackText",
+            "NowPlayingAlbumArt",
+            "Venue",
+        )
     },
     ("effects", "radial", "properties", "source_virtual"): "virtuals",
     **{
@@ -367,6 +388,13 @@ def test_every_instance_id_field_carries_its_marker() -> None:
         assert not [n for n in _walk(_schema_node(served, path)) if X_ENUM_SOURCE in n]
     marked = sum(X_ENUM_SOURCE in n for n in _walk(out))
     assert marked == len(INSTANCE_ID_FIELDS)  # nothing marked that isn't listed
+
+
+def test_an_instance_id_names_nothing_until_it_is_set() -> None:
+    """Its default is "" or null, which an API write may always send back."""
+    marked = [n for n in _walk(json.loads(_served())) if X_ENUM_SOURCE in n]
+    defaults = [node["default"] for node in marked if "default" in node]
+    assert defaults and all(default in ("", None) for default in defaults), defaults
 
 
 def test_dump_equals_served(
@@ -466,6 +494,7 @@ NOT_READ_ONLY = {
         "wled_preferences",
         "sendspin_servers",
         "now_playing",
+        "venues",
         "image_cache",
         "silence_scene",
     )
@@ -483,7 +512,7 @@ def _scalar(prop: dict[str, object]) -> bool:
 
 
 def test_read_only_follows_permitted_keys() -> None:
-    from ledfx.api.utils import PERMITTED_KEYS
+    from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 
     out = json.loads(_served())
     unmarked = set()
