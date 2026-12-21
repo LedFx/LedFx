@@ -10,6 +10,7 @@ from paho.mqtt.reasoncodes import ReasonCode
 from pydantic import Field
 from typing_extensions import override
 
+from ledfx.api.jsonutil import dumps
 from ledfx.configuration.fields import X_REQUIRED, CoercedInt, Secret
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import SafeMode
@@ -397,11 +398,11 @@ class MQTT(Integration):
         client.publish(f"{self.config.topic}/STAT", "online")
         client.publish(
             f"{self.config.topic}/SCENES",
-            str({sid: s.model_dump() for sid, s in self._ledfx.config.scenes.items()}),
+            dumps(self._ledfx.config.scenes),
         )
         client.publish(
             f"{self.config.topic}/DEVICES",
-            str([v.model_dump() for v in self._ledfx.config.virtuals]),
+            dumps(self._ledfx.config.virtuals),
         )
 
     def _handle_message(self, client: mqtt.Client, msg: mqtt.MQTTMessage) -> None:
