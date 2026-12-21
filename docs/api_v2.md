@@ -157,7 +157,10 @@ Sendspin: it needs Python 3.12 or later and the aiosendspin package.
 A `server_url` is shown without a login, a query or a fragment, which can hold
 a token: `secrets_set` is `["server_url"]` when the stored one has one. A URL
 that is not `ws://` or `wss://` is shown as `""`. PATCH with the
-`server_url` as shown keeps the stored one.
+`server_url` as shown keeps the stored one. When the stored one has a login or
+a token, so does the shown URL written with the scheme in capitals, an empty
+`?`, or `/` for an empty path, as a browser may write it; without one, the
+URL sent replaces it.
 
 Snapcast servers:
 
