@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import logging
 import signal
 import uuid
@@ -67,6 +68,21 @@ INTEGRATIONS_CLOSE_SECONDS = 1.0
 
 if currently_frozen():
     warnings.filterwarnings("ignore")
+
+
+def freeze_what_stays() -> None:
+    """Take everything there is now out of the garbage collector's sight.
+
+    A full collection looks at every object it knows, and no thread runs
+    meanwhile. The modules, schemas and settings of a started LedFx are
+    hundreds of thousands of objects that stay until it stops: looking at
+    them stopped the lights for up to 180 ms, again and again.
+
+    An in-place restart leaves the LedFx before it, frozen, as garbage. So
+    this first makes everything collectable again, and collects."""
+    gc.unfreeze()
+    gc.collect()
+    gc.freeze()
 
 
 class LedFxCore:
@@ -648,6 +664,8 @@ class LedFxCore:
             start_on_loop(self.loop, self.zeroconf.discover_wled_devices())
 
         start_on_loop(self.loop, self.integrations.activate_integrations())
+
+        freeze_what_stays()
 
         if self.ci_testing:
             # Frozen/Docker jobs must load and exercise the shipped extension.
