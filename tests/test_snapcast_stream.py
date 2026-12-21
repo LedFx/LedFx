@@ -442,6 +442,28 @@ class TestSnapcastStream:
         assert len(server.hellos) == 2
         assert len(recorder.loud()) >= 20
 
+    @pytest.mark.parametrize("turns", range(5))
+    def test_receiving_can_be_cancelled_as_data_comes(self, turns: int) -> None:
+        """Else a connection whose playback failed stays open, in silence."""
+        stream = SnapcastAudioStream({"host": "x"}, lambda *a: None)
+        stream._active = True
+        settings = protocol.encode_json({"bufferMs": BUFFER_MS})
+
+        async def cancel_as_data_comes() -> bool:
+            reader = asyncio.StreamReader()
+            receiving = asyncio.create_task(stream._receive(reader))
+            await asyncio.sleep(0.01)
+            reader.feed_data(
+                protocol.encode_message(MessageType.SERVER_SETTINGS, settings)
+            )
+            for _ in range(turns):
+                await asyncio.sleep(0)
+            receiving.cancel()
+            await asyncio.wait([receiving], timeout=1)
+            return receiving.cancelled()
+
+        assert asyncio.run(cancel_as_data_comes())
+
     def test_silence_goes_on_while_the_server_is_gone(self) -> None:
         """Between connections too, so effects fade out."""
         with FakeSnapserver("pcm", wav_header(), [], drop_connection=True) as server:
