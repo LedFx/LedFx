@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import threading
 import time
@@ -87,6 +88,11 @@ class LogEndpoint(RestEndpoint):
         return await self.logwebsocket.handle(request)
 
 
+def _to_json(fields: dict[str, object]) -> str:
+    """A library can log a field that JSON has no type for: send its str()."""
+    return json.dumps(fields, default=str)
+
+
 class LogWebsocket:
     """Sends the log to each client, on a websocket and with tasks of its own."""
 
@@ -130,7 +136,7 @@ class LogWebsocket:
             try:
                 while True:
                     record = await records.get()
-                    await socket.send_json(record.__dict__)
+                    await socket.send_json(record.__dict__, dumps=_to_json)
             except ConnectionResetError:
                 _LOGGER.info("Logging connection reset")
             except Exception:

@@ -97,6 +97,22 @@ async def test_clients_that_open_at_the_same_moment_all_get_lines_and_the_close(
     assert [close.data for close in closed] == [WSCloseCode.SERVICE_RESTART] * 2
 
 
+async def test_a_record_that_json_cannot_hold_does_not_end_the_log() -> None:
+    """A library can log a field of any type (logging's extra=)."""
+    core = make_core()
+    record = logging.LogRecord(
+        "a.library", logging.INFO, __file__, 1, "odd field", None, None
+    )
+    record.connection = object()
+    async with serve_log(core) as served:
+        client = await served.connect()
+        core.log_queue.handle(record)
+        assert await next_line(client) == "odd field"
+
+        write_log(core, "still here")
+        assert await next_line(client) == "still here"
+
+
 @pytest.mark.parametrize("text", ["not JSON", "0", "{}", ""])
 async def test_what_a_client_sends_is_ignored(
     text: str, caplog: pytest.LogCaptureFixture

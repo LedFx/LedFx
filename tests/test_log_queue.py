@@ -85,6 +85,7 @@ async def test_a_reader_can_leave_while_it_waits_for_a_record() -> None:
     reading.cancel()
     await asyncio.gather(reading, return_exceptions=True)
     assert reading.cancelled()
+    assert log_queue._readers == set(), "its queue would be filled for ever"
 
     log_queue.handle(_record("nobody reads"))
     with log_queue.reader() as records:
