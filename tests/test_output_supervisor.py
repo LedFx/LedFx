@@ -632,6 +632,29 @@ async def test_an_open_is_not_interrupted_for_the_one_before_it() -> None:
     assert supervisor.output is device.opened[1]
 
 
+@pytest.mark.parametrize(
+    ("change", "opens"),
+    [
+        pytest.param(OutputSupervisor.unwant, 0, id="unwanted"),
+        pytest.param(OutputSupervisor.config_changed, 1, id="config changed"),
+    ],
+)
+async def test_an_open_out_of_date_before_it_starts_does_not_connect(
+    change: Callable[[OutputSupervisor[FakeOutput]], None], opens: int
+) -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    # One round of the loop starts the supervisor's task. In the next it
+    # begins the open, which lets the loop run before it asks the device.
+    for _ in range(2):
+        await asyncio.sleep(0)
+    assert device.open_times == []
+    change(supervisor)
+    await settle(supervisor)
+    assert len(device.open_times) == opens
+
+
 async def test_unwant_stops_retrying_and_want_starts_afresh() -> None:
     device = FakeDevice()
     device.open_errors = [OutputNotReady("refused")]
