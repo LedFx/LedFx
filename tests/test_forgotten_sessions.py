@@ -403,9 +403,7 @@ async def test_a_twinkly_another_app_took_over_is_left_to_it(
         await wait_until(lambda: twinkly.mode_reads > 1)
         take_over(twinkly)
         await ask_uptime_often(twinkly)
-        twinkly.is_reachable = False
-        await asyncio.sleep(MANY_CHECKS_S)
-        twinkly.is_reachable = True
+        await miss_a_few_questions(twinkly)
         await ask_uptime_often(twinkly)
         assert twinkly.modes_asked.count("rt") == 1
 
@@ -448,6 +446,26 @@ async def test_a_twinkly_that_started_as_ledfx_opened_it_has_not_restarted(
     assert await ask_for_real_time(ctrl, started_at) is GIVEN_AWAY
 
 
+async def test_a_twinkly_whose_clock_runs_slow_has_not_restarted(
+    twinkly: FakeTwinkly,
+) -> None:
+    """It lost 5 seconds in the 10,000 since LedFx opened it."""
+    ctrl = await asyncio.to_thread(start_real_time, "127.0.0.1")
+    twinkly.end_the_token()
+    started_at = time.monotonic() - 10_000
+    twinkly.booted_at = started_at + 5
+    assert await ask_for_real_time(ctrl, started_at) is GIVEN_AWAY
+
+
+async def miss_a_few_questions(twinkly: FakeTwinkly) -> None:
+    """Be out of reach for more than two questions. aiohttp may send each
+    twice."""
+    twinkly.is_reachable = False
+    missed = twinkly.missed_requests
+    await wait_until(lambda: twinkly.missed_requests > missed + 5)
+    twinkly.is_reachable = True
+
+
 async def ask_uptime_often(twinkly: FakeTwinkly) -> None:
     """Wait for a few answers that do not say "real-time mode": the uptime
     is asked for after each."""
@@ -463,8 +481,7 @@ async def test_a_twinkly_that_missed_its_frames_is_started_again(
         await wait_until(lambda: twinkly.mode_reads > 1)
         twinkly.is_reachable = False
         twinkly.play_its_own_effects()
-        await asyncio.sleep(MANY_CHECKS_S)
-        twinkly.is_reachable = True
+        await miss_a_few_questions(twinkly)
         await wait_until(lambda: twinkly.modes_asked.count("rt") == 2)
 
 
@@ -493,8 +510,7 @@ async def test_a_twinkly_taken_over_while_the_network_failed_is_left_alone(
         await wait_until(lambda: twinkly.mode_reads > 1)
         twinkly.is_reachable = False
         take_over(twinkly)
-        await asyncio.sleep(MANY_CHECKS_S)
-        twinkly.is_reachable = True
+        await miss_a_few_questions(twinkly)
         await ask_uptime_often(twinkly)
         assert twinkly.modes_asked.count("rt") == 1
 

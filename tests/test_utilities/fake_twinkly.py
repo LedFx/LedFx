@@ -68,6 +68,8 @@ class FakeTwinkly:
         # Whether it answers: False for an outage of the network, or while
         # it is without power.
         self.is_reachable = True
+        # How many requests it left without an answer for that.
+        self.missed_requests = 0
         # Seconds a token lasts, as a login says.
         self.token_lasts_s = 14400
         self.booted_at = time.monotonic()
@@ -91,6 +93,7 @@ class FakeTwinkly:
                 if path in twinkly.hangs_on:
                     twinkly._closing.wait(twinkly.HANG_S)
                 if not twinkly.is_reachable:
+                    twinkly.missed_requests += 1
                     self.close_connection = True
                     return
                 token = self.headers.get("X-Auth-Token")
