@@ -1,0 +1,126 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "name": "New"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Config changes are disabled in safe mode: config.json is not valid JSON\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "name": "Hall"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Config changes are disabled in safe mode: config.json is not valid JSON\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "action": "add_virtual",
+        "virtual_id": "mirror"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Config changes are disabled in safe mode: config.json is not valid JSON\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "action": "remove_virtual",
+        "virtual_id": "dj bird"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Config changes are disabled in safe mode: config.json is not valid JSON\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/venues/stage",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Config changes are disabled in safe mode: config.json is not valid JSON\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/ghost",
+      {
+        "name": "Hall"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Config changes are disabled in safe mode: config.json is not valid JSON\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/venues/ghost",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Config changes are disabled in safe mode: config.json is not valid JSON\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "POST",
+      "/api/venues/stage/override",
+      {
+        "pad_index": 0
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override activated (pad 0) on venue 'stage'\"}}"
+  },
+  {
+    "overrides": {
+      "dj bird": "#ff0000"
+    }
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/venues/stage/override",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override cleared on venue 'stage'\"}}"
+  },
+  {
+    "overrides": {}
+  }
+]

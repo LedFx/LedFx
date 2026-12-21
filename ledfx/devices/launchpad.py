@@ -62,7 +62,7 @@ class FoundLaunchpad(TypedDict):
 
 def attached_launchpad() -> LaunchpadModel | None:
     """The first Launchpad whose MIDI ports are present, without opening
-    them."""
+    them. Blocks: run it off the loop."""
     probe = launchpad.LaunchpadBase()
     for model in launchpads:
         _LOGGER.info(
@@ -96,13 +96,18 @@ def open_launchpad() -> LaunchpadModel:
         )
         if not probe.Check(model.number, model.search):
             continue
-        if not model.pad.Open(model.number, model.search):
-            _LOGGER.error(" - %s: ERROR", model.name)
-            raise OutputNotReady(f"{model.name} did not open")
-        _LOGGER.info(" - %s: OK", model.name)
-        if not model.pad.supported:
+        try:
+            if not model.pad.Open(model.number, model.search):
+                _LOGGER.error(" - %s: ERROR", model.name)
+                raise OutputNotReady(f"{model.name} did not open")
+            _LOGGER.info(" - %s: OK", model.name)
+            if not model.pad.supported:
+                raise OutputUnsupported(f"{model.name} is not supported")
+        except Exception:
+            # Open opens the output port, then the input, then sets a mode:
+            # whichever failed, let go of what did open.
             model.pad.Close()
-            raise OutputUnsupported(f"{model.name} is not supported")
+            raise
         _LOGGER.info(
             "Launchpad %s device class: %s",
             model.name,
@@ -127,13 +132,16 @@ class LaunchpadOutput:
             raise OutputLost(f"Error in Launchpad {self.model.name} flush")
 
     def close(self) -> None:
-        """Blank the pads, then close the MIDI ports."""
+        """Blank the pads, then close the MIDI ports, even if blanking
+        fails. Blocks: run it off the loop."""
         config = self.device.config
-        self.model.pad.flush(
-            np.zeros((self.pixel_count, 3)), config.alpha_options, config.diag
-        )
-        _LOGGER.info("Closing Launchpad")
-        self.model.pad.Close()
+        try:
+            self.model.pad.flush(
+                np.zeros((self.pixel_count, 3)), config.alpha_options, config.diag
+            )
+        finally:
+            _LOGGER.info("Closing Launchpad")
+            self.model.pad.Close()
 
 
 class LaunchpadDevice(Device[LaunchpadOutput]):
@@ -179,8 +187,9 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
 
     @override
     async def _disconnect(self, output: LaunchpadOutput) -> None:
+        """Blank and close the Launchpad, off the loop: MIDI blocks."""
         _LOGGER.info("Deactivating Launchpad")
-        output.close()
+        await self._run_blocking(output.close)
 
     @override
     async def find_sub_virtuals(self) -> list[SubVirtual]:
@@ -188,7 +197,8 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
         _LOGGER.info("Doing post creation things")
         if not self.config.create_segments:
             return []
-        model = attached_launchpad()
+        # Off the loop: listing the MIDI ports blocks.
+        model = await self._run_blocking(attached_launchpad)
         if model is None:
             _LOGGER.warning("No Launchpad available, not creating segments")
             return []

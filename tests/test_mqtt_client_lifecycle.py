@@ -80,6 +80,7 @@ class RecordingClient(mqtt.Client):
         super().__init__(callback_api_version)
         self.calls: list[str] = []
         self.published: list[str] = []
+        self.reported_a_connection = False
         self.stopped_on_thread: int | None = None
         self.stopped_on_a_daemon_thread: bool | None = None
         self.stopped = threading.Event()
@@ -92,6 +93,10 @@ class RecordingClient(mqtt.Client):
     @override
     def socket(self) -> "SocketLike | None":
         return self.socket_opened_meanwhile
+
+    @override
+    def is_connected(self) -> bool:
+        return self.reported_a_connection
 
     @override
     def connect_async(
@@ -294,6 +299,7 @@ def _report_connection(integration: MQTT_HASS | MQTT, client: RecordingClient) -
     """Call the on_connect that connect() gave the client, as paho's network
     thread does."""
     assert client.on_connect == integration._mqtt.on_connect
+    client.reported_a_connection = True
     integration._mqtt.on_connect(client, None, NEW_SESSION, ACCEPTED, None)
 
 

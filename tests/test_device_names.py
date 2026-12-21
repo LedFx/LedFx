@@ -20,6 +20,7 @@ from ledfx.errors import Conflict, Invalid, SafeMode
 from ledfx.virtuals import MAX_ID_LENGTH
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_wled_http import http_answered_by
 from tests.test_utilities.virtuals_core import (
     enter_safe_mode,
     install_virtuals,
@@ -171,7 +172,7 @@ async def test_a_found_wled_takes_the_first_free_name(core: MagicMock) -> None:
     lose the device."""
     await core.devices.add_new_device("dummy", {"name": "Kitchen", "pixel_count": 5})
     with (
-        patch("ledfx.utils.requests.get", side_effect=kitchen_reply),
+        patch("ledfx.utils.WLED._http", http_answered_by(kitchen_reply)),
         patch("ledfx.devices.context.look_up", side_effect=resolve_as_given),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
     ):
@@ -184,7 +185,7 @@ async def test_a_wled_named_by_the_user_is_refused_a_name_in_use(
     core: MagicMock,
 ) -> None:
     with (
-        patch("ledfx.utils.requests.get", side_effect=kitchen_reply),
+        patch("ledfx.utils.WLED._http", http_answered_by(kitchen_reply)),
         patch("ledfx.devices.context.look_up", side_effect=resolve_as_given),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
         pytest.raises(Conflict, match='"Desk" already exists'),
@@ -234,7 +235,7 @@ async def test_a_wled_without_a_name_is_named_by_its_mac(
     """As one that still has WLED's default name. The bundled UI posts the
     name the WLED reports."""
     with (
-        patch("ledfx.utils.requests.get", side_effect=reply),
+        patch("ledfx.utils.WLED._http", http_answered_by(reply)),
         patch("ledfx.devices.context.look_up", side_effect=resolve_as_given),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
     ):
@@ -248,7 +249,7 @@ async def test_a_wled_without_a_name_keeps_the_name_it_was_posted_under(
     core: MagicMock,
 ) -> None:
     with (
-        patch("ledfx.utils.requests.get", side_effect=null_named_reply),
+        patch("ledfx.utils.WLED._http", http_answered_by(null_named_reply)),
         patch("ledfx.devices.context.look_up", side_effect=resolve_as_given),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
     ):
@@ -276,7 +277,7 @@ async def test_a_wled_posted_under_the_name_it_reports_is_numbered(
     reports (AddWledDialog). LedFx picked that name, not the user, so a
     second "WLED" is numbered, not refused."""
     with (
-        patch("ledfx.utils.requests.get", side_effect=default_named_reply),
+        patch("ledfx.utils.WLED._http", http_answered_by(default_named_reply)),
         patch("ledfx.devices.context.look_up", side_effect=resolve_as_given),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
     ):

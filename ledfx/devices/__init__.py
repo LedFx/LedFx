@@ -68,6 +68,7 @@ from ledfx.names import (
     is_blank,
     is_same_name,
 )
+from ledfx.trouble import Trouble
 from ledfx.utils import (
     AVAILABLE_FPS,
     GAP,
@@ -269,6 +270,7 @@ class Device(BaseRegistry, Generic[OutputT]):
             context.loop,
             OutputHooks(
                 device_name=self._name_for_log,
+                address=self._address_for_people,
                 open_output=self._open_output,
                 close_output=self._disconnect,
                 online_changed=self._announce_online_state,
@@ -405,6 +407,12 @@ class Device(BaseRegistry, Generic[OutputT]):
     def pixel_count(self) -> int:
         return int(getattr(self.config, "pixel_count"))  # noqa: B009 - declared by subclasses
 
+    @property
+    def address(self) -> str | None:
+        """Where the device is, for people to read: a host, a serial port or
+        the universes it listens to. None when there is nothing to tell."""
+        return None
+
     @final
     def is_active(self) -> bool:
         """Whether output is wanted (activate), whether or not it has
@@ -528,7 +536,7 @@ class Device(BaseRegistry, Generic[OutputT]):
                 try:
                     output.send(data)
                 except OutputLost as error:
-                    self._supervisor.report_lost(output, str(error))
+                    self._supervisor.report_lost(output, str(error), told=error.told)
 
     async def wait_until_output_settles(self, timeout: float) -> bool:
         """Wait, at most timeout seconds, until the output has done what
@@ -554,18 +562,23 @@ class Device(BaseRegistry, Generic[OutputT]):
         """Stop the device's output, then drain its background work, before
         the core stops its executor. Loop only.
 
-        Subclasses override the two steps, not this method, so the order
+        Subclasses override the steps, not this method, so the order
         holds for every device and no override has to chain to super()."""
+        self._shutdown_begins()
         await self._stop_output()
         await self._drain()
 
     @final
     async def _stop_output(self) -> None:
         """Stop wanting output, and wait for the supervisor to close it.
-        Called first by async_shutdown. Loop only."""
+        Called by async_shutdown after _shutdown_begins. Loop only."""
         await self._supervisor.shutdown(self.OUTPUT_CLOSE_TIMEOUT_S)
 
     # Implemented by each device (see the class docstring).
+
+    def _shutdown_begins(self) -> None:
+        """Called by async_shutdown before anything else, for a device that
+        limits how long its shutdown takes. Loop only."""
 
     async def _prepare(self, preparation: Preparation) -> None:
         """Probe the device before its first connect, and again after
@@ -694,6 +707,9 @@ class Device(BaseRegistry, Generic[OutputT]):
     def _name_for_log(self) -> str:
         return self.name
 
+    def _address_for_people(self) -> str | None:
+        return self.address
+
     def _announce_online_state(self) -> None:
         """Tell the frontend the device's online state may have changed."""
         self._context.events.fire_event(DevicesUpdatedEvent(self.id))
@@ -768,6 +784,14 @@ class Device(BaseRegistry, Generic[OutputT]):
         resolved, since it last failed. Never waits for a frame being
         sent."""
         return self._supervisor.online
+
+    @property
+    @final
+    def trouble(self) -> Trouble | None:
+        """Why the device is offline, in a sentence for people, and since
+        when; None exactly while it is online. Never waits for a frame
+        being sent."""
+        return self._supervisor.trouble
 
     @cached_property
     def virtuals(self):
@@ -973,7 +997,9 @@ class AddressLookupDevice(Device[OutputT]):
             attempt = OpenAttempt(self._supervisor.config_ticket())
             destination = self.destination
         if destination is None:
-            raise OutputNotReady("its address did not resolve")
+            raise OutputNotReady(
+                "its address did not resolve", told="Its address could not be found"
+            )
         try:
             await self._prepare_at_once(destination, attempt)
         except OutputNotReady:
@@ -1005,7 +1031,7 @@ class AddressLookupDevice(Device[OutputT]):
         """A refresh did not find the address. The caller holds
         device_lock."""
         _LOGGER.warning("Device %s: %s", self.name, error)
-        self._supervisor.report_lookup(found=False)
+        self._supervisor.report_lookup(found=False, told=error.told)
 
     @final
     @override
@@ -1088,7 +1114,7 @@ class AddressLookupDevice(Device[OutputT]):
         """Open the output when _address is None: no lookup is needed (E1.31
         multicast). By default there is no output without an address.
         Loop only."""
-        raise OutputUnsupported("no address is configured")
+        raise OutputUnsupported("no address is configured", told="No address is set")
 
 
 @BaseRegistry.no_registration
@@ -1102,6 +1128,11 @@ class NetworkedDevice(AddressLookupDevice[OutputT]):
         )
 
     config = TypedConfig(Config)
+
+    @property
+    @override
+    def address(self) -> str:
+        return self.config.ip_address
 
     @override
     def _address(self) -> Host:
@@ -1203,13 +1234,20 @@ class SerialDevice(Device[OutputT]):
 
     config = TypedConfig(Config)
 
+    @property
+    @override
+    def address(self) -> str | None:
+        return self.config.com_port or None
+
     @override
     async def _connect(self, attempt: OpenAttempt) -> OutputT:
         with self.device_lock:
             com_port = self.config.com_port
             baudrate = self.config.baudrate
         if not com_port:
-            raise OutputUnsupported("no serial port is selected")
+            raise OutputUnsupported(
+                "no serial port is selected", told="No serial port is chosen"
+            )
         try:
             port = await self._run_blocking(
                 open_serial_port, com_port, baudrate, discard=close_serial_port
@@ -1217,7 +1255,8 @@ class SerialDevice(Device[OutputT]):
         except serial.SerialException as error:
             raise OutputNotReady(
                 f"Serial error on {com_port}: {error}. Please ensure your device "
-                "is connected, functioning and the correct COM port is selected."
+                "is connected, functioning and the correct COM port is selected.",
+                told="The serial port could not be opened. Is the device plugged in?",
             ) from error
         return self._make_output(port)
 

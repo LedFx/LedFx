@@ -357,6 +357,8 @@ class Effect(BaseRegistry):
     _config = None
     _active = False
     _virtual: "Virtual | None" = None
+    # It only runs: the virtual's stored effect is another one, or none.
+    runs_unstored: bool = False
 
     # Basic effect properties that can be applied to all effects
     class Config(PluginConfig):

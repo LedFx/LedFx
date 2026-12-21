@@ -731,6 +731,18 @@ class ImageCacheConfig(LedFxModel):
     max_items: int = 500
 
 
+class MigrationReportFile(LedFxModel):
+    """The report of the migration that this config went through
+    (ledfx.configuration.migration_report)."""
+
+    file: str
+    from_version: int
+    to_version: int
+    created: str
+    # The user has seen it. The file stays: each browser needs it once.
+    acknowledged: bool = False
+
+
 class LedFxConfig(LedFxModel):
     """The persisted config.json (minus schema_version/configuration_version)."""
 
@@ -788,9 +800,9 @@ class LedFxConfig(LedFxModel):
     integrations: list[IntegrationEntry] = Field(
         list[IntegrationEntry](), json_schema_extra=_legacy_type("array", [])
     )
-    transmission_mode: Literal["compressed", "uncompressed"] = Field(
-        "compressed", json_schema_extra={X_RESTART: True}
-    )
+    # No restart: PreviewSampler._encode (ledfx/preview.py) reads it for every
+    # visualisation frame.
+    transmission_mode: Literal["compressed", "uncompressed"] = "compressed"
     visualisation_fps: int = Field(30, ge=1, le=60)
     visualisation_maxlen: int = Field(81, ge=5, le=65536)
     global_transitions: bool = Field(
@@ -845,6 +857,9 @@ class LedFxConfig(LedFxModel):
     )
     image_cache: ImageCacheConfig = Field(
         ImageCacheConfig(), json_schema_extra={X_LEGACY: {"omit": True}}
+    )
+    migration_report: MigrationReportFile | None = Field(
+        None, json_schema_extra={X_LEGACY: {"omit": True}}
     )
 
 
