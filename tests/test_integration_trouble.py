@@ -3,6 +3,7 @@
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -37,6 +38,16 @@ both_kinds = pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass"])
 @pytest.fixture(autouse=True)
 def no_lookup_of_this_machines_address(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+
+
+@pytest.fixture(autouse=True)
+def paho_connects_again_soon(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its own wait is a second, also when it is told to stop meanwhile."""
+
+    def wait(client: mqtt.Client) -> None:
+        time.sleep(0.1)
+
+    monkeypatch.setattr(mqtt.Client, "_reconnect_wait", wait)
 
 
 def _integration(kind: str, port: int = 1, host: str = "127.0.0.1") -> Integration:
