@@ -1,4 +1,4 @@
-"""WS281x and SK6812 strips on the data pin (MOSI) of an SPI bus, written
+"""WS2812B and SK6812 RGBW strips on the data pin (MOSI) of an SPI bus, written
 through Linux's spidev driver. Works on a Raspberry Pi 5, whose pins the
 rpi_ws281x library can't drive.
 
@@ -39,6 +39,8 @@ from ledfx.devices.utils.rgbw_conversion import (
 _LOGGER = logging.getLogger(__name__)
 
 try:
+    import fcntl
+
     import spidev
 
     spidev_installed = True
@@ -64,12 +66,14 @@ class StripTiming:
 # 0 is high for 310 ns and low for 930 ns, 1 the other way round. The
 # WS2812B's data sheet allows 250-550 and 700-1000 ns for a 0, 650-950 and
 # 300-600 ns for a 1. Asking for 3.2 MHz gives 3.125 MHz on a Pi 5: a 1 is
-# then high for 960 ns.
+# then high for 960 ns. That is also too long, by their data sheets, for the
+# first WS2812 (850 ns at most) and for an SK6812 without white LEDs (750 ns).
 WS2812B = StripTiming(clock_hz=3_230_000, zero=0b1000, one=0b1110)
-# 0 is high for 330 ns and low for 980 ns, 1 is high and low for 660 ns. The
-# SK6812's data sheet allows 150-450 and 750-1050 ns for a 0, 450-750 ns for
-# both halves of a 1; a newer one wants a 1 high for at least 650 ns.
-SK6812 = StripTiming(clock_hz=3_050_000, zero=0b1000, one=0b1100)
+# For the SK6812 with white LEDs (RGBW). 0 is high for 330 ns and low for 980
+# ns, 1 is high and low for 660 ns. Its data sheet allows 150-450 and 750-1050
+# ns for a 0, 450-750 ns for both halves of a 1; a newer one wants a 1 high for
+# at least 650 ns.
+SK6812_RGBW = StripTiming(clock_hz=3_050_000, zero=0b1000, one=0b1100)
 
 # How long the wire is low after a frame. The data sheets ask for 50 or 280
 # us (WS2812B), and 80 or 200 us (SK6812).
@@ -82,10 +86,17 @@ SPI_DEVICE = 0
 # The most bytes the kernel sends without a pause, and its default.
 LARGEST_WRITE_FILE = Path("/sys/module/spidev/parameters/bufsiz")
 DEFAULT_LARGEST_WRITE = 4096
+# What the docs say to raise it to.
+RAISED_LARGEST_WRITE = 32768
+# The spidev package sends no more than this at once, whatever the kernel
+# allows.
+LARGEST_SPIDEV_WRITE = 65535
 
 
 class SpiPort(Protocol):
     """What is used of an open spidev.SpiDev."""
+
+    def fileno(self) -> int: ...
 
     def writebytes2(self, values: NDArray[np.uint8], /) -> None: ...
 
@@ -93,10 +104,14 @@ class SpiPort(Protocol):
 
 
 def open_spi(bus: int, clock_hz: int) -> SpiPort:
-    """Open the SPI bus. Blocks: run it off the loop."""
+    """Open the SPI bus, and hold it until it is closed: raises
+    BlockingIOError while another strip holds it. Blocks: run it off the
+    loop."""
     spi = spidev.SpiDev()
     try:
         spi.open(bus, SPI_DEVICE)
+        # Linux lets any number of programs open a bus.
+        fcntl.flock(spi.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         spi.mode = 0
         spi.max_speed_hz = clock_hz
     except OSError:
@@ -111,12 +126,13 @@ def close_spi(spi: SpiPort) -> None:
 
 
 def largest_write() -> int:
-    """The most bytes the kernel sends without a pause. Blocks: run it off
-    the loop."""
+    """The most bytes that go out without a pause. Blocks: run it off the
+    loop."""
     try:
-        return int(LARGEST_WRITE_FILE.read_text(encoding="ascii"))
+        kernel_limit = int(LARGEST_WRITE_FILE.read_text(encoding="ascii"))
     except (OSError, ValueError):
         return DEFAULT_LARGEST_WRITE
+    return min(kernel_limit, LARGEST_SPIDEV_WRITE)
 
 
 def spi_patterns(timing: StripTiming) -> NDArray[np.uint8]:
@@ -146,7 +162,8 @@ class SpiStripOutput:
         sent = np.concatenate([self.patterns[colours].ravel(), self.reset])
         try:
             self.spi.writebytes2(sent)
-        except OSError as error:
+        except (OSError, SystemError) as error:
+            # spidev raises SystemError when only part of the frame went out.
             raise OutputLost(str(error)) from error
 
     def close(self) -> None:
@@ -154,7 +171,7 @@ class SpiStripOutput:
 
 
 class SPI_WS281X(Device[SpiStripOutput]):
-    """WS281x and SK6812 strips over SPI, for any Raspberry Pi"""
+    """WS2812B and SK6812 RGBW strips over SPI, for any Raspberry Pi"""
 
     NAME = "Raspberry Pi SPI (WS281x)"
 
@@ -208,7 +225,7 @@ class SPI_WS281X(Device[SpiStripOutput]):
             config = self.config
             address = self.address
         output_mode = OutputMode(config.color_order, config.white_mode)
-        timing = WS2812B if config.white_mode == "None" else SK6812
+        timing = WS2812B if config.white_mode == "None" else SK6812_RGBW
         limit = await self._run_blocking(largest_write)
         try:
             spi = await self._run_blocking(
@@ -229,6 +246,11 @@ class SPI_WS281X(Device[SpiStripOutput]):
                 f"no permission to open {address}",
                 told="LedFx may not use SPI. Add the user it runs as to the group spi, log that user in again and restart LedFx",
             ) from error
+        except BlockingIOError as error:
+            raise OutputNotReady(
+                f"another strip holds {address}",
+                told="Another strip already uses this SPI bus. Put this one on the other bus, or remove the other strip",
+            ) from error
         except OSError as error:
             raise OutputNotReady(
                 f"{address} could not be opened: {error}",
@@ -236,13 +258,19 @@ class SPI_WS281X(Device[SpiStripOutput]):
             ) from error
         bytes_per_led = output_mode.channels_per_pixel * SPI_BYTES_PER_COLOUR
         if config.pixel_count * bytes_per_led > limit:
+            advice = ""
+            if limit < RAISED_LARGEST_WRITE:
+                advice = (
+                    f". For up to {RAISED_LARGEST_WRITE // bytes_per_led} LEDs on a "
+                    f"Raspberry Pi, add spidev.bufsiz={RAISED_LARGEST_WRITE} to the "
+                    "line in /boot/firmware/cmdline.txt and restart it"
+                )
             _LOGGER.warning(
-                "Device %s: Linux sends %s LEDs over SPI without a pause, and "
-                "this strip has %s: the LEDs after that may flicker. On a "
-                "Raspberry Pi, add spidev.bufsiz=32768 to the line in "
-                "/boot/firmware/cmdline.txt and restart it",
+                "Device %s: %s LEDs go out over SPI without a pause, and this "
+                "strip has %s: the LEDs after that may flicker%s",
                 self.name,
                 limit // bytes_per_led,
                 config.pixel_count,
+                advice,
             )
         return SpiStripOutput(spi, output_mode, timing)

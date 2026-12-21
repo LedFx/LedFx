@@ -24,6 +24,9 @@ from tests.test_utilities.device_output import settle, use_fast_retries
 # the speeds the models before it run at.
 PI_5_HZ = 200e6
 BUS_CLOCKS_HZ = [PI_5_HZ, 250e6, 400e6, 500e6]
+# fcntl's, which Windows does not have.
+LOCK_EX = 2
+LOCK_NB = 4
 
 
 @dataclass(frozen=True)
@@ -96,7 +99,12 @@ class SpiRecord:
         self.frames: list[bytes] = []
         # Raised by each open, and each write, if set.
         self.open_error: OSError | None = None
-        self.write_error: OSError | None = None
+        self.write_error: OSError | SystemError | None = None
+        # The buses that are locked.
+        self.held: set[int] = set()
+        # Each open waits for this.
+        self.may_open = threading.Event()
+        self.may_open.set()
 
 
 class FakeSpiDev:
@@ -105,12 +113,28 @@ class FakeSpiDev:
     def __init__(self, record: SpiRecord) -> None:
         self.record = record
         self.mode = 3
+        self.bus = -1
+        self.holds_bus = False
 
     def open(self, bus: int, device: int) -> None:
         if self.record.open_error is not None:
             raise self.record.open_error
         self.record.opened_on.append(threading.current_thread())
+        self.record.may_open.wait(timeout=5)
         self.record.events.append(f"open {bus}.{device}")
+        self.bus = bus
+
+    def fileno(self) -> "FakeSpiDev":
+        """Itself, for flock to lock."""
+        return self
+
+    def flock(self, operation: int) -> None:
+        """Stands in for fcntl.flock."""
+        assert operation == LOCK_EX | LOCK_NB
+        if self.bus in self.record.held:
+            raise BlockingIOError
+        self.record.held.add(self.bus)
+        self.holds_bus = True
 
     @property
     def max_speed_hz(self) -> int:
@@ -131,6 +155,9 @@ class FakeSpiDev:
 
     def close(self) -> None:
         self.record.events.append("close")
+        if self.holds_bus:
+            self.record.held.remove(self.bus)
+            self.holds_bus = False
 
 
 @contextmanager
@@ -139,10 +166,14 @@ def an_spi_bus(largest_write: Path | None = None) -> Iterator[SpiRecord]:
     (Windows, macOS). The kernel's limit is read from largest_write."""
     record = SpiRecord()
     fake = SimpleNamespace(SpiDev=lambda: FakeSpiDev(record))
+    fake_fcntl = SimpleNamespace(
+        LOCK_EX=LOCK_EX, LOCK_NB=LOCK_NB, flock=FakeSpiDev.flock
+    )
     limit_file = Path("/nonexistent/bufsiz") if largest_write is None else largest_write
     with (
         patch("ledfx.devices.spi_ws281x.spidev_installed", True),
         patch("ledfx.devices.spi_ws281x.spidev", fake, create=True),
+        patch("ledfx.devices.spi_ws281x.fcntl", fake_fcntl, create=True),
         patch("ledfx.devices.spi_ws281x.LARGEST_WRITE_FILE", limit_file),
     ):
         yield record
@@ -245,6 +276,22 @@ async def test_another_bus_is_opened_once_the_old_one_is_closed() -> None:
         await device.async_shutdown()
 
 
+async def test_a_bus_that_opens_while_ledfx_stops_is_closed() -> None:
+    with an_spi_bus() as record:
+        record.may_open.clear()
+        device = strip()
+        device.activate()
+        async with asyncio.timeout(2):
+            while not record.opened_on:
+                await asyncio.sleep(0.01)
+        # As the core does when it stops, with a bus still being opened.
+        for task in asyncio.all_tasks() - {asyncio.current_task()}:
+            task.cancel()
+        record.may_open.set()
+        await wait_for_event(record, "close")
+        assert record.events == ["open 0.0", "close"]
+
+
 @pytest.mark.parametrize(
     ("error", "bus", "says"),
     [
@@ -268,6 +315,27 @@ async def test_a_bus_that_does_not_open_says_what_to_do(
         # Nothing stays open.
         assert record.events == ["close"]
         await device.async_shutdown()
+
+
+async def test_a_second_strip_waits_until_the_bus_is_free(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_fast_retries(monkeypatch)
+    with an_spi_bus() as record:
+        first, second = strip(name="first"), strip(name="second")
+        first.activate()
+        await settle(first)
+        second.activate()
+        await settle(second)
+        assert first.online and not second.online
+        assert second.trouble is not None
+        assert "already uses this SPI bus" in second.trouble.reason
+        await first.async_shutdown()
+        async with asyncio.timeout(2):
+            while not second.online:
+                await asyncio.sleep(0.01)
+        await second.async_shutdown()
+        assert record.held == set()
 
 
 @pytest.mark.parametrize(
@@ -304,15 +372,23 @@ async def test_a_strip_works_once_spi_is_turned_on(
         await device.async_shutdown()
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        OSError("SPI transfer failed"),
+        # What spidev raises after a write that sent part of the frame.
+        SystemError("returned NULL without setting an exception"),
+    ],
+)
 async def test_a_bus_that_stops_taking_frames_is_opened_again(
-    monkeypatch: pytest.MonkeyPatch,
+    error: OSError | SystemError, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     use_fast_retries(monkeypatch)
     with an_spi_bus() as record:
         device = strip()
         device.activate()
         await settle(device)
-        record.write_error = OSError("SPI transfer failed")
+        record.write_error = error
         device.flush(np.zeros((2, 3)))
         assert device.trouble is not None
         assert device.trouble.reason == "The connection to /dev/spidev0.0 was lost"
@@ -332,13 +408,20 @@ async def wait_for_event(record: SpiRecord, event: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("limit", "white_mode", "leds"),
-    [(None, "None", 341), (None, "Accurate", 256), ("32768\n", "None", 2730)],
+    ("limit", "white_mode", "leds", "can_be_raised"),
+    [
+        (None, "None", 341, True),
+        (None, "Accurate", 256, True),
+        ("32768\n", "None", 2730, False),
+        # spidev itself pauses after 65535 bytes.
+        ("1000000\n", "None", 5461, False),
+    ],
 )
 async def test_a_strip_too_long_for_one_write_is_warned_about(
     limit: str | None,
     white_mode: str,
     leds: int,
+    can_be_raised: bool,
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -354,6 +437,7 @@ async def test_a_strip_too_long_for_one_write_is_warned_about(
         device.update_config({"pixel_count": leds + 1})
         await settle(device)
         [warning] = caplog.messages
-        assert f"sends {leds} LEDs" in warning and "spidev.bufsiz" in warning
+        assert f"{leds} LEDs go out" in warning
+        assert ("spidev.bufsiz" in warning) == can_be_raised
         assert device.online
         await device.async_shutdown()

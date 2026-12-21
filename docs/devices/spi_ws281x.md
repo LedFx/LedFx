@@ -1,9 +1,15 @@
 # Raspberry Pi SPI Device
 
-The **Raspberry Pi SPI (WS281x)** device drives a WS2812B or SK6812 strip
-that is wired straight to a Raspberry Pi. It works on every model, and is the
-one to use on a Raspberry Pi 5: the **Raspberry Pi (WS281x)** device, which
-uses the `rpi_ws281x` library, supports only the models before it.
+The **Raspberry Pi SPI (WS281x)** device drives a WS2812B strip, or an SK6812
+strip with white LEDs (RGBW), that is wired straight to a Raspberry Pi. It is
+made for every model, and is the one to use on a Raspberry Pi 5: the
+**Raspberry Pi (WS281x)** device, which uses the `rpi_ws281x` library,
+supports only the models before it.
+
+A strip without white LEDs gets the signal of a WS2812B, which also fits a
+WS2813 or WS2815. Only the SK6812 with white LEDs gets a signal of its own. An
+SK6812 without them, or a first-generation WS2812, may work, but the signal is
+outside the times in their data sheets.
 
 ## Wiring
 
@@ -39,7 +45,8 @@ wrong or flicker, put a level shifter between the two, such as a 74AHCT125.
    `core_freq=500` and `core_freq_min=500`. Without them the SPI clock
    changes with the load on the Pi, and the strip shows wrong colours. A
    Raspberry Pi 5 needs nothing.
-5. In LedFx, add a device of the type **Raspberry Pi SPI (WS281x)**.
+5. In LedFx, add a device of the type **Raspberry Pi SPI (WS281x)**. Each SPI
+   bus drives one strip: a second device on the same bus stays offline.
 
 If the device stays offline, LedFx says which of these steps is missing. After
 steps 2 and 3, restart LedFx. SPI turned on later is found by itself, within a
@@ -72,4 +79,6 @@ Linux sends at most 4096 bytes over SPI without a pause: 341 RGB LEDs, or 256
 RGBW LEDs. On a longer strip the LEDs after that can flicker, and LedFx warns
 about it in the log. To send up to 2730 RGB or 2048 RGBW LEDs, add
 `spidev.bufsiz=32768` to the end of the line in
-`/boot/firmware/cmdline.txt`, and restart the Pi.
+`/boot/firmware/cmdline.txt`, and restart the Pi. No setting helps a strip of
+more than 5461 RGB or 4095 RGBW LEDs: `spidev` never sends more than 65535
+bytes without a pause.
