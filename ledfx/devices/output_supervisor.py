@@ -27,7 +27,11 @@ own sends (report_unreachable) and the background prepare: the device
 shows online only while neither finds it unreachable (PeerCheck). An
 output opened after one was lost is published offline, and shown
 online once a frame goes through it: a device still out of reach would
-otherwise go online and offline again at every reopen. An address lookup made outside an open (a
+otherwise go online and offline again at every reopen. An output that
+connected without asking the device while the device was offline (one
+that prepares after publishing, or a reopen after a loss of a device
+with a probe) stays offline until the background prepare or probe finds
+that it answers: a frame can go through to a device that is off. An address lookup made outside an open (a
 refresh) counts only while no output is published (report_lookup):
 while one is, the frames it sends are the better evidence.
 
@@ -838,6 +842,8 @@ class OutputSupervisor(Generic[OutputT]):
             trouble_changed = False
             published_online = False
             after_a_loss = False
+            # Read before the lock: the hook is the device's.
+            probed = self._hooks.probe_period() is not None
             with self._lock:
                 self._opening = None
                 current = attempt.is_current()
@@ -846,8 +852,18 @@ class OutputSupervisor(Generic[OutputT]):
                     # Each check reports afresh about the new output.
                     self._unreachable_by.clear()
                     after_a_loss = self._lost_because is not None
-                    # After a loss, online once a frame goes through.
+                    # After a loss, online once a frame goes through, or
+                    # once the probe answers if the device has one.
                     before = self._trouble
+                    asks_in_the_background = attempt.prepares_after_publishing or (
+                        after_a_loss and probed
+                    )
+                    if before is not None and asks_in_the_background:
+                        # Connected without asking the device, which did not
+                        # answer: a frame can go through to a device that is
+                        # off. Offline until the prepare or the probe at once
+                        # finds that it answers.
+                        self._unreachable_by[PeerCheck.PROBE] = before.reason
                     self._show_published_state()
                     published_online = self._trouble is None
                     trouble_changed = self._trouble != before
@@ -913,9 +929,9 @@ class OutputSupervisor(Generic[OutputT]):
                 what = "preparing it failed"
                 told = self._told(error)
             else:
-                if failures > 0:
-                    # It answers again.
-                    self._set_reachable(PeerCheck.PROBE, unreachable_because=None)
+                # It answers: again, or for the first time since it was
+                # published offline.
+                self._set_reachable(PeerCheck.PROBE, unreachable_because=None)
                 if probe_period is None:
                     return
                 failures = 0
