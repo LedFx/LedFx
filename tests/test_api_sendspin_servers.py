@@ -24,7 +24,8 @@ class MockLedFx:
         self.config_store = fake.config_store
         self.config_dir = "/tmp/test_sendspin"
         self.audio_service = fake.audio_service
-        self.load_sendspin_servers = MagicMock()
+        self.load_sendspin_servers = fake.load_sendspin_servers
+        self.sendspin_servers = fake.sendspin_servers
 
 
 # ---------------------------------------------------------------------------
@@ -200,6 +201,18 @@ class TestPostSendspinServers:
         assert "pw" not in data["payload"]["reason"]
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
+    async def test_a_refused_url_is_not_logged(
+        self, _, caplog: pytest.LogCaptureFixture
+    ):
+        """It can hold a password."""
+        await self.client.post(
+            "/api/sendspin/servers",
+            json={"id": "bad", "server_url": "http://me:s3cret@192.0.2.7/"},
+        )
+        assert "invalid server_url" in caplog.text
+        assert "s3cret" not in caplog.text
+
+    @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_add_duplicate_server(self, _):
         """Rejects adding a server with an ID that already exists."""
         self.mock_ledfx.config.sendspin_servers["living-room"] = SendspinServerConfig(
@@ -336,6 +349,20 @@ class TestPutSendspinServer:
             "/api/sendspin/servers/living-room", json={"server_url": url + "2"}
         )
         assert (await resp.json())["status"] == "failed"
+
+    @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
+    async def test_a_refused_url_is_not_logged(
+        self, _, caplog: pytest.LogCaptureFixture
+    ):
+        """It can hold a password."""
+        servers = self.mock_ledfx.config.sendspin_servers
+        servers["living-room"] = SendspinServerConfig()
+        await self.client.put(
+            "/api/sendspin/servers/living-room",
+            json={"server_url": "http://me:s3cret@192.0.2.7/"},
+        )
+        assert "invalid server_url" in caplog.text
+        assert "s3cret" not in caplog.text
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
     async def test_update_not_found(self, _):

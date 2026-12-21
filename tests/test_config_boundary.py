@@ -78,6 +78,7 @@ OWNERS = {
     "ledfx/devices/__init__.py": "devices section (and the virtuals of a device)",
     "ledfx/scenes.py": "scenes section",
     "ledfx/venues.py": "venues section",
+    "ledfx/sendspin_servers.py": "sendspin_servers section",
     "ledfx/preset_manager.py": "user_presets section",
     "ledfx/playlists.py": "playlists section",
     "ledfx/integrations/__init__.py": "integrations section",

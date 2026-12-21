@@ -8,12 +8,6 @@ ledfx/api/origin_policy.py:core-config:1
 ledfx/api/preset_delete.py:core-config:1
 ledfx/api/presets.py:core-config:2
 ledfx/api/sendspin_discover.py:core-config:1
-ledfx/api/sendspin_server.py:config-store:2
-ledfx/api/sendspin_server.py:config-write:2
-ledfx/api/sendspin_server.py:core-config:2
-ledfx/api/sendspin_servers.py:config-store:1
-ledfx/api/sendspin_servers.py:config-write:1
-ledfx/api/sendspin_servers.py:core-config:2
 ledfx/api/virtual_presets.py:core-config:1
 ledfx/errors.py:config-store:1
 ledfx/nowplaying/service.py:config-store:1
