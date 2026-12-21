@@ -53,6 +53,13 @@ def _integration(kind: str, port: int = 1, host: str = "127.0.0.1") -> Integrati
     return MQTT_HASS(ledfx, login, False, {})
 
 
+# QLC+ serves its virtual console, so that LedFx goes on to the websocket.
+serves_console = patch(
+    "ledfx.integrations.qlc.QLCWebsocketClient.read_console",
+    AsyncMock(return_value=[]),
+)
+
+
 async def _until(condition: Callable[[], bool]) -> None:
     for _ in range(500):
         if condition():
@@ -261,6 +268,7 @@ async def test_qlc_tries_again_after_a_failure(
     integration = _integration("qlc")
     address = IPv4Address("127.0.0.1")
     with (
+        serves_console,
         patch("ledfx.integrations.qlc.look_up", AsyncMock(return_value=address)),
         patch("aiohttp.ClientSession.ws_connect", AsyncMock(side_effect=error)),
     ):
@@ -288,6 +296,7 @@ async def test_a_failure_of_an_older_activation_does_not_count(
 
     look_up = AsyncMock(side_effect=first_one_fails)
     with (
+        serves_console,
         patch("ledfx.integrations.qlc.look_up", look_up),
         patch("aiohttp.ClientSession.ws_connect", AsyncMock(return_value=AsyncMock())),
     ):
@@ -308,6 +317,7 @@ async def test_qlc_has_no_trouble_once_it_is_connected() -> None:
     address = IPv4Address("127.0.0.1")
     answers = AsyncMock(side_effect=[aiohttp.ClientError(), AsyncMock()])
     with (
+        serves_console,
         patch("ledfx.integrations.qlc.look_up", AsyncMock(return_value=address)),
         patch("ledfx.integrations.qlc.RETRY_AFTER", 0.05),
         patch("aiohttp.ClientSession.ws_connect", answers),
@@ -348,7 +358,7 @@ async def test_a_login_in_the_address_is_not_shown(
     with (
         patch("socket.create_connection", side_effect=OSError),
         patch("ledfx.integrations.qlc.look_up", localhost),
-        patch("aiohttp.ClientSession.ws_connect", AsyncMock(side_effect=refused)),
+        patch("aiohttp.ClientSession.get", side_effect=refused),
     ):
         assert await _after_connecting(integration) == f"No answer from {shown}"
         integration._show_connected(True)
