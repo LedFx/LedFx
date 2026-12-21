@@ -10769,7 +10769,7 @@
    },
    "topic": {
     "default": "",
-    "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+    "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
     "title": "Topic",
     "type": "string",
     "x-ledfx-required": true

@@ -22,6 +22,7 @@ def test_mqtt_scene_set_routes_through_scenes_activate(
     ledfx = fake_ledfx()
     ledfx.config.scenes["plain"] = Scene.model_validate({"name": "Plain"})
     ledfx.scenes = MagicMock()
+    ledfx.scenes.id_of_typed.return_value = "plain"
     integration = object.__new__(MQTT)
     integration._active = False
     integration._ledfx = ledfx
@@ -37,23 +38,52 @@ def test_mqtt_scene_set_routes_through_scenes_activate(
     assert [r.levelno for r in scene_logs] == [logging.DEBUG]
 
 
-def test_mqtt_scene_set_with_a_name_instead_of_an_id_only_warns(
-    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("sent", "started"),
+    [
+        ("scn-1", "scn-1"),
+        ("Movie Night", "scn-1"),
+        (" movie night", "scn-1"),
+        ("Kitchen", "scn-2"),  # an old config can hold both spellings
+        ("kitchen", "scn-3"),
+        ("Party", "Party"),  # an id, before the scene with this name
+    ],
+)
+def test_a_scene_starts_by_its_id_or_its_name(
+    sent: str, started: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ledfx = fake_ledfx({"scenes": {"plain": {"name": "Plain"}}})
-    ledfx.scenes = SceneManager(ledfx)
-    activate = MagicMock()
-    monkeypatch.setattr(ledfx.scenes, "activate", activate)
-    integration = object.__new__(MQTT)
-    integration._active = False
-    integration._ledfx = ledfx
-    integration._config = SimpleNamespace(topic="led")
+    integration, activate = listening_with_scenes(monkeypatch)
+    integration._handle_message(MagicMock(), mqtt_message("led/SCENE", sent.encode()))
+    activate.assert_called_once_with(started)
 
-    integration._handle_message(MagicMock(), mqtt_message("led/SCENE", b"Plain"))
+
+@pytest.mark.parametrize("sent", ["Films", "", " "])
+def test_an_unknown_scene_only_warns(
+    sent: str, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    integration, activate = listening_with_scenes(monkeypatch)
+    integration._handle_message(MagicMock(), mqtt_message("led/SCENE", sent.encode()))
 
     activate.assert_not_called()
     (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert 'Scene "Plain" does not exist' in warning.getMessage()
+    assert f'Scene "{sent}" does not exist' in warning.getMessage()
+
+
+def listening_with_scenes(monkeypatch: pytest.MonkeyPatch) -> tuple[MQTT, MagicMock]:
+    """An integration on the topic led, and its core's scenes.activate."""
+    scenes = {
+        "scn-1": {"name": "Movie Night"},
+        "scn-2": {"name": "Kitchen"},
+        "scn-3": {"name": "kitchen"},
+        "scn-4": {"name": "Party"},
+        "Party": {"name": "Dinner"},
+        "scn-5": {"name": ""},
+    }
+    ledfx = fake_ledfx({"scenes": scenes})
+    ledfx.scenes = SceneManager(ledfx)
+    activate = MagicMock()
+    monkeypatch.setattr(ledfx.scenes, "activate", activate)
+    return MQTT(ledfx, MQTT.Config(topic="led"), False, None), activate
 
 
 def test_scenes_and_virtuals_are_published_as_json() -> None:

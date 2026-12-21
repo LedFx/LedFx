@@ -143,7 +143,7 @@
         "integrations": [
           {
             "mqtt": {
-              "schema": "029db4a19878f0ce34c86355c6030ed5fac35379a83854c9899d21a4ae560f78",
+              "schema": "0ca9c2bd3404a235fc327ef6a8d8e9809091407e0dfdad80258732adb208bd62",
               "id": "mqtt",
               "name": "MQTT",
               "description": "MQTT Integration",

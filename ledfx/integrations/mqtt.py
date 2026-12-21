@@ -353,9 +353,9 @@ class MQTT(Integration):
         topic: str = Field(
             "",
             description="First part of the topics LedFx uses. With 'ledfx', it starts "
-            "the scene whose id is sent to ledfx/SCENE, and publishes to "
-            "ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start "
-            "with a slash: /SCENE",
+            "the scene whose name or id is sent to ledfx/SCENE, and publishes "
+            "to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they "
+            "start with a slash: /SCENE",
             json_schema_extra={X_REQUIRED: True},
         )
         ip_address: str = Field(
@@ -409,19 +409,13 @@ class MQTT(Integration):
         _LOGGER.info("%s %s", msg.topic, msg.payload)
 
         if msg.topic == f"{self.config.topic}/SCENE":
-            scene_id = msg.payload.decode("utf8")
+            wanted = msg.payload.decode("utf8")
             # SET SCENE not_matt plz do a callable function like set_scene(scene_id)
+            scene_id = self._ledfx.scenes.id_of_typed(wanted)
             if scene_id is None:
                 response = {
                     "status": "failed",
-                    "reason": 'Required attribute "scene_id" was not provided',
-                }
-                _LOGGER.warning("%s", response)
-                return
-            if self._ledfx.scenes.get(scene_id) is None:
-                response = {
-                    "status": "failed",
-                    "reason": f'Scene "{scene_id}" does not exist',
+                    "reason": f'Scene "{wanted}" does not exist',
                 }
                 _LOGGER.warning("%s", response)
                 return
