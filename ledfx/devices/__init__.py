@@ -590,11 +590,15 @@ class Device(BaseRegistry, Generic[OutputT]):
         Loop only."""
 
     async def _run_blocking(
-        self, function: Callable[[*_Args], _T], *args: *_Args
+        self,
+        function: Callable[[*_Args], _T],
+        *args: *_Args,
+        discard: Callable[[_T], None] | None = None,
     ) -> _T:
         """Run function(*args) in the executor, and return its result, as
-        DeviceContext.run_blocking. Loop only."""
-        return await self._context.run_blocking(function, *args)
+        DeviceContext.run_blocking. discard closes the result of a call
+        whose waiter was cancelled. Loop only."""
+        return await self._context.run_blocking(function, *args, discard=discard)
 
     # Called by the supervisor (OutputHooks).
 
@@ -1207,7 +1211,9 @@ class SerialDevice(Device[OutputT]):
         if not com_port:
             raise OutputUnsupported("no serial port is selected")
         try:
-            port = await self._run_blocking(open_serial_port, com_port, baudrate)
+            port = await self._run_blocking(
+                open_serial_port, com_port, baudrate, discard=close_serial_port
+            )
         except serial.SerialException as error:
             raise OutputNotReady(
                 f"Serial error on {com_port}: {error}. Please ensure your device "
@@ -1225,6 +1231,11 @@ def open_serial_port(com_port: str, baudrate: int) -> serial.Serial:
     raises (serial.SerialTimeoutException) instead of hanging: a stuck port
     then reports its output lost rather than holding the send lock."""
     return serial.Serial(com_port, baudrate, write_timeout=SERIAL_WRITE_TIMEOUT_S)
+
+
+def close_serial_port(port: serial.Serial) -> None:
+    """Close a port open_serial_port opened, for which no output was made."""
+    port.close()
 
 
 def store_host_as_loaded(entry: DeviceEntry, device: Device) -> None:

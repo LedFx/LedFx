@@ -67,6 +67,10 @@ can use it:
   waits; this keeps it until it finishes, and logs an exception it raises
   (a cancellation is not logged). Use it instead of
   `loop.create_task(coro)` whenever the caller drops the task.
+- `wait_despite_cancel(work)`: waits until a call in the executor, or a
+  task that awaits one, has finished, even when the waiter is cancelled
+  meanwhile; the waiter then ends cancelled. For work that must not run
+  on behind what the waiter does next, such as closing a sender.
 - `apply_if_current(work, lock=, is_current=, apply=, failure=,
   on_failure=)`: awaits blocking work handed to the executor, then
   applies its outcome under the owner's lock only if it is still current.
@@ -222,8 +226,12 @@ once, each through `shut_down`, which stops waiting for a device after its
 `SHUTDOWN_TIMEOUT_S` and logs a warning, so one stuck device cannot hold
 up exit. It leaves that shutdown running rather than cancelling it: a
 blocking call in `_run_blocking` cannot be cut short, and the core's
-executor still waits for it when it stops. For each device, `Device.async_shutdown` (final) runs two
-steps in this order:
+executor still waits for it when it stops. The core's cancel reaches an
+open or a close still running then. What it holds is still released: an
+open gives `_run_blocking` a `discard`, which closes a result that
+arrives after the cancel (a serial port), and E1.31's `stop_service`
+closes the sender itself once its service call has returned. For each
+device, `Device.async_shutdown` (final) runs two steps in this order:
 
 1. `_stop_output`: stop wanting output and wait, at most
    `OUTPUT_CLOSE_TIMEOUT_S`, for the supervisor to close it.
