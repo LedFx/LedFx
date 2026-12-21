@@ -135,16 +135,27 @@ def play(
     return frames
 
 
-def _rises(signals: np.ndarray) -> np.ndarray:
-    """For each column over time: where it is a tenth of full over its last low
-    (once until it falls a tenth again)."""
-    up = np.zeros(signals.shape[1:], dtype=bool)
-    turn = signals[0].copy()
+def _rises(signals: np.ndarray, goes_on: bool) -> np.ndarray:
+    """For each column over time: where it is a tenth of full over its last low,
+    once until it falls a tenth again. With goes_on, brightening on by another
+    tenth before that is the same rise, at its later time."""
+    signals = np.round(signals, 6)  # so that a tenth is a tenth
+    tenth = 0.1 - 1e-9
+    shape = signals.shape[1:]
+    up = np.zeros(shape, dtype=bool)
+    turn, mark = np.zeros(shape), np.zeros(shape)  # it starts from black
+    last = np.zeros(shape, dtype=int)
     rose = np.zeros(signals.shape, dtype=bool)
     for i, now in enumerate(signals):
-        rises = ~up & (now - turn >= 0.1)
-        falls = up & (turn - now >= 0.1)
-        rose[i] = rises
+        rises = ~up & (now - turn >= tenth)
+        falls = up & (turn - now >= tenth)
+        on = up & (now - mark >= tenth) & goes_on
+        if on.any():
+            where = np.nonzero(on)
+            rose[(last[where], *where)] = False
+        rose[i] = rises | on
+        last = np.where(rises | on, i, last)
+        mark = np.where(rises | on, now, mark)
         up = (up | rises) & ~falls
         further = np.where(up, np.maximum(turn, now), np.minimum(turn, now))
         turn = np.where(rises | falls, now, further)
@@ -168,7 +179,7 @@ def most_flashes(frames: list[np.ndarray], fps: int = 60, rows: int = 1) -> int:
     span = round(fps / 12)
 
     most = 0
-    for rose in _rises(signals).swapaxes(0, 1):  # frames x LEDs, per signal
+    for rose in _rises(signals, False).swapaxes(0, 1):  # frames x LEDs, per signal
         flashes: list[int] = []
         for i in range(len(rose)):
             if rose[max(0, i - span + 1) : i + 1].any(0).mean() >= 0.25 and (
@@ -188,6 +199,6 @@ def most_flashes(frames: list[np.ndarray], fps: int = 60, rows: int = 1) -> int:
             for b in range(grid.shape[3] - wide + 1)
         ]
     means = np.stack([z.mean(-1) for z in [*zones, signals]], axis=-1)
-    zone_rose = _rises(means).reshape(len(means), -1)
+    zone_rose = _rises(means, True).reshape(len(means), -1)
     each = [_most_in_a_second(np.flatnonzero(z), fps) for z in zone_rose.T]
     return max(most, *each)

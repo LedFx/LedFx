@@ -19,10 +19,11 @@ class Style(BuildStyle):
         block = self.block
         colour = COOL[block.beats % len(COOL)]
         since_beat = now - block.last_beat
-        # calm: dark, breathing slowly (one breath every four beats), a small beat pulse
+        # calm: dark, breathing slowly (one breath every four beats), with a small
+        # beat pulse: too small to be a flash, which would cost the drop a kick
         breath = 0.5 + 0.5 * np.cos(2 * np.pi * since_beat / (4 * block.beat_period))
         pulse = max(0.0, 1 - since_beat / 0.25) ** 2
-        level = (0.03 if block.tense else 0.05) + 0.04 * breath + 0.12 * pulse
+        level = (0.03 if block.tense else 0.05) + 0.04 * breath + 0.07 * pulse
         out = np.tile(colour * level, (len(self.idx), 1))
         if block.build > 0:
             # the build: light fills in from both ends (at most 60 % of the
