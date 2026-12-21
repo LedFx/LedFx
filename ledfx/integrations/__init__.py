@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, ClassVar
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import Conflict, NotFound, ensure_writable
-from ledfx.events import Event
+from ledfx.events import Event, Resource, ResourceChange, ResourceChangedEvent
 from ledfx.loop_thread import Generation, GenerationTicket, start_on_loop
 from ledfx.names import ensure_unique_name, name_and_id, stored_name_and_id
 from ledfx.trouble import Trouble, trouble_after_failure
@@ -84,7 +84,7 @@ class Integration(BaseRegistry):
     async def activate(self):
         _LOGGER.info("Activating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
         self._active = True
-        self._status = Status.CONNECTING
+        self._set_status(Status.CONNECTING)
         activation = self._activations.next()
         start_on_loop(self._ledfx.loop, self._connect_if_still_active(activation))
 
@@ -121,14 +121,13 @@ class Integration(BaseRegistry):
     def _begin_deactivating(self) -> None:
         _LOGGER.info("Deactivating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
         self._active = False
-        self._trouble = None
-        self._status = Status.DISCONNECTING
+        self._set_state(Status.DISCONNECTING, None)
 
     async def reconnect(self):
         _LOGGER.info("Reconnecting %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
-        self._status = Status.DISCONNECTING
+        self._set_status(Status.DISCONNECTING)
         await self.disconnect()
-        self._status = Status.CONNECTING
+        self._set_status(Status.CONNECTING)
         await self.connect()
 
     async def connect(self, msg=None):
@@ -137,8 +136,7 @@ class Integration(BaseRegistry):
         This method must be overwritten by the integration implementation.
         Be sure to end this function with await super().connect()
         """
-        self._trouble = None
-        self._status = Status.CONNECTED
+        self._set_state(Status.CONNECTED, None)
         if msg:
             _LOGGER.info(msg)
 
@@ -147,24 +145,26 @@ class Integration(BaseRegistry):
         is lost and being tried again. Changes nothing while the integration
         is being switched off."""
         if connected and self._status == Status.CONNECTING:
-            self._trouble = None
-            self._status = Status.CONNECTED
+            self._set_state(Status.CONNECTED, None)
         elif not connected and self._status == Status.CONNECTED:
-            self._failed(f"The connection to {self._shown_address()} was lost")
-            self._status = Status.CONNECTING
+            reason = f"The connection to {self._shown_address()} was lost"
+            self._set_state(
+                Status.CONNECTING, trouble_after_failure(self._trouble, reason)
+            )
 
     def _failed(self, reason: str) -> None:
         """Loop only: it could not connect, or lost its connection. reason is
         a sentence for people, never an exception's text (see Trouble). A
         failure that comes after it was switched off changes nothing."""
         if self._active:
-            self._trouble = trouble_after_failure(self._trouble, reason)
+            self._set_state(self._status, trouble_after_failure(self._trouble, reason))
 
     def _give_up(self, reason: str) -> None:
         """Loop only: it could not connect, and does not try again."""
-        self._failed(reason)
         if self._active:
-            self._status = Status.DISCONNECTED
+            self._set_state(
+                Status.DISCONNECTED, trouble_after_failure(self._trouble, reason)
+            )
 
     def _shown_address(self) -> str:
         """The address in a sentence for people."""
@@ -207,7 +207,7 @@ class Integration(BaseRegistry):
         status of an integration that is switched on alone.
         """
         if not self._active:  # else switched on again meanwhile
-            self._status = Status.DISCONNECTED
+            self._set_status(Status.DISCONNECTED)
         if msg:
             _LOGGER.info(msg)
 
@@ -235,6 +235,23 @@ class Integration(BaseRegistry):
     @property
     def status(self):
         return self._status
+
+    def _set_status(self, status: Status) -> None:
+        """Change the status, and keep the trouble."""
+        self._set_state(status, self._trouble)
+
+    def _set_state(self, status: Status, trouble: Trouble | None) -> None:
+        """Change the status and the trouble, and say so once. One that was
+        deleted or replaced says nothing as it stops: its id is gone, or names
+        another."""
+        if (status, trouble) == (self._status, self._trouble):
+            return
+        self._status = status
+        self._trouble = trouble
+        if self._ledfx.integrations.get(self.id) is self:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.INTEGRATION, self.id)
+            )
 
     @property
     def address(self) -> str | None:
@@ -323,7 +340,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         entry = self._entry(integration_id)
         if entry is not None:
             entry.active = active
-        self._save()
+        self._save_change(integration_id)
 
     def add(self, integration_type: str, config: Mapping[str, object]) -> Integration:
         """Create an integration of integration_type, switched off, and store
@@ -349,7 +366,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         if integration.stored_data is not None:
             entry["data"] = integration.stored_data
         self._ledfx.config.integrations.append(IntegrationEntry.model_validate(entry))
-        self._save()
+        self._save_change(integration.id)
         return integration
 
     async def update(
@@ -395,7 +412,7 @@ class IntegrationManager(RegistryLoader[Integration]):
             await integration.activate()
         if entry is not None:
             entry.config = dict(config)
-        self._save()
+        self._save_change(integration_id)
         return integration
 
     def _check_name(self, name: str, renamed: Integration | None = None) -> None:
@@ -424,7 +441,7 @@ class IntegrationManager(RegistryLoader[Integration]):
             for entry in self._ledfx.config.integrations
             if entry.id != integration_id
         ]
-        self._save()
+        self._save_change(integration_id, "removed")
         if integration.active:
             await integration.deactivate_and_wait()
         await integration.on_delete()
@@ -446,7 +463,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         entry = self._entry(integration_id)
         if entry is not None:
             entry.data = copy.deepcopy(integration.stored_data)
-        self._save()
+        self._save_change(integration_id)
 
     def _create_switched_off(
         self,
@@ -491,8 +508,14 @@ class IntegrationManager(RegistryLoader[Integration]):
                 return entry
         return None
 
-    def _save(self) -> None:
+    def _save_change(
+        self, integration_id: str, change: ResourceChange = "changed"
+    ) -> None:
+        """Save, and say which integration changed."""
         self._ledfx.config_store.request_save()
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.INTEGRATION, integration_id, change)
+        )
 
     async def close_all_connections(self) -> None:
         """Switch off every active integration, all at the same time: LedFx's
