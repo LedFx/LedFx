@@ -112,6 +112,9 @@ v1 has more than v2 so far. These tables list everything v1 serves and where it
 is in v2. Paths in the v2 column start with `/api/v2`. The plan for what is
 missing is [issue #2370](https://github.com/LedFx/LedFx/issues/2370).
 
+Covered means that v2 can do each thing the v1 call does, sometimes with more
+than one call. The options of a call can differ.
+
 <!-- v1 coverage: start. Written by python -m tests.api_v2.v1_coverage -->
 
 ### Still v1 only
@@ -136,7 +139,7 @@ missing is [issue #2370](https://github.com/LedFx/LedFx/issues/2370).
 | `POST /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/save-preset` |
 | `GET /api/scenes` | `GET /scenes` |
 | `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate` |
-| `POST /api/scenes` | `POST /scenes`, `POST /scenes/{scene_id}/snapshot` |
+| `POST /api/scenes` | `POST /scenes`, `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/snapshot` |
 | `DELETE /api/scenes` | `DELETE /scenes/{scene_id}` |
 | `GET /api/scenes/{scene_id}` | `GET /scenes/{scene_id}` |
 | `DELETE /api/scenes/{scene_id}` | `DELETE /scenes/{scene_id}` |
@@ -151,9 +154,9 @@ missing is [issue #2370](https://github.com/LedFx/LedFx/issues/2370).
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `GET /api/config` | `GET /config`, `GET /config/export` |
-| `PUT /api/config` | `PATCH /config` |
-| `POST /api/config` | `POST /config/import` |
-| `DELETE /api/config` | `POST /config/reset` |
+| `PUT /api/config` | `PATCH /config`, `POST /system/restart` |
+| `POST /api/config` | `POST /config/import`, `POST /system/restart` |
+| `DELETE /api/config` | `POST /config/reset`, `POST /system/restart` |
 | `GET /api/audio/devices` | `GET /audio/devices` |
 | `PUT /api/audio/devices` | `PATCH /config` |
 | `GET /api/schemas` | `GET /schemas` |
@@ -168,7 +171,7 @@ missing is [issue #2370](https://github.com/LedFx/LedFx/issues/2370).
 | `DELETE /api/integrations/spotify/{integration_id}` | `DELETE /integrations/{integration_id}/triggers/{trigger_id}` |
 | `GET /api/integrations/qlc/{integration_id}` | `GET /integrations/{integration_id}/listeners`, `GET /integrations/{integration_id}/widgets`, `GET /integrations/{integration_id}/event-types` |
 | `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
-| `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners` |
+| `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
 | `GET /api/assets` | `GET /assets` |
 | `POST /api/assets` | `POST /assets` |
@@ -180,9 +183,9 @@ missing is [issue #2370](https://github.com/LedFx/LedFx/issues/2370).
 | `GET /api/cache/images` | `GET /image-cache` |
 | `DELETE /api/cache/images` | `DELETE /image-cache` |
 | `POST /api/cache/images/refresh` | `POST /image-cache/refresh` |
-| `GET /api/find_devices` | `POST /discovery/{kind}` |
-| `POST /api/find_devices` | `POST /discovery/{kind}` |
-| `GET /api/find_lifx` | `POST /discovery/{kind}` |
+| `GET /api/find_devices` | `POST /discovery/{kind}`, `POST /devices` |
+| `POST /api/find_devices` | `POST /discovery/{kind}`, `POST /devices` |
+| `GET /api/find_lifx` | `POST /discovery/{kind}`, `POST /devices` |
 | `POST /api/find_lifx` | `POST /discovery/{kind}` |
 | `GET /api/find_openrgb` | `POST /discovery/{kind}` |
 | `POST /api/find_openrgb` | `POST /discovery/{kind}` |

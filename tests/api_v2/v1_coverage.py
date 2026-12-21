@@ -28,7 +28,12 @@ MISSING = 86
 @dataclass(frozen=True)
 class ReplacedBy:
     """The v2 operations that together do what the v1 operation does. Some may
-    not be built yet; then the v1 operation is still missing in v2."""
+    not be built yet; then the v1 operation is still missing in v2.
+
+    Name one for every action of the v1 operation: a handler that creates and
+    updates needs both. How v2 does an action may differ on purpose, and that is
+    not listed: v1 starts an effect with random settings and a fallback in one
+    call; in v2 a client that wants both picks the settings itself."""
 
     operations: tuple[str, ...]
     # What they do not do yet, although all of them are built.
@@ -142,7 +147,9 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "POST /scenes/{scene_id}/activate",
         "POST /scenes/{scene_id}/deactivate",
     ),
-    "POST /api/scenes": by("POST /scenes", "POST /scenes/{scene_id}/snapshot"),
+    "POST /api/scenes": by(
+        "POST /scenes", "PATCH /scenes/{scene_id}", "POST /scenes/{scene_id}/snapshot"
+    ),
     "DELETE /api/scenes": by("DELETE /scenes/{scene_id}"),
     "GET /api/scenes/{scene_id}": by("GET /scenes/{scene_id}"),
     "DELETE /api/scenes/{scene_id}": by("DELETE /scenes/{scene_id}"),
@@ -169,11 +176,12 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/colors/{color_id}": by(
         "DELETE /colors/{color_id}", "DELETE /gradients/{gradient_id}"
     ),
-    # Config and audio
+    # Config and audio. v1 restarts LedFx by itself after these; v2 leaves that
+    # to the client.
     "GET /api/config": by("GET /config", "GET /config/export"),
-    "PUT /api/config": by("PATCH /config"),
-    "POST /api/config": by("POST /config/import"),
-    "DELETE /api/config": by("POST /config/reset"),
+    "PUT /api/config": by("PATCH /config", "POST /system/restart"),
+    "POST /api/config": by("POST /config/import", "POST /system/restart"),
+    "DELETE /api/config": by("POST /config/reset", "POST /system/restart"),
     "GET /api/audio/devices": by("GET /audio/devices"),
     "PUT /api/audio/devices": by("PATCH /config"),
     # Schemas
@@ -210,7 +218,8 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "PATCH /integrations/{integration_id}/listeners/{listener_id}"
     ),
     "POST /api/integrations/qlc/{integration_id}": by(
-        "POST /integrations/{integration_id}/listeners"
+        "POST /integrations/{integration_id}/listeners",
+        "PATCH /integrations/{integration_id}/listeners/{listener_id}",
     ),
     "DELETE /api/integrations/qlc/{integration_id}": by(
         "DELETE /integrations/{integration_id}/listeners/{listener_id}"
@@ -228,10 +237,11 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "GET /api/cache/images": by("GET /image-cache"),
     "DELETE /api/cache/images": by("DELETE /image-cache"),
     "POST /api/cache/images/refresh": by("POST /image-cache/refresh"),
-    # Discovery
-    "GET /api/find_devices": by("POST /discovery/{kind}"),
-    "POST /api/find_devices": by("POST /discovery/{kind}"),
-    "GET /api/find_lifx": by("POST /discovery/{kind}"),
+    # Discovery. Finding never adds in v2; v1's find_devices always does, and
+    # its find_lifx can.
+    "GET /api/find_devices": by("POST /discovery/{kind}", "POST /devices"),
+    "POST /api/find_devices": by("POST /discovery/{kind}", "POST /devices"),
+    "GET /api/find_lifx": by("POST /discovery/{kind}", "POST /devices"),
     "POST /api/find_lifx": by("POST /discovery/{kind}"),
     "GET /api/find_openrgb": by("POST /discovery/{kind}"),
     "POST /api/find_openrgb": by("POST /discovery/{kind}"),
