@@ -309,7 +309,7 @@ def assert_tone_in_sync(
 class TestSnapcastStream:
     def test_hello_identifies_client(self):
         with FakeSnapserver("pcm", wav_header(), []) as server:
-            run_stream(server, 0.3)
+            run_stream(server, 20, until=lambda _: len(server.hellos) >= 1)
         assert server.hellos[0]["ID"] == "ledfx-abcdef12"
         assert server.hellos[0]["HostName"] == "Test LEDs"
         assert server.hellos[0]["ClientName"] == "LedFx"
@@ -367,7 +367,7 @@ class TestSnapcastStream:
     def test_reconnects_after_malformed_settings(self):
         bad_settings: dict[str, object] = {"bufferMs": "not a number", "latency": 0}
         with FakeSnapserver("pcm", wav_header(), [], settings=bad_settings) as server:
-            run_stream(server, 1.5)
+            run_stream(server, 20, until=lambda _: len(server.hellos) >= 2)
         assert len(server.hellos) >= 2
 
     def test_recovers_from_unexpected_error(self):
@@ -380,7 +380,7 @@ class TestSnapcastStream:
                 side_effect=RuntimeError("boom"),
             ),
         ):
-            run_stream(server, 1.5)
+            run_stream(server, 20, until=lambda _: len(server.hellos) >= 2)
         assert len(server.hellos) >= 2
 
     @pytest.mark.parametrize(
@@ -467,7 +467,12 @@ class TestSnapcastStream:
     def test_unsupported_codec_reports_error(self):
         ledfx = SimpleNamespace(events=MagicMock())
         with FakeSnapserver("opus", b"OPUS", []) as server:
-            run_stream(server, 0.3, ledfx=ledfx)
+            run_stream(
+                server,
+                20,
+                ledfx=ledfx,
+                until=lambda _: ledfx.events.fire_event.called,
+            )
         event = ledfx.events.fire_event.call_args.args[0]
         assert event.error_type == "snapcast_codec_unsupported"
         assert event.device_name == "SNAPCAST: test-server"
@@ -475,7 +480,7 @@ class TestSnapcastStream:
 
     def test_reconnects_after_disconnect(self):
         with FakeSnapserver("pcm", wav_header(), [], drop_connection=True) as server:
-            run_stream(server, 1.5)
+            run_stream(server, 20, until=lambda _: len(server.hellos) >= 2)
         assert len(server.hellos) >= 2
 
     def test_close_without_server(self):
