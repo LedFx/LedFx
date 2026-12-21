@@ -52,6 +52,7 @@ class Integration(BaseRegistry):
         self._active = active
         self._data = data
         self._status = Status.DISCONNECTED
+        self._retired = False  # set by retire
 
     def __del__(self):
         if self._active:
@@ -65,8 +66,9 @@ class Integration(BaseRegistry):
 
     async def _connect_if_still_active(self) -> None:
         """What activate() starts. By the time it runs, the integration may
-        have been switched off or deleted, and must not connect after that."""
-        if self._active:
+        have been switched off or deleted, or LedFx may be stopping, and it must
+        not connect after that."""
+        if self._active and not self._retired:
             await self.connect()
 
     async def deactivate(self):
@@ -109,6 +111,11 @@ class Integration(BaseRegistry):
             self._status = Status.CONNECTED
         elif not connected and self._status == Status.CONNECTED:
             self._status = Status.CONNECTING
+
+    def retire(self) -> None:
+        """LedFx is stopping: open no connection from now on. One opened after
+        close_all_connections would outlive an in-place restart."""
+        self._retired = True
 
     def release(self) -> None:
         """Let go of what outlives the connection: the manager has dropped this
@@ -195,8 +202,12 @@ class IntegrationManager(RegistryLoader[Integration]):
     def __init__(self, ledfx):
         super().__init__(ledfx, Integration, self.PACKAGE_NAME)
 
+        self._retired = False  # LedFx is stopping: see Integration.retire
+
         def on_shutdown(e):
+            self._retired = True
             for integration in self.values():
+                integration.retire()
                 integration.on_shutdown()
 
             start_on_loop(self._ledfx.loop, self.close_all_connections())
@@ -385,6 +396,8 @@ class IntegrationManager(RegistryLoader[Integration]):
         )
         if integration is None:
             raise NotFound("Integration type", integration_type)
+        if self._retired:
+            integration.retire()
         return integration
 
     def _class_or_raise(self, integration_type: str) -> type[Integration]:

@@ -4,7 +4,7 @@ and owns the integrations' config."""
 import asyncio
 import copy
 from collections.abc import AsyncIterator
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -15,8 +15,9 @@ from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.errors import NotFound, SafeMode
-from ledfx.events import Event, Events
+from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.integrations import Integration, IntegrationManager
+from ledfx.integrations.qlc import WEBSOCKET_CLOSE_TIMEOUT
 from ledfx.integrations.spotify import Spotify
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode
@@ -213,6 +214,33 @@ def events(core: MagicMock) -> Events:
     return core.events
 
 
+@pytest.mark.parametrize("change", ["switched on", "updated", "added"])
+async def test_nothing_connects_once_ledfx_stops(
+    core: MagicMock, events: Events, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """LedFx still answers requests early in a stop. What they switch on is
+    stored for the next start; a connection opened now would outlive an in-place
+    restart."""
+    connect = AsyncMock()
+    monkeypatch.setattr(Spotify, "connect", connect)
+    integration_id = "spotify"
+    if change == "updated":
+        await core.integrations.set_active("spotify", True)
+        await asyncio.sleep(0)
+        connect.reset_mock()
+    events.fire_event(LedFxShutdownEvent())
+    if change == "added":
+        integration_id = core.integrations.add("spotify", {"name": "New"}).id
+    if change == "updated":
+        await core.integrations.update("spotify", {"name": "Renamed"})
+    else:
+        await core.integrations.set_active(integration_id, True)
+    for _ in range(3):
+        await asyncio.sleep(0)
+    connect.assert_not_awaited()
+    assert stored(core, integration_id).active
+
+
 async def test_a_replaced_or_deleted_qlc_listens_to_no_event(
     core: MagicMock, events: Events
 ) -> None:
@@ -221,6 +249,10 @@ async def test_a_replaced_or_deleted_qlc_listens_to_no_event(
 
     await core.integrations.remove("qlc")
     assert not events.has_listeners(Event.EFFECT_SET)
+
+
+def test_a_stop_waits_as_long_as_qlc_may_take_to_close() -> None:
+    assert integrations_module.CLOSE_TIMEOUT > WEBSOCKET_CLOSE_TIMEOUT
 
 
 async def test_remove_deletes_the_integration_and_its_entry(core: MagicMock) -> None:
