@@ -150,8 +150,12 @@ async def force_color(body: ForceColor, ledfx: LedFxDep) -> None:
 async def set_calibration(
     virtual_id: VirtualIdParam, body: Calibration, ledfx: LedFxDep
 ) -> None:
-    """Turn calibration mode, where highlights show, on or off."""
-    ledfx.virtuals.set_calibration(virtual_id, body.enabled)
+    """Turn calibration mode, where highlights show, on or off.
+
+    It ends by itself after duration_s seconds. Send the request again before
+    then to keep it on; a highlight stays.
+    """
+    ledfx.virtuals.set_calibration(virtual_id, body.enabled, duration_s=body.duration_s)
 
 
 @router.put("/virtuals/{virtual_id}/highlight", status=204)

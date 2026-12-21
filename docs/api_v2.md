@@ -338,6 +338,9 @@ Behaviour worth knowing:
 - A virtual's id is made from its name and is at most 128 characters: a longer
   name is cut, and a numeric suffix for a repeat still fits. An older, longer
   id cannot be addressed in v2.
+- `PUT …/calibration` turns calibration on for `duration_s` seconds (1 to 3600,
+  60 unless you say so), so it ends when the client is gone. Send it again to keep
+  it on: the highlight stays. In v1 it lasts until it is turned off.
 - `DELETE …/highlight` is idempotent. `PUT …/highlight` checks the device and
   the range first: an unknown device is a 422 at `body.device_id`, a range past
   the device's end is a 422 at `body.start` or `body.end` (whichever is past),

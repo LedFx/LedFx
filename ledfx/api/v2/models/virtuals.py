@@ -112,6 +112,8 @@ ColorStr = Annotated[
     str, Field(min_length=1, max_length=256), AfterValidator(validate_color)
 ]
 Seconds = Annotated[float, Field(gt=0, le=86400)]
+# How long a tool runs unless the client asks again: one that is gone doesn't.
+ToolSeconds = Annotated[float, Field(ge=1, le=3600)]
 Millis = Annotated[float, Field(ge=0, le=60000)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
 Pixel = Annotated[int, Field(ge=0, le=MAX_PIXEL)]
@@ -428,9 +430,13 @@ class ForceColor(BaseModel):
 
 
 class Calibration(BaseModel):
+    """PUT /virtuals/{virtual_id}/calibration: turn calibration mode on, for
+    duration_s seconds, or off."""
+
     model_config = _CLOSED
 
     enabled: bool
+    duration_s: ToolSeconds = 60
 
 
 class Highlight(BaseModel):
