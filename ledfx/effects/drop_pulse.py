@@ -50,7 +50,7 @@ from ledfx.effects.audio import (
     AudioReactiveEffect,
 )
 from ledfx.effects.drop_builds import BuildBlock
-from ledfx.effects.flash_guard import FLASH_AREA, MAX_FLASHES, FlashGuard
+from ledfx.effects.flash_guard import MAX_FLASHES, FlashGuard
 
 HOT = np.array([[255, 30, 0], [255, 0, 150], [255, 150, 0]], dtype=float)
 WHITE = np.array([255.0, 255.0, 255.0])
@@ -180,7 +180,7 @@ class DropPulse(AudioReactiveEffect):
         middle = (pixel_count - 1) / 2
         self.idx = np.abs(np.arange(pixel_count) - middle) / (pixel_count / 2)
         rows = getattr(getattr(self, "_virtual", None), "rows", 1)
-        self.guard = FlashGuard(self.idx, FLASH_AREA, rows)
+        self.guard = FlashGuard(pixel_count, rows)
         self.style_name = self.config.build_style
         self.style = drop_builds.create(self.style_name, self.idx)
 
@@ -384,4 +384,4 @@ class DropPulse(AudioReactiveEffect):
         kicked = self.strong_kick and now - self.last_kick < FLASH_KEEP_S
         kicked = kicked and self.drop_look
         most = MAX_FLASHES if hit or kicked else MAX_FLASHES - 1
-        self.pixels = self.guard.apply(out, now, most, hit)
+        self.pixels = self.guard.apply(out, now, most)
