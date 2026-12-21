@@ -12,6 +12,7 @@ from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.configuration.models import Scene
 from ledfx.events import SceneDeletedEvent
 from ledfx.playlists import PlaylistManager
+from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
 from tests.test_api_validation_responses import _call
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -29,7 +30,7 @@ BUILTIN_PRESETS = {
 
 @pytest.fixture(autouse=True)
 def builtin_presets():
-    with patch("ledfx.api.scenes.ledfx_presets", BUILTIN_PRESETS):
+    with patch.dict("ledfx.presets.ledfx_presets", BUILTIN_PRESETS, clear=True):
         yield
 
 
@@ -47,6 +48,8 @@ class MockLedFx:
         self.events = MagicMock()
         self.integrations = MagicMock()
         self.playlists = PlaylistManager(self)
+        fake.effects = self.effects
+        self.presets = PresetManager(fake)
         self.scenes = SceneManager(self)
 
 

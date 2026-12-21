@@ -4,6 +4,7 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
+from ledfx.api.presets import v1_category, v1_presets
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
 from ledfx.configuration.presets import (
@@ -11,10 +12,7 @@ from ledfx.configuration.presets import (
     configs_match,
     preset_category,
 )
-from ledfx.effects import DummyEffect
-from ledfx.errors import Conflict
-from ledfx.presets import ledfx_presets
-from ledfx.utils import generate_defaults, inject_missing_default_keys
+from ledfx.errors import Conflict, NotFound
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,28 +36,7 @@ def missing_preset_reason(
 class VirtualPresetsEndpoint(RestEndpoint):
     ENDPOINT_PATH = "/api/virtuals/{virtual_id}/presets"
 
-    def _add_active_flags(self, presets_dict, active_effect_config):
-        """
-        Add 'active' flag to each preset based on whether it matches the active effect config.
-
-        Args:
-            presets_dict: Dictionary of presets to annotate
-            active_effect_config: Config of the currently active effect
-
-        Returns:
-            Dictionary with each preset annotated with 'active' boolean
-        """
-        annotated_presets = {}
-        for preset_id, preset_data in presets_dict.items():
-            preset_with_flag = dict(preset_data)
-            preset_config = preset_data.get("config", {})
-            preset_with_flag["active"] = configs_match(
-                preset_config, active_effect_config
-            )
-            annotated_presets[preset_id] = preset_with_flag
-        return annotated_presets
-
-    async def get(self, virtual_id) -> web.Response:
+    async def get(self, virtual_id: str) -> web.Response:
         """
         Get presets for active effect of a virtual
 
@@ -73,38 +50,25 @@ class VirtualPresetsEndpoint(RestEndpoint):
         if virtual is None:
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
-        if not virtual.active_effect or isinstance(virtual.active_effect, DummyEffect):
-            return await self.invalid_request(
-                f"Virtual {virtual_id} has no active effect"
+        effect_id, running_config = self._ledfx.virtuals.running_effect(
+            VirtualIdStr(virtual_id)
+        )
+        presets = self._ledfx.presets.presets_of(effect_id)
+        shown = v1_presets(presets)
+        for preset in presets:
+            shown[v1_category(preset)][preset.id]["active"] = configs_match(
+                preset.config, running_config
             )
-        effect_id = virtual.active_effect.type
-
-        default = generate_defaults(ledfx_presets, self._ledfx.effects, effect_id)
-
-        custom = {
-            preset_id: preset.model_dump()
-            for preset_id, preset in self._ledfx.config.user_presets.get(
-                effect_id, {}
-            ).items()
-        }
-
-        custom = inject_missing_default_keys(custom, default)
-
-        # Add active flags to presets based on current effect config
-        active_effect_config = virtual.active_effect.config
-        default_with_active = self._add_active_flags(default, active_effect_config)
-        custom_with_active = self._add_active_flags(custom, active_effect_config)
 
         response = {
             "status": "success",
             "virtual": virtual_id,
             "effect": effect_id,
-            "ledfx_presets": default_with_active,
-            "user_presets": custom_with_active,
+            **shown,
         }
         return await self.bare_request_success(response)
 
-    async def put(self, virtual_id, request) -> web.Response:
+    async def put(self, virtual_id: str, request: web.Request) -> web.Response:
         """Set active effect of virtual to a preset.
 
         Args:
@@ -154,26 +118,21 @@ class VirtualPresetsEndpoint(RestEndpoint):
                 f'Category {category} is not "ledfx_presets" or "user_presets"'
             )
 
-        effect_config = self._ledfx.presets.resolve(effect_id, preset_id, category)
-        if effect_config is None:
+        try:
+            virtual = self._ledfx.presets.apply(
+                VirtualIdStr(virtual_id), effect_id, preset_id, category
+            )
+        except NotFound:  # the preset: the virtual was found above
             return await self.invalid_request(
                 missing_preset_reason(
                     self._ledfx.config.user_presets, category, effect_id, preset_id
                 )
             )
-
-        vid = VirtualIdStr(virtual_id)
-        try:
-            # v1-compat: the settings are checked here for pydantic's error
-            # list (HTTP 400); the manager is handed typed values.
-            virtual = self._ledfx.virtuals.set_effect(
-                vid,
-                effect_id,
-                self._ledfx.effects.validate_config(effect_id, effect_config),
-            )
         except Conflict as err:
             # v1-compat: the refusal text v1 has always answered with.
-            error_message = f"Unable to set effect on virtual {vid}: {err.detail}"
+            error_message = (
+                f"Unable to set effect on virtual {virtual_id}: {err.detail}"
+            )
             _LOGGER.warning(error_message)
             return await self.invalid_request(error_message)
 
@@ -186,7 +145,7 @@ class VirtualPresetsEndpoint(RestEndpoint):
         response = {"status": "success", "effect": effect_response}
         return await self.bare_request_success(response)
 
-    async def post(self, virtual_id, request) -> web.Response:
+    async def post(self, virtual_id: str, request: web.Request) -> web.Response:
         """
         Save configuration of active virtual effect as a user preset.
 
@@ -203,10 +162,8 @@ class VirtualPresetsEndpoint(RestEndpoint):
         if virtual is None:
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
-        if not virtual.active_effect or isinstance(virtual.active_effect, DummyEffect):
-            return await self.invalid_request(
-                f"Virtual {virtual_id} has no active effect"
-            )
+        vid = VirtualIdStr(virtual_id)
+        _, running_config = self._ledfx.virtuals.running_effect(vid)
 
         try:
             data = await request.json()
@@ -217,23 +174,19 @@ class VirtualPresetsEndpoint(RestEndpoint):
             return await self.invalid_request(
                 'Required attribute "name" was not provided'
             )
-        preset_id = self._ledfx.presets.create_or_replace(
-            virtual.active_effect.type,
-            preset_name,
-            virtual.active_effect.config.as_dict(),
-        )
+        preset_id = self._ledfx.presets.save_running_effect(vid, preset_name)
 
         response = {
             "status": "success",
             "preset": {
                 "id": preset_id,
                 "name": preset_name,
-                "config": virtual.active_effect.config,
+                "config": running_config,
             },
         }
         return await self.bare_request_success(response)
 
-    async def delete(self, virtual_id) -> web.Response:
+    async def delete(self, virtual_id: str) -> web.Response:
         # TODO: This API is not currently used
         # TODO: https://github.com/LedFx/LedFx/issues/1231
         """Delete a virtual preset.

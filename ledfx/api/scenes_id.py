@@ -13,7 +13,7 @@ class SceneEndpoint(RestEndpoint):
 
     ENDPOINT_PATH = "/api/scenes/{scene_id}"
 
-    async def get(self, scene_id) -> web.Response:
+    async def get(self, scene_id: str) -> web.Response:
         """
         Get a single scene by ID.
 
@@ -38,7 +38,7 @@ class SceneEndpoint(RestEndpoint):
         }
         return await self.bare_request_success(response)
 
-    async def delete(self, scene_id) -> web.Response:
+    async def delete(self, scene_id: str) -> web.Response:
         """
         Delete a scene by ID (RESTful endpoint).
 
