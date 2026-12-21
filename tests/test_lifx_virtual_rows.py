@@ -14,6 +14,7 @@ from ledfx.configuration.models import VirtualConfig
 from ledfx.devices.lifx import LifxDevice
 from ledfx.events import DeviceGeometryChangedEvent
 from tests.test_utilities.device_context import device_context_parts
+from tests.test_utilities.device_output import reason_offline, settle
 from tests.test_utilities.fake_lifx import a_matrix_on_the_network, tile
 
 
@@ -53,7 +54,12 @@ async def test_a_matrix_with_no_tiles_yet_is_detected_again_later() -> None:
     device = LifxDevice(device_context_parts().context, config)
     with a_matrix_on_the_network([]):
         await device.async_initialize()
-    assert device.running_type is None
+        assert device.running_type is None
+        device.activate()
+        await settle(device)
+    assert reason_offline(device) == "The LIFX device has not found its tiles yet"
+    device.deactivate()
+    await settle(device)
     with a_matrix_on_the_network([tile(0.0)]):
         await device.async_initialize()
     assert device.running_type == "matrix"

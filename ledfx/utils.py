@@ -198,6 +198,14 @@ WLED_ANSWER_LIMIT_S = 5.0
 WLED_ANSWER_LIMIT_BYTES = 1024 * 1024
 
 
+class WLEDNoAnswer(ValueError):
+    """The WLED did not answer, or not in time."""
+
+
+class WLEDRefused(ValueError):
+    """The WLED answered with an HTTP error."""
+
+
 class WLED:
     """
     A collection of WLED helper functions
@@ -231,7 +239,8 @@ class WLED:
         endpoint: str,
         timeout: float = 0.5,
     ) -> bytes:
-        """What the WLED answers. Raises ValueError if it does not, or refuses."""
+        """What the WLED answers. Raises WLEDNoAnswer if it does not, and
+        WLEDRefused if it refuses: both are ValueErrors."""
         url = f"http://{ip_address}/{endpoint}"
 
         try:
@@ -240,11 +249,11 @@ class WLED:
             # Without a cause: DeviceManager.add shows the text of an error
             # that has none.
             msg = f"WLED {ip_address}: Failed to connect"
-            raise ValueError(msg) from None
+            raise WLEDNoAnswer(msg) from None
 
         if status >= 400:
             msg = f"WLED {ip_address}: API Error - {status}"
-            raise ValueError(msg)
+            raise WLEDRefused(msg)
 
         return body
 

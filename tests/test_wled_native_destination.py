@@ -28,7 +28,7 @@ from ledfx.devices.wled import (
     wled_probe_period,
 )
 from ledfx.events import DeviceGeometryChangedEvent, Event
-from ledfx.utils import WLED
+from ledfx.utils import WLED, WLEDNoAnswer
 from tests.native_sender_helpers import (
     NativeSender,
     RecordingWLED,
@@ -37,12 +37,13 @@ from tests.native_sender_helpers import (
 )
 from tests.test_utilities.device_context import device_context, device_context_parts
 from tests.test_utilities.device_output import (
+    reason_offline,
     settle,
     udp_receiver,
     use_fast_retries,
 )
 from tests.test_utilities.fake_wled import WLEDInfo, fake_wled, wled_info
-from tests.test_utilities.fake_wled_http import http_answered_by
+from tests.test_utilities.fake_wled_http import Get, http_answered_by
 
 MODES = ["UDP", "DDP", "E131"]
 
@@ -450,7 +451,7 @@ class UnreachableWLED:
 
     async def refuse(self) -> WLEDInfo:
         self.probe_times.append(asyncio.get_running_loop().time())
-        raise ValueError("WLED 127.0.0.1: Failed to connect")
+        raise WLEDNoAnswer("WLED 127.0.0.1: Failed to connect")
 
 
 CallbackArgs = TypeVarTuple("CallbackArgs")
@@ -573,6 +574,53 @@ async def test_a_wled_that_reports_no_leds_is_not_ready(
     assert warning.exc_info is None
     # Still never probed: it streams nothing, rather than to one LED.
     assert not device.online and wled_sender(device) is None
+    await device.async_shutdown()
+
+
+def wled_answers(status: int, body: str) -> Get:
+    """A WLED that answers every request so (http_answered_by)."""
+
+    def get(url: str, *, timeout: float) -> requests.Response:
+        reply = requests.Response()
+        reply.status_code = status
+        reply.raw = io.BytesIO(body.encode())
+        return reply
+
+    return get
+
+
+def nothing_answers(url: str, *, timeout: float) -> requests.Response:
+    raise requests.ConnectionError
+
+
+NOT_A_WLED = "What answers at this address is not a WLED"
+UNREADABLE = "LedFx could not read the WLED's answer"
+
+
+@pytest.mark.parametrize(
+    ("get", "reason"),
+    [
+        (nothing_answers, "No answer from 127.0.0.1"),
+        (wled_answers(200, '{"name": "a printer"}'), NOT_A_WLED),
+        (wled_answers(200, "<html>"), UNREADABLE),
+        (wled_answers(200, '{"brand": "WLED", "leds": [1, 2]}'), UNREADABLE),
+        (wled_answers(200, '{"brand": "WLED"}'), UNREADABLE),
+        (wled_answers(503, ""), "The WLED refused LedFx's request"),
+        (
+            wled_answers(200, '{"brand": "WLED", "leds": {"count": 0, "rgbw": false}}'),
+            "The WLED reports no LEDs",
+        ),
+    ],
+)
+async def test_an_offline_wled_says_what_is_wrong_with_it(
+    get: Get, reason: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.utils.WLED._http", http_answered_by(get))
+    device = never_probed_wled()
+    with patch("ledfx.devices.wled.WLED", WLED):
+        device.activate()
+        await settle(device)
+        assert reason_offline(device) == reason
     await device.async_shutdown()
 
 
@@ -705,7 +753,7 @@ class JSONAPIDown:
     async def probe(self) -> WLEDInfo:
         self.probe_times.append(asyncio.get_running_loop().time())
         if len(self.probe_times) <= self.refusals:
-            raise ValueError("WLED 127.0.0.1: Failed to connect")
+            raise WLEDNoAnswer("WLED 127.0.0.1: Failed to connect")
         return wled_info(self.led_count)
 
 
@@ -862,7 +910,7 @@ class ScriptedJSONAPI:
         answer = self.answers[min(self.probes, len(self.answers) - 1)]
         self.probes += 1
         if answer is None:
-            raise ValueError("WLED 127.0.0.1: Failed to connect")
+            raise WLEDNoAnswer("WLED 127.0.0.1: Failed to connect")
         return wled_info(answer)
 
 

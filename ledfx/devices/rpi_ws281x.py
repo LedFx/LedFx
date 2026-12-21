@@ -102,7 +102,9 @@ class Ws281xOutput:
         except RuntimeError as error:
             # ws2811_render failed: the supervisor frees the strip and
             # begins a new one, with backoff.
-            raise OutputLost(str(error)) from error
+            raise OutputLost(
+                str(error), told="The LED strip stopped taking frames"
+            ) from error
 
     def close(self) -> None:
         """Free the strip's DMA channel, so the next strip can begin."""
@@ -149,7 +151,8 @@ class RPI_WS281X(Device[Ws281xOutput]):
         the old strip has freed the DMA channel before this begins."""
         if not rpi_supported:
             raise OutputUnsupported(
-                "Unable to load ws281x module - are you on a Raspberry Pi?"
+                "Unable to load ws281x module - are you on a Raspberry Pi?",
+                told="The library for LED strips did not load. It needs a Raspberry Pi",
             )
         white_mode = self.config.white_mode or "None"
         rgbw = white_mode != "None"
@@ -179,6 +182,10 @@ class RPI_WS281X(Device[Ws281xOutput]):
             # after a failed begin, freeing dereferences NULL on every
             # path (free_strip). Some paths leak the device struct and the
             # mailbox fd, once per config, as nothing can free them.
-            raise OutputUnsupported(str(error)) from error
+            raise OutputUnsupported(
+                str(error),
+                told="The LED strip could not be started. LedFx needs to run as "
+                "root, on a pin that nothing else uses",
+            ) from error
         output_mode = OutputMode(self.config.color_order, white_mode)
         return Ws281xOutput(strip, output_mode, rgbw)

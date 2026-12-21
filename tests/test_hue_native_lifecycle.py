@@ -27,10 +27,7 @@ from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.log_queue import LogQueue
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core, device_context
-from tests.test_utilities.device_output import (
-    settle,
-    use_fast_retries,
-)
+from tests.test_utilities.device_output import reason_offline, settle, use_fast_retries
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -119,6 +116,7 @@ class FakeBridge:
         self.link_button_pressed = True
         self.revoked_usernames: set[str] = set()
         self.zone_names = ["Room"]
+        self.firmware = "1948086000"
         # The application id /auth/v1 reports, by username.
         self.application_ids: dict[str, str] = {}
         # Malformed replies: a zone with no data, a zone action answered
@@ -242,7 +240,7 @@ class FakeBridge:
 
     def _read(self, path: str, key: str | None) -> requests.Response:
         if path == "api/config":
-            return reply({"swversion": "1948086000"})
+            return reply({"swversion": self.firmware})
         if path == "auth/v1":
             identity = self.application_ids.get(key or "", "opaque-discovered")
             return reply({}, headers={"hue-application-id": identity})
@@ -802,7 +800,8 @@ async def test_a_zone_start_refused_while_another_app_streams_is_retried(
     bridge.busy_zone = busy_zone
     device.activate()
     await settle(device)
-    assert not device.online and senders.built == []
+    assert reason_offline(device) == "Another app streams to the Hue bridge"
+    assert senders.built == []
     assert "stop" not in bridge.actions(), "the zone is the other app's"
     bridge.busy_zone = None
     async with asyncio.timeout(REOPEN_TIMEOUT_S):
@@ -831,7 +830,13 @@ async def test_a_refused_zone_start_waits_for_a_config_change(
     await asyncio.sleep(0.4)
     assert bridge.actions().count("start") == 1
     assert senders.built == []
-    assert not device.online
+    assert (
+        reason_offline(device)
+        == {
+            "errors": "The Hue bridge refused to start the entertainment zone",
+            "forbidden": "The Hue bridge does not accept LedFx's login",
+        }[refusal]
+    )
     bridge.reject_zone_actions = bridge.refuse_zone_actions = False
     device.update_config({"udp_port": 2101})
     await settle(device)
@@ -934,6 +939,43 @@ async def test_revoked_credentials_pair_again(bridge: FakeBridge) -> None:
     # Discovered again, for the new username.
     assert stored["hue_application_id"] == "opaque-discovered"
     assert ("auth/v1", "paired") in bridge.reads
+    await device.async_shutdown()
+
+
+async def test_an_unpaired_hue_says_so(bridge: FakeBridge) -> None:
+    device = HueDevice(device_context(), unpaired_config())
+    device.activate()
+    await settle(device)
+    assert reason_offline(device) == "It is not paired with the Hue bridge"
+    await device.async_shutdown()
+
+
+async def test_a_hue_that_needs_the_hue_app_says_what_to_do_there(
+    bridge: FakeBridge,
+) -> None:
+    bridge.zone_names = []
+    device = HueDevice(device_context(), config())
+    device.activate()
+    await settle(device)
+    assert reason_offline(device) == (
+        "The Hue bridge has no entertainment zone with this name. "
+        "Set it up in the Hue app"
+    )
+    bridge.firmware = "1"
+    device.update_config({"group_name": "Kitchen"})
+    await settle(device)
+    assert reason_offline(device) == (
+        "The Hue bridge's firmware is too old. Update it in the Hue app"
+    )
+    await device.async_shutdown()
+
+
+async def test_a_hue_never_quotes_what_the_bridge_answers(bridge: FakeBridge) -> None:
+    bridge.firmware = "secret-token"
+    device = HueDevice(device_context(), config())
+    device.activate()
+    await settle(device)
+    assert "secret-token" not in reason_offline(device)
     await device.async_shutdown()
 
 

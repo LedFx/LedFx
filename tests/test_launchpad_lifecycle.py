@@ -22,7 +22,7 @@ from ledfx.devices.launchpad import (
 )
 from ledfx.devices.output_supervisor import OutputNotReady, OutputUnsupported
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import reason_offline, settle
 
 
 class PadRecord:
@@ -98,6 +98,12 @@ def a_launchpad() -> Iterator[None]:
         yield
 
 
+def unsupported_pad() -> LaunchpadModel:
+    pad = FakePad()
+    pad.supported = False
+    return LaunchpadModel("Old Pad", "fake", 0, pad)
+
+
 def launchpad_device(create_segments: bool = False) -> LaunchpadDevice:
     config = LaunchpadDevice.Config.model_validate(
         {"name": "pad", "pixel_count": 4, "create_segments": create_segments}
@@ -163,7 +169,7 @@ async def test_no_launchpad_attached_leaves_the_device_offline() -> None:
         device = launchpad_device()
         device.activate()
         await settle(device)
-        assert not device.online
+        assert reason_offline(device) == "No Launchpad is connected"
         assert PAD.calls == []
         await device.async_shutdown()
 
@@ -179,6 +185,29 @@ async def test_a_failed_frame_closes_the_launchpad() -> None:
         device.flush(np.ones((4, 3)))
         await settle(device)
         assert PAD.calls == ["open", "close"]
+        assert reason_offline(device) == "The connection to the Launchpad was lost"
+        await device.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    ("opens", "reason"),
+    [
+        (False, "The Launchpad could not be opened. Is another program using it?"),
+        (True, "LedFx does not support this Launchpad"),
+    ],
+)
+async def test_a_launchpad_that_cannot_be_used_says_why(
+    opens: bool, reason: str
+) -> None:
+    with (
+        a_launchpad(),
+        patch.object(FakePad, "Open", return_value=opens),
+        patch("ledfx.devices.launchpad.launchpads", [unsupported_pad()]),
+    ):
+        device = launchpad_device()
+        device.activate()
+        await settle(device)
+        assert reason_offline(device) == reason
         await device.async_shutdown()
 
 

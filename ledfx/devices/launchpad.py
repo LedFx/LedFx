@@ -106,10 +106,17 @@ def open_launchpad() -> LaunchpadModel:
         try:
             if not model.pad.Open(model.number, model.search):
                 _LOGGER.error(" - %s: ERROR", model.name)
-                raise OutputNotReady(f"{model.name} did not open")
+                raise OutputNotReady(
+                    f"{model.name} did not open",
+                    told="The Launchpad could not be opened. Is another program "
+                    "using it?",
+                )
             _LOGGER.info(" - %s: OK", model.name)
             if not model.pad.supported:
-                raise OutputUnsupported(f"{model.name} is not supported")
+                raise OutputUnsupported(
+                    f"{model.name} is not supported",
+                    told="LedFx does not support this Launchpad",
+                )
         except Exception:
             # Open opens the output port, then the input, then sets a mode:
             # whichever failed, let go of what did open.
@@ -121,7 +128,7 @@ def open_launchpad() -> LaunchpadModel:
             model.pad.__class__.__name__,
         )
         return model
-    raise OutputNotReady("no Launchpad is connected")
+    raise OutputNotReady("no Launchpad is connected", told="No Launchpad is connected")
 
 
 def close_launchpad(model: LaunchpadModel) -> None:
@@ -142,7 +149,10 @@ class LaunchpadOutput:
     def send(self, frame: NDArray[np.generic]) -> None:
         config = self.device.config
         if not self.model.pad.flush(frame, config.alpha_options, config.diag):
-            raise OutputLost(f"Error in Launchpad {self.model.name} flush")
+            raise OutputLost(
+                f"Error in Launchpad {self.model.name} flush",
+                told="The connection to the Launchpad was lost",
+            )
 
     def close(self) -> None:
         """Blank the pads, then close the MIDI ports, even if blanking

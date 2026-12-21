@@ -184,6 +184,7 @@ async def test_a_forgotten_session_is_reported_once(
             [MAY_STREAM, GIVEN_AWAY, SILENT, SILENT, MAY_STREAM], id="was turned off"
         ),
         pytest.param([SILENT, SILENT, UNCLEAR], id="away, then unclear"),
+        pytest.param([SILENT, UNCLEAR, SILENT, STOPPED], id="lost, unclear, lost"),
         pytest.param(
             [STOPPED, UNCLEAR, SILENT, SILENT, STOPPED], id="had it, then unclear"
         ),
@@ -221,6 +222,29 @@ async def test_a_pause_right_after_opening_is_a_pause() -> None:
     device.sends_frames = False
     async with watching(device):
         await asyncio.sleep(MANY_SCRIPTED_CHECKS_S)
+        assert device.asked == 0
+        device.sends_frames = True
+        await wait_until(lambda: device.forgotten == 1)
+
+
+async def test_a_pause_is_remembered_after_an_unclear_answer() -> None:
+    device = ScriptedDevice(UNCLEAR, STOPPED)
+    device.sends_frames = False
+    async with watching(device):
+        await asyncio.sleep(MANY_SCRIPTED_CHECKS_S)
+        device.sends_frames = True
+        await wait_until(lambda: device.forgotten == 1)
+
+
+async def test_a_pause_that_begins_between_two_questions_is_a_pause() -> None:
+    """Else a Twinkly is asked while it gets no frames, and one that left
+    real-time mode for that seems to be taken over."""
+    device = ScriptedDevice(STOPPED)
+    device.sends_frames = False
+    async with watching(device, check_period_s=0.3):
+        await asyncio.sleep(0)
+        device.frames += 1  # the last one before the pause
+        await asyncio.sleep(0.4)
         assert device.asked == 0
         device.sends_frames = True
         await wait_until(lambda: device.forgotten == 1)
@@ -284,6 +308,16 @@ async def test_a_nanoleaf_that_was_off_is_asked_for_external_control_again(
         await wait_until(lambda: len(panel.commands) == 2)
         assert panel.selected_effect == EXTERNAL_CONTROL
         await wait_until(lambda: device.online)
+
+
+async def test_a_nanoleaf_that_tells_nothing_keeps_its_output() -> None:
+    async with running_panel(effect_status=404) as (panel, _):
+        panel.on_status = 404
+        await wait_until(lambda: panel.effect_reads > 1)
+        await be_away(panel)
+        reads = panel.effect_reads
+        await wait_until(lambda: panel.effect_reads > reads + 5)
+        assert len(panel.commands) == 1
 
 
 async def be_away(panel: FakeNanoleaf) -> None:

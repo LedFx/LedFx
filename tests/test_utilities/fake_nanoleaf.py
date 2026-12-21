@@ -58,6 +58,7 @@ class FakeNanoleaf:
         # How many of the next questions for the effect get no answer.
         self.effect_reads_to_miss = 0
         self.is_on = True
+        self.on_status = 200
         self.frame_status = 200
         # None: a v1 reply that names no port.
         self.stream_port: int | None = V1_STREAM_PORT
@@ -134,6 +135,8 @@ class FakeNanoleaf:
 
     async def get_on(self, request: web.Request) -> web.Response:
         self._record(request)
+        if self.on_status != 200:
+            return web.Response(status=self.on_status)
         return web.json_response({"value": self.is_on})
 
     async def put_effect(self, request: web.Request) -> web.Response:

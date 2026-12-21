@@ -223,6 +223,10 @@ def identify(device: LifxApiDevice[DeviceState]) -> tuple[str, str]:
     return LIFX_TYPE_MAP.get(type(device).__name__, "light"), "LIFX"
 
 
+class NoTilesYet(LifxError):
+    """A matrix answered, but has not found its tiles yet."""
+
+
 async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
     """Ask a connected device how big it is: zones, tiles or one pixel. A
     matrix and a strip are asked over the network. Raises LifxError if one
@@ -244,7 +248,7 @@ async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
     if isinstance(device, MatrixLight):
         tiles = await device.get_device_chain()
         if not tiles:
-            raise LifxError("the matrix reported no tiles")
+            raise NoTilesYet("the matrix reported no tiles")
         layout = matrix_layout(tiles)
         pixel_count = sum(tile.width * tile.height for tile in tiles)
         _LOGGER.info(
@@ -544,6 +548,10 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             detection = await detect_lifx_device(
                 str(destination), self._port, self.name
             )
+        except NoTilesYet as error:
+            raise OutputNotReady(
+                str(error), told="The LIFX device has not found its tiles yet"
+            ) from error
         except LifxError as error:
             raise OutputNotReady(str(error)) from error
         if detection is None:
@@ -696,7 +704,11 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         if detection.lifx_type == "strip" and not detection.size.extended_multizone:
             # The Animator drives only extended multizone strips, and
             # detection read the strip's capabilities: retrying cannot help.
-            raise OutputUnsupported("the strip does not support extended multizone")
+            raise OutputUnsupported(
+                "the strip does not support extended multizone",
+                told="This LIFX strip has no extended multizone mode, which LedFx "
+                "needs",
+            )
         device_class = class_to_connect(detection)
         device = device_class(
             serial=detection.serial, ip=str(destination), port=self._port

@@ -120,6 +120,14 @@ def errors_without_the_url() -> Iterator[None]:
         ) from None
 
 
+def refused_because(status: int) -> str:
+    """What to tell people about a frame or a switch to streaming that the
+    panel answered with this HTTP status."""
+    if status in (401, 403):
+        return "The Nanoleaf does not accept its auth token"
+    return "The Nanoleaf refused what LedFx sent"
+
+
 async def put_tcp_frame(
     session: aiohttp.ClientSession, url: str, anim_data: str
 ) -> int:
@@ -446,7 +454,10 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             version = self._udp_version()
             udp_port = self.config.udp_port
         if not panel_ids:
-            raise OutputNotReady("setup has not read the panel layout yet")
+            raise OutputNotReady(
+                "setup has not read the panel layout yet",
+                told="Its panel layout has not been read yet",
+            )
         session = self._http()
         if sync_mode == "TCP":
             output = NanoleafTcpOutput(
@@ -463,8 +474,10 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 f"Nanoleaf did not answer the streaming command: {error!r}"
             ) from error
         if not 200 <= reply.status < 300:
+            told = refused_because(reply.status)
             raise OutputNotReady(
-                f"Nanoleaf rejected streaming activation: HTTP {reply.status}"
+                f"Nanoleaf rejected streaming activation: HTTP {reply.status}",
+                told=told,
             )
         stream_port = udp_port
         if version == 1:
@@ -536,8 +549,9 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                     or 300 <= status < 400
                     or refused_in_a_row >= MOST_REFUSED_IN_A_ROW
                 ):
+                    told = refused_because(status)
                     self._supervisor.report_lost(
-                        output, f"Nanoleaf refused a frame: HTTP {status}"
+                        output, f"Nanoleaf refused a frame: HTTP {status}", told=told
                     )
 
     @override

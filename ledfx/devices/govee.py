@@ -164,7 +164,9 @@ class GoveeOutput:
             # Dropped, as it would be if it were sent.
             pass
         except OSError as error:
-            raise OutputLost(f"cannot send to it: {error}") from error
+            raise OutputLost(
+                f"cannot send to it: {error}", told="LedFx could not send to it"
+            ) from error
 
     def send_status_enquiry(self) -> None:
         self._send_message(

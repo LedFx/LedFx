@@ -14,7 +14,7 @@ from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
 from tests.native_sender_helpers import CapturedE131Senders, sender_that_receives
 from tests.test_utilities.device_context import device_context, device_context_parts
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import reason_offline, settle
 from tests.test_utilities.fake_ledfx import core_device_frames
 
 
@@ -676,7 +676,11 @@ async def test_unicast_to_a_fixed_group_loads_but_does_not_open(
     ):
         d.activate()
         await settle(d)
-    assert senders.built == [] and not d.online
+    assert senders.built == []
+    assert reason_offline(d) == (
+        "Its address is a multicast group, not one device. Set the transmission "
+        "setting to multicast"
+    )
     assert f"{address} is not a unicast address" in caplog.text
     await d.async_shutdown()
 
