@@ -52,6 +52,9 @@ class _RecordingTempo:
     def get_prior_width(self) -> float:
         return 1.0
 
+    def set_phase_advance_ms(self, advance_ms: float) -> None:
+        pass
+
 
 @pytest.fixture
 def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
