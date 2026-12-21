@@ -932,6 +932,8 @@ OPERATIONS: list[tuple[str, str, object]] = [
     ("GET", "/removal", None),
     ("POST", "/activate", None),
     ("POST", "/ping", None),
+    ("PUT", "/test-pattern", {"parts": []}),
+    ("DELETE", "/test-pattern", None),
 ]
 
 

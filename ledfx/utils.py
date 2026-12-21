@@ -470,6 +470,21 @@ def generate_title(id):
 GAP = "gap"
 
 
+def pixel_range_problem(
+    pixel_count: int, start: int, end: int
+) -> tuple[str, str] | None:
+    """What is wrong with a range (inclusive) of a device's pixels: (field,
+    reason), or None."""
+    last = pixel_count - 1
+    if start > end:
+        return "start", "start must not be after end"
+    if start < 0 or start > last:
+        return "start", f"start must be within the device's pixels 0..{last}"
+    if end > last:
+        return "end", f"end must be within the device's pixels 0..{last}"
+    return None
+
+
 def is_gap_device(device) -> bool:
     """
     Check if a device is a fake gap device used for discontiguous mappings.

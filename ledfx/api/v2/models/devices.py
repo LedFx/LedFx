@@ -10,7 +10,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Annotated, Self
 
 from icmplib import Host as PingResult
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ledfx.api.v2.models.plugins import (
     DeviceConfigBody,
@@ -23,6 +23,13 @@ from ledfx.api.v2.models.plugins import (
     shown_config,
 )
 from ledfx.api.v2.models.trouble import Trouble
+from ledfx.api.v2.models.virtuals import (
+    MAX_SEGMENTS,
+    ColorStr,
+    Pixel,
+    ToolSeconds,
+    start_after_end,
+)
 from ledfx.virtuals import DeviceRemoval as PlannedRemoval
 
 if TYPE_CHECKING:
@@ -173,3 +180,30 @@ class Ping(BaseModel):
             avg_ms=result.avg_rtt if answered else None,
             max_ms=result.max_rtt if answered else None,
         )
+
+
+class DevicePatternPart(BaseModel):
+    """The device's pixels start..end (inclusive) in one colour."""
+
+    model_config = _CLOSED
+
+    start: Pixel
+    end: Pixel
+    color: ColorStr
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.start > self.end:
+            raise start_after_end("DevicePatternPart", self.start)
+        return self
+
+
+class DevicePattern(BaseModel):
+    """PUT /devices/{device_id}/test-pattern: what the device shows for
+    duration_s seconds. A later part covers an earlier one, and the rest is
+    black."""
+
+    model_config = _CLOSED
+
+    parts: Annotated[list[DevicePatternPart], Field(max_length=MAX_SEGMENTS)]
+    duration_s: ToolSeconds = 60

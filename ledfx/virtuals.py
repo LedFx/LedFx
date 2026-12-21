@@ -89,6 +89,7 @@ from ledfx.utils import (
     generate_id,
     get_icon_name,
     is_gap_device,
+    pixel_range_problem,
 )
 
 if TYPE_CHECKING:
@@ -193,14 +194,7 @@ def segment_problem(
     device = devices.get(device_id)
     if device is None:
         return "device_id", unknown_device(device_id)
-    last = device.pixel_count - 1
-    if start > end:
-        return "start", "start must not be after end"
-    if start < 0 or start > last:
-        return "start", f"start must be within the device's pixels 0..{last}"
-    if end > last:
-        return "end", f"end must be within the device's pixels 0..{last}"
-    return None
+    return pixel_range_problem(device.pixel_count, start, end)
 
 
 def repaired_frequency(config: VirtualConfig) -> VirtualConfig:
@@ -2055,7 +2049,7 @@ class VirtualManager:
         deactivated here, after it, and not by a listener of their own.
         """
         try:
-            self._end_temporary_effects_for_shutdown()
+            self._end_what_is_temporary_for_shutdown()
             # Bringing an effect back, above, was the last start.
             self._retired = True
             for virtual in list(self.values()):
@@ -2068,11 +2062,13 @@ class VirtualManager:
             if devices is not None:
                 devices.deactivate_devices()
 
-    def _end_temporary_effects_for_shutdown(self) -> None:
-        try:
-            self.fire_all_fallbacks()
-        except Exception:  # the lights must go dark all the same
-            _LOGGER.exception("Could not end the temporary effects at shutdown")
+    def _end_what_is_temporary_for_shutdown(self) -> None:
+        """A test pattern would show in place of the black frame."""
+        for end_all in (self._ledfx.devices.end_patterns, self.fire_all_fallbacks):
+            try:
+                end_all()
+            except Exception:  # the lights must go dark all the same
+                _LOGGER.exception("Could not end what is temporary at shutdown")
 
     @staticmethod
     def _blank_for_shutdown(virtual: Virtual) -> None:
@@ -4178,7 +4174,8 @@ class VirtualManager:
                         active_devices.add(device_id)
 
         for device in self._ledfx.devices.values():
-            if device.id not in active_devices and device.is_active():
+            in_use = device.id in active_devices or device.shows_pattern
+            if not in_use and device.is_active():
                 _LOGGER.info(
                     "Deactivating device %s as it is not in use by any active virtuals",
                     device.log_name,

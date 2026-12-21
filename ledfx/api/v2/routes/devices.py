@@ -8,6 +8,7 @@ from ledfx.api.v2.models.devices import (
     Device,
     DeviceCreate,
     DeviceNotLoaded,
+    DevicePattern,
     DeviceRemoval,
     DeviceUpdate,
     Ping,
@@ -21,6 +22,7 @@ from ledfx.api.v2.models.plugins import (
     plugin_checks_config,
     registered_variant,
 )
+from ledfx.configuration.models import PatternPart
 from ledfx.core import LedFxCore
 from ledfx.devices import Device as DeviceObject
 from ledfx.errors import NeedsPairing, NotReady, Unavailable, ensure_writable
@@ -154,3 +156,27 @@ async def ping_device(device_id: DeviceIdParam, ledfx: LedFxDep) -> Ping:
     except SocketPermissionError as err:
         raise Unavailable("Ping") from err
     return Ping.of(result)
+
+
+@router.put("/devices/{device_id}/test-pattern", status=204, errors=(NotReady,))
+async def show_test_pattern(
+    device_id: DeviceIdParam, body: DevicePattern, ledfx: LedFxDep
+) -> None:
+    """Light pixels of a device, in place of what runs on it.
+
+    To find out where they are. They are numbered as in a virtual's segments,
+    and the global brightness applies. It also shows while LedFx is paused.
+
+    It ends by itself after duration_s seconds, and what runs on the device
+    shows again. Send the request again before then to go on, with the same
+    parts or others. Nothing is saved. A device that is offline is a 503, and a
+    part past its last pixel a 422.
+    """
+    parts = [PatternPart(part.start, part.end, part.color) for part in body.parts]
+    await ledfx.devices.show_pattern(device_id, parts, body.duration_s)
+
+
+@router.delete("/devices/{device_id}/test-pattern", status=204)
+async def end_test_pattern(device_id: DeviceIdParam, ledfx: LedFxDep) -> None:
+    """End the test pattern (204 whether or not the device shows one)."""
+    ledfx.devices.end_pattern(device_id)
