@@ -1,0 +1,124 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/cache/images",
+      null
+    ],
+    "status": 200,
+    "body": "{\"total_size\": 0, \"total_count\": 0, \"max_size\": 524288000, \"max_count\": 500, \"entries\": [], \"cache_policy\": {\"expiration\": \"none\", \"refresh\": \"explicit only\", \"eviction\": \"LRU when limits exceeded\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=https://images.example.com/flag.png",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=https://images.example.com/flag.png&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/cache/images",
+      null
+    ],
+    "status": 200,
+    "body": "{\"total_size\": 5609, \"total_count\": 2, \"max_size\": 524288000, \"max_count\": 500, \"entries\": [{\"url\": \"https://images.example.com/flag.png\", \"cached_at\": \"<time>\", \"last_accessed\": \"<time>\", \"access_count\": 4, \"file_size\": 5498, \"content_type\": \"image/png\", \"width\": 60, \"height\": 30, \"format\": \"PNG\", \"n_frames\": 1, \"is_animated\": false, \"gradients\": {\"led_safe\": {\"gradient\": \"linear-gradient(90deg, rgb(0,255,0) 0%, rgb(0,255,0) 30%, rgb(255,0,0) 36%, rgb(255,0,0) 63%, rgb(0,0,255) 70%, rgb(0,0,255) 100%)\"}, \"led_punchy\": {\"gradient\": \"linear-gradient(90deg, rgb(0,242,0) 0%, rgb(0,242,0) 30%, rgb(242,0,0) 36%, rgb(242,0,0) 63%, rgb(0,0,242) 70%, rgb(0,0,242) 100%)\"}, \"led_max\": {\"gradient\": \"linear-gradient(90deg, rgb(0,255,0) 0%, rgb(0,255,0) 30%, rgb(255,0,0) 36%, rgb(255,0,0) 63%, rgb(0,0,255) 70%, rgb(0,0,255) 100%)\"}, \"metadata\": {\"image_size\": [60, 30], \"processing_time_ms\": \"<time>\", \"extracted_color_count\": 3, \"has_dominant_background\": false, \"gradient_stop_count\": 6, \"pattern\": \"weighted\", \"background_color\": \"#00ff00\", \"background_frequency\": 0.333, \"extraction_version\": \"1.1\", \"extracted_at\": \"<time>\"}}}], \"cache_policy\": {\"expiration\": \"none\", \"refresh\": \"explicit only\", \"eviction\": \"LRU when limits exceeded\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/cache/images/refresh",
+      {
+        "url": "https://images.example.com/flag.png"
+      }
+    ],
+    "status": 200,
+    "body": "{\"refreshed\": true}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/cache/images",
+      null
+    ],
+    "status": 200,
+    "body": "{\"total_size\": 5609, \"total_count\": 2, \"max_size\": 524288000, \"max_count\": 500, \"entries\": [{\"url\": \"https://images.example.com/flag.png\", \"cached_at\": \"<time>\", \"last_accessed\": \"<time>\", \"access_count\": 1, \"file_size\": 5498, \"content_type\": \"image/png\", \"width\": 60, \"height\": 30, \"format\": \"PNG\", \"n_frames\": 1, \"is_animated\": false, \"gradients\": {\"led_safe\": {\"gradient\": \"linear-gradient(90deg, rgb(0,255,0) 0%, rgb(0,255,0) 30%, rgb(255,0,0) 36%, rgb(255,0,0) 63%, rgb(0,0,255) 70%, rgb(0,0,255) 100%)\"}, \"led_punchy\": {\"gradient\": \"linear-gradient(90deg, rgb(0,242,0) 0%, rgb(0,242,0) 30%, rgb(242,0,0) 36%, rgb(242,0,0) 63%, rgb(0,0,242) 70%, rgb(0,0,242) 100%)\"}, \"led_max\": {\"gradient\": \"linear-gradient(90deg, rgb(0,255,0) 0%, rgb(0,255,0) 30%, rgb(255,0,0) 36%, rgb(255,0,0) 63%, rgb(0,0,255) 70%, rgb(0,0,255) 100%)\"}, \"metadata\": {\"image_size\": [60, 30], \"processing_time_ms\": \"<time>\", \"extracted_color_count\": 3, \"has_dominant_background\": false, \"gradient_stop_count\": 6, \"pattern\": \"weighted\", \"background_color\": \"#00ff00\", \"background_frequency\": 0.333, \"extraction_version\": \"1.1\", \"extracted_at\": \"<time>\"}}}], \"cache_policy\": {\"expiration\": \"none\", \"refresh\": \"explicit only\", \"eviction\": \"LRU when limits exceeded\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/cache/images?url=https://images.example.com/flag.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"deleted\": true, \"cleared_count\": 1}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/cache/images?url=https://images.example.com/flag.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"deleted\": false, \"cleared_count\": 0}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/cache/images?url=https://images.example.com/flag.png&all_variants=true",
+      null
+    ],
+    "status": 200,
+    "body": "{\"cleared_count\": 1}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/cache/images",
+      null
+    ],
+    "status": 200,
+    "body": "{\"total_size\": 0, \"total_count\": 0, \"max_size\": 524288000, \"max_count\": 500, \"entries\": [], \"cache_policy\": {\"expiration\": \"none\", \"refresh\": \"explicit only\", \"eviction\": \"LRU when limits exceeded\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=https://images.example.com/flag.png",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/cache/images",
+      null
+    ],
+    "status": 200,
+    "body": "{\"cleared_count\": 1, \"freed_bytes\": 5498}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/cache/images",
+      null
+    ],
+    "status": 200,
+    "body": "{\"total_size\": 0, \"total_count\": 0, \"max_size\": 524288000, \"max_count\": 500, \"entries\": [], \"cache_policy\": {\"expiration\": \"none\", \"refresh\": \"explicit only\", \"eviction\": \"LRU when limits exceeded\"}}"
+  }
+]
