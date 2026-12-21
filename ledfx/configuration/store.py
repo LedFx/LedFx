@@ -168,6 +168,8 @@ class ConfigStore:
         self.error: str | None = None
         # config.json exists but could not be read at load (OSERROR safe mode).
         self.unreadable = False
+        # data is the default config, as config.json did not load.
+        self.on_defaults = False
         self.quarantined = 0  # records written; load() saves the repaired data
         self.quarantine_failed = False  # a dropped value has no record on disk
         self._blocked_logged = False
@@ -270,6 +272,7 @@ class ConfigStore:
         if reason is not None:
             self.backup(reason)
         self.data = LedFxConfig()
+        self.on_defaults = True
         self.error = message
         _LOGGER.error(
             "%s LedFx is running on default settings and will not save until "
@@ -514,6 +517,7 @@ class ConfigStore:
             self.error = None
             self._blocked_logged = False
             if await self.flush():
+                self.on_defaults = False
                 return True
             self.data, self.error, self._blocked_logged = previous
             return False

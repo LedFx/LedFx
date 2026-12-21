@@ -1,9 +1,10 @@
 """LedFx's own settings, and the one place that changes them."""
 
+import json
 import logging
 import os
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Literal, NamedTuple, get_args
 
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migration_report import write_report
@@ -23,6 +24,11 @@ from ledfx.configuration.models import (
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.errors import Invalid, LedFxError
 from ledfx.events import BaseConfigUpdateEvent
+from ledfx.left_out_secrets import (
+    SecretsToEnter,
+    leave_out_secrets,
+    put_back_secrets,
+)
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -42,9 +48,32 @@ class ConfigNotWritten(LedFxError):
     title: ClassVar[str] = "Config not written"
 
 
+class ConfigNotLoaded(LedFxError):
+    """LedFx could not load config.json, and runs on the default settings."""
+
+    status: ClassVar[int] = 409
+    problem: ClassVar[str] = "config-not-loaded"
+    title: ClassVar[str] = "Config not loaded"
+
+
 class MigrationFailed(Invalid):
     """An imported config could not be brought to this version's format. The
     detail does not quote the cause, which can hold a value of the file."""
+
+
+# The settings that decide who may reach LedFx: the address it listens on (a
+# name there is also one it answers to), and the websites and host names it
+# accepts.
+AccessSetting = Literal["host", "allowed_origins", "allowed_hosts", "allow_null_origin"]
+ACCESS_SETTINGS: tuple[AccessSetting, ...] = get_args(AccessSetting)
+
+
+class Imported(NamedTuple):
+    """What an import did not take from the file, or could not find in it."""
+
+    secrets_to_enter: list[SecretsToEnter]
+    # The access settings in which the file differs from what LedFx kept.
+    settings_kept: list[AccessSetting]
 
 
 def _section(patch: Mapping[str, object], name: str) -> dict[str, object]:
@@ -150,11 +179,18 @@ class Settings:
             return ""
         return self._ledfx.audio_service.device_name(device)
 
-    async def import_config(self, raw: object) -> None:
+    async def import_config(
+        self, raw: object, *, take_access_settings: bool
+    ) -> Imported:
         """Replace the whole config with raw, a config LedFx exported, and
         restart LedFx. A config of an older version is migrated; a value that
         is not valid takes its default. What the migration changed is in a
         report of its own. Leaves safe mode.
+
+        LedFx keeps its own ACCESS_SETTINGS, and gets the secrets back that the
+        export left out and it still has. With take_access_settings it takes
+        the file's settings, and no secret comes back: a website that the file
+        lets in could read it.
 
         Raises Invalid for what is not a config, or one of a newer version;
         MigrationFailed; ConfigNotWritten."""
@@ -172,11 +208,21 @@ class Settings:
         raw.pop("migration_report", None)
         migrated = _migrated(raw, from_version, report)
         strip_envelope(migrated)
+        own = self._ledfx.config
+        to_enter = put_back_secrets(
+            migrated, LedFxConfig() if take_access_settings else own
+        )
         config = lenient_validate(
             LedFxConfig, migrated, "import", self._ledfx.config_store.quarantine
         )
         if config is None:
             raise Invalid(NOT_A_CONFIG)
+        kept: list[AccessSetting] = []
+        if not take_access_settings:
+            for name in ACCESS_SETTINGS:
+                if name in migrated and getattr(config, name) != getattr(own, name):
+                    kept.append(name)
+                setattr(config, name, getattr(own, name))
         backup = self._back_up("IMPORT")
         if not report.is_empty:
             try:
@@ -187,6 +233,23 @@ class Settings:
                 _LOGGER.exception("Could not write the migration report")
                 raise ConfigNotWritten(WRITE_FAILED) from err
         await self._replace(config)
+        return Imported(to_enter, kept)
+
+    def export(self, *, include_secrets: bool) -> dict[str, object]:
+        """The whole config, as import_config takes it. Without its secrets,
+        each device and integration says which were left out.
+
+        Raises ConfigNotLoaded when LedFx runs on the default settings because
+        config.json did not load: a file of those would pass for a backup."""
+        if self._ledfx.config_store.on_defaults:
+            raise ConfigNotLoaded(
+                "LedFx could not load config.json, so it runs on the default"
+                " settings and can't export yours. Copy config.json itself."
+            )
+        config: dict[str, object] = json.loads(self._ledfx.config_store.serialise())
+        if not include_secrets:
+            leave_out_secrets(config)
+        return config
 
     async def reset(self) -> None:
         """Bring every setting back to its default, without any device,
