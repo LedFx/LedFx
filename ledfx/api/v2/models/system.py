@@ -3,6 +3,7 @@
 import datetime
 import os
 from datetime import UTC
+from platform import python_version
 from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
@@ -15,6 +16,7 @@ from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.silence_scene import SilenceSceneState
 from ledfx.snapcast.stream import FLAC_AVAILABLE
 from ledfx.updates import UpdateCheck, UpdateStatus, is_release
+from ledfx.utils import currently_frozen, runs_in_container
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -72,6 +74,21 @@ class SystemInfo(BaseModel):
     ]
     is_release: bool
     dev_mode: bool
+    python_version: str
+    platform: Annotated[
+        str,
+        Field(
+            description="The operating system, its version and the processor's kind, "
+            "such as Windows-11-10.0.26100-SP0"
+        ),
+    ]
+    frozen: Annotated[
+        bool, Field(description="Whether this is the app, with a Python of its own")
+    ]
+    container: Annotated[
+        bool,
+        Field(description="Whether LedFx runs in Docker, Podman or Kubernetes"),
+    ]
     url: Annotated[str, Field(description="Where a browser finds LedFx")]
     hosts: Annotated[
         list[str], Field(description="The IP addresses of LedFx's computer")
@@ -90,7 +107,7 @@ class SystemInfo(BaseModel):
     ]
 
     @classmethod
-    def of(cls, ledfx: "LedFxCore") -> Self:
+    def of(cls, ledfx: "LedFxCore", platform: str) -> Self:
         silence_scene = ledfx.silence_scene
         return cls(
             name="LedFx Controller",
@@ -99,6 +116,10 @@ class SystemInfo(BaseModel):
             github_sha=os.getenv("GITHUB_SHA"),
             is_release=is_release(),
             dev_mode=ledfx.settings.stored.dev_mode,
+            python_version=python_version(),
+            platform=platform,
+            frozen=currently_frozen(),
+            container=runs_in_container(),
             url=ledfx.http.base_url,
             hosts=ledfx.hosts,
             config_error=ledfx.settings.safe_mode_reason,

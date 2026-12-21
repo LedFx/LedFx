@@ -3,7 +3,8 @@ routes about its clients and its computer. Clients detect v2 by GET /system
 answering 200."""
 
 import asyncio
-from typing import Annotated
+from platform import platform
+from typing import TYPE_CHECKING, Annotated
 
 from aiohttp import web
 
@@ -27,6 +28,9 @@ from ledfx.notifications import notify
 from ledfx.power import RESTART_EXIT_CODE, SHUTDOWN_EXIT_CODE, stop_later
 from ledfx.updates import check_for_update
 
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+
 router = Router(tag="system")
 
 _AT_ONCE = StopRequest()
@@ -39,10 +43,15 @@ def _client_address(request: web.Request) -> str:
 ClientAddress = Annotated[str, Depends(_client_address)]
 
 
+async def _system_info(ledfx: "LedFxCore") -> SystemInfo:
+    # In a thread: Windows can take long to say which version it is.
+    return SystemInfo.of(ledfx, platform=await asyncio.to_thread(platform))
+
+
 @router.get("/system")
 async def get_system(ledfx: LedFxDep) -> SystemInfo:
     """Get what LedFx is and how it runs."""
-    return SystemInfo.of(ledfx)
+    return await _system_info(ledfx)
 
 
 @router.patch("/system")
@@ -55,7 +64,7 @@ async def update_system(body: Partial[SystemUpdate], ledfx: LedFxDep) -> SystemI
     update = body.apply(SystemUpdate(paused=ledfx.virtuals.paused))
     if ("paused",) in body.changed:
         ledfx.virtuals.set_paused(update.paused)
-    return SystemInfo.of(ledfx)
+    return await _system_info(ledfx)
 
 
 @router.get("/system/updates")

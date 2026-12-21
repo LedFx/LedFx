@@ -26513,12 +26513,22 @@
             "description": "Why LedFx is in safe mode, or null when it is not",
             "title": "Config Error"
           },
+          "container": {
+            "description": "Whether LedFx runs in Docker, Podman or Kubernetes",
+            "title": "Container",
+            "type": "boolean"
+          },
           "dev_mode": {
             "title": "Dev Mode",
             "type": "boolean"
           },
           "features": {
             "$ref": "#/components/schemas/Features"
+          },
+          "frozen": {
+            "description": "Whether this is the app, with a Python of its own",
+            "title": "Frozen",
+            "type": "boolean"
           },
           "github_sha": {
             "anyOf": [
@@ -26553,6 +26563,15 @@
             "title": "Paused",
             "type": "boolean"
           },
+          "platform": {
+            "description": "The operating system, its version and the processor's kind, such as Windows-11-10.0.26100-SP0",
+            "title": "Platform",
+            "type": "string"
+          },
+          "python_version": {
+            "title": "Python Version",
+            "type": "string"
+          },
           "restart_required": {
             "description": "Whether a changed setting waits for a restart",
             "title": "Restart Required",
@@ -26586,6 +26605,10 @@
           "github_sha",
           "is_release",
           "dev_mode",
+          "python_version",
+          "platform",
+          "frozen",
+          "container",
           "url",
           "hosts",
           "config_error",
