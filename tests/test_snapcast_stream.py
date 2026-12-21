@@ -296,8 +296,8 @@ def run_stream(
     try:
         if until is None:
             time.sleep(seconds)
-        else:
-            wait_until(lambda: until(recorder), seconds)
+        elif not wait_until(lambda: until(recorder), seconds):
+            pytest.fail(f"What the test waits for didn't come in {seconds} s")
     finally:
         stream.close()
     return stream, recorder
@@ -305,10 +305,13 @@ def run_stream(
 
 def steady_stretches(calls: list[tuple[float, int, float]]) -> list[list[float]]:
     """When the blocks came, split where a busy machine held them up for longer
-    than MAX_LATE. LedFx leaves the blocks of such a gap out."""
+    than MAX_LATE. LedFx leaves out most blocks of such a gap, and sends the
+    rest at once after it: a stretch starts after them."""
     stretches: list[list[float]] = []
     for at, _, _ in calls:
-        if stretches and at - stretches[-1][-1] <= SnapcastAudioStream.MAX_LATE:
+        if stretches and len(stretches[-1]) == 1 and at - stretches[-1][0] < 0.001:
+            stretches[-1] = [at]  # caught up after the gap
+        elif stretches and at - stretches[-1][-1] <= SnapcastAudioStream.MAX_LATE:
             stretches[-1].append(at)
         else:
             stretches.append([at])
