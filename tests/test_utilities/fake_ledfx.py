@@ -1,6 +1,7 @@
 """A MagicMock LedFx core backed by a real typed config and a mocked store."""
 
 from functools import partial
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from ledfx.audio_service import AudioService
@@ -8,6 +9,7 @@ from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.preview import CoreDeviceFrames
+from ledfx.settings import Settings
 
 
 def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
@@ -51,7 +53,21 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # The real audio service, with no source until a test gives it one
     # (give_audio_source) or something subscribes.
     ledfx.audio_service = AudioService(ledfx)
+    ledfx.settings = Settings(ledfx)
     return ledfx
+
+
+def _stored_config(core: MagicMock) -> LedFxConfig:
+    return core.config_store.data
+
+
+def give_real_store(core: MagicMock, config_dir: Path) -> ConfigStore:
+    """Give a fake_ledfx() core a real store on disk, with a new config.json.
+    core.config is then the store's data, as LedFxCore's is: an import
+    replaces it."""
+    core.config_store = ConfigStore.load(str(config_dir))
+    type(core).config = property(_stored_config)
+    return core.config_store
 
 
 def give_audio_source(ledfx: MagicMock, source: AudioAnalysisSource) -> None:

@@ -1,0 +1,230 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "global_brightness": 5,
+        "scan_on_startup": true
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"less_than_equal\", \"loc\": [\"global_brightness\"], \"msg\": \"Input should be less than or equal to 1\", \"input\": 5.0}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "port": "http"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"int_parsing\", \"loc\": [\"port\"], \"msg\": \"Input should be a valid integer, unable to parse string as an integer\", \"input\": \"http\"}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "bogus": 1,
+        "scan_on_startup": true
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating config: \\\"Unknown/forbidden core config key: 'bogus'\\\"\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "devices": []
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating config: \\\"Unknown/forbidden core config key: 'devices'\\\"\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "audio": {
+          "sample_rate": 30
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating config: \\\"Unknown/forbidden audio config key: 'sample_rate'\\\"\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "audio": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating config: 'audio must be a JSON object'\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "audio": {
+          "min_volume": 7
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"less_than_equal\", \"loc\": [\"min_volume\"], \"msg\": \"Input should be less than or equal to 1\", \"input\": 7.0}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "melbanks": {
+          "bogus": 1
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating config: \\\"Unknown/forbidden melbanks config key: 'bogus'\\\"\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "melbanks": {
+          "samples": 1000
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"less_than_equal\", \"loc\": [\"samples\"], \"msg\": \"Input should be less than or equal to 100\", \"input\": 1000}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "silence_scene": {
+          "bogus": 1
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating config: \\\"Unknown/forbidden silence_scene config key: 'bogus'\\\"\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "silence_scene": null
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating config: 'silence_scene must be a JSON object'\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "wled_preferences": {
+          "bogus": {}
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating config: \\\"Unknown/forbidden wled_preferences config key: 'bogus'\\\"\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "wled_preferences": {
+          "wled_preferred_mode": 5
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating config: 'wled_preferred_mode must be a JSON object'\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      [
+        1
+      ]
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body must be a JSON object\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/config",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "scan_on_startup"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"scan_on_startup\": false}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "global_brightness"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"global_brightness\": 1.0}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "audio"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.2, \"audio_device\": 0, \"audio_device_name\": \"\", \"delay_ms\": 0}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "melbanks"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"melbanks\": {\"samples\": 24, \"peak_isolation\": 0.4, \"coeffs_type\": \"matt_mel\", \"max_frequencies\": [350, 2000, 15000], \"min_frequency\": 20, \"normalization\": \"gain\", \"pcen_time_constant\": 0.4}}"
+  },
+  {
+    "stop_codes": []
+  }
+]

@@ -17,7 +17,12 @@ from pydantic import Field, StrictFloat, model_validator
 from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_OMIT_DEFAULT, X_REQUIRED, OutputSetting
+from ledfx.configuration.fields import (
+    X_OMIT_DEFAULT,
+    X_REQUIRED,
+    OutputSetting,
+    Secret,
+)
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices import NetworkedDevice, Preparation
 from ledfx.devices.addresses import Host
@@ -216,11 +221,11 @@ class HueDevice(NetworkedDevice[HueOutput]):
         )
         # Written by the bridge setup (registration and the entertainment
         # zone), not by the user: left out of the schema.
-        username: Annotated[SkipJsonSchema[str | None], OutputSetting()] = Field(
-            None, json_schema_extra={X_OMIT_DEFAULT: True}
+        username: Annotated[SkipJsonSchema[str | None], Secret(), OutputSetting()] = (
+            Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
         )
-        clientkey: Annotated[SkipJsonSchema[str | None], OutputSetting()] = Field(
-            None, json_schema_extra={X_OMIT_DEFAULT: True}
+        clientkey: Annotated[SkipJsonSchema[str | None], Secret(), OutputSetting()] = (
+            Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
         )
         hue_application_id: Annotated[SkipJsonSchema[str | None], OutputSetting()] = (
             Field(None, json_schema_extra={X_OMIT_DEFAULT: True})

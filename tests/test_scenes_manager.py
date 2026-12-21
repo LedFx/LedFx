@@ -211,6 +211,76 @@ def test_a_snapshot_holds_what_each_virtual_runs(
     matrix._active_effect = None
 
 
+def test_a_stop_scene_is_not_active_while_the_virtual_shows_its_effect(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    scenes.activate("plain")
+
+    assert scenes.is_active("stopper") is False
+
+
+def test_a_stop_scene_is_active_when_the_virtual_is_switched_off(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    scenes.activate("plain")
+    ledfx.virtuals.set_active(BIRD, False)
+
+    # Switching off keeps the effect, for the next switching on.
+    assert running(ledfx, BIRD) == "singleColor"
+    assert scenes.is_active("stopper") is True
+
+    ledfx.virtuals.set_active(BIRD, True)
+    assert scenes.is_active("stopper") is False
+
+
+def test_a_stop_scene_is_active_as_soon_as_it_starts(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    scenes.activate("plain")
+    scenes.activate("stopper")
+
+    # The effect is still fading out: a placeholder stands in for it.
+    bird = ledfx.virtuals.get_or_raise(BIRD)
+    assert isinstance(bird.active_effect, DummyEffect)
+    assert scenes.is_active("stopper") is True
+
+
+def test_pausing_everything_does_not_make_a_stop_scene_active(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    scenes.activate("plain")
+    ledfx.virtuals.set_paused(True)
+
+    assert scenes.is_active("stopper") is False
+    assert scenes.is_active("plain") is True
+
+
+def test_a_switched_off_virtual_matches_the_scene_that_starts_its_effect_too(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    """Only "stop" looks at whether the virtual is on. Two virtuals that share
+    pixels can't both be on, so a scene that starts both would never be active
+    if "activate" looked at it too."""
+    scenes.activate("plain")
+    ledfx.virtuals.set_active(BIRD, False)
+
+    assert scenes.is_active("plain") is True
+    assert scenes.is_active("stopper") is True
+
+
+def test_a_scene_for_two_virtuals_that_share_pixels_is_active(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    rainbow = SceneVirtual(type="rainbow", config={})
+    ledfx.config.scenes["both"] = Scene(
+        name="Both", virtuals={BIRD: rainbow, VirtualIdStr("mirror"): rainbow}
+    )
+    scenes.activate("both")
+
+    assert ledfx.virtuals.get_or_raise(BIRD).active is False
+    assert scenes.is_active("both") is True
+
+
 def test_stop_and_deactivate_clear_the_stored_effect(
     ledfx: MagicMock, scenes: SceneManager
 ) -> None:

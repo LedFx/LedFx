@@ -1,0 +1,174 @@
+"""The Settings manager: changing, importing and resetting LedFx's settings."""
+
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+from pydantic import ValidationError
+
+from ledfx.configuration.store import ConfigStore
+from ledfx.errors import Invalid
+from ledfx.events import BaseConfigUpdateEvent
+from ledfx.settings import ConfigNotWritten, MigrationFailed
+from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
+
+
+@pytest.fixture
+def core(tmp_path: Path) -> MagicMock:
+    """A fake core over a real store on disk."""
+    core = fake_ledfx()
+    give_real_store(core, tmp_path)
+    return core
+
+
+def stored_port(core: MagicMock) -> int:
+    """The port in config.json, as a restart would read it."""
+    return ConfigStore.load(core.config_store.config_dir).data.port
+
+
+def test_update_names_what_changed_and_saves_it(core: MagicMock) -> None:
+    changed = core.settings.update({"port": 9999, "scan_on_startup": False})
+
+    assert changed == {"port"}  # scan_on_startup was off already
+    assert stored_port(core) == 9999
+
+
+def test_update_keeps_the_rest_of_a_section(core: MagicMock) -> None:
+    core.settings.update({"audio": {"delay_ms": 20}})
+    core.settings.update({"audio": {"min_volume": 0.4}})
+
+    assert core.config.audio.delay_ms == 20
+    assert core.config.audio.min_volume == 0.4
+
+
+def test_update_does_not_change_the_mapping_it_is_given(core: MagicMock) -> None:
+    patch = {"audio": {"delay_ms": 20}, "port": 9999}
+
+    core.settings.update(patch)
+
+    assert patch == {"audio": {"delay_ms": 20}, "port": 9999}
+
+
+def test_update_tells_the_listeners(core: MagicMock) -> None:
+    core.settings.update({"global_brightness": 0.5, "silence_scene": {}})
+
+    (event,) = core.events.fire_event.call_args.args
+    assert isinstance(event, BaseConfigUpdateEvent)
+    assert event.config == {"global_brightness": 0.5}
+
+
+@pytest.mark.parametrize(
+    ("patch", "named"),
+    [
+        ({"port": 9999, "bogus": 1}, "bogus"),
+        ({"port": 9999, "devices": []}, "devices"),
+        ({"port": 9999, "audio": {"sample_rate": 1}}, "sample_rate"),
+        ({"port": 9999, "audio": 5}, "audio"),
+    ],
+)
+def test_a_setting_that_cannot_be_changed_refuses_the_whole_update(
+    core: MagicMock, patch: dict[str, object], named: str
+) -> None:
+    with pytest.raises(Invalid, match=named):
+        core.settings.update(patch)
+
+    assert core.config.port == 8888
+    assert stored_port(core) == 8888
+
+
+def test_an_invalid_value_refuses_the_whole_update(core: MagicMock) -> None:
+    with pytest.raises(ValidationError):
+        core.settings.update({"port": 9999, "melbanks": {"samples": 1000}})
+
+    assert core.config.port == 8888
+
+
+def test_a_listener_that_fails_undoes_the_update(core: MagicMock) -> None:
+    core.events.fire_event.side_effect = RuntimeError("listener failed")
+
+    with pytest.raises(RuntimeError):
+        core.settings.update({"port": 9999, "audio": {"delay_ms": 20}})
+
+    assert core.config.port == 8888
+    assert core.config.audio.delay_ms == 0
+    assert stored_port(core) == 8888
+
+
+async def test_import_replaces_everything_and_restarts(core: MagicMock) -> None:
+    core.settings.update({"global_brightness": 0.5})
+
+    await core.settings.import_config({"port": 7777})
+
+    assert core.config.port == 7777
+    assert core.config.global_brightness == 1.0
+    assert stored_port(core) == 7777
+    core.loop.call_soon_threadsafe.assert_called_once_with(core.stop, 4)
+
+
+@pytest.mark.parametrize(
+    ("raw", "why"),
+    [
+        ([1], "not a LedFx config"),
+        (None, "not a LedFx config"),
+        ({"schema_version": 9999}, "newer version"),
+    ],
+)
+async def test_import_refuses_what_it_cannot_read(
+    core: MagicMock, raw: object, why: str
+) -> None:
+    with pytest.raises(Invalid, match=why):
+        await core.settings.import_config(raw)
+
+    core.loop.call_soon_threadsafe.assert_not_called()
+
+
+async def test_a_failed_migration_does_not_quote_the_file(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An error of a migration can hold a value of the file: a password, say."""
+
+    def broken(raw: dict[str, object]) -> dict[str, object]:
+        raise ValueError(f"can't read {raw['integrations']}")
+
+    monkeypatch.setattr("ledfx.configuration.migrations.MIGRATIONS", [(99, broken)])
+
+    with pytest.raises(MigrationFailed) as failed:
+        await core.settings.import_config({"integrations": "hunter2"})
+
+    assert "hunter2" not in failed.value.detail
+    assert "hunter2" not in caplog.text
+    core.loop.call_soon_threadsafe.assert_not_called()
+
+
+async def test_reset_brings_the_defaults_back_and_restarts(core: MagicMock) -> None:
+    core.settings.update({"port": 9999})
+
+    await core.settings.reset()
+
+    assert core.config.port == 8888
+    assert stored_port(core) == 8888
+    core.loop.call_soon_threadsafe.assert_called_once_with(core.stop, 4)
+
+
+@pytest.mark.parametrize("broken", ["backup", "_write"])
+@pytest.mark.parametrize("action", ["import", "reset"])
+async def test_nothing_changes_when_the_disk_refuses(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, broken: str, action: str
+) -> None:
+    core.settings.update({"port": 9999})
+
+    def refuse(*_args: object) -> None:
+        if broken == "_write":
+            raise OSError("disk full")
+
+    monkeypatch.setattr(core.config_store, broken, refuse)
+
+    with pytest.raises(ConfigNotWritten):
+        if action == "import":
+            await core.settings.import_config({"port": 7777})
+        else:
+            await core.settings.reset()
+
+    assert core.config.port == 9999
+    assert stored_port(core) == 9999
+    core.loop.call_soon_threadsafe.assert_not_called()
