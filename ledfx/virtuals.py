@@ -1637,14 +1637,18 @@ class Virtual:
         """Run this transition, at runtime and in the stored entry; nothing
         else in the config changes. The VirtualManager shares one virtual's
         transition this way (global_transitions), and puts one back."""
+        old = self._config
         self.frame_transitions = self.transitions[transition_mode]
         self._config = replace_model(
-            self._config,
+            old,
             transition_mode=transition_mode,
             transition_time=transition_time,
         )
         self._sync_entry()
-        self._ledfx.events.fire_event(ResourceChangedEvent(Resource.VIRTUAL, self.id))
+        if self._config != old:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.VIRTUAL, self.id)
+            )
 
     @cached_property
     def effective_pixel_count(self):

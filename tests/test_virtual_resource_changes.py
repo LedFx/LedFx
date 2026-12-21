@@ -66,6 +66,19 @@ def test_a_shared_transition_changes_the_virtuals_that_take_it(
     ]
 
 
+def test_a_virtual_that_has_the_shared_transition_already_did_not_change(
+    ledfx: MagicMock,
+) -> None:
+    ledfx.virtuals.get_or_raise(VirtualIdStr("mirror")).take_transition("Add", 3.0)
+    ledfx.events.fire_event.reset_mock()
+    ledfx.config.global_transitions = True
+    bird = ledfx.virtuals.get_or_raise(BIRD)
+    ledfx.virtuals.set_config(
+        BIRD, replace_model(bird.config, transition_mode="Add", transition_time=3.0)
+    )
+    assert resource_changes(ledfx) == [("virtual", "matrix", "changed")]
+
+
 def test_a_forgotten_effect_changes_the_virtual(ledfx: MagicMock) -> None:
     add_virtual(ledfx, "old", "Old", [], effects=SINGLE_COLOR)
     ledfx.events.fire_event.reset_mock()
