@@ -406,10 +406,23 @@ class Melbank:
         self.common_filter = ExpFilter(alpha_decay=0.99, alpha_rise=0.01)
         self.diff_filter = ExpFilter(alpha_decay=0.15, alpha_rise=0.99)
 
+        # Gain mode's energies are raised to power_factor (127 at peak_isolation
+        # 0.99), which overflows for a band louder than this. They are measured
+        # in a unit that keeps them below it: 1 until one is louder.
+        self._energy_limit: float = 1e300 ** (1.0 / self.power_factor)
+        self._energy_unit = 1.0
+
         self._pcen: aubio.pcen | None = None
         self.normalization: str = self._config.normalization
         if self.normalization == "pcen":
             self._setup_pcen(audio)
+
+    def _raise_energy_unit(self, unit: float) -> None:
+        """Measure the energies in this larger unit, and the gain with them, so
+        the bands read what they would if the power had not overflowed."""
+        if self.mel_gain.value is not None:
+            self.mel_gain.value *= (self._energy_unit / unit) ** self.power_factor
+        self._energy_unit = unit
 
     def _setup_pcen(self, audio: object) -> None:
         """Build this melbank's PCEN."""
@@ -462,6 +475,10 @@ class Melbank:
             self._normalize_pcen(pcen, energies, filter_banks)
         else:
             filter_banks[:] = energies
+            loudest = float(np.max(filter_banks))
+            if loudest > self._energy_limit * self._energy_unit:
+                self._raise_energy_unit(2.0 * loudest / self._energy_limit)
+            filter_banks /= self._energy_unit
             np.power(
                 filter_banks,
                 self.power_factor,
