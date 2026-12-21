@@ -864,6 +864,7 @@
      "pixel_count": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 255,
       "title": "Pixel Count",
       "description": "Number of segments (seen in app)",
       "default": 1

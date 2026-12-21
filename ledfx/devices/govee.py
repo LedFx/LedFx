@@ -42,6 +42,8 @@ STATUS_TIMEOUT_S = 1.0
 # error; a wrong order or no pause can make a device that was asleep
 # flicker.
 ACTIVATION_DELAY_S = 0.1
+# A frame counts its segments in one byte.
+MAX_SEGMENTS = 255
 # The razer command's payloads: BB 00 01 B1 01 0A and BB 00 01 B1 00 0B.
 STREAMING_ON: Final = "uwABsQEK"
 STREAMING_OFF: Final = "uwABsQAL"
@@ -257,6 +259,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
             1,
             description="Number of segments (seen in app)",
             ge=1,
+            le=MAX_SEGMENTS,
             json_schema_extra={X_REQUIRED: True},
         )
         refresh_rate: Fps = Field(
