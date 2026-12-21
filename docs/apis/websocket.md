@@ -661,7 +661,7 @@ The `audio_device_list_changed` event is emitted when the system audio device li
 When this event is received, the frontend should re-fetch the device list via `/api/audio/devices` to update the UI. The backend has already refreshed its internal device cache, so the API will return the current device list.
 
 ### colors_updated
-The `colors_updated` event is emitted when user-defined colors or gradients are added, modified, or deleted via the `/api/colors` endpoint.
+The `colors_updated` event is emitted when user-defined colors or gradients are added, modified, or deleted, over any API.
 
 **Payload Example:**
 ```json

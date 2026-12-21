@@ -16,6 +16,7 @@ from ledfx.configuration.migrations.new_ids import (
     give_new_ids,
     recovery_with_new_ids,
 )
+from ledfx.configuration.migrations.palette import give_the_palette_ids
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import v1_to_v2
 from ledfx.configuration.migrations.v3 import v2_to_v3
@@ -166,6 +167,8 @@ def test_an_id_is_computed_from_the_old_one() -> None:
         IdKind.PLAYLIST: "pls_nnwxzhpm58",
         IdKind.INTEGRATION: "int_ypspra490s",
         IdKind.VENUE: "ven_5ctkat48hw",
+        IdKind.COLOR: "col_73byxg4pfn",
+        IdKind.GRADIENT: "grd_mjek11hq2a",
     }
     preset_of_energy = computed_id(IdKind.USER_PRESET, "kitchen", set(), "energy")
     assert preset_of_energy == "pst_03x2kdfa6s"
@@ -979,6 +982,7 @@ def test_a_config_that_ledfx_2_2_1_wrote() -> None:
     raw: Raw = json.loads(path.read_text(encoding="utf-8"))
     for step in (legacy_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5):
         raw = step(raw)
+    raw = give_the_palette_ids(raw, MigrationReport())
     del raw["configuration_version"]  # the store takes it out
     migrated = Migrated(raw)
     ids = migrated.report.ids

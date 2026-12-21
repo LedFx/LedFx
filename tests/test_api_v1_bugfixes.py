@@ -34,9 +34,9 @@ from ledfx.api.virtuals_tools import VirtualsToolsEndpoint
 from ledfx.color import (
     LEDFX_COLORS,
 )
+from ledfx.configuration.models import SavedColor
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.spotify import Spotify
-from ledfx.palette import Palette
 from ledfx.playlists import PlaylistManager
 from ledfx.power import MAX_STOP_DELAY_S
 from ledfx.presets import ledfx_presets
@@ -45,6 +45,7 @@ from ledfx.updates import UpdateCheck
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_api_validation_responses import _call, _reason, _request
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
+from tests.test_utilities.palette import color_id, saved_colors
 
 
 async def test_unknown_device_is_named_in_the_reason() -> None:
@@ -148,9 +149,7 @@ async def test_built_in_presets_are_read_only(
 
 
 def _with_colors() -> MagicMock:
-    ledfx = fake_ledfx({"user_colors": {"mine": "#010203"}})
-    ledfx.palette = Palette(ledfx)
-    return ledfx
+    return fake_ledfx({"user_colors": saved_colors({"mine": "#010203"})})
 
 
 BUILTIN_COLOR = next(iter(LEDFX_COLORS))
@@ -172,13 +171,15 @@ async def test_colors_list_delete_reports_what_it_could_not_delete(
     assert reply["status"] == "failed"
     assert _reason(reply) == reason
     # Nothing is deleted when any name is refused.
-    assert ledfx.config.user_colors == {"mine": "#010203"}
+    assert ledfx.palette.colors.own == {"mine": "#010203"}
 
 
 async def test_colors_list_delete_refuses_a_user_entry_shadowing_a_built_in() -> None:
     # Only an old config can hold this; POST refuses built-in names.
     ledfx = _with_colors()
-    ledfx.config.user_colors[BUILTIN_COLOR] = "#000000"
+    ledfx.config.user_colors[color_id(1)] = SavedColor(
+        name=BUILTIN_COLOR, value="#000000"
+    )
     before = dict(ledfx.config.user_colors)
     status, reply = await _call(ColorEndpoint(ledfx), "DELETE", ["mine", BUILTIN_COLOR])
     assert status == 200
@@ -207,13 +208,13 @@ async def test_colors_post_of_a_built_in_name_fails() -> None:
     )
     assert status == 200
     assert _reason(reply) == f"Cannot overwrite built-in color: {BUILTIN_COLOR}"
-    assert "new" not in ledfx.config.user_colors
+    assert "new" not in ledfx.palette.colors.own
 
 
 async def test_colors_post_takes_a_colour_as_a_list() -> None:
     ledfx = _with_colors()
     await _call(ColorEndpoint(ledfx), "POST", {"listed": [1, 2, 3]})
-    assert ledfx.config.user_colors["listed"] == "#010203"
+    assert ledfx.palette.colors.own["listed"] == "#010203"
 
 
 async def test_colors_post_of_an_invalid_value_is_an_invalid_request() -> None:
@@ -221,7 +222,7 @@ async def test_colors_post_of_an_invalid_value_is_an_invalid_request() -> None:
     status, reply = await _call(ColorEndpoint(ledfx), "POST", {"bad": "not-a-color"})
     assert status == 200
     assert _reason(reply) == "bad is not a valid color or gradient"
-    assert "bad" not in ledfx.config.user_gradients
+    assert ledfx.config.user_gradients == {}
 
 
 def _tool_virtual() -> tuple[MagicMock, MagicMock]:

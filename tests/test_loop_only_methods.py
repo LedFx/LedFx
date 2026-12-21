@@ -79,8 +79,26 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         # For a worker thread: it changes nothing until publish_artwork.
         "prepare_artwork",
     },
-    Palette: {"colors_to_cycle_through"},
-    PaletteEntries: {"ensure_not_built_in", "is_users_own", "values_by_name"},
+    Palette: {
+        "colors_to_cycle_through",
+        "drawn",
+        "plain_settings",
+        "value_of",
+        "with_ids_kept",
+    },
+    PaletteEntries: {
+        "ensure_not_built_in",
+        "entries",
+        "enum_source",
+        "get",
+        "get_or_raise",
+        "ids",
+        "in_use",
+        "in_use_by_name",
+        "is_users_own",
+        "named",
+        "values_by_name",
+    },
     PlaylistManager: {
         "enum_source",
         "get_playlist",
@@ -96,8 +114,10 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "every_setting",
         "get_or_raise",
         "matching",
+        "is_shown_by",
         "presets_of",
         "resolve",
+        "using",
     },
     RegistryLoader: {
         # While LedFx starts.
@@ -127,6 +147,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "names_by_id",
         "settings_started_by",
         "snapshot_virtuals",
+        "using",
         "values",
     },
     NetworkAudioServers: {"all", "get_or_raise"},
@@ -149,6 +170,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "thread_function",
         "get_effects_config",
         "is_dmx_paused",
+        "shown_effects",
         "validate_segment",
     },
     VirtualManager: {
@@ -171,6 +193,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "running_effect",
         "running_effect_as_stored",
         "running_in_the_way_of",
+        "using",
         "values",
         # TemporaryEffects.will_run has the guard.
         "will_run",

@@ -595,6 +595,11 @@ Creates or updates user-defined colors or gradients
 }
 ```
 
+A light can follow a saved gradient: one that was given it by its name (see
+[apply_global](global.md)), or that had a gradient equal to it when LedFx was
+updated to 3.0.0. Give the entry another value, and the light changes too. The
+settings of an effect always show the value.
+
 Built-in colors and gradients cannot be overwritten. Every entry is checked
 before anything is saved; if one is refused, nothing is saved and the reply
 names it (HTTP 200, `status: failed`):
@@ -612,7 +617,9 @@ Deletes user-defined colors or gradients (legacy endpoint, requires JSON body)
 
 If any name is a built-in (`"Cannot delete built-in color or gradient:
 red"`) or does not exist (`"Color or gradient ghost not found"`), the reply
-fails with that reason and nothing is deleted.
+fails with that reason and nothing is deleted. The same goes for one that a
+light, a scene or a preset follows (`"The gradient "my_gradient" is used by
+virtual "Desk""`).
 
 ## /api/colors/\<color_id\>
 
@@ -623,7 +630,8 @@ Delete a specific color or gradient by ID
 Deletes a user-defined color or gradient with the matching *color_id*
 
 Returns success if the color/gradient was deleted, or an error if it is not
-found or is a built-in (built-ins cannot be deleted)
+found, is a built-in (built-ins cannot be deleted), or is followed by a light, a
+scene or a preset
 
 ## /api/virtuals
 

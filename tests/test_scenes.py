@@ -43,6 +43,9 @@ class _DummyEffect:
 class _DummyEffectRegistry:
     """Dummy effects registry for testing."""
 
+    def types(self) -> list[str]:
+        return []
+
 
 class _DummyLedFx:
     def __init__(self, scenes=None, virtuals=None, presets=None, user_presets=None):
@@ -59,6 +62,8 @@ class _DummyLedFx:
         self.virtuals = virtuals or {}
         self.events = _DummyEvents()
         self.effects = _DummyEffectRegistry()
+        fake.effects = self.effects
+        self.palette = fake.palette
 
 
 def _build_scenes_manager(scene_config, virtuals, presets=None, user_presets=None):

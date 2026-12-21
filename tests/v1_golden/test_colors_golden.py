@@ -22,6 +22,11 @@ from ledfx.api.colors_delete import ColorDeleteEndpoint
 from ledfx.api.effects import EffectsEndpoint
 from ledfx.api.virtual_effects import EffectsEndpoint as VirtualEffectsEndpoint
 from ledfx.events import ColorsUpdatedEvent
+from tests.test_utilities.palette import (
+    saved_colors,
+    saved_gradients,
+    values_by_name,
+)
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 from tests.v1_golden.harness import (
     Raw,
@@ -132,6 +137,24 @@ SCENARIOS: dict[str, list[Step]] = {
         change("gradient", gradient="red"),
         change("gradient", gradient=DAWN),
     ],
+    # A light that was given a saved gradient follows it, and holds it. A client
+    # sees the value, and sends it back.
+    "linked": [
+        start("gradient"),
+        ("PUT", EFFECTS, {"action": "apply_global", "gradient": "Dawn"}),
+        change("gradient", gradient=DAWN, brightness=0.5),
+        ("POST", COLORS, {"Dawn": DUSK}),
+        ("GET", BIRD_EFFECT, None),
+        ("DELETE", f"{COLORS}/Dawn", None),
+        ("DELETE", COLORS, ["mine", "Dawn"]),
+        # Another effect, and back to the settings the light last used.
+        start("rainbow"),
+        ("POST", BIRD_EFFECT, {"type": "gradient"}),
+        ("DELETE", f"{COLORS}/Dawn", None),
+        change("gradient", gradient=DAWN),
+        ("DELETE", f"{COLORS}/Dawn", None),
+        ("GET", BIRD_EFFECT, None),
+    ],
     "apply_global": [
         start("gradient"),
         ("PUT", EFFECTS, {"action": "apply_global", "gradient": "Dawn"}),
@@ -159,17 +182,17 @@ def _colors_updated_events(ledfx: MagicMock) -> int:
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
 async def test_v1_colors_are_unchanged(name: str, ledfx: MagicMock) -> None:
     ledfx.config.user_colors.update(
-        {"mine": "#010203", "other": "#040506", "both": "#070809"}
+        saved_colors({"mine": "#010203", "other": "#040506", "both": "#070809"})
     )
-    ledfx.config.user_gradients.update({"Dawn": DAWN, "both": DUSK})
+    ledfx.config.user_gradients.update(saved_gradients({"Dawn": DAWN, "both": DUSK}))
     if name == "safe_mode":
         enter_safe_mode(ledfx)
     ledfx.config_store.request_save.reset_mock()
     records = await replay(build_app(ledfx, ENDPOINTS), SCENARIOS[name])
     records.append(
         {
-            "user_colors": ledfx.config.user_colors,
-            "user_gradients": ledfx.config.user_gradients,
+            "user_colors": values_by_name(ledfx.config.user_colors),
+            "user_gradients": values_by_name(ledfx.config.user_gradients),
             "saves": ledfx.config_store.request_save.call_count,
             "colors_updated": _colors_updated_events(ledfx),
         }

@@ -191,6 +191,13 @@ class TemporaryEffects:
         if running is not None:
             self._forget(running)
 
+    def brings_back(self, virtual: Virtual) -> PreviousEffect | None:
+        """What the end of virtual's temporary effect brings back. None when
+        none runs, or it replaced nothing. Loop only."""
+        assert_loop_thread(self._loop)
+        running = self._running_on(virtual)
+        return None if running is None else running.previous
+
     def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
         """virtual_id was deleted: the effects to bring back no longer name
         it in their settings, which take their defaults. Loop only."""

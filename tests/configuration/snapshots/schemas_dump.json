@@ -1300,6 +1300,46 @@
      "title": "Preset",
      "type": "object"
     },
+    "SavedColor": {
+     "additionalProperties": false,
+     "description": "A colour the user saved, by its id in LedFxConfig.user_colors.",
+     "properties": {
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "value": {
+       "title": "Value",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "value"
+     ],
+     "title": "SavedColor",
+     "type": "object"
+    },
+    "SavedGradient": {
+     "additionalProperties": false,
+     "description": "A gradient the user saved, by its id in LedFxConfig.user_gradients.",
+     "properties": {
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "value": {
+       "title": "Value",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "value"
+     ],
+     "title": "SavedGradient",
+     "type": "object"
+    },
     "Scene": {
      "additionalProperties": false,
      "properties": {
@@ -2162,7 +2202,7 @@
     },
     "user_colors": {
      "additionalProperties": {
-      "type": "string"
+      "$ref": "#/$defs/SavedColor"
      },
      "default": {},
      "title": "User Colors",
@@ -2170,7 +2210,7 @@
     },
     "user_gradients": {
      "additionalProperties": {
-      "type": "string"
+      "$ref": "#/$defs/SavedGradient"
      },
      "default": {},
      "title": "User Gradients",

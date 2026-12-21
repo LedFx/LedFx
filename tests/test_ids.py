@@ -37,6 +37,8 @@ def test_the_prefixes_never_change() -> None:
         "PLAYLIST": "pls",
         "INTEGRATION": "int",
         "VENUE": "ven",
+        "COLOR": "col",
+        "GRADIENT": "grd",
     }
 
 

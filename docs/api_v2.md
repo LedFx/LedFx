@@ -91,6 +91,13 @@ Scenes:
 | `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why |
 | `POST /scenes/{scene_id}/deactivate` | Clear the effects of the virtuals that the scene sets |
 
+A setting of an effect that holds a colour or a gradient takes a value (`#ff8800`,
+`linear-gradient(90deg, …)`) or the id of a saved or built-in one
+(`"gradient": "grd_7k2m9q4xwz"`). With an id the light follows the entry: when
+that changes, the light changes too. Reads answer what is stored, so an id stays
+an id. An id that names nothing is a 422. The name of a built-in gradient is
+stored as its id.
+
 System:
 
 | Method and path | What it does |

@@ -17,6 +17,7 @@ from tests.api_v2.virtuals_client import (
     core_of,
     expect_problem,
 )
+from tests.test_utilities.palette import gradient_id, saved_gradients
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 
 S = "/api/v2/scenes"
@@ -28,6 +29,8 @@ NO_SCENE = "ghost"
 # A virtual deleted long ago.
 LOST = VirtualIdStr("lost light")
 
+DUSK = "linear-gradient(90deg, #0000ff 0%, #800080 100%)"
+DAWN = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
 RED = {"type": "singleColor", "config": {"color": "#ff0000"}}
 
 
@@ -400,6 +403,68 @@ async def _saved_for_bird(client: Client) -> EntryJson:
     assert resp.status == 201, await resp.text()
     entry: EntryJson = (await resp.json())["virtuals"][0]
     return entry
+
+
+async def test_a_saved_look_keeps_following_a_saved_gradient(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    core.config.user_gradients = saved_gradients({"Dusk": DUSK})
+    linked = {"type": "gradient", "config": {"gradient": gradient_id(0)}}
+    resp = await v2_client.put(f"{BIRD}/effect", json=linked)
+    assert resp.status == 200, await resp.text()
+
+    resp = await v2_client.post(S, json={"name": "Evening", "virtual_ids": ["dj bird"]})
+    assert resp.status == 201, await resp.text()
+    created: SceneJson = await resp.json()
+    resp = await v2_client.post(
+        f"{S}/{PARTY}/snapshot", json={"virtual_ids": ["dj bird"]}
+    )
+    assert resp.status == 200, await resp.text()
+
+    core.palette.gradients.update(gradient_id(0), value=DAWN)
+    for scene_id in (created["id"], PARTY):
+        stored = _stored_entries(v2_client, scene_id)["dj bird"].config
+        assert stored is not None
+        assert stored["gradient"] == gradient_id(0)
+        scene = await _get(v2_client, scene_id)
+        assert scene["active"]  # the light and the scene both changed
+        shown = scene["virtuals"][0]["effect"]
+        assert shown is not None
+        assert shown["config"]["gradient"] == gradient_id(0)
+
+
+async def test_a_preset_with_a_saved_gradient_is_compared_by_its_value(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    core.config.user_gradients = saved_gradients({"Dusk": DUSK})
+    presets = core.config.user_presets
+    presets["gradient"] = {SLOW: Preset(name="S", config={"gradient": gradient_id(0)})}
+    entry = {
+        "virtual_id": "dj bird",
+        "action": "activate",
+        "effect": {"type": "gradient", "config": {"gradient": DUSK}},
+    }
+
+    alone = await _change(v2_client, PARTY, virtuals=[entry])
+    assert alone["virtuals"][0]["matching_preset_id"] == SLOW
+
+    ref = {"type": "gradient", "preset_id": SLOW}
+    followed = await _change(v2_client, PARTY, virtuals=[{**entry, "preset": ref}])
+    assert followed["virtuals"][0]["preset"] == ref
+
+
+async def test_an_entry_with_the_id_of_no_gradient_is_refused(
+    v2_client: Client,
+) -> None:
+    effect = {"type": "gradient", "config": {"gradient": gradient_id(0)}}
+    entry: dict[str, object] = {
+        "virtual_id": "dj bird",
+        "action": "activate",
+        "effect": effect,
+    }
+    await _refused(v2_client, entry, 0, "effect", "config", "gradient")
 
 
 async def test_a_paused_light_is_saved_with_its_effect(v2_client: Client) -> None:

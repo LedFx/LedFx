@@ -26,7 +26,6 @@ from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, VirtualRemovedEvent
 from ledfx.names import name_and_id
-from ledfx.palette import Palette
 from ledfx.preset_manager import PresetManager
 from ledfx.temporary_effects import TemporaryEffects
 from ledfx.virtuals import Virtual, VirtualManager
@@ -142,7 +141,6 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
     source = MagicMock(spec=AudioAnalysisSource)
     source.input_problem.return_value = None
     give_audio_source(ledfx, source)
-    ledfx.palette = Palette(ledfx)
     ledfx.presets = PresetManager(ledfx)
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     return ledfx
@@ -262,16 +260,22 @@ def stop_virtuals(ledfx: MagicMock) -> None:
 def running_core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     """Fixture body: a core with seed_standard() virtuals and no render threads.
 
-    Its virtuals and devices are the "virtuals" and "devices" enum sources,
-    as LedFxCore registers them, so an API write is checked as it is there.
+    Its virtuals, devices, colors and gradients are enum sources, as
+    LedFxCore registers them, so an API write is checked as it is there.
 
     Use as ``yield from running_core(monkeypatch)`` in a module's fixture."""
     monkeypatch.setattr(Virtual, "thread_function", no_render)
     ledfx = install_virtuals(fake_ledfx())
     seed_standard(ledfx)
-    sources_before = {name: get_enum_source(name) for name in ("virtuals", "devices")}
-    register_enum_source("virtuals", ledfx.virtuals.enum_source())
-    register_enum_source("devices", ledfx.devices.enum_source())
+    sources = {
+        "virtuals": ledfx.virtuals.enum_source(),
+        "devices": ledfx.devices.enum_source(),
+        "colors": ledfx.palette.colors.enum_source(),
+        "gradients": ledfx.palette.gradients.enum_source(),
+    }
+    sources_before = {name: get_enum_source(name) for name in sources}
+    for name, source in sources.items():
+        register_enum_source(name, source)
     yield ledfx
     for name, source in sources_before.items():
         assert source is not None

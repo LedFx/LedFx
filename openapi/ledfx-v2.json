@@ -3,7 +3,7 @@
     "schemas": {
       "ApplyConfig": {
         "additionalProperties": false,
-        "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). flip and mirror are\nexplicit booleans: v2 has no \"toggle\".",
+        "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). gradient is a gradient,\nor the id or name of a saved or built-in one; background_color a colour or\nthe id of one. flip and mirror are explicit booleans: v2 has no\n\"toggle\".",
         "properties": {
           "background_brightness": {
             "anyOf": [

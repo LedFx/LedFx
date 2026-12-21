@@ -9,7 +9,7 @@ from ledfx.api.v1_compat import v1_color
 from ledfx.color import validate_gradient
 
 if TYPE_CHECKING:
-    from ledfx.palette import Palette, PaletteEntries
+    from ledfx.palette import Colors, Gradients, Palette
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -17,8 +17,10 @@ _LOGGER = logging.getLogger(__name__)
 def deletion_error(palette: "Palette", key: str) -> str | None:
     """Why a color or gradient cannot be deleted, or None if it can."""
     sections = (palette.colors, palette.gradients)
-    if any(entries.is_users_own(key) for entries in sections):
-        return None
+    own = [entries for entries in sections if entries.is_users_own(key)]
+    if own:
+        reasons = [entries.in_use_by_name(key) for entries in own]
+        return next((reason for reason in reasons if reason is not None), None)
     if any(key in entries.built_in for entries in sections):
         return f"Cannot delete built-in color or gradient: {key}"
     return f"Color or gradient {key} not found"
@@ -78,7 +80,7 @@ class ColorEndpoint(RestEndpoint):
         for key in data:
             for entries in (palette.colors, palette.gradients):
                 if entries.is_users_own(key):
-                    entries.delete(key)
+                    entries.delete_by_name(key)
 
         keys_str = ", ".join(data)
         return await self.request_success("success", f"Deleted {keys_str}")
@@ -114,9 +116,9 @@ class ColorEndpoint(RestEndpoint):
 
         # Check every entry first, so a rejected request saves nothing.
         palette = self._ledfx.palette
-        staged: list[tuple[PaletteEntries, str, str]] = []
+        staged: list[tuple[Colors | Gradients, str, str]] = []
         for key, val in data.items():
-            entries: PaletteEntries
+            entries: Colors | Gradients
             try:
                 # v1-compat: a colour may be an [r, g, b] list.
                 value = v1_color(val)
@@ -132,7 +134,7 @@ class ColorEndpoint(RestEndpoint):
             entries.ensure_not_built_in(key)
             staged.append((entries, key, value))
         for entries, key, value in staged:
-            entries.save(key, value)
+            entries.save_by_name(key, value)
 
         keys_str = ", ".join(data)
         return await self.request_success("success", f"Saved {keys_str}")

@@ -134,3 +134,24 @@ async def test_a_virtual_is_named_if_a_device_that_is_back_changes_it(
     await add_lamp(ledfx, pixel_count)
     assert (Virtual.of(room, dmx_mapped=False) != before) == changes
     assert ((room.id, "changed") in heard) == changes
+
+
+async def test_a_change_of_the_palette_gives_one_notice(ledfx: MagicMock) -> None:
+    """Also when v1 makes it, by name. The other kind did not change."""
+    colors = listen(ledfx, Resource.COLOR)
+    gradients = listen(ledfx, Resource.GRADIENT)
+    palette = ledfx.palette
+    mine = palette.colors.create("Mine", "#ff0000").id
+    palette.colors.update(mine, value="#00ff00")
+    palette.colors.save_by_name("Mine", "#0000ff")
+    palette.colors.delete(mine)
+    await asyncio.sleep(0.01)  # the listeners
+    assert colors == [(mine, "changed")] * 3 + [(mine, "removed")]
+    assert gradients == []
+
+    css = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
+    dawn = palette.gradients.create("Dawn", css).id
+    palette.gradients.delete_by_name("Dawn")
+    await asyncio.sleep(0.01)
+    assert gradients == [(dawn, "changed"), (dawn, "removed")]
+    assert len(colors) == 4

@@ -53,10 +53,10 @@ class VirtualPresetsEndpoint(RestEndpoint):
             VirtualIdStr(virtual_id)
         )
         presets = self._ledfx.presets.presets_of(effect_id)
-        shown = v1_presets(presets)
+        shown = v1_presets(self._ledfx, effect_id, presets)
         for preset in presets:
-            shown[v1_category(preset)][preset.id]["active"] = preset.is_shown_by(
-                running_config
+            shown[v1_category(preset)][preset.id]["active"] = (
+                self._ledfx.presets.is_shown_by(preset, running_config)
             )
 
         response = {

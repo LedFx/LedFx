@@ -67,6 +67,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
+from ledfx.ids import IdKind, is_id
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
 from ledfx.names import (
     ensure_unique_name,
@@ -775,16 +776,18 @@ class Virtual:
             self.clear_handle.cancel()
             self.clear_handle = None
 
+    def shown_effects(self) -> list[Effect]:
+        """The running effect and the one fading out. A transition's
+        placeholder (DummyEffect) is none."""
+        with self.lock:
+            shown = (self._active_effect, self._transition_effect)
+        return [effect for effect in shown if isinstance(effect, Effect)]
+
     def reset_effect_settings_naming(self, deleted_id: VirtualIdStr) -> None:
         """Give each setting that names a deleted virtual its default, in
         the running effect and in the one fading out. Stores nothing."""
         assert_loop_thread(self._ledfx.loop)
-        with self.lock:
-            shown = (self._active_effect, self._transition_effect)
-        for effect in shown:
-            # A transition's placeholder (DummyEffect) has no settings.
-            if not isinstance(effect, Effect):
-                continue
+        for effect in self.shown_effects():
             changes = settings_without_virtual(
                 effect.config_model(), effect.config.as_dict(), deleted_id
             )
@@ -3042,6 +3045,64 @@ class VirtualManager:
         config = self._ledfx.config
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
 
+    def using(self, palette_id: str) -> list[str]:
+        """The names of the virtuals whose effect uses a colour or gradient:
+        the running one, the stored one, or one that comes back later. The
+        effect history doesn't count."""
+        return [
+            virtual.name
+            for virtual in self.values()
+            if any(
+                palette_id in settings.values()
+                for settings in self._settings_in_use(virtual)
+            )
+        ]
+
+    def _settings_in_use(self, virtual: Virtual) -> Iterator[Mapping[str, object]]:
+        # The effect that fades out goes on with the values it draws.
+        if isinstance(virtual.active_effect, Effect):
+            yield virtual.active_effect.stored_config.as_dict()
+        if virtual.entry is not None and virtual.entry.effect is not None:
+            yield virtual.entry.effect.config
+        previous = self._temporary_effects.brings_back(virtual)
+        if previous is not None:
+            yield previous.config.as_dict()
+
+    def redraw_users_of(self, palette_id: str) -> None:
+        """A colour or gradient changed: the running effects that use it draw
+        its new value. Nobody operated those lights, so a silence scene that
+        shows it goes on (its controller takes other effect changes as the
+        user's)."""
+        assert_loop_thread(self._ledfx.loop)
+        users = [
+            (virtual, effect)
+            for virtual in self.values()
+            for effect in virtual.shown_effects()
+            if palette_id in effect.stored_config.as_dict().values()
+        ]
+        with self._ledfx.events.automated():
+            for virtual, effect in users:
+                try:
+                    effect.update_config({})
+                except (ValueError, RuntimeError) as err:
+                    _LOGGER.warning(
+                        "The effect on %s refused a palette change: %s",
+                        virtual.log_name,
+                        err,
+                    )
+
+    def replace_in_effect_history(self, palette_id: str, value: str) -> None:
+        """A colour or gradient is about to be deleted: the settings each
+        virtual last used for a type keep its value. The caller saves."""
+        assert_loop_thread(self._ledfx.loop)
+        for virtual in self.values():
+            if virtual.entry is None:
+                continue
+            for effect in virtual.entry.effects.values():
+                for setting, stored_value in effect.config.items():
+                    if stored_value == palette_id:
+                        effect.config[setting] = value
+
     def _forget_references(self, virtual_id: VirtualIdStr) -> None:
         """Drop a deleted virtual from all that names it: the scenes, its
         venue, the now-playing settings, and the effects of the other virtuals. An
@@ -3784,8 +3845,10 @@ class VirtualManager:
         Returns the counts: skipped effects have none of the settings, failed
         ones refused them.
         A gradient also sets the colours sampled from it, except those given.
-        Raises NotFound for an unknown id. Loop only: auto_targets is checked
-        and written in one step, which nothing else may interleave with.
+        One given by its id or name stays linked to the lights; the sampled
+        colours are values. Raises NotFound for an unknown id.
+        Loop only: auto_targets is checked and written in one step, which
+        nothing else may interleave with.
         """
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
@@ -3795,21 +3858,34 @@ class VirtualManager:
             for field in fields(update)
             if getattr(update, field.name) is not None
         }
+        color = update.background_color
+        if (
+            color is not None
+            and is_id(IdKind.COLOR, color)
+            and self._ledfx.palette.colors.get(color) is None
+        ):
+            raise Invalid(
+                f"No color has the id '{color}'", loc=("body", "background_color")
+            )
         changes: dict[str, object] = {}
         for key, value in given.items():
             if key != "gradient":
                 changes[key] = value
                 continue
+            gradients = self._ledfx.palette.gradients
+            saved = gradients.get(value) or gradients.named(value.strip())
             try:
                 changes.update(
                     build_gradient_config(
-                        value,
-                        self._ledfx.palette.gradients.values_by_name(),
+                        value if saved is None else saved.value,
+                        gradients.values_by_name(),
                         skip_keys=set(given),
                     )
                 )
             except ValueError as err:
                 raise Invalid(str(err), loc=("body", "gradient")) from err
+            if saved is not None:
+                changes["gradient"] = saved.id
         result = _apply_to_running_effects(
             self.values(), changes, target_ids=virtual_ids, auto_targets=auto_targets
         )

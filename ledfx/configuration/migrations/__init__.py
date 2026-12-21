@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from ledfx.configuration.migrations.govee_segments import fit_govee_segments
 from ledfx.configuration.migrations.legacy import legacy_to_v1
+from ledfx.configuration.migrations.palette import give_the_palette_ids
 from ledfx.configuration.migrations.real_strobe import keep_real_strobe_trigger
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import v1_to_v2
@@ -53,6 +54,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     Step(5, v4_to_v5),
     Step(6, keep_real_strobe_trigger),
     Step(7, fit_govee_segments),
+    ReportingStep(8, give_the_palette_ids),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 
