@@ -176,7 +176,7 @@ class PresetManager:
         called name, as create_or_replace does. Returns the id.
 
         Raises Conflict when no effect runs."""
-        effect_type, config = self._ledfx.virtuals.running_effect(virtual_id)
+        effect_type, config = self._ledfx.virtuals.running_effect_as_stored(virtual_id)
         return self.create_or_replace(effect_type, name, config.as_dict())
 
     def create(

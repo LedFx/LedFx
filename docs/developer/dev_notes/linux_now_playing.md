@@ -109,7 +109,7 @@ Current behavior:
 - Provider forwards track metadata only (`title`, `artist`, `album`, `track_id`) via `set_metadata()`.
 - `NowPlayingService` triggers `AlbumArtResolver` for `mpris` track changes.
 - Resolver uses MusicBrainz + Cover Art Archive to populate artwork through
-  `set_artwork_resolved()`.
+  `prepare_artwork()` and `publish_artwork()`.
 
 Rationale:
 - Consistent cross-platform behavior with Windows SMTC path.

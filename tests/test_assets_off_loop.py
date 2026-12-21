@@ -489,6 +489,45 @@ async def test_an_entry_of_a_list_describes_one_picture(
     assert entry["gradients"]["metadata"]["image_size"] == [entry["width"]] * 2
 
 
+def test_a_picture_is_not_replaced_while_it_is_read(pictures: Path) -> None:
+    """Windows refuses to replace a file that is open."""
+    config_dir = str(pictures.parent)
+    new = png(size=64)
+    staged = ledfx.assets.stage_asset(
+        config_dir, "still.png", new, allow_overwrite=True
+    )
+    before = (pictures / "still.png").read_bytes()
+    publishing = threading.Thread(target=staged.publish)
+
+    with ledfx.assets.asset_files_lock:  # as whoever reads it does
+        publishing.start()
+        publishing.join(timeout=0.3)
+        while_read = (pictures / "still.png").read_bytes()
+    publishing.join(timeout=5)
+
+    assert while_read == before
+    assert (pictures / "still.png").read_bytes() == new
+
+
+@pytest.mark.parametrize("step", ["fsync", "replace"])
+def test_an_asset_that_cannot_be_saved_leaves_no_private_file(
+    pictures: Path, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    def no_space(*_args: object) -> None:
+        raise OSError("No space left on device")
+
+    before = sorted(pictures.iterdir())
+    monkeypatch.setattr(ledfx.assets.os, step, no_space)
+
+    saved, path, error = ledfx.assets.save_asset(
+        str(pictures.parent), "new.png", png("blue")
+    )
+
+    assert (saved, path) == (False, None)
+    assert "No space left" in str(error)
+    assert sorted(pictures.iterdir()) == before
+
+
 async def test_the_thumbnail_of_a_file_that_is_no_picture_names_the_file(
     client: Client, pictures: Path
 ) -> None:

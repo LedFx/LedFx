@@ -12,7 +12,7 @@ import pytest
 
 import ledfx.scenes as scenes_module
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import Playlist, Scene, SceneVirtual
+from ledfx.configuration.models import Playlist, Scene, SceneVirtual, replace_model
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.events import (
@@ -450,6 +450,32 @@ async def test_playlists_skip_quietly_in_safe_mode(
     assert quiet
     assert all(r.levelno == logging.DEBUG for r in quiet)
     assert "safe mode" in quiet[0].getMessage()
+
+
+def test_the_log_names_the_scene_and_the_virtual(
+    ledfx: MagicMock, scenes: SceneManager, caplog: pytest.LogCaptureFixture
+) -> None:
+    bird = ledfx.virtuals.get_or_raise(BIRD)
+    ledfx.virtuals.set_config(BIRD, replace_model(bird.config, name="Dance floor"))
+    ledfx.config.scenes["odd"] = Scene.model_validate(
+        {"name": "Odd one", "virtuals": {"dj bird": {"type": "singleColor"}}}
+    )
+    with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
+        scenes.activate("odd")
+    assert "Dance floor (dj bird)" in caplog.text
+    ledfx.config.scenes["odd"].virtuals["dj bird"] = SceneVirtual(type="gone")
+    with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
+        scenes.activate("odd")
+    assert "Scene Odd one (odd): virtual Dance floor (dj bird) refused" in caplog.text
+
+
+def test_the_log_shows_only_the_id_of_what_is_gone(
+    ledfx: MagicMock, scenes: SceneManager, tmp_path: Path
+) -> None:
+    playlists = PlaylistManager(playlist_core(ledfx, scenes, tmp_path))
+    assert ledfx.virtuals.log_name("ghost") == "ghost"
+    assert scenes.log_name("ghost") == "ghost"
+    assert playlists.log_name("ghost") == "ghost"
 
 
 async def test_playlist_start_is_refused_in_safe_mode(

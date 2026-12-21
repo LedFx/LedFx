@@ -11131,34 +11131,6 @@
       "severity": "error"
     },
     {
-      "column": 59,
-      "path": "ledfx/nowplaying/album_art/resolver.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `service`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/nowplaying/album_art/resolver.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `tuple`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/nowplaying/album_art/resolver.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_T_co` for generic class `Task[_T_co]`",
-      "severity": "error"
-    },
-    {
-      "column": 52,
-      "path": "ledfx/nowplaying/album_art/resolver.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `tuple`",
-      "severity": "error"
-    },
-    {
       "column": 33,
       "path": "ledfx/nowplaying/models.py",
       "name": "implicit-any-type-argument",

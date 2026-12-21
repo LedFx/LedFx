@@ -354,7 +354,7 @@ async def test_no_selected_scene_deactivates_then_restores_virtuals(
         active=True,
         active_effect=SimpleNamespace(
             type="bars",
-            config=SimpleNamespace(as_dict=lambda: original_config),
+            stored_config=SimpleNamespace(as_dict=lambda: original_config),
         ),
     )
     core.virtuals = _VirtualManager([virtual])

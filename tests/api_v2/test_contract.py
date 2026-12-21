@@ -1,13 +1,13 @@
-"""Contract tests: the live LedFx answers every v2 operation as its OpenAPI
+"""Contract tests: a running LedFx answers every v2 operation as its OpenAPI
 spec says: no 500s, bodies match their schemas, and every status it
 returns is documented.
 
-They run against the LedFx subprocess that tests/conftest.py starts (offline,
-on BASE_PORT), and run last, so the operations they exercise cannot disturb
-the other live-server tests.
+They run against a LedFx of their own: they change its settings to anything
+the spec allows (a brightness of 0, say), which must not reach another test.
 """
 
-import time
+from collections.abc import Iterator
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -20,20 +20,17 @@ from schemathesis.specs.openapi.checks import (
     status_code_conformance,
 )
 
-from tests.test_utilities.consts import BASE_PORT
+from tests.test_utilities.running_ledfx import start_ledfx
+from tests.test_utilities.test_utils import TEST_CONFIG_DIR
 
 if TYPE_CHECKING:
     from schemathesis.specs.openapi.schemas import OpenApiCase
 
-BASE_URL = f"http://127.0.0.1:{BASE_PORT}"
-SPEC_URL = f"{BASE_URL}/api/v2/openapi.json"
-STARTUP_TIMEOUT_S = 60
-
-# These restart the live LedFx, and import_config gives it another port and
+# These restart LedFx, and import_config gives it another port and
 # devices. test_config_routes.py checks their answers against the spec.
 RESTARTING = ["import_config", "reset_config"]
 
-# These stop the live LedFx. test_system_routes.py checks their answers.
+# These stop LedFx. test_system_routes.py checks their answers.
 STOPPING = ["shut_down", "restart"]
 
 # schemathesis.check is typed as returning a function or a check class; these
@@ -44,23 +41,26 @@ CHECKS = cast(
 )
 
 
-def _fetch_spec() -> dict[str, object]:
-    """Wait for the live server to serve its spec, then return it."""
-    deadline = time.monotonic() + STARTUP_TIMEOUT_S
-    while time.monotonic() < deadline:
-        try:
-            response = requests.get(SPEC_URL, timeout=2)
-        except requests.RequestException:
-            response = None
-        if response is not None and response.status_code == 200:
-            spec: dict[str, object] = response.json()
-            return spec
-        time.sleep(0.5)
-    pytest.fail(f"LedFx did not serve {SPEC_URL} within {STARTUP_TIMEOUT_S} s")
+def _fetch_spec(base_url: str) -> dict[str, object]:
+    response = requests.get(f"{base_url}/api/v2/openapi.json", timeout=10)
+    assert response.status_code == 200, response.text
+    spec: dict[str, object] = response.json()
+    return spec
 
 
 @pytest.fixture(scope="module")
-def live_v2_schema() -> schemathesis.BaseSchema:
+def base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    """Where these tests' own LedFx answers. Its log is put beside the shared
+    one's, where CI uploads it."""
+    ledfx = start_ledfx(tmp_path_factory.mktemp("contract"))
+    yield f"http://127.0.0.1:{ledfx.port}"
+    ledfx.kill()
+    log = Path(TEST_CONFIG_DIR) / "ledfx-contract.log"
+    log.write_text(ledfx.log(), encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def live_v2_schema(base_url: str) -> schemathesis.BaseSchema:
     # The coverage phase sends ~30,000 requests for the schema-heavy effect
     # routes (about 50 s on manager-clients); fuzzing finds the same server
     # errors, schema mismatches and undocumented statuses in a few seconds.
@@ -74,21 +74,19 @@ def live_v2_schema() -> schemathesis.BaseSchema:
             },
         }
     )
-    return schemathesis.openapi.from_dict(_fetch_spec(), config=config)
+    return schemathesis.openapi.from_dict(_fetch_spec(base_url), config=config)
 
 
-# Lazy: the spec is fetched when the test runs, not at collection, when the
-# live server may still be starting. The exclusion belongs here: this schema's
+# Lazy: the spec is fetched when the test runs, not at collection. The exclusion belongs here: this schema's
 # filters replace those of the fixture's.
 schema = schemathesis.pytest.from_fixture("live_v2_schema").exclude(
     operation_id=[*RESTARTING, *STOPPING]
 )
 
 
-@pytest.mark.order(-1)
 @pytest.mark.timeout(180)
 @schema.parametrize()
 @settings(max_examples=5, deadline=None, derandomize=True, database=None)
-def test_v2_contract(case: "OpenApiCase") -> None:
-    response = case.call(base_url=BASE_URL)
+def test_v2_contract(case: "OpenApiCase", base_url: str) -> None:
+    response = case.call(base_url=base_url)
     case.validate_response(response, checks=CHECKS)

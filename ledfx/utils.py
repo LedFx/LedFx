@@ -44,6 +44,7 @@ from ledfx.color import LEDFX_GRADIENTS
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import RefusedConfig
 from ledfx.libraries.cache import ImageCache
+from ledfx.names import stored_name_and_id
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
@@ -734,15 +735,19 @@ class RegistryLoader(Generic[RegistryObject]):
 
         config = lenient_validate(model, raw, path, counted)
         if config is None:
-            _LOGGER.warning("Skipping %s '%s': its config is unusable.", type, id)
+            _LOGGER.warning(
+                "Skipping %s %s: its config is unusable.",
+                type,
+                stored_name_and_id(raw, id),
+            )
         elif repairs and entry is not None:
             if self._ledfx.config_store.quarantine_failed:
                 # The dropped values exist only in config.json; keep it as is.
                 _LOGGER.error(
-                    "Not saving the repaired %s '%s' config: its invalid values "
+                    "Not saving the repaired config of %s %s: its invalid values "
                     "could not be quarantined.",
                     type,
-                    id,
+                    stored_name_and_id(raw, id),
                 )
             else:
                 entry.config = config.as_dict()
