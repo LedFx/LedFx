@@ -49,7 +49,7 @@ class ZenggeOutput:
 
 
 def connect_to_bulb(destination: str) -> ZenggeOutput:
-    """Connect to the bulb and turn it on. Raises OutputNotReady if it
+    """Turn the bulb on and connect to it. Raises OutputNotReady if it
     cannot be reached, and closes a bulb that does not turn on. Blocking:
     run it in the executor."""
     try:
@@ -58,6 +58,11 @@ def connect_to_bulb(destination: str) -> ZenggeOutput:
         raise OutputNotReady(f"cannot reach the bulb: {error}") from error
     try:
         bulb.turnOn()
+        # turnOn disconnects. Connect again here: otherwise the first frame
+        # would, on the render thread, which holds the device's lock. The
+        # event loop takes that lock too, and a connect to a bulb that has
+        # gone takes 15 s to give up.
+        bulb.connect()
     except OSError as error:
         bulb.close()
         raise OutputNotReady(f"the bulb did not turn on: {error}") from error

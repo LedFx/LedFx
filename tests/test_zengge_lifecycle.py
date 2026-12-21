@@ -20,8 +20,11 @@ from tests.test_utilities.device_output import settle, use_fast_retries
 class FakeBulb:
     """Stands in for flux_led.WifiLedBulb: records the calls it gets."""
 
-    def __init__(self, address: str) -> None:
+    def __init__(self, address: str, connected_on: list[threading.Thread]) -> None:
         self.address = address
+        self.connected = True
+        # Each thread that connected a bulb.
+        self.connected_on = connected_on
         self.calls: list[str] = []
         self.colours: list[tuple[int, int, int]] = []
         # Raised by setRgb, if set: the connection's retries ran out.
@@ -33,13 +36,21 @@ class FakeBulb:
         if self.turn_on_error is not None:
             raise self.turn_on_error
         self.calls.append("on")
+        self.connected = False  # flux_led drops it once the bulb answers
 
     def turnOff(self) -> None:
         self.calls.append("off")
+        self.connected = False
+
+    def connect(self) -> None:
+        self.connected_on.append(threading.current_thread())
+        self.connected = True
 
     def setRgb(self, red: int, green: int, blue: int) -> None:
         if self.send_error is not None:
             raise self.send_error
+        if not self.connected:
+            self.connect()
         self.colours.append((red, green, blue))
 
     def close(self) -> None:
@@ -61,7 +72,7 @@ class FakeBulbs:
         self.connected_on.append(threading.current_thread())
         if self.connect_error is not None:
             raise self.connect_error
-        bulb = FakeBulb(address)
+        bulb = FakeBulb(address, self.connected_on)
         bulb.turn_on_error = self.turn_on_error
         self.bulbs.append(bulb)
         return bulb
@@ -94,6 +105,20 @@ async def test_zengge_connects_when_activated_off_the_loop() -> None:
     assert bulbs.bulbs[0].colours == [(10, 20, 30)]
     assert device.online
     await device.async_shutdown()
+
+
+async def test_zengge_sends_a_frame_without_connecting() -> None:
+    """A connect to a bulb that has gone takes flux_led 15 s, and a send
+    holds the device's lock, which the event loop takes too."""
+    bulbs = FakeBulbs()
+    with zengge_bulbs(bulbs):
+        device = zengge_device()
+        device.activate()
+        await settle(device)
+        device.flush(np.array([[10.0, 20.0, 30.0]]))
+        assert bulbs.bulbs[0].colours == [(10, 20, 30)]
+        assert threading.current_thread() not in bulbs.connected_on
+        await device.async_shutdown()
 
 
 async def test_zengge_turns_the_bulb_off_when_it_stops() -> None:
