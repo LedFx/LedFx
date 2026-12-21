@@ -104,6 +104,8 @@ class Ws281xOutput:
 class RPI_WS281X(Device[Ws281xOutput]):
     """RPi WS281X/SK6812 device support"""
 
+    NAME = "Raspberry Pi (WS281x)"
+
     class Config(Device.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(
             1,

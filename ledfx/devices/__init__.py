@@ -213,6 +213,8 @@ class Device(BaseRegistry, Generic[OutputT]):
     devices do not override them.
     """
 
+    NAME: ClassVar[str] = ""  # its type, for people; every registered device sets it
+
     class Config(PluginConfig):
         name: str = Field(
             description="Friendly name for the device",

@@ -17,6 +17,8 @@ _LOGGER = logging.getLogger(__name__)
 class OpenPixelControl(NativePacketDevice[OPCSender]):
     """OpenPixelControl device support"""
 
+    NAME = "Open Pixel Control"
+
     class Config(NetworkedDevice.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(
             1,

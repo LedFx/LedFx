@@ -103,6 +103,8 @@ def connect_to_server(
 class OpenRGB(NetworkedDevice[OpenRGBOutput]):
     """OpenRGB protocol device support"""
 
+    NAME = "OpenRGB"
+
     class Config(NetworkedDevice.Config):
         name: str = Field(
             description="Friendly name for the device",
