@@ -159,7 +159,8 @@ exposes this as `uses_melbank_range` so frontends know whether virtual
 Effects don't manually select melbanks. The system automatically:
 1. Checks the virtual's configured frequency range (min/max)
 2. Selects the smallest melbank that covers that range
-3. Extracts only the relevant frequency bins
+3. Extracts only the relevant frequency bins; a range that lies wholly above
+   the melbank's highest bin gets that highest bin
 4. Optionally interpolates to match pixel count
 
 **Example**:
