@@ -1,0 +1,139 @@
+"""v2 scenes: list, create, read, change, delete, activate and deactivate."""
+
+from ledfx.api.v2.core.binding import LedFxDep
+from ledfx.api.v2.core.partial import Partial
+from ledfx.api.v2.core.router import Router
+from ledfx.api.v2.models.ids import SceneIdParam
+from ledfx.api.v2.models.scenes import (
+    Scene,
+    SceneActivation,
+    SceneCreate,
+    SceneNotSet,
+    SceneSnapshot,
+    SceneUpdate,
+    SceneUpdateView,
+    stored_entries,
+)
+from ledfx.configuration.models import Scene as StoredScene
+from ledfx.configuration.models import replace_model
+from ledfx.errors import NotFound, ensure_writable
+
+router = Router(tag="scenes")
+
+
+@router.get("/scenes")
+async def list_scenes(ledfx: LedFxDep) -> list[Scene]:
+    """List the scenes."""
+    return [
+        Scene.of(scene_id, ledfx.scenes.get_or_raise(scene_id), ledfx)
+        for scene_id in ledfx.scenes.ids()
+    ]
+
+
+@router.post("/scenes", status=201, errors=[NotFound])
+async def create_scene(body: SceneCreate, ledfx: LedFxDep) -> Scene:
+    """Create a scene, by default from what the virtuals show now.
+
+    A virtual that runs nothing gets the action ignore. An unknown id in
+    virtual_ids is a 404, and one in virtuals a 422. A name another scene has,
+    ignoring case and surrounding spaces, is a 409.
+    """
+    ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
+    if body.virtuals is not None:
+        virtuals = stored_entries(body.virtuals, {}, ledfx)
+    else:
+        virtuals = ledfx.scenes.snapshot_virtuals(body.virtual_ids)
+    scene_id = ledfx.scenes.create(
+        StoredScene(
+            name=body.name,
+            scene_image=body.image,
+            scene_tags=body.tags,
+            virtuals=virtuals,
+        )
+    )
+    return Scene.of(scene_id, ledfx.scenes.get_or_raise(scene_id), ledfx)
+
+
+@router.get("/scenes/{scene_id}")
+async def get_scene(scene_id: SceneIdParam, ledfx: LedFxDep) -> Scene:
+    """Get a scene."""
+    return Scene.of(scene_id, ledfx.scenes.get_or_raise(scene_id), ledfx)
+
+
+@router.patch("/scenes/{scene_id}")
+async def update_scene(
+    scene_id: SceneIdParam, body: Partial[SceneUpdate], ledfx: LedFxDep
+) -> Scene:
+    """Change a scene's name, image, tags or virtuals.
+
+    Only the fields sent change; virtuals replaces the whole list. An entry sent
+    back as it was read is kept as it is, also when its virtual, effect type or
+    preset is gone. Any other must name a virtual, effect type and preset there
+    is; if it has both a preset and other settings than the preset's, that is a
+    422, as the preset would win. All or nothing: a 4xx means nothing changed.
+    """
+    ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
+    scene = ledfx.scenes.get_or_raise(scene_id)
+    update = body.apply(
+        SceneUpdateView.of(Scene.of(scene_id, scene, ledfx)), view=SceneUpdateView
+    )
+    virtuals = scene.virtuals
+    if ("virtuals",) in body.changed:
+        virtuals = stored_entries(update.virtuals, scene.virtuals, ledfx)
+    changed = replace_model(
+        scene,
+        name=update.name,
+        scene_image=update.image,
+        scene_tags=update.tags,
+        virtuals=virtuals,
+    )
+    ledfx.scenes.replace(scene_id, changed)
+    return Scene.of(scene_id, changed, ledfx)
+
+
+@router.delete("/scenes/{scene_id}", status=204)
+async def delete_scene(scene_id: SceneIdParam, ledfx: LedFxDep) -> None:
+    """Delete a scene, and what refers to it.
+
+    Playlists lose it (one left with no scene is deleted), and so do the startup
+    and silence scenes and the integrations' triggers.
+    """
+    ensure_writable(ledfx)  # safe mode answers before a 404
+    ledfx.scenes.get_or_raise(scene_id)
+    await ledfx.scenes.destroy(scene_id)
+
+
+@router.post("/scenes/{scene_id}/snapshot")
+async def snapshot_scene(
+    scene_id: SceneIdParam, body: SceneSnapshot, ledfx: LedFxDep
+) -> Scene:
+    """Give a scene what its virtuals show now.
+
+    With virtual_ids it has those virtuals afterwards, and no others.
+    """
+    ledfx.scenes.take_snapshot(scene_id, body.virtual_ids)
+    return Scene.of(scene_id, ledfx.scenes.get_or_raise(scene_id), ledfx)
+
+
+@router.post("/scenes/{scene_id}/activate")
+async def activate_scene(scene_id: SceneIdParam, ledfx: LedFxDep) -> SceneActivation:
+    """Give the scene's virtuals what it has for them.
+
+    Answers the virtuals it could not set, and why: one that is gone, say, or
+    whose effect type is. The others are set.
+    """
+    not_set = ledfx.scenes.start(scene_id)
+    return SceneActivation(
+        not_set=[
+            SceneNotSet(virtual_id=virtual_id, reason=reason)
+            for virtual_id, reason in not_set.items()
+        ]
+    )
+
+
+@router.post("/scenes/{scene_id}/deactivate", status=204)
+async def deactivate_scene(scene_id: SceneIdParam, ledfx: LedFxDep) -> None:
+    """Clear the effects of the scene's virtuals."""
+    ensure_writable(ledfx)  # safe mode answers before a 404
+    ledfx.scenes.get_or_raise(scene_id)
+    ledfx.scenes.deactivate(scene_id)

@@ -23,7 +23,7 @@ END = "<!-- v1 coverage: end -->"
 # How many v1 operations v2 does not cover yet. It may only go down: v1 is
 # frozen, so a new v1 operation that v2 lacks is a mistake. The one exception,
 # decided by the project owner, is the 7 venue operations (#1838).
-MISSING = 71
+MISSING = 66
 
 
 @dataclass(frozen=True)
@@ -150,6 +150,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "PATCH /scenes/{scene_id}",
         "POST /scenes/{scene_id}/activate",
         "POST /scenes/{scene_id}/deactivate",
+        lacks="Activating a scene after a delay",
     ),
     "POST /api/scenes": by(
         "POST /scenes", "PATCH /scenes/{scene_id}", "POST /scenes/{scene_id}/snapshot"

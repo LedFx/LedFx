@@ -65,6 +65,18 @@ Presets:
 | `POST /virtuals/{virtual_id}/apply-preset` | Start an effect with a preset's settings (`{"type": "rainbow", "preset_id": "cascade"}`) |
 | `POST /virtuals/{virtual_id}/save-preset` | Save the running effect's settings under a name (`{"name": "Slow"}`), or update the user's preset of that name |
 
+Scenes:
+
+| Method and path | What it does |
+|---|---|
+| `GET /scenes`, `GET /scenes/{scene_id}` | List the scenes, or read one: what each of its virtuals gets, and whether it is `active` |
+| `POST /scenes` | Create a scene from what the virtuals show now (`{"name": "Party"}`; `virtual_ids` for some of them), or from `virtuals` |
+| `PATCH /scenes/{scene_id}` | Change only what you send: `name`, `image`, `tags`, `virtuals` |
+| `DELETE /scenes/{scene_id}` | Delete a scene, and what refers to it |
+| `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals show now, or those of `virtual_ids` |
+| `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why |
+| `POST /scenes/{scene_id}/deactivate` | Clear the effects of the scene's virtuals |
+
 System:
 
 | Method and path | What it does |
@@ -219,6 +231,23 @@ Behaviour worth knowing:
   UI uses them.
 - Applying a preset with a stored setting that its effect type no longer takes
   is a 409 naming the setting, and nothing starts.
+- An entry of a scene has an `action`: `activate`, `stop` (clear the effect),
+  `forceblack` or `ignore`. To `activate`, send the settings
+  (`"effect": {"type": "rainbow", "config": {"speed": 2}}`) or a preset to follow
+  (`"preset": {"type": "rainbow", "preset_id": "cascade"}`), whose settings the
+  scene then takes each time it is activated.
+- A read entry has both `effect` and `preset` when it follows a preset. In a
+  request the preset wins, so `effect` must then have the preset's settings. To
+  change a setting, send `"preset": null` with it; without that it is a 422.
+  `matching_preset_id` names a preset that has the entry's settings. It is
+  ignored in a request.
+- An entry sent back as it was read is kept as it is, so a scene can hold a
+  virtual, an effect type or a preset that is gone. A new or changed entry with
+  one of these is a 422 at that entry.
+- A scene is `active` when its virtuals show what it gives them. A virtual that
+  is gone does not count, and a scene with no other is never active.
+- v2 does not show a scene's `scene_midiactivate`, `scene_puturl` and
+  `scene_payload`, which only v1 clients use. Every change through v2 keeps them.
 - `PUT …/effect` without a `config` restores the settings the virtual last used
   for the type; if one of them no longer passes the type's checks, that is a 409
   naming the field, and nothing starts.
@@ -265,12 +294,7 @@ than one call. The options of a call can differ.
 |---|---|
 | `GET /api/virtuals` | `GET /virtuals`, `GET /system`. Not there yet: Whether LedFx is paused |
 | `PUT /api/virtuals` | `PATCH /system` |
-| `GET /api/scenes` | `GET /scenes` |
-| `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate` |
-| `POST /api/scenes` | `POST /scenes`, `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/snapshot` |
-| `DELETE /api/scenes` | `DELETE /scenes/{scene_id}` |
-| `GET /api/scenes/{scene_id}` | `GET /scenes/{scene_id}` |
-| `DELETE /api/scenes/{scene_id}` | `DELETE /scenes/{scene_id}` |
+| `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate`. Not there yet: Activating a scene after a delay |
 | `GET /api/playlists` | `GET /playlists` |
 | `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/prev` |
 | `POST /api/playlists` | `POST /playlists`, `PATCH /playlists/{playlist_id}` |
@@ -369,6 +393,11 @@ than one call. The options of a call can differ.
 | `GET /api/virtuals/{virtual_id}/presets` | `GET /virtuals/{virtual_id}/presets` |
 | `PUT /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/apply-preset` |
 | `POST /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/save-preset` |
+| `GET /api/scenes` | `GET /scenes` |
+| `POST /api/scenes` | `POST /scenes`, `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/snapshot` |
+| `DELETE /api/scenes` | `DELETE /scenes/{scene_id}` |
+| `GET /api/scenes/{scene_id}` | `GET /scenes/{scene_id}` |
+| `DELETE /api/scenes/{scene_id}` | `DELETE /scenes/{scene_id}` |
 | `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |

@@ -43,9 +43,11 @@ def test_committed_spec_is_current() -> None:
 # once PATCH bodies reused what they leave unchanged (#2025; 823 KB, 32 KB
 # gzipped). Moved to the gzipped size, at twice the measured size rounded up to
 # the next 10 KB, once requests and responses share one component per model
-# (#2039): 543 KB measured, 28 KB gzipped. Raise it deliberately, with the
-# reason in the PR.
-SPEC_BUDGET_GZIPPED_BYTES = 60_000
+# (#2039): 543 KB measured, 28 KB gzipped. Raised by the same rule with the
+# scenes routes, once devices, settings, jobs and presets were in too: 60 KB
+# measured, no model under two names. Raise it deliberately, with the reason in
+# the PR.
+SPEC_BUDGET_GZIPPED_BYTES = 120_000
 
 
 def test_committed_spec_size_within_budget() -> None:
