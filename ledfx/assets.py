@@ -15,6 +15,7 @@ Supported image formats: png, jpg, jpeg, webp, gif, bmp, tiff, tif, ico
 """
 
 import asyncio
+import errno
 import functools
 import io
 import json
@@ -83,6 +84,16 @@ IGNORED_FILES = {
     ASSET_METADATA_CACHE_FILE,
 }
 
+
+# What the system says when a path can't be that of a file: a name that is too
+# long or has a character it doesn't take, the path of a folder, or one in a file
+_NO_FILE_NAME = {
+    errno.ENAMETOOLONG,
+    errno.EINVAL,
+    errno.EISDIR,
+    errno.ENOTDIR,
+    errno.EEXIST,
+}
 
 # This work runs in executor threads (asyncio.to_thread), several at a time.
 #
@@ -417,6 +428,12 @@ class StagedAsset:
         with asset_files_lock:
             if not self.allow_overwrite and os.path.exists(self.path):
                 raise _already_exists(self.relative_path)
+            # Windows says only "access denied" when it is asked to replace a
+            # folder, as it does for a file that LedFx may not write.
+            if os.path.isdir(self.path):
+                raise IsADirectoryError(
+                    errno.EISDIR, os.strerror(errno.EISDIR), self.relative_path
+                )
             os.replace(self.private_path, self.path)
         invalidate_thumbnails(self.relative_path)
 
@@ -522,11 +539,16 @@ def store_asset(
     """Store a picture in the user's asset folder, and return its absolute path.
     Nobody reads half a picture, and the cached thumbnails of one that it
     replaces go. Raises as stage_asset() and publish() do."""
-    staged = stage_asset(config_dir, relative_path, data, max_size, allow_overwrite)
     try:
-        staged.publish()
-    finally:
-        staged.discard()
+        staged = stage_asset(config_dir, relative_path, data, max_size, allow_overwrite)
+        try:
+            staged.publish()
+        finally:
+            staged.discard()
+    except OSError as e:
+        if e.errno not in _NO_FILE_NAME:
+            raise
+        raise Invalid(f"Write failed: {e.strerror}", loc=("body", "path")) from e
     fsync_directory(os.path.dirname(staged.path))  # persist the rename itself
     _LOGGER.info("Saved asset: %s (%s bytes)", relative_path, len(data))
     return staged.path

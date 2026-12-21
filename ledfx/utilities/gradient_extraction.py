@@ -859,6 +859,7 @@ def _extract_gradient_metadata_from_image(
         Complete gradient metadata dict with all variants and metadata
     """
     try:
+        pil_image.load()  # a broken picture fails here, and is not taken for black
         sample = _small_copy(pil_image)
 
         # First pass: full-image palette for robust background-cluster detection

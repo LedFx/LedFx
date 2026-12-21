@@ -1,5 +1,6 @@
 """Unit tests for gradient extraction utilities."""
 
+import io
 import re
 from typing import Literal
 
@@ -285,6 +286,14 @@ class TestExtractGradientMetadata:
         assert "led_punchy" in metadata
         assert "led_max" in metadata
         assert "metadata" in metadata
+
+    def test_a_broken_picture_is_not_taken_for_a_black_one(self) -> None:
+        data = io.BytesIO()
+        Image.new("RGB", (100, 100), color=(255, 0, 0)).save(data, "PNG")
+
+        found = extract_gradient_metadata(io.BytesIO(data.getvalue()[:60]))
+
+        assert found["metadata"]["pattern"] == "fallback"
 
     @pytest.mark.parametrize(
         ("variant", "red"), [("led_safe", 255), ("led_punchy", 242), ("led_max", 255)]

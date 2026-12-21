@@ -425,7 +425,7 @@ def resolve_safe_path_in_directory(
                     return (
                         False,
                         None,
-                        f"Failed to create parent directories: {e}",
+                        f"Failed to create parent directories: {e.strerror}",
                     )
 
         return True, resolved_path, None

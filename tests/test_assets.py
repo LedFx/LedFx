@@ -5,6 +5,7 @@ Tests secure asset storage, path validation, file type validation,
 size limits, atomic writes, and listing behavior.
 """
 
+import errno
 import io
 import os
 
@@ -20,10 +21,12 @@ from ledfx.assets import (
     list_assets,
     resolve_safe_asset_path,
     save_asset,
+    store_asset,
     validate_asset_content,
     validate_asset_extension,
     validate_asset_size,
 )
+from ledfx.errors import Invalid
 
 
 @pytest.fixture
@@ -389,6 +392,37 @@ class TestSizeValidation:
 
 class TestSaveAsset:
     """Test saving assets with full validation."""
+
+    @pytest.mark.parametrize(
+        "path", ["ä" * 256 + ".png", "ä" * 256 + "/led.png", "led.png/led.png"]
+    )
+    def test_a_path_no_file_can_have_is_invalid(
+        self, temp_config_dir: str, sample_png_data: bytes, path: str
+    ) -> None:
+        """The answer doesn't tell where LedFx keeps the assets."""
+        store_asset(temp_config_dir, "led.png", sample_png_data)
+        with pytest.raises(Invalid) as refused:
+            store_asset(temp_config_dir, path, sample_png_data)
+        assert temp_config_dir not in refused.value.detail
+
+    def test_a_folder_in_the_way_is_invalid_where_the_system_says_access_denied(
+        self,
+        temp_config_dir: str,
+        sample_png_data: bytes,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """As Windows says when it is asked to replace a folder."""
+        os.makedirs(os.path.join(get_assets_directory(temp_config_dir), "led.png"))
+
+        def access_denied(_source: str, _target: str) -> None:
+            raise PermissionError(errno.EACCES, "Access is denied")
+
+        monkeypatch.setattr(os, "replace", access_denied)
+        with pytest.raises(Invalid) as refused:
+            store_asset(
+                temp_config_dir, "led.png", sample_png_data, allow_overwrite=True
+            )
+        assert refused.value.detail == "Write failed: Is a directory"
 
     def test_save_valid_png(self, temp_config_dir, sample_png_data):
         """Test saving a valid PNG asset."""
