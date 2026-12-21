@@ -53,7 +53,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, CoercedFloat, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.errors import LedFxError
+from ledfx.errors import LedFxError, ensure_writable
 from ledfx.integrations import Integration
 from ledfx.trouble import TroubleCode
 from ledfx.utils import get_local_ip
@@ -572,11 +572,15 @@ class DMXInput(Integration):
         wash/color override/venue-trigger immediately, so all target
         virtuals revert right away instead of waiting for the next
         stale-stream timeout. Unpausing needs no special action: the next
-        DMX tick re-engages mappings naturally.
+        DMX tick re-engages mappings naturally. Raises SafeMode.
         """
+        ensure_writable(self._ledfx)
+        if paused == self._paused:
+            return
         self._paused = paused
         if paused:
             self._release_all()
+        self._ledfx.integrations.store_data(self.id)
 
     # ------------------------------------------------------------------
     # Connection lifecycle
