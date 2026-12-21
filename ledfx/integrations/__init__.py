@@ -110,6 +110,11 @@ class Integration(BaseRegistry):
         elif not connected and self._status == Status.CONNECTED:
             self._status = Status.CONNECTING
 
+    def release(self) -> None:
+        """Let go of what outlives the connection: the manager has dropped this
+        instance, after a delete or for one with other settings. Nothing by
+        default."""
+
     async def on_delete(self) -> None:
         """Clean up what the integration left outside LedFx. The manager
         awaits it once the integration is deleted and stopped. Nothing by
@@ -297,6 +302,7 @@ class IntegrationManager(RegistryLoader[Integration]):
                 await old_integration.activate()
             raise
         self.destroy(integration_id)
+        old_integration.release()
         integration = self._create_switched_off(
             integration_id,
             old_integration.type,
@@ -330,6 +336,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         # integration added meanwhile under the freed id keeps its own
         # entry. The stop and clean-up below touch only this instance.
         self.destroy(integration_id)
+        integration.release()
         self._ledfx.config.integrations = [
             entry
             for entry in self._ledfx.config.integrations

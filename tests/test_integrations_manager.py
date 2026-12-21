@@ -15,6 +15,7 @@ from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.errors import NotFound, SafeMode
+from ledfx.events import Event, Events
 from ledfx.integrations import Integration, IntegrationManager
 from ledfx.integrations.spotify import Spotify
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -201,6 +202,25 @@ async def test_update_keeps_the_stored_data_and_restarts_a_running_one(
         "party": {"name": "Party", "song1-0": ["song1", "Song One", 0]}
     }
     assert stored(core, "spotify").config == {"name": "Renamed"}
+
+
+@pytest.fixture
+def events(core: MagicMock) -> Events:
+    """The real event bus for core, with its integrations loaded again on it."""
+    core.events = Events(core)
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config(core.config.integrations)
+    return core.events
+
+
+async def test_a_replaced_or_deleted_qlc_listens_to_no_event(
+    core: MagicMock, events: Events
+) -> None:
+    await core.integrations.update("qlc", {"name": "QLC+", "port": 9998})
+    assert len(events._listeners[Event.EFFECT_SET]) == 1
+
+    await core.integrations.remove("qlc")
+    assert not events.has_listeners(Event.EFFECT_SET)
 
 
 async def test_remove_deletes_the_integration_and_its_entry(core: MagicMock) -> None:
