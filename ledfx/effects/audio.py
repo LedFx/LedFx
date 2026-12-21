@@ -1194,9 +1194,9 @@ class AudioInputSource:
         The stream reads its settings when it opens."""
         self._change_stream(self._reopen)
 
-    def close_stream(self) -> None:
-        """Close the stream on the device in use now, as a stream change."""
-        self._change_stream(self._close_if_on, AudioInputSource._last_device_name)
+    def close_stream(self, device_name: str) -> None:
+        """Close the stream if it is on this device, as a stream change."""
+        self._change_stream(self._close_if_on, device_name)
 
     def handle_device_list_change_in_turn(self) -> None:
         """recover_device_after_list_change, as a stream change, then open the
@@ -1247,7 +1247,7 @@ class AudioInputSource:
             self.activate()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
-    def _close_if_on(self, device_name: str | None) -> None:
+    def _close_if_on(self, device_name: str) -> None:
         """A stream change: close the stream, unless a change made since has
         opened one on another device."""
         if AudioInputSource._last_device_name == device_name:

@@ -357,7 +357,7 @@ def test_a_removed_server_closes_its_stream(
     core.audio_service.close_sendspin_stream("garage")
     core.audio_service.close_sendspin_stream("kitchen")
 
-    source.close_stream.assert_called_once_with()
+    source.close_stream.assert_called_once_with("SENDSPIN: kitchen")
 
 
 class ConfigChangeWhileTheSourceStarts:

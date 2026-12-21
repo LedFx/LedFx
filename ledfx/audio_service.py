@@ -330,10 +330,14 @@ class AudioService:
         if source is None or not self._uses_sendspin_server(server_id):
             return
         _LOGGER.info("Sendspin server '%s' removed; closing its stream.", server_id)
-        source.close_stream()
+        source.close_stream(self._sendspin_device_name(server_id))
 
     def _uses_sendspin_server(self, server_id: str) -> bool:
-        return self.active_device_name == f"SENDSPIN: {server_id}"
+        return self.active_device_name == self._sendspin_device_name(server_id)
+
+    @staticmethod
+    def _sendspin_device_name(server_id: str) -> str:
+        return f"SENDSPIN: {server_id}"
 
     @staticmethod
     def device_name(index: int) -> str:

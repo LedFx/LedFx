@@ -9,6 +9,7 @@ the work handed to the executor.
 
 import threading
 from collections.abc import Callable, Iterator
+from functools import partial
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -405,7 +406,10 @@ def test_a_server_removed_while_a_subscribe_opens_the_stream_closes_it(
     """The close waits for the open, then closes the stream. Before, it
     found no stream to close, and the subscribe then opened one on the
     removed server."""
-    racing = ServerChangeDuringTheOpen(source.close_stream)
+    monkeypatch.setattr(AudioInputSource, "_last_device_name", "SENDSPIN: kitchen")
+    racing = ServerChangeDuringTheOpen(
+        partial(source.close_stream, "SENDSPIN: kitchen")
+    )
 
     a_subscribe_opens_the_stream_during(source, core, racing, monkeypatch)
 
