@@ -16,7 +16,8 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
   `type` such as `urn:ledfx:problem:not-found`. A 409 for something that is in
   use, such as a name or an address, says what uses it in `in_use_by`:
-  `{"kind": "device", "id": "strip"}`.
+  `{"kind": "device", "id": "strip"}`. A preset's id is one of the effect type
+  in the path, or for `save-preset` of the type that the virtual runs.
 
 ## Using v2
 
