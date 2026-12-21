@@ -6,7 +6,7 @@ import copy
 import logging
 from collections.abc import Mapping
 from enum import IntEnum
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, TypeVar
 
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
@@ -280,6 +280,9 @@ class Integration(BaseRegistry):
         return self._data
 
 
+_OneType = TypeVar("_OneType", bound=Integration)
+
+
 class IntegrationManager(RegistryLoader[Integration]):
     """The running integrations, and the owner of their stored entries
     (config.integrations). Its commands change both, are refused in safe
@@ -332,7 +335,7 @@ class IntegrationManager(RegistryLoader[Integration]):
 
         Raises NotFound when there is no such integration."""
         ensure_writable(self._ledfx)
-        integration = self._get_or_raise(integration_id)
+        integration = self.get_or_raise(integration_id)
         if active:
             await integration.activate()
         else:
@@ -382,7 +385,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         when config renames it to another integration's name (nothing
         changes then)."""
         ensure_writable(self._ledfx)
-        old_integration = self._get_or_raise(integration_id)
+        old_integration = self.get_or_raise(integration_id)
         new_name = old_integration.name_in(config)
         self._check_name(new_name, renamed=old_integration)
         # Stop the old instance now rather than whenever it is collected.
@@ -429,7 +432,7 @@ class IntegrationManager(RegistryLoader[Integration]):
 
         Raises NotFound when there is no such integration."""
         ensure_writable(self._ledfx)
-        integration = self._get_or_raise(integration_id)
+        integration = self.get_or_raise(integration_id)
         # Unregistered and its entry removed in one step, before anything
         # awaits: while it stops, nothing can switch it back on, and an
         # integration added meanwhile under the freed id keeps its own
@@ -459,7 +462,7 @@ class IntegrationManager(RegistryLoader[Integration]):
 
         Raises NotFound when there is no such integration."""
         ensure_writable(self._ledfx)
-        integration = self._get_or_raise(integration_id)
+        integration = self.get_or_raise(integration_id)
         entry = self._entry(integration_id)
         if entry is not None:
             entry.data = copy.deepcopy(integration.stored_data)
@@ -495,10 +498,20 @@ class IntegrationManager(RegistryLoader[Integration]):
             raise NotFound("Integration type", integration_type)
         return self.get_class(integration_type)
 
-    def _get_or_raise(self, integration_id: str) -> Integration:
+    def get_or_raise(self, integration_id: str) -> Integration:
         integration = self.get(integration_id)
         if integration is None:
             raise NotFound("Integration", integration_id)
+        return integration
+
+    def get_of_type(
+        self, integration_id: str, integration_class: type[_OneType]
+    ) -> _OneType:
+        """The integration with this id, when it is an integration_class.
+        Raises NotFound when there is none, or it is of another type."""
+        integration = self.get(integration_id)
+        if not isinstance(integration, integration_class):
+            raise NotFound(f"{integration_class.__name__} integration", integration_id)
         return integration
 
     def _entry(self, integration_id: str) -> IntegrationEntry | None:

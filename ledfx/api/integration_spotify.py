@@ -5,7 +5,8 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.errors import ensure_writable
+from ledfx.errors import Conflict, NotFound, ensure_writable
+from ledfx.integrations.spotify import Spotify
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -15,20 +16,21 @@ class QLCEndpoint(RestEndpoint):
 
     ENDPOINT_PATH = "/api/integrations/spotify/{integration_id}"
 
+    async def _no_such_spotify(self, integration_id: str) -> web.Response:
+        return await self.invalid_request(
+            f"{integration_id} was not found or was not type spotify"
+        )
+
     async def _trigger_fields(
         self, data: dict[str, object]
     ) -> tuple[object, ...] | web.Response:
         """(scene_id, song_id, song_name, song_position) from a request body,
-        or the failure response if one is missing or the scene is unknown."""
+        or the failure response if one is missing."""
         fields = ("scene_id", "song_id", "song_name", "song_position")
         missing = [field for field in fields if data.get(field) is None]
         if missing:
             return await self.invalid_request(
                 f"Required attributes {', '.join(missing)} were not provided"
-            )
-        if self._ledfx.scenes.get(data["scene_id"]) is None:
-            return await self.invalid_request(
-                f"Scene {data['scene_id']} does not exist"
             )
         return tuple(data[field] for field in fields)
 
@@ -47,11 +49,10 @@ class QLCEndpoint(RestEndpoint):
             return await self.invalid_request(
                 'Required attribute "integration_id" was not provided'
             )
-        integration = self._ledfx.integrations.get(integration_id)
-        if (integration is None) or (integration.type != "spotify"):
-            return await self.invalid_request(
-                f"{integration_id} was not found or was not type spotify"
-            )
+        try:
+            integration = self._ledfx.integrations.get_of_type(integration_id, Spotify)
+        except NotFound:
+            return await self._no_such_spotify(integration_id)
 
         response = integration.get_triggers()
         return await self.bare_request_success(response)
@@ -60,7 +61,7 @@ class QLCEndpoint(RestEndpoint):
         """
         Move a Spotify song trigger to another scene
 
-        The trigger is the one add_trigger made for this `song_id` and
+        The trigger is the one create_trigger made for this `song_id` and
         `song_position`; it is reassigned to `scene_id` (and `song_name`
         updated). This is what the frontend's edit-trigger sends.
 
@@ -76,11 +77,10 @@ class QLCEndpoint(RestEndpoint):
             return await self.invalid_request(
                 'Required attribute "integration_id" was not provided'
             )
-        integration = self._ledfx.integrations.get(integration_id)
-        if (integration is None) or (integration.type != "spotify"):
-            return await self.invalid_request(
-                f"{integration_id} was not found or was not type spotify"
-            )
+        try:
+            integration = self._ledfx.integrations.get_of_type(integration_id, Spotify)
+        except NotFound:
+            return await self._no_such_spotify(integration_id)
 
         try:
             data = await request.json()
@@ -90,16 +90,10 @@ class QLCEndpoint(RestEndpoint):
         if isinstance(trigger, web.Response):
             return trigger
 
-        scene_id, song_id, song_name, song_position = trigger
-        trigger_id = f"{song_id}-{song_position!s}"  # as add_trigger names it
-        if not any(trigger_id in t for t in integration.triggers.values()):
-            return await self.invalid_request(f"Trigger {trigger_id} does not exist")
-
-        # Refused in safe mode before the triggers change.
-        ensure_writable(self._ledfx)
-        integration.delete_trigger(trigger_id)
-        integration.add_trigger(scene_id, song_id, song_name, song_position)
-        self._ledfx.integrations.store_data(integration_id)
+        try:
+            integration.move_trigger(*trigger)
+        except NotFound as err:  # the scene or the trigger
+            return await self.invalid_request(f"{err.kind} {err.id} does not exist")
         return await self.request_success()
 
     async def post(self, integration_id, request) -> web.Response:
@@ -117,11 +111,10 @@ class QLCEndpoint(RestEndpoint):
             return await self.invalid_request(
                 'Required attribute "integration_id" was not provided'
             )
-        integration = self._ledfx.integrations.get(integration_id)
-        if (integration is None) or (integration.type != "spotify"):
-            return await self.invalid_request(
-                f"{integration_id} was not found or was not type spotify"
-            )
+        try:
+            integration = self._ledfx.integrations.get_of_type(integration_id, Spotify)
+        except NotFound:
+            return await self._no_such_spotify(integration_id)
 
         try:
             data = await request.json()
@@ -131,20 +124,12 @@ class QLCEndpoint(RestEndpoint):
         if isinstance(trigger, web.Response):
             return trigger
 
-        scene_id, song_id, _, song_position = trigger
-        trigger_id = f"{song_id}-{song_position!s}"  # as add_trigger names it
-        # One scene per song moment: PUT moves a trigger by this ID alone.
-        for other, triggers in integration.triggers.items():
-            if other != scene_id and trigger_id in triggers:
-                return await self.invalid_request(
-                    f"Trigger {trigger_id} already belongs to scene {other}; "
-                    "use PUT to move it"
-                )
-
-        # Refused in safe mode before the triggers change.
-        ensure_writable(self._ledfx)
-        integration.add_trigger(*trigger)
-        self._ledfx.integrations.store_data(integration_id)
+        try:
+            integration.create_trigger(*trigger)
+        except NotFound as err:
+            return await self.invalid_request(f"{err.kind} {err.id} does not exist")
+        except Conflict as err:
+            return await self.invalid_request(f"{err.detail}; use PUT to move it")
         return await self.request_success()
 
     async def delete(self, integration_id, request) -> web.Response:
@@ -157,11 +142,10 @@ class QLCEndpoint(RestEndpoint):
         Returns:
             web.Response: The response object.
         """
-        integration = self._ledfx.integrations.get(integration_id)
-        if (integration is None) or (integration.type != "spotify"):
-            return await self.invalid_request(
-                f"{integration_id} was not found or was not type spotify"
-            )
+        try:
+            integration = self._ledfx.integrations.get_of_type(integration_id, Spotify)
+        except NotFound:
+            return await self._no_such_spotify(integration_id)
 
         try:
             data = await request.json()
@@ -174,8 +158,10 @@ class QLCEndpoint(RestEndpoint):
                 'Required attribute "trigger_id" was not provided'
             )
 
-        # Refused in safe mode before the triggers change.
+        # Refused in safe mode, also for an unknown trigger.
         ensure_writable(self._ledfx)
-        integration.delete_trigger(trigger_id)
-        self._ledfx.integrations.store_data(integration_id)
+        try:
+            integration.remove_trigger(trigger_id)
+        except NotFound:
+            pass  # v1 has always called this a success
         return await self.request_success()

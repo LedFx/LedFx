@@ -32,6 +32,11 @@ def qlc_integration(port: int) -> QLC:
     return QLC(ledfx, QLC.Config(port=port), False, None)
 
 
+def websocket_client() -> QLCWebsocketClient:
+    domain = "127.0.0.1:9999"
+    return QLCWebsocketClient(domain, AsyncMock(return_value=domain), MagicMock())
+
+
 async def until(condition: Callable[[], bool]) -> None:
     async with asyncio.timeout(5):
         while not condition():
@@ -46,9 +51,7 @@ def troubles(monkeypatch: pytest.MonkeyPatch) -> RecordedTroubles:
 async def test_client_disconnect_closes_its_session() -> None:
     with patch("ledfx.integrations.qlc.aiohttp.ClientSession") as session_cls:
         session_cls.return_value.close = AsyncMock()
-        client = QLCWebsocketClient(
-            "http://127.0.0.1:9999/qlcplusWS", "x", connect_failed=MagicMock()
-        )
+        client = websocket_client()
     client.websocket = AsyncMock()
 
     await client.disconnect()
@@ -86,9 +89,7 @@ async def test_client_connect_retries_after_a_handshake_error() -> None:
                 websocket,
             ]
         )
-        client = QLCWebsocketClient(
-            "http://127.0.0.1:9999/qlcplusWS", "x", connect_failed=MagicMock()
-        )
+        client = websocket_client()
 
     with (
         patch("ledfx.integrations.qlc.asyncio.sleep", AsyncMock()),
@@ -323,9 +324,7 @@ async def test_delete_during_host_resolution_does_not_connect() -> None:
 async def test_client_disconnect_closes_the_session_when_close_hangs() -> None:
     with patch("ledfx.integrations.qlc.aiohttp.ClientSession") as session_cls:
         session_cls.return_value.close = AsyncMock()
-        client = QLCWebsocketClient(
-            "http://127.0.0.1:9999/qlcplusWS", "x", connect_failed=MagicMock()
-        )
+        client = websocket_client()
     client.websocket = MagicMock(close=AsyncMock(side_effect=asyncio.Event().wait))
 
     real_timeout = asyncio.timeout
@@ -457,7 +456,7 @@ async def test_a_message_for_a_connection_just_lost_is_logged(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     integration = make_qlc()
-    client = QLCWebsocketClient("unused", "unused", connect_failed=MagicMock())
+    client = websocket_client()
     client.websocket = MagicMock(send_str=AsyncMock(side_effect=ConnectionResetError))
     integration._client = client
 
@@ -465,3 +464,81 @@ async def test_a_message_for_a_connection_just_lost_is_logged(
 
     assert "1|255 not sent: the connection to QLC+ was lost" in caplog.text
     await client.session.close()
+
+
+async def test_it_looks_up_the_address_again_after_a_loss(
+    troubles: RecordedTroubles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.integrations.qlc.RETRY_AFTER", 0.02)
+    port = unused_port()
+    look_up = AsyncMock(return_value=IPv4Address("127.0.0.1"))
+    monkeypatch.setattr("ledfx.integrations.qlc.look_up", look_up)
+    integration = qlc_integration(port)
+    async with StandInQlc(port=port):
+        await integration.activate()
+        await until(lambda: integration.status == Status.CONNECTED)
+        assert look_up.await_count == 1
+        look_up.side_effect = OutputNotReady("the host did not resolve")
+    await troubles.first("No answer from 127.0.0.1")
+    assert integration.status == Status.CONNECTING
+
+    look_up.side_effect = None
+    async with StandInQlc(port=port):
+        await until(lambda: integration.status == Status.CONNECTED)
+        await integration.deactivate()
+
+
+async def test_it_finds_a_qlc_that_has_another_address_now(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ledfx.integrations.qlc.RETRY_AFTER", 0.01)
+    async with StandInQlc() as qlc:
+        old, new = f"127.0.0.1:{unused_port()}", f"127.0.0.1:{qlc.port}"
+        client = QLCWebsocketClient(old, AsyncMock(return_value=new), MagicMock())
+        async with asyncio.timeout(5):
+            assert await client.connect()
+        assert len(qlc.sockets) == 1
+        await client.disconnect()
+
+
+async def test_a_websocket_that_gets_no_answer_is_tried_again(
+    troubles: RecordedTroubles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.integrations.qlc.WEBSOCKET_OPEN_TIMEOUT", 0.1)
+    async with StandInQlc(accepts_websockets=False) as qlc:
+        integration = qlc_integration(qlc.port)
+        await integration.activate()
+        await troubles.first("No answer from 127.0.0.1")
+        assert integration.status == Status.CONNECTING
+        await integration.deactivate()
+
+
+async def test_switched_on_twice_it_has_one_connection() -> None:
+    async with StandInQlc() as qlc:
+        integration = qlc_integration(qlc.port)
+        for connections in (1, 2):
+            await integration.activate()
+            await until(lambda n=connections: len(qlc.sockets) == n)
+            await until(lambda: integration.status == Status.CONNECTED)
+        await until(lambda: qlc.sockets[0].closed)
+        assert not qlc.sockets[1].closed
+        await integration.deactivate()
+
+
+async def test_an_error_nobody_expected_shows(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr("ledfx.integrations.qlc.RETRY_AFTER", 0.01)
+    async with StandInQlc() as qlc:
+        integration = qlc_integration(qlc.port)
+        await integration.activate()
+        await until(lambda: integration.status == Status.CONNECTED)
+        monkeypatch.setattr(
+            QLCWebsocketClient, "read_console", AsyncMock(side_effect=KeyError("bug"))
+        )
+        await qlc.close_connections()
+        await until(lambda: integration.status == Status.DISCONNECTED)
+        assert integration.trouble is not None
+        assert integration.trouble.reason == "LedFx could not connect to 127.0.0.1"
+        assert "does not connect again" in caplog.text
+        await integration.deactivate()
