@@ -20,7 +20,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Main Stage'\"}, \"data\": {\"venue\": {\"id\": \"main-stage\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 4, \"cols\": 4, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#ff5f00\"}, {\"color\": \"#ffbf00\"}, {\"color\": \"#dfff00\"}, {\"color\": \"#7fff00\"}, {\"color\": \"#1fff00\"}, {\"color\": \"#00ff3f\"}, {\"color\": \"#00ff9f\"}, {\"color\": \"#00feff\"}, {\"color\": \"#009fff\"}, {\"color\": \"#003fff\"}, {\"color\": \"#1f00ff\"}, {\"color\": \"#7f00ff\"}, {\"color\": \"#df00ff\"}, {\"color\": \"#ff00bf\"}, {\"color\": \"#ff005f\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Main Stage'\"}, \"data\": {\"venue\": {\"id\": \"main-stage\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 4, \"cols\": 4, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#ff5f00\"}, {\"color\": \"#ffbf00\"}, {\"color\": \"#dfff00\"}, {\"color\": \"#7fff00\"}, {\"color\": \"#1fff00\"}, {\"color\": \"#00ff3f\"}, {\"color\": \"#00ff9f\"}, {\"color\": \"#00feff\"}, {\"color\": \"#009fff\"}, {\"color\": \"#003fff\"}, {\"color\": \"#1f00ff\"}, {\"color\": \"#7f00ff\"}, {\"color\": \"#df00ff\"}, {\"color\": \"#ff00bf\"}, {\"color\": \"#ff005f\"}]}}}}"
   },
   {
     "overrides": {}
@@ -36,7 +36,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Main Stage'\"}, \"data\": {\"venue\": {\"id\": \"main-stage-1\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Main Stage'\"}, \"data\": {\"venue\": {\"id\": \"main-stage-1\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -136,7 +136,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"venues\": [{\"id\": \"main-stage\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 4, \"cols\": 4, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#ff5f00\"}, {\"color\": \"#ffbf00\"}, {\"color\": \"#dfff00\"}, {\"color\": \"#7fff00\"}, {\"color\": \"#1fff00\"}, {\"color\": \"#00ff3f\"}, {\"color\": \"#00ff9f\"}, {\"color\": \"#00feff\"}, {\"color\": \"#009fff\"}, {\"color\": \"#003fff\"}, {\"color\": \"#1f00ff\"}, {\"color\": \"#7f00ff\"}, {\"color\": \"#df00ff\"}, {\"color\": \"#ff00bf\"}, {\"color\": \"#ff005f\"}]}}, {\"id\": \"main-stage-1\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}]}"
+    "body": "{\"venues\": [{\"id\": \"main-stage\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 4, \"cols\": 4, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#ff5f00\"}, {\"color\": \"#ffbf00\"}, {\"color\": \"#dfff00\"}, {\"color\": \"#7fff00\"}, {\"color\": \"#1fff00\"}, {\"color\": \"#00ff3f\"}, {\"color\": \"#00ff9f\"}, {\"color\": \"#00feff\"}, {\"color\": \"#009fff\"}, {\"color\": \"#003fff\"}, {\"color\": \"#1f00ff\"}, {\"color\": \"#7f00ff\"}, {\"color\": \"#df00ff\"}, {\"color\": \"#ff00bf\"}, {\"color\": \"#ff005f\"}]}, \"dmx_mapped\": false}, {\"id\": \"main-stage-1\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}, \"dmx_mapped\": false}]}"
   },
   {
     "overrides": {}
@@ -148,7 +148,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"venue\": {\"id\": \"main-stage-1\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}"
+    "body": "{\"venue\": {\"id\": \"main-stage-1\", \"name\": \"Main Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}, \"dmx_mapped\": false}}"
   },
   {
     "overrides": {}
