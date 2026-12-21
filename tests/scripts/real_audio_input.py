@@ -15,6 +15,7 @@ import logging
 import os
 import sys
 import time
+from typing import Protocol
 
 from ledfx.effects.audio import AudioInputSource
 from ledfx.events import AudioDeviceListChangedEvent, Event, Events
@@ -52,6 +53,22 @@ class Rescan:
         self.done.set()
 
 
+class DriverStream(Protocol):
+    """The part of sounddevice's InputStream that the check reads."""
+
+    @property
+    def closed(self) -> bool: ...
+
+
+def open_driver_stream() -> DriverStream:
+    """The driver's stream, to see that LedFx closes it, and does not only
+    let go of it."""
+    stream = AudioInputSource._stream
+    assert stream is not None
+    assert not stream.closed
+    return stream
+
+
 async def check(name: str) -> None:
     inputs = AudioInputSource.input_devices()
     print("inputs:", inputs)
@@ -70,17 +87,23 @@ async def check(name: str) -> None:
     assert audio.active_device_name == name
     print("opened, and heard audio")
 
+    before_the_rescan = open_driver_stream()
+    old_list = AudioInputSource._portaudio_devices
     rescan = Rescan()
     ledfx.events.add_listener(rescan.heard, Event.AUDIO_DEVICE_LIST_CHANGED)
     audio.handle_device_list_change()
     await asyncio.wait_for(rescan.done.wait(), TIMEOUT)
+    # The event comes after a failed refresh too, which keeps the old list.
+    assert AudioInputSource._portaudio_devices is not old_list, "the refresh failed"
+    assert before_the_rescan.closed
     await blocks.wait_for_more()
     assert audio.active_device_name == name
     print("heard audio after a refresh of the device list")
 
+    idle = open_driver_stream()
     audio.unsubscribe(blocks.hear)
     deadline = time.monotonic() + TIMEOUT
-    while audio.stream_active:
+    while audio.stream_active or not idle.closed:
         assert time.monotonic() < deadline, "the idle stream did not close"
         await asyncio.sleep(0.1)
     print("closed once nothing listened")
@@ -90,8 +113,11 @@ async def check(name: str) -> None:
     assert audio.active_device_name == name
     print("opened again, and heard audio")
 
+    last = open_driver_stream()
     await audio.close()
     assert not audio.stream_active
+    assert last.closed
+    print("closed with LedFx")
 
 
 if __name__ == "__main__":
