@@ -1,0 +1,149 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/devices",
+      {
+        "type": "ddp",
+        "config": {
+          "name": "New",
+          "ip_address": "127.0.0.3"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error creating device: Ignoring 127.0.0.3: Shares IP, port 4048 and destination_id with existing device Strip\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices",
+      {
+        "type": "ddp",
+        "config": {
+          "name": "New",
+          "ip_address": 5
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error creating device: ip_address must be a string\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices",
+      {
+        "type": "ddp",
+        "config": {
+          "name": "New",
+          "ip_address": "::1"
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"ip_address\"], \"msg\": \"Value error, '::1' is an IPv6 address: LedFx sends to IPv4 addresses only\", \"input\": \"::1\"}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices",
+      {
+        "type": "ddp",
+        "config": {
+          "name": "New",
+          "ip_address": "gone.invalid"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error creating device: Could not resolve gone.invalid\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices",
+      {
+        "type": "ddp",
+        "config": {
+          "name": "New",
+          "ip_address": "not a host"
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"ip_address\"], \"msg\": \"Value error, 'not a host' is not an IP address or a host name\", \"input\": \"not a host\"}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices",
+      {
+        "type": "e131",
+        "config": {
+          "name": "New",
+          "transmission": "multicast",
+          "universe": 1
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error creating device: Ignoring multicast: sends to universes [1] with existing device Tree\"}}"
+  },
+  {
+    "stored": [
+      {
+        "id": "desk-lamp",
+        "type": "dummy",
+        "config": {
+          "name": "Desk",
+          "pixel_count": 10
+        }
+      },
+      {
+        "id": "strip",
+        "type": "ddp",
+        "config": {
+          "name": "Strip",
+          "ip_address": "127.0.0.3",
+          "pixel_count": 20
+        }
+      },
+      {
+        "id": "attic",
+        "type": "ddp",
+        "config": {
+          "name": "Attic",
+          "ip_address": "gone.invalid"
+        }
+      },
+      {
+        "id": "garage",
+        "type": "ddp",
+        "config": {
+          "name": "Garage",
+          "ip_address": "127.0.0.6"
+        }
+      },
+      {
+        "id": "tree",
+        "type": "e131",
+        "config": {
+          "name": "Tree",
+          "transmission": "multicast",
+          "universe": 1
+        }
+      },
+      {
+        "id": "arch",
+        "type": "e131",
+        "config": {
+          "name": "Arch",
+          "transmission": "multicast",
+          "universe": 10
+        }
+      }
+    ],
+    "save_requested": false
+  }
+]
