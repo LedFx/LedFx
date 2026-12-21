@@ -73,17 +73,21 @@ async def discover_launchpad(ledfx: LedFxDep, jobs: JobsDep) -> Job:
 async def discover_openrgb(body: OpenRGBServer, ledfx: LedFxDep, jobs: JobsDep) -> Job:
     """List the devices of an OpenRGB server.
 
-    Answers at once with a job, which usually ends within a second, and within
-    about 20 seconds in any case; read it with GET /jobs/{job_id}. Send {} for
-    the server on LedFx's own machine. Devices without LEDs are left out. It
-    adds no device: to add one, create a device with its type and config.
-    device_id names the device that LedFx already had for it when it was found,
-    or is null. Each request gets a job of its own, as it can name another
-    server.
+    Send {} for the server on LedFx's own machine, at OpenRGB's usual port 6742.
+    Send its ip_address, its port or both for another one.
+
+    Answers at once with a job, which usually ends within a second, and after
+    about 20 seconds at most when the server is silent; read it with
+    GET /jobs/{job_id}. Devices without LEDs are left out. It adds no device: to
+    add one, create a device with its type and config. device_id names the
+    device that LedFx already had for it when it was found, or is null. While a
+    server is asked, another request for it gets the same job.
     """
+    server = f"{body.ip_address}:{body.port}"
     found: list[FoundOpenRGB] = []
-    return jobs.start(
+    return jobs.running("discover-openrgb", server) or jobs.start(
         "discover-openrgb",
         find_openrgb_devices(ledfx, body.ip_address, body.port, found),
         result=found,
+        target=server,
     )

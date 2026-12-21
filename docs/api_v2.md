@@ -331,9 +331,11 @@ Behaviour worth knowing:
   setting says (30 seconds by default). It searches by broadcast and by mDNS,
   and fails only if neither can search the network. `device_id` goes by the
   serial number, so it is also there for a device whose address has changed.
-- Listing the devices of an OpenRGB server asks one server, so each `POST` gets
-  a job of its own. Send `{}` for the server on LedFx's own machine. Devices
-  without LEDs are left out.
+- Listing the devices of an OpenRGB server asks one server: send `{}` for the one
+  on LedFx's own machine, at port 6742, or `{"ip_address": "…", "port": 6742}`
+  with one or both for another. Several servers can be asked at once; a `POST`
+  for one that is being asked returns the same job. Devices without LEDs are
+  left out.
 - A job's `status` is `running`, `succeeded`, `failed` (its `problem` says
   why) or `cancelled`. The last 100 jobs that finished can be read; older ones
   are a 404, as is every job after a restart.

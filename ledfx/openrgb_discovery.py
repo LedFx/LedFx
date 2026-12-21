@@ -40,6 +40,7 @@ def devices_of_server(address: str, port: int) -> list[ServerDevice]:
 class OpenRGBConfigToAdd(TypedDict):
     """All that adding a device of an OpenRGB server takes."""
 
+    # Its name there, numbered if that is in use: "Corsair RAM (2)".
     name: str
     ip_address: Host
     port: int
@@ -87,13 +88,18 @@ async def find_openrgb_devices(
             continue
         name = reported_name(device.name, otherwise=f"OpenRGB device {device.id}")
         existing = at_server.get((port, device.id))
+        name_to_add = name
+        if existing is None:
+            name_to_add = ledfx.devices.first_free_name(
+                name, also_taken=[other.config["name"] for other in found]
+            )
         found.append(
             FoundOpenRGB(
                 type="openrgb",
                 name=name,
                 address=server,
                 config={
-                    "name": name,
+                    "name": name_to_add,
                     "ip_address": server,
                     "port": port,
                     "openrgb_id": device.id,
