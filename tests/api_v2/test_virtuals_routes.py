@@ -80,9 +80,10 @@ async def test_a_name_in_use_is_a_409(v2_client: Client) -> None:
     before = core.config.model_dump()
     resp = await v2_client.post(V, json={"config": {"name": "MIRROR"}})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == 'A virtual called "Mirror" already exists (mirror)'
+    assert body["detail"] == 'A virtual called "Mirror" already exists'
     resp = await v2_client.patch(f"{V}/mirror", json={"config": {"name": "empty"}})
-    await expect_problem(resp, 409, "conflict")
+    body = await expect_problem(resp, 409, "conflict")
+    assert body["detail"] == 'A virtual called "Empty" already exists'
     assert core.config.model_dump() == before
 
 
