@@ -89,6 +89,7 @@ virtual_fallback_tests = {
                         "skip_every": 1,
                         "beat_offset": 0.0,
                         "ease_method": "ease_out",
+                        "invert": False,
                         "gradient_source": "auto",
                         "gradient_roll": 0.0,
                         "background_color": "#000000",

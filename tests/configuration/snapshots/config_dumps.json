@@ -2,7 +2,7 @@
  "hammer_test.json": {
   "config": "084db68710026bcd0d6733454a9635c1813b5da8f4529ab6b0d3d5ceea93ba44",
   "devices:dummy": "bcf581b4520b86559a50b19a7ba172334a69eca2690767593eb8d2d450a99496",
-  "effects:bar": "4bbed1e906536540dd155c43be1fda4bec0024da856a7073fe36ba467bd771e2",
+  "effects:bar": "bc3a6a6f194df3c38751a561edcb8262d6bde26e67ce83c2647328e8c6433551",
   "effects:blade_power_plus": "c63f1298f09d06b5720f3a21cea353618c20c2c7037de8b65ce69306165ebdf2",
   "effects:bleep": "a90dd2375523ddf7be0d4c5a8b364a91f25b178aaa4862b00981a58cb24a17de",
   "effects:blender": "2bec5ca7f4cbe8ef318f449dab2a3bf86e206a4ff9678397b1cced51727646fe",
@@ -73,7 +73,7 @@
  "remapping_config.json": {
   "config": "6b803a080f271263397c285cd5ce6cceab193b1408f4fb045753c88c88f93a37",
   "devices:dummy": "3b7f2904bcb88bd368804044573af75b29280f39ea251d9685608a64b240108b",
-  "effects:bar": "4bbed1e906536540dd155c43be1fda4bec0024da856a7073fe36ba467bd771e2",
+  "effects:bar": "bc3a6a6f194df3c38751a561edcb8262d6bde26e67ce83c2647328e8c6433551",
   "effects:blade_power_plus": "c63f1298f09d06b5720f3a21cea353618c20c2c7037de8b65ce69306165ebdf2",
   "effects:bleep": "a90dd2375523ddf7be0d4c5a8b364a91f25b178aaa4862b00981a58cb24a17de",
   "effects:blender": "2bec5ca7f4cbe8ef318f449dab2a3bf86e206a4ff9678397b1cced51727646fe",
@@ -161,7 +161,7 @@
   "devices:zengee": "0948bbd8c961e0708083f72a8fd01f1d2c6355e9cb1e4a415826b4083f97c226",
   "effects:bands": "aa4b107bd3943efbf4415a21b3355eeda650aa947284814e051c52be8840f318",
   "effects:bands_matrix": "3e68c7dd10ccdcbcfe771b4a75d04cdbe1f478192e70aa6e18fd7ffcbe7f160e",
-  "effects:bar": "6852feddb0cbad06bee5e8fe4e14900fda2f2f75a77e51939929173d2bdede59",
+  "effects:bar": "cec3c6cf3c7a2aeeb0e7f2b68add64c0c02582e92e7db1e820b00a222c815775",
   "effects:blade_power_plus": "8408c8080907406a845f2ab0e118cb6a2c641336ef46e352069afad4d1c2bdaa",
   "effects:bleep": "50d1bfe379f4c627754eb9ff396afee7db19affe19a0e8b375beaf4262c2f58f",
   "effects:blender": "9fee4cc484c63d267bf7a3a31d86fbbc486b2b4fe32da7f11e42542ab2c50e86",
@@ -189,7 +189,7 @@
  "virtuals_remapping_hell.json": {
   "config": "f16f1e4f2caa658ec07ffd25b51c9ab6d22aef22b2d3893126f96fcfd4c9d23a",
   "devices:dummy": "d0c74c8dd0c5b3cf4b19d8b2d761ceddedb7df41da507e1022b4e293a9af1a0c",
-  "effects:bar": "4bbed1e906536540dd155c43be1fda4bec0024da856a7073fe36ba467bd771e2",
+  "effects:bar": "bc3a6a6f194df3c38751a561edcb8262d6bde26e67ce83c2647328e8c6433551",
   "effects:blade_power_plus": "c63f1298f09d06b5720f3a21cea353618c20c2c7037de8b65ce69306165ebdf2",
   "effects:bleep": "cafb6aeb54c28ff9631cc4286e55e85cc49bdc8ba000c96623a2a2745b38342d",
   "effects:blender": "2bec5ca7f4cbe8ef318f449dab2a3bf86e206a4ff9678397b1cced51727646fe",
