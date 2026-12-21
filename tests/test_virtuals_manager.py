@@ -924,12 +924,6 @@ def test_oneshot_brightness_is_a_fraction(brightness: float) -> None:
     assert info.value.loc == ("body", "brightness")
 
 
-def test_the_colours_collection_still_stores_a_list(ledfx: MagicMock) -> None:
-    """The collection is a load/v1 path: it takes [r, g, b]."""
-    ledfx.colors["listed"] = [1, 2, 3]
-    assert ledfx.config.user_colors["listed"] == "#010203"
-
-
 def test_force_color(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     ledfx.virtuals.force_color(BIRD, "red")

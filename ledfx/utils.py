@@ -18,11 +18,10 @@ import urllib.parse
 import urllib.request
 from abc import ABC
 from collections import deque
-from collections.abc import Callable, Mapping, MutableMapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from functools import lru_cache
 from importlib import metadata
-from itertools import chain
 from platform import (
     processor,
     python_build,
@@ -41,17 +40,9 @@ import psutil
 from dotenv import load_dotenv
 from PIL import Image, ImageFile, ImageFont
 
-from ledfx.color import (
-    LEDFX_COLORS,
-    LEDFX_GRADIENTS,
-    coerce_color,
-    parse_color,
-    parse_gradient,
-    validate_gradient,
-)
+from ledfx.color import LEDFX_GRADIENTS
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import RefusedConfig
-from ledfx.events import ColorsUpdatedEvent
 from ledfx.libraries.cache import ImageCache
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
@@ -72,7 +63,6 @@ if TYPE_CHECKING:
     from ledfx.configuration.lenient import Quarantine
     from ledfx.configuration.models import DeviceEntry, EffectEntry, IntegrationEntry
     from ledfx.configuration.plugin import PluginConfig
-    from ledfx.core import LedFxCore
 
 # from asyncio import coroutines, ensure_future
 
@@ -519,103 +509,6 @@ def is_gap_device(device) -> bool:
     if device is None:
         return False
     return device.id.startswith("gap-") and device.type == "dummy"
-
-
-class UserDefaultCollection(MutableMapping):
-    """
-    A collection of default values and user defined values.
-    User defined values are saved automatically in LedFx config.
-    Items can be retrieved by name as if user and default values are a single dictionary.
-    Validator is a callable that returns sanitized  value or raises ValueError if there's a problem
-    Parser is a callable that translates config values into a valid form for ledfx to use
-    """
-
-    def __init__(
-        self,
-        ledfx,
-        collection_name: str,
-        defaults: dict,
-        user: dict[str, str],
-        validator: callable = lambda x: x,
-        parser: callable = lambda x: x,
-    ):
-        """
-        collection_name: friendly description of the collection
-        defaults: dict of default values
-        user: the live config dict of user values (e.g. config.user_colors)
-        """
-        self._ledfx = ledfx
-        self._collection_name = collection_name
-        self._default_vals = defaults
-        self._user_vals = user
-        self._validator = validator
-        self._parser = parser
-
-    def get_all(self, merged=False):
-        if merged:
-            return self._default_vals | self._user_vals
-        else:
-            return self._default_vals, self._user_vals
-
-    def __getitem__(self, key):
-        val = self._default_vals.get(key) or self._user_vals.get(key)
-        if val:
-            return self._parser(val)
-        raise KeyError(f"Unknown {self._collection_name}: {key}")
-        # _LOGGER.error("Unknown %s: %s", self._collection_name, name)
-
-    def __delitem__(self, key):
-        noun = self._collection_name.lower().rstrip("s")
-        if key in self._default_vals:
-            raise ValueError(f"Cannot delete built-in {noun}: {key}")
-        del self._user_vals[key]
-        _LOGGER.info("Deleted %s: %s", noun, key)
-        self._ledfx.config_store.request_save()
-        # Fire event if colors or gradients were deleted
-        if self._collection_name in ("Colors", "Gradients"):
-            self._ledfx.events.fire_event(ColorsUpdatedEvent())
-
-    def __setitem__(self, key, value):
-        noun = self._collection_name.lower().rstrip("s")
-        if key in self._default_vals:
-            raise ValueError(f"Cannot overwrite built-in {noun}: {key}")
-        self._user_vals[key] = self._validator(value)
-        _LOGGER.info("Saved %s: %s", noun, key)
-        self._ledfx.config_store.request_save()
-        # Fire event if colors or gradients were updated
-        if self._collection_name in ("Colors", "Gradients"):
-            self._ledfx.events.fire_event(ColorsUpdatedEvent())
-
-    def __iter__(self):
-        return chain(self._default_vals, self._user_vals)
-
-    def __len__(self):
-        return len(self._default_vals) + len(self._user_vals)
-
-
-def build_user_collections(
-    ledfx: "LedFxCore",
-) -> tuple[UserDefaultCollection, UserDefaultCollection]:
-    """The colours and gradients collections over the user_colors and
-    user_gradients config sections. The one place that picks their validators:
-    colours stay lenient (v1 clients send list colours)."""
-    colors = UserDefaultCollection(
-        ledfx,
-        "Colors",
-        LEDFX_COLORS,
-        ledfx.config.user_colors,
-        coerce_color,
-        parse_color,
-    )
-    gradients = UserDefaultCollection(
-        ledfx,
-        "Gradients",
-        LEDFX_GRADIENTS,
-        ledfx.config.user_gradients,
-        validate_gradient,
-        parse_gradient,
-    )
-    return colors, gradients
 
 
 class BaseRegistry(ABC):
