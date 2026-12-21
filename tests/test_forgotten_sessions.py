@@ -181,6 +181,18 @@ async def test_a_device_that_gets_no_frames_is_not_asked() -> None:
         await wait_until(lambda: device.forgotten == 1)
 
 
+async def test_a_new_output_is_not_asked_before_a_whole_period(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """So a device that says each time that it forgot is not opened again,
+    with a login, every second."""
+    monkeypatch.setattr("ledfx.devices.session_watch.CHECK_PERIOD_S", 60)
+    device = ScriptedDevice(FORGOT)
+    async with watching(device):
+        await asyncio.sleep(MANY_CHECKS_S)
+    assert (device.asked, device.forgotten) == (0, 0)
+
+
 async def test_a_stopped_watch_asks_no_more() -> None:
     device = ScriptedDevice(STREAMS)
     async with watching(device):
