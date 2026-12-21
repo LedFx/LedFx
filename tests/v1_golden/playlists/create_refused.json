@@ -1,0 +1,278 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Playlist must include 'id' or 'name' when creating\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": 5,
+        "items": []
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Playlist must include 'id' or 'name' when creating\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "",
+        "items": []
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"A playlist needs a name\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "   ",
+        "items": []
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"A playlist needs a name\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "No items"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"missing\", \"loc\": [\"items\"], \"msg\": \"Field required\", \"input\": {\"name\": \"No items\", \"id\": \"no-items\"}}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "Bad items",
+        "items": "dawn"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"list_type\", \"loc\": [\"items\"], \"msg\": \"Input should be a valid list\", \"input\": \"dawn\"}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "No scene",
+        "items": [
+          {
+            "duration_ms": 1000
+          }
+        ]
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"missing\", \"loc\": [\"items\", 0, \"scene_id\"], \"msg\": \"Field required\", \"input\": {\"duration_ms\": 1000}}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "Short",
+        "items": [
+          {
+            "scene_id": "a",
+            "duration_ms": 9
+          }
+        ]
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"greater_than_equal\", \"loc\": [\"items\", 0, \"duration_ms\"], \"msg\": \"Input should be greater than or equal to 500\", \"input\": 9}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "Short",
+        "items": [],
+        "default_duration_ms": 499
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"greater_than_equal\", \"loc\": [\"default_duration_ms\"], \"msg\": \"Input should be greater than or equal to 500\", \"input\": 499}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "Mode",
+        "items": [],
+        "mode": "backwards"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"literal_error\", \"loc\": [\"mode\"], \"msg\": \"Input should be 'sequence' or 'shuffle'\", \"input\": \"backwards\"}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": "Jitter",
+        "items": [],
+        "timing": {
+          "jitter": {
+            "factor_min": 2,
+            "factor_max": 1
+          }
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"timing\", \"jitter\"], \"msg\": \"Value error, jitter.factor_max must be >= factor_min\", \"input\": {\"factor_min\": 2, \"factor_max\": 1}}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "id": 5,
+        "name": "Five",
+        "items": []
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"string_type\", \"loc\": [\"id\"], \"msg\": \"Input should be a valid string\", \"input\": 5}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "name": " day ",
+        "items": []
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"A playlist called \\\"Day\\\" already exists (day)\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      []
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body must be a JSON object\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/playlists",
+      null
+    ],
+    "status": 200,
+    "body": "{\"playlists\": {\"day\": {\"id\": \"day\", \"name\": \"Day\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 60000}, {\"scene_id\": \"noon\"}, {\"scene_id\": \"dusk\", \"duration_ms\": 180000}], \"default_duration_ms\": 120000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"mixed\": {\"id\": \"mixed\", \"name\": \"Mixed\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 60000}, {\"scene_id\": \"noon\", \"duration_ms\": 120000}], \"default_duration_ms\": 500, \"mode\": \"shuffle\", \"timing\": {\"jitter\": {\"enabled\": true, \"factor_min\": 2.0, \"factor_max\": 2.0}}, \"tags\": [\"party\"], \"image\": null}, \"all\": {\"id\": \"all\", \"name\": \"All\", \"items\": [], \"default_duration_ms\": 60000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "stored": {
+      "day": {
+        "id": "day",
+        "name": "Day",
+        "items": [
+          {
+            "scene_id": "dawn",
+            "duration_ms": 60000
+          },
+          {
+            "scene_id": "noon"
+          },
+          {
+            "scene_id": "dusk",
+            "duration_ms": 180000
+          }
+        ],
+        "default_duration_ms": 120000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      },
+      "mixed": {
+        "id": "mixed",
+        "name": "Mixed",
+        "items": [
+          {
+            "scene_id": "dawn",
+            "duration_ms": 60000
+          },
+          {
+            "scene_id": "noon",
+            "duration_ms": 120000
+          }
+        ],
+        "default_duration_ms": 500,
+        "mode": "shuffle",
+        "timing": {
+          "jitter": {
+            "enabled": true,
+            "factor_min": 2.0,
+            "factor_max": 2.0
+          }
+        },
+        "tags": [
+          "party"
+        ],
+        "image": null
+      },
+      "all": {
+        "id": "all",
+        "name": "All",
+        "items": [],
+        "default_duration_ms": 60000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      }
+    },
+    "startup_playlist_id": "day",
+    "save_requested": false
+  }
+]
