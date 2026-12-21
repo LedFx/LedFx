@@ -1635,9 +1635,9 @@ class Virtual:
                 )
                 # Clear cached effect properties so the changes take effect
                 if self._active_effect is not None and hasattr(
-                    self._active_effect, "clear_melbank_freq_props"
+                    self._active_effect, "frequency_range_changed"
                 ):
-                    self._active_effect.clear_melbank_freq_props()
+                    self._active_effect.frequency_range_changed()
 
             if self._active_effect is not None:
                 # if a virtual level config change impacts a 2d effect layout, then trigger an init
