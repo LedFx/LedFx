@@ -1,9 +1,9 @@
 """Settings schemas: what a client needs to make a form for a plugin or for a
 section of LedFx's own config.
 
-The schemas are v1's (ledfx/configuration/schema.py exports them once for
-both). They describe the stored settings, which may hold keys no schema names;
-v2 requests refuse such keys.
+The schemas are v1's (ledfx/configuration/schema.py exports them for both), but
+for the audio input, which v2 chooses by its id. They describe the stored
+settings, which may hold keys no schema names; v2 requests refuse such keys.
 """
 
 from typing import Annotated, Literal, Required
@@ -108,7 +108,7 @@ _OBJECT_SCHEMA = TypeAdapter(ObjectSchema)
 
 
 def _schema_of(model: type[BaseModel]) -> ObjectSchema:
-    return _OBJECT_SCHEMA.validate_python(export_schema(model))
+    return _OBJECT_SCHEMA.validate_python(export_schema(model, api="v2"))
 
 
 class _SettingsSchema(BaseModel):

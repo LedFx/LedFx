@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from ledfx.api.config import ConfigEndpoint
-from ledfx.audio_inputs import input_id
+from ledfx.audio_inputs import AudioInput, input_id
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.errors import Invalid
@@ -281,3 +281,17 @@ def test_an_input_by_its_id(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(Invalid) as refused:
         service.input_by_id("inp_0000000000", loc=("body", "audio"))
     assert refused.value.loc == ("body", "audio")
+
+
+def test_the_input_found_by_its_id_is_stored_as_it_was_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The list changed between finding the input and storing the choice: its
+    index now names another input."""
+    list_devices(monkeypatch, {0: LINE})
+    core = core_with({})
+    host_api, name = MIC.split(": ", 1)
+    mic = AudioInput(id=input_id(MIC), host_api=host_api, name=name, index=0)
+    core.settings.update({"audio": {"audio_device": 0}}, audio_input=mic)
+    assert core.config.audio.audio_device_name == MIC
+    assert core.config.audio.audio_device_id == input_id(MIC)

@@ -8,7 +8,8 @@ import pytest
 from aiohttp.client import ClientResponse
 
 from ledfx.api.v2.models.config import ConfigUpdate
-from ledfx.configuration.models import LedFxConfig
+from ledfx.audio_inputs import input_id
+from ledfx.configuration.models import AudioConfig, LedFxConfig
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.configuration.store import ConfigStore
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
@@ -23,12 +24,15 @@ from tests.test_utilities.virtuals_core import enter_safe_mode
 
 CONFIG = "/api/v2/config"
 SECTIONS = {"audio", "melbanks", "silence_scene"}
+# v2 chooses the audio input by its id, where v1 takes its index.
+AUDIO_SETTINGS = {*PERMITTED_KEYS["audio"], "audio_device_id"} - {"audio_device"}
+MIC, MONITOR = "ALSA: mic", "ALSA: monitor"
 
 
 @pytest.fixture
 def v2_ledfx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     def input_devices() -> dict[int, str]:
-        return {0: "ALSA: mic", 5: "ALSA: monitor"}
+        return {0: MIC, 5: MONITOR}
 
     monkeypatch.setattr(AudioInputSource, "input_devices", input_devices)
     core = fake_ledfx()
@@ -48,8 +52,9 @@ async def test_get_answers_ledfx_own_settings(v2_client: Client) -> None:
     body = await resp.json()
     assert set(body) == set(PERMITTED_KEYS["core"]) | SECTIONS
     assert body["port"] == 8888
+    assert body["audio"]["audio_device_id"] is None
     assert set(body["audio"]) == {
-        *PERMITTED_KEYS["audio"],
+        *AUDIO_SETTINGS,
         "audio_device_name",
         "sample_rate",
         "mic_rate",
@@ -152,8 +157,14 @@ async def test_new_melbank_settings_bring_the_stored_melbanks_into_use(
         ({"audio": {"sample_rate": 30}}, ["audio", "sample_rate"]),
         ({"audio": {"min_volume": "0.4"}}, ["audio", "min_volume"]),
         ({"audio": {"tempo_method": "x" * 65}}, ["audio", "tempo_method"]),
-        # No device has it. LedFx would run on the default one instead.
-        ({"audio": {"audio_device": 77}}, ["audio", "audio_device"]),
+        # No input has it. LedFx would run on the default one instead.
+        (
+            {"audio": {"audio_device_id": input_id("ALSA: gone")}},
+            ["audio", "audio_device_id"],
+        ),
+        ({"audio": {"audio_device_id": ""}}, ["audio", "audio_device_id"]),
+        ({"audio": {"audio_device_id": 5}}, ["audio", "audio_device_id"]),
+        ({"audio": {"audio_device": 5}}, ["audio", "audio_device"]),
         (
             {"melbanks": {"max_frequencies": [500.5, 4000, 9000]}},
             ["melbanks", "max_frequencies", 0],
@@ -202,24 +213,74 @@ async def test_patch_refuses_a_bad_change_whole(
     assert core_of(v2_client).config.model_dump() == before
 
 
-async def test_patch_chooses_an_audio_device(v2_client: Client) -> None:
-    chosen = await v2_client.patch(CONFIG, json={"audio": {"audio_device": 5}})
-    default = await v2_client.patch(CONFIG, json={"audio": {"audio_device": None}})
+async def test_patch_chooses_an_audio_input(v2_client: Client) -> None:
+    chosen = await v2_client.patch(
+        CONFIG, json={"audio": {"audio_device_id": input_id(MONITOR), "delay_ms": 20}}
+    )
 
-    audio = (await chosen.json())["config"]["audio"]
-    assert (audio["audio_device"], audio["audio_device_name"]) == (5, "ALSA: monitor")
-    assert (await default.json())["config"]["audio"]["audio_device"] is None
+    shown = (await chosen.json())["config"]["audio"]
+    assert shown["audio_device_id"] == input_id(MONITOR)
+    assert (shown["audio_device_name"], shown["delay_ms"]) == (MONITOR, 20)
+    audio = core_of(v2_client).config.audio  # as when v1 chooses it
+    assert (audio.audio_device, audio.audio_device_id) == (5, input_id(MONITOR))
+
+    default = await v2_client.patch(CONFIG, json={"audio": {"audio_device_id": None}})
+
+    shown = (await default.json())["config"]["audio"]
+    assert (shown["audio_device_id"], shown["audio_device_name"]) == (None, "")
+    assert core_of(v2_client).config.audio.audio_device is None
 
 
-async def test_a_stored_device_that_is_gone_blocks_no_other_change(
+async def test_choosing_the_same_input_again_tries_to_open_it_again(
     v2_client: Client,
 ) -> None:
-    core_of(v2_client).settings.update({"audio": {"audio_device": 77}})
+    """For a user whose input failed: the audio service opens it if it is closed."""
+    core = core_of(v2_client)
+    core.settings.update({"audio": {"audio_device": 5}})
+    core.audio_service.apply_audio_config = MagicMock()
 
-    resp = await v2_client.patch(CONFIG, json={"audio": {"delay_ms": 20}})
+    resp = await v2_client.patch(
+        CONFIG, json={"audio": {"audio_device_id": input_id(MONITOR)}}
+    )
 
-    assert resp.status == 200
-    assert (await resp.json())["config"]["audio"]["audio_device"] == 77
+    assert resp.status == 200, await resp.text()
+    core.audio_service.apply_audio_config.assert_called_once_with(core.config.audio)
+    assert core.config.audio.audio_device == 5
+
+
+async def test_a_chosen_input_that_is_unplugged_can_be_sent_back(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core_of(v2_client).settings.update({"audio": {"audio_device": 5}})
+    monkeypatch.setattr(AudioInputSource, "input_devices", lambda: {0: MIC})
+
+    for changes in (
+        {"delay_ms": 20},
+        {"delay_ms": 30, "audio_device_id": input_id(MONITOR)},
+        {"audio_device_id": input_id(MONITOR)},
+    ):
+        resp = await v2_client.patch(CONFIG, json={"audio": changes})
+
+        assert resp.status == 200, await resp.text()
+        shown = (await resp.json())["config"]["audio"]
+        assert shown["audio_device_id"] == input_id(MONITOR)
+
+    audio = core_of(v2_client).config.audio
+    assert (audio.audio_device_name, audio.delay_ms) == (MONITOR, 30)
+
+
+async def test_the_input_of_a_config_from_before_the_ids_has_its_id(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    core.config.audio = AudioConfig(audio_device=0, audio_device_name=MONITOR)
+
+    body = await (await v2_client.get(CONFIG, params={"key": "audio"})).json()
+    changed = await v2_client.patch(CONFIG, json={"global_brightness": 0.5})
+
+    assert body["audio"]["audio_device_id"] == input_id(MONITOR)
+    shown = (await changed.json())["config"]["audio"]
+    assert shown["audio_device_id"] == input_id(MONITOR)
 
 
 async def test_a_stored_value_beyond_the_bounds_blocks_no_other_change(
@@ -298,10 +359,11 @@ def test_patch_takes_exactly_the_settings_that_can_be_changed() -> None:
     fields = ConfigUpdate.model_fields
 
     assert set(fields) == set(PERMITTED_KEYS["core"]) | SECTIONS
-    for section in SECTIONS:
+    names = {name: set(PERMITTED_KEYS[name]) for name in SECTIONS}
+    for section, settings in {**names, "audio": AUDIO_SETTINGS}.items():
         model = fields[section].annotation
         assert isinstance(model, type)
-        assert set(model.model_fields) == set(PERMITTED_KEYS[section])
+        assert set(model.model_fields) == settings
 
 
 MQTT = {

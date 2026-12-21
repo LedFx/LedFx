@@ -374,17 +374,18 @@
       },
       "AudioSettings": {
         "properties": {
-          "audio_device": {
+          "audio_device_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
-            "title": "Audio Device",
+            "description": "The id of an audio input in GET /audio/devices, or null for the default one",
+            "title": "Audio Device Id",
             "x-ledfx-enum-source": "audio_devices"
           },
           "audio_device_name": {
@@ -531,19 +532,19 @@
       "AudioSettingsUpdate": {
         "additionalProperties": false,
         "properties": {
-          "audio_device": {
+          "audio_device_id": {
             "anyOf": [
               {
-                "maximum": 100000,
-                "minimum": 0,
-                "type": "integer"
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The index of an audio input device, or null for the default one",
-            "title": "Audio Device",
+            "description": "The id of an audio input in GET /audio/devices, or null for the default one",
+            "title": "Audio Device Id",
             "x-ledfx-enum-source": "audio_devices"
           },
           "beat_advance_ms": {
@@ -663,7 +664,7 @@
           }
         },
         "required": [
-          "audio_device"
+          "audio_device_id"
         ],
         "title": "AudioSettingsUpdate",
         "type": "object"
@@ -671,19 +672,19 @@
       "AudioSettingsUpdatePartial": {
         "additionalProperties": false,
         "properties": {
-          "audio_device": {
+          "audio_device_id": {
             "anyOf": [
               {
-                "maximum": 100000,
-                "minimum": 0,
-                "type": "integer"
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The index of an audio input device, or null for the default one",
-            "title": "Audio Device",
+            "description": "The id of an audio input in GET /audio/devices, or null for the default one",
+            "title": "Audio Device Id",
             "x-ledfx-enum-source": "audio_devices"
           },
           "beat_advance_ms": {
@@ -28783,7 +28784,7 @@
         ]
       },
       "patch": {
-        "description": "Only the settings sent change; a section (audio, melbanks, silence_scene)\nkeeps the ones that are not sent, and an array replaces the stored one.\nAll or nothing: a 4xx means nothing changed. An audio_device that does not\nexist is a 422.\n\nLedFx never restarts by itself: restart_required says when a changed\nsetting waits for a restart.",
+        "description": "Only the settings sent change; a section (audio, melbanks, silence_scene)\nkeeps the ones that are not sent, and an array replaces the stored one.\nAll or nothing: a 4xx means nothing changed. audio_device_id takes an id of\nGET /audio/devices, or null for the default input. An unknown one is a 422;\nthe one that is chosen already can be sent while the input is unplugged.\nSending it again also tries again to open an input that failed.\n\nLedFx never restarts by itself: restart_required says when a changed\nsetting waits for a restart.",
         "operationId": "update_config",
         "requestBody": {
           "content": {
