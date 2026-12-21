@@ -1,0 +1,94 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "gradient": {
+          "enabled": true,
+          "virtual_ids": [
+            "dj bird"
+          ]
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_punchy\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 60, \"virtual_ids\": [], \"preset\": \"\"}, \"album_art\": {\"enabled\": true, \"duration\": 10, \"virtual_ids\": []}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "track_text": {
+          "duration": 5,
+          "preset": "reset"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_punchy\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": true, \"duration\": 10, \"virtual_ids\": []}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "album_art": {
+          "enabled": false
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_punchy\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 10, \"virtual_ids\": []}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "gradient": {
+          "variant": "led_max"
+        },
+        "album_art": {
+          "duration": 0
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": []}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "album_art": {
+          "virtual_ids": [
+            "ghost"
+          ]
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": [\"ghost\"]}}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": [\"ghost\"]}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/now-playing",
+      null
+    ],
+    "status": 200,
+    "body": "{\"active_source_id\": null, \"metadata\": null, \"artwork\": null, \"selected_gradient_variant\": \"led_max\", \"current_gradient\": null, \"updated_at\": null, \"config\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": [\"ghost\"]}}}"
+  }
+]
