@@ -15,7 +15,7 @@ from ledfx.devices.adalight import AdalightOutput
 from ledfx.devices.addresses import Host
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.govee import GoveeOutput
-from ledfx.devices.hue import HueOutput, HueSettings, HueZoneLease
+from ledfx.devices.hue import HueOutput, HueSettings, HueZoneLease, SharedZone
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.twinkly_squares import TwinklySquaresDevice
 from ledfx.devices.zengee import ZenggeOutput
@@ -51,7 +51,7 @@ def hue_output(sender: HueSender) -> HueOutput:
         entertainment_id="00000000-0000-0000-0000-000000000000",
         channel_ids=(7,),
     )
-    return HueOutput(sender, HueZoneLease(settings))
+    return HueOutput(sender, HueZoneLease(settings, SharedZone()))
 
 
 def rgb_order() -> str:
